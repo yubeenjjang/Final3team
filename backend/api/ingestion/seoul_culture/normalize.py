@@ -2,14 +2,16 @@ import hashlib
 import json
 import re
 import unicodedata
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from urllib.parse import parse_qs, urlsplit
 
-from api.ingestion.festivals.normalize import _coordinates, _event_status
+from api.ingestion.festivals.normalize import _coordinates, _detail_text, _event_status
 
 SOURCE_ID = "seoul_culture"
 SUPPLEMENT_FIELDS = ("official_url", "admission_fee_text")
+SEOUL_SOURCE_TEXT_FIELDS = ("USE_TRGT", "THEMECODE", "IS_FREE", "PRO_TIME")
 FESTIVAL_CLASSES = frozenset({
     "축제", "축제-문화/예술", "축제-전통/역사", "축제-자연/경관", "축제-시민화합", "축제-기타",
 })
@@ -32,12 +34,21 @@ class SeoulFestival:
     event_status: str
     official_url: str | None
     admission_fee_text: str | None
+    source_texts: Mapping[str, str | None] = field(default_factory=dict)
 
 
 def _text(value: object) -> str | None:
     if isinstance(value, str):
         return value.replace("\x00", "").strip() or None
     return None
+
+
+def extract_seoul_source_texts(row: Mapping[str, object]) -> dict[str, str | None]:
+    """서울 문화행사 응답에서 5유형 판정용 원문 필드를 정리해 추출한다."""
+    return {
+        name: _detail_text(_text(row.get(name)))
+        for name in SEOUL_SOURCE_TEXT_FIELDS
+    }
 
 
 def _url(value: object) -> str | None:
@@ -103,4 +114,5 @@ def normalize_event(row: dict, today: date) -> tuple[SeoulFestival | None, str |
         raw_checksum=checksum, title=title, start_date=start, end_date=end, venue_name=_text(row.get("PLACE")),
         latitude=lat, longitude=lng, event_status=_event_status(start, end, today),
         official_url=_url(row.get("ORG_LINK")), admission_fee_text=fee,
+        source_texts=extract_seoul_source_texts(row),
     ), source_id, None

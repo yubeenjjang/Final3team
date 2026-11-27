@@ -10,7 +10,7 @@ from api.ingestion.festivals.admin_edits import protect_admin_edits
 from api.ingestion.festivals.normalize import FESTIVAL_CATEGORY, FESTIVAL_CLASS, KST
 from api.ingestion.festivals.store import (
     DATA_SOURCES, FESTIVAL_REVIEW_QUEUE, FESTIVAL_SOURCES, FESTIVALS, INGESTION_JOBS,
-    SOURCE_ID as TOURAPI_SOURCE_ID, ErrorEntry, JobResult, _write_history,
+    SOURCE_ID as TOURAPI_SOURCE_ID, ErrorEntry, JobResult, _write_history, sync_source_texts,
 )
 from api.ingestion.seoul_culture.normalize import SOURCE_ID, SUPPLEMENT_FIELDS, SeoulFestival, normalized_title
 from api.providers.transit_arrivals import distance_m
@@ -119,6 +119,8 @@ def _save_event(connection: Connection, event: SeoulFestival, job_id: str, now: 
         elif matched is not None and (existing is None or matched["festival_id"] == festival_id):
             festival_id = matched["festival_id"]
             fields_changed = _fill_gaps(connection, matched, event, now, source_changed=source_changed)
+            # 기존 _match 규칙으로 TourAPI 축제에 딱 1건 연결된 경우에만 원문 필드를 저장한다.
+            sync_source_texts(connection, festival_id, SOURCE_ID, event.source_texts, event.raw_checksum, now)
 
     sync = {"fetched_at": now, "last_job_id": job_id}
     if source_changed:
