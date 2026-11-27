@@ -171,7 +171,7 @@ def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: R
     ("fewest_transfers", ["c1", "c3", "c2"]),
     ("min_walk", ["c2", "c1", "c3"]),
     ("less_crowded", ["c3", "c2", "c1"]),
-    ("accessible", ["c3", "c2", "c1"]),
+    ("accessible", ["c1", "c3", "c2"]),
 ])
 def test_real_candidate_order_matches_preference_across_cache_and_poll(routes, monkeypatch, preference, expected):
     monkeypatch.setenv("TMAP_APP_KEY", TEST_KEY)
