@@ -1,0 +1,3157 @@
+{
+  "requests": [
+    {
+      "label": "crosswalk_historical_csv",
+      "started_kst": "2026-11-29T23:30:46.335581+09:00",
+      "authenticated": false,
+      "endpoint": "https://t-data.seoul.go.kr/dataprovide/download.do?id=11332",
+      "params": {},
+      "error_type": "ConnectionError",
+      "finished_kst": "2026-11-29T23:30:46.382570+09:00",
+      "elapsed_ms": 47.0
+    },
+    {
+      "label": "bus_historical_csv",
+      "started_kst": "2026-11-29T23:30:46.400214+09:00",
+      "authenticated": false,
+      "endpoint": "https://t-data.seoul.go.kr/dataprovide/download.do?id=11339",
+      "params": {},
+      "error_type": "ConnectionError",
+      "finished_kst": "2026-11-29T23:30:46.424631+09:00",
+      "elapsed_ms": 31.0
+    },
+    {
+      "label": "subway_master_page",
+      "started_kst": "2026-11-29T23:30:46.437556+09:00",
+      "authenticated": false,
+      "endpoint": "https://t-data.seoul.go.kr/dataprovide/trafficdataviewfile.do?data_id=36",
+      "params": {},
+      "error_type": "ConnectionError",
+      "finished_kst": "2026-11-29T23:30:46.452055+09:00",
+      "elapsed_ms": 15.0
+    },
+    {
+      "label": "subway_spec",
+      "started_kst": "2026-11-29T23:30:46.469121+09:00",
+      "authenticated": false,
+      "endpoint": "https://data.seoul.go.kr/dataList/openApiView.do?infId=OA-22723&srvType=A",
+      "params": {},
+      "error_type": "ConnectionError",
+      "finished_kst": "2026-11-29T23:30:46.489591+09:00",
+      "elapsed_ms": 16.0
+    },
+    {
+      "label": "crosswalk_historical_csv_network_retry",
+      "started_kst": "2026-11-29T23:31:37.348171+09:00",
+      "authenticated": false,
+      "endpoint": "https://t-data.seoul.go.kr/dataprovide/download.do?id=11332",
+      "params": {},
+      "http": 200,
+      "bytes": 169704,
+      "sha256": "df1dcfcd20bb37355cc8c36a42212dfc43edc9288737aa9385ea87bb215696ea",
+      "content_type": "application/octet-stream",
+      "server_date": "Sun, 29 Nov 2026 14:31:32 GMT",
+      "finished_kst": "2026-11-29T23:31:37.756457+09:00",
+      "elapsed_ms": 406.0
+    },
+    {
+      "label": "bus_historical_csv_network_retry",
+      "started_kst": "2026-11-29T23:31:37.781523+09:00",
+      "authenticated": false,
+      "endpoint": "https://t-data.seoul.go.kr/dataprovide/download.do?id=11339",
+      "params": {},
+      "http": 200,
+      "bytes": 146192,
+      "sha256": "b1b58c6e7dc1791a454502f728378f7f5029994947f27d3eac33631c4f0f452b",
+      "content_type": "application/octet-stream",
+      "server_date": "Sun, 29 Nov 2026 14:31:32 GMT",
+      "finished_kst": "2026-11-29T23:31:37.844940+09:00",
+      "elapsed_ms": 62.0
+    },
+    {
+      "label": "subway_master_page_network_retry",
+      "started_kst": "2026-11-29T23:31:37.859258+09:00",
+      "authenticated": false,
+      "endpoint": "https://t-data.seoul.go.kr/dataprovide/trafficdataviewfile.do?data_id=36",
+      "params": {},
+      "http": 200,
+      "bytes": 27996,
+      "sha256": "c4c89a212ba4ac422762c355deff6b84b85005eeb8016d336610d1f4f81fad3e",
+      "content_type": "text/html; charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:31:32 GMT",
+      "finished_kst": "2026-11-29T23:31:37.901827+09:00",
+      "elapsed_ms": 31.0
+    },
+    {
+      "label": "subway_spec_network_retry",
+      "started_kst": "2026-11-29T23:31:37.915491+09:00",
+      "authenticated": false,
+      "endpoint": "https://data.seoul.go.kr/dataList/openApiView.do?infId=OA-22723&srvType=A",
+      "params": {},
+      "http": 200,
+      "bytes": 22478,
+      "sha256": "eb5920bbd873510146852ee4f031aa11879b7a3d6cb9690e155b406a64070fb3",
+      "content_type": "text/html;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:31:32 GMT",
+      "finished_kst": "2026-11-29T23:31:38.495304+09:00",
+      "elapsed_ms": 578.0
+    },
+    {
+      "label": "subway_day_20261129",
+      "started_kst": "2026-11-29T23:31:39.056375+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/10/20261129",
+      "params": {},
+      "http": 200,
+      "bytes": 227,
+      "sha256": "53239f6c9eb3751d6d669d0a0388613fb5689346cff8da72d29b4522f7db4b40",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:31:33 GMT",
+      "finished_kst": "2026-11-29T23:31:39.187057+09:00",
+      "elapsed_ms": 141.0
+    },
+    {
+      "label": "subway_day_20261128",
+      "started_kst": "2026-11-29T23:31:39.205048+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/10/20261128",
+      "params": {},
+      "http": 200,
+      "bytes": 3880,
+      "sha256": "d5f281f3557dfe4b35b0bcb568abdacd01dcbc52400eb3c52cb444e19234a50a",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:31:33 GMT",
+      "finished_kst": "2026-11-29T23:31:39.350503+09:00",
+      "elapsed_ms": 141.0
+    },
+    {
+      "label": "subway_day_20261127",
+      "started_kst": "2026-11-29T23:31:39.356960+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/10/20261127",
+      "params": {},
+      "http": 200,
+      "bytes": 3880,
+      "sha256": "a9ca70a509cdaed82510b8656b0a8ddce851793ae357eecf31de4b3b267f231a",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:31:34 GMT",
+      "finished_kst": "2026-11-29T23:31:39.508870+09:00",
+      "elapsed_ms": 156.0
+    },
+    {
+      "label": "bus_live_1",
+      "started_kst": "2026-11-29T23:33:12.611452+09:00",
+      "authenticated": true,
+      "endpoint": "https://t-data.seoul.go.kr/apig/apiman-gateway/tapi/v2xBusStationCrowdedInformation/1.0/",
+      "params": {
+        "apiKey": "[REDACTED]",
+        "type": "json",
+        "pageNo": 1,
+        "numOfRows": 100
+      },
+      "http": 200,
+      "bytes": 31191,
+      "sha256": "78f078c167a8eae877d9c30e78732446bc0412386a8ce2104001022010343ced",
+      "content_type": "application/json",
+      "server_date": "Sun, 29 Nov 2026 14:33:07 GMT",
+      "finished_kst": "2026-11-29T23:33:13.434799+09:00",
+      "elapsed_ms": 812.0
+    },
+    {
+      "label": "crosswalk_live_1",
+      "started_kst": "2026-11-29T23:33:13.452241+09:00",
+      "authenticated": true,
+      "endpoint": "https://t-data.seoul.go.kr/apig/apiman-gateway/tapi/v2xCrosswalkPedestrianInformation/1.0/",
+      "params": {
+        "apiKey": "[REDACTED]",
+        "type": "json",
+        "pageNo": 1,
+        "numOfRows": 100
+      },
+      "http": 200,
+      "bytes": 35774,
+      "sha256": "ee6ba7164d478dc457146d968cf47890288c0cfd7cbf9055276f31028f20a32c",
+      "content_type": "application/json",
+      "server_date": "Sun, 29 Nov 2026 14:33:08 GMT",
+      "finished_kst": "2026-11-29T23:33:13.500701+09:00",
+      "elapsed_ms": 47.0
+    },
+    {
+      "label": "bus_live_2",
+      "started_kst": "2026-11-29T23:33:43.529319+09:00",
+      "authenticated": true,
+      "endpoint": "https://t-data.seoul.go.kr/apig/apiman-gateway/tapi/v2xBusStationCrowdedInformation/1.0/",
+      "params": {
+        "apiKey": "[REDACTED]",
+        "type": "json",
+        "pageNo": 2,
+        "numOfRows": 100
+      },
+      "http": 200,
+      "bytes": 31190,
+      "sha256": "80d11360b0a48df9f896ad276ee6d7f30254888d5542a2c0ce9a76d6342f67a1",
+      "content_type": "application/json",
+      "server_date": "Sun, 29 Nov 2026 14:33:38 GMT",
+      "finished_kst": "2026-11-29T23:33:43.574802+09:00",
+      "elapsed_ms": 31.0
+    },
+    {
+      "label": "crosswalk_live_2",
+      "started_kst": "2026-11-29T23:33:43.609542+09:00",
+      "authenticated": true,
+      "endpoint": "https://t-data.seoul.go.kr/apig/apiman-gateway/tapi/v2xCrosswalkPedestrianInformation/1.0/",
+      "params": {
+        "apiKey": "[REDACTED]",
+        "type": "json",
+        "pageNo": 2,
+        "numOfRows": 100
+      },
+      "http": 200,
+      "bytes": 35767,
+      "sha256": "b77ae08be25f5d6731e807139e019f4a001a17e69d9e927f6eda5e01ff1bf774",
+      "content_type": "application/json",
+      "server_date": "Sun, 29 Nov 2026 14:33:38 GMT",
+      "finished_kst": "2026-11-29T23:33:43.643857+09:00",
+      "elapsed_ms": 31.0
+    },
+    {
+      "label": "bus_live_3",
+      "started_kst": "2026-11-29T23:34:13.666033+09:00",
+      "authenticated": true,
+      "endpoint": "https://t-data.seoul.go.kr/apig/apiman-gateway/tapi/v2xBusStationCrowdedInformation/1.0/",
+      "params": {
+        "apiKey": "[REDACTED]",
+        "type": "json",
+        "pageNo": 1,
+        "numOfRows": 100
+      },
+      "http": 200,
+      "bytes": 31191,
+      "sha256": "78f078c167a8eae877d9c30e78732446bc0412386a8ce2104001022010343ced",
+      "content_type": "application/json",
+      "server_date": "Sun, 29 Nov 2026 14:34:08 GMT",
+      "finished_kst": "2026-11-29T23:34:13.680182+09:00",
+      "elapsed_ms": 15.0
+    },
+    {
+      "label": "crosswalk_live_3",
+      "started_kst": "2026-11-29T23:34:13.706669+09:00",
+      "authenticated": true,
+      "endpoint": "https://t-data.seoul.go.kr/apig/apiman-gateway/tapi/v2xCrosswalkPedestrianInformation/1.0/",
+      "params": {
+        "apiKey": "[REDACTED]",
+        "type": "json",
+        "pageNo": 1,
+        "numOfRows": 100
+      },
+      "http": 200,
+      "bytes": 35774,
+      "sha256": "ee6ba7164d478dc457146d968cf47890288c0cfd7cbf9055276f31028f20a32c",
+      "content_type": "application/json",
+      "server_date": "Sun, 29 Nov 2026 14:34:08 GMT",
+      "finished_kst": "2026-11-29T23:34:13.713441+09:00",
+      "elapsed_ms": 0.0
+    },
+    {
+      "label": "subway_master_csv",
+      "started_kst": "2026-11-29T23:34:30.118128+09:00",
+      "authenticated": false,
+      "endpoint": "https://t-data.seoul.go.kr/dataprovide/download.do?id=10229",
+      "params": {},
+      "http": 200,
+      "bytes": 38362,
+      "sha256": "f6a1eb4282660041ce791ef9391848f320a3b8f7ea7ffbd4365372ea6e5b1608",
+      "content_type": "application/octet-stream",
+      "server_date": "Sun, 29 Nov 2026 14:34:25 GMT",
+      "finished_kst": "2026-11-29T23:34:30.569332+09:00",
+      "elapsed_ms": 453.0
+    },
+    {
+      "label": "subway_station_0150",
+      "started_kst": "2026-11-29T23:34:30.588024+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/1000/20261128/0150",
+      "params": {},
+      "http": 200,
+      "bytes": 131830,
+      "sha256": "8ef90f3ffc2c53ecc780dbab248724e5ca43be317e2a4eeb42082053f2adddba",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:34:25 GMT",
+      "finished_kst": "2026-11-29T23:34:31.017547+09:00",
+      "elapsed_ms": 438.0
+    },
+    {
+      "label": "subway_station_150",
+      "started_kst": "2026-11-29T23:34:31.035096+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/1000/20261128/150",
+      "params": {},
+      "http": 200,
+      "bytes": 229,
+      "sha256": "8c77593770342cee6bc279157bf18af1e214e696da78a7d21207f6e71402daf7",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:34:25 GMT",
+      "finished_kst": "2026-11-29T23:34:31.204974+09:00",
+      "elapsed_ms": 171.0
+    },
+    {
+      "label": "subway_station_0152",
+      "started_kst": "2026-11-29T23:34:31.240747+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/1000/20261128/0152",
+      "params": {},
+      "http": 200,
+      "bytes": 105818,
+      "sha256": "66fe52d2eb17d498adc4d9e977979d34dd1b33503b24e317e4a3f46bebc7f01d",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:34:25 GMT",
+      "finished_kst": "2026-11-29T23:34:31.468253+09:00",
+      "elapsed_ms": 234.0
+    },
+    {
+      "label": "subway_hour08_0150",
+      "started_kst": "2026-11-29T23:37:00.874239+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/100/20261128/0150/%EC%84%9C%EC%9A%B8%EC%97%AD/08",
+      "params": {},
+      "http": 200,
+      "bytes": 6485,
+      "sha256": "e7ed96afff2af5fe4ed94428b789cc80c564a128a9b4fb04a3bf8f27dc77b135",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:36:56 GMT",
+      "finished_kst": "2026-11-29T23:37:01.708796+09:00",
+      "elapsed_ms": 828.0
+    },
+    {
+      "label": "subway_hour08_0152",
+      "started_kst": "2026-11-29T23:37:01.724673+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/100/20261128/0152/%EC%A2%85%EA%B0%81/08",
+      "params": {},
+      "http": 200,
+      "bytes": 5698,
+      "sha256": "8e485141b949a0bab217812d778e197b75cef13d9c6ee29921fb38eca0dccfa5",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:36:56 GMT",
+      "finished_kst": "2026-11-29T23:37:02.342204+09:00",
+      "elapsed_ms": 625.0
+    },
+    {
+      "label": "subway_station_0151",
+      "started_kst": "2026-11-29T23:38:07.977912+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/1000/20261128/0151",
+      "params": {},
+      "http": 200,
+      "bytes": 112157,
+      "sha256": "a280f6d229fbbcafe1286114756f5f647ca9c6f438de2956b13581e62190e454",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:38:02 GMT",
+      "finished_kst": "2026-11-29T23:38:08.393204+09:00",
+      "elapsed_ms": 422.0
+    },
+    {
+      "label": "subway_station_0425",
+      "started_kst": "2026-11-29T23:38:08.425515+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/1000/20261128/0425",
+      "params": {},
+      "http": 200,
+      "bytes": 115196,
+      "sha256": "be72839eea5f5144e8655fef0fe011389db2f2783032780e073796636b22ffda",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:38:03 GMT",
+      "finished_kst": "2026-11-29T23:38:08.626562+09:00",
+      "elapsed_ms": 203.0
+    },
+    {
+      "label": "subway_station_2534",
+      "started_kst": "2026-11-29T23:38:08.654003+09:00",
+      "authenticated": true,
+      "endpoint": "http://openapi.seoul.go.kr:8088/[REDACTED]/xml/getStnPsgr/1/1000/20261128/2534",
+      "params": {},
+      "http": 200,
+      "bytes": 110543,
+      "sha256": "198fa629dbb5d5ca58521c102feaccf283295ad74450ee7e947841672fff2699",
+      "content_type": "application/xml;charset=UTF-8",
+      "server_date": "Sun, 29 Nov 2026 14:38:03 GMT",
+      "finished_kst": "2026-11-29T23:38:08.864137+09:00",
+      "elapsed_ms": 203.0
+    }
+  ],
+  "tdata": {
+    "bus": {
+      "samples": [
+        {
+          "label": "bus_live_1",
+          "page": 1,
+          "requested_kst": "2026-11-29T23:33:12.611452+09:00",
+          "rows": 100,
+          "cameras": 4,
+          "valid_station_ids": [
+            "10017",
+            "13044",
+            "14062",
+            "14068"
+          ],
+          "registration_min_kst": "2026-11-29T23:00:00+09:00",
+          "registration_max_kst": "2026-11-29T23:28:48+09:00",
+          "newest_registration_age_seconds": 264.611,
+          "utc_minus_assumed_kst_seconds": {
+            "32400.0": 100
+          },
+          "semantic_sha256": "a40c442d271544dd9009ae796bd57ea538c715e396feeb411f6a016d6b60eafe"
+        },
+        {
+          "label": "bus_live_2",
+          "page": 2,
+          "requested_kst": "2026-11-29T23:33:43.529319+09:00",
+          "rows": 100,
+          "cameras": 1,
+          "valid_station_ids": [
+            "14062"
+          ],
+          "registration_min_kst": "2026-11-29T23:04:49+09:00",
+          "registration_max_kst": "2026-11-29T23:08:38+09:00",
+          "newest_registration_age_seconds": 1505.529,
+          "utc_minus_assumed_kst_seconds": {
+            "32400.0": 100
+          },
+          "semantic_sha256": "e91f43fa4f07e44790adaff2eecdcad17f362ac1a08a041e7059bd98e23ef27a"
+        },
+        {
+          "label": "bus_live_3",
+          "page": 1,
+          "requested_kst": "2026-11-29T23:34:13.666033+09:00",
+          "rows": 100,
+          "cameras": 4,
+          "valid_station_ids": [
+            "10017",
+            "13044",
+            "14062",
+            "14068"
+          ],
+          "registration_min_kst": "2026-11-29T23:00:00+09:00",
+          "registration_max_kst": "2026-11-29T23:28:48+09:00",
+          "newest_registration_age_seconds": 325.666,
+          "utc_minus_assumed_kst_seconds": {
+            "32400.0": 100
+          },
+          "semantic_sha256": "a40c442d271544dd9009ae796bd57ea538c715e396feeb411f6a016d6b60eafe"
+        }
+      ],
+      "received": 300,
+      "distinct_rows": 200,
+      "camera_count": 4,
+      "camera_coordinate_counts": {
+        "DLD1090002100": 1,
+        "DLD1120000300": 1,
+        "DLD1120000900": 1,
+        "DLD1120006100": 1
+      },
+      "coordinates": 4,
+      "fields": [
+        "cameraId",
+        "detcLat",
+        "detcLot",
+        "itisCd",
+        "linkId",
+        "objId",
+        "regDt",
+        "rgtrId",
+        "sttnId",
+        "trsmDy",
+        "trsmMs",
+        "trsmMt",
+        "trsmTm",
+        "trsmUtcTime",
+        "trsmYear"
+      ],
+      "itis": {
+        "1545": 171,
+        "1546": 29
+      },
+      "null_counts": {
+        "cameraId": 0,
+        "detcLat": 0,
+        "detcLot": 0,
+        "itisCd": 0,
+        "linkId": 0,
+        "objId": 0,
+        "regDt": 0,
+        "rgtrId": 0,
+        "sttnId": 0,
+        "trsmDy": 0,
+        "trsmMs": 0,
+        "trsmMt": 0,
+        "trsmTm": 0,
+        "trsmUtcTime": 0,
+        "trsmYear": 0
+      },
+      "intersection_ids": [],
+      "simultaneous_multirow_groups": 0,
+      "objDetcCnt_range": null,
+      "example": {
+        "cameraId": "DLD1090002100",
+        "trsmUtcTime": 1795993419754.0,
+        "objId": "0000530238",
+        "trsmDy": 29,
+        "itisCd": "1545",
+        "trsmYear": "2026",
+        "trsmMt": "11",
+        "trsmTm": "230339",
+        "trsmMs": "754",
+        "detcLot": 127.0325097,
+        "detcLat": 37.6449915,
+        "linkId": "1090001701,1090001702",
+        "sttnId": "10017",
+        "rgtrId": "v2x",
+        "regDt": "2026-11-29T14:03:39.000+00:00"
+      }
+    },
+    "crosswalk": {
+      "samples": [
+        {
+          "label": "crosswalk_live_1",
+          "page": 1,
+          "requested_kst": "2026-11-29T23:33:13.452241+09:00",
+          "rows": 100,
+          "cameras": 1,
+          "valid_station_ids": [],
+          "registration_min_kst": "2026-11-29T23:00:27+09:00",
+          "registration_max_kst": "2026-11-29T23:19:18+09:00",
+          "newest_registration_age_seconds": 835.452,
+          "utc_minus_assumed_kst_seconds": {
+            "32400.0": 100
+          },
+          "semantic_sha256": "990559ff43d196e1dbbdb83e0a1b082a64e0dcc976aed3426dd6df016c2aafb6"
+        },
+        {
+          "label": "crosswalk_live_2",
+          "page": 2,
+          "requested_kst": "2026-11-29T23:33:43.609542+09:00",
+          "rows": 100,
+          "cameras": 1,
+          "valid_station_ids": [],
+          "registration_min_kst": "2026-11-29T23:19:19+09:00",
+          "registration_max_kst": "2026-11-29T23:32:14+09:00",
+          "newest_registration_age_seconds": 89.61,
+          "utc_minus_assumed_kst_seconds": {
+            "32400.0": 100
+          },
+          "semantic_sha256": "cc114247ecc3d72f5096823737f9f684fde41aea1ae38c4d00ae53f3b6b3215f"
+        },
+        {
+          "label": "crosswalk_live_3",
+          "page": 1,
+          "requested_kst": "2026-11-29T23:34:13.706669+09:00",
+          "rows": 100,
+          "cameras": 1,
+          "valid_station_ids": [],
+          "registration_min_kst": "2026-11-29T23:00:27+09:00",
+          "registration_max_kst": "2026-11-29T23:19:18+09:00",
+          "newest_registration_age_seconds": 895.707,
+          "utc_minus_assumed_kst_seconds": {
+            "32400.0": 100
+          },
+          "semantic_sha256": "990559ff43d196e1dbbdb83e0a1b082a64e0dcc976aed3426dd6df016c2aafb6"
+        }
+      ],
+      "received": 300,
+      "distinct_rows": 200,
+      "camera_count": 1,
+      "camera_coordinate_counts": {
+        "DLD1000000900": 148
+      },
+      "coordinates": 148,
+      "fields": [
+        "cameraId",
+        "detcLat",
+        "detcLot",
+        "eventStatNm",
+        "itisCd",
+        "itstId",
+        "linkId",
+        "objDetcCnt",
+        "objId",
+        "regDt",
+        "rgtrId",
+        "trsmDy",
+        "trsmMs",
+        "trsmMt",
+        "trsmTm",
+        "trsmUtcTime",
+        "trsmYear"
+      ],
+      "itis": {
+        "1286": 200
+      },
+      "null_counts": {
+        "cameraId": 0,
+        "detcLat": 0,
+        "detcLot": 0,
+        "eventStatNm": 200,
+        "itisCd": 0,
+        "itstId": 0,
+        "linkId": 0,
+        "objDetcCnt": 0,
+        "objId": 0,
+        "regDt": 0,
+        "rgtrId": 0,
+        "trsmDy": 0,
+        "trsmMs": 0,
+        "trsmMt": 0,
+        "trsmTm": 0,
+        "trsmUtcTime": 0,
+        "trsmYear": 0
+      },
+      "intersection_ids": [
+        "1619"
+      ],
+      "simultaneous_multirow_groups": 34,
+      "objDetcCnt_range": [
+        1.0,
+        4.0
+      ],
+      "example": {
+        "cameraId": "DLD1000000900",
+        "trsmUtcTime": 1795993227404.0,
+        "objId": "0000005097",
+        "trsmDy": 29,
+        "itisCd": "1286",
+        "trsmYear": "2026",
+        "trsmMt": "11",
+        "trsmTm": "230027",
+        "trsmMs": "404",
+        "detcLot": 126.9713691,
+        "detcLat": 37.569759,
+        "linkId": "1000022501,1000022402",
+        "objDetcCnt": 1.0,
+        "eventStatNm": null,
+        "itstId": "1619",
+        "rgtrId": "v2x",
+        "regDt": "2026-11-29T14:00:27.000+00:00"
+      }
+    }
+  },
+  "subway": {
+    "subway_day_20261127": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "62685",
+      "rows": 10,
+      "example": {
+        "pasngDe": "20261127",
+        "pasngHr": "23",
+        "lineNm": "8호선",
+        "stnCd": "2828",
+        "stnNo": "821",
+        "stnNm": "남위례",
+        "trnscdSeCd": "C",
+        "trnscdSeCdNm": "1회용교통카드",
+        "trnscdUserSeCd": "11",
+        "trnscdUserSeCdNm": "일반",
+        "rideNope": "1",
+        "gffNope": "4",
+        "crtrYmd": "20261127"
+      },
+      "stations": [
+        [
+          "2828",
+          "821",
+          "남위례",
+          "8호선"
+        ]
+      ],
+      "hours": {
+        "23": [
+          121,
+          379,
+          10
+        ]
+      },
+      "fields": [
+        "crtrYmd",
+        "gffNope",
+        "lineNm",
+        "pasngDe",
+        "pasngHr",
+        "rideNope",
+        "stnCd",
+        "stnNm",
+        "stnNo",
+        "trnscdSeCd",
+        "trnscdSeCdNm",
+        "trnscdUserSeCd",
+        "trnscdUserSeCdNm"
+      ]
+    },
+    "subway_day_20261128": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "63223",
+      "rows": 10,
+      "example": {
+        "pasngDe": "20261128",
+        "pasngHr": "23",
+        "lineNm": "8호선",
+        "stnCd": "2828",
+        "stnNo": "821",
+        "stnNm": "남위례",
+        "trnscdSeCd": "C",
+        "trnscdSeCdNm": "1회용교통카드",
+        "trnscdUserSeCd": "11",
+        "trnscdUserSeCdNm": "일반",
+        "rideNope": "1",
+        "gffNope": "0",
+        "crtrYmd": "20261128"
+      },
+      "stations": [
+        [
+          "2827",
+          "827",
+          "모란",
+          "8호선"
+        ],
+        [
+          "2828",
+          "821",
+          "남위례",
+          "8호선"
+        ]
+      ],
+      "hours": {
+        "23": [
+          85,
+          245,
+          10
+        ]
+      },
+      "fields": [
+        "crtrYmd",
+        "gffNope",
+        "lineNm",
+        "pasngDe",
+        "pasngHr",
+        "rideNope",
+        "stnCd",
+        "stnNm",
+        "stnNo",
+        "trnscdSeCd",
+        "trnscdSeCdNm",
+        "trnscdUserSeCd",
+        "trnscdUserSeCdNm"
+      ]
+    },
+    "subway_day_20261129": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "0",
+      "rows": 0,
+      "example": null,
+      "stations": [],
+      "hours": {},
+      "fields": []
+    },
+    "subway_hour08_0150": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "17",
+      "rows": 17,
+      "example": {
+        "pasngDe": "20261128",
+        "pasngHr": "08",
+        "lineNm": "1호선",
+        "stnCd": "0150",
+        "stnNo": "133",
+        "stnNm": "서울역",
+        "trnscdSeCd": "C",
+        "trnscdSeCdNm": "1회용교통카드",
+        "trnscdUserSeCd": "43",
+        "trnscdUserSeCdNm": "중국어 일반",
+        "rideNope": "2",
+        "gffNope": "3",
+        "crtrYmd": "20261128"
+      },
+      "stations": [
+        [
+          "0150",
+          "133",
+          "서울역",
+          "1호선"
+        ]
+      ],
+      "hours": {
+        "08": [
+          3722,
+          4321,
+          17
+        ]
+      },
+      "fields": [
+        "crtrYmd",
+        "gffNope",
+        "lineNm",
+        "pasngDe",
+        "pasngHr",
+        "rideNope",
+        "stnCd",
+        "stnNm",
+        "stnNo",
+        "trnscdSeCd",
+        "trnscdSeCdNm",
+        "trnscdUserSeCd",
+        "trnscdUserSeCdNm"
+      ]
+    },
+    "subway_hour08_0152": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "15",
+      "rows": 15,
+      "example": {
+        "pasngDe": "20261128",
+        "pasngHr": "08",
+        "lineNm": "1호선",
+        "stnCd": "0152",
+        "stnNo": "131",
+        "stnNm": "종각",
+        "trnscdSeCd": "C",
+        "trnscdSeCdNm": "1회용교통카드",
+        "trnscdUserSeCd": "45",
+        "trnscdUserSeCdNm": "일어 어린이",
+        "rideNope": "3",
+        "gffNope": "1",
+        "crtrYmd": "20261128"
+      },
+      "stations": [
+        [
+          "0152",
+          "131",
+          "종각",
+          "1호선"
+        ]
+      ],
+      "hours": {
+        "08": [
+          323,
+          1336,
+          15
+        ]
+      },
+      "fields": [
+        "crtrYmd",
+        "gffNope",
+        "lineNm",
+        "pasngDe",
+        "pasngHr",
+        "rideNope",
+        "stnCd",
+        "stnNm",
+        "stnNo",
+        "trnscdSeCd",
+        "trnscdSeCdNm",
+        "trnscdUserSeCd",
+        "trnscdUserSeCdNm"
+      ]
+    },
+    "subway_station_0150": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "357",
+      "rows": 357,
+      "example": {
+        "pasngDe": "20261128",
+        "pasngHr": "23",
+        "lineNm": "1호선",
+        "stnCd": "0150",
+        "stnNo": "133",
+        "stnNm": "서울역",
+        "trnscdSeCd": "C",
+        "trnscdSeCdNm": "1회용교통카드",
+        "trnscdUserSeCd": "43",
+        "trnscdUserSeCdNm": "중국어 일반",
+        "rideNope": "7",
+        "gffNope": "2",
+        "crtrYmd": "20261128"
+      },
+      "stations": [
+        [
+          "0150",
+          "133",
+          "서울역",
+          "1호선"
+        ]
+      ],
+      "hours": {
+        "00": [
+          102,
+          655,
+          13
+        ],
+        "01": [
+          0,
+          1,
+          1
+        ],
+        "04": [
+          29,
+          2,
+          7
+        ],
+        "05": [
+          405,
+          461,
+          12
+        ],
+        "06": [
+          825,
+          2267,
+          15
+        ],
+        "07": [
+          1567,
+          2800,
+          16
+        ],
+        "08": [
+          3722,
+          4321,
+          17
+        ],
+        "09": [
+          4514,
+          5561,
+          19
+        ],
+        "10": [
+          5316,
+          5804,
+          19
+        ],
+        "11": [
+          5579,
+          6484,
+          20
+        ],
+        "12": [
+          5978,
+          7270,
+          18
+        ],
+        "13": [
+          6148,
+          7736,
+          18
+        ],
+        "14": [
+          5476,
+          7050,
+          18
+        ],
+        "15": [
+          6777,
+          7802,
+          19
+        ],
+        "16": [
+          6894,
+          8796,
+          19
+        ],
+        "17": [
+          6911,
+          8942,
+          20
+        ],
+        "18": [
+          5117,
+          8184,
+          19
+        ],
+        "19": [
+          5090,
+          7271,
+          19
+        ],
+        "20": [
+          4152,
+          6086,
+          18
+        ],
+        "21": [
+          4241,
+          6010,
+          18
+        ],
+        "22": [
+          2963,
+          4568,
+          17
+        ],
+        "23": [
+          1452,
+          2655,
+          15
+        ]
+      },
+      "fields": [
+        "crtrYmd",
+        "gffNope",
+        "lineNm",
+        "pasngDe",
+        "pasngHr",
+        "rideNope",
+        "stnCd",
+        "stnNm",
+        "stnNo",
+        "trnscdSeCd",
+        "trnscdSeCdNm",
+        "trnscdUserSeCd",
+        "trnscdUserSeCdNm"
+      ]
+    },
+    "subway_station_0151": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "307",
+      "rows": 307,
+      "example": {
+        "pasngDe": "20261128",
+        "pasngHr": "23",
+        "lineNm": "1호선",
+        "stnCd": "0151",
+        "stnNo": "132",
+        "stnNm": "시청",
+        "trnscdSeCd": "C",
+        "trnscdSeCdNm": "1회용교통카드",
+        "trnscdUserSeCd": "45",
+        "trnscdUserSeCdNm": "일어 어린이",
+        "rideNope": "1",
+        "gffNope": "1",
+        "crtrYmd": "20261128"
+      },
+      "stations": [
+        [
+          "0151",
+          "132",
+          "시청",
+          "1호선"
+        ]
+      ],
+      "hours": {
+        "00": [
+          21,
+          177,
+          7
+        ],
+        "04": [
+          0,
+          0,
+          4
+        ],
+        "05": [
+          54,
+          159,
+          9
+        ],
+        "06": [
+          104,
+          776,
+          12
+        ],
+        "07": [
+          187,
+          693,
+          13
+        ],
+        "08": [
+          335,
+          1070,
+          15
+        ],
+        "09": [
+          370,
+          1658,
+          16
+        ],
+        "10": [
+          512,
+          1848,
+          18
+        ],
+        "11": [
+          644,
+          2517,
+          17
+        ],
+        "12": [
+          887,
+          2355,
+          18
+        ],
+        "13": [
+          1152,
+          2614,
+          17
+        ],
+        "14": [
+          1975,
+          2498,
+          18
+        ],
+        "15": [
+          2204,
+          2658,
+          17
+        ],
+        "16": [
+          2235,
+          2822,
+          17
+        ],
+        "17": [
+          2204,
+          2712,
+          17
+        ],
+        "18": [
+          1812,
+          2123,
+          17
+        ],
+        "19": [
+          1564,
+          1453,
+          15
+        ],
+        "20": [
+          1646,
+          1383,
+          15
+        ],
+        "21": [
+          1335,
+          1387,
+          15
+        ],
+        "22": [
+          891,
+          1080,
+          15
+        ],
+        "23": [
+          266,
+          682,
+          15
+        ]
+      },
+      "fields": [
+        "crtrYmd",
+        "gffNope",
+        "lineNm",
+        "pasngDe",
+        "pasngHr",
+        "rideNope",
+        "stnCd",
+        "stnNm",
+        "stnNo",
+        "trnscdSeCd",
+        "trnscdSeCdNm",
+        "trnscdUserSeCd",
+        "trnscdUserSeCdNm"
+      ]
+    },
+    "subway_station_0152": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "290",
+      "rows": 290,
+      "example": {
+        "pasngDe": "20261128",
+        "pasngHr": "23",
+        "lineNm": "1호선",
+        "stnCd": "0152",
+        "stnNo": "131",
+        "stnNm": "종각",
+        "trnscdSeCd": "C",
+        "trnscdSeCdNm": "1회용교통카드",
+        "trnscdUserSeCd": "43",
+        "trnscdUserSeCdNm": "중국어 일반",
+        "rideNope": "0",
+        "gffNope": "3",
+        "crtrYmd": "20261128"
+      },
+      "stations": [
+        [
+          "0152",
+          "131",
+          "종각",
+          "1호선"
+        ]
+      ],
+      "hours": {
+        "00": [
+          32,
+          454,
+          8
+        ],
+        "01": [
+          0,
+          1,
+          1
+        ],
+        "04": [
+          6,
+          1,
+          6
+        ],
+        "05": [
+          159,
+          88,
+          6
+        ],
+        "06": [
+          145,
+          591,
+          8
+        ],
+        "07": [
+          237,
+          741,
+          10
+        ],
+        "08": [
+          323,
+          1336,
+          15
+        ],
+        "09": [
+          417,
+          2318,
+          15
+        ],
+        "10": [
+          553,
+          2329,
+          16
+        ],
+        "11": [
+          927,
+          3261,
+          16
+        ],
+        "12": [
+          1195,
+          2902,
+          15
+        ],
+        "13": [
+          1479,
+          3930,
+          16
+        ],
+        "14": [
+          2049,
+          2886,
+          16
+        ],
+        "15": [
+          2681,
+          3457,
+          16
+        ],
+        "16": [
+          3015,
+          4125,
+          17
+        ],
+        "17": [
+          2749,
+          4090,
+          19
+        ],
+        "18": [
+          2606,
+          3219,
+          16
+        ],
+        "19": [
+          2338,
+          2147,
+          17
+        ],
+        "20": [
+          2708,
+          1949,
+          16
+        ],
+        "21": [
+          2653,
+          1968,
+          15
+        ],
+        "22": [
+          2083,
+          1792,
+          14
+        ],
+        "23": [
+          1007,
+          1408,
+          12
+        ]
+      },
+      "fields": [
+        "crtrYmd",
+        "gffNope",
+        "lineNm",
+        "pasngDe",
+        "pasngHr",
+        "rideNope",
+        "stnCd",
+        "stnNm",
+        "stnNo",
+        "trnscdSeCd",
+        "trnscdSeCdNm",
+        "trnscdUserSeCd",
+        "trnscdUserSeCdNm"
+      ]
+    },
+    "subway_station_0425": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "301",
+      "rows": 301,
+      "example": {
+        "pasngDe": "20261128",
+        "pasngHr": "23",
+        "lineNm": "4호선",
+        "stnCd": "0425",
+        "stnNo": "425",
+        "stnNm": "회현(남대문시장)",
+        "trnscdSeCd": "C",
+        "trnscdSeCdNm": "1회용교통카드",
+        "trnscdUserSeCd": "43",
+        "trnscdUserSeCdNm": "중국어 일반",
+        "rideNope": "2",
+        "gffNope": "5",
+        "crtrYmd": "20261128"
+      },
+      "stations": [
+        [
+          "0425",
+          "425",
+          "회현(남대문시장)",
+          "4호선"
+        ]
+      ],
+      "hours": {
+        "00": [
+          1,
+          39,
+          3
+        ],
+        "04": [
+          6,
+          0,
+          4
+        ],
+        "05": [
+          31,
+          29,
+          9
+        ],
+        "06": [
+          84,
+          437,
+          11
+        ],
+        "07": [
+          129,
+          642,
+          9
+        ],
+        "08": [
+          285,
+          1460,
+          15
+        ],
+        "09": [
+          475,
+          3131,
+          17
+        ],
+        "10": [
+          859,
+          4622,
+          20
+        ],
+        "11": [
+          1375,
+          5224,
+          18
+        ],
+        "12": [
+          2159,
+          5254,
+          15
+        ],
+        "13": [
+          2876,
+          5183,
+          16
+        ],
+        "14": [
+          3954,
+          5573,
+          19
+        ],
+        "15": [
+          4562,
+          5104,
+          17
+        ],
+        "16": [
+          4861,
+          4239,
+          17
+        ],
+        "17": [
+          4382,
+          3454,
+          18
+        ],
+        "18": [
+          3185,
+          2485,
+          17
+        ],
+        "19": [
+          2229,
+          1646,
+          19
+        ],
+        "20": [
+          2241,
+          1015,
+          17
+        ],
+        "21": [
+          843,
+          1053,
+          16
+        ],
+        "22": [
+          592,
+          496,
+          15
+        ],
+        "23": [
+          94,
+          255,
+          9
+        ]
+      },
+      "fields": [
+        "crtrYmd",
+        "gffNope",
+        "lineNm",
+        "pasngDe",
+        "pasngHr",
+        "rideNope",
+        "stnCd",
+        "stnNm",
+        "stnNo",
+        "trnscdSeCd",
+        "trnscdSeCdNm",
+        "trnscdUserSeCd",
+        "trnscdUserSeCdNm"
+      ]
+    },
+    "subway_station_150": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "0",
+      "rows": 0,
+      "example": null,
+      "stations": [],
+      "hours": {},
+      "fields": []
+    },
+    "subway_station_2534": {
+      "code": "00",
+      "message": "NORMAL_CODE",
+      "total_count": "285",
+      "rows": 285,
+      "example": {
+        "pasngDe": "20261128",
+        "pasngHr": "23",
+        "lineNm": "5호선",
+        "stnCd": "2534",
+        "stnNo": "533",
+        "stnNm": "광화문(세종문화회관)",
+        "trnscdSeCd": "C",
+        "trnscdSeCdNm": "1회용교통카드",
+        "trnscdUserSeCd": "11",
+        "trnscdUserSeCdNm": "일반",
+        "rideNope": "0",
+        "gffNope": "2",
+        "crtrYmd": "20261128"
+      },
+      "stations": [
+        [
+          "2534",
+          "533",
+          "광화문(세종문화회관)",
+          "5호선"
+        ]
+      ],
+      "hours": {
+        "00": [
+          1,
+          57,
+          5
+        ],
+        "04": [
+          0,
+          1,
+          3
+        ],
+        "05": [
+          34,
+          19,
+          9
+        ],
+        "06": [
+          86,
+          734,
+          10
+        ],
+        "07": [
+          159,
+          572,
+          11
+        ],
+        "08": [
+          229,
+          1027,
+          16
+        ],
+        "09": [
+          284,
+          1765,
+          18
+        ],
+        "10": [
+          479,
+          2015,
+          17
+        ],
+        "11": [
+          607,
+          2975,
+          17
+        ],
+        "12": [
+          960,
+          2814,
+          15
+        ],
+        "13": [
+          1302,
+          2646,
+          17
+        ],
+        "14": [
+          2103,
+          2472,
+          17
+        ],
+        "15": [
+          2707,
+          2427,
+          16
+        ],
+        "16": [
+          2958,
+          2717,
+          16
+        ],
+        "17": [
+          2607,
+          2180,
+          17
+        ],
+        "18": [
+          2144,
+          1596,
+          14
+        ],
+        "19": [
+          1916,
+          984,
+          13
+        ],
+        "20": [
+          2076,
+          813,
+          16
+        ],
+        "21": [
+          1809,
+          732,
+          17
+        ],
+        "22": [
+          1009,
+          551,
+          11
+        ],
+        "23": [
+          278,
+          330,
+          10
+        ]
+      },
+      "fields": [
+        "crtrYmd",
+        "gffNope",
+        "lineNm",
+        "pasngDe",
+        "pasngHr",
+        "rideNope",
+        "stnCd",
+        "stnNm",
+        "stnNo",
+        "trnscdSeCd",
+        "trnscdSeCdNm",
+        "trnscdUserSeCd",
+        "trnscdUserSeCdNm"
+      ]
+    }
+  },
+  "masters": {
+    "bus_rows": 11223,
+    "bus_valid_coordinates": 11223,
+    "bus_sha256": "0de717f98670070f9152bd89a024591e46ca908ab837c989c91440f8bb370420",
+    "subway_rows": 784,
+    "subway_valid_coordinates": 784,
+    "subway_unique_names": 655,
+    "subway_missing_coordinates": 0
+  },
+  "bus_live_id_matches": [
+    {
+      "sttnId": "10017",
+      "lat": 37.6449915,
+      "lng": 127.0325097,
+      "official": {
+        "id": "10017",
+        "node_id": "109000017",
+        "name": "우이교.한일병원입구",
+        "lat": 37.6452929962,
+        "lng": 127.0326524367
+      },
+      "distance_m": 35.8
+    },
+    {
+      "sttnId": "13044",
+      "lat": 37.5574092,
+      "lng": 126.9565608,
+      "official": {
+        "id": "13044",
+        "node_id": "113000478",
+        "name": "아현역",
+        "lat": 37.5573893313,
+        "lng": 126.9568854911
+      },
+      "distance_m": 28.71
+    },
+    {
+      "sttnId": "14062",
+      "lat": 37.5554424,
+      "lng": 126.9360033,
+      "official": {
+        "id": "14062",
+        "node_id": "113000420",
+        "name": "신촌오거리.현대백화점",
+        "lat": 37.5553966479,
+        "lng": 126.9358930618
+      },
+      "distance_m": 10.97
+    },
+    {
+      "sttnId": "14068",
+      "lat": 37.5573613,
+      "lng": 126.955065,
+      "official": {
+        "id": "14068",
+        "node_id": "113000477",
+        "name": "아현역",
+        "lat": 37.5572940008,
+        "lng": 126.9549417458
+      },
+      "distance_m": 13.19
+    }
+  ],
+  "bus_historical": {
+    "rows": 1000,
+    "cameras": 15,
+    "registration_min": "2024-10-07T01:22:25.000+00:00",
+    "registration_max": "2024-10-07T01:29:56.000+00:00"
+  },
+  "crosswalk_historical": {
+    "rows": 1000,
+    "cameras": 58,
+    "registration_min": "2024-10-08T08:51:00.000+00:00",
+    "registration_max": "2024-10-08T08:51:04.000+00:00"
+  },
+  "snapshot_mapping": {
+    "source_date": "2026-11-23T15:54:22+09:00",
+    "denominator": 188,
+    "NOT_CURRENT_DATABASE": true,
+    "coverage_500m": {
+      "bus_stop_master": {
+        "count": 186,
+        "percent": 98.94
+      },
+      "subway_station_master": {
+        "count": 143,
+        "percent": 76.06
+      },
+      "bus_live_event_coordinates": {
+        "count": 1,
+        "percent": 0.53
+      },
+      "bus_historical_event_coordinates": {
+        "count": 3,
+        "percent": 1.6
+      },
+      "crosswalk_live_event_coordinates": {
+        "count": 7,
+        "percent": 3.72
+      },
+      "crosswalk_historical_event_coordinates": {
+        "count": 20,
+        "percent": 10.64
+      }
+    },
+    "representatives": [
+      {
+        "festival_id": "fst_01M835BVKPM27M550EDPT50T0C",
+        "name": "2026 남산 나이트 페스티벌",
+        "lat": 37.554828,
+        "lng": 126.979249,
+        "address": "서울특별시 중구 회현동1가 100-115",
+        "bus_stop_master": {
+          "within_500m_unique_points": 19,
+          "nearest_m": 125.51,
+          "nearest": {
+            "id": "02215",
+            "node_id": "101000111",
+            "name": "백범광장",
+            "lat": 37.555737,
+            "lng": 126.980093
+          },
+          "nearby": [
+            {
+              "id": "02215",
+              "node_id": "101000111",
+              "name": "백범광장",
+              "lat": 37.555737,
+              "lng": 126.980093,
+              "distance_m": 125.51
+            },
+            {
+              "id": "03906",
+              "node_id": "101000327",
+              "name": "힐튼호텔",
+              "lat": 37.5547770692,
+              "lng": 126.9772255151,
+              "distance_m": 178.46
+            },
+            {
+              "id": "02284",
+              "node_id": "101000266",
+              "name": "남산공원.구힐튼호텔",
+              "lat": 37.5563677408,
+              "lng": 126.976567168,
+              "distance_m": 291.89
+            },
+            {
+              "id": "02693",
+              "node_id": "101000270",
+              "name": "남산밀레니엄힐튼호텔",
+              "lat": 37.5554665731,
+              "lng": 126.9759752961,
+              "distance_m": 297.19
+            },
+            {
+              "id": "02285",
+              "node_id": "101000265",
+              "name": "남산공원.구힐튼호텔",
+              "lat": 37.5566267411,
+              "lng": 126.9767113404,
+              "distance_m": 300.08
+            },
+            {
+              "id": "03167",
+              "node_id": "102000073",
+              "name": "남산도서관.용산도서관",
+              "lat": 37.552282,
+              "lng": 126.980835,
+              "distance_m": 315.74
+            },
+            {
+              "id": "02120",
+              "node_id": "101000025",
+              "name": "후암삼거리",
+              "lat": 37.5534055956,
+              "lng": 126.9759937564,
+              "distance_m": 327.66
+            },
+            {
+              "id": "03199",
+              "node_id": "102000105",
+              "name": "후암삼거리",
+              "lat": 37.5525408404,
+              "lng": 126.9765772255,
+              "distance_m": 346.63
+            },
+            {
+              "id": "03168",
+              "node_id": "102000074",
+              "name": "남산도서관.용산도서관",
+              "lat": 37.5520442521,
+              "lng": 126.9811340112,
+              "distance_m": 351.32
+            },
+            {
+              "id": "03347",
+              "node_id": "102000316",
+              "name": "남산도서관.용산도서관",
+              "lat": 37.552343667,
+              "lng": 126.9818461928,
+              "distance_m": 358.79
+            },
+            {
+              "id": "03907",
+              "node_id": "102000315",
+              "name": "남산도서관",
+              "lat": 37.5520885865,
+              "lng": 126.9815510765,
+              "distance_m": 366.02
+            },
+            {
+              "id": "02290",
+              "node_id": "101000330",
+              "name": "남산케이블카",
+              "lat": 37.554988,
+              "lng": 126.983558,
+              "distance_m": 380.26
+            },
+            {
+              "id": "02145",
+              "node_id": "101000046",
+              "name": "남대문시장.회현역",
+              "lat": 37.5582675237,
+              "lng": 126.9777650546,
+              "distance_m": 404.21
+            },
+            {
+              "id": "02146",
+              "node_id": "101000047",
+              "name": "남대문시장.회현역",
+              "lat": 37.5584920257,
+              "lng": 126.9784645011,
+              "distance_m": 413.25
+            },
+            {
+              "id": "02220",
+              "node_id": "101000115",
+              "name": "남산케이블카.남산산책로입구",
+              "lat": 37.5552651842,
+              "lng": 126.9839798009,
+              "distance_m": 419.85
+            },
+            {
+              "id": "02218",
+              "node_id": "101000113",
+              "name": "남대문경찰서.서울역10번출구",
+              "lat": 37.554128189,
+              "lng": 126.9738404394,
+              "distance_m": 483.09
+            },
+            {
+              "id": "03198",
+              "node_id": "102000104",
+              "name": "서울역11번출구",
+              "lat": 37.5536168846,
+              "lng": 126.9738943742,
+              "distance_m": 490.86
+            },
+            {
+              "id": "02147",
+              "node_id": "101000048",
+              "name": "남산3호터널",
+              "lat": 37.5583104538,
+              "lng": 126.9827404025,
+              "distance_m": 494.64
+            },
+            {
+              "id": "03200",
+              "node_id": "102000106",
+              "name": "후암시장",
+              "lat": 37.5506891863,
+              "lng": 126.9770644706,
+              "distance_m": 498.88
+            }
+          ]
+        },
+        "subway_station_master": {
+          "within_500m_unique_points": 1,
+          "nearest_m": 419.29,
+          "nearest": {
+            "id": "0425",
+            "name": "회현(남대문시장)",
+            "line": "4호선",
+            "lat": 37.558514,
+            "lng": 126.978246
+          },
+          "nearby": [
+            {
+              "id": "0425",
+              "name": "회현(남대문시장)",
+              "line": "4호선",
+              "lat": 37.558514,
+              "lng": 126.978246,
+              "distance_m": 419.29
+            }
+          ]
+        },
+        "bus_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 2020.47,
+          "nearest": {
+            "lat": 37.5574092,
+            "lng": 126.9565608,
+            "id": "DLD1120000900",
+            "sttnId": "13044",
+            "itstId": null
+          },
+          "nearby": []
+        },
+        "bus_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 1950.38,
+          "nearest": {
+            "lat": 37.5543158,
+            "lng": 126.9571334,
+            "id": "DLD1130014100"
+          },
+          "nearby": []
+        },
+        "crosswalk_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 1795.01,
+          "nearest": {
+            "lat": 37.5697297,
+            "lng": 126.9714183,
+            "id": "DLD1000000900",
+            "sttnId": null,
+            "itstId": "1619"
+          },
+          "nearby": []
+        },
+        "crosswalk_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 1439.01,
+          "nearest": {
+            "lat": 37.5661081,
+            "lng": 126.987251,
+            "id": "DLD1010000500"
+          },
+          "nearby": []
+        }
+      },
+      {
+        "festival_id": "fst_01M835BY51ASQ1TG8KHPA9YA8W",
+        "name": "2026 서울뮤직페스티벌",
+        "lat": 37.517664,
+        "lng": 126.958036,
+        "address": "서울특별시 용산구 양녕로 445",
+        "bus_stop_master": {
+          "within_500m_unique_points": 4,
+          "nearest_m": 52.82,
+          "nearest": {
+            "id": "03340",
+            "node_id": "102000247",
+            "name": "노들섬",
+            "lat": 37.5175161768,
+            "lng": 126.9586051825
+          },
+          "nearby": [
+            {
+              "id": "03340",
+              "node_id": "102000247",
+              "name": "노들섬",
+              "lat": 37.5175161768,
+              "lng": 126.9586051825,
+              "distance_m": 52.82
+            },
+            {
+              "id": "03341",
+              "node_id": "102000248",
+              "name": "노들섬",
+              "lat": 37.5173638437,
+              "lng": 126.959037665,
+              "distance_m": 94.44
+            },
+            {
+              "id": "03338",
+              "node_id": "102000245",
+              "name": "한강대교스카이스위트",
+              "lat": 37.5213307725,
+              "lng": 126.9608161519,
+              "distance_m": 475.77
+            },
+            {
+              "id": "03339",
+              "node_id": "102000246",
+              "name": "한강대교전망카페",
+              "lat": 37.5212359951,
+              "lng": 126.9613434997,
+              "distance_m": 492.8
+            }
+          ]
+        },
+        "subway_station_master": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 680.02,
+          "nearest": {
+            "id": "4118",
+            "name": "노들",
+            "line": "9호선",
+            "lat": 37.512887,
+            "lng": 126.953222
+          },
+          "nearby": []
+        },
+        "bus_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 4421.38,
+          "nearest": {
+            "lat": 37.5574092,
+            "lng": 126.9565608,
+            "id": "DLD1120000900",
+            "sttnId": "13044",
+            "itstId": null
+          },
+          "nearby": []
+        },
+        "bus_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 3640.61,
+          "nearest": {
+            "lat": 37.5503248,
+            "lng": 126.9551524,
+            "id": "DLD1130013100"
+          },
+          "nearby": []
+        },
+        "crosswalk_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 5907.03,
+          "nearest": {
+            "lat": 37.5697223,
+            "lng": 126.9713836,
+            "id": "DLD1000000900",
+            "sttnId": null,
+            "itstId": "1619"
+          },
+          "nearby": []
+        },
+        "crosswalk_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 3674.89,
+          "nearest": {
+            "lat": 37.5506349,
+            "lng": 126.9551718,
+            "id": "DLD1130013800"
+          },
+          "nearby": []
+        }
+      },
+      {
+        "festival_id": "fst_01M835B57450M888RBNEFVRWWA",
+        "name": "서울빛초롱축제",
+        "lat": 37.569204,
+        "lng": 126.977633,
+        "address": "서울특별시 중구 태평로1가 1 청계천(청계광장 ~ 삼일교)",
+        "bus_stop_master": {
+          "within_500m_unique_points": 38,
+          "nearest_m": 54.95,
+          "nearest": {
+            "id": "02247",
+            "node_id": "101000338",
+            "name": "청계광장",
+            "lat": 37.569011,
+            "lng": 126.978207
+          },
+          "nearby": [
+            {
+              "id": "02247",
+              "node_id": "101000338",
+              "name": "청계광장",
+              "lat": 37.569011,
+              "lng": 126.978207,
+              "distance_m": 54.95
+            },
+            {
+              "id": "02901",
+              "node_id": "101000316",
+              "name": "광화문",
+              "lat": 37.5689435666,
+              "lng": 126.9768853297,
+              "distance_m": 71.98
+            },
+            {
+              "id": "01129",
+              "node_id": "100000034",
+              "name": "광화문역6번출구.광화문빌딩",
+              "lat": 37.5695035518,
+              "lng": 126.9768637419,
+              "distance_m": 75.54
+            },
+            {
+              "id": "02661",
+              "node_id": "101000226",
+              "name": "광화문",
+              "lat": 37.5687990002,
+              "lng": 126.9769067873,
+              "distance_m": 78.26
+            },
+            {
+              "id": "02502",
+              "node_id": "101900009",
+              "name": "조선일보",
+              "lat": 37.5687339805,
+              "lng": 126.976883066,
+              "distance_m": 84.26
+            },
+            {
+              "id": "02137",
+              "node_id": "101000039",
+              "name": "청계광장.광화문역5번출구",
+              "lat": 37.5683632936,
+              "lng": 126.9773647051,
+              "distance_m": 96.43
+            },
+            {
+              "id": "02706",
+              "node_id": "101000286",
+              "name": "시청.서울신문사",
+              "lat": 37.568299316,
+              "lng": 126.9773647244,
+              "distance_m": 103.34
+            },
+            {
+              "id": "02643",
+              "node_id": "101000275",
+              "name": "광화문코리아나호텔",
+              "lat": 37.5684013914,
+              "lng": 126.97690745,
+              "distance_m": 109.79
+            },
+            {
+              "id": "01010",
+              "node_id": "100000385",
+              "name": "광화문역",
+              "lat": 37.5702396638,
+              "lng": 126.9778802991,
+              "distance_m": 117.21
+            },
+            {
+              "id": "01120",
+              "node_id": "100000025",
+              "name": "광화문역6번출구",
+              "lat": 37.5700448348,
+              "lng": 126.97640724,
+              "distance_m": 142.87
+            },
+            {
+              "id": "01009",
+              "node_id": "100000384",
+              "name": "광화문역",
+              "lat": 37.5701416811,
+              "lng": 126.9763534416,
+              "distance_m": 153.59
+            },
+            {
+              "id": "02507",
+              "node_id": "101900006",
+              "name": "시청역1호선.서울시청",
+              "lat": 37.5673960903,
+              "lng": 126.977339075,
+              "distance_m": 202.69
+            },
+            {
+              "id": "01125",
+              "node_id": "100000030",
+              "name": "광화문역7번출구",
+              "lat": 37.570365,
+              "lng": 126.975837,
+              "distance_m": 204.26
+            },
+            {
+              "id": "01173",
+              "node_id": "100000077",
+              "name": "서린동.SK서린빌딩",
+              "lat": 37.5692639006,
+              "lng": 126.9800947893,
+              "distance_m": 217.07
+            },
+            {
+              "id": "01762",
+              "node_id": "100000329",
+              "name": "광화문",
+              "lat": 37.5703374879,
+              "lng": 126.9755694982,
+              "distance_m": 221.27
+            },
+            {
+              "id": "01763",
+              "node_id": "100000330",
+              "name": "종로1가",
+              "lat": 37.57037,
+              "lng": 126.980129,
+              "distance_m": 255.35
+            },
+            {
+              "id": "01011",
+              "node_id": "100000386",
+              "name": "종로1가.종각역",
+              "lat": 37.5701482455,
+              "lng": 126.9810660928,
+              "distance_m": 320.27
+            },
+            {
+              "id": "02662",
+              "node_id": "101000227",
+              "name": "시청.덕수궁",
+              "lat": 37.566254,
+              "lng": 126.976921,
+              "distance_m": 333.97
+            },
+            {
+              "id": "02286",
+              "node_id": "101000290",
+              "name": "시청앞.덕수궁",
+              "lat": 37.5662122834,
+              "lng": 126.9768355729,
+              "distance_m": 340.01
+            },
+            {
+              "id": "01118",
+              "node_id": "100000023",
+              "name": "광화문역2번출구.KT광화문지사",
+              "lat": 37.5723209262,
+              "lng": 126.9774162769,
+              "distance_m": 347.11
+            },
+            {
+              "id": "02503",
+              "node_id": "101900011",
+              "name": "시청역",
+              "lat": 37.566031,
+              "lng": 126.97701,
+              "distance_m": 357.07
+            },
+            {
+              "id": "01012",
+              "node_id": "100000387",
+              "name": "종로1가.종각역",
+              "lat": 37.5702710116,
+              "lng": 126.9816283242,
+              "distance_m": 371.58
+            },
+            {
+              "id": "02100",
+              "node_id": "101000303",
+              "name": "서울시청",
+              "lat": 37.5661382638,
+              "lng": 126.9806320857,
+              "distance_m": 431.37
+            },
+            {
+              "id": "01124",
+              "node_id": "100000029",
+              "name": "새문안교회",
+              "lat": 37.5703368912,
+              "lng": 126.9728386477,
+              "distance_m": 440.93
+            },
+            {
+              "id": "01907",
+              "node_id": "100000412",
+              "name": "세종문화회관",
+              "lat": 37.5731388499,
+              "lng": 126.9769120216,
+              "distance_m": 442.13
+            },
+            {
+              "id": "02641",
+              "node_id": "101000301",
+              "name": "서울광장",
+              "lat": 37.565352,
+              "lng": 126.978885,
+              "distance_m": 442.31
+            },
+            {
+              "id": "01911",
+              "node_id": "100000402",
+              "name": "세종문화회관",
+              "lat": 37.5731558567,
+              "lng": 126.9770139456,
+              "distance_m": 442.8
+            },
+            {
+              "id": "02639",
+              "node_id": "101000277",
+              "name": "을지로입구역.더그랜드롯데서울호텔",
+              "lat": 37.5658047183,
+              "lng": 126.9803053067,
+              "distance_m": 445.36
+            },
+            {
+              "id": "02923",
+              "node_id": "101000311",
+              "name": "을지로입구",
+              "lat": 37.5661309607,
+              "lng": 126.981001305,
+              "distance_m": 452.66
+            },
+            {
+              "id": "02157",
+              "node_id": "101000058",
+              "name": "을지로입구.시청입구",
+              "lat": 37.5661382638,
+              "lng": 126.9811712097,
+              "distance_m": 462.02
+            },
+            {
+              "id": "01912",
+              "node_id": "101000313",
+              "name": "종각역",
+              "lat": 37.5693799579,
+              "lng": 126.9828944171,
+              "distance_m": 464.13
+            },
+            {
+              "id": "01272",
+              "node_id": "100000174",
+              "name": "세종문화회관",
+              "lat": 37.5733655664,
+              "lng": 126.9770167126,
+              "distance_m": 465.92
+            },
+            {
+              "id": "02246",
+              "node_id": "101000141",
+              "name": "을지로입구역.광교",
+              "lat": 37.5676492567,
+              "lng": 126.9825656304,
+              "distance_m": 467.86
+            },
+            {
+              "id": "02136",
+              "node_id": "101000333",
+              "name": "광교",
+              "lat": 37.5681069154,
+              "lng": 126.9828444051,
+              "distance_m": 475.24
+            },
+            {
+              "id": "02139",
+              "node_id": "101000040",
+              "name": "우리은행종로지점",
+              "lat": 37.5678390393,
+              "lng": 126.9828658628,
+              "distance_m": 485.54
+            },
+            {
+              "id": "02699",
+              "node_id": "101000279",
+              "name": "시청역더플라자호텔",
+              "lat": 37.564836,
+              "lng": 126.978066,
+              "distance_m": 487.2
+            },
+            {
+              "id": "01250",
+              "node_id": "100000154",
+              "name": "서울역사박물관",
+              "lat": 37.5699003386,
+              "lng": 126.9721318077,
+              "distance_m": 490.99
+            },
+            {
+              "id": "01126",
+              "node_id": "100000031",
+              "name": "세종문화회관",
+              "lat": 37.5736489318,
+              "lng": 126.9769975778,
+              "distance_m": 497.42
+            }
+          ]
+        },
+        "subway_station_master": {
+          "within_500m_unique_points": 3,
+          "nearest_m": 261.29,
+          "nearest": {
+            "id": "2534",
+            "name": "광화문(세종문화회관)",
+            "line": "5호선",
+            "lat": 37.571525,
+            "lng": 126.97717
+          },
+          "nearby": [
+            {
+              "id": "2534",
+              "name": "광화문(세종문화회관)",
+              "line": "5호선",
+              "lat": 37.571525,
+              "lng": 126.97717,
+              "distance_m": 261.29
+            },
+            {
+              "id": "0151",
+              "name": "시청",
+              "line": "1호선",
+              "lat": 37.565715,
+              "lng": 126.977088,
+              "distance_m": 390.92
+            },
+            {
+              "id": "0152",
+              "name": "종각",
+              "line": "1호선",
+              "lat": 37.570161,
+              "lng": 126.982923,
+              "distance_m": 478.22
+            }
+          ]
+        },
+        "bus_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 2273.73,
+          "nearest": {
+            "lat": 37.5574092,
+            "lng": 126.9565608,
+            "id": "DLD1120000900",
+            "sttnId": "13044",
+            "itstId": null
+          },
+          "nearby": []
+        },
+        "bus_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 2273.73,
+          "nearest": {
+            "lat": 37.5574092,
+            "lng": 126.9565608,
+            "id": "DLD1120000900"
+          },
+          "nearby": []
+        },
+        "crosswalk_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 550.68,
+          "nearest": {
+            "lat": 37.5697435,
+            "lng": 126.971422,
+            "id": "DLD1000000900",
+            "sttnId": null,
+            "itstId": "1619"
+          },
+          "nearby": []
+        },
+        "crosswalk_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 568.91,
+          "nearest": {
+            "lat": 37.5698606,
+            "lng": 126.9712314,
+            "id": "DLD1000001000"
+          },
+          "nearby": []
+        }
+      },
+      {
+        "festival_id": "fst_01M835BMB1QD1DFYQEN3GR8FVK",
+        "name": "청계천의 빛",
+        "lat": 37.569077,
+        "lng": 126.977599,
+        "address": "서울특별시 중구 태평로 1가 1 청계천 청계광장 일대",
+        "bus_stop_master": {
+          "within_500m_unique_points": 37,
+          "nearest_m": 54.09,
+          "nearest": {
+            "id": "02247",
+            "node_id": "101000338",
+            "name": "청계광장",
+            "lat": 37.569011,
+            "lng": 126.978207
+          },
+          "nearby": [
+            {
+              "id": "02247",
+              "node_id": "101000338",
+              "name": "청계광장",
+              "lat": 37.569011,
+              "lng": 126.978207,
+              "distance_m": 54.09
+            },
+            {
+              "id": "02901",
+              "node_id": "101000316",
+              "name": "광화문",
+              "lat": 37.5689435666,
+              "lng": 126.9768853297,
+              "distance_m": 64.63
+            },
+            {
+              "id": "02661",
+              "node_id": "101000226",
+              "name": "광화문",
+              "lat": 37.5687990002,
+              "lng": 126.9769067873,
+              "distance_m": 68.39
+            },
+            {
+              "id": "02502",
+              "node_id": "101900009",
+              "name": "조선일보",
+              "lat": 37.5687339805,
+              "lng": 126.976883066,
+              "distance_m": 73.73
+            },
+            {
+              "id": "01129",
+              "node_id": "100000034",
+              "name": "광화문역6번출구.광화문빌딩",
+              "lat": 37.5695035518,
+              "lng": 126.9768637419,
+              "distance_m": 80.31
+            },
+            {
+              "id": "02137",
+              "node_id": "101000039",
+              "name": "청계광장.광화문역5번출구",
+              "lat": 37.5683632936,
+              "lng": 126.9773647051,
+              "distance_m": 82.0
+            },
+            {
+              "id": "02706",
+              "node_id": "101000286",
+              "name": "시청.서울신문사",
+              "lat": 37.568299316,
+              "lng": 126.9773647244,
+              "distance_m": 88.91
+            },
+            {
+              "id": "02643",
+              "node_id": "101000275",
+              "name": "광화문코리아나호텔",
+              "lat": 37.5684013914,
+              "lng": 126.97690745,
+              "distance_m": 96.74
+            },
+            {
+              "id": "01010",
+              "node_id": "100000385",
+              "name": "광화문역",
+              "lat": 37.5702396638,
+              "lng": 126.9778802991,
+              "distance_m": 131.64
+            },
+            {
+              "id": "01120",
+              "node_id": "100000025",
+              "name": "광화문역6번출구",
+              "lat": 37.5700448348,
+              "lng": 126.97640724,
+              "distance_m": 150.38
+            },
+            {
+              "id": "01009",
+              "node_id": "100000384",
+              "name": "광화문역",
+              "lat": 37.5701416811,
+              "lng": 126.9763534416,
+              "distance_m": 161.45
+            },
+            {
+              "id": "02507",
+              "node_id": "101900006",
+              "name": "시청역1호선.서울시청",
+              "lat": 37.5673960903,
+              "lng": 126.977339075,
+              "distance_m": 188.31
+            },
+            {
+              "id": "01125",
+              "node_id": "100000030",
+              "name": "광화문역7번출구",
+              "lat": 37.570365,
+              "lng": 126.975837,
+              "distance_m": 211.25
+            },
+            {
+              "id": "01173",
+              "node_id": "100000077",
+              "name": "서린동.SK서린빌딩",
+              "lat": 37.5692639006,
+              "lng": 126.9800947893,
+              "distance_m": 220.95
+            },
+            {
+              "id": "01762",
+              "node_id": "100000329",
+              "name": "광화문",
+              "lat": 37.5703374879,
+              "lng": 126.9755694982,
+              "distance_m": 227.24
+            },
+            {
+              "id": "01763",
+              "node_id": "100000330",
+              "name": "종로1가",
+              "lat": 37.57037,
+              "lng": 126.980129,
+              "distance_m": 265.31
+            },
+            {
+              "id": "02662",
+              "node_id": "101000227",
+              "name": "시청.덕수궁",
+              "lat": 37.566254,
+              "lng": 126.976921,
+              "distance_m": 319.54
+            },
+            {
+              "id": "02286",
+              "node_id": "101000290",
+              "name": "시청앞.덕수궁",
+              "lat": 37.5662122834,
+              "lng": 126.9768355729,
+              "distance_m": 325.57
+            },
+            {
+              "id": "01011",
+              "node_id": "100000386",
+              "name": "종로1가.종각역",
+              "lat": 37.5701482455,
+              "lng": 126.9810660928,
+              "distance_m": 327.97
+            },
+            {
+              "id": "02503",
+              "node_id": "101900011",
+              "name": "시청역",
+              "lat": 37.566031,
+              "lng": 126.97701,
+              "distance_m": 342.66
+            },
+            {
+              "id": "01118",
+              "node_id": "100000023",
+              "name": "광화문역2번출구.KT광화문지사",
+              "lat": 37.5723209262,
+              "lng": 126.9774162769,
+              "distance_m": 361.07
+            },
+            {
+              "id": "01012",
+              "node_id": "100000387",
+              "name": "종로1가.종각역",
+              "lat": 37.5702710116,
+              "lng": 126.9816283242,
+              "distance_m": 379.13
+            },
+            {
+              "id": "02100",
+              "node_id": "101000303",
+              "name": "서울시청",
+              "lat": 37.5661382638,
+              "lng": 126.9806320857,
+              "distance_m": 422.19
+            },
+            {
+              "id": "02641",
+              "node_id": "101000301",
+              "name": "서울광장",
+              "lat": 37.565352,
+              "lng": 126.978885,
+              "distance_m": 429.43
+            },
+            {
+              "id": "02639",
+              "node_id": "101000277",
+              "name": "을지로입구역.더그랜드롯데서울호텔",
+              "lat": 37.5658047183,
+              "lng": 126.9803053067,
+              "distance_m": 435.07
+            },
+            {
+              "id": "01124",
+              "node_id": "100000029",
+              "name": "새문안교회",
+              "lat": 37.5703368912,
+              "lng": 126.9728386477,
+              "distance_m": 442.32
+            },
+            {
+              "id": "02923",
+              "node_id": "101000311",
+              "name": "을지로입구",
+              "lat": 37.5661309607,
+              "lng": 126.981001305,
+              "distance_m": 444.11
+            },
+            {
+              "id": "02157",
+              "node_id": "101000058",
+              "name": "을지로입구.시청입구",
+              "lat": 37.5661382638,
+              "lng": 126.9811712097,
+              "distance_m": 453.77
+            },
+            {
+              "id": "01907",
+              "node_id": "100000412",
+              "name": "세종문화회관",
+              "lat": 37.5731388499,
+              "lng": 126.9769120216,
+              "distance_m": 455.7
+            },
+            {
+              "id": "01911",
+              "node_id": "100000402",
+              "name": "세종문화회관",
+              "lat": 37.5731558567,
+              "lng": 126.9770139456,
+              "distance_m": 456.47
+            },
+            {
+              "id": "02246",
+              "node_id": "101000141",
+              "name": "을지로입구역.광교",
+              "lat": 37.5676492567,
+              "lng": 126.9825656304,
+              "distance_m": 465.64
+            },
+            {
+              "id": "01912",
+              "node_id": "101000313",
+              "name": "종각역",
+              "lat": 37.5693799579,
+              "lng": 126.9828944171,
+              "distance_m": 467.93
+            },
+            {
+              "id": "02699",
+              "node_id": "101000279",
+              "name": "시청역더플라자호텔",
+              "lat": 37.564836,
+              "lng": 126.978066,
+              "distance_m": 473.37
+            },
+            {
+              "id": "02136",
+              "node_id": "101000333",
+              "name": "광교",
+              "lat": 37.5681069154,
+              "lng": 126.9828444051,
+              "distance_m": 474.73
+            },
+            {
+              "id": "01272",
+              "node_id": "100000174",
+              "name": "세종문화회관",
+              "lat": 37.5733655664,
+              "lng": 126.9770167126,
+              "distance_m": 479.62
+            },
+            {
+              "id": "02139",
+              "node_id": "101000040",
+              "name": "우리은행종로지점",
+              "lat": 37.5678390393,
+              "lng": 126.9828658628,
+              "distance_m": 484.18
+            },
+            {
+              "id": "01250",
+              "node_id": "100000154",
+              "name": "서울역사박물관",
+              "lat": 37.5699003386,
+              "lng": 126.9721318077,
+              "distance_m": 490.47
+            }
+          ]
+        },
+        "subway_station_master": {
+          "within_500m_unique_points": 3,
+          "nearest_m": 274.82,
+          "nearest": {
+            "id": "2534",
+            "name": "광화문(세종문화회관)",
+            "line": "5호선",
+            "lat": 37.571525,
+            "lng": 126.97717
+          },
+          "nearby": [
+            {
+              "id": "2534",
+              "name": "광화문(세종문화회관)",
+              "line": "5호선",
+              "lat": 37.571525,
+              "lng": 126.97717,
+              "distance_m": 274.82
+            },
+            {
+              "id": "0151",
+              "name": "시청",
+              "line": "1호선",
+              "lat": 37.565715,
+              "lng": 126.977088,
+              "distance_m": 376.54
+            },
+            {
+              "id": "0152",
+              "name": "종각",
+              "line": "1호선",
+              "lat": 37.570161,
+              "lng": 126.982923,
+              "distance_m": 484.46
+            }
+          ]
+        },
+        "bus_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 2263.16,
+          "nearest": {
+            "lat": 37.5574092,
+            "lng": 126.9565608,
+            "id": "DLD1120000900",
+            "sttnId": "13044",
+            "itstId": null
+          },
+          "nearby": []
+        },
+        "bus_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 2263.16,
+          "nearest": {
+            "lat": 37.5574092,
+            "lng": 126.9565608,
+            "id": "DLD1120000900"
+          },
+          "nearby": []
+        },
+        "crosswalk_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 549.43,
+          "nearest": {
+            "lat": 37.5697435,
+            "lng": 126.971422,
+            "id": "DLD1000000900",
+            "sttnId": null,
+            "itstId": "1619"
+          },
+          "nearby": []
+        },
+        "crosswalk_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 567.93,
+          "nearest": {
+            "lat": 37.5698606,
+            "lng": 126.9712314,
+            "id": "DLD1000001000"
+          },
+          "nearby": []
+        }
+      },
+      {
+        "festival_id": "fst_01M835B5GE5W7SVE80TE7Q9BBK",
+        "name": "서울프린지페스티벌2026",
+        "lat": 37.562037,
+        "lng": 126.915063,
+        "address": "서울특별시 마포구 월드컵북로 94 (성산동)",
+        "bus_stop_master": {
+          "within_500m_unique_points": 24,
+          "nearest_m": 26.99,
+          "nearest": {
+            "id": "14187",
+            "node_id": "113000096",
+            "name": "성미약수터",
+            "lat": 37.5617966139,
+            "lng": 126.9151050102
+          },
+          "nearby": [
+            {
+              "id": "14187",
+              "node_id": "113000096",
+              "name": "성미약수터",
+              "lat": 37.5617966139,
+              "lng": 126.9151050102,
+              "distance_m": 26.99
+            },
+            {
+              "id": "14910",
+              "node_id": "113900169",
+              "name": "성미약수터",
+              "lat": 37.5622973046,
+              "lng": 126.9146652433,
+              "distance_m": 45.46
+            },
+            {
+              "id": "14188",
+              "node_id": "113000097",
+              "name": "성미약수터",
+              "lat": 37.5624635723,
+              "lng": 126.9140662478,
+              "distance_m": 99.84
+            },
+            {
+              "id": "14981",
+              "node_id": "113900268",
+              "name": "경성중고사거리",
+              "lat": 37.5606202414,
+              "lng": 126.915740226,
+              "distance_m": 168.47
+            },
+            {
+              "id": "14189",
+              "node_id": "113000098",
+              "name": "경성중고.홍대부속여중고입구",
+              "lat": 37.560551806,
+              "lng": 126.9158070869,
+              "distance_m": 177.69
+            },
+            {
+              "id": "14905",
+              "node_id": "113900165",
+              "name": "경성중고사거리",
+              "lat": 37.5606439736,
+              "lng": 126.9161669371,
+              "distance_m": 182.93
+            },
+            {
+              "id": "14925",
+              "node_id": "113900181",
+              "name": "효성약국",
+              "lat": 37.5612082417,
+              "lng": 126.917709138,
+              "distance_m": 250.79
+            },
+            {
+              "id": "14552",
+              "node_id": "113900046",
+              "name": "경성고교입구",
+              "lat": 37.5601111815,
+              "lng": 126.9166359308,
+              "distance_m": 255.11
+            },
+            {
+              "id": "14565",
+              "node_id": "113900055",
+              "name": "마포FM",
+              "lat": 37.5609964881,
+              "lng": 126.9177138986,
+              "distance_m": 260.74
+            },
+            {
+              "id": "14186",
+              "node_id": "113000095",
+              "name": "성산2교",
+              "lat": 37.5638632409,
+              "lng": 126.9132054677,
+              "distance_m": 260.85
+            },
+            {
+              "id": "14275",
+              "node_id": "113000184",
+              "name": "경성중고.홍대부속여중고입구",
+              "lat": 37.5597317011,
+              "lng": 126.9156529372,
+              "distance_m": 261.56
+            },
+            {
+              "id": "14190",
+              "node_id": "113000099",
+              "name": "경성중고.홍대부속여중고입구",
+              "lat": 37.5596512854,
+              "lng": 126.9166140242,
+              "distance_m": 298.44
+            },
+            {
+              "id": "14185",
+              "node_id": "113000094",
+              "name": "성산2교",
+              "lat": 37.564277,
+              "lng": 126.912473,
+              "distance_m": 337.87
+            },
+            {
+              "id": "14191",
+              "node_id": "113000100",
+              "name": "경성중고.홍대부속여중고입구",
+              "lat": 37.5594093604,
+              "lng": 126.9172809899,
+              "distance_m": 351.56
+            },
+            {
+              "id": "14916",
+              "node_id": "113900174",
+              "name": "성모병원사거리",
+              "lat": 37.5646439871,
+              "lng": 126.9125264992,
+              "distance_m": 366.08
+            },
+            {
+              "id": "14575",
+              "node_id": "113900265",
+              "name": "경성중고.홍익디자인고",
+              "lat": 37.5619139666,
+              "lng": 126.9192591331,
+              "distance_m": 370.12
+            },
+            {
+              "id": "14922",
+              "node_id": "113900178",
+              "name": "경성중고.홍익디자인고",
+              "lat": 37.5622871811,
+              "lng": 126.919496441,
+              "distance_m": 391.77
+            },
+            {
+              "id": "14934",
+              "node_id": "113900189",
+              "name": "임오빌딩",
+              "lat": 37.5587705681,
+              "lng": 126.917399414,
+              "distance_m": 417.54
+            },
+            {
+              "id": "14896",
+              "node_id": "113900160",
+              "name": "성서초등학교",
+              "lat": 37.5586852894,
+              "lng": 126.9128379471,
+              "distance_m": 421.15
+            },
+            {
+              "id": "14198",
+              "node_id": "113000107",
+              "name": "성산2교",
+              "lat": 37.56566824,
+              "lng": 126.9135548771,
+              "distance_m": 425.09
+            },
+            {
+              "id": "14799",
+              "node_id": "113900113",
+              "name": "성서초등학교",
+              "lat": 37.5586625923,
+              "lng": 126.9126081977,
+              "distance_m": 433.14
+            },
+            {
+              "id": "14199",
+              "node_id": "113000108",
+              "name": "성산2교",
+              "lat": 37.5656929458,
+              "lng": 126.9126441333,
+              "distance_m": 459.04
+            },
+            {
+              "id": "14254",
+              "node_id": "113000163",
+              "name": "성서초등학교",
+              "lat": 37.5588032368,
+              "lng": 126.9114976368,
+              "distance_m": 477.56
+            },
+            {
+              "id": "14537",
+              "node_id": "113900267",
+              "name": "청원빌딩",
+              "lat": 37.5584151692,
+              "lng": 126.9181649687,
+              "distance_m": 486.78
+            }
+          ]
+        },
+        "subway_station_master": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 718.63,
+          "nearest": {
+            "id": "1265",
+            "name": "가좌",
+            "line": "경의중앙선",
+            "lat": 37.568491,
+            "lng": 126.915487
+          },
+          "nearby": []
+        },
+        "bus_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 1986.16,
+          "nearest": {
+            "lat": 37.5554424,
+            "lng": 126.9360033,
+            "id": "DLD1120006100",
+            "sttnId": "14062",
+            "itstId": null
+          },
+          "nearby": []
+        },
+        "bus_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 789.27,
+          "nearest": {
+            "lat": 37.5691337,
+            "lng": 126.9152388,
+            "id": "DLD1120013000"
+          },
+          "nearby": []
+        },
+        "crosswalk_live_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 5030.76,
+          "nearest": {
+            "lat": 37.5698023,
+            "lng": 126.9712935,
+            "id": "DLD1000000900",
+            "sttnId": null,
+            "itstId": "1619"
+          },
+          "nearby": []
+        },
+        "crosswalk_historical_event_coordinates": {
+          "within_500m_unique_points": 0,
+          "nearest_m": 931.98,
+          "nearest": {
+            "lat": 37.5553625,
+            "lng": 126.9214581,
+            "id": "DLD1120008400"
+          },
+          "nearby": []
+        }
+      }
+    ]
+  }
+}

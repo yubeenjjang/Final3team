@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "preserved_artifacts": 47,
+  "prior_artifacts_changed": 0,
+  "app_role_read_only_verified": true,
+  "logical_table_hashes_unchanged": true,
+  "public_seoul_counts": [
+    1,
+    0
+  ],
+  "coordinate_eligible_counts": [
+    0,
+    0
+  ],
+  "mapping_rates_not_fabricated": true,
+  "tracked_service_changes": 0
+}

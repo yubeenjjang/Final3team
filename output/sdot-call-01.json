@@ -1,0 +1,66 @@
+{
+  "TimeKST": "2026-11-27T21:57:13.2233977",
+  "Http": 200,
+  "ElapsedMs": 714,
+  "Data": {
+    "IotVdata018": {
+      "list_total_count": 326638,
+      "RESULT": {
+        "CODE": "INFO-000",
+        "MESSAGE": "정상 처리되었습니다"
+      },
+      "row": [
+        {
+          "MODEL_NM": "SDOT001",
+          "SERIAL_NO": "00000004021",
+          "SENSING_TIME": "2026-11-26_23:46:00",
+          "REGION": "parks",
+          "AUTONOMOUS_DISTRICT": "Eunpyeong-gu",
+          "ADMINISTRATIVE_DISTRICT": "Nokbeon-dong",
+          "VISITOR_COUNT": "3",
+          "REG_DTTM": "2026-11-26 23:58:04"
+        },
+        {
+          "MODEL_NM": "SDOT001",
+          "SERIAL_NO": "00000004049",
+          "SENSING_TIME": "2026-11-26_23:42:00",
+          "REGION": "traditional_markets",
+          "AUTONOMOUS_DISTRICT": "Seodaemun-gu",
+          "ADMINISTRATIVE_DISTRICT": "Hongje3(sam)-dong",
+          "VISITOR_COUNT": "7",
+          "REG_DTTM": "2026-11-26 23:58:04"
+        },
+        {
+          "MODEL_NM": "SDOT001",
+          "SERIAL_NO": "00000004036",
+          "SENSING_TIME": "2026-11-26_23:40:00",
+          "REGION": "main_street",
+          "AUTONOMOUS_DISTRICT": "Yangcheon-gu",
+          "ADMINISTRATIVE_DISTRICT": "Sinjeong4(sa)-dong",
+          "VISITOR_COUNT": "13",
+          "REG_DTTM": "2026-11-26 23:58:04"
+        },
+        {
+          "MODEL_NM": "SDOT001",
+          "SERIAL_NO": "00000004031",
+          "SENSING_TIME": "2026-11-26_23:40:00",
+          "REGION": "traditional_markets",
+          "AUTONOMOUS_DISTRICT": "Seodaemun-gu",
+          "ADMINISTRATIVE_DISTRICT": "Hongje3(sam)-dong",
+          "VISITOR_COUNT": "3",
+          "REG_DTTM": "2026-11-26 23:58:04"
+        },
+        {
+          "MODEL_NM": "SDOT001",
+          "SERIAL_NO": "00000004032",
+          "SENSING_TIME": "2026-11-26_23:44:00",
+          "REGION": "main_street",
+          "AUTONOMOUS_DISTRICT": "Mapo-gu",
+          "ADMINISTRATIVE_DISTRICT": "Mangwon1(il)-dong",
+          "VISITOR_COUNT": "15",
+          "REG_DTTM": "2026-11-26 23:58:04"
+        }
+      ]
+    }
+  }
+}

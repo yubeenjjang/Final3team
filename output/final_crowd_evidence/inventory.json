@@ -1,0 +1,43 @@
+{
+  ".env": {
+    "DB_HOST": false,
+    "DB_PORT": true,
+    "DB_NAME": false,
+    "DB_USER_USERNAME": true,
+    "DB_USER_PASSWORD": false,
+    "DB_SERVICE_USERNAME": true,
+    "DB_SERVICE_PASSWORD": false,
+    "DB_MIGRATION_DSN": false,
+    "SEOUL_OPEN_API_KEY": true,
+    "DATA_GO_KR_SERVICE_KEY": false
+  },
+  ".env.docker-verify": {
+    "DB_USER_PASSWORD": true,
+    "DB_SERVICE_PASSWORD": true,
+    "DB_NAME": true,
+    "DB_PORT": true
+  },
+  ".env.example": {
+    "DB_HOST": false,
+    "DB_PORT": true,
+    "DB_NAME": false,
+    "DB_USER_USERNAME": true,
+    "DB_USER_PASSWORD": false,
+    "DB_SERVICE_USERNAME": true,
+    "DB_SERVICE_PASSWORD": false,
+    "DB_MIGRATION_DSN": false,
+    "SEOUL_OPEN_API_KEY": false,
+    "DATA_GO_KR_SERVICE_KEY": false
+  },
+  "availability": {
+    "td_data_key_names": [],
+    "seoul_key": true,
+    "data_go_kr_key": false,
+    "missing_db_fields": [
+      "DB_HOST",
+      "DB_NAME",
+      "DB_USER_PASSWORD"
+    ],
+    "database_status": "NOT_CONNECTED_CONFIG_MISSING"
+  }
+}
