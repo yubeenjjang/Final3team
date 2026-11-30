@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from time import monotonic
 from typing import Any, Callable, Mapping
+from urllib.error import HTTPError
 
 from agents.roles.festival import FestivalAgent, FestivalRequest, FestivalResult, ToolCall
 
@@ -68,8 +69,11 @@ def run_reflected_detail(
                           "region": request.region, "as_of": as_of.isoformat(),
                           "first_issue": issue, "first_evidence": record["first_evidence"],
                           "remaining_calls": max_calls - len(calls)})
-    except (OSError, TimeoutError, ValueError):
+    except (OSError, TimeoutError, ValueError) as exc:
         record["judge_used"] = True
+        record["judge_error_type"] = type(exc).__name__
+        if isinstance(exc, HTTPError):
+            record["judge_http_status"] = exc.code
         return unavailable("judge_unavailable")
     record["judge_used"] = True
     if not isinstance(decision, Mapping):

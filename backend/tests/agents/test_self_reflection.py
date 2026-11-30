@@ -2,6 +2,7 @@
 
 import unittest
 from datetime import date
+from urllib.error import HTTPError
 
 from agents.festival_graph import build_festival_graph, run_festival_graph
 from agents.check_reflection_live import run_scenario
@@ -123,7 +124,20 @@ class SelfReflectionTests(unittest.TestCase):
             REQUEST, failed_judge, as_of=date(2026, 11, 26))
         self.assertEqual(result.outcome, "unavailable")
         self.assertEqual(record["final_reason"], "judge_unavailable")
+        self.assertEqual(record["judge_error_type"], "TimeoutError")
+        self.assertNotIn("judge_http_status", record)
         self.assertEqual(len(record["tool_calls"]), 1)
+
+    def test_judge_http_failure_records_status_without_message(self):
+        def failed_judge(_):
+            raise HTTPError("https://api.openai.com", 429, "secret response", {}, None)
+        result, record = run_reflected_detail(
+            lambda *_: {"ok": True, "data": {**GOOD, "festival_id": "F02"}},
+            REQUEST, failed_judge, as_of=date(2026, 11, 26))
+        self.assertEqual(result.outcome, "unavailable")
+        self.assertEqual(record["judge_error_type"], "HTTPError")
+        self.assertEqual(record["judge_http_status"], 429)
+        self.assertNotIn("secret response", str(record))
 
     def test_comparison_scenarios_keep_safe_outcomes(self):
         def judge(context):
