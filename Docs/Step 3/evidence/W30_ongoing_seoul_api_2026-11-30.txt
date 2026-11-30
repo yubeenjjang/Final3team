@@ -1,0 +1,14 @@
+Date: 2026-11-30 KST
+Source: team festival HTTP API; Mac terminal output shared by Dayoung
+Request: GET /api/v1/festivals?region=SEOUL&status=ongoing&page_size=10
+
+{
+  "is_mock": false,
+  "items": [],
+  "total": 0,
+  "page": 1,
+  "page_size": 10
+}
+
+The server deployment commit was not returned or otherwise captured.
+This query did not call the reflection model.
