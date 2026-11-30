@@ -18,3 +18,9 @@
 ## 확인 결과
 
 `backend/`에서 `python -B -m unittest tests.agents.test_route_agent -q`: 6개 통과. 전체 에이전트 시험은 Python 3.12와 `agents/requirements.txt` 환경에서 `python -B -m unittest discover -s tests/agents -q`: 74개 통과. 실제 TMAP 연속 호출과 화면 연결은 아직 확인하지 않았다.
+
+### 11/30 공통 실행기 계약 재확인
+
+공통 `ToolExecutor`를 통과하는 모의 HTTP 응답으로 A04 즉시 완료(`ready`), 경로 없음(`ROUTE_NO_RESULT`), 시간 초과(`ROUTE_TIMEOUT`)를 추가 확인했다. 즉시 완료에서는 공급원 `tmap`과 조회 시각이 사용자 안내·근거에 남고 경로 본문·접근 토큰은 남지 않았다. 경로 없음과 시간 초과는 각각 `unavailable`로 끝나며 오류 코드를 근거에 남기고 공급원 오류 상세와 경로 본문은 답변에 넣지 않았다. 기존 `queued`→A05 `ready` 시험도 유지한다.
+
+`dayoung 987d354` 기반 변경에서 Windows·Python 3.14.8로 `backend/`에서 `python -m unittest tests.agents.test_route_agent -q` **8개**, `python -m unittest discover -s tests/agents -q` **82개**가 통과했다. [명령과 출력](evidence/Route_contract_2026-11-30.txt)을 보관했다. 추가 사례는 모의 HTTP transport 시험이며 실제 API 서버·TMAP·카카오·화면 연속 시험 결과가 아니다.
