@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from api.services.route_crowding_score import SCORE_VERSION, ObservationKey, evaluate_candidates
+from api.services.metro_station_access import access_points_for_candidate
 from api.services.seoul_areas import SeoulArea, classify_areas, load_catalog, point_distance_m
 
 COMPARISON_NOTICE = "확인된 구간의 혼잡 정보를 비교했어요. 확인되지 않은 구간도 있어요."
@@ -75,6 +76,59 @@ async def _observations(candidates: list[dict[str, Any]]) -> dict[ObservationKey
     return result
 
 
+async def _metro_access_evidence(
+    candidates: list[dict[str, Any]], observations: Mapping[ObservationKey, Mapping[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    """Show station-area evidence separately; never add it to the route score."""
+    from api.services import seoul_crowd
+
+    catalog = load_catalog()
+    by_candidate = {candidate["candidate_id"]: access_points_for_candidate(candidate) for candidate in candidates}
+    area_by_code = {}
+    for points in by_candidate.values():
+        for point in points:
+            if point["status"] != "matched":
+                continue
+            matched = classify_areas(point["lat"], point["lng"], catalog.areas).auto_areas
+            if len(matched) == 1:
+                area_by_code[matched[0].code] = matched[0]
+                point["surrounding_area_code"] = matched[0].code
+            else:
+                point["surrounding_area_code"] = None
+    readings = {}
+    if seoul_crowd.uses_real_crowd() and len(area_by_code) <= MAX_AREA_LOOKUPS:
+        service = seoul_crowd.get_service()
+        values = await asyncio.gather(*(service._area_result(area, 0.0) for area in area_by_code.values()))
+        readings = dict(zip(area_by_code, values, strict=True))
+    for candidate_id, points in by_candidate.items():
+        walk_area_codes = {item.get("target_id") for key, item in observations.items()
+                           if key[0] == candidate_id and key[2] == "population" and item.get("status") == "available"}
+        for point in points:
+            area_code = point.get("surrounding_area_code")
+            point["already_counted_in_walk"] = bool(area_code and area_code in walk_area_codes)
+            point["included_in_score"] = False
+            reading = readings.get(area_code)
+            point["surrounding_population"] = {
+                "status": reading.status if reading is not None else "unavailable",
+                "level": reading.data.congest_level if reading is not None and reading.data is not None else None,
+                "observed_at": reading.data.observed_at.isoformat() if reading is not None and reading.data is not None else None,
+                "source": "seoul_citydata" if reading is not None else None,
+            }
+    return by_candidate
+
+
+def _attach_access(
+    body: dict[str, Any], access: Mapping[str, list[dict[str, Any]]],
+) -> dict[str, Any]:
+    result = dict(body)
+    result["route_candidates"] = [
+        {**candidate, "crowd_evidence": {**candidate["crowd_evidence"],
+                                          "metro_access": access.get(candidate["candidate_id"], [])}}
+        for candidate in body["route_candidates"]
+    ]
+    return result
+
+
 def apply_comparison(
     body: dict[str, Any], observations: Mapping[ObservationKey, Mapping[str, Any]],
 ) -> dict[str, Any]:
@@ -117,11 +171,15 @@ async def enrich_route_response(
     candidates = live_candidates or body.get("route_candidates", [])
     try:
         observations = await _observations(candidates)
-        return apply_comparison(body, observations)
     except Exception:
-        # This optional enrichment must never turn a valid base route into an error.
-        try:
-            return apply_comparison(body, {})
-        except Exception:
-            return {**body, "crowd_comparison_status": "insufficient", "score_version": None,
-                    "notices": [*body.get("notices", []), UNAVAILABLE_NOTICE]}
+        observations = {}
+    try:
+        compared = apply_comparison(body, observations)
+    except Exception:
+        return {**body, "crowd_comparison_status": "insufficient", "score_version": None,
+                "notices": [*body.get("notices", []), UNAVAILABLE_NOTICE]}
+    try:
+        access = await _metro_access_evidence(candidates, observations)
+        return _attach_access(compared, access)
+    except Exception:
+        return compared
