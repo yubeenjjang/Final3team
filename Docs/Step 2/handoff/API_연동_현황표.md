@@ -4,6 +4,8 @@
 > **원칙:** 모의 → 실제로 바뀌어도 주소·요청과 기존 응답 키를 유지합니다. 실제 응답은 `is_mock:false`이며 A10은 실제 구역 목록 등 선택 필드를 추가합니다. 화면은 지금 모의 서버로 붙이고, 실제 전환일에 주소(`NEXT_PUBLIC_API_BASE`)만 바꾸면 됩니다.
 > 자세한 요청·응답 예시: [`backend/api/MOCK_API.md`](../../../backend/api/MOCK_API.md)(curl 예시·시나리오) · 화면별 흐름: [프론트_모의API_연결.md](프론트_모의API_연결.md) · 계약 원문: [API 설계문서 v0.5](../API_설계문서.md)
 
+> 최종 갱신: 2026-11-30 (ohyun 1af2bbf 기준)
+
 ## 1. API별 상태 (12/8 중간 시연 흐름 = ★)
 | API | 주소 | 지금 | 실제 연결 예정 | 실제 데이터 | 근거(WBS) | 비회원 |
 |---|---|---|---|---|---|---|
@@ -11,9 +13,10 @@
 | ★ A03 축제 상세 | `GET /festivals/{id}` | **실제 ✅ 11/23 학원 노트북** (`FESTIVAL_DATA=db`) | — | TourAPI 상세. 검색과 같은 ID의 [실제 응답 발췌][festival-db-evidence] | — | ✅ |
 | A42 지금 핫한 축제 | `GET /festivals/trending` | 계약 확정 · 구현 전 | API 신유빈(W125) · 화면 정예진(W127) | 네이버 데이터랩 검색 증가율·대한민국 구석구석 인기순 점수 60:40 합산 | W125 12/03–04 · W127 12/09–11 | ✅ |
 | A81 요즘 올라온 글 | `GET /festivals/{festival_id}/posts` | 계약 확정 · 구현 전 | API 신유빈(W125) · 화면 정예진(W127) | 네이버 블로그·뉴스·카페 검색 결과 | W125 12/03–04 · W127 12/09–11 | ✅ |
-| ★ A04·A05 귀가 경로 | `POST /routes/return` → `GET /routes/return/{id}` | 기본 모의 · 실제 모드 막차 및 `ROUTE_STORE=db` 연결 구현, 11/24 P18 로컬 DB 통과 | **11/27** | TMAP 1차 · 카카오 2차 | W36 · 강사 DB 4 | 접수는 비회원 가능. DB 상태 조회 토큰은 접수 후 10분 유효 |
-| A25 가는 길 | `POST /routes/visit` → `GET /routes/visit/{id}` | 기본 모의 · 실제 모드 막차 및 DB 저장 구현. 공통 저장 코드의 로컬 DB 검증은 A04·A05(P18)로 완료 | 11/27 (A04와 같은 코드) | 같음 | W36 | A04·A05와 같음 |
-| A10 주변 지역 혼잡(서울만) | `GET /festivals/{id}/crowd` | 기본 모의 · 11/23 학원망 공급원 조회 확인. 서울빛초롱축제 시연 대상 확정(1-1절) | 승인 매핑 배포와 HTTP 전송 확인 후 | 서울시 실시간 인구 관측값 · 승인 구역 중 1km 이내 최대 3곳 | W89 | ✅ |
+| A38 맞춤 추천(5유형) | *(API 미구현)* | DB 030(`festival_source_texts`·`festival_tags`)·원문 수집·5유형(v1.1) 분류 모듈 구현 ✅ 11/30 (**API 미노출**, 판정은 `status='candidate'` 저장) | API 신유빈(결정 13) | TourAPI·서울 문화행사 원문 + LLM 5유형 분류(v1.1) · 수집 CLI `--refetch-missing-texts` · 서울 제목 연도·`제N회` 제거 | 030 마이그레이션 · `backend/Doc/five_types/RESULT_1130.md` | ✅ *(예정)* |
+| ★ A04·A05 귀가 경로 | `POST /routes/return` → `GET /routes/return/{id}` | 기본 모의 · 실제 모드 막차 및 `ROUTE_STORE=db` 연결 구현(11/24 P18 로컬 DB 통과) · **`accessible` 이동 편한 판정·정렬 ✅ 11/30** (모의·실제 공통, 후보 5칸·`notices`·모의 2후보, [1-4절](#1-4-a04a05a25-이동-편한-경로accessible-응답-칸)) | **11/27** | TMAP 1차 · 카카오 2차 · 서울교통공사 1~8호선 승강기 가동현황(공공누리) | W36 · 강사 DB 4 | 접수는 비회원 가능. DB 상태 조회 토큰은 접수 후 10분 유효 |
+| A25 가는 길 | `POST /routes/visit` → `GET /routes/visit/{id}` | 기본 모의 · 실제 모드 막차 및 DB 저장 구현(P18 완료) · **`accessible` 이동 편한 판정·정렬 ✅ 11/30** (A04·A05와 공통, [1-4절](#1-4-a04a05a25-이동-편한-경로accessible-응답-칸)) | 11/27 (A04와 같은 코드) | 같음 | W36 | A04·A05와 같음 |
+| A10 주변 지역 혼잡(서울만) | `GET /festivals/{id}/crowd` | 기본 모의 · 11/23 학원망 공급원 조회 확인 · **11/27 121구역 경계 자동 승인 구현 ✅**(`c933d3a`·`cb3da74`, 안쪽 25m 초과 자동 승인·±25m 검토·범위 밖 미지원, 사람 확인 제외). 12/8 대표 축제 서울한국춤페스티벌(남산공원 POI091)·대체 서울빛초롱축제(결정 16) | 승인 매핑 배포와 HTTP 전송 확인 후 | 서울시 실시간 인구 관측값 · 수동 승인 구역(지역 코드+좌표 100m 이내 일치, 1km 이내 최대 3곳) 또는 공식 121구역 경계 안쪽 25m 초과 자동 승인(최대 3곳, 사람 확인·승인 취소 축제 제외) | W89 · 결정 17 | ✅ |
 | A09 날씨 | `GET /festivals/{id}/weather` | 기본 모의 · 실제 모드 구현 및 fixture 검증 | 키로 실황·예보 확인 후 | 기상청 초단기실황·단기예보 | W34 | ✅ |
 | A07 공지·통제 | `GET /festivals/{id}/notices` | 기본 모의 · 승인 공지 조회 구현 및 SQL 시험 | 승인 자료 적재 후 | `official_notices` 승인 공지 | 유빈 11/23 일정 | ✅ |
 | A26 대중교통 실시간 도착 | `GET /festivals/{id}/transit` | 기본 모의 · 실제 모드 구현 및 fixture 검증 | 시설 적재·키 확인 후 | 서울 지하철·서울시 버스·서울 밖 TAGO | 6-2 A26 | ✅ |
@@ -23,6 +26,8 @@
 | A32~A35 가입·로그인 | `/auth/*` | 모의(메모리) | 11/26 목표, **시연 흐름 뒤로 밀릴 수 있음** | DB `users` | W18 | — |
 | A11~A13 관심 축제 | `/me/favorites` | 모의 | 12/02 | DB `favorites` | W41 | ❌ 로그인 |
 | A82 비밀번호 변경 | `POST /me/password` | **구현 ✅ 11/25** (모의·`AUTH_PROVIDER=db` 둘 다) | — | DB `users.password_hash`, 성공 시 모든 기기 Refresh 폐기 | FR-COM22 | ❌ 로그인 |
+| 동행 전체 피드(A 번호 부여 대기) | `GET /companion-posts` | **구현 ✅ 11/27** (모의·`AUTH_PROVIDER=db` 둘 다, 정예진 패치 반영 `cf3cb35`) | — | 공개·승인 축제(`EV01`)의 숨김 아닌 동행 글 전체를 **최신 작성순** 반환(`festival_id`·`q`·`status`·`page`·`page_size`≤100, 항목에 `festival_id`·`festival_name`·`festival_thumbnail_url`·`festival_venue_name`·`festival_region_code` 포함) | 설계서 12/04 반영 대기 | ✅ |
+| A59 동행 글 상세 | `GET /companion-posts/{post_id}` | **구현 ✅ 11/27 `room_id` 추가** (모의·`AUTH_PROVIDER=db` 둘 다, `270da35`) | — | 공개 상세 + 로그인 본인 `my_application_status`. **`room_id`는 작성자·입장 승인 참여자에게만 반환, 그 외(비회원·대기·거절·취소 등)는 `null`** | `backend/Doc/companions/SPEC.md` | ✅ |
 | A83~A85 RAG 공식 문서 검토(운영자) | `GET /admin/rag-documents` · `GET /admin/rag-documents/{document_id}` · `POST /admin/rag-documents/{document_id}/review` | **구현 ✅ 11/26** (모의 메모리·`AUTH_PROVIDER=db` 둘 다, 마이그레이션 029) | — (설계서 반영은 기준 시점에 묶어서) | DB `rag_documents`·`rag_chunks`·`rag_document_events` | W27 · [1-3절](#1-3-a83a85-rag-공식-문서-검토-w27) | ❌ operator·admin |
 | A06 AI 질문 | `POST /assistant/query` → `GET /assistant/runs/{id}` | 모의(키워드로 흉내) | 12월(에이전트 연결) | LangGraph | W24·W45 | ✅ |
 
@@ -32,6 +37,8 @@
 - **11/23 추가:** A02 `status`에 여러 값(`status=ongoing,upcoming`) — 화면에서 끝난 축제를 빼고 부를 때. 기존 한 값 사용법은 그대로.
 - **11/23:** DB 모드에서도 귀가·공지·날씨·혼잡·관심·AI 질문이 **실제 축제 ID**를 받습니다.
 - **11/24 W89:** 서울빛초롱축제(`fst_01M835B57450M888RBNEFVRWWA`)를 혼잡 시연 대상으로 확정했습니다. 승인 구역은 광화문·덕수궁 POI009, 시의회 앞 POI130, 명동 관광특구 POI003입니다. 숭례문 파수의식은 TourAPI EV03 행사로 범위에서 제외합니다. 화면 문구는 ‘주변 지역 혼잡’이며 대체 평균은 표시에서 제외합니다. 첫 시연에서 혼잡을 보여 줄 때는 모의 값을 사용합니다. [실연동 확인 절차](../../../backend/Doc/seoul-crowd/SPEC.md)
+- **11/27 A10 자동 승인(`c933d3a`·`cb3da74`):** 수동 승인 매핑(일치 조건: `region_code` 일치 + 좌표 100m 이내)이 없으면 서울시 공식 121구역 경계로 자동 판정합니다. 경계 안쪽 **25m 초과**는 자동 승인(최대 3구역, 깊이순), **경계 ±25m**는 검토 대상(`status: "unsupported"`, `unsupported_reason: "no_approved_mapping"`), **범위 밖**은 미지원(`unsupported_reason: "no_nearby_areas"`)입니다. 매핑 사유가 `multiple_sites_or_route`·`venue_to_confirm`·`missing_venue_name`이거나 사람이 승인을 취소한 축제는 자동 승인에서 제외하고 `no_approved_mapping`을 유지합니다(스키마 허용 `unsupported_reason` 4값: `outside_seoul`·`missing_coordinates`·`no_approved_mapping`·`no_nearby_areas`).
+- **11/30 맞춤 추천 5유형(`a081a1f`~`1af2bbf`):** 마이그레이션 030(`festival_source_texts` 새 테이블, `festival_tags` 5유형·`decision`·`pending_reason`·`score`·`coverage`·`answers` 확장), 원문 저장, 수집 CLI `--refetch-missing-texts`, 서울 문화행사 제목 연결 시 연도·`제N회` 제거(`match_title_key`), 5유형 분류 모듈(v1.1)을 구현했습니다. **아직 A38 API로는 노출되지 않았고**, 분류 판정은 `festival_tags`에 `status = 'candidate'`로 저장됩니다.
 
 ### 1-1. 실제 연결 확인 범위와 첫 시연
 
@@ -69,12 +76,67 @@
 - **모의 모드**(`AUTH_PROVIDER=mock`): 메모리 저장소, 운영자 토큰은 공지와 같은 `MOCK_ADMIN_REVIEW_TOKEN`, 응답 헤더 `X-Mock: true`.
 - 시험: `backend/tests/api/test_rag_documents.py`(모의 5개) · `test_rag_documents_postgres.py`(실제 DB: 승인 전 비노출→승인 후 노출, 반려, 동시 승인 200/409, checksum 409, 권한 없음 불변, 개정본 효력 닫힘) · SQL `Docs/Step 2/db/tests_029_rag-review.sql`(T029a~d).
 
+### 1-4. A04·A05·A25 이동 편한 경로(`accessible`) 응답 칸
+
+커밋 `6e4af2f`·`6397ed3` 기준으로, 모든 완료 경로 후보(`route_candidates[]`)에는 `route_preference` 값과 무관하게 서울교통공사 1~8호선 승강기 가동현황(공공누리) 기반 이동 편의 판정 칸 5개가 붙습니다(DB에 예전 형식으로 저장된 결과도 재조회 시 다시 계산합니다).
+
+| 칸 이름 | 값 | 뜻 | 모의/실제 공통 |
+|---|---|---|---|
+| `accessible_status` | `"verified"` \| `"partially_verified"` \| `"unverified"` \| `"blocked"` | 대상 지하철역(승차·환승·하차) 지상 엘리베이터 판정 상태. 전부 사용가능이면 `verified`, 일부 확인 또는 지하철 구간 없음(버스·도보만 등)이면 `partially_verified`, 1~8호선 외 노선·자료 미수록 등 미확인이면 `unverified`, 1곳 이상 미설치(`none`) 또는 점검 중(`maintenance`)이면 `blocked` | 공통 |
+| `elevator_status` | `list[{station, line, role, status, exits, maintenance_exits}]` | 역별 지상 엘리베이터 현황. `role`은 `"board"`\|`"transfer"`\|`"alight"`, `status`는 `"available"`\|`"maintenance"`\|`"none"`\|`"unknown"`, `exits`는 사용가능 출입구 목록, `maintenance_exits`는 점검 중 출입구 목록. 지하철 구간이 없으면 `[]` | 공통 |
+| `unverified_segments` | `list[{type, reason}]` | 확인되지 않은 항목 목록. `type`은 `"walk_slope_stairs"`(도보 계단·경사, 항상 포함) · `"no_subway_segment"`(지하철 구간 없음) · `"subway_station"`(서울교통공사 1~8호선 외 노선·자료 미수록·승하차역 누락) | 공통 |
+| `accessibility_score` | `int` (`0`~`100`) | 이동 편의 점수(높을수록 편함). 상태 기본 점수(`verified` 85 · `partially_verified` 70 · `unverified` 58 · `blocked` 25) + 직통 확인(`verified`·환승 0) 보너스 10 - 환승·도보거리·도보구간 감점(`blocked` 상한 35) | 공통 |
+| `accessibility_reason` | `str` | 한국어 한 문장 요약("휠체어 가능" 같은 단정 표현 없이 관측된 정보 범위 안내, `verified` 하차역 사용가능 출구 포함 가능) | 공통 |
+
+- **`route_preference="accessible"` 정렬 규칙(`6397ed3`)**: `blocked` 후보는 빼지 않고 항상 맨 뒤로 보냅니다. 정렬 순서는 **상태 우선(`verified` → `partially_verified` → `unverified` → `blocked`) → 같은 상태 안에서 `accessibility_score` 내림차순 → 동점이면 `transfers` → `walk_m` → `duration_min` 오름차순**입니다. 다른 선호(`fastest`·`fewest_transfers`·`min_walk`·`less_crowded`)는 기존 정렬 규칙을 유지합니다.
+- **최상위 `notices`**: `route_preference="accessible"`일 때 출처 문구(`"지하철 승강기 정보 출처: 서울교통공사 승강기 가동현황(공공누리)"`)가 항상 붙고, 후보 중 `blocked`가 1개 이상 있으면 `"지상 엘리베이터가 없거나 점검 중인 역이 포함된 경로는 뒤로 정렬했어요."`가 함께 붙습니다.
+- **모의 응답 후보 수(1개 → 2개)**: `sync_ready`·`async_ready`·`sync_secondary`에서 화면 시험용으로 2개 후보(`c1` `verified`, `c2` `blocked`)를 반환합니다(버스 시연 `sync_bus_ready`·`async_bus_ready`는 1개 유지).
+- **실시간 갱신 설정**: 기본은 저장 파일(`backend/api/data/seoul_metro_elevators.json`, 1~8호선 274개 역·호선)을 쓰며 **`METRO_ELEVATOR_LIVE`는 기본 꺼짐(`false`)**입니다. `METRO_ELEVATOR_LIVE=true`와 `SEOUL_OPEN_API_KEY`를 함께 켜면 서울 열린데이터 `SeoulMetroFaciInfo` API를 백그라운드 데몬 스레드로 비동기 갱신(응답 차단 없음, 1시간 캐시, 실패 시 10분 재시도 대기, 갱신 전·실패 시 기존 캐시 또는 저장 파일 유지)합니다.
+- **모의 응답 발췌**(`MOCK_API.md`의 `c1`·`c2` 설명 기준, `sync_ready`·`route_preference="accessible"` 시 `mock_routes.py`·`metro_accessibility.py` 실제 출력 일부, 환승역 등 일부 역 항목 생략):
+
+```json
+{
+  "notices": [
+    "공식 교통통제 반영 여부를 확인하지 못했어요.",
+    "지하철 승강기 정보 출처: 서울교통공사 승강기 가동현황(공공누리)",
+    "지상 엘리베이터가 없거나 점검 중인 역이 포함된 경로는 뒤로 정렬했어요."
+  ],
+  "route_candidates": [
+    {
+      "candidate_id": "c1",
+      "accessible_status": "verified",
+      "accessibility_score": 64,
+      "accessibility_reason": "이동 편의 정보가 확인된 경로예요 · 환승 1번 · 도보 650m · 충무로역 7번 출입구",
+      "elevator_status": [
+        {"station": "시청", "line": "1호선", "role": "board", "status": "available", "exits": ["1,2번 출입구 사이"], "maintenance_exits": []},
+        {"station": "충무로", "line": "4호선", "role": "alight", "status": "available", "exits": ["7번 출입구"], "maintenance_exits": []}
+      ],
+      "unverified_segments": [
+        {"type": "walk_slope_stairs", "reason": "도보 구간의 계단·경사 정보는 확인되지 않았어요."}
+      ]
+    },
+    {
+      "candidate_id": "c2",
+      "accessible_status": "blocked",
+      "accessibility_score": 7,
+      "accessibility_reason": "망원역 엘리베이터 점검 중이에요",
+      "elevator_status": [
+        {"station": "망원", "line": "6호선", "role": "alight", "status": "maintenance", "exits": [], "maintenance_exits": ["합정 방면5-2"]}
+      ],
+      "unverified_segments": [
+        {"type": "walk_slope_stairs", "reason": "도보 구간의 계단·경사 정보는 확인되지 않았어요."}
+      ]
+    }
+  ]
+}
+```
+
 ## 2. 귀가 조회 상태값 — 화면이 구분해야 할 것
 
 동기 200은 받은 경로를 바로 표시합니다. 202는 `status_url`과 `route_access_token`으로 상태를 조회합니다.
 
 - **A04·A05·A25 시연** — `ROUTE_PROVIDER=real`인 비운영 환경에서 `ROUTE_DEMO_SCENARIOS=true`를 설정하고 접수·상태 조회·후보 선택 요청마다 `X-Mock-Scenario` 헤더를 보냅니다. 조회에는 접수에서 받은 토큰도 보냅니다. 모의 응답은 `is_mock:true`, HTTP 오류를 포함한 모든 모의 응답은 `X-Mock: true`로 표시합니다. 설정 기본값은 `false`이며 `APP_ENV=prod`에서는 실제 모드가 유지됩니다.
-- **실제 후보 표시 순서** — `fastest`는 총 소요 시간(분) → 환승 횟수 → 도보 거리, `fewest_transfers`는 환승 횟수 → 시간 → 도보 거리, `min_walk`는 도보 거리 → 시간 → 환승 횟수 오름차순입니다. 초기 응답에 비교 가능한 혼잡·접근성 근거가 없어 `less_crowded`와 `accessible`은 `fastest` 순서를 사용합니다. 미확인 값은 같은 비교 단계에서 뒤에 둡니다. 접수와 메모리·DB 재조회에 같은 규칙을 적용하며 후보 ID로 이전처럼 선택합니다.
+- **실제 후보 표시 순서** — `fastest`는 총 소요 시간(분) → 환승 횟수 → 도보 거리, `fewest_transfers`는 환승 횟수 → 시간 → 도보 거리, `min_walk`는 도보 거리 → 시간 → 환승 횟수 오름차순입니다. `accessible`은 [1-4절](#1-4-a04a05a25-이동-편한-경로accessible-응답-칸) 규칙(`blocked` 맨 뒤, 상태 우선 → `accessibility_score` 내림차순 → `transfers` → `walk_m` → `duration_min` 오름차순)을 사용합니다. `less_crowded`는 혼잡 점수 연동 전까지 `fastest` 순서를 사용합니다(신유빈 담당, 6절 결정 15번). 미확인 값은 같은 비교 단계에서 뒤에 둡니다. 접수와 메모리·DB 재조회에 같은 규칙을 적용하며 후보 ID로 이전처럼 선택합니다.
 
 | `route_status` | 뜻 | 화면 | `completed_valid_route` |
 |---|---|---|---|
@@ -126,6 +188,12 @@
 11/24 SQL·DB 시험 기준 커밋은 `ohyun` `719484d`입니다. 이 커밋 이후 집 PC 일회용 `pgvector/pgvector:pg17` 컨테이너에서 `run_tests.sh`로 001~028를 적용하고 010~015 되돌리기·재적용과 T25a~c 백업 복원을 확인했습니다. 실행기 출력 PASS 표기 265줄(개별 시험 PASS 260건 + 요약 5줄), FAIL 0입니다. 001~014 적용 후 저장소 루트에서 `python -m pytest backend/tests -m db -q`는 16개 통과, 오프라인 `python -m pytest backend/tests -q`는 490개 통과·25개 건너뜀입니다. AWS 검증은 W65 AWS 구성 뒤 같은 실행기로 다시 실행합니다(AWS 환경 신유빈 관리). [11/24 SQL 로그](../db/results_2026-11-24.log)
 | 11/26 | A83~A85 RAG 공식 문서 검토 API(W27, 마이그레이션 029) 구현 — 1-3절 | 권오현 |
 | 11/26 | A10 혼잡 구역(`areas[]`, `nearby_areas[]`·`data`)에 위치 `center`·경계 `boundary` 추가(모의·실제 공통, 출처: 서울시 주요 121장소 영역 OA-21778, 미수록 시 `null`) | 권오현 |
+| 11/27 | 동행 전체 피드 `GET /companion-posts`(최신 작성순, 축제 정보 5칸, `cf3cb35`) 및 A59 동행 상세 `room_id`(작성자·입장 승인 참여자만, 그 외 `null`, `270da35`) 추가(정예진 패치 반영, 모의·DB 공통) | 권오현 |
+| 11/27 | A10 혼잡 자동 승인 구현(`c933d3a`·`cb3da74`) — 수동 승인 없을 때 공식 121구역 경계 안쪽 25m 초과 자동 승인(최대 3곳)·±25m 검토(`no_approved_mapping`)·범위 밖 미지원(`no_nearby_areas`), 사람 확인·승인 취소 축제 제외, 수동 매핑 일치 완화(지역 코드+좌표 100m 이내) | 권오현 |
+| 11/27 | 맞춤 추천 5유형 1차 구현(`a081a1f`·`f4fbe2c`·`218a5a6`·`24767bf`) — 마이그레이션 030(`festival_source_texts` 신설·`festival_tags` 5유형 확장), 원문 저장, 분류 모듈(v1.1, 판정 `candidate` 저장·A38 API 미노출) | 권오현 |
+| 11/27 | A04·A05·A25 이동 편한 경로(`route_preference=accessible`) 승강기 판정 5칸·점수·정렬·`notices`·모의 2후보 구현(`6e4af2f`) | 권오현 |
+| 11/30 | 이동 편한 경로 정렬을 상태 우선(`verified`→`partially_verified`→`unverified`→`blocked`)으로 수정하고 승강기 실시간 갱신(`METRO_ELEVATOR_LIVE`, 기본 꺼짐)을 백그라운드·실패 10분 대기로 보완(`6397ed3`) — 1-4절 | 권오현 |
+| 11/30 | 5유형 후속 수정(`cdbc400`·`0e651f3`·`1af2bbf`) — 서울 문화행사 제목 연결 시 연도·`제N회` 제거(`match_title_key`), TourAPI 수집 CLI `--refetch-missing-texts` 옵션 추가 | 권오현 |
 
 ## 6. 결정 기록
 
@@ -145,3 +213,6 @@
 | 12. 운영비 — 축제 하루 방문자 1만 명·1인 1.5회는 계산용 가정 | 확정(11/24 팀 결정) | 9-2절 | 11/24 신유빈 확인 |
 | 13. 추천 API A36~A41 담당 — 신유빈(협업 규칙) | 확정(11/24 팀 결정) | 6·6-3·6-4절 | 11/24 신유빈 확인 |
 | 14. BFCL 30문항 채점 — API 설계서 최신판(v0.5) 기준. 원본은 한다영 브랜치 | 확정(11/24 팀 결정) | 4-7·8절 | 11/24 신유빈 확인 |
+| 15. 혼잡 적은 귀가(`less_crowded`)·통합 혼잡 지도 담당 — 신유빈(11/30 권오현·신유빈 #일반 스레드). 권오현은 `accessible`(이동 편한 경로)만 담당. `real_routes.py`의 `_rank_candidates`는 공유 파일로 두고 혼잡 점수는 별도 모듈로 분리 | 제안(11/30 권오현) · 신유빈 확인 대기 | 12/04 묶음 반영 예정 | 11/30 #일반 스레드 전달 |
+| 16. 12/8 중간발표 대표 축제 — 서울한국춤페스티벌(`fst_01M8CTH3WSE4YSK36D81HYHP22`, 남산공원 POI091), 대체 = 서울빛초롱축제. 기존 6번(서울빛초롱축제 혼잡 시연 대상)은 12/8 대체 축제이자 수동 승인 매핑 시연 대상으로 유지 | 확정(11/27 팀 결정 · 11/30 유지 확인) | 12/04 묶음 반영 예정 | 11/27 팀 결정 · 11/30 확인 |
+| 17. A10 구역 안 자동 승인 규칙 — 매핑 파일에 수동 승인이 없으면 서울시 공식 121구역 경계로 자동 판정(경계 안쪽 25m 초과 자동 승인 최대 3곳, 경계 ±25m 검토 `no_approved_mapping`, 범위 밖 미지원 `no_nearby_areas`). 사람 확인 축제(`multiple_sites_or_route`·`venue_to_confirm`·`missing_venue_name`)와 승인 취소 축제는 자동 승인 제외, 수동 매핑 일치 기준은 지역 코드 + 좌표 100m 이내 | 확정(11/27 구현 반영) | 12/04 묶음 반영 예정 | 11/27 정예진 요청 → 권오현 구현 · 강사 11/27 ④ 사례 시험 예정 |
