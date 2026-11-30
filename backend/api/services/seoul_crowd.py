@@ -16,10 +16,11 @@ from api.schemas.festival_info import (
     NearbyCrowdArea,
     RealCrowdResponse,
     SourceError,
+    build_crowd_geometry,
 )
 from api.services.festival_lookup import find_festival
-from api.services.seoul_areas import SeoulArea, load_catalog, nearby_areas
-from api.services.seoul_crowd_mapping import approved_area_codes
+from api.services.seoul_areas import SeoulArea, area_geometry, classify_areas, load_catalog, nearby_areas
+from api.services.seoul_crowd_mapping import approved_area_codes, needs_human_review
 
 _CACHE_SECONDS = 60
 _STALE_AFTER = timedelta(minutes=45)
@@ -75,16 +76,29 @@ class SeoulCrowdService:
             response.notices.append("축제 위치를 확인할 수 없어요.")
             return response
         approved_codes = approved_area_codes(festival)
-        if not approved_codes:
+        if approved_codes:
+            approved_areas = tuple(area for area in catalog.areas if area.code in approved_codes)
+            matches = nearby_areas(lat, lng, approved_areas)
+            if not matches:
+                response.unsupported_reason = "no_nearby_areas"
+                response.notices.append("축제에서 1km 이내에 승인된 주변 지역 혼잡 구역이 없어요.")
+                return response
+        elif needs_human_review(festival):
             response.unsupported_reason = "no_approved_mapping"
-            response.notices.append("이 축제는 승인된 주변 지역 혼잡 연결이 없어요.")
+            response.notices.append("여러 장소에서 열리거나 장소 확인이 필요한 축제라 확인 후 주변 지역 혼잡을 연결할 예정이에요.")
             return response
-        approved_areas = tuple(area for area in catalog.areas if area.code in approved_codes)
-        matches = nearby_areas(lat, lng, approved_areas)
-        if not matches:
-            response.unsupported_reason = "no_nearby_areas"
-            response.notices.append("축제에서 1km 이내에 승인된 주변 지역 혼잡 구역이 없어요.")
-            return response
+        else:
+            classification = classify_areas(lat, lng, catalog.areas)
+            if classification.auto_areas:
+                matches = [(area, 0.0) for area in classification.auto_areas]
+            elif classification.near_boundary:
+                response.unsupported_reason = "no_approved_mapping"
+                response.notices.append("관측 구역 경계 근처 축제라 확인 후 주변 지역 혼잡을 연결할 예정이에요.")
+                return response
+            else:
+                response.unsupported_reason = "no_nearby_areas"
+                response.notices.append("이 축제는 서울시 실시간 혼잡 관측 구역(121곳) 범위 밖이에요.")
+                return response
 
         response.nearby_areas = await asyncio.gather(
             *(self.get_area(area, distance) for area, distance in matches)
@@ -132,11 +146,13 @@ class SeoulCrowdService:
 
     async def _area_result(self, area: SeoulArea, distance: float) -> NearbyCrowdArea:
         distance_m = max(0.1, round(distance, 1)) if distance > 0 else 0.0
+        center, boundary = build_crowd_geometry(*area_geometry(area))
         reading = await self._reading(area.code)
         if isinstance(reading, SourceError):
             return NearbyCrowdArea(
                 area_code=area.code, area_name=area.name, distance_m=distance_m,
                 status="unavailable", error=reading,
+                center=center, boundary=boundary,
             )
         return NearbyCrowdArea(
             area_code=area.code,
@@ -144,6 +160,8 @@ class SeoulCrowdService:
             distance_m=distance_m,
             status="stale" if as_kst(self._now()) - reading.observed_at > _STALE_AFTER else "ok",
             is_estimate=reading.is_estimate,
+            center=center,
+            boundary=boundary,
             data=CrowdArea(
                 area_code=area.code,
                 area_name=area.name,
@@ -155,6 +173,8 @@ class SeoulCrowdService:
                 population_max=reading.population_max,
                 observed_at=reading.observed_at,
                 forecast=[],
+                center=center,
+                boundary=boundary,
             ),
         )
 

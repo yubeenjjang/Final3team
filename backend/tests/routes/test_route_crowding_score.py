@@ -20,7 +20,7 @@ class RouteCrowdingScoreTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         raw = json.loads(FIXTURE.read_text(encoding="utf-8"))
-        cls.candidates = [_candidate(index, row) for index, row in
+        cls.candidates = [_candidate(index, row)[0] for index, row in
                           enumerate(raw["metaData"]["plan"]["itineraries"], start=1)]
 
     def test_subway_wins_when_fast_bus_crosses_crowded_observed_segments(self):

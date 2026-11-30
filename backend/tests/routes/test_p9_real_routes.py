@@ -1,6 +1,7 @@
 import asyncio
 import hmac
 import json
+import logging
 import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -29,7 +30,7 @@ from api.providers.route_base import (
 from api.providers.tmap import TmapClient
 from api.schemas.routes import ReturnRouteRequest, VisitRouteRequest
 from api.services import real_routes
-from . import FIXTURES, TEST_KEY
+from . import FIXTURES, QUERY, TEST_KEY
 
 _RETURN = "/api/v1/routes/return"
 _VISIT = "/api/v1/routes/visit"
@@ -113,6 +114,7 @@ def routes(monkeypatch: pytest.MonkeyPatch) -> Iterator[Routes]:
     monkeypatch.setenv("ROUTE_PROVIDER", "real")
     monkeypatch.setenv("ROUTE_STORE", "memory")
     monkeypatch.setenv("ROUTE_KEY_SECRET", "TEST_KEY_DO_NOT_USE")
+    monkeypatch.delenv("ROUTE_DEMO_SCENARIOS", raising=False)
     monkeypatch.delenv("FESTIVAL_DATA", raising=False)
     clock = Clock()
     tmap, kakao = FakeProvider("tmap", clock), FakeProvider("kakao", clock)
@@ -163,6 +165,115 @@ def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: R
     assert routes.tmap.queries == [RouteQuery((37.5759, 126.9768), (37.5, 126.9), routes.clock.now)]
     assert routes.quota.calls == ["tmap"]
     assert routes.client.get("/api/v1/health").headers["X-Mock"] == "true"
+
+
+@pytest.mark.parametrize(("preference", "expected"), [
+    ("fastest", ["c3", "c2", "c1"]),
+    ("fewest_transfers", ["c1", "c3", "c2"]),
+    ("min_walk", ["c2", "c1", "c3"]),
+    ("less_crowded", ["c3", "c2", "c1"]),
+    ("accessible", ["c1", "c3", "c2"]),
+])
+def test_real_candidate_order_matches_preference_across_cache_and_poll(routes, monkeypatch, preference, expected):
+    monkeypatch.setenv("TMAP_APP_KEY", TEST_KEY)
+    payload = json.loads((FIXTURES / "tmap_seoul.json").read_text())
+    itineraries = payload["metaData"]["plan"]["itineraries"]
+    sample = itineraries[0]
+    itineraries[:] = [
+        dict(sample, totalTime=duration * 60, transferCount=transfers, totalWalkDistance=walk)
+        for duration, transfers, walk in [(19, 0, 600), (17, 2, 300), (17, 1, 800)]
+    ]
+    with Client(transport=MockTransport(lambda _: Response(200, json=payload))) as http:
+        monkeypatch.setattr(routes.service, "_tmap", lambda: TmapClient(http))
+        request = {**_BODY, "route_preference": preference}
+        initial = routes.client.post(_RETURN, json=request)
+        ready = _body(initial, 200)
+        cached = _body(routes.client.post(_RETURN, json={**request, "request_id": "ranking-cache-01"}), 200)
+        polled = _body(routes.client.get(
+            f"{_RETURN}/{ready['route_request_id']}", headers={_TOKEN: initial.headers[_TOKEN]},
+        ), 200)
+
+    candidates = ready["route_candidates"]
+    assert [candidate["candidate_id"] for candidate in candidates] == expected
+    assert {candidate["candidate_id"]: candidate["duration_min"] for candidate in candidates} == {
+        "c1": 19, "c2": 17, "c3": 17,
+    }
+    assert polled["route_candidates"] == cached["route_candidates"] == candidates
+    assert routes.quota.calls == ["tmap"]
+
+
+@pytest.mark.parametrize(("scenario", "http_status", "final_status", "error"), [
+    ("sync_ready", 200, "ready", None),
+    ("async_unavailable", 202, "unavailable", "ROUTE_UPSTREAM_ERROR"),
+    ("async_timeout", 202, "timed_out", "ROUTE_TIMEOUT"),
+    ("overloaded", 503, None, "ROUTE_OVERLOADED"),
+])
+def test_demo_return_scenarios(routes, monkeypatch, scenario, http_status, final_status, error):
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("ROUTE_DEMO_SCENARIOS", "true")
+    monkeypatch.setenv("ROUTE_STORE", "db")
+    headers = {"X-Mock-Scenario": scenario}
+    response = routes.client.post(_RETURN, json={**_BODY, "request_id": f"demo-{scenario}"}, headers=headers)
+    assert response.status_code == http_status and response.headers["X-Mock"] == "true"
+    body = response.json()
+    if final_status is None:
+        assert body["error"]["code"] == error
+    else:
+        assert body["is_mock"] is True
+        url = f"{_RETURN}/{body['route_request_id']}"
+        headers[_TOKEN] = body["route_access_token"] if http_status == 202 else response.headers[_TOKEN]
+        if http_status == 202:
+            processing = routes.client.get(url, headers=headers)
+            assert processing.headers["X-Mock"] == "true"
+            assert processing.json()["route_status"] == "processing"
+        else:
+            url += "?candidate_id=c1"
+        result = routes.client.get(url, headers=headers)
+        assert result.status_code == 200 and result.headers["X-Mock"] == "true"
+        assert result.json()["is_mock"] is True and result.json()["route_status"] == final_status
+        if error:
+            assert result.json()["error"]["code"] == error
+        else:
+            assert result.json()["route_candidates"][0]["candidate_id"] == "c1"
+    assert not routes.quota.calls
+    assert not routes.tmap.queries and not routes.kakao.queries and not routes.kakao.searches
+
+
+def test_demo_visit_uses_header_for_submit_and_poll(routes, monkeypatch):
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("ROUTE_DEMO_SCENARIOS", "true")
+    headers = {"X-Mock-Scenario": "async_ready"}
+    response = routes.client.post(_VISIT, headers=headers, json={
+        "request_id": "demo-visit-01", "festival_id": _BODY["festival_id"], "origin": _BODY["destination"],
+    })
+    assert response.status_code == 202 and response.headers["X-Mock"] == "true"
+    body = response.json()
+    assert body["is_mock"] is True
+    headers[_TOKEN] = body["route_access_token"]
+    url = body["status_url"]
+    no_header = routes.client.get(url, headers={_TOKEN: headers[_TOKEN]})
+    assert no_header.status_code == 404 and "X-Mock" not in no_header.headers
+    for status in ("processing", "ready"):
+        result = routes.client.get(url, headers=headers)
+        assert result.status_code == 200 and result.headers["X-Mock"] == "true"
+        assert result.json()["is_mock"] is True and result.json()["route_status"] == status
+    assert not routes.quota.calls
+
+
+@pytest.mark.parametrize(("app_env", "enabled", "send_header"), [
+    ("local", "true", False), ("local", "false", True), ("prod", "true", True),
+])
+def test_demo_inactive_keeps_real_submit_and_poll(routes, monkeypatch, app_env, enabled, send_header):
+    monkeypatch.setenv("APP_ENV", app_env)
+    monkeypatch.setenv("ROUTE_DEMO_SCENARIOS", enabled)
+    headers = {"X-Mock-Scenario": "overloaded"} if send_header else {}
+    response = routes.client.post(_RETURN, json=_BODY, headers=headers)
+    body = _body(response, 200)
+    result = routes.client.get(
+        f"{_RETURN}/{body['route_request_id']}", headers={**headers, _TOKEN: response.headers[_TOKEN]},
+    )
+    assert _body(result, 200)["route_status"] == "ready"
+    assert routes.quota.calls == ["tmap"]
 
 
 @pytest.mark.parametrize("mode", [None, "mock"])
@@ -629,21 +740,26 @@ def test_P13_tmap_all_candidates_running(
     assert all(candidate["service_running"] is True for candidate in ready["route_candidates"])
     assert ready["route_candidates"][1]["legs"][1]["line"] == "합성예시 급행"
     assert "운행이 끝난 구간이 있어요" not in ready["notices"]
+    assert not any(
+        notice.startswith("지금 운행하지 않는 노선이 있는 경로") for notice in ready["notices"]
+    )
     assert routes.quota.calls == ["tmap"]
 
 
-@pytest.mark.parametrize("all_ended", [False, True], ids=["partly_ended", "all_ended"])
+@pytest.mark.parametrize(("excluded_count", "expected_notice"), [
+    (1, "지금 운행하지 않는 노선이 있는 경로 1개는 뺐어요"),
+    (2, "지금 운행하지 않는 노선이 있는 경로 2개는 뺐어요"),
+    (3, "운행이 끝난 구간이 있어요"),
+])
 def test_P13_tmap_excludes_ended_candidates(
-    routes: Routes, monkeypatch: pytest.MonkeyPatch, all_ended: bool
+    routes: Routes, monkeypatch: pytest.MonkeyPatch, excluded_count: int, expected_notice: str,
 ) -> None:
     monkeypatch.setenv("TMAP_APP_KEY", TEST_KEY)
     payload = json.loads((FIXTURES / "tmap_seoul.json").read_text())
     itineraries = payload["metaData"]["plan"]["itineraries"]
-    ended = deepcopy(itineraries[0])
-    ended["legs"][1].update(service=0, Lane=[{"service": 0}])
-    itineraries.insert(0, ended)
-    if all_ended:
-        itineraries[1]["legs"][1]["service"] = 0
+    itineraries.extend([deepcopy(itineraries[0]), deepcopy(itineraries[0])])
+    for itinerary in itineraries[:excluded_count]:
+        itinerary["legs"][1].update(service=0, Lane=[{"service": 0}])
 
     with Client(transport=MockTransport(lambda _: Response(200, json=payload))) as http:
         monkeypatch.setattr(routes.service, "_tmap", lambda: TmapClient(http))
@@ -652,23 +768,57 @@ def test_P13_tmap_excludes_ended_candidates(
 
     assert routes.quota.calls == ["tmap"]
     assert not routes.kakao.queries
-    assert "운행이 끝난 구간이 있어요" in result["notices"]
-    if all_ended:
+    assert expected_notice in result["notices"]
+    if excluded_count == 3:
         assert result["route_status"] == "unavailable"
         assert result["completed_valid_route"] is False
         assert result["error"] == {
             "code": "ROUTE_NO_RESULT", "message": "지금은 대중교통으로 갈 수 없어요", "retryable": False,
         }
+        assert result["notices"] == [result["error"]["message"], expected_notice]
         assert "route_candidates" not in result
         assert not routes.service._cache
     else:
         assert result["route_status"] == "ready"
         assert result["completed_valid_route"] is True
-        candidate, = result["route_candidates"]
-        assert candidate["candidate_id"] == "c2"
-        assert candidate["service_running"] is True
+        assert "운행이 끝난 구간이 있어요" not in result["notices"]
+        candidates = result["route_candidates"]
+        assert [candidate["candidate_id"] for candidate in candidates] == [
+            f"c{index}" for index in range(excluded_count + 1, 4)
+        ]
+        assert all(candidate["service_running"] is True for candidate in candidates)
     assert replay == result
     assert "route_access_token" not in result
+
+
+def test_P13_tmap_logs_ended_lines_without_raw_route_data(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("TMAP_APP_KEY", TEST_KEY)
+    caplog.set_level(logging.DEBUG)
+    payload = json.loads((FIXTURES / "tmap_seoul.json").read_text())
+    itineraries = payload["metaData"]["plan"]["itineraries"]
+    running, = itineraries
+    ended, unnamed = deepcopy(running), deepcopy(running)
+    itineraries.extend([ended, unnamed])
+    bus = ended["legs"][1]
+    bus.update(service=0, route="간선:N26")
+    ended["legs"].extend([
+        dict(bus, mode="SUBWAY", route=" ", line="합성예시 2호선\n급행"),
+        deepcopy(running["legs"][1]),
+    ])
+    unnamed["legs"][1].update(service=0, route=None)
+    unnamed["legs"].append(dict(bus, route=TEST_KEY))
+
+    with Client(transport=MockTransport(lambda _: Response(200, json=payload))) as http:
+        TmapClient(http).query(QUERY)
+
+    assert [(level, message) for name, level, message in caplog.record_tuples if name == "api.providers.tmap"] == [
+        (logging.INFO, "TMAP 운행 안 함 후보 제외: 3개 중 2개 — [bus 간선:N26, subway 합성예시 2호선 급행]"),
+        (logging.INFO, "TMAP 운행 안 함 후보 제외: 3개 중 2개 — [bus 알 수 없음, bus [가림]]"),
+    ]
+    for raw_value in (TEST_KEY, *map(str, (*QUERY.origin, *QUERY.destination)), "126.990844", "37.56455"):
+        assert raw_value not in caplog.text
 
 
 def test_P14_tmap_service_ended_after_202(
@@ -698,7 +848,7 @@ def test_P14_tmap_service_ended_after_202(
     assert final["error"] == {
         "code": "ROUTE_NO_RESULT", "message": "지금은 대중교통으로 갈 수 없어요", "retryable": False,
     }
-    assert "운행이 끝난 구간이 있어요" in final["notices"]
+    assert final["notices"] == ["지금은 대중교통으로 갈 수 없어요", "운행이 끝난 구간이 있어요"]
     assert "route_candidates" not in final
     assert routes.quota.calls == ["tmap"]
     assert not routes.kakao.queries
