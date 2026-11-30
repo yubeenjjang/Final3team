@@ -137,6 +137,7 @@ async def add_response_headers(
         response.headers["X-Mock"] = "true"
     elif "X-Mock" in response.headers and (
         _REAL_ROUTE_PATHS.match(request.url.path) or _REAL_CROWD_PATH.match(request.url.path)
+        or _CROWD_MAP_PATH.match(request.url.path)
         or _auth_data_endpoint(request.url.path)
         or _REAL_FESTIVAL_PATHS.match(request.url.path) or _FESTIVAL_INFO_PATH.match(request.url.path) or is_assistant
     ):
@@ -156,6 +157,7 @@ _REAL_FESTIVAL_PATHS = re.compile(r"^/api/v1/festivals(/fst_[0-9A-Za-z]{6,26})?/
 _HEALTH_PATH = re.compile(r"^/api/v1/health/?$")
 _REAL_ROUTE_PATHS = re.compile(r"^/api/v1/routes/(return|visit)(/[^/]+)?/?$")
 _REAL_CROWD_PATH = re.compile(r"^/api/v1/festivals/[^/]+/crowd/?$")
+_CROWD_MAP_PATH = re.compile(r"^/api/v1/festivals/[^/]+/crowd-map/?$")
 _FESTIVAL_INFO_PATH = re.compile(
     r"^/api/v1/festivals/[^/]+/(facilities|notices|weather|transit|traffic-incidents|visit-forecast)/?$"
 )
@@ -177,6 +179,7 @@ def _serves_real_data(request: Request) -> bool:
         or (uses_festival_db() and bool(_REAL_FESTIVAL_PATHS.match(path)))
         or (uses_real_routes() and bool(_REAL_ROUTE_PATHS.match(path)))
         or (uses_real_crowd() and bool(_REAL_CROWD_PATH.match(path)))
+        or bool(_CROWD_MAP_PATH.match(path))
         or (uses_auth_db() and _auth_data_endpoint(path) is not None)
         or (info_path is not None and real_festival_info.uses_real_info(info_path[1]))
     )

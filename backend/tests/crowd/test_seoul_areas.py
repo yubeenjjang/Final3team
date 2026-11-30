@@ -25,7 +25,7 @@ def test_P1_polygon_interior_edge_and_inclusive_radius() -> None:
     boundary = _box("boundary", radius_lat, 0.02)
     outside = _box("outside", radius_lat * 1.0001, 0.02)
     matches = nearby_areas(0, 0, (outside, inside, boundary, edge))
-    assert [area.code for area, _ in matches] == ["edge", "inside", "boundary"]
+    assert [area.code for area, _ in matches] == ["inside", "edge", "boundary"]
     assert [distance for _, distance in matches] == pytest.approx([0, 0, 1000])
 
 
