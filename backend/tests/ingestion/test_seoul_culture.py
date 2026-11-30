@@ -10,7 +10,8 @@ import pytest
 from api.ingestion.festivals.normalize import KST
 from api.ingestion.festivals.store import JobResult
 from api.ingestion.seoul_culture import client as seoul_culture, collect
-from api.ingestion.seoul_culture.normalize import normalize_event, normalized_title
+from api.ingestion.seoul_culture.normalize import match_title_key, normalize_event, normalized_title
+from api.ingestion.seoul_culture.store import _date_and_title_match
 from api.jobs import locks, scheduler
 
 NOW = datetime(2026, 11, 25, 6, tzinfo=KST)
@@ -66,6 +67,60 @@ def test_normalizes_festival_fields_from_fixture_shape(source_rows):
 def test_unknown_and_nonfestival_classes_are_excluded_even_with_festival_title(source_rows, category):
     row = festival_row(source_rows[0], CODENAME=category, THEMECODE="축제")
     assert normalize_event(row, NOW.date()) == (None, "900001", None)
+
+
+@pytest.mark.parametrize(
+    ("left", "right", "expected_key"),
+    [
+        ("2026 서울 한국춤 페스티벌", "서울한국춤페스티벌", "서울한국춤페스티벌"),
+        ("제18회 OO축제", "OO축제", "oo축제"),
+        ("18회 OO축제", "OO축제", "oo축제"),
+        ("OO축제 18회", "OO축제", "oo축제"),
+        ("2026년 OO", "OO", "oo"),
+        (" ２０２６년 제 18 회 서울 빛-축제 ", "서울빛축제", "서울빛축제"),
+    ],
+)
+def test_match_title_key_strips_year_and_edition(left, right, expected_key):
+    assert match_title_key(left) == expected_key
+    assert match_title_key(right) == expected_key
+
+
+def test_match_title_key_falls_back_when_stripped_is_empty():
+    assert match_title_key("2026") == "2026"
+    assert match_title_key("2026년") == "2026년"
+    assert match_title_key("제18회") == "제18회"
+    assert match_title_key("2026년 제18회") == "2026년제18회"
+    assert match_title_key("20260번 축제") == "20260번축제"
+
+
+def test_date_and_title_match_rejects_non_overlapping_dates_even_with_same_key(source_rows):
+    row = festival_row(
+        source_rows[0],
+        TITLE="2026 서울 한국춤 페스티벌",
+        STRTDATE="2026-12-07 00:00:00.0",
+        END_DATE="2026-12-08 00:00:00.0",
+    )
+    event, _, reason = normalize_event(row, NOW.date())
+    assert reason is None and event is not None
+
+    base_db_row = {
+        "region_code": "SEOUL",
+        "category": "festival",
+        "source_class_level2": "EV01",
+        "title": "2025 서울 한국춤 페스티벌",
+        "start_date": datetime(2025, 12, 7, tzinfo=KST).date(),
+        "end_date": datetime(2025, 12, 8, tzinfo=KST).date(),
+    }
+    assert _date_and_title_match(event, base_db_row) is False
+    assert _date_and_title_match(
+        event,
+        {
+            **base_db_row,
+            "title": "서울한국춤페스티벌",
+            "start_date": datetime(2026, 12, 7, tzinfo=KST).date(),
+            "end_date": datetime(2026, 12, 8, tzinfo=KST).date(),
+        },
+    ) is True
 
 
 def test_fetch_paginates_and_redacts_keys(monkeypatch, caplog, source_rows):

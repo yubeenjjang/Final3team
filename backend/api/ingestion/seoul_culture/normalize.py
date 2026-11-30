@@ -91,6 +91,23 @@ def normalized_title(value: str) -> str:
     return "".join(char for char in unicodedata.normalize("NFKC", value).casefold() if char.isalnum())
 
 
+_YEAR_TOKEN_RE = re.compile(r"(?<![0-9])(?:19|20)[0-9]{2}(?![0-9])(?:\s*년)?")
+_EDITION_TOKEN_RE = re.compile(r"(?:(?<![가-힣a-z0-9])제\s*)?(?<![0-9])[0-9]+\s*회")
+
+
+def match_title_key(value: str) -> str:
+    """서울 문화행사↔TourAPI 연결 비교용 제목 키를 만든다.
+
+    NFKC·casefold 후 4자리 연도(1900~2099, '년' 포함)와 '제N회'/'N회'를 빼고
+    영숫자만 남긴다. 연도·회차를 뺀 뒤 빈 문자열이 되면 원래 normalized_title을 쓴다.
+    """
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    stripped = _YEAR_TOKEN_RE.sub(" ", normalized)
+    stripped = _EDITION_TOKEN_RE.sub(" ", stripped)
+    key = "".join(char for char in stripped if char.isalnum())
+    return key or normalized_title(value)
+
+
 def normalize_event(row: dict, today: date) -> tuple[SeoulFestival | None, str | None, str | None]:
     source_url = _url(row.get("HMPG_ADDR"))
     source_id = _item_id(source_url)

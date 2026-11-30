@@ -307,3 +307,58 @@ def test_db_tourapi_and_seoul_source_texts_sync_and_unlinked_skip(
             SELECT DISTINCT festival_id FROM festival_source_texts WHERE source_id = 'seoul_culture'
         """)).scalars().all()
         assert total_seoul_festivals == [dance_id]
+
+
+@pytest.mark.db
+def test_db_fixture_korean_dance_matches_seoul_title_with_year_and_saves_use_trgt(
+    db_engine: Engine, monkeypatch: pytest.MonkeyPatch, sample_festivals: dict[str, Any],
+) -> None:
+    """실제 fixture 제목('2026 서울 한국춤 페스티벌' ↔ '서울한국춤페스티벌')이 연결되고 USE_TRGT가 저장된다."""
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", KEY)
+    dance = sample_festivals["서울한국춤페스티벌"]
+    dance_rec = normalize_festival(
+        _tourapi_listing(dance), dance["detailCommon2"], dance["detailIntro2"], today=NOW.date(),
+    )
+    store = FestivalStore(db_engine)
+    assert store.finish_job(store.start_job(NOW), [dance_rec], []).inserted == 1
+
+    with db_engine.connect() as db:
+        dance_id = db.scalar(text("""
+            SELECT festival_id FROM festival_sources
+            WHERE source_id = 'tourapi' AND source_item_id = :cid
+        """), {"cid": dance["tourapi_contentid"]})
+        assert dance_id is not None
+
+    # 서울 행은 fixture의 TITLE('2026 서울 한국춤 페스티벌')·DATE·PLACE를 그대로 쓰고,
+    # LAT/LOT은 TourAPI 좌표(37.5595422700, 126.9947387353) 근처 500m 이내 값을 사용한다.
+    seoul_sample = dance["seoul_culturalEventInfo"][0]
+    seoul_row = _seoul_row(
+        seoul_sample,
+        title=seoul_sample["TITLE"],
+        lat="37.5594",
+        lng="126.9946",
+        item_id="910099",
+    )
+    with httpx2.Client(
+        transport=httpx2.MockTransport(
+            lambda _: httpx2.Response(200, json=source_body([seoul_row]))
+        )
+    ) as http:
+        result = seoul_collect.collect_to_db(NOW, locked_engine=db_engine, http_client=http)
+    assert (result.inserted, result.updated) == (0, 1)
+
+    with db_engine.connect() as db:
+        linked_id = db.scalar(text("""
+            SELECT festival_id FROM festival_sources
+            WHERE source_id = 'seoul_culture' AND source_item_id = '910099'
+        """))
+        assert linked_id == dance_id
+        assert db.scalar(text("SELECT count(*) FROM festivals")) == 1
+        seoul_texts = dict(db.execute(text("""
+            SELECT field, text FROM festival_source_texts
+            WHERE festival_id = :fid AND source_id = 'seoul_culture'
+        """), {"fid": dance_id}).all())
+        assert seoul_texts["USE_TRGT"] == "누구나"
+        assert seoul_texts["THEMECODE"] == "기타"
+        assert seoul_texts["IS_FREE"] == "무료"
+        assert seoul_texts["PRO_TIME"] == "11:00~20:30"
