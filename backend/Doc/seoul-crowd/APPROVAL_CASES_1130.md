@@ -55,9 +55,17 @@ env -u TEST_DB_URL -u TEST_DB_APP_URL -u TEST_DB_MIGRATION_URL \
 - **공급원 모의 응답**: 이번 1단계 검증은 서울시 외부 API를 호출하지 않고 `httpx2.MockTransport`와 저장된 관측 픽스처(`citydata_ppltn_observed.json`)로 확인했다. 실제 서울시 `citydata_ppltn` 응답 확인은 2단계 노트북 실운영 확인에서 수행한다.
 - **좌표 기준 차이**: 서울한국춤페스티벌 좌표는 TourAPI `detailCommon2` 원문 기준이다. 노트북 운영 DB에 저장된 좌표가 다를 수 있으며, 매핑 편차 허용 기준(`MAX_COORDINATE_DRIFT_M = 100.0m`) 및 자동 분류 결과에 영향이 없는지는 2단계에서 함께 확인한다.
 
-## 6. 2단계 확인 예정 (미실행)
+## 6. 2단계 노트북 실운영 확인 (2026-11-30 13:38 KST)
 
-노트북 운영 서버(`prod`)에서 두 축제에 대해 `GET /api/v1/festivals/{id}/crowd`를 각 1회 호출해 실응답을 확인한다.
+- 대상: 학원 노트북 prod(`CROWD_PROVIDER=real`, `FESTIVAL_DATA=db`), 백엔드 = `ohyun-web` 병합본 `80f6228`(ohyun `79b10e7` 이전 승인 로직 `cb3da74` 포함) + 예진 작업 합본, 화면 `25f652e`
+- 방법: 노트북 안에서 `curl localhost:8000/api/v1/festivals/{id}/crowd` 1번씩. 노트북 DB는 `BEGIN READ ONLY`로 축제 좌표·공개 여부만 읽음
+- 서울시 API 사용량(`crowd_quota.json` `seoul_citydata`): 호출 전 **8** → 호출 후 **9** (한국춤 1회만 외부 호출)
 
-1. `GET /api/v1/festivals/fst_01M8CTH3WSE4YSK36D81HYHP22/crowd` (서울한국춤페스티벌) — 서울시 API 1회 호출, `POI091` 남산공원 실제 혼잡 응답 확인
-2. `GET /api/v1/festivals/fst_01M835BNYT86BT58734QGGXYWV/crowd` (쿼드, 연극의 질문들：〈화염〉) — `unsupported` / `no_approved_mapping` 반환 및 서울시 API 호출 0회 확인
+| 사례 | 노트북 DB(좌표·공개) | 기대 | 실제 응답 | 판정 |
+|---|---|---|---|---|
+| 자동 승인: 서울한국춤페스티벌 `fst_01M8CTH3WSE4YSK36D81HYHP22` | 37.559542, 126.994739 (TourAPI와 같음, 소수 6자리) · approved·공개 · upcoming 12/7~12/8 | `ok`, POI091 남산공원, 서울시 1회 | HTTP 200 `status="ok"`, 구역 `POI091` 남산공원 `contains`, 혼잡 **보통**(기준 2026-11-30 13:10 KST), 안내 "행사장 안 혼잡과 다를 수 있어요"·출처 표시 | **통과** |
+| 경계 검토: 쿼드 〈화염〉 `fst_01M835BNYT86BT58734QGGXYWV` | 37.583699, 127.003717 (매핑과 같음) · **pending·비공개** | (공개 전이라 사용자 API에서는 축제 자체가 안 보여야 함) | HTTP 404 `FESTIVAL_NOT_FOUND`, 서울시 호출 0 | 비공개 축제 차단은 정상. **경계 판정은 공개 API로 확인 불가** → 아래 대체 사례로 확인 |
+| 경계 검토(대체): 창경궁 야연 `fst_01M835BKV4KN9QKRM1P2H58ZY2` | 37.578881, 126.996449 (매핑과 같음) · approved·공개 · ended | 매핑 `review_required`/`near_boundary`, POI012 창덕궁·종묘 경계 **14.5m**(≤25m) → `unsupported`/`no_approved_mapping`, 서울시 0회 | HTTP 200 `status="unsupported"`, `unsupported_reason="no_approved_mapping"`, 구역 없음, 안내 "관측 구역 경계 근처 축제라 확인 후 주변 지역 혼잡을 연결할 예정이에요." | **통과** |
+
+- 결론: 통합본(시험)과 노트북 실운영 모두 **자동 승인 = 서울한국춤페스티벌 → 남산공원**, **경계 25m 안 = 사람 검토(자동 연결 안 함·외부 호출 없음)** 로 기대한 결과가 나왔다.
+- 참고: 〈화염〉은 관리자 검토(`pending`) 뒤 공개되면 같은 경계 판정을 받는다(1단계 시험으로 코드 동작은 확인).
