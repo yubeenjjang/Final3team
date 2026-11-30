@@ -32,6 +32,8 @@ class ReflectionModelTests(unittest.TestCase):
         self.assertEqual(seen["timeout"], 20)
         self.assertNotIn("first_issue", seen["payload"]["input"][1]["content"])
         self.assertIn("F01", seen["payload"]["input"][1]["content"])
+        self.assertIn("갱신 시각", seen["payload"]["input"][0]["content"])
+        self.assertIn("출처", seen["payload"]["input"][0]["content"])
 
     def test_invalid_reason_is_rejected(self):
         class Response(io.BytesIO):
