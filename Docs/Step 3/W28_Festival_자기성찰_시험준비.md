@@ -173,3 +173,7 @@ python -m agents.check_reflection_api_live --base-url <API 주소>/api/v1
 | 첫 결과 정상, 09:51:58, `run_id=9f974bb9-9abe-4586-82c7-7832f0850e88` | F01·출처·시각 유효 → `answered`, 도구 1회·4.55ms | 추가 판단·재조회 없이 `answered`, 도구 1회·3.2ms | `passed=true`, 유효 답변 개선 없음. 모델 호출 0회 |
 
 정상 사례의 `improved_valid_answer=false`는 첫 답이 이미 유효했으므로 예상한 결과다. 경과 시간은 각각의 실행 측정값이며 동일 요청의 지연 개선으로 해석하지 않는다. 두 사례 역시 실제 축제 API 연속 시험은 아니다.
+
+### 11/30 출처 오류 최신 코드 재실행
+
+다영님이 `dayoung 6c8a355`에서 `--live --scenario source_fixed --output "$test_dir/W30_source_fixed.json"`을 실행했다. `run_id=89b2c488-3bc1-4727-a5db-239b5a5934e7`, 실행 시각 `2026-11-30T02:34:16.072770+00:00`(11:34:16 KST), 모델 `gpt-6.2-sol`, 첫 응답은 모의 데이터이며 오류명 힌트는 주지 않았다. B0는 출처 누락을 답변 근거로 쓰지 않고 `unavailable`·도구 1회·24.2ms였다. A1은 모델이 `recheck/source_missing`을 선택해 원조건 검색→F01 상세 재조회 후 출처 `tourapi`·유효 시각을 근거로 `answered`·도구 3회·3744.44ms였다. 입력 376·출력 104·합계 480토큰, `passed=true`, `improved_valid_answer=true`다. 앞선 `420a2d2`의 출처 수정 실행은 역사 기록으로 유지하고, W30 측정 집계에는 이 최신 결과를 사용한다. 원출력 JSON은 실행 환경에 저장됐으며 저장소 증빙 파일 첨부는 남았다.
