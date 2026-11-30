@@ -308,6 +308,25 @@ echo "## 5-16. 029_rag-review RAG 공식 문서 승인 이력 적용·되돌리�
 "${PSQL_TX[@]}" -q < 029_rag-review.sql
 "${PSQL[@]}" -q -v applied=true -f - < tests_029_rag-review.sql
 
+echo "## 5-17. 030_five_types 맞춤 추천 5유형 원문·태그 사전 검사·적용·되돌리기·재적용"
+# tests_v0.3.2.sql이 남긴 옛 태그 줄(photo_spot·relaxed)이 있으면 적용이 중단되는지 먼저 확인한다.
+if legacy_tags_check=$("${PSQL_TX[@]}" -q < 030_five_types.sql 2>&1); then
+  echo "T030p FAIL: 옛 tag 값이 남아 있는데 030 적용이 성공했습니다"
+  exit 1
+fi
+if ! grep -Fq '030_five_types: 옛 tag 값이 남아 있어 적용을 중단합니다' <<< "$legacy_tags_check"; then
+  printf 'T030p FAIL: 예상과 다른 사전 검사 오류\n%s\n' "$legacy_tags_check"
+  exit 1
+fi
+echo "T030p PASS: 옛 tag 값이 있으면 030 적용 차단"
+"${PSQL[@]}" -q -c "DELETE FROM public.festival_tags WHERE festival_id = 'fst_000001' AND rule_id IN ('kw_photo_v1', 'kw_relaxed_v1');"
+"${PSQL_TX[@]}" -q < 030_five_types.sql
+"${PSQL[@]}" -q -v applied=true -f - < tests_030_five_types.sql
+"${PSQL_TX[@]}" -q < 030_five_types_down.sql
+"${PSQL[@]}" -q -v applied=false -f - < tests_030_five_types.sql
+"${PSQL_TX[@]}" -q < 030_five_types.sql
+"${PSQL[@]}" -q -v applied=true -f - < tests_030_five_types.sql
+
 archive=/tmp/noldaga_long_term.dump
 restore_db=noldaga_backup_restore
 tr -d '\r' < backup_long_term.sh | docker exec -i "$NAME" bash -s -- -U postgres -d noldaga --file="$archive"

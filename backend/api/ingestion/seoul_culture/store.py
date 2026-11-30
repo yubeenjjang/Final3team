@@ -1,3 +1,4 @@
+import logging
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -10,10 +11,12 @@ from api.ingestion.festivals.admin_edits import protect_admin_edits
 from api.ingestion.festivals.normalize import FESTIVAL_CATEGORY, FESTIVAL_CLASS, KST
 from api.ingestion.festivals.store import (
     DATA_SOURCES, FESTIVAL_REVIEW_QUEUE, FESTIVAL_SOURCES, FESTIVALS, INGESTION_JOBS,
-    SOURCE_ID as TOURAPI_SOURCE_ID, ErrorEntry, JobResult, _write_history,
+    SOURCE_ID as TOURAPI_SOURCE_ID, ErrorEntry, JobResult, _write_history, sync_source_texts,
 )
-from api.ingestion.seoul_culture.normalize import SOURCE_ID, SUPPLEMENT_FIELDS, SeoulFestival, normalized_title
+from api.ingestion.seoul_culture.normalize import SOURCE_ID, SUPPLEMENT_FIELDS, SeoulFestival, match_title_key
 from api.providers.transit_arrivals import distance_m
+
+logger = logging.getLogger(__name__)
 
 _F = FESTIVALS.c
 _S = FESTIVAL_SOURCES.c
@@ -30,7 +33,7 @@ def _date_and_title_match(event: SeoulFestival, row: Mapping) -> bool:
         and row["source_class_level2"] == FESTIVAL_CLASS
         and row["start_date"] is not None and row["end_date"] is not None
         and row["start_date"] <= event.end_date and row["end_date"] >= event.start_date
-        and normalized_title(row["title"]) == normalized_title(event.title)
+        and match_title_key(row["title"]) == match_title_key(event.title)
     )
 
 
@@ -60,6 +63,11 @@ def _match(connection: Connection, event: SeoulFestival) -> tuple[Mapping | None
         ).with_for_update(key_share=True)).mappings().one_or_none()
         if row is not None and _date_and_title_match(event, row) and _nearby(event, row):
             return row, "duplicate"
+    if len(possible) > 1:
+        logger.warning(
+            "서울 문화행사 다중 후보로 연결 보류: source_item_id=%s key=%s candidates=%d",
+            event.source_item_id, match_title_key(event.title), len(possible),
+        )
     return None, "duplicate" if possible else "class_unverified"
 
 
@@ -119,6 +127,8 @@ def _save_event(connection: Connection, event: SeoulFestival, job_id: str, now: 
         elif matched is not None and (existing is None or matched["festival_id"] == festival_id):
             festival_id = matched["festival_id"]
             fields_changed = _fill_gaps(connection, matched, event, now, source_changed=source_changed)
+            # 기존 _match 규칙으로 TourAPI 축제에 딱 1건 연결된 경우에만 원문 필드를 저장한다.
+            sync_source_texts(connection, festival_id, SOURCE_ID, event.source_texts, event.raw_checksum, now)
 
     sync = {"fetched_at": now, "last_job_id": job_id}
     if source_changed:

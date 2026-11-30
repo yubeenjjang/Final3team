@@ -1,0 +1,793 @@
+"""서울교통공사 1~8호선 승강기 정보 기반 이동 편의 판정·점수·정렬 서비스.
+
+데이터 출처:
+- 기본: 저장된 ``backend/api/data/seoul_metro_elevators.json``
+- 선택: ``METRO_ELEVATOR_LIVE=true``와 ``SEOUL_OPEN_API_KEY``가 함께 설정된 경우
+  서울 열린데이터 ``SeoulMetroFaciInfo`` API를 1,000건씩 호출해 1시간 동안 캐시한다.
+  실시간 갱신은 경로 응답을 막지 않도록 백그라운드 데몬 스레드에서 비동기로 수행하며,
+  갱신 전·만료 중에는 이전 실시간 값(없으면 저장 파일)을 즉시 반환한다.
+  갱신이 실패하면 10분(``RETRY_AFTER_FAILURE_SECONDS``) 동안 재시도하지 않고
+  기존 실시간 값 또는 저장 파일을 유지한다.
+
+정렬 규칙(``route_preference='accessible'``):
+1. ``blocked`` 후보는 제외하지 않고 항상 맨 뒤로 보낸다.
+2. 상태 우선순위: ``verified`` → ``partially_verified`` → ``unverified`` → ``blocked``.
+3. 같은 상태 안에서는 ``accessibility_score`` 내림차순.
+4. 동점이면 ``transfers`` → ``walk_m`` → ``duration_min`` 오름차순.
+
+지하철 구간이 없는 후보(버스·도보만 등)의 상태 규칙:
+- 지하철 승강기 판정 대상 역이 없으므로 ``unverified``로 내리지 않고
+  ``partially_verified``로 분류한다(도보 구간의 계단·경사는 미확인).
+- 점수는 환승 횟수·도보 거리·도보 구간 수만으로 계산한다.
+
+문구 원칙:
+- "휠체어 가능" 같은 단정 표현을 쓰지 않고, "이동 편의 정보가 확인된 경로" 등
+  관측된 정보 범위만 안내한다.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import threading
+import time
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
+from math import inf
+from pathlib import Path
+from typing import Any, Literal
+
+import httpx2
+
+from api.providers.seoul_metro_elevators import fetch_live_elevator_summary
+
+logger = logging.getLogger(__name__)
+
+# 출처·안내 문구 상수
+ACCESSIBILITY_SOURCE_NAME = "서울교통공사 승강기 가동현황(공공누리)"
+ACCESSIBILITY_SOURCE_NOTICE = f"지하철 승강기 정보 출처: {ACCESSIBILITY_SOURCE_NAME}"
+BLOCKED_CANDIDATE_NOTICE = "지상 엘리베이터가 없거나 점검 중인 역이 포함된 경로는 뒤로 정렬했어요."
+
+# 실시간 새로고침 설정
+_LIVE_REFRESH_ENV = "METRO_ELEVATOR_LIVE"
+_SEOUL_KEY_ENV = "SEOUL_OPEN_API_KEY"
+CACHE_TTL_SECONDS = 3600
+RETRY_AFTER_FAILURE_SECONDS = 600
+
+DEFAULT_DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "seoul_metro_elevators.json"
+
+AccessibleStatus = Literal["verified", "partially_verified", "unverified", "blocked"]
+StationRole = Literal["board", "transfer", "alight"]
+StationElevatorStatus = Literal["available", "maintenance", "none", "unknown"]
+
+# ---------------------------------------------------------------------------
+# 점수 계산 상수 (0~100 정수, 높을수록 이동 편함)
+# ---------------------------------------------------------------------------
+# 최종 점수 = clamp(0, 100,
+#   상태 기본 점수
+#   + 직통 확인 보너스(verified && transfers == 0)
+#   - min(MAX_TRANSFER_PENALTY, transfers * TRANSFER_PENALTY)
+#   - walk_penalty (walk_m이 있으면 min(MAX_WALK_PENALTY, round(walk_m / WALK_METERS_PER_POINT)), 없으면 UNKNOWN_WALK_PENALTY)
+#   - min(MAX_WALK_LEG_PENALTY, max(0, walk_leg_count - WALK_LEG_FREE_COUNT) * EXTRA_WALK_LEG_PENALTY)
+# )
+# blocked 상태는 상한 BLOCKED_MAX_SCORE로 제한하고, 정렬 시 항상 맨 뒤로 보낸다.
+STATUS_BASE_SCORE: dict[AccessibleStatus, int] = {
+    "verified": 85,
+    "partially_verified": 70,
+    "unverified": 58,
+    "blocked": 25,
+}
+VERIFIED_DIRECT_BONUS = 10
+TRANSFER_PENALTY = 10
+MAX_TRANSFER_PENALTY = 30
+WALK_METERS_PER_POINT = 60
+MAX_WALK_PENALTY = 25
+UNKNOWN_WALK_PENALTY = 5
+WALK_LEG_FREE_COUNT = 2
+EXTRA_WALK_LEG_PENALTY = 3
+MAX_WALK_LEG_PENALTY = 9
+BLOCKED_MAX_SCORE = 35
+
+_WALK_UNVERIFIED_ITEM: dict[str, str] = {
+    "type": "walk_slope_stairs",
+    "reason": "도보 구간의 계단·경사 정보는 확인되지 않았어요.",
+}
+_NO_SUBWAY_UNVERIFIED_ITEM: dict[str, str] = {
+    "type": "no_subway_segment",
+    "reason": "지하철 구간이 없어 승강기 정보를 적용하지 않았어요.",
+}
+
+# 서울교통공사 1~8호선 정규화 규칙
+_SEOUL_METRO_LINES = frozenset(f"{n}호선" for n in range(1, 9))
+_NON_SEOUL_LINE_PREFIXES = (
+    "인천", "부산", "대구", "대전", "광주", "용인", "의정부", "김포",
+    "신분당", "수인", "분당", "경의", "경춘", "경강", "공항", "우이", "신림",
+    "서해", "동해", "gtx", "ktx", "srt", "itx", "9호선",
+)
+_LINE_NUMBER_RE = re.compile(r"([1-8])\s*호선")
+_PARENS_RE = re.compile(r"\([^)]*\)")
+
+# 역명 변경·통합역 별칭
+_STATION_NAME_ALIASES: dict[str, str] = {
+    "당고개": "불암산",
+    "뚝섬유원지": "자양",
+}
+# 동일 복합역이나 원본 데이터에 다른 호선 코드로만 등록된 서울교통공사 환승역
+_COMPLEX_LINE_FALLBACKS: dict[tuple[str, str], tuple[str, str]] = {
+    ("충무로", "3호선"): ("충무로", "4호선"),
+    ("이수", "4호선"): ("총신대입구", "4호선"),
+    ("총신대입구", "7호선"): ("이수", "7호선"),
+}
+
+
+@dataclass(frozen=True)
+class ElevatorEntry:
+    exit: str
+    section: str
+    use_yn: str
+    available: bool
+
+
+@dataclass(frozen=True)
+class StationRecord:
+    station_code: str
+    station: str
+    raw_name: str
+    line: str
+    elevators: tuple[ElevatorEntry, ...]
+
+
+@dataclass(frozen=True)
+class StationMatch:
+    station_code: str
+    station: str
+    line: str
+    raw_name: str
+    elevators: tuple[ElevatorEntry, ...]
+    status: Literal["available", "maintenance", "none"]
+    exits: tuple[str, ...]
+    maintenance_exits: tuple[str, ...]
+
+
+def normalize_seoul_metro_line(line: str | None) -> str | None:
+    """TMAP·사용자 노선 문자열을 서울교통공사 ``'1호선'``~``'8호선'``으로 정규화한다.
+
+    수인분당선·신분당선·경의중앙선·9호선·인천1호선 등 서울교통공사 1~8호선 외 노선은
+    ``None``을 반환한다.
+    """
+    if not line or not isinstance(line, str):
+        return None
+    compact = re.sub(r"\s+", "", line).strip()
+    if not compact:
+        return None
+    lowered = compact.casefold()
+    for prefix in _NON_SEOUL_LINE_PREFIXES:
+        if prefix in lowered:
+            return None
+    # "수도권4호선", "수도권 2호선", "서울4호선", "4호선", "2호선(외선)" 등 허용
+    match = _LINE_NUMBER_RE.search(compact)
+    if not match:
+        return None
+    # 앞에 허용된 지역·접두어("수도권", "서울", "지하철") 외의 지역명이 붙어 있으면 제외
+    prefix_text = compact[:match.start()]
+    cleaned_prefix = re.sub(r"^(수도권|서울|지하철|도시철도)+", "", prefix_text)
+    if cleaned_prefix:
+        return None
+    normalized = f"{match.group(1)}호선"
+    return normalized if normalized in _SEOUL_METRO_LINES else None
+
+
+def normalize_station_name(name: str | None) -> str:
+    """역 이름에서 공백·괄호 부역명/호선 표기(예: '서울역(1)', '자양(뚝섬한강공원)')를 정리한다."""
+    if not name or not isinstance(name, str):
+        return ""
+    stripped = _PARENS_RE.sub("", name).strip()
+    return re.sub(r"\s+", "", stripped)
+
+
+class MetroElevatorCatalog:
+    """서울교통공사 1~8호선 역별 지상 엘리베이터 조회 인덱스."""
+
+    def __init__(self, summary: dict[str, Any]) -> None:
+        self.source = str(summary.get("source") or ACCESSIBILITY_SOURCE_NAME)
+        self._by_station_line: dict[tuple[str, str], StationRecord] = {}
+        self._by_station: dict[str, list[StationRecord]] = defaultdict(list)
+
+        for item in summary.get("stations", []):
+            if not isinstance(item, dict):
+                continue
+            station = normalize_station_name(str(item.get("station") or ""))
+            line = str(item.get("line") or "").strip()
+            if not station or line not in _SEOUL_METRO_LINES:
+                continue
+            elevators = tuple(
+                ElevatorEntry(
+                    exit=str(ev.get("exit") or "").strip(),
+                    section=str(ev.get("section") or "").strip(),
+                    use_yn=str(ev.get("use_yn") or "").strip(),
+                    available=bool(ev.get("available")),
+                )
+                for ev in item.get("elevators", [])
+                if isinstance(ev, dict)
+            )
+            record = StationRecord(
+                station_code=str(item.get("station_code") or "").strip(),
+                station=station,
+                raw_name=str(item.get("raw_name") or station).strip(),
+                line=line,
+                elevators=elevators,
+            )
+            self._by_station_line[(station, line)] = record
+            self._by_station[station].append(record)
+
+    @property
+    def station_count(self) -> int:
+        return len(self._by_station_line)
+
+    def _candidate_names(self, station_name: str) -> list[str]:
+        base = normalize_station_name(station_name)
+        if not base:
+            return []
+        candidates: list[str] = [base]
+        # '서울역'처럼 본래 이름에 '역'이 들어가는 경우를 우선 확인한 뒤에만 끝의 '역'을 뗀다.
+        if base.endswith("역") and len(base) > 1:
+            candidates.append(base[:-1])
+        expanded: list[str] = []
+        for candidate in candidates:
+            if candidate not in expanded:
+                expanded.append(candidate)
+            alias = _STATION_NAME_ALIASES.get(candidate)
+            if alias and alias not in expanded:
+                expanded.append(alias)
+        return expanded
+
+    def _build_match(self, record: StationRecord, elevators: tuple[ElevatorEntry, ...]) -> StationMatch:
+        exits = tuple(dict.fromkeys(ev.exit for ev in elevators if ev.available and ev.exit))
+        maintenance_exits = tuple(
+            dict.fromkeys(ev.exit for ev in elevators if not ev.available and ev.exit)
+        )
+        if not elevators:
+            status: Literal["available", "maintenance", "none"] = "none"
+        elif any(ev.available for ev in elevators):
+            status = "available"
+        else:
+            status = "maintenance"
+        return StationMatch(
+            station_code=record.station_code,
+            station=record.station,
+            line=record.line,
+            raw_name=record.raw_name,
+            elevators=elevators,
+            status=status,
+            exits=exits,
+            maintenance_exits=maintenance_exits,
+        )
+
+    def _complex_elevators(self, station: str) -> tuple[ElevatorEntry, ...]:
+        """환승역에서 한 노선 코드에만 출입구 엘리베이터가 등록된 경우 같은 역 복합체 자료를 모은다."""
+        combined: list[ElevatorEntry] = []
+        for sibling in self._by_station.get(station, ()):
+            combined.extend(sibling.elevators)
+        return tuple(combined)
+
+    def match(self, station_name: str | None, line: str | None = None) -> StationMatch | None:
+        """역 이름과 호선으로 서울교통공사 1~8호선 역을 찾는다. 못 찾으면 ``None``."""
+        if not station_name:
+            return None
+        names = self._candidate_names(station_name)
+        if not names:
+            return None
+
+        if line is not None and str(line).strip():
+            norm_line = normalize_seoul_metro_line(line)
+            if norm_line is None:
+                return None
+            for name in names:
+                record = self._by_station_line.get((name, norm_line))
+                if record is not None:
+                    elevators = record.elevators or self._complex_elevators(record.station)
+                    return self._build_match(record, elevators)
+                fallback = _COMPLEX_LINE_FALLBACKS.get((name, norm_line))
+                if fallback is not None:
+                    fb_record = self._by_station_line.get(fallback)
+                    if fb_record is not None:
+                        elevators = fb_record.elevators or self._complex_elevators(fb_record.station)
+                        return self._build_match(
+                            StationRecord(
+                                station_code=fb_record.station_code,
+                                station=fb_record.station,
+                                raw_name=fb_record.raw_name,
+                                line=norm_line,
+                                elevators=elevators,
+                            ),
+                            elevators,
+                        )
+            return None
+
+        # 호선이 생략된 경우: 카탈로그에 역 이름이 있으면 대표 레코드 + 복합체 승강기 사용
+        for name in names:
+            records = self._by_station.get(name)
+            if records:
+                primary = records[0]
+                elevators = self._complex_elevators(primary.station)
+                return self._build_match(primary, elevators)
+        return None
+
+
+# ---------------------------------------------------------------------------
+# 실시간 API 백그라운드 갱신(선택) + 1시간 캐시 + 실패 10분 대기 + 저장 파일 폴백
+# ---------------------------------------------------------------------------
+
+
+def _start_daemon_thread(target: Callable[[], None]) -> None:
+    thread = threading.Thread(target=target, name="metro-elevator-refresh", daemon=True)
+    thread.start()
+
+
+class _CatalogManager:
+    def __init__(
+        self,
+        data_path: Path = DEFAULT_DATA_PATH,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        runner: Callable[[Callable[[], None]], Any] = _start_daemon_thread,
+    ) -> None:
+        self._data_path = data_path
+        self._clock = clock
+        self._runner = runner
+        self._lock = threading.Lock()
+        self._static_catalog: MetroElevatorCatalog | None = None
+        self._live_catalog: MetroElevatorCatalog | None = None
+        self._live_fetched_at: float | None = None
+        self._last_failed_at: float | None = None
+        self._refreshing: bool = False
+        self._generation: int = 0
+
+    def _load_static(self) -> MetroElevatorCatalog:
+        if self._static_catalog is None:
+            summary = json.loads(self._data_path.read_text(encoding="utf-8"))
+            self._static_catalog = MetroElevatorCatalog(summary)
+        return self._static_catalog
+
+    def _refresh_in_background(
+        self,
+        *,
+        api_key: str,
+        transport: httpx2.BaseTransport | None,
+        clock: Callable[[], float],
+        generation: int,
+    ) -> None:
+        try:
+            summary = fetch_live_elevator_summary(api_key, transport=transport)
+            catalog = MetroElevatorCatalog(summary)
+        except Exception as error:
+            failed_at = float(clock())
+            logger.warning(
+                "승강기 실시간 갱신 실패, 기존 캐시 또는 저장 파일을 사용합니다: %s",
+                error,
+            )
+            with self._lock:
+                if self._generation == generation:
+                    self._last_failed_at = failed_at
+                    self._refreshing = False
+            return
+
+        fetched_at = float(clock())
+        with self._lock:
+            if self._generation == generation:
+                self._live_catalog = catalog
+                self._live_fetched_at = fetched_at
+                self._last_failed_at = None
+                self._refreshing = False
+
+    def get(
+        self,
+        *,
+        force_refresh: bool = False,
+        transport: httpx2.BaseTransport | None = None,
+        clock: Callable[[], float] | None = None,
+        runner: Callable[[Callable[[], None]], Any] | None = None,
+    ) -> MetroElevatorCatalog:
+        active_clock = clock if clock is not None else self._clock
+        active_runner = runner if runner is not None else self._runner
+        live_enabled = os.environ.get(_LIVE_REFRESH_ENV, "").strip().lower() == "true"
+        api_key = os.environ.get(_SEOUL_KEY_ENV, "").strip()
+
+        should_refresh = False
+        generation = 0
+
+        with self._lock:
+            if live_enabled and api_key:
+                now = float(active_clock())
+                needs_refresh = (
+                    self._live_catalog is None
+                    or self._live_fetched_at is None
+                    or (now - self._live_fetched_at) >= CACHE_TTL_SECONDS
+                )
+                in_failure_backoff = (
+                    self._last_failed_at is not None
+                    and (now - self._last_failed_at) < RETRY_AFTER_FAILURE_SECONDS
+                )
+                if not self._refreshing and (force_refresh or (needs_refresh and not in_failure_backoff)):
+                    self._refreshing = True
+                    generation = self._generation
+                    should_refresh = True
+
+                result = self._live_catalog if self._live_catalog is not None else self._load_static()
+            else:
+                result = self._load_static()
+
+        if should_refresh:
+            def _job() -> None:
+                self._refresh_in_background(
+                    api_key=api_key,
+                    transport=transport,
+                    clock=active_clock,
+                    generation=generation,
+                )
+
+            try:
+                active_runner(_job)
+            except Exception as error:
+                failed_at = float(active_clock())
+                logger.warning(
+                    "승강기 실시간 갱신 시작 실패, 기존 캐시 또는 저장 파일을 사용합니다: %s",
+                    error,
+                )
+                with self._lock:
+                    if self._generation == generation:
+                        self._last_failed_at = failed_at
+                        self._refreshing = False
+
+        return result
+
+    def reset(self) -> None:
+        with self._lock:
+            self._generation += 1
+            self._static_catalog = None
+            self._live_catalog = None
+            self._live_fetched_at = None
+            self._last_failed_at = None
+            self._refreshing = False
+
+
+_catalog_manager = _CatalogManager()
+
+
+def get_elevator_catalog(
+    *,
+    force_refresh: bool = False,
+    transport: httpx2.BaseTransport | None = None,
+) -> MetroElevatorCatalog:
+    """기본 저장 JSON(또는 활성화된 1시간 실시간 캐시) 승강기 카탈로그를 즉시 반환한다."""
+    return _catalog_manager.get(force_refresh=force_refresh, transport=transport)
+
+
+def reset_catalog_cache() -> None:
+    """테스트용 캐시 초기화."""
+    _catalog_manager.reset()
+
+
+def match_seoul_metro_station(
+    station_name: str | None,
+    line: str | None = None,
+    *,
+    catalog: MetroElevatorCatalog | None = None,
+) -> StationMatch | None:
+    """공개 역 이름 맞추기 함수.
+
+    TMAP 역 이름(예: ``"시청"``, ``"건대입구"``, ``"서울역"``)과
+    노선명(예: ``"수도권4호선"``, ``"수도권 2호선"``)을
+    서울교통공사 1~8호선 승강기 자료에 매칭한다.
+    수인분당선·신분당선·경의중앙선 등 서울교통공사 1~8호선 외 노선은 ``None``을 반환한다.
+    """
+    active_catalog = catalog if catalog is not None else get_elevator_catalog()
+    return active_catalog.match(station_name, line)
+
+
+# ---------------------------------------------------------------------------
+# 후보 판정 · 점수 · 정렬
+# ---------------------------------------------------------------------------
+
+def _extract_target_stations(
+    legs: list[dict[str, Any]],
+) -> tuple[list[tuple[str, str | None, StationRole]], int, int]:
+    """후보의 legs에서 지하철 대상 역(승차·환승·하차), 도보 구간 수, 역 누락 지하철 구간 수를 추출한다."""
+    walk_leg_count = sum(1 for leg in legs if isinstance(leg, dict) and leg.get("mode") == "walk")
+    subway_indices = [
+        idx for idx, leg in enumerate(legs) if isinstance(leg, dict) and leg.get("mode") == "subway"
+    ]
+    if not subway_indices:
+        return [], walk_leg_count, 0
+
+    def _only_walk_between(first_idx: int, second_idx: int) -> bool:
+        return all(
+            isinstance(legs[pos], dict) and legs[pos].get("mode") == "walk"
+            for pos in range(first_idx + 1, second_idx)
+        )
+
+    targets: list[tuple[str, str | None, StationRole]] = []
+    missing_stop_legs = 0
+
+    for order, leg_idx in enumerate(subway_indices):
+        leg = legs[leg_idx]
+        line = leg.get("line") if isinstance(leg.get("line"), str) else None
+        raw_stops = leg.get("stops")
+        stop_names = [
+            str(stop["name"]).strip()
+            for stop in (raw_stops if isinstance(raw_stops, list) else [])
+            if isinstance(stop, dict) and isinstance(stop.get("name"), str) and stop["name"].strip()
+        ]
+        if not stop_names:
+            missing_stop_legs += 1
+            continue
+
+        prev_connected = order > 0 and _only_walk_between(subway_indices[order - 1], leg_idx)
+        next_connected = order < len(subway_indices) - 1 and _only_walk_between(leg_idx, subway_indices[order + 1])
+
+        board_role: StationRole = "transfer" if prev_connected else "board"
+        alight_role: StationRole = "transfer" if next_connected else "alight"
+
+        if len(stop_names) == 1:
+            targets.append((stop_names[0], line, board_role))
+        else:
+            targets.append((stop_names[0], line, board_role))
+            targets.append((stop_names[-1], line, alight_role))
+
+    # 같은 (역, 호선, 역할) 중복 제거 (순서 유지)
+    deduped: list[tuple[str, str | None, StationRole]] = []
+    seen: set[tuple[str, str | None, StationRole]] = set()
+    for item in targets:
+        key = (normalize_station_name(item[0]), item[1], item[2])
+        if key not in seen:
+            seen.add(key)
+            deduped.append(item)
+    return deduped, walk_leg_count, missing_stop_legs
+
+
+def _station_display_name(name: str) -> str:
+    cleaned = name.strip()
+    if cleaned.endswith("역"):
+        return cleaned
+    return f"{cleaned}역"
+
+
+def _compute_score(
+    status: AccessibleStatus,
+    *,
+    transfers: int,
+    walk_m: int | None,
+    walk_leg_count: int,
+) -> int:
+    score = STATUS_BASE_SCORE[status]
+    if status == "verified" and transfers == 0:
+        score += VERIFIED_DIRECT_BONUS
+    score -= min(MAX_TRANSFER_PENALTY, max(0, transfers) * TRANSFER_PENALTY)
+    if walk_m is None:
+        score -= UNKNOWN_WALK_PENALTY
+    else:
+        score -= min(MAX_WALK_PENALTY, round(max(0, walk_m) / WALK_METERS_PER_POINT))
+    extra_walk_legs = max(0, walk_leg_count - WALK_LEG_FREE_COUNT)
+    score -= min(MAX_WALK_LEG_PENALTY, extra_walk_legs * EXTRA_WALK_LEG_PENALTY)
+    if status == "blocked":
+        score = min(score, BLOCKED_MAX_SCORE)
+    return max(0, min(100, int(score)))
+
+
+def _build_reason(
+    status: AccessibleStatus,
+    *,
+    has_subway: bool,
+    elevator_status: list[dict[str, object]],
+    transfers: int,
+    walk_m: int | None,
+) -> str:
+    if status == "blocked":
+        maint_stations = list(dict.fromkeys(
+            str(entry["station"]) for entry in elevator_status if entry["status"] == "maintenance"
+        ))
+        none_stations = list(dict.fromkeys(
+            str(entry["station"]) for entry in elevator_status if entry["status"] == "none"
+        ))
+        if maint_stations and none_stations:
+            return (
+                f"{_station_display_name(maint_stations[0])} 엘리베이터 점검 중이며 "
+                f"{_station_display_name(none_stations[0])}에 지상 엘리베이터가 없어요"
+            )
+        if maint_stations:
+            first = _station_display_name(maint_stations[0])
+            if len(maint_stations) > 1:
+                return f"{first} 등 {len(maint_stations)}곳 엘리베이터 점검 중이에요"
+            return f"{first} 엘리베이터 점검 중이에요"
+        first = _station_display_name(none_stations[0])
+        if len(none_stations) > 1:
+            return f"{first} 등 {len(none_stations)}곳에 지상 엘리베이터가 없어요"
+        return f"{first}에 지상 엘리베이터가 없어요"
+
+    metrics: list[str] = [f"환승 {transfers}번"]
+    if walk_m is not None:
+        metrics.append(f"도보 {walk_m}m")
+    metric_text = " · ".join(metrics)
+
+    if not has_subway:
+        return f"지하철 구간이 없는 경로예요 · {metric_text} (도보 계단·경사는 확인되지 않았어요)"
+    if status == "verified":
+        # 하차역 사용가능 출구가 있으면 함께 안내
+        alight_exit = next(
+            (
+                f"{_station_display_name(str(entry['station']))} {entry['exits'][0]}"
+                for entry in reversed(elevator_status)
+                if entry["role"] == "alight" and entry["exits"]
+            ),
+            None,
+        )
+        if alight_exit:
+            return f"이동 편의 정보가 확인된 경로예요 · {metric_text} · {alight_exit}"
+        return f"이동 편의 정보가 확인된 경로예요 · {metric_text}"
+    if status == "partially_verified":
+        return f"일부 지하철역의 이동 편의 정보가 확인된 경로예요 · {metric_text}"
+    return f"지하철 승강기 정보를 확인하지 못한 경로예요 · {metric_text}"
+
+
+def evaluate_candidate_accessibility(
+    candidate: dict[str, object],
+    *,
+    catalog: MetroElevatorCatalog | None = None,
+) -> dict[str, object]:
+    """단일 경로 후보의 이동 편의 칸 5개를 계산해 새 dict로 반환한다(원본 미변경)."""
+    active_catalog = catalog if catalog is not None else get_elevator_catalog()
+    raw_legs = candidate.get("legs")
+    legs = raw_legs if isinstance(raw_legs, list) else []
+    targets, walk_leg_count, missing_stop_legs = _extract_target_stations(legs)
+    has_subway = bool(targets) or missing_stop_legs > 0
+
+    elevator_status: list[dict[str, object]] = []
+    unverified_segments: list[dict[str, str]] = [dict(_WALK_UNVERIFIED_ITEM)]
+
+    if not has_subway:
+        accessible_status: AccessibleStatus = "partially_verified"
+        unverified_segments.append(dict(_NO_SUBWAY_UNVERIFIED_ITEM))
+    else:
+        for station_name, raw_line, role in targets:
+            matched = active_catalog.match(station_name, raw_line)
+            if matched is None:
+                display_station = normalize_station_name(station_name) or station_name
+                display_line = raw_line or "노선 미상"
+                elevator_status.append({
+                    "station": display_station,
+                    "line": display_line,
+                    "role": role,
+                    "status": "unknown",
+                    "exits": [],
+                    "maintenance_exits": [],
+                })
+                if raw_line and normalize_seoul_metro_line(raw_line) is None:
+                    reason = (
+                        f"{_station_display_name(display_station)}({display_line})은 "
+                        "서울교통공사 1~8호선 외 구간이라 승강기 정보를 확인하지 못했어요."
+                    )
+                else:
+                    reason = (
+                        f"{_station_display_name(display_station)}({display_line})은 "
+                        "서울교통공사 승강기 자료에 없어 확인하지 못했어요."
+                    )
+                unverified_segments.append({"type": "subway_station", "reason": reason})
+            else:
+                elevator_status.append({
+                    "station": matched.station,
+                    "line": matched.line,
+                    "role": role,
+                    "status": matched.status,
+                    "exits": list(matched.exits),
+                    "maintenance_exits": list(matched.maintenance_exits),
+                })
+
+        if missing_stop_legs > 0:
+            unverified_segments.append({
+                "type": "subway_station",
+                "reason": "지하철 구간의 승·하차역 정보가 없어 승강기를 확인하지 못했어요.",
+            })
+
+        statuses = [str(entry["status"]) for entry in elevator_status]
+        if any(st in ("none", "maintenance") for st in statuses):
+            accessible_status = "blocked"
+        elif statuses and missing_stop_legs == 0 and all(st == "available" for st in statuses):
+            accessible_status = "verified"
+        elif any(st == "available" for st in statuses):
+            accessible_status = "partially_verified"
+        else:
+            accessible_status = "unverified"
+
+    raw_transfers = candidate.get("transfers")
+    transfers = int(raw_transfers) if isinstance(raw_transfers, (int, float)) else 0
+    raw_walk = candidate.get("walk_m")
+    walk_m = int(raw_walk) if isinstance(raw_walk, (int, float)) else None
+
+    score = _compute_score(
+        accessible_status,
+        transfers=transfers,
+        walk_m=walk_m,
+        walk_leg_count=walk_leg_count,
+    )
+    reason = _build_reason(
+        accessible_status,
+        has_subway=has_subway,
+        elevator_status=elevator_status,
+        transfers=transfers,
+        walk_m=walk_m,
+    )
+
+    return {
+        **candidate,
+        "accessible_status": accessible_status,
+        "elevator_status": elevator_status,
+        "unverified_segments": unverified_segments,
+        "accessibility_score": score,
+        "accessibility_reason": reason,
+    }
+
+
+def attach_accessibility(
+    candidates: list[dict[str, object]],
+    *,
+    catalog: MetroElevatorCatalog | None = None,
+) -> list[dict[str, object]]:
+    """후보 목록 전체에 이동 편의 판정 칸 5개를 붙인다(저장된 예전 결과도 재계산)."""
+    active_catalog = catalog if catalog is not None else get_elevator_catalog()
+    return [evaluate_candidate_accessibility(candidate, catalog=active_catalog) for candidate in candidates]
+
+
+_STATUS_SORT_ORDER: dict[str, int] = {
+    "verified": 0,
+    "partially_verified": 1,
+    "unverified": 2,
+    "blocked": 3,
+}
+
+
+def rank_accessible_candidates(candidates: list[dict[str, object]]) -> list[dict[str, object]]:
+    """이동 편한 경로(``route_preference='accessible'``) 기준으로 후보를 정렬한다.
+
+    1. ``blocked`` 후보는 빼지 않고 항상 맨 뒤로 보낸다.
+    2. 상태 우선순위: ``verified`` → ``partially_verified`` → ``unverified`` → ``blocked``.
+    3. 같은 상태 안에서는 ``accessibility_score`` 내림차순.
+    4. 동점이면 ``transfers`` → ``walk_m`` → ``duration_min`` 오름차순.
+    """
+    enriched = [
+        candidate if "accessibility_score" in candidate and "accessible_status" in candidate
+        else evaluate_candidate_accessibility(candidate)
+        for candidate in candidates
+    ]
+
+    def _sort_key(candidate: dict[str, object]) -> tuple[int, int, float, float, float, float]:
+        status = str(candidate.get("accessible_status") or "")
+        blocked_flag = 1 if status == "blocked" else 0
+        status_rank = _STATUS_SORT_ORDER.get(status, _STATUS_SORT_ORDER["unverified"])
+        raw_score = candidate.get("accessibility_score")
+        score = float(raw_score) if isinstance(raw_score, (int, float)) else -1.0
+        transfers = candidate.get("transfers")
+        walk_m = candidate.get("walk_m")
+        duration = candidate.get("duration_min")
+        return (
+            blocked_flag,
+            status_rank,
+            -score,
+            float(transfers) if isinstance(transfers, (int, float)) else inf,
+            float(walk_m) if isinstance(walk_m, (int, float)) else inf,
+            float(duration) if isinstance(duration, (int, float)) else inf,
+        )
+
+    return sorted(enriched, key=_sort_key)
+
+
+def accessibility_notices(candidates: list[dict[str, object]], preference: str) -> list[str]:
+    """``route_preference='accessible'``일 때 최상위 ``notices``에 붙일 출처·경고 문구."""
+    if preference != "accessible":
+        return []
+    notices = [ACCESSIBILITY_SOURCE_NOTICE]
+    if any(candidate.get("accessible_status") == "blocked" for candidate in candidates):
+        notices.append(BLOCKED_CANDIDATE_NOTICE)
+    return notices
