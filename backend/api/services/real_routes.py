@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import lru_cache
+from math import inf
 from typing import Protocol
 
 from sqlalchemy import RowMapping
@@ -29,8 +30,13 @@ from api.providers.route_base import (
 from api.providers.tmap import SERVICE_ENDED_NOTICE, TmapClient
 from api.repositories.route_store import TOKEN_TTL, RouteStore, stored_candidates, token_hash
 from api.schemas.festivals import FestivalDetail
-from api.schemas.routes import Endpoint, FestivalEndpoint, RouteDirection, RouteRequest, RouteStatus
+from api.schemas.routes import Endpoint, FestivalEndpoint, RouteDirection, RoutePreference, RouteRequest, RouteStatus
 from api.services.festival_lookup import find_festival
+from api.services.metro_accessibility import (
+    accessibility_notices,
+    attach_accessibility,
+    rank_accessible_candidates,
+)
 from api.services.notice_lookup import control_reader
 from api.services.notices import (
     CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE, NO_CONTROL_VERSION, ControlReader, ControlSnapshot,
@@ -48,6 +54,28 @@ _REQUEST_LIMIT_S = 10
 _FLIGHT_LIMIT_S = 12
 _CACHE_TTL_S = 60
 _STARTUP_SECRET = secrets.token_bytes(32)
+_FASTEST_FIELDS = ("duration_min", "transfers", "walk_m")
+_PREFERENCE_FIELDS = {
+    "fewest_transfers": ("transfers", "duration_min", "walk_m"),
+    "min_walk": ("walk_m", "duration_min", "transfers"),
+}
+
+
+def _rank_candidates(
+    candidates: list[dict[str, object]], preference: RoutePreference,
+) -> list[dict[str, object]]:
+    enriched = attach_accessibility(candidates)
+    if preference == "accessible":
+        return rank_accessible_candidates(enriched)
+
+    # less_crowded 등 다른 선호 정렬은 기존 규칙을 유지한다.
+    fields = _PREFERENCE_FIELDS.get(preference, _FASTEST_FIELDS)
+
+    def key(candidate: dict[str, object]) -> tuple[float, ...]:
+        values = (candidate.get(field) for field in fields)
+        return tuple(value if isinstance(value, (int, float)) else inf for value in values)
+
+    return sorted(enriched, key=key)
 
 
 @dataclass(frozen=True)
@@ -663,18 +691,25 @@ class RealRouteService:
             if evidence.get("control_version", NO_CONTROL_VERSION) != control.version:
                 return _CONTROL_CHANGED, self._control_changed(route_id, request["festival_id"], control)
             # 새 프로세스도 민감한 요청 원문 없이 저장된 경로 요약을 응답할 수 있다.
+            ranked = _rank_candidates(result["candidates"], request["route_preference"])
+            notices = [
+                _CONTROL_NOTICE,
+                *evidence.get("notices", []),
+                *accessibility_notices(ranked, request["route_preference"]),
+            ]
             payload.update({
                 "direction": direction, "festival_id": request["festival_id"],
                 "origin": self._stored_endpoint(request["origin_type"], request),
                 "destination": self._stored_endpoint(request["destination_type"], request),
                 "travel_mode": request["travel_mode"], "route_preference": request["route_preference"],
-                "route_candidates": result["candidates"], "provider": "tmap", "provider_tier": "primary",
+                "route_candidates": ranked,
+                "provider": "tmap", "provider_tier": "primary",
                 "queried_at": as_kst(result["queried_at"]).isoformat(),
                 "verification_status": "control_unverified",
                 "constraint_status": self._constraint_status(request["constraints"]),
                 "coverage": {"scope": "national", "region_code": request["region_code"], "supported": True},
                 "score_version": None,
-                "notices": control.apply_to([_CONTROL_NOTICE, *evidence.get("notices", [])], request["festival_id"]),
+                "notices": control.apply_to(notices, request["festival_id"]),
             })
         return failure, payload
 
@@ -729,6 +764,12 @@ class RealRouteService:
     ) -> dict[str, object]:
         festival = record.festival
         assert festival is not None
+        ranked = _rank_candidates(result.candidates, request.route_preference)
+        notices = [
+            _CONTROL_NOTICE,
+            *result.notices,
+            *accessibility_notices(ranked, request.route_preference),
+        ]
         return {
             "route_request_id": record.route_id,
             "route_status": "ready",
@@ -738,7 +779,7 @@ class RealRouteService:
             "destination": _format_endpoint(request.destination, festival),
             "travel_mode": request.travel_mode,
             "route_preference": request.route_preference,
-            "route_candidates": result.candidates,
+            "route_candidates": ranked,
             "provider": result.provider,
             "provider_tier": result.provider_tier,
             "queried_at": result.queried_at,
@@ -747,7 +788,7 @@ class RealRouteService:
             "constraint_status": self._constraint_status(request.user_constraints.model_dump()),
             "coverage": {"scope": "national", "region_code": festival.region_code, "supported": True},
             "score_version": None,
-            "notices": record.control.apply_to([_CONTROL_NOTICE, *result.notices], festival.festival_id),
+            "notices": record.control.apply_to(notices, festival.festival_id),
             "is_mock": False,
         }
 

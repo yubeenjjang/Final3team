@@ -1,0 +1,4401 @@
+{
+  "source": "서울교통공사 승강기 가동현황 (SeoulMetroFaciInfo, 공공누리)",
+  "total_source_rows": 2808,
+  "station_count": 274,
+  "stations": [
+    {
+      "station_code": "0150",
+      "station": "서울역",
+      "raw_name": "서울역(1)",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0151",
+      "station": "시청",
+      "raw_name": "시청(1)",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "1,2번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0152",
+      "station": "종각",
+      "raw_name": "종각",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0153",
+      "station": "종로3가",
+      "raw_name": "종로3가(1)",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "12,13번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0154",
+      "station": "종로5가",
+      "raw_name": "종로5가",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "8,9번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0155",
+      "station": "동대문",
+      "raw_name": "동대문(1)",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0156",
+      "station": "신설동",
+      "raw_name": "신설동(1)",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "12번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "2,3번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4,5번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0157",
+      "station": "제기동",
+      "raw_name": "제기동",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0158",
+      "station": "청량리",
+      "raw_name": "청량리(1)",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0159",
+      "station": "동묘앞",
+      "raw_name": "동묘앞(1)",
+      "line": "1호선",
+      "elevators": [
+        {
+          "exit": "1,10번 출입구 사이",
+          "section": "B1-BM1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0201",
+      "station": "시청",
+      "raw_name": "시청(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "9번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0202",
+      "station": "을지로입구",
+      "raw_name": "을지로입구",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5,6번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0203",
+      "station": "을지로3가",
+      "raw_name": "을지로3가(2)",
+      "line": "2호선",
+      "elevators": []
+    },
+    {
+      "station_code": "0204",
+      "station": "을지로4가",
+      "raw_name": "을지로4가(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "8번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0205",
+      "station": "동대문역사문화공원",
+      "raw_name": "동대문역사문화공원(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0206",
+      "station": "신당",
+      "raw_name": "신당(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0207",
+      "station": "상왕십리",
+      "raw_name": "상왕십리",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1-1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0208",
+      "station": "왕십리",
+      "raw_name": "왕십리(2)",
+      "line": "2호선",
+      "elevators": []
+    },
+    {
+      "station_code": "0209",
+      "station": "한양대",
+      "raw_name": "한양대",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구(육교) 측",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "왕십리 방면3-3",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0210",
+      "station": "뚝섬",
+      "raw_name": "뚝섬",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0211",
+      "station": "성수",
+      "raw_name": "성수",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0212",
+      "station": "건대입구",
+      "raw_name": "건대입구(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "1F-2F-3F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0213",
+      "station": "구의",
+      "raw_name": "구의",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "1F-2F-3F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0214",
+      "station": "강변",
+      "raw_name": "강변",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "구의 방면4-2",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "잠실나루 방면7-3",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0215",
+      "station": "잠실나루",
+      "raw_name": "잠실나루",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "강변 방면3-4",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "잠실 방면8-1",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0216",
+      "station": "잠실",
+      "raw_name": "잠실(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0217",
+      "station": "잠실새내",
+      "raw_name": "잠실새내",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "7번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "보수중",
+          "available": false
+        }
+      ]
+    },
+    {
+      "station_code": "0218",
+      "station": "종합운동장",
+      "raw_name": "종합운동장(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0219",
+      "station": "삼성",
+      "raw_name": "삼성",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "8번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0220",
+      "station": "선릉",
+      "raw_name": "선릉(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "10번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0221",
+      "station": "역삼",
+      "raw_name": "역삼",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0222",
+      "station": "강남",
+      "raw_name": "강남(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "10번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0223",
+      "station": "교대",
+      "raw_name": "교대(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0224",
+      "station": "서초",
+      "raw_name": "서초",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3,4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0225",
+      "station": "방배",
+      "raw_name": "방배",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0226",
+      "station": "사당",
+      "raw_name": "사당(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "14번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "보수중",
+          "available": false
+        }
+      ]
+    },
+    {
+      "station_code": "0227",
+      "station": "낙성대",
+      "raw_name": "낙성대",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0228",
+      "station": "서울대입구",
+      "raw_name": "서울대입구",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0229",
+      "station": "봉천",
+      "raw_name": "봉천",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0230",
+      "station": "신림",
+      "raw_name": "신림",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0231",
+      "station": "신대방",
+      "raw_name": "신대방",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0232",
+      "station": "구로디지털단지",
+      "raw_name": "구로디지털단지",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "2,3번 출입구 사이",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "신대방 방면3-4",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0233",
+      "station": "대림",
+      "raw_name": "대림(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "구로디지털단지역 방면 3-2",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "신도림 방면 8-3",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0234",
+      "station": "신도림",
+      "raw_name": "신도림(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0235",
+      "station": "문래",
+      "raw_name": "문래",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0236",
+      "station": "영등포구청",
+      "raw_name": "영등포구청(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0237",
+      "station": "당산",
+      "raw_name": "당산(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0238",
+      "station": "합정",
+      "raw_name": "합정(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1,2번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0239",
+      "station": "홍대입구",
+      "raw_name": "홍대입구(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "8번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0240",
+      "station": "신촌",
+      "raw_name": "신촌",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0241",
+      "station": "이대",
+      "raw_name": "이대",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0242",
+      "station": "아현",
+      "raw_name": "아현",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0243",
+      "station": "충정로",
+      "raw_name": "충정로(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "5번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0244",
+      "station": "용답",
+      "raw_name": "용답",
+      "line": "2호선",
+      "elevators": []
+    },
+    {
+      "station_code": "0245",
+      "station": "신답",
+      "raw_name": "신답",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "용답 방면3-2",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "용두 방면2-4",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0246",
+      "station": "신설동",
+      "raw_name": "신설동(2)",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "9번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "9번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0247",
+      "station": "도림천",
+      "raw_name": "도림천",
+      "line": "2호선",
+      "elevators": []
+    },
+    {
+      "station_code": "0248",
+      "station": "양천구청",
+      "raw_name": "양천구청",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0249",
+      "station": "신정네거리",
+      "raw_name": "신정네거리",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0250",
+      "station": "용두",
+      "raw_name": "용두",
+      "line": "2호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0309",
+      "station": "지축",
+      "raw_name": "지축",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "삼송 방면9-3, 구파발 방면2-2",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0310",
+      "station": "구파발",
+      "raw_name": "구파발",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0311",
+      "station": "연신내",
+      "raw_name": "연신내(3)",
+      "line": "3호선",
+      "elevators": []
+    },
+    {
+      "station_code": "0312",
+      "station": "불광",
+      "raw_name": "불광(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0313",
+      "station": "녹번",
+      "raw_name": "녹번",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0314",
+      "station": "홍제",
+      "raw_name": "홍제",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0315",
+      "station": "무악재",
+      "raw_name": "무악재",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0316",
+      "station": "독립문",
+      "raw_name": "독립문",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0317",
+      "station": "경복궁",
+      "raw_name": "경복궁",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0318",
+      "station": "안국",
+      "raw_name": "안국",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0319",
+      "station": "종로3가",
+      "raw_name": "종로3가(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "8번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0320",
+      "station": "을지로3가",
+      "raw_name": "을지로3가(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "10번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0322",
+      "station": "동대입구",
+      "raw_name": "동대입구",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0323",
+      "station": "약수",
+      "raw_name": "약수(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0324",
+      "station": "금호",
+      "raw_name": "금호",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구 측",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0325",
+      "station": "옥수",
+      "raw_name": "옥수(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "5,6번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0326",
+      "station": "압구정",
+      "raw_name": "압구정",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0327",
+      "station": "신사",
+      "raw_name": "신사",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "8번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0328",
+      "station": "잠원",
+      "raw_name": "잠원",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0329",
+      "station": "고속터미널",
+      "raw_name": "고속터미널(3)",
+      "line": "3호선",
+      "elevators": []
+    },
+    {
+      "station_code": "0330",
+      "station": "교대",
+      "raw_name": "교대(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "13번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0331",
+      "station": "남부터미널",
+      "raw_name": "남부터미널",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "5번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0332",
+      "station": "양재",
+      "raw_name": "양재(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "11번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0333",
+      "station": "매봉",
+      "raw_name": "매봉",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0334",
+      "station": "도곡",
+      "raw_name": "도곡(3)",
+      "line": "3호선",
+      "elevators": []
+    },
+    {
+      "station_code": "0335",
+      "station": "대치",
+      "raw_name": "대치",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "7번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0336",
+      "station": "학여울",
+      "raw_name": "학여울",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B4-B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0337",
+      "station": "대청",
+      "raw_name": "대청",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "8번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0338",
+      "station": "일원",
+      "raw_name": "일원",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0339",
+      "station": "수서",
+      "raw_name": "수서(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0340",
+      "station": "가락시장",
+      "raw_name": "가락시장(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "7번 출입구",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0341",
+      "station": "경찰병원",
+      "raw_name": "경찰병원",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0342",
+      "station": "오금",
+      "raw_name": "오금(3)",
+      "line": "3호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0409",
+      "station": "불암산",
+      "raw_name": "불암산",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0410",
+      "station": "상계",
+      "raw_name": "상계",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "대합실(1,2번 출입구 사이)",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0411",
+      "station": "노원",
+      "raw_name": "노원(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "9번 출입구",
+          "section": "1F-3F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0412",
+      "station": "창동",
+      "raw_name": "창동(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "2번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "쌍문 방면6-1",
+          "section": "1F-3F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "쌍문 방면6-1",
+          "section": "1F-3F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0413",
+      "station": "쌍문",
+      "raw_name": "쌍문",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0414",
+      "station": "수유",
+      "raw_name": "수유",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "1,2번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0415",
+      "station": "미아",
+      "raw_name": "미아",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "1,2번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0416",
+      "station": "미아사거리",
+      "raw_name": "미아사거리",
+      "line": "4호선",
+      "elevators": []
+    },
+    {
+      "station_code": "0417",
+      "station": "길음",
+      "raw_name": "길음",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0418",
+      "station": "성신여대입구",
+      "raw_name": "성신여대입구(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0419",
+      "station": "한성대입구",
+      "raw_name": "한성대입구",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0420",
+      "station": "혜화",
+      "raw_name": "혜화",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0421",
+      "station": "동대문",
+      "raw_name": "동대문(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "9번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0422",
+      "station": "동대문역사문화공원",
+      "raw_name": "동대문역사문화공원(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0423",
+      "station": "충무로",
+      "raw_name": "충무로(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "7번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0424",
+      "station": "명동",
+      "raw_name": "명동",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0425",
+      "station": "회현",
+      "raw_name": "회현",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "3,4,5번 출입구 중심",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0426",
+      "station": "서울역",
+      "raw_name": "서울역(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "12번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0427",
+      "station": "숙대입구",
+      "raw_name": "숙대입구",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "10번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0428",
+      "station": "삼각지(전쟁기념관)",
+      "raw_name": "삼각지(전쟁기념관)(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "1,2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5,6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0429",
+      "station": "신용산",
+      "raw_name": "신용산",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0430",
+      "station": "이촌",
+      "raw_name": "이촌(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0431",
+      "station": "동작",
+      "raw_name": "동작(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "총신대입구 방면4-4",
+          "section": "1F-2F-3F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0432",
+      "station": "총신대입구",
+      "raw_name": "총신대입구(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "14번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0433",
+      "station": "사당",
+      "raw_name": "사당(4)",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "9,10번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "0434",
+      "station": "남태령",
+      "raw_name": "남태령",
+      "line": "4호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2511",
+      "station": "방화",
+      "raw_name": "방화",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2512",
+      "station": "개화산",
+      "raw_name": "개화산",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구(대합실 내)",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "2번 출입구(대합실 내)",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2513",
+      "station": "김포공항",
+      "raw_name": "김포공항(5)",
+      "line": "5호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2514",
+      "station": "송정",
+      "raw_name": "송정",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2515",
+      "station": "마곡",
+      "raw_name": "마곡",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4,5번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6,7번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2516",
+      "station": "발산",
+      "raw_name": "발산",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "7번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2517",
+      "station": "우장산",
+      "raw_name": "우장산",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "보수중",
+          "available": false
+        }
+      ]
+    },
+    {
+      "station_code": "2518",
+      "station": "화곡",
+      "raw_name": "화곡",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2519",
+      "station": "까치산",
+      "raw_name": "까치산(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2520",
+      "station": "신정",
+      "raw_name": "신정",
+      "line": "5호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2521",
+      "station": "목동",
+      "raw_name": "목동",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2522",
+      "station": "오목교",
+      "raw_name": "오목교",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "7번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2523",
+      "station": "양평",
+      "raw_name": "양평(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2524",
+      "station": "영등포구청",
+      "raw_name": "영등포구청(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "6,7번 출입구 사이(공영주차장입구)",
+          "section": "B5-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2525",
+      "station": "영등포시장",
+      "raw_name": "영등포시장",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2526",
+      "station": "신길",
+      "raw_name": "신길(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2527",
+      "station": "여의도",
+      "raw_name": "여의도(5)",
+      "line": "5호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2528",
+      "station": "여의나루",
+      "raw_name": "여의나루",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "BM1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2529",
+      "station": "마포",
+      "raw_name": "마포",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2530",
+      "station": "공덕",
+      "raw_name": "공덕(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2531",
+      "station": "애오개",
+      "raw_name": "애오개",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2532",
+      "station": "충정로",
+      "raw_name": "충정로(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "8번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2533",
+      "station": "서대문",
+      "raw_name": "서대문",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5,6번 출입구 사이",
+          "section": "BM1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2534",
+      "station": "광화문",
+      "raw_name": "광화문",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "서대문 방면1-1, 종로3가 방면8-4",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2535",
+      "station": "종로3가",
+      "raw_name": "종로3가(5)",
+      "line": "5호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2536",
+      "station": "을지로4가",
+      "raw_name": "을지로4가(5)",
+      "line": "5호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2537",
+      "station": "동대문역사문화공원",
+      "raw_name": "동대문역사문화공원(5)",
+      "line": "5호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2539",
+      "station": "신금호",
+      "raw_name": "신금호",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "고객안전실 측",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2540",
+      "station": "행당",
+      "raw_name": "행당",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B3-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2541",
+      "station": "왕십리",
+      "raw_name": "왕십리(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B4-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2542",
+      "station": "마장",
+      "raw_name": "마장",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2543",
+      "station": "답십리",
+      "raw_name": "답십리",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2544",
+      "station": "장한평",
+      "raw_name": "장한평",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "7,8번 출입구 사이",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2545",
+      "station": "군자",
+      "raw_name": "군자(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2546",
+      "station": "아차산",
+      "raw_name": "아차산",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2547",
+      "station": "광나루",
+      "raw_name": "광나루",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2548",
+      "station": "천호",
+      "raw_name": "천호(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "6,7번 출입구 사이",
+          "section": "BM1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2549",
+      "station": "강동",
+      "raw_name": "강동",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B3-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2550",
+      "station": "길동",
+      "raw_name": "길동",
+      "line": "5호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2551",
+      "station": "굽은다리",
+      "raw_name": "굽은다리",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2552",
+      "station": "명일",
+      "raw_name": "명일",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2553",
+      "station": "고덕",
+      "raw_name": "고덕",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구(역사 화장실 앞)",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4,5번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2554",
+      "station": "상일동",
+      "raw_name": "상일동",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1,2번 출입구 사이",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5,6번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "7,8번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2555",
+      "station": "둔촌동",
+      "raw_name": "둔촌동",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2556",
+      "station": "올림픽공원",
+      "raw_name": "올림픽공원(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2557",
+      "station": "방이",
+      "raw_name": "방이",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2558",
+      "station": "오금",
+      "raw_name": "오금(5)",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2559",
+      "station": "개롱",
+      "raw_name": "개롱",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2560",
+      "station": "거여",
+      "raw_name": "거여",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2561",
+      "station": "마천",
+      "raw_name": "마천",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "1F-B1",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2562",
+      "station": "강일",
+      "raw_name": "강일",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2563",
+      "station": "미사",
+      "raw_name": "미사",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2564",
+      "station": "하남풍산",
+      "raw_name": "하남풍산",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "7번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2565",
+      "station": "하남시청",
+      "raw_name": "하남시청",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5,6번 출입구 사이",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2566",
+      "station": "하남검단산",
+      "raw_name": "하남검단산",
+      "line": "5호선",
+      "elevators": [
+        {
+          "exit": "1,2번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2611",
+      "station": "응암",
+      "raw_name": "응암",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2612",
+      "station": "역촌",
+      "raw_name": "역촌",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2613",
+      "station": "불광",
+      "raw_name": "불광(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "8번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2614",
+      "station": "독바위",
+      "raw_name": "독바위",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2615",
+      "station": "연신내",
+      "raw_name": "연신내(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "보수중",
+          "available": false
+        }
+      ]
+    },
+    {
+      "station_code": "2616",
+      "station": "구산",
+      "raw_name": "구산",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2617",
+      "station": "새절",
+      "raw_name": "새절",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2618",
+      "station": "증산",
+      "raw_name": "증산",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2619",
+      "station": "디지털미디어시티",
+      "raw_name": "디지털미디어시티(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2620",
+      "station": "월드컵경기장",
+      "raw_name": "월드컵경기장",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2621",
+      "station": "마포구청",
+      "raw_name": "마포구청",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "8번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2622",
+      "station": "망원",
+      "raw_name": "망원",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "합정 방면5-2",
+          "section": "B2-B1-1F",
+          "use_yn": "보수중",
+          "available": false
+        }
+      ]
+    },
+    {
+      "station_code": "2623",
+      "station": "합정",
+      "raw_name": "합정(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2624",
+      "station": "상수",
+      "raw_name": "상수",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2625",
+      "station": "광흥창",
+      "raw_name": "광흥창",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2626",
+      "station": "대흥",
+      "raw_name": "대흥",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "3번 출구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2627",
+      "station": "공덕",
+      "raw_name": "공덕(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2628",
+      "station": "효창공원앞",
+      "raw_name": "효창공원앞(6)",
+      "line": "6호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2629",
+      "station": "삼각지(전쟁기념관)",
+      "raw_name": "삼각지(전쟁기념관)(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "12번 출입구",
+          "section": "B3-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "8번 출입구",
+          "section": "B3-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2630",
+      "station": "녹사평",
+      "raw_name": "녹사평",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2631",
+      "station": "이태원",
+      "raw_name": "이태원",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2632",
+      "station": "한강진",
+      "raw_name": "한강진",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "보수중",
+          "available": false
+        }
+      ]
+    },
+    {
+      "station_code": "2633",
+      "station": "버티고개",
+      "raw_name": "버티고개",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2634",
+      "station": "약수",
+      "raw_name": "약수(6)",
+      "line": "6호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2635",
+      "station": "청구",
+      "raw_name": "청구(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "보수중",
+          "available": false
+        }
+      ]
+    },
+    {
+      "station_code": "2636",
+      "station": "신당",
+      "raw_name": "신당(6)",
+      "line": "6호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2637",
+      "station": "동묘앞",
+      "raw_name": "동묘앞(6)",
+      "line": "6호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2638",
+      "station": "창신",
+      "raw_name": "창신",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "보수중",
+          "available": false
+        }
+      ]
+    },
+    {
+      "station_code": "2639",
+      "station": "보문",
+      "raw_name": "보문(6)",
+      "line": "6호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2640",
+      "station": "안암",
+      "raw_name": "안암",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2641",
+      "station": "고려대",
+      "raw_name": "고려대",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2642",
+      "station": "월곡",
+      "raw_name": "월곡",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "1,5번 출입구 사이",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2643",
+      "station": "상월곡",
+      "raw_name": "상월곡",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2644",
+      "station": "돌곶이",
+      "raw_name": "돌곶이",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2645",
+      "station": "석계",
+      "raw_name": "석계(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2646",
+      "station": "태릉입구",
+      "raw_name": "태릉입구(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "8번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2647",
+      "station": "화랑대",
+      "raw_name": "화랑대",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "7번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2648",
+      "station": "봉화산",
+      "raw_name": "봉화산",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2649",
+      "station": "신내",
+      "raw_name": "신내(6)",
+      "line": "6호선",
+      "elevators": [
+        {
+          "exit": "신내, 봉화산 방면8-3",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2711",
+      "station": "장암",
+      "raw_name": "장암",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "장암 임시정거장",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2712",
+      "station": "도봉산",
+      "raw_name": "도봉산(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "1-1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "수락산 방면1-4",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "수락산 방면4-2",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "장암 방면3-4",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "장암 방면7-2",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2713",
+      "station": "수락산",
+      "raw_name": "수락산",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2714",
+      "station": "마들",
+      "raw_name": "마들",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2715",
+      "station": "노원",
+      "raw_name": "노원(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2716",
+      "station": "중계",
+      "raw_name": "중계",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2717",
+      "station": "하계",
+      "raw_name": "하계",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2718",
+      "station": "공릉",
+      "raw_name": "공릉",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2719",
+      "station": "태릉입구",
+      "raw_name": "태릉입구(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B4-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2720",
+      "station": "먹골",
+      "raw_name": "먹골",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2721",
+      "station": "중화",
+      "raw_name": "중화",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2722",
+      "station": "상봉",
+      "raw_name": "상봉(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2723",
+      "station": "면목",
+      "raw_name": "면목",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2724",
+      "station": "사가정",
+      "raw_name": "사가정",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2725",
+      "station": "용마산",
+      "raw_name": "용마산",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2726",
+      "station": "중곡",
+      "raw_name": "중곡",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2727",
+      "station": "군자",
+      "raw_name": "군자(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "7번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2728",
+      "station": "어린이대공원",
+      "raw_name": "어린이대공원",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2729",
+      "station": "건대입구",
+      "raw_name": "건대입구(7)",
+      "line": "7호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2730",
+      "station": "자양(뚝섬한강공원)",
+      "raw_name": "자양(뚝섬한강공원)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2731",
+      "station": "청담",
+      "raw_name": "청담",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "10번 출입구",
+          "section": "B3-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B3-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2732",
+      "station": "강남구청",
+      "raw_name": "강남구청(7)",
+      "line": "7호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2733",
+      "station": "학동",
+      "raw_name": "학동",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2734",
+      "station": "논현",
+      "raw_name": "논현",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "10번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2735",
+      "station": "반포",
+      "raw_name": "반포",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2736",
+      "station": "고속터미널",
+      "raw_name": "고속터미널(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2737",
+      "station": "내방",
+      "raw_name": "내방",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2738",
+      "station": "이수",
+      "raw_name": "이수(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "11번 출입구",
+          "section": "B3-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2739",
+      "station": "남성",
+      "raw_name": "남성",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2740",
+      "station": "숭실대입구",
+      "raw_name": "숭실대입구",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2741",
+      "station": "상도",
+      "raw_name": "상도",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "5번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2742",
+      "station": "장승배기",
+      "raw_name": "장승배기",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2743",
+      "station": "신대방삼거리",
+      "raw_name": "신대방삼거리",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2744",
+      "station": "보라매",
+      "raw_name": "보라매",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "6번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2745",
+      "station": "신풍",
+      "raw_name": "신풍",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "5번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2746",
+      "station": "대림",
+      "raw_name": "대림(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "10번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2747",
+      "station": "남구로",
+      "raw_name": "남구로",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2748",
+      "station": "가산디지털단지",
+      "raw_name": "가산디지털단지(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "9번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2749",
+      "station": "철산",
+      "raw_name": "철산",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2750",
+      "station": "광명사거리",
+      "raw_name": "광명사거리",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2751",
+      "station": "천왕",
+      "raw_name": "천왕",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2752",
+      "station": "온수",
+      "raw_name": "온수(7)",
+      "line": "7호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2810",
+      "station": "암사역사공원",
+      "raw_name": "암사역사공원",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2811",
+      "station": "암사",
+      "raw_name": "암사",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2812",
+      "station": "천호",
+      "raw_name": "천호(8)",
+      "line": "8호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2813",
+      "station": "강동구청",
+      "raw_name": "강동구청",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B2-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2814",
+      "station": "몽촌토성",
+      "raw_name": "몽촌토성",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "대합실(B1, 4번 출입구 화장실 앞)",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2815",
+      "station": "잠실",
+      "raw_name": "잠실(8)",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "9번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2816",
+      "station": "석촌",
+      "raw_name": "석촌(8)",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2817",
+      "station": "송파",
+      "raw_name": "송파",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "1,2번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2818",
+      "station": "가락시장",
+      "raw_name": "가락시장(8)",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "1,2번 출입구 사이",
+          "section": "B2-B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "3,4번 출입구 사이",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2819",
+      "station": "문정",
+      "raw_name": "문정",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B1-BM1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2820",
+      "station": "장지",
+      "raw_name": "장지",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2821",
+      "station": "복정",
+      "raw_name": "복정(8)",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "B1-F1",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2822",
+      "station": "산성",
+      "raw_name": "산성",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2823",
+      "station": "남한산성입구",
+      "raw_name": "남한산성입구",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "단대오거리 방면4-1",
+          "section": "B3-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2824",
+      "station": "단대오거리",
+      "raw_name": "단대오거리",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2825",
+      "station": "신흥",
+      "raw_name": "신흥",
+      "line": "8호선",
+      "elevators": []
+    },
+    {
+      "station_code": "2826",
+      "station": "수진",
+      "raw_name": "수진",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2827",
+      "station": "모란",
+      "raw_name": "모란(8)",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "11번 출입구",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    },
+    {
+      "station_code": "2828",
+      "station": "남위례",
+      "raw_name": "남위례",
+      "line": "8호선",
+      "elevators": [
+        {
+          "exit": "5번 출입구",
+          "section": "1F-4F",
+          "use_yn": "사용가능",
+          "available": true
+        },
+        {
+          "exit": "대합실(1번 출입구)",
+          "section": "1F-2F",
+          "use_yn": "사용가능",
+          "available": true
+        }
+      ]
+    }
+  ]
+}
