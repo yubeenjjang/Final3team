@@ -44,4 +44,4 @@ python -m agents.check_route_live \
 
 ### 11/30 실제 A04 귀가 경로 확인
 
-서울한국춤페스티벌(`fst_01M8CTH3WSE4YSK36D81HYHP22`)에서 서울역으로 `--require-real` 실행 시 A04가 **1회 호출로 `ready`**, Route Agent가 **`answered`**로 끝났다. 응답은 `is_mock:false`, `real_verified:true`, 공급원 `tmap`, 조회 시각 `2026-11-30T17:03:25.478682+09:00`, 경과 `834.49ms`였다. [실행 명령과 결과](evidence/Route_live_2026-11-30.md)에 메타데이터를 남겼다. 이 사례는 A04 즉시 완료라 A05는 호출하지 않았으며, 실제 경로 없음·시간 초과·지도 표시까지 통과한 것으로 해석하지 않는다. 실행 코드의 정확한 커밋은 터미널 출력에 포함되지 않아 추후 확인이 필요하다.
+서울한국춤페스티벌(`fst_01M8CTH3WSE4YSK36D81HYHP22`)에서 서울역으로 `--require-real` 실행 시 A04가 **1회 호출로 `ready`**, Route Agent가 **`answered`**로 끝났다. 응답은 `is_mock:false`, `real_verified:true`, 공급원 `tmap`, 조회 시각 `2026-11-30T17:03:25.478682+09:00`, 경과 `834.49ms`였다. 실행 코드는 `dayoung 48d34cd`, Python은 3.14.7이었다. [실행 명령과 결과](evidence/Route_live_2026-11-30.md)에 메타데이터를 남겼다. 이 사례는 A04 즉시 완료라 A05는 호출하지 않았으며, 실제 경로 없음·시간 초과·지도 표시까지 통과한 것으로 해석하지 않는다.
