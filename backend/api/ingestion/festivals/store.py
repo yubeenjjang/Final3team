@@ -80,6 +80,7 @@ class StoredFestival:
     source_updated_at: datetime | None
     raw_checksum: str
     details: dict[str, str | None]
+    has_source_texts: bool = False
 
 
 @dataclass(frozen=True)
@@ -411,8 +412,11 @@ def _upsert(
         last_synced_at=now, **changes,
     ))
     connection.execute(FESTIVAL_SOURCES.update().where(source).values(**sync))
+    texts_changed = False
     if version_is_current and record.source_texts:
-        sync_source_texts(connection, festival_id, SOURCE_ID, record.source_texts, record.raw_checksum, now)
+        texts_changed = sync_source_texts(
+            connection, festival_id, SOURCE_ID, record.source_texts, record.raw_checksum, now,
+        )
     if changes:
         _write_history(connection, festival_id, previous, changes, now)
         review_reason = _quality_review_reason({**previous, **changes})
@@ -422,7 +426,7 @@ def _upsert(
             and previous["published_at"] is not None and changes.get("review_status") == "pending"):
         reason = CLASS_UNVERIFIED if record.source_class_level2 is None else NOT_FESTIVAL_CLASS
         _record_classification(connection, festival_id, job_id, reason, now)
-    return "updated" if refresh_fields or changes else "unchanged"
+    return "updated" if refresh_fields or changes or texts_changed else "unchanged"
 
 
 class FestivalStore:
@@ -445,11 +449,17 @@ class FestivalStore:
     def load(self, source_item_ids: Collection[str]) -> dict[str, StoredFestival]:
         if not source_item_ids:
             return {}
+        st = FESTIVAL_SOURCE_TEXTS.c
+        has_source_texts = select(st.text_id).where(
+            st.festival_id == FESTIVALS.c.festival_id,
+            st.source_id == SOURCE_ID,
+        ).exists().label("has_source_texts")
         with self.engine.connect() as connection:
             rows = connection.execute(
                 select(
                     FESTIVAL_SOURCES.c.source_item_id, FESTIVAL_SOURCES.c.raw_checksum,
                     FESTIVALS.c.source_updated_at, *(FESTIVALS.c[name] for name in DETAIL_FIELDS),
+                    has_source_texts,
                 ).select_from(SOURCE_FESTIVALS).where(
                     FESTIVAL_SOURCES.c.source_id == SOURCE_ID,
                     FESTIVAL_SOURCES.c.source_item_id.in_(source_item_ids),
@@ -459,6 +469,7 @@ class FestivalStore:
                 row["source_item_id"]: StoredFestival(
                     _to_kst(row["source_updated_at"]), row["raw_checksum"],
                     {name: row[name] for name in DETAIL_FIELDS},
+                    has_source_texts=bool(row["has_source_texts"]),
                 )
                 for row in rows
             }

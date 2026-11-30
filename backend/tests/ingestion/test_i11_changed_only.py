@@ -229,3 +229,207 @@ def test_I10_collect_list_error_records_failed_job(
         )).one()
     assert (status, scanned, error) == ("failed", 0, report["errors"])
     assert ended_at is not None
+
+
+@pytest.mark.parametrize(
+    ("version", "previous", "refetch", "expected"),
+    [
+        (VERSION, StoredFestival(VERSION, "cached", {}, has_source_texts=False), True, True),
+        (VERSION - timedelta(seconds=1), StoredFestival(VERSION, "cached", {}, has_source_texts=False), True, True),
+        (None, StoredFestival(VERSION, "cached", {}, has_source_texts=False), True, True),
+        (VERSION, StoredFestival(VERSION, "cached", {}, has_source_texts=True), True, False),
+        (VERSION + timedelta(seconds=1), StoredFestival(VERSION, "cached", {}, has_source_texts=True), True, True),
+        (VERSION, StoredFestival(VERSION, "cached", {}, has_source_texts=False), False, False),
+        (VERSION, StoredFestival(VERSION, "cached", {}, has_source_texts=True), False, False),
+    ],
+)
+def test_refetch_missing_texts_should_fetch_details(
+    version: datetime | None, previous: StoredFestival, refetch: bool, expected: bool,
+) -> None:
+    assert collect.should_fetch_details(version, previous, refetch_missing_texts=refetch) is expected
+
+
+def test_refetch_missing_texts_fetches_only_missing_and_counts_calls() -> None:
+    payload = listing()
+    items = payload["response"]["body"]["items"]["item"][:2]
+    previous: dict[str, StoredFestival] = {}
+    for index, item in enumerate(items):
+        record = normalize_festival(item, today=TODAY, details_requested=False)
+        details = dict.fromkeys(DETAIL_FIELDS, "기존 상세")
+        # 첫 번째 축제는 원문 없음, 두 번째 축제는 원문 있음 (둘 다 modifiedtime 동일)
+        previous[record.source_item_id] = StoredFestival(
+            record.source_updated_at, "cached", details, has_source_texts=(index == 1),
+        )
+
+    # 옵션 끄면 지금과 같음: 상세 호출 0회
+    stats_off: Counter[str] = Counter()
+    errors_off: list[ErrorEntry] = []
+    with httpx2.Client(transport=httpx2.MockTransport(mock_responses(payload))) as http_client:
+        with TourApiClient(http_client) as client:
+            collect._normalize_items(
+                client, items, TODAY, False, Counter(), errors_off, previous,
+                refetch_missing_texts=False, stats=stats_off,
+            )
+            assert client.calls == {}
+    assert not errors_off
+    assert stats_off["refetched_for_missing_texts"] == 0
+
+    # 옵션 켜면 원문 없는 1건만 detailCommon2·detailIntro2 호출
+    stats_on: Counter[str] = Counter()
+    errors_on: list[ErrorEntry] = []
+    with httpx2.Client(transport=httpx2.MockTransport(mock_responses(payload))) as http_client:
+        with TourApiClient(http_client) as client:
+            first, second = collect._normalize_items(
+                client, items, TODAY, False, Counter(), errors_on, previous,
+                refetch_missing_texts=True, stats=stats_on,
+            )
+            assert client.calls == {"detailCommon2": 1, "detailIntro2": 1}
+    assert not errors_on
+    assert stats_on["refetched_for_missing_texts"] == 1
+    assert first.source_texts  # 상세를 다시 받아 원문 채워짐
+    assert second.source_texts == {}  # 원문이 이미 있어 재요청 안 함
+
+
+def test_refetch_missing_texts_respects_quota_and_clears_texts_on_partial_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    payload = listing()
+    items = payload["response"]["body"]["items"]["item"][:2]
+    previous = {
+        item["contentid"]: StoredFestival(
+            normalize_festival(item, today=TODAY, details_requested=False).source_updated_at,
+            "cached",
+            dict.fromkeys(DETAIL_FIELDS, "기존 상세"),
+            has_source_texts=False,
+        )
+        for item in items
+    }
+
+    # 한도 1건으로 제한 시 1건만 다시 받고 나머지는 detail_skipped_quota
+    monkeypatch.setattr(collect, "DETAIL_CALL_LIMIT", 1)
+    issues: Counter[str] = Counter()
+    stats: Counter[str] = Counter()
+    errors: list[ErrorEntry] = []
+    with httpx2.Client(transport=httpx2.MockTransport(mock_responses(payload))) as http_client:
+        with TourApiClient(http_client) as client:
+            collect._normalize_items(
+                client, items, TODAY, False, issues, errors, previous,
+                refetch_missing_texts=True, stats=stats,
+            )
+            assert client.calls == {"detailCommon2": 1, "detailIntro2": 1}
+    assert stats["refetched_for_missing_texts"] == 1
+    assert issues["detail_skipped_quota"] == 1
+
+    # detailCommon2는 성공하고 detailIntro2가 실패하면 부분 원문을 저장하지 않고 비운다
+    monkeypatch.setattr(collect, "DETAIL_CALL_LIMIT", 900)
+    target = items[0]
+
+    def partial_fail(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path.endswith("/detailIntro2"):
+            return httpx2.Response(503)
+        return fixture_response(f"common_{target['contentid']}.json")
+
+    partial_errors: list[ErrorEntry] = []
+    with httpx2.Client(transport=httpx2.MockTransport(partial_fail)) as http_client:
+        with TourApiClient(http_client) as client:
+            [record] = collect._normalize_items(
+                client, [target], TODAY, False, Counter(), partial_errors,
+                {target["contentid"]: previous[target["contentid"]]},
+                refetch_missing_texts=True, stats=Counter(),
+            )
+    assert [err["stage"] for err in partial_errors] == ["detailIntro2"]
+    assert record.source_texts == {}
+    assert record.raw_checksum == "cached"
+
+
+@pytest.mark.parametrize(
+    ("extra_args", "error_fragment"),
+    [
+        (["--db", "--no-detail", "--refetch-missing-texts"], "--no-detail"),
+        (["--refetch-missing-texts"], "--db"),
+    ],
+)
+def test_refetch_missing_texts_cli_rejects_invalid_option_combinations(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], extra_args: list[str], error_fragment: str,
+) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        collect.main(["--since", "2026-01-01", "--out", str(tmp_path), *extra_args])
+    assert exc_info.value.code == 2
+    assert error_fragment in capsys.readouterr().err
+
+
+def test_refetch_missing_texts_collection_options_rejects_invalid_combinations() -> None:
+    with pytest.raises(ValueError, match="--no-detail"):
+        collect.CollectionOptions(since=TODAY, db=True, no_detail=True, refetch_missing_texts=True)
+    with pytest.raises(ValueError, match="--db"):
+        collect.CollectionOptions(since=TODAY, db=False, refetch_missing_texts=True)
+
+
+@pytest.mark.db
+def test_refetch_missing_texts_db_backfills_only_missing_tourapi_texts(
+    db_engine: Engine, tmp_path: Path, caplog: pytest.LogCaptureFixture,
+) -> None:
+    payload = listing()
+    handler = mock_responses(payload)
+
+    # 초기 2건 수집 (둘 다 festival_source_texts에 tourapi 원문이 채워짐)
+    assert run_collector(tmp_path / "initial", handler, "--db", "--limit", "2") == 0
+    with db_engine.begin() as conn:
+        ids = dict(conn.execute(text(
+            "SELECT source_item_id, festival_id FROM festival_sources WHERE source_id = 'tourapi'"
+        )).all())
+        missing_cid = payload["response"]["body"]["items"]["item"][0]["contentid"]
+        present_cid = payload["response"]["body"]["items"]["item"][1]["contentid"]
+        missing_fid = ids[missing_cid]
+        present_fid = ids[present_cid]
+        # 첫 번째 축제의 TourAPI 원문만 비운다 (030 이전 기존 DB 상태 모사)
+        conn.execute(text(
+            "DELETE FROM festival_source_texts WHERE festival_id = :fid AND source_id = 'tourapi'"
+        ), {"fid": missing_fid})
+        # 서울 원문이 있어도 TourAPI 원문이 없으면 다시 받아야 한다
+        conn.execute(text("""
+            INSERT INTO data_sources (source_id, name, provider_org, scope, is_realtime, refresh_s, key_site, status)
+            VALUES ('seoul_culture', '서울시 문화행사 정보', '서울특별시', 'seoul_only', false, 86400, 'data.seoul.go.kr', 'verified')
+            ON CONFLICT (source_id) DO NOTHING
+        """))
+        conn.execute(text("""
+            INSERT INTO festival_source_texts
+                (festival_id, source_id, field, text, raw_checksum, fetched_at, created_at, updated_at)
+            VALUES (:fid, 'seoul_culture', 'USE_TRGT', '누구나', 'seoul-chk', now(), now(), now())
+        """), {"fid": missing_fid})
+
+    # 1) 옵션 끄면 지금과 같음: 상세 호출 0회, report에 refetched_for_missing_texts 없음
+    assert run_collector(tmp_path / "without_flag", handler, "--db", "--limit", "2") == 0
+    _, without_report = output_files(tmp_path / "without_flag")
+    assert without_report["calls"] == {"searchFestival2": 1}
+    assert "refetched_for_missing_texts" not in without_report
+
+    # 2) 옵션 켜면 TourAPI 원문이 비어 있는 1건만 상세 재수집 + 로그·report 기록
+    caplog.set_level("INFO", logger="api.ingestion.festivals.collect")
+    assert run_collector(
+        tmp_path / "with_flag", handler, "--db", "--limit", "2", "--refetch-missing-texts",
+    ) == 0
+    _, with_report = output_files(tmp_path / "with_flag")
+    assert with_report["calls"] == {"searchFestival2": 1, "detailCommon2": 1, "detailIntro2": 1}
+    assert with_report["refetched_for_missing_texts"] == 1
+    assert "원문 누락 축제 상세 재수집: 1건" in caplog.text
+
+    with db_engine.connect() as conn:
+        missing_count = conn.scalar(text("""
+            SELECT count(*) FROM festival_source_texts
+            WHERE festival_id = :fid AND source_id = 'tourapi'
+        """), {"fid": missing_fid})
+        present_count = conn.scalar(text("""
+            SELECT count(*) FROM festival_source_texts
+            WHERE festival_id = :fid AND source_id = 'tourapi'
+        """), {"fid": present_fid})
+        assert missing_count > 0
+        assert present_count > 0
+
+    # 3) 같은 옵션으로 재실행하면 이미 원문이 모두 있어 상세 호출 0회
+    assert run_collector(
+        tmp_path / "repeat_flag", handler, "--db", "--limit", "2", "--refetch-missing-texts",
+    ) == 0
+    _, repeat_report = output_files(tmp_path / "repeat_flag")
+    assert repeat_report["calls"] == {"searchFestival2": 1}
+    assert repeat_report["refetched_for_missing_texts"] == 0
