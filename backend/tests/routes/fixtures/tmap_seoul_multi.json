@@ -1,0 +1,474 @@
+{
+  "_합성예시": "TMAP 대중교통 응답의 구조와 필드 이름만 본뜬 합성 데이터입니다. 실제 경로·위치가 아니며 TMAP을 호출하지 않고 만들었습니다. 좌표는 서울 도심 근처의 가상 점, 정류장·역·노선 이름과 ID는 모두 예시 값입니다.",
+  "_원본": "실제 TMAP 응답이 아니므로 약관상 24시간 삭제 대상이 아닙니다.",
+  "_만든날": "2026-11-30",
+  "_시험용도": {
+    "목적": "혼잡 회피(less_crowded) 경로 비교 로직을 TMAP 호출 0회로 개발·시험",
+    "후보A": "버스 직행, 가장 빠름(약 20분). 도심을 지나도록 그려 혼잡 데이터를 붙이면 '빠르지만 혼잡' 사례로 쓸 수 있음",
+    "후보B": "지하철 직행(약 25분). 도보가 길고 지하철 구간만 있음 — 도로 정체 감점 대상 아님",
+    "후보C": "버스→지하철 환승(약 28분). 버스 정류장 SC02의 stationID를 일부러 뺌 — 정류장 매칭 실패·'판단 불가' 처리 시험",
+    "주의": "혼잡값 자체는 들어 있지 않음. 시험마다 모의 혼잡 데이터를 따로 주입해 기대 순위를 정할 것"
+  },
+  "metaData": {
+    "requestParameters": {
+      "busCount": 2,
+      "expressbusCount": 0,
+      "subwayCount": 1,
+      "airplaneCount": 0,
+      "locale": "ko",
+      "endY": "37.5452",
+      "endX": "126.9712",
+      "wideareaRouteCount": 0,
+      "subwayBusCount": 1,
+      "startY": "37.5702",
+      "startX": "126.9815",
+      "ferryCount": 0,
+      "trainCount": 0,
+      "reqDttm": "20261208190000"
+    },
+    "plan": {
+      "itineraries": [
+        {
+          "fare": {
+            "regular": {
+              "totalFare": 1500,
+              "currency": {
+                "symbol": "￦",
+                "currency": "원",
+                "currencyCode": "KRW"
+              }
+            }
+          },
+          "totalTime": 1230,
+          "totalWalkTime": 390,
+          "transferCount": 0,
+          "totalDistance": 3140,
+          "pathType": 2,
+          "totalWalkDistance": 440,
+          "legs": [
+            {
+              "mode": "WALK",
+              "sectionTime": 150,
+              "distance": 180,
+              "start": {
+                "name": "출발지",
+                "lon": 126.9815,
+                "lat": 37.5702
+              },
+              "end": {
+                "name": "예시정류장-A01",
+                "lon": 126.9822,
+                "lat": 37.5688
+              },
+              "steps": [
+                {
+                  "streetName": "예시 안내 문구",
+                  "distance": 180,
+                  "description": "예시 안내 문구",
+                  "linestring": "126.981500,37.570200 126.981733,37.569733 126.981967,37.569267 126.982200,37.568800"
+                }
+              ]
+            },
+            {
+              "mode": "BUS",
+              "routeColor": "3D5BAB",
+              "sectionTime": 840,
+              "route": "예시노선-A100",
+              "routeId": "RA100",
+              "distance": 2700,
+              "service": 1,
+              "type": 11,
+              "start": {
+                "name": "예시정류장-A01",
+                "lon": 126.9822,
+                "lat": 37.5688
+              },
+              "end": {
+                "name": "예시정류장-A06",
+                "lon": 126.9735,
+                "lat": 37.547
+              },
+              "passStopList": {
+                "stations": [
+                  {
+                    "index": 0,
+                    "stationName": "예시정류장-A01",
+                    "lon": "126.982200",
+                    "lat": "37.568800",
+                    "stationID": "SA01"
+                  },
+                  {
+                    "index": 1,
+                    "stationName": "예시정류장-A02",
+                    "lon": "126.980460",
+                    "lat": "37.564440",
+                    "stationID": "SA02"
+                  },
+                  {
+                    "index": 2,
+                    "stationName": "예시정류장-A03",
+                    "lon": "126.978720",
+                    "lat": "37.560080",
+                    "stationID": "SA03"
+                  },
+                  {
+                    "index": 3,
+                    "stationName": "예시정류장-A04",
+                    "lon": "126.976980",
+                    "lat": "37.555720",
+                    "stationID": "SA04"
+                  },
+                  {
+                    "index": 4,
+                    "stationName": "예시정류장-A05",
+                    "lon": "126.975240",
+                    "lat": "37.551360",
+                    "stationID": "SA05"
+                  },
+                  {
+                    "index": 5,
+                    "stationName": "예시정류장-A06",
+                    "lon": "126.973500",
+                    "lat": "37.547000",
+                    "stationID": "SA06"
+                  }
+                ]
+              },
+              "passShape": {
+                "linestring": "126.982200,37.568800 126.981620,37.567347 126.981040,37.565893 126.980460,37.564440 126.980460,37.564440 126.979880,37.562987 126.979300,37.561533 126.978720,37.560080 126.978720,37.560080 126.978140,37.558627 126.977560,37.557173 126.976980,37.555720 126.976980,37.555720 126.976400,37.554267 126.975820,37.552813 126.975240,37.551360 126.975240,37.551360 126.974660,37.549907 126.974080,37.548453 126.973500,37.547000"
+              }
+            },
+            {
+              "mode": "WALK",
+              "sectionTime": 240,
+              "distance": 260,
+              "start": {
+                "name": "예시정류장-A06",
+                "lon": 126.9735,
+                "lat": 37.547
+              },
+              "end": {
+                "name": "도착지",
+                "lon": 126.9712,
+                "lat": 37.5452
+              },
+              "steps": [
+                {
+                  "streetName": "예시 안내 문구",
+                  "distance": 260,
+                  "description": "예시 안내 문구",
+                  "linestring": "126.973500,37.547000 126.972733,37.546400 126.971967,37.545800 126.971200,37.545200"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "fare": {
+            "regular": {
+              "totalFare": 1400,
+              "currency": {
+                "symbol": "￦",
+                "currency": "원",
+                "currencyCode": "KRW"
+              }
+            }
+          },
+          "totalTime": 1500,
+          "totalWalkTime": 840,
+          "transferCount": 0,
+          "totalDistance": 3300,
+          "pathType": 1,
+          "totalWalkDistance": 900,
+          "legs": [
+            {
+              "mode": "WALK",
+              "sectionTime": 480,
+              "distance": 520,
+              "start": {
+                "name": "출발지",
+                "lon": 126.9815,
+                "lat": 37.5702
+              },
+              "end": {
+                "name": "예시역-B1",
+                "lon": 126.979,
+                "lat": 37.566
+              },
+              "steps": [
+                {
+                  "streetName": "예시 안내 문구",
+                  "distance": 520,
+                  "description": "예시 안내 문구",
+                  "linestring": "126.981500,37.570200 126.980667,37.568800 126.979833,37.567400 126.979000,37.566000"
+                }
+              ]
+            },
+            {
+              "mode": "SUBWAY",
+              "routeColor": "0052A4",
+              "sectionTime": 660,
+              "route": "예시선-1",
+              "routeId": "RB1",
+              "distance": 2400,
+              "service": 1,
+              "type": 1,
+              "start": {
+                "name": "예시역-B1",
+                "lon": 126.979,
+                "lat": 37.566
+              },
+              "end": {
+                "name": "예시역-B4",
+                "lon": 126.97,
+                "lat": 37.548
+              },
+              "passStopList": {
+                "stations": [
+                  {
+                    "index": 0,
+                    "stationName": "예시역-B1",
+                    "lon": "126.979000",
+                    "lat": "37.566000",
+                    "stationID": "MB1"
+                  },
+                  {
+                    "index": 1,
+                    "stationName": "예시역-B2",
+                    "lon": "126.976000",
+                    "lat": "37.560000",
+                    "stationID": "MB2"
+                  },
+                  {
+                    "index": 2,
+                    "stationName": "예시역-B3",
+                    "lon": "126.973000",
+                    "lat": "37.554000",
+                    "stationID": "MB3"
+                  },
+                  {
+                    "index": 3,
+                    "stationName": "예시역-B4",
+                    "lon": "126.970000",
+                    "lat": "37.548000",
+                    "stationID": "MB4"
+                  }
+                ]
+              },
+              "passShape": {
+                "linestring": "126.979000,37.566000 126.978000,37.564000 126.977000,37.562000 126.976000,37.560000 126.976000,37.560000 126.975000,37.558000 126.974000,37.556000 126.973000,37.554000 126.973000,37.554000 126.972000,37.552000 126.971000,37.550000 126.970000,37.548000"
+              }
+            },
+            {
+              "mode": "WALK",
+              "sectionTime": 360,
+              "distance": 380,
+              "start": {
+                "name": "예시역-B4",
+                "lon": 126.97,
+                "lat": 37.548
+              },
+              "end": {
+                "name": "도착지",
+                "lon": 126.9712,
+                "lat": 37.5452
+              },
+              "steps": [
+                {
+                  "streetName": "예시 안내 문구",
+                  "distance": 380,
+                  "description": "예시 안내 문구",
+                  "linestring": "126.970000,37.548000 126.970400,37.547067 126.970800,37.546133 126.971200,37.545200"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "fare": {
+            "regular": {
+              "totalFare": 1500,
+              "currency": {
+                "symbol": "￦",
+                "currency": "원",
+                "currencyCode": "KRW"
+              }
+            }
+          },
+          "totalTime": 1680,
+          "totalWalkTime": 660,
+          "transferCount": 1,
+          "totalDistance": 3960,
+          "pathType": 3,
+          "totalWalkDistance": 660,
+          "legs": [
+            {
+              "mode": "WALK",
+              "sectionTime": 180,
+              "distance": 210,
+              "start": {
+                "name": "출발지",
+                "lon": 126.9815,
+                "lat": 37.5702
+              },
+              "end": {
+                "name": "예시정류장-C01",
+                "lon": 126.984,
+                "lat": 37.571
+              },
+              "steps": [
+                {
+                  "streetName": "예시 안내 문구",
+                  "distance": 210,
+                  "description": "예시 안내 문구",
+                  "linestring": "126.981500,37.570200 126.982333,37.570467 126.983167,37.570733 126.984000,37.571000"
+                }
+              ]
+            },
+            {
+              "mode": "BUS",
+              "routeColor": "53B332",
+              "sectionTime": 420,
+              "route": "예시노선-C200",
+              "routeId": "RC200",
+              "distance": 1200,
+              "service": 1,
+              "type": 12,
+              "start": {
+                "name": "예시정류장-C01",
+                "lon": 126.984,
+                "lat": 37.571
+              },
+              "end": {
+                "name": "예시정류장-C03",
+                "lon": 126.988,
+                "lat": 37.561
+              },
+              "passStopList": {
+                "stations": [
+                  {
+                    "index": 0,
+                    "stationName": "예시정류장-C01",
+                    "lon": "126.984000",
+                    "lat": "37.571000",
+                    "stationID": "SC01"
+                  },
+                  {
+                    "index": 1,
+                    "stationName": "예시정류장-C02",
+                    "lon": "126.986000",
+                    "lat": "37.566000"
+                  },
+                  {
+                    "index": 2,
+                    "stationName": "예시정류장-C03",
+                    "lon": "126.988000",
+                    "lat": "37.561000",
+                    "stationID": "SC03"
+                  }
+                ]
+              },
+              "passShape": {
+                "linestring": "126.984000,37.571000 126.984667,37.569333 126.985333,37.567667 126.986000,37.566000 126.986000,37.566000 126.986667,37.564333 126.987333,37.562667 126.988000,37.561000"
+              }
+            },
+            {
+              "mode": "WALK",
+              "sectionTime": 180,
+              "distance": 150,
+              "start": {
+                "name": "예시정류장-C03",
+                "lon": 126.988,
+                "lat": 37.561
+              },
+              "end": {
+                "name": "예시역-C1",
+                "lon": 126.9875,
+                "lat": 37.56
+              },
+              "steps": [
+                {
+                  "streetName": "예시 안내 문구",
+                  "distance": 150,
+                  "description": "예시 안내 문구",
+                  "linestring": "126.988000,37.561000 126.987833,37.560667 126.987667,37.560333 126.987500,37.560000"
+                }
+              ]
+            },
+            {
+              "mode": "SUBWAY",
+              "routeColor": "00A84D",
+              "sectionTime": 600,
+              "route": "예시선-2",
+              "routeId": "RC2",
+              "distance": 2100,
+              "service": 1,
+              "type": 2,
+              "start": {
+                "name": "예시역-C1",
+                "lon": 126.9875,
+                "lat": 37.56
+              },
+              "end": {
+                "name": "예시역-C3",
+                "lon": 126.9725,
+                "lat": 37.5465
+              },
+              "passStopList": {
+                "stations": [
+                  {
+                    "index": 0,
+                    "stationName": "예시역-C1",
+                    "lon": "126.987500",
+                    "lat": "37.560000",
+                    "stationID": "MC1"
+                  },
+                  {
+                    "index": 1,
+                    "stationName": "예시역-C2",
+                    "lon": "126.980000",
+                    "lat": "37.553250",
+                    "stationID": "MC2"
+                  },
+                  {
+                    "index": 2,
+                    "stationName": "예시역-C3",
+                    "lon": "126.972500",
+                    "lat": "37.546500",
+                    "stationID": "MC3"
+                  }
+                ]
+              },
+              "passShape": {
+                "linestring": "126.987500,37.560000 126.985000,37.557750 126.982500,37.555500 126.980000,37.553250 126.980000,37.553250 126.977500,37.551000 126.975000,37.548750 126.972500,37.546500"
+              }
+            },
+            {
+              "mode": "WALK",
+              "sectionTime": 300,
+              "distance": 300,
+              "start": {
+                "name": "예시역-C3",
+                "lon": 126.9725,
+                "lat": 37.5465
+              },
+              "end": {
+                "name": "도착지",
+                "lon": 126.9712,
+                "lat": 37.5452
+              },
+              "steps": [
+                {
+                  "streetName": "예시 안내 문구",
+                  "distance": 300,
+                  "description": "예시 안내 문구",
+                  "linestring": "126.972500,37.546500 126.972067,37.546067 126.971633,37.545633 126.971200,37.545200"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
