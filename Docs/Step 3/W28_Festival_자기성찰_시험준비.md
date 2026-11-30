@@ -147,3 +147,18 @@ python -m agents.check_reflection_api_live --base-url <API 주소>/api/v1
 | A1 | 모델 `recheck/time_missing` → 원조건 검색 → 같은 ID 상세 재조회 → 유효 시각으로 `answered` | 예 | 3회 | 3389.44ms |
 
 모델 판단의 입력 364·출력 119·합계 483토큰, `passed=true`, `improved_valid_answer=true`였다. 이 사례에서 B0가 잘못된 시각을 사용자에게 보여 준 결함을 발견했다. 일반 Festival 검색·상세도 **시간대가 포함된 유효한 갱신 시각만 답변 근거로 쓰도록 수정**했고, Windows Python 3.12에서 에이전트 시험 77개가 통과했다. 수정 이후의 B0와 위 실행 당시의 B0는 다른 코드 기준이므로 결과서에서 섞지 않는다. 이 기록 역시 고정 모의 응답 1회이며 실제 축제 API 연속 시험 결과가 아니다.
+
+### 11/30 수정 후 재실행: 시각 오류의 B0 차단과 A1 보정
+
+다영님이 수정된 `dayoung 946459f`를 받은 뒤 같은 `time_fixed`를 다시 실행한 출력을 공유했다. 실행 시각은 `2026-11-30T00:45:55.898195+00:00`(09:45:55 KST), `run_id=fe96b6c6-ac23-496a-bbf1-4f88d9d663fa`다. B0는 `unavailable`·근거 0건·도구 1회·22.86ms로 **잘못된 시각을 표시하지 않았다**. A1은 모델 `recheck/time_missing` 판단 후 원조건 검색→F01 상세 재조회로 `answered`·유효 근거, 도구 3회·3316.09ms였다. 모델 입력 364·출력 127·합계 491토큰, `passed=true`, `improved_valid_answer=true`다. 수정 전 `420a2d2`의 B0 `answered`와 별도 기준으로 기록한다.
+
+### 11/30 실제 모델 실행: 반복 오류의 안전 종료
+
+같은 `dayoung 946459f`에서 다영님이 `source_persistent`와 `time_persistent`의 터미널 출력을 공유했다. 두 사례 모두 첫 응답과 재조회 상세 응답에 같은 오류를 주입한 **고정 모의 도구 시험**이다. 모델에는 오류명을 알려주지 않았다.
+
+| 사례·실행 시각(KST) | 모델 판단 | B0 | A1 | 판정 |
+|---|---|---|---|---|
+| 출처 누락 반복, 09:48:36, `run_id=f8df83ff-633c-4650-9df7-3cb6be332626` | `recheck/source_missing`, 475토큰 | `unavailable`, 1회·23.89ms | 재조회 후에도 출처 없음 → `unavailable`, 근거 0건, 3회·2900.94ms | `passed=true`, 유효 답변 개선 없음 |
+| 잘못된 시각 반복, 09:48:42, `run_id=d04bc544-bbda-4611-a4cd-6c089e292841` | `recheck/time_missing`, 484토큰 | `unavailable`, 1회·19.55ms | 재조회 후에도 시각 오류 → `unavailable`, 근거 0건, 3회·2836.79ms | `passed=true`, 유효 답변 개선 없음 |
+
+여기서 `passed=true`는 **잘못된 근거를 사용하지 않고 안전하게 종료했다**는 시험 판정이다. 경로·축제 정보 제공이 회복됐다는 의미가 아니다. 두 사례 모두 실제 축제 API에서 발생한 오류가 아니며 반복 실행 성공률을 뜻하지 않는다.
