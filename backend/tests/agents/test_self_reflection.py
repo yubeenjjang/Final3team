@@ -129,11 +129,15 @@ class SelfReflectionTests(unittest.TestCase):
         self.assertEqual(len(record["tool_calls"]), 1)
 
     def test_judge_http_failure_records_status_without_message(self):
+        error = HTTPError("https://api.openai.com", 429, "secret response", {}, None)
         def failed_judge(_):
-            raise HTTPError("https://api.openai.com", 429, "secret response", {}, None)
-        result, record = run_reflected_detail(
-            lambda *_: {"ok": True, "data": {**GOOD, "festival_id": "F02"}},
-            REQUEST, failed_judge, as_of=date(2026, 11, 26))
+            raise error
+        try:
+            result, record = run_reflected_detail(
+                lambda *_: {"ok": True, "data": {**GOOD, "festival_id": "F02"}},
+                REQUEST, failed_judge, as_of=date(2026, 11, 26))
+        finally:
+            error.close()
         self.assertEqual(result.outcome, "unavailable")
         self.assertEqual(record["judge_error_type"], "HTTPError")
         self.assertEqual(record["judge_http_status"], 429)
