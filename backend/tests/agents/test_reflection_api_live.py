@@ -28,11 +28,28 @@ class ReflectionApiLiveTests(unittest.TestCase):
             lambda context: {"decision": "recheck", "reason": context["first_issue"]},
             as_of=date(2026, 11, 26), model="fixed-judge")
         self.assertTrue(report["passed"])
+        self.assertTrue(report["first_detail_id_fault_injected"])
         self.assertEqual(report["baseline"]["outcome"], "unavailable")
         self.assertEqual(report["evidence"][0]["festival_id"], "fst_test_01")
         self.assertEqual(len(requests), 5)  # setup search/detail + three graph calls
         self.assertTrue(all("F02_INJECTED" not in request.full_url for request in requests))
         self.assertTrue(all(call["is_mock"] is False for call in report["real_http_calls_after_setup"]))
+
+    def test_failed_first_detail_does_not_claim_injection(self):
+        def transport(request, _timeout):
+            if "/festivals?" in request.full_url:
+                return 200, {}, {"is_mock": False, "items": [DETAIL], "total": 1}
+            transport.detail_calls += 1
+            if transport.detail_calls == 2:
+                return 503, {}, {"error": {"code": "TOOL_HTTP_ERROR"}}
+            return 200, {}, DETAIL
+        transport.detail_calls = 0
+        executor = ToolExecutor("http://example.test/api/v1", FESTIVAL_TOOLS, transport=transport)
+        report = run_api_scenario(executor,
+            lambda *_: {"decision": "abstain", "reason": "source_missing"},
+            as_of=date(2026, 11, 26))
+        self.assertFalse(report["first_detail_id_fault_injected"])
+        self.assertFalse(report["passed"])
 
     def test_mock_catalog_is_rejected_before_judgment(self):
         executor = ToolExecutor("http://example.test/api/v1", FESTIVAL_TOOLS,
