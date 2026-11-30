@@ -18,6 +18,11 @@ from api.schemas.routes import (
     RouteStatus,
 )
 from api.services.festival_lookup import find_festival
+from api.services.metro_accessibility import (
+    accessibility_notices,
+    attach_accessibility,
+    rank_accessible_candidates,
+)
 from api.services.notice_lookup import control_reader
 from api.services.notices import CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE, ControlSnapshot
 from ulid import ULID
@@ -275,6 +280,7 @@ def _candidate(
     start = _coordinates(request.origin, festival, (37.5547, 126.9707))
     end = _coordinates(request.destination, festival, (37.5641, 126.9839))
     first = tuple(round(a + (b - a) / 3, 6) for a, b in zip(start, end))
+    mid = tuple(round((a + b) / 2, 6) for a, b in zip(start, end))
     second = tuple(round(b - (b - a) / 3, 6) for a, b in zip(start, end))
     bus_crowding = {"status": "unverified", "reason": "모의 응답"}
     if secondary:
@@ -282,12 +288,40 @@ def _candidate(
             "status": "unsupported",
             "reason": "2차 공급원은 버스 혼잡 근거를 주지 않아요(모의)",
         }
-    transit = {"mode": "subway", "line": "(모의)", "duration_min": 24, "path": [first, second]}
     if demo_bus:
-        transit.update(mode="bus", line="753", stops=[
-            {"id": "123456", "name": "예시 승차 정류장", "lat": first[0], "lng": first[1]},
-            {"id": "123457", "name": "예시 다음 정류장", "lat": second[0], "lng": second[1]},
-        ])
+        legs: list[dict[str, object]] = [
+            {"mode": "walk", "duration_min": 6, "path": [start, first]},
+            {
+                "mode": "bus",
+                "line": "753",
+                "duration_min": 24,
+                "path": [first, second],
+                "stops": [
+                    {"id": "123456", "name": "예시 승차 정류장", "lat": first[0], "lng": first[1]},
+                    {"id": "123457", "name": "예시 다음 정류장", "lat": second[0], "lng": second[1]},
+                ],
+            },
+            {"mode": "walk", "duration_min": 8, "path": [second, end]},
+        ]
+    else:
+        legs = [
+            {"mode": "walk", "duration_min": 6, "path": [start, first]},
+            {
+                "mode": "subway",
+                "line": "수도권1호선",
+                "duration_min": 10,
+                "path": [first, mid],
+                "stops": [{"name": "시청"}, {"name": "서울역"}],
+            },
+            {
+                "mode": "subway",
+                "line": "수도권4호선",
+                "duration_min": 14,
+                "path": [mid, second],
+                "stops": [{"name": "서울역"}, {"name": "충무로"}],
+            },
+            {"mode": "walk", "duration_min": 8, "path": [second, end]},
+        ]
     return {
         "candidate_id": "c1",
         "summary": "버스 1회(모의)" if demo_bus else "지하철 1회 환승(모의)",
@@ -296,9 +330,52 @@ def _candidate(
         "walk_m": 650,
         "transfers": 1,
         "fare_krw": 1550,
+        "legs": legs,
+        "service_running": True,
+        "score": None,
+        "area_evidence": {"crowd_areas": [], "traffic_incidents": []},
+        "mode_evidence": {"bus_crowding": bus_crowding},
+    }
+
+
+def _blocked_candidate(
+    request: RouteRequest, festival: FestivalDetail, *, secondary: bool,
+) -> dict[str, object]:
+    start = _coordinates(request.origin, festival, (37.5547, 126.9707))
+    end = _coordinates(request.destination, festival, (37.5641, 126.9839))
+    first = tuple(round(a + (b - a) / 3, 6) for a, b in zip(start, end))
+    mid = tuple(round((a + b) / 2, 6) for a, b in zip(start, end))
+    second = tuple(round(b - (b - a) / 3, 6) for a, b in zip(start, end))
+    bus_crowding = {"status": "unverified", "reason": "모의 응답"}
+    if secondary:
+        bus_crowding = {
+            "status": "unsupported",
+            "reason": "2차 공급원은 버스 혼잡 근거를 주지 않아요(모의)",
+        }
+    return {
+        "candidate_id": "c2",
+        "summary": "지하철 1회 환승(모의)",
+        "duration_min": 42,
+        "distance_m": 9800,
+        "walk_m": 480,
+        "transfers": 1,
+        "fare_krw": 1550,
         "legs": [
-            {"mode": "walk", "duration_min": 6, "path": [start, first]},
-            transit,
+            {"mode": "walk", "duration_min": 5, "path": [start, first]},
+            {
+                "mode": "subway",
+                "line": "수도권2호선",
+                "duration_min": 18,
+                "path": [first, mid],
+                "stops": [{"name": "시청"}, {"name": "합정"}],
+            },
+            {
+                "mode": "subway",
+                "line": "수도권6호선",
+                "duration_min": 11,
+                "path": [mid, second],
+                "stops": [{"name": "합정"}, {"name": "망원"}],
+            },
             {"mode": "walk", "duration_min": 8, "path": [second, end]},
         ],
         "service_running": True,
@@ -308,9 +385,23 @@ def _candidate(
     }
 
 
+def _mock_candidates(
+    request: RouteRequest, festival: FestivalDetail, *, secondary: bool, demo_bus: bool = False,
+) -> list[dict[str, object]]:
+    raw = [_candidate(request, festival, secondary=secondary, demo_bus=demo_bus)]
+    if not demo_bus:
+        raw.append(_blocked_candidate(request, festival, secondary=secondary))
+    enriched = attach_accessibility(raw)
+    if request.route_preference == "accessible":
+        return rank_accessible_candidates(enriched)
+    return enriched
+
+
 def _ready_payload(record: RouteRecord, control: ControlSnapshot) -> dict[str, object]:
     request, festival = record.request, record.festival
     secondary = record.scenario == "sync_secondary"
+    demo_bus = record.direction == "return" and record.scenario in ("sync_bus_ready", "async_bus_ready")
+    candidates = _mock_candidates(request, festival, secondary=secondary, demo_bus=demo_bus)
     constraints = request.user_constraints
     constraint_status = {"control": "unverified"}
     if constraints.with_child:
@@ -319,6 +410,8 @@ def _ready_payload(record: RouteRecord, control: ControlSnapshot) -> dict[str, o
         constraint_status["wheelchair"] = "not_verifiable"
     if constraints.max_walk_m is not None:
         constraint_status["max_walk_m"] = "not_verifiable"
+    base_notices = [_CONTROL_NOTICE, _SECONDARY_NOTICE] if secondary else [_CONTROL_NOTICE]
+    base_notices.extend(accessibility_notices(candidates, request.route_preference))
     return {
         "route_request_id": record.route_request_id,
         "route_status": "ready",
@@ -328,10 +421,7 @@ def _ready_payload(record: RouteRecord, control: ControlSnapshot) -> dict[str, o
         "destination": _format_endpoint(request.destination, festival),
         "travel_mode": request.travel_mode,
         "route_preference": request.route_preference,
-        "route_candidates": [_candidate(
-            request, festival, secondary=secondary,
-            demo_bus=record.direction == "return" and record.scenario in ("sync_bus_ready", "async_bus_ready"),
-        )],
+        "route_candidates": candidates,
         "provider": "kakao" if secondary else "mock_adapter",
         "provider_tier": "secondary" if secondary else "mock",
         "queried_at": record.updated_at,
@@ -340,8 +430,6 @@ def _ready_payload(record: RouteRecord, control: ControlSnapshot) -> dict[str, o
         "constraint_status": constraint_status,
         "coverage": {"scope": "national", "region_code": festival.region_code, "supported": True},
         "score_version": None,
-        "notices": control.apply_to(
-            [_CONTROL_NOTICE, _SECONDARY_NOTICE] if secondary else [_CONTROL_NOTICE], festival.festival_id,
-        ),
+        "notices": control.apply_to(base_notices, festival.festival_id),
         "is_mock": True,
     }
