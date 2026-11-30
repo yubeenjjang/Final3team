@@ -61,7 +61,7 @@ async def _observations(candidates: list[dict[str, Any]]) -> dict[ObservationKey
     if len(unique_areas) > MAX_AREA_LOOKUPS:
         return {}
     service = seoul_crowd.get_service()
-    readings = await asyncio.gather(*(service._area_result(area, 0.0) for area in unique_areas.values()))
+    readings = await asyncio.gather(*(service.get_area(area) for area in unique_areas.values()))
     by_code = dict(zip(unique_areas, readings, strict=True))
     result = {}
     for candidate_id, index, area in targets:
@@ -98,7 +98,7 @@ async def _metro_access_evidence(
     readings = {}
     if seoul_crowd.uses_real_crowd() and len(area_by_code) <= MAX_AREA_LOOKUPS:
         service = seoul_crowd.get_service()
-        values = await asyncio.gather(*(service._area_result(area, 0.0) for area in area_by_code.values()))
+        values = await asyncio.gather(*(service.get_area(area) for area in area_by_code.values()))
         readings = dict(zip(area_by_code, values, strict=True))
     for candidate_id, points in by_candidate.items():
         walk_area_codes = {item.get("target_id") for key, item in observations.items()

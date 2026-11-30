@@ -51,7 +51,7 @@ class MetroStationAccessTests(unittest.TestCase):
                          "stops": [{"name": "서울역", "lat": station["lat"], "lng": station["lng"]},
                                    {"name": "서울역", "lat": station["lat"], "lng": station["lng"]}]}]}
         class FakeService:
-            async def _area_result(self, area, distance):
+            async def get_area(self, area, distance=0.0):
                 return SimpleNamespace(status="ok", data=SimpleNamespace(
                     congest_level="보통", observed_at=datetime(2026, 11, 30, tzinfo=timezone(timedelta(hours=9)))))
 

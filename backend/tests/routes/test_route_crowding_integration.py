@@ -68,6 +68,15 @@ class LessCrowdedRouteTests(unittest.TestCase):
         self.assertEqual([row["candidate_id"] for row in result["route_candidates"]], ["c1", "c2", "c3"])
         self.assertEqual(result["crowd_comparison_status"], "insufficient")
 
+    def test_outside_seoul_does_not_fetch_crowd(self):
+        body = self._body()
+        body["coverage"]["region_code"] = "BUSAN"
+        with patch("api.services.route_crowding._observations", new=AsyncMock()) as fetch:
+            result = asyncio.run(enrich_route_response(body))
+        fetch.assert_not_awaited()
+        self.assertEqual(result["route_status"], "ready")
+        self.assertEqual(result["crowd_comparison_status"], "insufficient")
+
 
 if __name__ == "__main__":
     unittest.main()

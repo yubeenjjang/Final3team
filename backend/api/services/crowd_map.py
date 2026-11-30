@@ -53,7 +53,7 @@ async def get_crowd_map(festival_id: str) -> dict[str, object]:
             service = seoul_crowd.get_service()
             features = []
             for area in selected:
-                reading = await service._area_result(area, 0.0)
+                reading = await service.get_area(area)
                 properties = {
                     "area_code": area.code, "area_name": area.name, "status": reading.status,
                     "source": "seoul_citydata", "observed_at": None,
@@ -77,7 +77,10 @@ async def get_crowd_map(festival_id: str) -> dict[str, object]:
     else:
         layers["population"] = {"status": "unavailable", "features": [], "reason": "crowd_provider_not_real"}
 
-    facility_result = await facilities.get_facilities(festival_id, ["subway_station"], 500, 50)
+    try:
+        facility_result = await facilities.get_facilities(festival_id, ["subway_station"], 500, 50)
+    except Exception:
+        return result
     if facility_result.categories_status.get("subway_station") == "ok":
         features = []
         for item in facility_result.items:
