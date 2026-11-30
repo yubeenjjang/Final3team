@@ -1,9 +1,10 @@
 """Exercise the real-API runner contract with an in-memory HTTP transport."""
 
 import unittest
+from unittest.mock import patch
 from datetime import date
 
-from agents.check_reflection_api_live import run_api_scenario
+from agents.check_reflection_api_live import main, run_api_scenario
 from agents.tools import FESTIVAL_TOOLS, ToolExecutor
 
 
@@ -57,6 +58,17 @@ class ReflectionApiLiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "real festival search"):
             run_api_scenario(executor, lambda *_: self.fail("must not judge"),
                              as_of=date(2026, 11, 26))
+
+    def test_no_api_candidate_does_not_prompt_for_model_key(self):
+        with patch("agents.check_reflection_api_live.ToolExecutor"), \
+             patch("agents.check_reflection_api_live.run_api_scenario",
+                   side_effect=ValueError("no ongoing Seoul festival")), \
+             patch("agents.check_reflection_api_live.getpass",
+                   side_effect=AssertionError("key prompt must be deferred")), \
+             patch("sys.argv", ["check_reflection_api_live", "--base-url",
+                                "http://example.test/api/v1"]):
+            with self.assertRaisesRegex(ValueError, "no ongoing Seoul festival"):
+                main()
 
 
 if __name__ == "__main__":

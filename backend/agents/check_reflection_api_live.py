@@ -89,12 +89,19 @@ def main() -> None:
                         default=datetime.now(timezone(timedelta(hours=9))).date())
     parser.add_argument("--output", help="Optional result JSON path; API key is never saved")
     args = parser.parse_args()
-    key = getpass("OpenAI API key (hidden; not saved): ")
-    if not key:
-        parser.error("API key is required")
     executor = ToolExecutor(args.base_url, FESTIVAL_TOOLS)
+    key: str | None = None
+
+    def judge(context: dict) -> dict:
+        nonlocal key
+        if key is None:
+            key = getpass("OpenAI API key (hidden; not saved): ")
+        if not key:
+            parser.error("API key is required")
+        return generate_reflection(context, api_key=key, model=args.model)
+
     report = run_api_scenario(executor,
-        lambda context: generate_reflection(context, api_key=key, model=args.model),
+        judge,
         as_of=args.as_of, model=args.model)
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     print(rendered)
