@@ -42,7 +42,7 @@ uv run --with-requirements backend/api/requirements.txt --with-requirements back
 
 ### 경로 후보 이동 편의 칸 (`route_candidates[]`)
 
-모든 완료 경로 후보(`real`·`mock` 공통)에는 서울교통공사 1~8호선 승강기 가동현황(공공누리) 기준 이동 편의 판정 칸 5개가 포함됩니다. `route_preference: "accessible"`일 때는 `blocked` 후보를 맨 뒤로 보내고 나머지를 `accessibility_score` 내림차순(동점 시 환승 수→도보 거리→소요 시간 오름차순)으로 정렬하며, 최상위 `notices`에 출처와 점검·미설치 역 안내가 추가됩니다.
+모든 완료 경로 후보(`real`·`mock` 공통)에는 서울교통공사 1~8호선 승강기 가동현황(공공누리) 기준 이동 편의 판정 칸 5개가 포함됩니다. `route_preference: "accessible"`일 때는 `blocked` 후보를 빼지 않고 맨 뒤로 보내며, 상태를 `verified` → `partially_verified` → `unverified` → `blocked` 순으로 우선 정렬한 뒤 같은 상태 안에서 `accessibility_score` 내림차순(동점 시 환승 수→도보 거리→소요 시간 오름차순)으로 정렬합니다. 또한 최상위 `notices`에 출처와 점검·미설치 역 안내가 추가됩니다.
 
 | 칸 | 형식 | 설명 |
 | --- | --- | --- |

@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
@@ -321,11 +323,112 @@ def test_accessible_ranking_puts_blocked_last_and_keeps_other_preferences_unchan
 
 
 def test_accessible_ranking_tie_breaks_by_transfers_walk_duration() -> None:
-    # 둘 다 동일 점수 조건(지하철 없음, transfers=1, walk_m=300) → duration_min 오름차순
+    # 같은 상태·같은 점수(지하철 없음, transfers=1, walk_m=300) → duration_min 오름차순
     a = _subway_candidate(1, [{"mode": "bus", "line": "100"}], duration_min=35, walk_m=300, transfers=1)
     b = _subway_candidate(2, [{"mode": "bus", "line": "100"}], duration_min=25, walk_m=300, transfers=1)
     ranked = real_routes._rank_candidates([a, b], "accessible")
     assert [c["candidate_id"] for c in ranked] == ["c2", "c1"]
+
+    # 동점 세부 비교: transfers → walk_m → duration_min 오름차순
+    t_more = {
+        "candidate_id": "t_more", "accessible_status": "verified", "accessibility_score": 70,
+        "transfers": 2, "walk_m": 100, "duration_min": 15,
+    }
+    t_less_walk_more = {
+        "candidate_id": "t_less_walk_more", "accessible_status": "verified", "accessibility_score": 70,
+        "transfers": 1, "walk_m": 400, "duration_min": 15,
+    }
+    t_less_walk_less_slow = {
+        "candidate_id": "t_less_walk_less_slow", "accessible_status": "verified", "accessibility_score": 70,
+        "transfers": 1, "walk_m": 200, "duration_min": 30,
+    }
+    t_less_walk_less_fast = {
+        "candidate_id": "t_less_walk_less_fast", "accessible_status": "verified", "accessibility_score": 70,
+        "transfers": 1, "walk_m": 200, "duration_min": 20,
+    }
+    tie_ranked = ma.rank_accessible_candidates([
+        t_more, t_less_walk_more, t_less_walk_less_slow, t_less_walk_less_fast,
+    ])
+    assert [c["candidate_id"] for c in tie_ranked] == [
+        "t_less_walk_less_fast",
+        "t_less_walk_less_slow",
+        "t_less_walk_more",
+        "t_more",
+    ]
+
+
+def test_accessible_ranking_prioritizes_status_over_score_and_puts_blocked_last() -> None:
+    # verified + 환승 2번 + 도보 600m → 85 - 20 - 10 = 55점
+    verified_low_score = _subway_candidate(
+        1,
+        [
+            {"mode": "subway", "line": "수도권1호선", "stops": [{"name": "시청"}, {"name": "서울역"}]},
+            {"mode": "subway", "line": "수도권4호선", "stops": [{"name": "서울역"}, {"name": "충무로"}]},
+            {"mode": "subway", "line": "수도권3호선", "stops": [{"name": "충무로"}, {"name": "을지로3가"}]},
+        ],
+        duration_min=35, walk_m=600, transfers=2,
+    )
+    # partially_verified(높은 점수): 지하철 없음, 환승 0, 도보 0 → 70점 (verified 55점보다 높음)
+    partial_high_score = _subway_candidate(
+        2,
+        [{"mode": "bus", "line": "100"}],
+        duration_min=20, walk_m=0, transfers=0,
+    )
+    # partially_verified(낮은 점수): 2호선+수인분당선, 환승 2, 도보 600m → 70 - 20 - 10 = 40점 (unverified 58점보다 낮음)
+    partial_low_score = _subway_candidate(
+        3,
+        [
+            {"mode": "subway", "line": "수도권2호선", "stops": [{"name": "삼성"}, {"name": "선릉"}]},
+            {"mode": "subway", "line": "수인분당선", "stops": [{"name": "선릉"}, {"name": "선정릉"}]},
+        ],
+        duration_min=30, walk_m=600, transfers=2,
+    )
+    # unverified(높은 점수): 수인분당선 직통, 환승 0, 도보 0 → 58점 (verified 55점보다 높음)
+    unverified_high_score = _subway_candidate(
+        4,
+        [{"mode": "subway", "line": "수인분당선", "stops": [{"name": "왕십리"}, {"name": "선릉"}]}],
+        duration_min=18, walk_m=0, transfers=0,
+    )
+
+    evaluated = ma.attach_accessibility([
+        unverified_high_score,
+        partial_low_score,
+        partial_high_score,
+        verified_low_score,
+    ])
+    by_id = {c["candidate_id"]: c for c in evaluated}
+    assert by_id["c1"]["accessible_status"] == "verified"
+    assert by_id["c1"]["accessibility_score"] == 55
+    assert by_id["c2"]["accessible_status"] == "partially_verified"
+    assert by_id["c2"]["accessibility_score"] == 70
+    assert by_id["c3"]["accessible_status"] == "partially_verified"
+    assert by_id["c3"]["accessibility_score"] == 40
+    assert by_id["c4"]["accessible_status"] == "unverified"
+    assert by_id["c4"]["accessibility_score"] == 58
+    assert by_id["c1"]["accessibility_score"] < by_id["c4"]["accessibility_score"]
+
+    # blocked는 점수가 인위적으로 높아도 항상 맨 뒤
+    blocked_high_score = {
+        "candidate_id": "c5",
+        "accessible_status": "blocked",
+        "accessibility_score": 99,
+        "transfers": 0,
+        "walk_m": 0,
+        "duration_min": 5,
+    }
+
+    ranked = ma.rank_accessible_candidates([
+        blocked_high_score,
+        by_id["c4"],
+        by_id["c3"],
+        by_id["c2"],
+        by_id["c1"],
+    ])
+    # verified(55) → partially_verified(70 → 40) → unverified(58) → blocked(99)
+    assert [c["candidate_id"] for c in ranked] == ["c1", "c2", "c3", "c4", "c5"]
+    assert [c["accessible_status"] for c in ranked] == [
+        "verified", "partially_verified", "partially_verified", "unverified", "blocked",
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -394,59 +497,211 @@ def test_legacy_stored_candidates_without_accessibility_fields_are_computed_on_l
 
 
 # ---------------------------------------------------------------------------
-# 6. 실시간 API 호출(MockTransport), 1시간 캐시, 실패 폴백, 키 마스킹
+# 6. 실시간 API 백그라운드 갱신(MockTransport), 1시간 캐시, 실패 10분 대기, 중복 방지, 키 마스킹
 # ---------------------------------------------------------------------------
 
-def test_live_refresh_caches_one_hour_falls_back_on_error_and_redacts_key(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+
+def _live_response(use_yn: str) -> httpx2.Response:
+    rows = [{
+        "STN_CD": "0423",
+        "STN_NM": "충무로(4)",
+        "ELVTR_NM": "충무로 7번 외부#1",
+        "OPR_SEC": "B1-1F",
+        "INSTL_PSTN": "7번 출입구",
+        "USE_YN": use_yn,
+        "ELVTR_SE": "EV",
+    }]
+    return httpx2.Response(200, json={
+        "SeoulMetroFaciInfo": {
+            "list_total_count": 1,
+            "RESULT": {"CODE": "INFO-000", "MESSAGE": "정상"},
+            "row": rows,
+        },
+    })
+
+
+def test_live_refresh_is_nonblocking_caches_one_hour_and_deduplicates(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     secret_key = "SUPER_SECRET_SEOUL_KEY_999"
     calls: list[str] = []
+    use_yn_state = ["보수중"]
 
     def handler(request: httpx2.Request) -> httpx2.Response:
         calls.append(request.url.path)
         if "/1/1000/" in request.url.path:
-            rows = [{
-                "STN_CD": "0423", "STN_NM": "충무로(4)", "ELVTR_NM": "충무로 7번 외부#1",
-                "OPR_SEC": "B1-1F", "INSTL_PSTN": "7번 출입구", "USE_YN": "보수중", "ELVTR_SE": "EV",
-            }]
-            return httpx2.Response(200, json={
-                "SeoulMetroFaciInfo": {
-                    "list_total_count": 1,
-                    "RESULT": {"CODE": "INFO-000", "MESSAGE": "정상"},
-                    "row": rows,
-                },
-            })
+            return _live_response(use_yn_state[0])
         return httpx2.Response(500)
 
     monkeypatch.setenv("METRO_ELEVATOR_LIVE", "true")
     monkeypatch.setenv("SEOUL_OPEN_API_KEY", secret_key)
 
     now = [1000.0]
-    manager = ma._CatalogManager()
+    pending: list[Callable[[], None]] = []
+    manager = ma._CatalogManager(clock=lambda: now[0], runner=pending.append)
     transport = httpx2.MockTransport(handler)
 
-    # 1차 호출: 실시간 조회 → 충무로가 보수중으로 반영
-    cat1 = manager.get(transport=transport, clock=lambda: now[0])
+    # ① 첫 호출: 저장 파일을 즉시 반환하고 백그라운드 갱신 1건만 예약
+    cat1 = manager.get(transport=transport)
+    assert cat1.match("충무로", "4호선").status == "available"
+    assert len(calls) == 0
+    assert len(pending) == 1
+
+    # ⑤ 갱신 중 중복 호출: 추가 갱신을 시작하지 않음
+    cat1_dup = manager.get(transport=transport)
+    assert cat1_dup is cat1
+    assert len(pending) == 1
+    assert len(calls) == 0
+
+    # ② 백그라운드 갱신 완료 뒤 호출: 실시간 값 반환
+    pending.pop(0)()
     assert len(calls) == 1
-    assert cat1.match("충무로", "4호선").status == "maintenance"
-
-    # 1시간 미만(3599초 경과): 캐시 히트(네트워크 호출 없음)
-    now[0] += 3599.0
-    cat2 = manager.get(transport=transport, clock=lambda: now[0])
-    assert cat2 is cat1
+    cat2 = manager.get(transport=transport)
+    assert cat2.match("충무로", "4호선").status == "maintenance"
+    assert len(pending) == 0
     assert len(calls) == 1
 
-    # 실패 시 키 마스킹 + 저장 파일 폴백
-    def failing_handler(request: httpx2.Request) -> httpx2.Response:
-        raise httpx2.ConnectError(f"failed url with {secret_key}")
+    # ③ 1시간 미만(3599초 경과): 재호출 없이 실시간 캐시 유지
+    now[0] += ma.CACHE_TTL_SECONDS - 1
+    cat3 = manager.get(transport=transport)
+    assert cat3 is cat2
+    assert len(pending) == 0
+    assert len(calls) == 1
 
-    manager_fail = ma._CatalogManager()
+    # ③ 1시간 경과(3600초): 이전 실시간 값을 즉시 돌려주고 뒤에서 새 갱신 시작
+    now[0] += 1
+    use_yn_state[0] = "사용가능"
+    cat4 = manager.get(transport=transport)
+    assert cat4 is cat2
+    assert cat4.match("충무로", "4호선").status == "maintenance"
+    assert len(pending) == 1
+    assert len(calls) == 1
+
+    # 새 갱신 완료 뒤에는 갱신된 실시간 값 반환
+    pending.pop(0)()
+    assert len(calls) == 2
+    cat5 = manager.get(transport=transport)
+    assert cat5 is not cat2
+    assert cat5.match("충무로", "4호선").status == "available"
+    assert len(pending) == 0
+
+
+def test_live_refresh_backs_off_ten_minutes_after_failure_and_redacts_key(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret_key = "SUPER_SECRET_SEOUL_KEY_999"
+    calls: list[str] = []
+    should_fail = [True]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        calls.append(request.url.path)
+        if should_fail[0]:
+            raise httpx2.ConnectError(f"failed url with {secret_key}")
+        return _live_response("보수중")
+
+    monkeypatch.setenv("METRO_ELEVATOR_LIVE", "true")
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", secret_key)
+
+    now = [2000.0]
+    pending: list[Callable[[], None]] = []
+    manager = ma._CatalogManager(clock=lambda: now[0], runner=pending.append)
+    transport = httpx2.MockTransport(handler)
+
+    # 첫 호출 → 저장 파일 즉시 반환 + 백그라운드 작업 1건
+    static_cat = manager.get(transport=transport)
+    assert static_cat.match("충무로", "4호선").status == "available"
+    assert len(pending) == 1
+
+    # 실패 실행 → ⑥ 키 마스킹 확인 + 실패 시각 기록
     with caplog.at_level(logging.WARNING):
-        fallback_cat = manager_fail.get(transport=httpx2.MockTransport(failing_handler), clock=lambda: now[0])
-
-    assert fallback_cat.match("충무로", "4호선").status == "available"
+        pending.pop(0)()
+    assert len(calls) == 1
     assert secret_key not in caplog.text
+
+    # ④ 실패 뒤 10분 안(0초, 300초, 599초): 갱신 시작 안 함(HTTP 호출 증가 없음), 저장 파일 유지
+    for elapsed in (0.0, 300.0, 299.0):
+        now[0] += elapsed
+        fallback_cat = manager.get(transport=transport)
+        assert fallback_cat is static_cat
+        assert len(pending) == 0
+        assert len(calls) == 1
+
+    # ④ 10분(600초) 경과: 다시 갱신 시작 → 성공 후 실시간 값 반영
+    now[0] += 1.0
+    should_fail[0] = False
+    still_static = manager.get(transport=transport)
+    assert still_static is static_cat
+    assert len(pending) == 1
+    pending.pop(0)()
+    assert len(calls) == 2
+
+    live_cat = manager.get(transport=transport)
+    assert live_cat.match("충무로", "4호선").status == "maintenance"
+
+    # 기존 실시간 값이 있는 상태에서 1시간 뒤 갱신이 실패해도 이전 실시간 값 유지 + 10분 대기
+    now[0] += ma.CACHE_TTL_SECONDS
+    should_fail[0] = True
+    stale_live = manager.get(transport=transport)
+    assert stale_live is live_cat
+    assert len(pending) == 1
+    with caplog.at_level(logging.WARNING):
+        pending.pop(0)()
+    assert len(calls) == 3
+    assert secret_key not in caplog.text
+
+    now[0] += ma.RETRY_AFTER_FAILURE_SECONDS - 1
+    kept_live = manager.get(transport=transport)
+    assert kept_live is live_cat
+    assert len(pending) == 0
+    assert len(calls) == 3
+
+    now[0] += 1
+    kept_live_retry = manager.get(transport=transport)
+    assert kept_live_retry is live_cat
+    assert len(pending) == 1
+
+
+def test_live_refresh_default_daemon_thread_does_not_block_get(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret_key = "SUPER_SECRET_SEOUL_KEY_999"
+    started = threading.Event()
+    release = threading.Event()
+    finished = threading.Event()
+    worker_is_daemon: list[bool] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        worker_is_daemon.append(threading.current_thread().daemon)
+        started.set()
+        assert release.wait(timeout=3.0)
+        return _live_response("보수중")
+
+    monkeypatch.setenv("METRO_ELEVATOR_LIVE", "true")
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", secret_key)
+
+    original_refresh = ma._CatalogManager._refresh_in_background
+
+    class _TrackedManager(ma._CatalogManager):
+        def _refresh_in_background(self, **kwargs: Any) -> None:
+            try:
+                original_refresh(self, **kwargs)
+            finally:
+                finished.set()
+
+    manager = _TrackedManager()
+    transport = httpx2.MockTransport(handler)
+    try:
+        # HTTP 핸들러가 막혀 있어도 get()은 저장 파일로 즉시 반환한다
+        first = manager.get(transport=transport)
+        assert first.match("충무로", "4호선").status == "available"
+        assert started.wait(timeout=3.0)
+        assert worker_is_daemon == [True]
+    finally:
+        release.set()
+
+    assert finished.wait(timeout=3.0)
+    second = manager.get(transport=transport)
+    assert second.match("충무로", "4호선").status == "maintenance"
 
 
 def test_real_route_http_accessible_attaches_fields_and_source_notice(monkeypatch: pytest.MonkeyPatch) -> None:

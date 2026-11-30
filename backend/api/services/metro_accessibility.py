@@ -3,8 +3,17 @@
 데이터 출처:
 - 기본: 저장된 ``backend/api/data/seoul_metro_elevators.json``
 - 선택: ``METRO_ELEVATOR_LIVE=true``와 ``SEOUL_OPEN_API_KEY``가 함께 설정된 경우
-  서울 열린데이터 ``SeoulMetroFaciInfo`` API를 1,000건씩 호출해 1시간 동안 캐시하고,
-  실패하면 저장 파일로 폴백한다.
+  서울 열린데이터 ``SeoulMetroFaciInfo`` API를 1,000건씩 호출해 1시간 동안 캐시한다.
+  실시간 갱신은 경로 응답을 막지 않도록 백그라운드 데몬 스레드에서 비동기로 수행하며,
+  갱신 전·만료 중에는 이전 실시간 값(없으면 저장 파일)을 즉시 반환한다.
+  갱신이 실패하면 10분(``RETRY_AFTER_FAILURE_SECONDS``) 동안 재시도하지 않고
+  기존 실시간 값 또는 저장 파일을 유지한다.
+
+정렬 규칙(``route_preference='accessible'``):
+1. ``blocked`` 후보는 제외하지 않고 항상 맨 뒤로 보낸다.
+2. 상태 우선순위: ``verified`` → ``partially_verified`` → ``unverified`` → ``blocked``.
+3. 같은 상태 안에서는 ``accessibility_score`` 내림차순.
+4. 동점이면 ``transfers`` → ``walk_m`` → ``duration_min`` 오름차순.
 
 지하철 구간이 없는 후보(버스·도보만 등)의 상태 규칙:
 - 지하철 승강기 판정 대상 역이 없으므로 ``unverified``로 내리지 않고
@@ -25,6 +34,7 @@ import re
 import threading
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from math import inf
 from pathlib import Path
@@ -45,6 +55,7 @@ BLOCKED_CANDIDATE_NOTICE = "지상 엘리베이터가 없거나 점검 중인 �
 _LIVE_REFRESH_ENV = "METRO_ELEVATOR_LIVE"
 _SEOUL_KEY_ENV = "SEOUL_OPEN_API_KEY"
 CACHE_TTL_SECONDS = 3600
+RETRY_AFTER_FAILURE_SECONDS = 600
 
 DEFAULT_DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "seoul_metro_elevators.json"
 
@@ -307,17 +318,33 @@ class MetroElevatorCatalog:
 
 
 # ---------------------------------------------------------------------------
-# 실시간 API 호출(선택) + 1시간 캐시 + 저장 파일 폴백
+# 실시간 API 백그라운드 갱신(선택) + 1시간 캐시 + 실패 10분 대기 + 저장 파일 폴백
 # ---------------------------------------------------------------------------
 
 
+def _start_daemon_thread(target: Callable[[], None]) -> None:
+    thread = threading.Thread(target=target, name="metro-elevator-refresh", daemon=True)
+    thread.start()
+
+
 class _CatalogManager:
-    def __init__(self, data_path: Path = DEFAULT_DATA_PATH) -> None:
+    def __init__(
+        self,
+        data_path: Path = DEFAULT_DATA_PATH,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        runner: Callable[[Callable[[], None]], Any] = _start_daemon_thread,
+    ) -> None:
         self._data_path = data_path
+        self._clock = clock
+        self._runner = runner
         self._lock = threading.Lock()
         self._static_catalog: MetroElevatorCatalog | None = None
         self._live_catalog: MetroElevatorCatalog | None = None
-        self._live_fetched_at: float = 0.0
+        self._live_fetched_at: float | None = None
+        self._last_failed_at: float | None = None
+        self._refreshing: bool = False
+        self._generation: int = 0
 
     def _load_static(self) -> MetroElevatorCatalog:
         if self._static_catalog is None:
@@ -325,37 +352,106 @@ class _CatalogManager:
             self._static_catalog = MetroElevatorCatalog(summary)
         return self._static_catalog
 
+    def _refresh_in_background(
+        self,
+        *,
+        api_key: str,
+        transport: httpx2.BaseTransport | None,
+        clock: Callable[[], float],
+        generation: int,
+    ) -> None:
+        try:
+            summary = fetch_live_elevator_summary(api_key, transport=transport)
+            catalog = MetroElevatorCatalog(summary)
+        except Exception as error:
+            failed_at = float(clock())
+            logger.warning(
+                "승강기 실시간 갱신 실패, 기존 캐시 또는 저장 파일을 사용합니다: %s",
+                error,
+            )
+            with self._lock:
+                if self._generation == generation:
+                    self._last_failed_at = failed_at
+                    self._refreshing = False
+            return
+
+        fetched_at = float(clock())
+        with self._lock:
+            if self._generation == generation:
+                self._live_catalog = catalog
+                self._live_fetched_at = fetched_at
+                self._last_failed_at = None
+                self._refreshing = False
+
     def get(
         self,
         *,
         force_refresh: bool = False,
         transport: httpx2.BaseTransport | None = None,
-        clock: Any = time.monotonic,
+        clock: Callable[[], float] | None = None,
+        runner: Callable[[Callable[[], None]], Any] | None = None,
     ) -> MetroElevatorCatalog:
+        active_clock = clock if clock is not None else self._clock
+        active_runner = runner if runner is not None else self._runner
+        live_enabled = os.environ.get(_LIVE_REFRESH_ENV, "").strip().lower() == "true"
+        api_key = os.environ.get(_SEOUL_KEY_ENV, "").strip()
+
+        should_refresh = False
+        generation = 0
+
         with self._lock:
-            live_enabled = os.environ.get(_LIVE_REFRESH_ENV, "").strip().lower() == "true"
-            api_key = os.environ.get(_SEOUL_KEY_ENV, "").strip()
-            now = float(clock())
-
             if live_enabled and api_key:
-                expired = self._live_catalog is None or (now - self._live_fetched_at) >= CACHE_TTL_SECONDS
-                if force_refresh or expired:
-                    try:
-                        summary = fetch_live_elevator_summary(api_key, transport=transport)
-                        self._live_catalog = MetroElevatorCatalog(summary)
-                        self._live_fetched_at = now
-                    except Exception as error:
-                        logger.warning("승강기 실시간 갱신 실패, 저장 파일을 사용합니다: %s", error)
-                if self._live_catalog is not None:
-                    return self._live_catalog
+                now = float(active_clock())
+                needs_refresh = (
+                    self._live_catalog is None
+                    or self._live_fetched_at is None
+                    or (now - self._live_fetched_at) >= CACHE_TTL_SECONDS
+                )
+                in_failure_backoff = (
+                    self._last_failed_at is not None
+                    and (now - self._last_failed_at) < RETRY_AFTER_FAILURE_SECONDS
+                )
+                if not self._refreshing and (force_refresh or (needs_refresh and not in_failure_backoff)):
+                    self._refreshing = True
+                    generation = self._generation
+                    should_refresh = True
 
-            return self._load_static()
+                result = self._live_catalog if self._live_catalog is not None else self._load_static()
+            else:
+                result = self._load_static()
+
+        if should_refresh:
+            def _job() -> None:
+                self._refresh_in_background(
+                    api_key=api_key,
+                    transport=transport,
+                    clock=active_clock,
+                    generation=generation,
+                )
+
+            try:
+                active_runner(_job)
+            except Exception as error:
+                failed_at = float(active_clock())
+                logger.warning(
+                    "승강기 실시간 갱신 시작 실패, 기존 캐시 또는 저장 파일을 사용합니다: %s",
+                    error,
+                )
+                with self._lock:
+                    if self._generation == generation:
+                        self._last_failed_at = failed_at
+                        self._refreshing = False
+
+        return result
 
     def reset(self) -> None:
         with self._lock:
+            self._generation += 1
             self._static_catalog = None
             self._live_catalog = None
-            self._live_fetched_at = 0.0
+            self._live_fetched_at = None
+            self._last_failed_at = None
+            self._refreshing = False
 
 
 _catalog_manager = _CatalogManager()
@@ -366,7 +462,7 @@ def get_elevator_catalog(
     force_refresh: bool = False,
     transport: httpx2.BaseTransport | None = None,
 ) -> MetroElevatorCatalog:
-    """기본 저장 JSON(또는 활성화된 1시간 실시간 캐시) 승강기 카탈로그를 반환한다."""
+    """기본 저장 JSON(또는 활성화된 1시간 실시간 캐시) 승강기 카탈로그를 즉시 반환한다."""
     return _catalog_manager.get(force_refresh=force_refresh, transport=transport)
 
 
@@ -644,12 +740,21 @@ def attach_accessibility(
     return [evaluate_candidate_accessibility(candidate, catalog=active_catalog) for candidate in candidates]
 
 
+_STATUS_SORT_ORDER: dict[str, int] = {
+    "verified": 0,
+    "partially_verified": 1,
+    "unverified": 2,
+    "blocked": 3,
+}
+
+
 def rank_accessible_candidates(candidates: list[dict[str, object]]) -> list[dict[str, object]]:
     """이동 편한 경로(``route_preference='accessible'``) 기준으로 후보를 정렬한다.
 
     1. ``blocked`` 후보는 빼지 않고 항상 맨 뒤로 보낸다.
-    2. 나머지는 ``accessibility_score`` 내림차순.
-    3. 동점이면 ``transfers`` → ``walk_m`` → ``duration_min`` 오름차순.
+    2. 상태 우선순위: ``verified`` → ``partially_verified`` → ``unverified`` → ``blocked``.
+    3. 같은 상태 안에서는 ``accessibility_score`` 내림차순.
+    4. 동점이면 ``transfers`` → ``walk_m`` → ``duration_min`` 오름차순.
     """
     enriched = [
         candidate if "accessibility_score" in candidate and "accessible_status" in candidate
@@ -657,8 +762,10 @@ def rank_accessible_candidates(candidates: list[dict[str, object]]) -> list[dict
         for candidate in candidates
     ]
 
-    def _sort_key(candidate: dict[str, object]) -> tuple[int, float, float, float, float]:
-        blocked_flag = 1 if candidate.get("accessible_status") == "blocked" else 0
+    def _sort_key(candidate: dict[str, object]) -> tuple[int, int, float, float, float, float]:
+        status = str(candidate.get("accessible_status") or "")
+        blocked_flag = 1 if status == "blocked" else 0
+        status_rank = _STATUS_SORT_ORDER.get(status, _STATUS_SORT_ORDER["unverified"])
         raw_score = candidate.get("accessibility_score")
         score = float(raw_score) if isinstance(raw_score, (int, float)) else -1.0
         transfers = candidate.get("transfers")
@@ -666,6 +773,7 @@ def rank_accessible_candidates(candidates: list[dict[str, object]]) -> list[dict
         duration = candidate.get("duration_min")
         return (
             blocked_flag,
+            status_rank,
             -score,
             float(transfers) if isinstance(transfers, (int, float)) else inf,
             float(walk_m) if isinstance(walk_m, (int, float)) else inf,
