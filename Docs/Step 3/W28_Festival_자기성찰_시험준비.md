@@ -162,3 +162,14 @@ python -m agents.check_reflection_api_live --base-url <API 주소>/api/v1
 | 잘못된 시각 반복, 09:48:42, `run_id=d04bc544-bbda-4611-a4cd-6c089e292841` | `recheck/time_missing`, 484토큰 | `unavailable`, 1회·19.55ms | 재조회 후에도 시각 오류 → `unavailable`, 근거 0건, 3회·2836.79ms | `passed=true`, 유효 답변 개선 없음 |
 
 여기서 `passed=true`는 **잘못된 근거를 사용하지 않고 안전하게 종료했다**는 시험 판정이다. 경로·축제 정보 제공이 회복됐다는 의미가 아니다. 두 사례 모두 실제 축제 API에서 발생한 오류가 아니며 반복 실행 성공률을 뜻하지 않는다.
+
+### 11/30 실제 모델 실행: ID 보정과 정상 결과 대조
+
+다영님이 이어서 `mismatch_fixed`와 `valid_first` 터미널 출력을 공유했다. 실행 코드는 앞선 `946459f`와 동일한 것으로 기록하며, 둘 다 첫 도구 응답은 고정 모의 값이다. `mismatch_fixed`는 `--live`로 실제 모델 판단을 호출했고, `valid_first`는 첫 근거가 정상이라 모델을 호출하지 않았다.
+
+| 사례·실행 시각(KST) | 첫 결과 B0 | 재판단 결과 A1 | 판정 |
+|---|---|---|---|
+| ID 불일치 후 수정, 09:51:58, `run_id=d130beb0-b5d0-4f02-a6fb-222f9cd166b2` | 요청 F01·첫 결과 F02 → `unavailable`, 유효 답변 아님, 도구 1회·25.47ms | 모델이 힌트 없이 `recheck/id_mismatch` 판단 → 원조건 검색·F01 상세 재조회 → `answered`, 유효 근거, 도구 3회·3863.01ms | `passed=true`, 유효 답변 개선. 모델 입력 378·출력 123·합계 501토큰 |
+| 첫 결과 정상, 09:51:58, `run_id=9f974bb9-9abe-4586-82c7-7832f0850e88` | F01·출처·시각 유효 → `answered`, 도구 1회·4.55ms | 추가 판단·재조회 없이 `answered`, 도구 1회·3.2ms | `passed=true`, 유효 답변 개선 없음. 모델 호출 0회 |
+
+정상 사례의 `improved_valid_answer=false`는 첫 답이 이미 유효했으므로 예상한 결과다. 경과 시간은 각각의 실행 측정값이며 동일 요청의 지연 개선으로 해석하지 않는다. 두 사례 역시 실제 축제 API 연속 시험은 아니다.
