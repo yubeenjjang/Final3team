@@ -1,7 +1,7 @@
 import hashlib
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from html.parser import HTMLParser
@@ -14,6 +14,12 @@ FESTIVAL_CLASS = "EV01"
 CLASS_UNVERIFIED = "class_unverified"
 NOT_FESTIVAL_CLASS = "not_festival_class"
 COORDS_OUT_OF_RANGE = "coords_out_of_range"
+TOURAPI_COMMON_TEXT_FIELDS = ("overview",)
+TOURAPI_INTRO_TEXT_FIELDS = (
+    "program", "subevent", "playtime", "agelimit",
+    "usetimefestival", "bookingplace", "eventplace",
+)
+TOURAPI_SOURCE_TEXT_FIELDS = (*TOURAPI_COMMON_TEXT_FIELDS, *TOURAPI_INTRO_TEXT_FIELDS)
 TOURAPI_CATEGORIES = {FESTIVAL_CLASS: FESTIVAL_CATEGORY, "EV02": "performance", "EV03": "event"}
 REGION_CODES = {
     "11": "SEOUL",
@@ -88,6 +94,10 @@ class FestivalRecord:
     issues: list[str]
     raw_checksum: str
     listing_updated_at: datetime | None
+
+    def __post_init__(self) -> None:
+        # 기존 레코드 필드 계약(festivals.jsonl·test_I3_record_fields)을 유지하면서 원문 필드를 전달한다.
+        self.source_texts: dict[str, str | None] = {}
 
 
 def _text(value: Any) -> str | None:
@@ -197,6 +207,20 @@ def _detail_text(value: Any) -> str | None:
     return _text("".join(_DetailHTML(content).parts)) if content else None
 
 
+def extract_tourapi_source_texts(
+    common: Mapping[str, Any] | None, intro: Mapping[str, Any] | None
+) -> dict[str, str | None]:
+    """detailCommon2·detailIntro2에서 5유형 판정용 원문 필드를 정리해 추출한다(요약·자르기 금지)."""
+    texts: dict[str, str | None] = {}
+    if common is not None:
+        for field in TOURAPI_COMMON_TEXT_FIELDS:
+            texts[field] = _detail_text(common.get(field))
+    if intro is not None:
+        for field in TOURAPI_INTRO_TEXT_FIELDS:
+            texts[field] = _detail_text(intro.get(field))
+    return texts
+
+
 def _summary(value: Any) -> str | None:
     content = _detail_text(value)
     if content is None:
@@ -221,7 +245,6 @@ def normalize_festival(
     *,
     today: date,
     details_requested: bool = True,
-    geocode: Callable[[str], tuple[float, float] | None] | None = None,
 ) -> FestivalRecord:
     issues: list[str] = []
     title = _text(item.get("title"))
@@ -236,12 +259,9 @@ def normalize_festival(
     coords = _coordinates(item.get("mapy"), item.get("mapx"))
     coords_source = "tourapi" if coords else None
     if coords is None:
+        # 카카오 주소 검색 결과는 저장할 수 없어 좌표를 보정하지 않는다(DB 설계서 6-3 coords_source).
+        # 좌표는 NULL로 두고 목록·상세에는 남기며, 지도 마커와 좌표가 필요한 기능에서만 빠진다.
         issues.append(COORDS_OUT_OF_RANGE)
-        if address and geocode:
-            result = geocode(address)
-            coords = _coordinates(*result) if result is not None else None
-            if coords is not None:
-                coords_source = "geocoded"
     lat, lng = coords if coords is not None else (None, None)
     image, thumbnail, copyright_type = _images(item, issues)
 
@@ -255,16 +275,16 @@ def normalize_festival(
         issues.append(NOT_FESTIVAL_CLASS)
     publishable = (
         class_level2 == FESTIVAL_CLASS
-        and (coords is not None or address is None)
         and all(value is not None for value in (title, start, end, region))
     )
     if details_requested and (not common or not intro):
         issues.append("detail_missing")
     raw_json = json.dumps([item, common, intro], sort_keys=True, ensure_ascii=False)
+    source_texts = extract_tourapi_source_texts(common, intro)
     common = common or {}
     intro = intro or {}
     updated_at = source_version(item)
-    return FestivalRecord(
+    record = FestivalRecord(
         source_item_id=source_item_id(item),
         title=title,
         start_date=start,
@@ -294,3 +314,5 @@ def normalize_festival(
         raw_checksum=hashlib.sha256(raw_json.encode()).hexdigest(),
         listing_updated_at=updated_at,
     )
+    record.source_texts = source_texts
+    return record

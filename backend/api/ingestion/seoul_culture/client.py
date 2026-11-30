@@ -43,7 +43,11 @@ def _read_page(response: httpx2.Response) -> tuple[int, list[dict]]:
     return total, rows
 
 
-def fetch_events(http_client: httpx2.Client | None = None) -> list[dict]:
+def fetch_events(
+    http_client: httpx2.Client | None = None,
+    *,
+    stats: dict[str, int] | None = None,
+) -> list[dict]:
     key = os.environ.get("SEOUL_OPEN_API_KEY", "").strip()
     if not key:
         raise SeoulCultureError("NO_KEY")
@@ -51,11 +55,15 @@ def fetch_events(http_client: httpx2.Client | None = None) -> list[dict]:
     redactor = _KeyRedactor(key, encoded_key)
     rows: list[dict] = []
     total = None
+    pages = 0
     with nullcontext(http_client) if http_client is not None else httpx2.Client() as client:
         while total is None or len(rows) < total:
             start = len(rows) + 1
             end = min(start + PAGE_SIZE - 1, total) if total is not None else start + PAGE_SIZE - 1
             url = BASE_URL.copy_with(raw_path=f"/{encoded_key}/json/{SERVICE}/{start}/{end}".encode())
+            pages += 1
+            if stats is not None:
+                stats["pages"] = pages
             with redactor.protect_logs():
                 try:
                     response = client.get(url, timeout=5.0, follow_redirects=False)

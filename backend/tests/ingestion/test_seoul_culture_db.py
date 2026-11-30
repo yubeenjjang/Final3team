@@ -199,3 +199,51 @@ def test_src2_public_endpoints_keep_tourapi_source_and_hide_quarantine(
         assert db.execute(text(
             "SELECT source_item_id FROM festival_sources WHERE source_id = 'seoul_culture'"
         )).scalars().all() == ["900001"]
+
+
+def test_src2_skips_link_when_only_year_differs_and_dates_do_not_overlap(db_engine, monkeypatch, source_rows):
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", KEY)
+    festival_id, _ = seed_tourapi(
+        db_engine,
+        title="2026 서울빛축제",
+        eventstartdate="20260201",
+        eventenddate="20260212",
+    )
+    row = festival_row(
+        source_rows[0],
+        item_id="900010",
+        TITLE="2027 서울빛축제",
+        STRTDATE="2027-02-01 00:00:00.0",
+        END_DATE="2027-02-12 00:00:00.0",
+    )
+    result = run_collection(db_engine, [row])
+    assert (result.inserted, result.updated) == (1, 0)
+    with db_engine.connect() as db:
+        linked = db.execute(text(
+            "SELECT festival_id FROM festival_sources WHERE source_id = 'seoul_culture' AND source_item_id = '900010'"
+        )).scalar_one()
+        assert linked != festival_id
+        assert db.scalar(text(
+            "SELECT reason FROM festival_review_queue WHERE festival_id = :id"
+        ), {"id": linked}) == "class_unverified"
+
+
+def test_src2_skips_link_and_logs_when_two_candidates_share_match_key(
+    db_engine, monkeypatch, caplog, source_rows,
+):
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", KEY)
+    seed_tourapi(db_engine, item_id="1234567", title="제18회 서울빛축제")
+    seed_tourapi(db_engine, item_id="1234568", title="2027 서울빛축제")
+    row = festival_row(source_rows[0], item_id="900011", TITLE="서울빛축제")
+
+    caplog.set_level("WARNING", logger="api.ingestion.seoul_culture.store")
+    result = run_collection(db_engine, [row])
+    assert (result.inserted, result.updated) == (1, 0)
+    assert "다중 후보" in caplog.text
+    with db_engine.connect() as db:
+        reason = db.scalar(text("""
+            SELECT q.reason FROM festival_sources fs
+            JOIN festival_review_queue q USING (festival_id)
+            WHERE fs.source_id = 'seoul_culture' AND fs.source_item_id = '900011'
+        """))
+        assert reason == "duplicate"

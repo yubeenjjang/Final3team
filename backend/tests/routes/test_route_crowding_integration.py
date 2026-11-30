@@ -23,7 +23,7 @@ class LessCrowdedRouteTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-        cls.candidates = [_candidate(i, row) for i, row in
+        cls.candidates = [_candidate(i, row)[0] for i, row in
                           enumerate(fixture["metaData"]["plan"]["itineraries"], 1)]
 
     def _body(self, preference="less_crowded"):

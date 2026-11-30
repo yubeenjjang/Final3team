@@ -30,7 +30,11 @@ NOW = datetime(2026, 11, 30, 16, 0, tzinfo=timezone(timedelta(hours=9)))
 FESTIVAL = "fst_000001"
 
 raw = json.loads(FIXTURE.read_text(encoding="utf-8"))
-candidates = [_candidate(index, entry) for index, entry in enumerate(raw["metaData"]["plan"]["itineraries"], 1)]
+candidates = [
+    parsed[0] if isinstance(parsed, tuple) else parsed
+    for index, entry in enumerate(raw["metaData"]["plan"]["itineraries"], 1)
+    for parsed in [_candidate(index, entry)]
+]
 
 
 def signal(level):
