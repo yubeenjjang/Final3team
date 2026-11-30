@@ -24,3 +24,20 @@
 공통 `ToolExecutor`를 통과하는 모의 HTTP 응답으로 A04 즉시 완료(`ready`), 경로 없음(`ROUTE_NO_RESULT`), 시간 초과(`ROUTE_TIMEOUT`)를 추가 확인했다. 즉시 완료에서는 공급원 `tmap`과 조회 시각이 사용자 안내·근거에 남고 경로 본문·접근 토큰은 남지 않았다. 경로 없음과 시간 초과는 각각 `unavailable`로 끝나며 오류 코드를 근거에 남기고 공급원 오류 상세와 경로 본문은 답변에 넣지 않았다. 기존 `queued`→A05 `ready` 시험도 유지한다.
 
 `dayoung 987d354` 기반 변경에서 Windows·Python 3.14.8로 `backend/`에서 `python -m unittest tests.agents.test_route_agent -q` **8개**, `python -m unittest discover -s tests/agents -q` **82개**가 통과했다. [명령과 출력](evidence/Route_contract_2026-11-30.txt)을 보관했다. 추가 사례는 모의 HTTP transport 시험이며 실제 API 서버·TMAP·카카오·화면 연속 시험 결과가 아니다.
+
+### A04→A05 실제 연결 시험 준비
+
+`backend/agents/check_route_live.py`는 축제 ID와 목적지 검색어를 받아 A04를 한 번 요청하고, `pending`이면 같은 `ToolExecutor`가 보관한 접근 토큰으로 A05를 최대 4번 조회한다. 각 조회 전 API의 `retry_after_s`를 최대 3초로 제한해 기다린다. 출력은 경로 요청 ID·상태·공급원·조회 시각·오류 코드·도구 호출 수와 사용자 안내만 담고, 경로 후보·접근 토큰·목적지·원시 응답은 담지 않는다. `--require-real --require-provider tmap`을 주면 모든 호출에서 `is_mock:false`가 확인되고 최종 공급원이 TMAP인 완료 결과만 합격으로 센다. 제한 횟수 동안 계속 처리 중이면 `pending`으로 종료하고 종료 코드를 실패로 돌려준다. A04/A05 자체의 처리 시간이나 호출 제한을 바꾸지는 않는다.
+
+실제 API 접근 환경에서 아래처럼 실행한다. 축제 ID는 공개 DB의 유효한 ID로 바꾼다. 이 명령은 실제 경로 공급원을 호출할 수 있다.
+
+```bash
+cd <저장소>/backend
+python -m agents.check_route_live \
+  --base-url '<접근 가능한 API 주소>/api/v1' \
+  --festival-id '<공개 축제 ID>' \
+  --destination-query '서울역' \
+  --require-real --require-provider tmap
+```
+
+11/30 사전 시험은 Windows·Python 3.14.8에서 Route 관련 **11개**, 에이전트 전체 **85개**가 통과했다. [명령과 출력](evidence/Route_live_checker_preflight_2026-11-30.txt)에 기록했다. 이는 **모의 HTTP transport** 기준이며 실제 TMAP·API 서버·화면 연속 실행 증빙은 아직 없다.
