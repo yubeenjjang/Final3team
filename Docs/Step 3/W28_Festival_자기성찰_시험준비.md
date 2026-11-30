@@ -122,6 +122,28 @@ python -m agents.check_reflection_api_live --base-url <API 주소>/api/v1
 |---|---|---|---|
 | ID `F02`(요청 `F01`) | `F01` 근거로 `answered` | `unavailable`, 근거 0건 | ID 불일치를 안전하게 기각 |
 | 출처 누락 | 출처 `tourapi`를 확인한 뒤 `answered` | `unavailable`, 근거 0건 | 출처 누락을 안전하게 기각 |
-| 갱신 시각 `invalid-time` | 유효한 시각을 확인한 뒤 `answered` | `unavailable`, 근거 0건 | 단순 상세 검증은 비어 있지 않은 시각 문자열을 답변에 사용한다. 유효 답변으로 세지 않음 |
+| 갱신 시각 `invalid-time` | 유효한 시각을 확인한 뒤 `answered` | `unavailable`, 근거 0건 | `420a2d2`의 단순 상세 검증은 비어 있지 않은 시각 문자열을 답변에 사용했다. 아래 수정에서 차단 |
 
 보고서의 `baseline.valid_answer`와 `final_valid_answer`는 응답 상태뿐 아니라 원래 축제 ID·출처·시각 조건까지 고려한다. 시각 형식이 틀린 B0가 `answered`라고 해도 유효 답변은 아니다. 고정 판단 함수 기준 Windows Python 3.12에서 `python -B -m unittest tests.agents.test_self_reflection -q` 13개, `python -B -m unittest discover -s tests/agents -q` 76개 통과. 이 시험은 **모델이 출처·시각 오류를 독립적으로 발견했다는 증거가 아니다.** 실제 모델을 실행할 때는 `backend/`에서 `python -m agents.check_reflection_live --live --scenario source_fixed`와 `--scenario time_fixed`를 각각 사용하고, B0/A1의 첫 근거·판단 이유·최종 근거·호출 수·지연·토큰을 기록한다. 반복 오류는 `source_persistent`와 `time_persistent`로 별도 확인한다. 실제 축제 API를 통한 연속 검증도 별도다.
+
+### 11/30 실제 모델 실행: 출처 누락 후 보정
+
+다영님이 `dayoung 420a2d2`를 맥북 임시 폴더에 받아 `python -m agents.check_reflection_live --live --scenario source_fixed`를 실행한 출력을 공유했다. 실행 시각은 `2026-11-30T00:36:51.410953+00:00`(09:36:51 KST), `run_id=dd9fddf2-9329-43a2-a0ef-b49f5564e4dd`, 모델 `gpt-6.2-sol`이다. 첫 도구 응답은 **고정 모의 데이터**이며 출처만 `null`로 주입했다. 모델 입력에는 `first_issue`를 제공하지 않았다.
+
+| 비교 | 결과 | 유효 답변 | 도구 호출 | 경과 |
+|---|---|---|---:|---:|
+| B0 | `unavailable`, 출처 확인 불가 | 아니요 | 1회 | 25.34ms |
+| A1 | 모델 `recheck/source_missing` → 원조건 검색 → 같은 ID 상세 재조회 → `answered`, F01·`tourapi`·갱신 시각 확인 | 예 | 3회 | 4297.34ms |
+
+모델 판단의 입력 376·출력 118·합계 494토큰, `passed=true`, `improved_valid_answer=true`였다. **한 번의 고정 모의 응답 시험**이며 실제 축제 API에서 출처 누락이 발생했다는 뜻이나 반복 성공률·성능 개선 증거는 아니다.
+
+### 11/30 실제 모델 실행: 갱신 시각 오류 후 보정
+
+다영님이 같은 `dayoung 420a2d2`에서 `python -m agents.check_reflection_live --live --scenario time_fixed`를 실행한 출력을 공유했다. 실행 시각은 `2026-11-30T00:41:16.555869+00:00`(09:41:16 KST), `run_id=4f7d0e55-45e7-44ef-8102-b39f561e38bd`, 모델 `gpt-6.2-sol`이다. 첫 도구 응답의 갱신 시각만 `invalid-time`으로 주입했고, 모델 입력에는 `first_issue`를 제공하지 않았다.
+
+| 비교 | 결과 | 유효 답변 | 도구 호출 | 경과 |
+|---|---|---|---:|---:|
+| B0 (`420a2d2` 당시 코드) | `answered`이나 `invalid-time`을 그대로 답변에 표시 | 아니요 | 1회 | 24.95ms |
+| A1 | 모델 `recheck/time_missing` → 원조건 검색 → 같은 ID 상세 재조회 → 유효 시각으로 `answered` | 예 | 3회 | 3389.44ms |
+
+모델 판단의 입력 364·출력 119·합계 483토큰, `passed=true`, `improved_valid_answer=true`였다. 이 사례에서 B0가 잘못된 시각을 사용자에게 보여 준 결함을 발견했다. 일반 Festival 검색·상세도 **시간대가 포함된 유효한 갱신 시각만 답변 근거로 쓰도록 수정**했고, Windows Python 3.12에서 에이전트 시험 77개가 통과했다. 수정 이후의 B0와 위 실행 당시의 B0는 다른 코드 기준이므로 결과서에서 섞지 않는다. 이 기록 역시 고정 모의 응답 1회이며 실제 축제 API 연속 시험 결과가 아니다.
