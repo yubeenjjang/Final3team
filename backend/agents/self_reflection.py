@@ -111,15 +111,19 @@ def _detail_issue(data: Any, request: FestivalRequest, as_of: date) -> str | Non
         return "id_mismatch"
     if data.get("name") != request.q or data.get("region_code") != request.region:
         return "condition_mismatch"
-    if not data.get("source") or not data.get("last_synced_at"):
+    if not isinstance(data.get("source"), str) or not data["source"].strip():
         return "source_missing"
+    if not isinstance(data.get("last_synced_at"), str) or not data["last_synced_at"].strip():
+        return "time_missing"
     try:
         observed = datetime.fromisoformat(data["last_synced_at"])
         start = date.fromisoformat(data["start_date"])
         end = date.fromisoformat(data["end_date"])
     except (KeyError, TypeError, ValueError):
         return "time_missing"
-    if observed.tzinfo is None or start > as_of or end < as_of or data.get("event_status") != "ongoing":
+    if observed.tzinfo is None:
+        return "time_missing"
+    if start > as_of or end < as_of or data.get("event_status") != "ongoing":
         return "condition_mismatch"
     return None
 

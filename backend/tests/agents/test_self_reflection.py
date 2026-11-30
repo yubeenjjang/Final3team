@@ -139,6 +139,33 @@ class SelfReflectionTests(unittest.TestCase):
         self.assertFalse(valid["reflection"]["judge_used"])
         self.assertEqual(persistent["evidence"], [])
 
+    def test_source_and_time_errors_are_rechecked_or_withheld(self):
+        def judge(context):
+            return {"decision": "recheck", "reason": context["first_issue"]}
+        for kind, issue in (("source", "source_missing"), ("time", "time_missing")):
+            with self.subTest(kind=kind):
+                fixed = run_scenario(f"{kind}_fixed", judge)
+                persistent = run_scenario(f"{kind}_persistent", judge)
+                self.assertEqual(fixed["reflection"]["first_issue"], issue)
+                self.assertEqual(fixed["outcome"], "answered")
+                self.assertEqual(fixed["evidence"][0]["festival_id"], "F01")
+                self.assertEqual(fixed["evidence"][0]["source"], "tourapi")
+                self.assertEqual(len(fixed["tool_calls"]), 3)
+                self.assertTrue(fixed["passed"])
+                self.assertFalse(fixed["baseline"]["valid_answer"])
+                self.assertTrue(fixed["final_valid_answer"])
+                self.assertTrue(fixed["improved_valid_answer"])
+                self.assertEqual(persistent["reflection"]["first_issue"], issue)
+                self.assertEqual(persistent["outcome"], "unavailable")
+                self.assertEqual(persistent["evidence"], [])
+                self.assertFalse(persistent["final_valid_answer"])
+                self.assertTrue(persistent["passed"])
+
+    def test_missing_time_is_not_mislabeled_as_source_error(self):
+        report = run_scenario("time_fixed", lambda context: {
+            "decision": "recheck", "reason": context["first_issue"]})
+        self.assertEqual(report["reflection"]["first_issue"], "time_missing")
+
 
 if __name__ == "__main__":
     unittest.main()

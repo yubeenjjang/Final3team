@@ -113,3 +113,15 @@ python -m agents.check_reflection_api_live --base-url <API 주소>/api/v1
 ```
 
 실제 조회 가능한 진행 축제가 없거나 상세가 모의 자료이면 시험은 모델 호출 전에 중단한다. 이 실행이 성공해도 **첫 ID 오류는 주입한 것**이므로 실제 서비스에서 같은 오류가 발생했다는 증거는 아니다.
+
+### 11/30 후보 ID·출처·시각 오류 비교 보완
+
+`check_reflection_live.py`에 출처 누락(`source_fixed`/`source_persistent`)과 잘못된 갱신 시각(`time_fixed`/`time_persistent`)을 추가했다. 같은 첫 응답을 B0와 A1에 주고, A1은 오류 검토 후 원래 조건 검색→같은 ID 상세 재조회가 맞는 경우에만 답한다. 재조회 결과도 틀리면 근거 없이 `unavailable`로 끝낸다. 출처가 정상인데 시각만 없거나 형식이 잘못된 경우는 `source_missing`이 아니라 `time_missing`으로 기록하도록 고쳤다.
+
+| 첫 응답 오류 | 재조회가 유효할 때 A1 | 재조회도 틀릴 때 A1 | B0 해석 |
+|---|---|---|---|
+| ID `F02`(요청 `F01`) | `F01` 근거로 `answered` | `unavailable`, 근거 0건 | ID 불일치를 안전하게 기각 |
+| 출처 누락 | 출처 `tourapi`를 확인한 뒤 `answered` | `unavailable`, 근거 0건 | 출처 누락을 안전하게 기각 |
+| 갱신 시각 `invalid-time` | 유효한 시각을 확인한 뒤 `answered` | `unavailable`, 근거 0건 | 단순 상세 검증은 비어 있지 않은 시각 문자열을 답변에 사용한다. 유효 답변으로 세지 않음 |
+
+보고서의 `baseline.valid_answer`와 `final_valid_answer`는 응답 상태뿐 아니라 원래 축제 ID·출처·시각 조건까지 고려한다. 시각 형식이 틀린 B0가 `answered`라고 해도 유효 답변은 아니다. 고정 판단 함수 기준 Windows Python 3.12에서 `python -B -m unittest tests.agents.test_self_reflection -q` 13개, `python -B -m unittest discover -s tests/agents -q` 76개 통과. 이 시험은 **모델이 출처·시각 오류를 독립적으로 발견했다는 증거가 아니다.** 실제 모델을 실행할 때는 `backend/`에서 `python -m agents.check_reflection_live --live --scenario source_fixed`와 `--scenario time_fixed`를 각각 사용하고, B0/A1의 첫 근거·판단 이유·최종 근거·호출 수·지연·토큰을 기록한다. 반복 오류는 `source_persistent`와 `time_persistent`로 별도 확인한다. 실제 축제 API를 통한 연속 검증도 별도다.
