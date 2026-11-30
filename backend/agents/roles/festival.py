@@ -7,6 +7,7 @@ integration step. This module never calls Route or administrative tools.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Callable, Mapping
 
 
@@ -100,7 +101,7 @@ class FestivalAgent:
             if not items:
                 return self._end("answered", "조건에 맞는 축제가 없습니다." + mock, trace + ["empty_result"], used)
             evidence = [self._evidence(item) for item in items if isinstance(item, dict)]
-            if len(evidence) != len(items) or any(not all(e.values()) for e in evidence):
+            if len(evidence) != len(items) or any(not self._valid_evidence(item) for item in evidence):
                 return self._end("unavailable", "축제 정보의 출처나 시각을 확인할 수 없습니다.", trace, used)
             names = ", ".join(
                 f"{item.get('name') or item['festival_id']} (출처 {item['source']}, 갱신 {item['last_synced_at']})"
@@ -133,7 +134,7 @@ class FestivalAgent:
             return self._end("answered", f"{prefix}공식 공지: {summaries}.{mock}", trace + ["stale" if status == "stale" else "answer"], used, evidence)
         if request.intent == "detail":
             evidence = self._evidence(data)
-            if not all(evidence.values()):
+            if not self._valid_evidence(evidence):
                 return self._end("unavailable", "축제 정보의 출처나 시각을 확인할 수 없습니다.", trace, used)
             venue = data.get("venue_name") or "장소 미확인"
             answer = f"{data.get('name') or request.festival_id}: {venue}. 출처 {evidence['source']}, 자료 갱신 {evidence['last_synced_at']}.{mock}"
@@ -166,6 +167,21 @@ class FestivalAgent:
     @staticmethod
     def _evidence(item: Mapping[str, Any]) -> dict[str, Any]:
         return {"festival_id": item.get("festival_id"), "source": item.get("source"), "last_synced_at": item.get("last_synced_at")}
+
+    @staticmethod
+    def _valid_evidence(evidence: Mapping[str, Any]) -> bool:
+        if not isinstance(evidence.get("festival_id"), str) or not evidence["festival_id"]:
+            return False
+        if not isinstance(evidence.get("source"), str) or not evidence["source"].strip():
+            return False
+        timestamp = evidence.get("last_synced_at")
+        if not isinstance(timestamp, str):
+            return False
+        try:
+            observed = datetime.fromisoformat(timestamp)
+        except ValueError:
+            return False
+        return observed.tzinfo is not None and observed.utcoffset() is not None
 
     @staticmethod
     def _end(outcome: str, answer: str, trace: list[str], used: list[dict[str, Any]], evidence: list[dict[str, Any]] | None = None) -> FestivalResult:

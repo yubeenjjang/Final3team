@@ -1,0 +1,22 @@
+2026-11-30, Windows, Python 3.14.8
+Source: git archive of origin/main at commit 987d354
+Working directory: extracted source/backend/
+Environment: disposable Python virtual environment, langgraph 1.2.24
+
+git rev-parse --short origin/main
+987d354
+
+<temporary-venv>/Scripts/python.exe --version
+Python 3.14.8
+
+<temporary-venv>/Scripts/python.exe -m unittest discover -s tests/agents -q
+ResourceWarning: Implicitly cleaning up <HTTPError 404: 'FESTIVAL_NOT_FOUND'>
+ResourceWarning: Implicitly cleaning up <HTTPError 503: 'TOOL_HTTP_ERROR'>
+----------------------------------------------------------------------
+Ran 80 tests in 0.226s
+
+OK
+
+This is the merged-main agent unit test result. It did not call the real
+festival API, the real route API, or the model. The backend-wide pytest
+suite was not run by this command.
