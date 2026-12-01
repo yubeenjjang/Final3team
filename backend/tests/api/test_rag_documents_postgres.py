@@ -8,6 +8,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from threading import Barrier
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from api.auth.tokens import issue_access_token
 from api.ingestion.db import create_ingestion_engine
 from api.providers.route_base import KST
+from agents.rag.service_question import answer_published_festival_question
 from shared.db import session as sessions
 
 pytestmark = pytest.mark.db
@@ -80,6 +82,21 @@ def test_postgres_rag_document_review_contract(client, monkeypatch):
         body.setdefault("checksum", "sum-" + name)
         return client.post(f"{ADMIN}/{docs[name]}/review", json=body, headers=headers(role))
 
+    def ask_approved(as_of):
+        # API review and the real vector search must observe the same committed DB state.
+        with service_engine.begin() as db, patch(
+            "agents.rag.retrieve_question.embed_texts",
+            return_value=([[0.01] * 1024], {"total_tokens": 0}),
+        ):
+            return answer_published_festival_question(
+                db.connection, festival_id=festival_id, question="반려견 동반이 가능한가요?",
+                as_of=as_of, embedding_version=VERSION, api_key="test-only",
+                generate=lambda _question, _name, rows: {
+                    "decision": "answer", "answer": "반려견 동반이 가능합니다.",
+                    "citation_ids": [rows[0]["document_id"]],
+                },
+            )
+
     try:
         with service_engine.begin() as db:
             for role, user_id in actors.items():
@@ -116,6 +133,7 @@ def test_postgres_rag_document_review_contract(client, monkeypatch):
 
         # 승인 전: 검색 비노출, 권한 없는 요청은 상태 불변
         assert searchable(now) == set()
+        assert ask_approved(now)["decision"] == "abstain"
         assert client.get(ADMIN).status_code == 401
         assert review("old", role="user").status_code == 403
         listed = client.get(ADMIN, params={"festival_id": festival_id, "approval_status": "pending"},
@@ -151,6 +169,9 @@ def test_postgres_rag_document_review_contract(client, monkeypatch):
         assert winner["approved_by"] in {str(actors["operator"]), str(actors["admin"])}
         assert next(r for r in results if r.status_code == 409).json()["error"]["code"] == "RAG_DOCUMENT_ALREADY_REVIEWED"
         assert searchable(now) == {docs["old"]}
+        first_answer = ask_approved(now)
+        assert first_answer["citation_ids"] == [str(docs["old"])]
+        assert first_answer["source_urls"] == [source]
 
         # 반려: 사유 필수, 반려된 문서는 검색되지 않음
         assert review("rejected", decision="reject").status_code == 422
@@ -162,6 +183,9 @@ def test_postgres_rag_document_review_contract(client, monkeypatch):
         assert revised["superseded_document_ids"] == [str(docs["old"])]
         assert searchable(now) == {docs["old"]}
         assert searchable(starts) == {docs["revision"]}
+        revised_answer = ask_approved(starts)
+        assert revised_answer["citation_ids"] == [str(docs["revision"])]
+        assert revised_answer["source_urls"] == [source]
         assert searchable(starts - timedelta(microseconds=1)) == {docs["old"]}
         with service_engine.connect() as db:
             closed = db.scalar(text("SELECT effective_to FROM public.rag_documents WHERE document_id = :id"),
