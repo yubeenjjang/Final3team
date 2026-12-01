@@ -2,9 +2,10 @@ import json
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import httpx2
 import pytest
 
-from api.recommend.five_types import FakeLLM, SourceTextItem, build_source_bundle
+from api.recommend.five_types import FIVE_TYPES, FakeLLM, OpenAIChatLLMClient, SourceTextItem, build_source_bundle
 from api.recommend.five_types import cli
 from api.recommend.five_types.sample_ids import read_ids_file
 from api.recommend.five_types.store import SaveSummary
@@ -70,3 +71,70 @@ def test_runtime_call_limit_stops_and_keeps_saved_results(sample, monkeypatch: p
     assert result["db"] == {"inserted": 5, "skipped": 0}
     assert len(result["runs"]) == 1
     assert result["runs"][0]["festivals"][-1]["saved"] == {"inserted": 5, "skipped": 0}
+
+
+def test_run_dir_saves_repeats_usage_and_skips(tmp_path: Path, sample) -> None:
+    ids_file = tmp_path / "sample.txt"
+    ids_file.write_text(f"{sample.festival_id}\nfst_MISSING\nfst_EMPTY\n", encoding="utf-8")
+    run_dir = tmp_path / "runs"
+    raw = _full_response({})
+    llm = FakeLLM(raw, model="fixture-model")
+    args = ["--ids-file", str(ids_file), "--repeat", "2", "--max-calls", "6", "--dry-run", "--run-dir", str(run_dir)]
+    result = cli.run_cli(args, llm_client=llm, engine=MagicMock())
+    assert {path.relative_to(run_dir).as_posix() for path in run_dir.rglob("*.json")} == {
+        "manifest.json", "fst_OK/run1.json", "fst_OK/run2.json",
+    }
+    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["festival_ids"] == [sample.festival_id, "fst_MISSING", "fst_EMPTY"]
+    assert (manifest["repeat"], manifest["calls"], manifest["failures"], manifest["model"]) == (2, 2, 0, "fixture-model")
+    assert manifest["skipped_festivals"] == {"fst_MISSING": "FESTIVAL_NOT_FOUND", "fst_EMPTY": "NO_SOURCE_TEXT"}
+    assert manifest["usage_totals"] == {"prompt_tokens": 24, "completion_tokens": 16, "reasoning_tokens": 6}
+    entry = json.loads((run_dir / "fst_OK/run2.json").read_text(encoding="utf-8"))
+    assert entry["raw_response"] == raw
+    assert entry["verification"]["F1"]["verdict"] == "unknown"
+    assert tuple(entry["decisions"]) == FIVE_TYPES
+    assert entry["decisions"] == result["runs"][1]["festivals"][0]["decisions"]
+    assert entry["elapsed_ms"] >= 0 and entry["decided_at"]
+    assert entry["source_checksum"] == sample.source_checksum
+    assert entry["rule_id"] == manifest["rule_id"] and entry["prompt_version"] == manifest["prompt_version"]
+    with pytest.raises(FileExistsError):
+        cli.run_cli(args, llm_client=llm, engine=MagicMock())
+    assert len(llm.calls) == 2
+
+
+def test_run_dir_never_records_request_credentials_or_error_body(tmp_path: Path, sample, caplog, capsys) -> None:
+    key = "dummy-api-secret-123456"
+    header = f"Bearer {key}"
+    usage = {"prompt_tokens": 10, "completion_tokens": 4, "completion_tokens_details": {"reasoning_tokens": 2}}
+    run_dir = tmp_path / "runs"
+    attempts = 0
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts
+        attempts += 1
+        assert request.headers["Authorization"] == header
+        if attempts == 1:
+            return httpx2.Response(400, json={"error": header, "Authorization": header})
+        raw = _full_response({})
+        raw["answers"][0].update(reason=header)
+        raw["answers"].append({"qid": key, "Authorization": header})
+        return httpx2.Response(200, headers={"Authorization": header}, json={
+            "choices": [{"message": {"content": json.dumps(raw)}}], "usage": usage,
+            "Authorization": header,
+        })
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        cli.run_cli([
+            "--festival-id", sample.festival_id, "--repeat", "2", "--max-calls", "2", "--dry-run", "--run-dir", str(run_dir),
+        ], llm_client=OpenAIChatLLMClient(api_key=key, http_client=http), engine=MagicMock())
+    failure = json.loads((run_dir / "fst_OK/run1.json").read_text(encoding="utf-8"))
+    assert failure["error"] == "LLM_ERROR" and failure["http_status"] == 400
+    success = json.loads((run_dir / "fst_OK/run2.json").read_text(encoding="utf-8"))
+    assert success["usage"] == usage
+    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert (manifest["calls"], manifest["failures"], manifest["usage_call_count"]) == (2, 1, 1)
+    assert manifest["usage_totals"] == {"prompt_tokens": 10, "completion_tokens": 4, "reasoning_tokens": 2}
+    stream = capsys.readouterr()
+    recorded = "\n".join(path.read_text(encoding="utf-8") for path in run_dir.rglob("*.json"))
+    for output in (recorded, stream.out, stream.err, caplog.text):
+        assert key not in output and "authorization" not in output.lower()

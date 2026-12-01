@@ -8,22 +8,25 @@
 import argparse
 import json
 import sys
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 from sqlalchemy import Connection, Engine, select
 
 from api.ingestion.festivals.normalize import FESTIVAL_CATEGORY, FESTIVAL_CLASS, KST
 from api.ingestion.festivals.store import FESTIVALS
-from api.recommend.five_types.llm import FiveTypesLLMClient, OpenAIChatLLMClient, resolve_model
+from api.recommend.five_types.llm import FiveTypesLLMClient, LLMError, OpenAIChatLLMClient, resolve_model
 from api.recommend.five_types.prompt import PROMPT_VERSION, build_system_prompt, build_user_prompt
 from api.recommend.five_types.questions import FIVE_TYPES, RULE_ID
+from api.recommend.five_types.run_records import RunRecorder
 from api.recommend.five_types.sample_ids import read_ids_file
 from api.recommend.five_types.score import TypeDecision, evaluate_festival
 from api.recommend.five_types.sources import FestivalSourceBundle, load_festival_sources
 from api.recommend.five_types.store import save_five_type_decisions
-from api.recommend.five_types.verify import verify_answers
+from api.recommend.five_types.verify import VerifiedAnswer, verify_answers
 from shared.db.session import service_db_session
 
 
@@ -32,11 +35,20 @@ def classify_bundle(
     llm: FiveTypesLLMClient,
 ) -> dict[str, TypeDecision]:
     """원문 묶음 1개에 대해 LLM 판정 → 인용 검증 → 점수·상태 계산을 수행한다."""
+    return _classify_bundle(bundle, llm)[2]
+
+
+def _classify_bundle(
+    bundle: FestivalSourceBundle,
+    llm: FiveTypesLLMClient,
+) -> tuple[dict[str, Any], dict[str, VerifiedAnswer], dict[str, TypeDecision], float]:
     system_prompt = build_system_prompt()
     user_prompt = build_user_prompt(bundle)
+    started = perf_counter()
     raw_response = llm.judge(system_prompt=system_prompt, user_prompt=user_prompt)
+    elapsed_ms = round((perf_counter() - started) * 1000, 3)
     verified = verify_answers(raw_response, bundle)
-    return evaluate_festival(bundle, verified)
+    return raw_response, verified, evaluate_festival(bundle, verified), elapsed_ms
 
 
 def select_seoul_sample_ids(connection: Connection, limit: int) -> list[str]:
@@ -65,6 +77,7 @@ def _build_parser() -> argparse.ArgumentParser:
     target.add_argument("--ids-file", type=Path, help="한 줄에 축제 ID 하나를 적은 표본 파일")
     parser.add_argument("--repeat", type=int, default=1, help="반복 실행 횟수(기본 1)")
     parser.add_argument("--max-calls", type=int, help="반복을 포함한 LLM 호출 상한")
+    parser.add_argument("--run-dir", type=Path, help="호출별 기록을 저장할 새 디렉터리 또는 빈 디렉터리")
     parser.add_argument("--dry-run", action="store_true", help="DB에 저장하지 않고 결과 JSON만 출력")
     parser.add_argument("--out", type=Path, help="결과 JSON을 저장할 파일 경로")
     parser.add_argument("--model", help="사용할 LLM 모델(미지정 시 FIVE_TYPES_MODEL 또는 gpt-6.2-sol)")
@@ -80,6 +93,7 @@ def _run_with_connection(
     llm: FiveTypesLLMClient,
     skip_empty_sources: bool = False,
     max_calls: int | None = None,
+    recorder: RunRecorder | None = None,
 ) -> dict[str, Any]:
     started_at = datetime.now(KST)
     runs: list[dict[str, Any]] = []
@@ -94,13 +108,24 @@ def _run_with_connection(
                 break
             bundle = load_festival_sources(connection, festival_id)
             if bundle is None or (skip_empty_sources and not bundle.items):
-                festivals_output.append({
-                    "festival_id": festival_id,
-                    "error": "FESTIVAL_NOT_FOUND" if bundle is None else "NO_SOURCE_TEXT",
-                })
+                reason = "FESTIVAL_NOT_FOUND" if bundle is None else "NO_SOURCE_TEXT"
+                festivals_output.append({"festival_id": festival_id, "error": reason})
+                if recorder is not None:
+                    recorder.skip(festival_id, reason)
                 continue
             calls += 1
-            decisions_by_type = classify_bundle(bundle, llm)
+            started = perf_counter()
+            try:
+                raw, verified, decisions_by_type, elapsed_ms = _classify_bundle(bundle, llm)
+            except LLMError as exc:
+                if recorder is None:
+                    raise
+                recorder.record(bundle, run_index, round((perf_counter() - started) * 1000, 3), error=exc)
+                festivals_output.append({"festival_id": festival_id, "error": "LLM_ERROR"})
+                continue
+            decisions = {tag: decisions_by_type[tag].as_dict() for tag in FIVE_TYPES}
+            if recorder is not None:
+                recorder.record(bundle, run_index, elapsed_ms, response=raw, verified=verified, decisions=decisions)
             ordered_decisions = [decisions_by_type[tag] for tag in FIVE_TYPES]
             saved_info: dict[str, int] | None = None
             if not dry_run:
@@ -119,9 +144,7 @@ def _run_with_connection(
                 "title": bundle.title,
                 "source_checksum": bundle.source_checksum,
                 "missing_fields": list(bundle.missing_fields),
-                "decisions": {
-                    tag: decisions_by_type[tag].as_dict() for tag in FIVE_TYPES
-                },
+                "decisions": decisions,
                 "saved": saved_info,
             })
         runs.append({"run": run_index, "festivals": festivals_output})
@@ -181,15 +204,22 @@ def run_cli(
         if festival_ids is None:
             festival_ids = select_seoul_sample_ids(connection, args.seoul_sample)
             check_call_limit(festival_ids)
-        return _run_with_connection(
-            connection,
-            festival_ids=festival_ids,
-            repeat=args.repeat,
-            dry_run=args.dry_run,
-            llm=llm_client or OpenAIChatLLMClient(model=resolve_model(args.model)),
-            skip_empty_sources=args.ids_file is not None,
-            max_calls=args.max_calls,
+        llm = llm_client or OpenAIChatLLMClient(model=resolve_model(args.model))
+        recording = (
+            RunRecorder(args.run_dir, festival_ids=festival_ids, repeat=args.repeat, model=llm.model)
+            if args.run_dir is not None else nullcontext()
         )
+        with recording as recorder:
+            return _run_with_connection(
+                connection,
+                festival_ids=festival_ids,
+                repeat=args.repeat,
+                dry_run=args.dry_run,
+                llm=llm,
+                skip_empty_sources=args.ids_file is not None,
+                max_calls=args.max_calls,
+                recorder=recorder,
+            )
 
     if engine is not None:
         with engine.begin() as connection:
