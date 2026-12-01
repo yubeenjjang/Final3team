@@ -1,0 +1,6 @@
+festival_id,type,verdict,note
+fst_EXAMPLE,family_relaxed,추천,어린이용 체험과 보호자 동반 안내
+fst_EXAMPLE,friends_activity,모르겠음,직접 참여하는 체험 확인 필요
+fst_EXAMPLE,couple_photo,아님,촬영 금지 안내
+fst_EXAMPLE,pet,아님,반려견 출입 금지 안내
+fst_EXAMPLE,solo,추천,개인 관람 가능
