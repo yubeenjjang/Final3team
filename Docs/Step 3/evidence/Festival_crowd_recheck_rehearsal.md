@@ -30,4 +30,6 @@ python -m unittest tests.agents.test_festival_graph_crowd_recheck -q
 
 12/8 발표에서 기존 Festival LangGraph 전이를 직접 보여주려면 `backend/`에서 `python -m agents.check_festival_crowd_graph --live-judge`를 실행한다. 이는 **실제 LLM 판단 + 첫·두 번째 모의 혼잡 응답**이며, 결과 JSON에 `judgment`·`tool_calls`·`trace`가 나온다. 기본 `check_crowd_recheck` 스크립트와 달리 기존 `festival_graph.py`를 실행한다. 사이트의 AI 질문 화면이나 실제 서울시 혼잡 API에 연결됐다고 설명하지 않는다.
 
+반복 관측 안전 종료는 `python -m agents.check_festival_crowd_graph --scenario repeated`로 재현한다. 첫·두 번째 모의 응답의 관측 시각이 모두 50분 전이라, 모델이 재확인을 골라도 최종 결과는 `unavailable`이고 혼잡 등급을 답하지 않는다. 실제 모델 판단까지 확인하려면 `--live-judge`를 함께 붙인다. 기본 `fresh`는 두 번째 관측이 5분 전인 성공 장면이다.
+
 **12/1 Festival LangGraph + 실제 모델 판단:** 사용자가 `dayoung 59501f0`을 받은 뒤 시연 명령의 출력을 공유했다. 모델은 11:10 관측과 가상 기준 12:00의 50분 차이를 계산해 `recheck`를 선택했고, LangGraph는 두 번째 **모의** 관측 11:55를 검증했다. 결과는 `answered`, 도구 호출 2회, 모델 371토큰이며 답변에 구역·출처·관측 시각·모의 표시가 모두 있다. [공유 출력](Festival_crowd_recheck_festival_graph_live_judge_2026-12-01.json)을 참조한다. 정확한 실행 시각·Python 버전은 출력에 없다. A06 화면·서울시 원본·캐시 우회 검증으로 세지 않는다.

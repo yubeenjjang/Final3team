@@ -16,6 +16,8 @@ from agents.roles.festival import FestivalRequest
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Festival LangGraph stale-crowd rehearsal")
     parser.add_argument("--live-judge", action="store_true", help="Call the actual LLM for judgment")
+    parser.add_argument("--scenario", choices=("fresh", "repeated"), default="fresh",
+                        help="Second mock reading: newer or the same timestamp")
     args = parser.parse_args()
     if args.live_judge:
         key = os.environ.get("OPENAI_API_KEY") or getpass("OpenAI API key (hidden): ")
@@ -25,13 +27,13 @@ def main() -> None:
     else:
         judge = lambda _: {"decision": "recheck", "reason": "stale",
                            "explanation": "시연용 고정 판단"}
-    values = iter([response(50), response(5)])
+    values = iter([response(50), response(5 if args.scenario == "fresh" else 50)])
     result = run_festival_graph(
         lambda _name, _args: next(values), FestivalRequest("crowd", festival_id=FESTIVAL_ID),
         crowd_judge=judge, crowd_now=lambda: NOW,
     )
     print(json.dumps({
-        "scenario": "festival_graph_stale_crowd_mock_recheck",
+        "scenario": f"festival_graph_stale_crowd_{args.scenario}_mock_recheck",
         "festival_id": FESTIVAL_ID, "as_of": NOW.isoformat(),
         "first_response_is_mock": True,
         "second_response_is_mock": True if len(result.used_tools) > 1 else None,
