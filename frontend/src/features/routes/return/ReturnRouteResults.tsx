@@ -41,10 +41,10 @@ function RouteMap({ route, candidate }: { route: ReadyRoute; candidate?: RouteCa
           center={center}
           markers={[origin, destination].filter((marker) => marker !== undefined)}
           polylines={paths}
-          className="h-[224px] w-full rounded-none border-x-0"
+          className="h-[280px] w-full rounded-none border-x-0 md:h-[380px]"
         />
       ) : (
-        <div className="flex h-[224px] flex-col items-center justify-center gap-2 bg-surface-soft/50 text-sm font-medium text-muted">
+        <div className="flex h-[280px] flex-col items-center justify-center gap-2 bg-surface-soft/50 text-sm font-medium text-muted md:h-[380px]">
           <MapPinOff size={22} aria-hidden="true" /> 지도에 표시할 위치가 없어요.
         </div>
       )}

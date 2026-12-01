@@ -129,13 +129,13 @@ function FestivalMapPreview({ festival }: { festival: SelectedFestival | null })
       <KakaoMap
         center={center}
         markers={[{ ...center, title: festival.venue_name || festival.name }]}
-        className="h-32 w-full shadow-sm"
+        className="h-52 w-full shadow-sm md:h-[300px]"
       />
     );
   }
 
   return (
-    <div className="flex h-32 flex-col items-center justify-center gap-2 rounded-card border border-line-light bg-gradient-to-br from-surface-soft/75 via-surface to-surface-muted/70 px-4 text-center text-xs font-medium text-muted shadow-sm">
+    <div className="flex h-52 flex-col items-center justify-center gap-2 rounded-card border border-line-light bg-gradient-to-br from-surface-soft/75 via-surface to-surface-muted/70 px-4 text-center text-xs font-medium text-muted shadow-sm md:h-[300px]">
       <MapPinned size={24} className="text-brand" aria-hidden="true" />
       {festival ? "지도에 표시할 축제 위치가 없어요." : "축제를 선택하면 지도에서 위치를 볼 수 있어요."}
     </div>
