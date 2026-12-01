@@ -59,6 +59,11 @@ interface FacilitiesResponse {
 
 const BUS_STOP_MERGE_DISTANCE_M = 35;
 const COLOCATED_FACILITY_DISTANCE_M = 8;
+const FOOD_DISTANCE_BANDS = [
+  { minExclusive: -1, maxInclusive: 300, limit: 6 },
+  { minExclusive: 300, maxInclusive: 700, limit: 6 },
+  { minExclusive: 700, maxInclusive: 1500, limit: 8 },
+] as const;
 
 function normalizeBusStopName(name: string): string {
   return name
@@ -110,6 +115,19 @@ export function deduplicateMapFacilities(items: MapFacility[]): MapFacility[] {
   return result;
 }
 
+/**
+ * 가까운 장소만 결과를 차지하지 않도록 맛집·관광 후보를 거리대별로 고르게 고른다.
+ * 각 구간 안에서는 가까운 순서를 유지하며 최대 20곳만 지도에 노출한다.
+ */
+export function selectFoodFacilitiesByDistance(items: MapFacility[]): MapFacility[] {
+  return FOOD_DISTANCE_BANDS.flatMap(({ minExclusive, maxInclusive, limit }) =>
+    items
+      .filter((item) => item.distance_m > minExclusive && item.distance_m <= maxInclusive)
+      .sort((left, right) => left.distance_m - right.distance_m)
+      .slice(0, limit),
+  );
+}
+
 export const FACILITY_GROUPS = {
   transport: ["subway_station", "bus_stop", "bike_zone"],
   food: ["food", "attraction"],
@@ -158,7 +176,8 @@ export async function listMapFacilities({
     process.env.NODE_ENV === "development" &&
     process.env.NEXT_PUBLIC_USE_MOCK_FESTIVALS === "1"
   ) {
-    return mockFacilities(lat, lng, categories);
+    const mocked = mockFacilities(lat, lng, categories);
+    return group === "food" ? selectFoodFacilitiesByDistance(mocked) : mocked;
   }
   const response = await apiGet<FacilitiesResponse>(
     `/festivals/${encodeURIComponent(festivalId)}/facilities`,
@@ -166,13 +185,15 @@ export async function listMapFacilities({
       query: {
         categories: categories.join(","),
         radius_m: 1500,
-        limit_per_category: 10,
+        // 맛집·관광은 거리대별 후보를 고르기 위해 분류별 후보를 조금 더 받는다.
+        limit_per_category: group === "food" ? 20 : 10,
       },
       signal,
       timeoutMs: 12_000,
     },
   );
-  return deduplicateMapFacilities(response.items);
+  const deduplicated = deduplicateMapFacilities(response.items);
+  return group === "food" ? selectFoodFacilitiesByDistance(deduplicated) : deduplicated;
 }
 
 export async function getMapCrowd(

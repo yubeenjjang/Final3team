@@ -194,6 +194,18 @@ select {
   transform-origin: bottom center;
   transition: filter 150ms ease, transform 150ms ease;
 }
+
+/*
+ * 축제 카드에는 가로 사진과 세로 포스터가 함께 들어온다.
+ * 원본 비율은 유지하고 카드 영역을 채우되, 세로 포스터는 위쪽 내용을 최대한
+ * 남기고 아래쪽이 더 많이 잘리도록 초점을 상단 8%에 둔다.
+ */
+.festival-card-image {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: 50% 8% !important;
+}
 .festival-map-marker-wrap {
   position: relative;
   display: grid;

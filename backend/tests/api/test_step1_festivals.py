@@ -11,10 +11,10 @@ from api.services import festival_store
 _FESTIVALS = "/api/v1/festivals"
 _LIST_FIELDS = {
     "festival_id", "name", "region_code", "venue_name", "lat", "lng", "start_date",
-    "end_date", "event_status", "thumbnail_url", "image_credit", "source", "last_synced_at",
+    "end_date", "event_status", "thumbnail_url", "image_url", "image_credit", "source", "last_synced_at",
 }
 _DETAIL_FIELDS = {
-    "address", "overview", "fee_text", "homepage_url", "image_url", "image_copyright",
+    "address", "overview", "fee_text", "homepage_url", "image_copyright",
     "source_ref", "is_mock",
 }
 _ROWS = (
@@ -85,6 +85,7 @@ def test_R6_all_mock_festivals_match_seed_data(client: TestClient) -> None:
             "end_date": end,
             "event_status": status,
             "thumbnail_url": f"{image_path}_2.jpg" if kind else None,
+            "image_url": f"{image_path}_1.jpg" if kind else None,
             "image_credit": credit,
             "source": "tourapi",
             "last_synced_at": "2026-11-22T09:00:00+09:00",
@@ -96,7 +97,6 @@ def test_R6_all_mock_festivals_match_seed_data(client: TestClient) -> None:
             "overview": f"{name} 소개(모의)",
             "fee_text": fee,
             "homepage_url": None,
-            "image_url": f"{image_path}_1.jpg" if kind else None,
             "image_copyright": (
                 {"type": kind, "credit": credit, "modify_allowed": kind == "Type1"}
                 if kind else None

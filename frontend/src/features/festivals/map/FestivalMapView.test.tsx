@@ -27,7 +27,8 @@ describe("FestivalMapView", () => {
                 name: index === 0 ? "한강뷰 카페" : `주변 맛집 ${index + 1}`,
                 lat: 37.57 + index * 0.0001,
                 lng: 126.97 + index * 0.0001,
-                distance_m: 320 + index * 10,
+                // 거리 구간 선별 뒤에도 8곳이 남도록 세 구간에 후보를 분산한다.
+                distance_m: [100, 150, 200, 250, 350, 450, 800, 900][index],
                 address: "서울 영등포구 여의도동",
                 source: "kakao_local",
               }))
@@ -253,7 +254,7 @@ describe("FestivalMapView", () => {
     fireEvent.click(screen.getByRole("button", { name: "한강뷰 카페 지도에서 보기" }));
     expect(screen.getByRole("application", { name: "한강뷰 카페 지도" })).toBeInTheDocument();
     expect(screen.getByLabelText("한강뷰 카페 상세 정보")).toHaveTextContent("서울 영등포구 여의도동");
-    expect(screen.getByLabelText("한강뷰 카페 상세 정보")).toHaveTextContent("320m · 도보 약 4분");
+    expect(screen.getByLabelText("한강뷰 카페 상세 정보")).toHaveTextContent("100m · 도보 약 2분");
     expect(screen.getByLabelText("한강뷰 카페 상세 정보")).toHaveTextContent("카카오 장소 검색");
     const cafeButton = screen.getByRole("button", { name: "한강뷰 카페 지도에서 보기" });
     expect(cafeButton).toHaveAttribute("aria-expanded", "true");
