@@ -171,23 +171,25 @@ def register(browser, service_db):
 
 @pytest.fixture
 def festivals(service_db):
-    """TourAPI 응답은 공개 축제와 공개 조건을 각각 어기는 행으로 대체한다."""
+    """공개 축제·공연·행사, 공개 조건을 충족하지 않는 행을 만든다."""
     key = uuid4().hex[:12]
     today = datetime.now(KST).date()
-    ids = {kind: f"fst_{key}{index}" for index, kind in enumerate(("public", "pending", "event"))}
+    ids = {kind: f"fst_{key}{index}" for index, kind in enumerate(("public", "pending", "event", "performance"))}
     rows = [
-        (ids["public"], "EV01", "approved", True),
-        (ids["pending"], "EV01", "pending", False),
-        (ids["event"], "EV03", "approved", True),
+        (ids["public"], "festival", "EV01", "approved", True),
+        (ids["pending"], "festival", "EV01", "pending", False),
+        (ids["event"], "event", "EV03", "approved", True),
+        (ids["performance"], "performance", "EV02", "approved", True),
     ]
     with service_db.begin() as db:
         db.execute(text("""
             INSERT INTO public.festivals
                 (festival_id, title, region_code, category, source_class_level2, review_status,
                  published_at, start_date, end_date, last_synced_at)
-            VALUES (:id, :title, 'SEOUL', 'festival', :source_class, :status,
+            VALUES (:id, :title, 'SEOUL', :category, :source_class, :status,
                     CASE WHEN :published THEN now() ELSE NULL END, :start, :end, now())
-        """), [{"id": fid, "title": f"통합시험 {key}", "source_class": source_class, "status": status,
+        """), [{"id": fid, "title": f"통합시험 {key}", "category": category,
+                "source_class": source_class, "status": status,
                 "published": published, "start": today, "end": today + timedelta(days=3)}
-               for fid, source_class, status, published in rows])
+               for fid, category, source_class, status, published in rows])
     return ids, key

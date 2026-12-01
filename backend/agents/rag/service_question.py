@@ -8,6 +8,7 @@ import os
 from datetime import datetime, timezone
 
 from agents.rag.answer_question import answer_festival_question
+from api.festival_visibility import PUBLIC_FESTIVAL_SQL
 
 
 def answer_published_festival_question(
@@ -19,8 +20,8 @@ def answer_published_festival_question(
         raise ValueError("festival_id is required")
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT title FROM public.festivals "
-            "WHERE festival_id = %s AND published_at IS NOT NULL",
+            "SELECT f.title FROM public.festivals f "
+            f"WHERE f.festival_id = %s AND {PUBLIC_FESTIVAL_SQL}",
             (festival_id,),
         )
         festival = cursor.fetchone()
