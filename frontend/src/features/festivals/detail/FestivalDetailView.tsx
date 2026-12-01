@@ -282,17 +282,21 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
 
   return (
     <div className="space-y-6 px-4 py-3 pb-6">
-      <section className="space-y-4">
-        <div className="relative aspect-[3/1] w-full overflow-hidden rounded-card-lg border border-line-light bg-surface-soft/45 shadow-card">
+      <section
+        aria-label="축제 상세 소개"
+        className="space-y-4"
+      >
+        <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.35fr)] items-start gap-4 md:grid-cols-[280px_minmax(0,1fr)] md:gap-6">
+          <div className="relative aspect-square w-full overflow-hidden rounded-card-lg border border-line-light bg-surface-soft/45 shadow-card">
           {showHeroImage && heroImage ? (
             <Image
               src={heroImage}
               alt={festival.name}
               fill
-              sizes="(max-width: 767px) 100vw, 1100px"
+              sizes="(max-width: 767px) 40vw, 280px"
               unoptimized
               onError={() => setFailedHeroSrc(heroImage)}
-              className="bg-ink/5 object-cover object-center"
+              className="festival-card-image bg-ink/5"
             />
           ) : (
             <FestivalImagePlaceholder />
@@ -308,23 +312,23 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
             appearance="icon"
             className="absolute right-2 top-0.5 z-10"
           />
-        </div>
-
-        <div className="min-w-0 space-y-2">
-          <div className="flex items-start gap-2">
-            <span className="mt-1 h-6 w-1.5 shrink-0 rounded-chip bg-brand" />
-            <h1 className="text-[24px] font-black leading-tight tracking-tight text-ink">{festival.name}</h1>
           </div>
-          {festival.overview ? <p className="text-sm leading-relaxed text-muted">{festival.overview}</p> : null}
-        </div>
-      </section>
 
-      <div aria-label="기본 정보" className="grid grid-cols-2 gap-2">
-        <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><CalendarDays className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="font-semibold">{periodText}</span></div>
-        <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><MapPin className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{festival.venue_name ?? festival.address ?? "장소 미정"}</span></div>
-        {festival.fee_text ? <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><Ticket className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{festival.fee_text}</span></div> : null}
-        <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><Compass className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{regionLabel}</span></div>
-      </div>
+          <div className="min-w-0 space-y-3 pt-1">
+            <div className="flex items-start gap-2">
+              <span className="mt-1 h-6 w-1.5 shrink-0 rounded-chip bg-brand" />
+              <h1 className="text-xl font-black leading-tight tracking-tight text-ink sm:text-[24px]">{festival.name}</h1>
+            </div>
+            <div aria-label="기본 정보" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><CalendarDays className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="font-semibold">{periodText}</span></div>
+              <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><MapPin className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{festival.venue_name ?? festival.address ?? "장소 미정"}</span></div>
+              {festival.fee_text ? <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><Ticket className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{festival.fee_text}</span></div> : null}
+              <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><Compass className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{regionLabel}</span></div>
+            </div>
+          </div>
+        </div>
+        {festival.overview ? <p className="text-sm leading-relaxed text-muted">{festival.overview}</p> : null}
+      </section>
 
       {/* 축제 정보 박스 */}
       {festival.address || festival.homepage_url ? (

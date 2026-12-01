@@ -173,8 +173,9 @@ describe("F7 festival detail", () => {
 
     const heroImage = screen.getByAltText("테스트 문화 축제");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(heroImage.className).toContain("object-cover");
-    expect(heroImage.parentElement).toHaveClass("aspect-[3/1]");
+    expect(heroImage).toHaveClass("festival-card-image");
+    expect(heroImage.parentElement).toHaveClass("aspect-square");
+    expect(screen.getByLabelText("축제 상세 소개").firstElementChild).toHaveClass("grid");
     expect(screen.queryByLabelText("축제 목록으로")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("공유하기")).not.toBeInTheDocument();
     expect(screen.getByText("테스트 한 줄 소개입니다.")).toBeInTheDocument();
