@@ -105,7 +105,7 @@ class OpenAIChatLLMClient:
         model: str | None = None,
         api_key: str | None = None,
         base_url: str | None = None,
-        timeout: float = 60.0,
+        timeout: float = 120.0,  # 긴 원문은 응답이 60초 가까이 걸림(12/1 DDP 건축투어 59초·시간 초과 2회)
         http_client: httpx2.Client | None = None,
     ) -> None:
         self.model = resolve_model(model)
