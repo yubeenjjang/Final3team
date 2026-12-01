@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { Heart, House, LoaderCircle, MapPinned } from "lucide-react";
+import { House, LoaderCircle, MapPinned } from "lucide-react";
 import { KakaoMap } from "@/components/KakaoMap";
 import { TabPageHero } from "@/components/TabPageHero";
 import { ApiError } from "@/lib/api/client";
@@ -12,6 +12,8 @@ import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
+
+const DEFAULT_RETURN_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
 
 type ViewState =
   | { kind: "input" }
@@ -102,7 +104,6 @@ function ReturnRouteHero({ ready }: { ready: boolean }) {
           <span className="flex items-center gap-2">
             {ready ? <House size={22} className="shrink-0 text-brand" aria-hidden="true" /> : null}
             <span>집으로 <span className="text-brand">가는 길</span></span>
-            {ready ? null : <Heart size={19} className="shrink-0 fill-current text-brand" aria-hidden="true" />}
           </span>
         }
         subtitle={ready ? "축제의 마지막, 안전하고 편리한 귀갓길을 찾아드려요." : "축제의 마지막 귀갓길까지 함께해요."}
@@ -143,8 +144,9 @@ function FestivalMapPreview({ festival }: { festival: SelectedFestival | null })
 }
 
 export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; routeId?: string }) {
+  const initialFestivalId = festivalId ?? (routeId ? undefined : DEFAULT_RETURN_FESTIVAL_ID);
   const [festival, setFestival] = useState<SelectedFestival | null>(null);
-  const [festivalLoading, setFestivalLoading] = useState(Boolean(festivalId));
+  const [festivalLoading, setFestivalLoading] = useState(Boolean(initialFestivalId));
   const [festivalError, setFestivalError] = useState<string | null>(null);
   const [inputs, setInputs] = useState<RouteInputs>({ originType: "festival", originText: "", destination: "", preference: "fastest" });
   const [scenario, setScenario] = useState<MockScenario>("");
@@ -157,13 +159,13 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
   const [lookingUp, setLookingUp] = useState(Boolean(routeId));
 
   useEffect(() => {
-    if (!festivalId) return;
+    if (!initialFestivalId) return;
 
     const controller = new AbortController();
     festivalRequest.current = controller;
     const { signal } = controller;
 
-    getFestivalDetail(festivalId, signal)
+    getFestivalDetail(initialFestivalId, signal)
       .then((selected) => { if (!signal.aborted) setFestival(selected); })
       .catch((error: unknown) => {
         if (!signal.aborted) {
@@ -173,7 +175,7 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
       .finally(() => { if (!signal.aborted) setFestivalLoading(false); });
 
     return () => controller.abort();
-  }, [festivalId]);
+  }, [initialFestivalId]);
 
   const routeAccess = useRef<RouteAccess | undefined>(undefined);
 

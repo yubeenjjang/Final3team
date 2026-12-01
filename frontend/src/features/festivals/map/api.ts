@@ -58,7 +58,7 @@ interface FacilitiesResponse {
 }
 
 export const FACILITY_GROUPS = {
-  transport: ["subway_station", "bus_stop", "bike_zone", "taxi_stand"],
+  transport: ["subway_station", "bus_stop", "bike_zone"],
   food: ["food", "attraction"],
   safety: ["toilet", "parking", "hospital", "emergency"],
 } as const satisfies Record<string, readonly FacilityCategory[]>;

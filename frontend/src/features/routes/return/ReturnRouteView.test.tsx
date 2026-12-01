@@ -11,6 +11,9 @@ vi.mock("@/components/KakaoMap", () => ({ KakaoMap: vi.fn(() => null) }));
 const FESTIVAL = {
   festival_id: "fst_000001", name: "광화문 겨울빛 축제", venue_name: "광화문광장", lat: 37.5759, lng: 126.9768, is_mock: true,
 };
+const DEFAULT_FESTIVAL = {
+  festival_id: "fst_01M835BMB1QD1DFYQEN3GR8FVK", name: "청계천의 빛", venue_name: "청계천 청계광장 일대", lat: 37.569, lng: 126.9783,
+};
 const ACCESS = { id: "rr_route01", token: "rrt_test" };
 const QUEUED = {
   route_request_id: ACCESS.id, route_status: "queued", route_access_token: ACCESS.token, retry_after_s: 2, is_mock: true,
@@ -122,14 +125,31 @@ describe("F8 return route flow", () => {
     });
   });
 
+  it("selects 청계천의 빛 by default and omits the heart from the heading", async () => {
+    reply(DEFAULT_FESTIVAL);
+    const { container } = render(<ReturnRouteView />);
+    await flush();
+
+    expect(screen.getByText(DEFAULT_FESTIVAL.name)).toBeInTheDocument();
+    expect(fetchApi.mock.calls[0][0]).toBe(
+      `http://localhost:8000/api/v1/festivals/${DEFAULT_FESTIVAL.festival_id}`,
+    );
+    expect(container.querySelector(".lucide-heart")).not.toBeInTheDocument();
+    expect(map.mock.lastCall?.[0]).toMatchObject({
+      center: { lat: DEFAULT_FESTIVAL.lat, lng: DEFAULT_FESTIVAL.lng },
+    });
+  });
+
   it("searches and selects a festival, submits a custom origin and opens the sync result", async () => {
     vi.stubEnv("NEXT_PUBLIC_SHOW_MOCK_TOOLS", "1");
+    reply(DEFAULT_FESTIVAL);
     render(<ReturnRouteView />);
-    fireEvent.click(screen.getByRole("button", { name: /축제 검색 및 선택/ }));
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(DEFAULT_FESTIVAL.name) }));
     fireEvent.change(screen.getByRole("searchbox", { name: "축제 검색" }), { target: { value: "겨울빛" } });
     reply({ items: [FESTIVAL], total: 1, is_mock: true });
     await flush(250);
-    expect(new URL(String(fetchApi.mock.calls[0][0])).searchParams.get("q")).toBe("겨울빛");
+    expect(new URL(String(fetchApi.mock.calls[1][0])).searchParams.get("q")).toBe("겨울빛");
     fireEvent.click(screen.getByRole("button", { name: new RegExp(FESTIVAL.name) }));
     fireEvent.change(screen.getByLabelText("출발지"), { target: { value: "place" } });
     fireEvent.change(screen.getByLabelText("출발 장소"), { target: { value: "시청역" } });
@@ -141,11 +161,11 @@ describe("F8 return route flow", () => {
     findRoute();
     await flush(5000);
 
-    expect(fetchApi).toHaveBeenCalledTimes(2);
-    expect(submittedRequest(1)).toMatchObject({
+    expect(fetchApi).toHaveBeenCalledTimes(3);
+    expect(submittedRequest(2)).toMatchObject({
       festival_id: FESTIVAL.festival_id, origin: { type: "place", query: "시청역" }, route_preference: "min_walk",
     });
-    expect(new Headers(fetchApi.mock.calls[1][1]?.headers).get("X-Mock-Scenario")).toBe("sync_ready");
+    expect(new Headers(fetchApi.mock.calls[2][1]?.headers).get("X-Mock-Scenario")).toBe("sync_ready");
     expect(screen.getByRole("button", { name: /38분/ })).toBeInTheDocument();
   });
 
