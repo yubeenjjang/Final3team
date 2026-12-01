@@ -198,3 +198,5 @@ Windows Python 3.12에서 내부 연결·임베딩 어댑터 시험 6개와 기�
 ### 12/1 W27 제출 전 상태 확인
 
 `dayoung ebfa8a5`의 `agents/rag/service_question.py`는 공개 축제만 질문 대상으로 받아 승인 문서 검색·답변 경계에 연결한다. Windows Python 3.14.8에서 공개 축제 확인, 답변 인용, 질문 검색의 고정 응답 단위 시험 **17개 통과**. [커밋·명령·출력](../Step%203/evidence/W27_dayoung_ebfa8a5_agent_tests_2026-12-01.txt)을 남겼다. 12/1 확인한 `main 65d6a42`에는 `service_question.py`가 아직 없다. 일회용 PostgreSQL 029 적용 상태에서 관리자 승인 API→검색→답변을 연속 검증하는 시험 코드는 `dayoung`에 있지만, 이 환경에서는 Docker가 없어 실행하지 못했다. 운영 DB와 A06 챗봇 연결도 아직 확인되지 않았다. 따라서 W27의 구현·계약 시험 결과와 서비스 연속 검증 미완료를 나눠 인계한다.
+
+**12/1 맥북 후속 실행:** `dayoung 30cb252`·Python 3.14.7·일회용 PostgreSQL에 001~030을 적용한 뒤 `tests/api/test_rag_documents_postgres.py`가 **1 passed, 17 warnings in 0.70s**였다. 같은 DB의 승인 API→검색→고정 답변 인용을 검증했다. [실행 증빙](../Step%203/evidence/W27_mac_postgres_2026-12-01.txt). 위 문단의 "Docker가 없어 실행하지 못했다"는 Windows에서의 이전 상태이며, 맥북에서는 검증이 완료됐다. 실제 OpenAI 임베딩·답변 생성과 A06 화면 연결은 시험 범위 밖이다.
