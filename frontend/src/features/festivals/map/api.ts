@@ -10,7 +10,6 @@ export type FacilityCategory =
   | "bus_stop"
   | "bike_zone"
   | "taxi_stand"
-  | "food"
   | "convenience_store"
   | "attraction";
 
@@ -155,7 +154,7 @@ function mockFacilities(
     hospital: ["지역 종합병원", "가까운 내과의원"], emergency: ["지역 응급의료센터", "24시간 응급실"],
     subway_station: ["주변 지하철역", "인근 환승역"], bus_stop: ["축제장 버스정류장", "인근 버스정류장"],
     bike_zone: ["공공자전거 대여소", "자전거 주차장"], taxi_stand: ["택시 승강장", "인근 택시 승강장"],
-    food: ["축제장 맛집", "한강뷰 카페"], convenience_store: ["축제장 편의점", "가까운 편의점"],
+    convenience_store: ["축제장 편의점", "가까운 편의점"],
     attraction: ["주변 전망 명소", "인근 문화공간"],
   };
   return categories.flatMap((category, categoryIndex) => names[category].map((name, itemIndex) => {
@@ -318,7 +317,6 @@ export const FACILITY_LABELS: Record<FacilityCategory, string> = {
   bus_stop: "버스정류장",
   bike_zone: "자전거주차장",
   taxi_stand: "택시승강장",
-  food: "맛집·카페",
   convenience_store: "편의점",
   attraction: "관광지",
 };
@@ -332,7 +330,6 @@ export const FACILITY_SYMBOLS: Record<FacilityCategory, string> = {
   bus_stop: "🚌",
   bike_zone: "🚲",
   taxi_stand: "🚕",
-  food: "🍴",
   convenience_store: "🏪",
   attraction: "★",
 };

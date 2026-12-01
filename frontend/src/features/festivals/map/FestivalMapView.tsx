@@ -11,8 +11,8 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  Store,
   TrainFront,
-  Utensils,
   Users,
 } from "lucide-react";
 import { KakaoMap, type KakaoMapArea, type KakaoMapMarker, type KakaoMapPoint } from "@/components/KakaoMap";

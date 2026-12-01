@@ -126,19 +126,19 @@ describe("F7 festival detail", () => {
           JSON.stringify({
             items: [
               {
-                facility_id: "food_1",
-                category: "food",
-                name: "테스트 맛집",
+                facility_id: "store_1",
+                category: "convenience_store",
+                name: "테스트 편의점",
                 lat: 37.5762,
                 lng: 126.9771,
                 distance_m: 240,
-                address: "서울특별시 종로구 맛집로 2",
+                address: "서울특별시 종로구 세종대로 2",
                 source: "kakao_local",
               },
               ...[560, 480, 320, 160].map((distance) => ({
-                facility_id: `food_${distance}`,
-                category: "food",
-                name: `맛집 ${distance}m`,
+                facility_id: `store_${distance}`,
+                category: "convenience_store",
+                name: `편의점 ${distance}m`,
                 lat: 37.5762,
                 lng: 126.9771,
                 distance_m: distance,
@@ -199,33 +199,33 @@ describe("F7 festival detail", () => {
     expect(
       screen.getByRole("link", { name: "지도 탭으로 이동해서 자세히 보기" }),
     ).toHaveAttribute("href", "/map?festival=fst_000001");
-    const foodButton = screen.getByRole("button", { name: "주변 맛집 정보 보기" });
-    expect(foodButton).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(foodButton);
-    expect(foodButton).toHaveAttribute("aria-pressed", "true");
+    const storeButton = screen.getByRole("button", { name: "주변 편의점 정보 보기" });
+    expect(storeButton).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(storeButton);
+    expect(storeButton).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => {
-      expect(screen.getByText("테스트 맛집")).toBeInTheDocument();
+      expect(screen.getByText("테스트 편의점")).toBeInTheDocument();
     });
     const nearbyList = document.getElementById("festival-nearby-list");
     expect(Array.from(nearbyList?.children ?? [], (item) => item.querySelector("strong")?.textContent)).toEqual([
-      "맛집 160m", "테스트 맛집", "맛집 320m", "맛집 480m",
+      "편의점 160m", "테스트 편의점", "편의점 320m", "편의점 480m",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
-    expect(screen.getByRole("button", { name: "맛집 560m 상세 정보 보기" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "편의점 560m 상세 정보 보기" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "접기" }));
-    expect(screen.queryByRole("button", { name: "맛집 560m 상세 정보 보기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "편의점 560m 상세 정보 보기" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
     fireEvent.click(screen.getByRole("button", { name: "주변 화장실 정보 보기" }));
     await screen.findByText("주변 화장실 정보가 없어요.");
     expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
-    fireEvent.click(foodButton);
+    fireEvent.click(storeButton);
     await screen.findByRole("button", { name: "더 보기" });
-    expect(screen.queryByRole("button", { name: "맛집 560m 상세 정보 보기" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "테스트 맛집 상세 정보 보기" }));
-    expect(screen.getByRole("article", { name: "테스트 맛집 상세 정보" })).toHaveTextContent(
-      "서울특별시 종로구 맛집로 2",
+    expect(screen.queryByRole("button", { name: "편의점 560m 상세 정보 보기" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "테스트 편의점 상세 정보 보기" }));
+    expect(screen.getByRole("article", { name: "테스트 편의점 상세 정보" })).toHaveTextContent(
+      "서울특별시 종로구 세종대로 2",
     );
-    expect(screen.queryByRole("link", { name: /주변 맛집/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /주변 편의점/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/정보는 준비 중이에요/)).not.toBeInTheDocument();
 
     const returnLink = screen.getByRole("link", { name: /귀가 경로 보기/ });
