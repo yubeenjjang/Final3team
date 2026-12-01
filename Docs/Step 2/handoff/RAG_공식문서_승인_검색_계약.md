@@ -1,6 +1,6 @@
 # W27 공식 문서 승인·검색 연결 계약 초안
 
-> 2026-11-26, `dayoung` 검색 코드와 `ohyun 4f81832`의 관리자 승인 API 계약 대조. 기획서 FR-K01~K05, WBS W27, DB 001·009·029 스키마를 기준으로 한다. 승인 API는 `ohyun` 브랜치에 구현됐고, 이 문서 작성 시점에는 `main`에 병합되지 않았다. 실제 서비스 연결 완료로 해석하지 않는다.
+> 2026-12-01 기준. 기획서 FR-K01~K05, WBS W27, DB 001·009·029 스키마를 기준으로 한다. 승인 API는 `main`에 병합됐다. 공개 축제→승인 문서 답변 연결은 `dayoung`에 있으며 `main` 병합 전이다. 실제 서비스의 A06 챗봇까지 연결 완료로 해석하지 않는다.
 
 ## 1. 현재 확인된 것
 
@@ -10,7 +10,7 @@
 | 검색 | `approved`·축제 ID·효력기간·임베딩 모델/버전이 맞는 청크만 조회 | `backend/agents/rag/search.py` |
 | 승인 상태 필터 | 별도 `rag_scratch`에서 `pending → approved → rejected`의 비노출→노출→비노출 재현 | `backend/agents/rag/check_pgvector_sample.py`, RAG 샘플 기록 |
 | 답변 | 짧게 바꿔 쓴 공식 안내 샘플 11문항의 답변/보류 검증 | `backend/agents/rag/evaluate_answers.py` |
-| 관리자 승인 | 오현님 `ohyun 4f81832`에서 A83~A85 목록·상세·승인/반려 API, 운영자 권한·checksum 검사·이력·개정본 효력 종료 구현. 실제 서비스 검색과 연속 호출은 병합 후 확인 | `backend/api/routers/admin/rag_documents.py`, DB 029, 인계 현황표 1-3절 |
+| 관리자 승인 | A83~A85 목록·상세·승인/반려 API가 `main`에 병합됐다. 운영자 권한·checksum 검사·이력·개정본 효력 종료를 일회용 DB에서 확인했다. | `backend/api/routers/admin/rag_documents.py`, DB 029, 12/1 W27 시험 증빙 |
 
 ## 2. 실제 연결 시 지킬 계약
 
@@ -40,7 +40,7 @@
 
 현재 별도 시험 DB의 10/10과 11문항 답변 시험은 **검색 필터와 샘플 판단의 부분 검증**이다. 위 관리자 권한·개정본·운영 API 수용 시험 결과로 대체하지 않는다.
 
-**오현님 구현 대조(2026-11-26):** `ohyun 4f81832`의 PostgreSQL 시험은 승인 전 비노출→승인 후 노출, 권한 없는 승인 거절, 반려, checksum 변경 409, 개정본 승인 전후 효력 경계를 자체 SQL로 검사한다. `dayoung`의 `search_festival_evidence`는 같은 `approved`·축제 ID·효력기간·모델/버전 조건을 사용한다. 운영 DB의 `document_id`·`chunk_id`는 UUID이므로 검색 결과에서는 문자열로 정규화해 답변 `citation_ids`와 연결한다. 이 형식 연결은 단위 시험으로 확인했다. **A85 API를 호출한 뒤 동일 실제 DB에서 우리 검색 함수와 답변 생성까지 이어간 시험은 아직 없다.** API가 `main`에 병합되고 DB 029가 적용되면 승인 전·후·개정판·거절·권한 오류를 같은 DB에서 재검증한다.
+**12/1 연속 시험:** A85 API 승인 전후를 같은 일회용 PostgreSQL에서 `dayoung` 검색·답변 연결 함수로 확인했다. 승인 전 답변 보류, 승인 후 문서 ID·출처 URL 인용, 개정본 효력 경계, 반려·권한·checksum 오류를 검사했다. `document_id`·`chunk_id`는 UUID에서 문자열로 정규화해 답변 인용과 연결한다. 임베딩 벡터와 답변 생성기는 고정 시험 값이다. 실제 공식 문서 적재·실제 모델 답변·A06 화면 연속 실행은 아직 별개다.
 
 ## 5. 공개 축제에서 승인 문서 답변까지 읽기 전용 연결
 
@@ -54,7 +54,7 @@ python -m agents.rag.service_question --festival-id '<공개 축제 ID>' --quest
 
 이 경로는 운영 DB에 공식 문서가 `pending` 적재되고 A85로 승인된 뒤 검색·답변을 읽기 전용으로 확인하는 수단이다. **현재 단위 시험은 공개/비공개 분기와 함수 연결만 확인했다.** 같은 DB에서 `pending → 승인 → 답변 → 개정본 대체`를 끝까지 확인한 결과와 A06 워커 연결은 별도로 남긴다.
 
-일회용 PostgreSQL에 마이그레이션과 `TEST_DB_URL`·`TEST_DB_APP_URL`을 설정하면 `python -m pytest tests/api/test_rag_documents_postgres.py -q`에서 A85 승인 전 답변 보류, 승인 후 원본 인용, 개정본 효력 시작 후 새 문서 인용을 같은 DB로 검사한다. 답변 생성기는 시험용 고정 응답이고 임베딩 벡터도 시험용이므로 **실제 모델 품질 시험으로 세지 않는다**. 12/1 로컬 실행은 DB 시험 환경변수가 없어 건너뛰었으며, 실제 DB 연속 시험 완료로 기록하지 않는다.
+일회용 PostgreSQL에 마이그레이션과 `TEST_DB_URL`·`TEST_DB_APP_URL`을 설정하면 `python -m pytest tests/api/test_rag_documents_postgres.py -q`에서 A85 승인 전 답변 보류, 승인 후 원본 인용, 개정본 효력 시작 후 새 문서 인용을 같은 DB로 검사한다. 답변 생성기는 시험용 고정 응답이고 임베딩 벡터도 시험용이므로 **실제 모델 품질 시험으로 세지 않는다**. 12/1 Mac 실행 결과는 아래에 기록했다.
 
 ### 12/1 맥북 일회용 DB 재현 명령
 
@@ -83,4 +83,6 @@ unset DB_MIGRATION_DSN TEST_DB_URL TEST_DB_APP_URL
 
 마이그레이션은 001부터 현재 마지막 번호까지 적용돼야 한다. 시험 출력이 `skipped`라면 `TEST_DB_URL` 또는 `TEST_DB_APP_URL`이 빠진 것이므로 통과로 기록하지 않는다. 결과를 기록할 때 실행 커밋, Python 버전, 적용된 마이그레이션 번호, pytest 통과/실패, 승인 전·후·개정본 인용 결과를 함께 남긴다. 이 명령은 실제 PostgreSQL·승인 API·벡터 검색을 연결하지만 임베딩과 답변 생성은 고정 시험 값이다. A06 챗봇 화면 연결은 W59 일정에서 별도로 검증한다.
 
-**12/1 실행 결과:** 다영님 맥북의 `dayoung 30cb252`, Python 3.14.7, 일회용 `pgvector/pgvector:pg17`에서 마이그레이션 001~030 적용 후 위 시험이 **1 passed, 17 warnings in 0.70s**였다. 경고는 LangSmith의 Python 3.14 사용 중단 예정 API 경고다. [경로를 가린 실행 증빙](../../Step%203/evidence/W27_mac_postgres_2026-12-01.txt)을 남겼다. 같은 DB에서 승인 API와 검색·답변 경계를 확인했으나 임베딩·답변 생성은 고정값이고 A06 챗봇은 시험하지 않았다. 일회용 컨테이너 종료 여부는 사용자 확인 전이다.
+**12/1 실행 결과:** 다영님 맥북의 `dayoung 30cb252`, Python 3.14.7, 일회용 `pgvector/pgvector:pg17`에서 마이그레이션 001~030 적용 후 위 시험이 **1 passed, 17 warnings in 0.70s**였다. 경고는 LangSmith의 Python 3.14 사용 중단 예정 API 경고다. [경로를 가린 실행 증빙](../../Step%203/evidence/W27_mac_postgres_2026-12-01.txt)을 남겼다. 같은 DB에서 승인 API와 검색·답변 경계를 확인했으나 임베딩·답변 생성은 고정값이고 A06 챗봇은 시험하지 않았다. 일회용 컨테이너는 사용자 확인 후 종료됐다.
+
+**실제 공식 원문 준비:** 12/8 대표 후보인 서울한국춤페스티벌의 [서울시 펀서울 원문 후보](../../Step%203/evidence/W27_공식_원문_후보_2026-12-01.md)를 12/1 확인했다. 축제 ID·원문 URL·기간·안내 항목을 연결했고, 게시 시각·운영 주체 확인과 관리자 승인 전에는 `pending` 후보로만 취급한다. 이는 위 고정값 DB 시험과 다른 단계다.
