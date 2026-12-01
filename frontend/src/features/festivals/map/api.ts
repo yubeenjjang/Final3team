@@ -57,6 +57,59 @@ interface FacilitiesResponse {
   items: MapFacility[];
 }
 
+const BUS_STOP_MERGE_DISTANCE_M = 35;
+const COLOCATED_FACILITY_DISTANCE_M = 8;
+
+function normalizeBusStopName(name: string): string {
+  return name
+    .normalize("NFKC")
+    .toLocaleLowerCase("ko-KR")
+    .replace(/(?:버스)?정류장|정류소/g, "")
+    .replace(/[\s\-_.·,()[\]{}]/g, "");
+}
+
+function distanceBetweenFacilities(left: MapFacility, right: MapFacility): number {
+  const latitudeRadians = ((left.lat + right.lat) / 2) * (Math.PI / 180);
+  const latitudeMeters = (left.lat - right.lat) * 111_320;
+  const longitudeMeters = (left.lng - right.lng) * 111_320 * Math.cos(latitudeRadians);
+  return Math.hypot(latitudeMeters, longitudeMeters);
+}
+
+/**
+ * 서울 버스 데이터에는 같은 정류장을 방향/승강장별 행으로 나눈 항목이 섞여 있다.
+ * 지도에서는 이들을 모두 표시하면 한 장소에 마커가 2~3개 겹쳐 보이므로,
+ * ARS 번호가 같거나 이름이 같고 가까운 정류장은 가장 가까운 한 항목으로 묶는다.
+ * 대표 항목의 원본 좌표는 그대로 사용하며 화면상 보정을 위해 좌표를 이동시키지 않는다.
+ */
+export function deduplicateMapFacilities(items: MapFacility[]): MapFacility[] {
+  const result: MapFacility[] = [];
+
+  // API가 가까운 순서로 내려 주므로 먼저 나온(가장 가까운) 대표 항목을 유지한다.
+  // 다른 시설 종류의 기존 순서는 바꾸지 않는다.
+  for (const item of items) {
+    if (item.category !== "bus_stop") {
+      result.push(item);
+      continue;
+    }
+
+    const normalizedName = normalizeBusStopName(item.name);
+    const duplicate = result.some((candidate) => {
+      if (candidate.category !== "bus_stop") return false;
+      if (item.ref_code && candidate.ref_code && item.ref_code === candidate.ref_code) return true;
+
+      const distance = distanceBetweenFacilities(item, candidate);
+      if (distance <= COLOCATED_FACILITY_DISTANCE_M) return true;
+      return Boolean(normalizedName) &&
+        normalizedName === normalizeBusStopName(candidate.name) &&
+        distance <= BUS_STOP_MERGE_DISTANCE_M;
+    });
+
+    if (!duplicate) result.push(item);
+  }
+
+  return result;
+}
+
 export const FACILITY_GROUPS = {
   transport: ["subway_station", "bus_stop", "bike_zone"],
   food: ["food", "attraction"],
@@ -119,7 +172,7 @@ export async function listMapFacilities({
       timeoutMs: 12_000,
     },
   );
-  return response.items;
+  return deduplicateMapFacilities(response.items);
 }
 
 export async function getMapCrowd(

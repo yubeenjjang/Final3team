@@ -52,6 +52,16 @@ describe("FestivalMapView", () => {
                   source: "seoul_bus_stop",
                   ref_code: "01123",
                 },
+                {
+                  facility_id: "bus_1_duplicate",
+                  category: "bus_stop",
+                  name: "청계광장 버스정류장",
+                  lat: 37.56905,
+                  lng: 126.97804,
+                  distance_m: 84,
+                  source: "seoul_bus_stop",
+                  ref_code: "01999",
+                },
               ],
         });
       }
@@ -214,6 +224,7 @@ describe("FestivalMapView", () => {
     );
     const busMarker = document.querySelector<HTMLElement>('[title="청계광장 정류소 · 버스정류장"]');
     expect(busMarker?.firstElementChild).toHaveClass("festival-map-marker--centered");
+    expect(document.querySelectorAll('[title*="청계광장"][title*="버스정류장"]')).toHaveLength(1);
     fireEvent.click(busMarker!);
     expect(await screen.findByRole("article", { name: "청계광장 정류소 상세 정보" })).toHaveTextContent(
       "정류소 번호 (ARS)01123",

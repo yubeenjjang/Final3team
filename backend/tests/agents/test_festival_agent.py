@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import httpx2
@@ -5,6 +6,7 @@ import pytest
 
 from agents import festival_agent
 from api.schemas.assistant import AssistantRequest
+from api.schemas.festivals import FestivalQuery
 
 
 class FakeClient:
@@ -64,15 +66,79 @@ def test_weekend_dates_are_calculated_by_code_not_the_model():
     assert festival_agent._weekend("2026-12-01") == ("2026-12-05", "2026-12-06")
     assert festival_agent._normalize_tool_args(
         "search_festivals",
-        {"date_from": "2023-10-14", "date_to": "2023-10-15", "status": "ongoing"},
-        "이번 주말에 하는 축제 알려줘",
+        {"region": "서울", "date_from": "2023-10-14", "date_to": "2023-10-15", "status": "ongoing"},
+        "이번 주말 서울 축제 알려줘",
         "2026-12-01",
     ) == {
+        "region": "SEOUL",
         "date_from": "2026-12-05",
         "date_to": "2026-12-06",
         "status": "ongoing,upcoming",
         "page_size": 5,
     }
+
+
+@pytest.mark.parametrize(("region", "code"), [
+    (" 서울특별시 ", "SEOUL"), ("busan", "BUSAN"), ("부산광역시", "BUSAN"),
+    ("경기도", "GYEONGGI"), ("강원특별자치도", "GANGWON"), ("전국", "ALL"),
+])
+def test_search_region_normalizes_to_a_valid_api_code(region, code):
+    args = festival_agent._normalize_tool_args("search_festivals", {"region": region}, "축제 알려줘", None)
+    assert FestivalQuery.model_validate(args).region == code
+
+
+@pytest.mark.parametrize("query", ["청계천의 빛 축제", "청계천의 빛 페스티벌"])
+def test_run_retries_empty_title_search_then_fetches_crowd_and_toilets(monkeypatch, query):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
+    festival_id = "fst_01M835BMB1QD1DFYQEN3GR8FVK"
+    search = {"region": "서울특별시", "q": query, "page_size": 5}
+    crowd = {"festival_id": festival_id}
+    facilities = {"festival_id": festival_id, "category": "toilet"}
+    answer = "청계천의 빛 주변은 혼잡도 보통이며 광화문우체국 화장실을 이용할 수 있어요."
+    messages = [
+        {"tool_calls": [{
+            "id": f"call_{name}", "type": "function",
+            "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)},
+        }]}
+        for name, args in [("search_festivals", search), ("get_crowd", crowd), ("get_facilities", facilities)]
+    ]
+    fake_client = FakeClient([
+        response({"choices": [{"message": message}]})
+        for message in [*messages, {"content": answer}]
+    ])
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: fake_client)
+    calls = []
+    results = iter([
+        {"items": []},
+        {"items": [{"festival_id": festival_id, "name": "청계천의 빛"}]},
+        {"areas": [{"congest_level": "보통"}]},
+        {"items": [{"name": "광화문우체국 화장실"}]},
+    ])
+
+    def record_call(name, args):
+        calls.append((name, args))
+        return {"ok": True, "data": next(results)}
+
+    monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *_args: SimpleNamespace(execute=record_call))
+    job = SimpleNamespace(query=AssistantRequest(
+        request_id="assistant-test-light", message="청계천의 빛 혼잡도·화장실 알려줘",
+    ))
+
+    assert festival_agent.run(job, lambda _: None)["answer"] == answer
+    assert calls == [
+        ("search_festivals", {**search, "region": "SEOUL"}),
+        ("search_festivals", {**search, "region": "SEOUL", "q": "청계천의 빛"}),
+        ("get_crowd", crowd), ("get_facilities", facilities),
+    ]
+    tool_results = [
+        json.loads(message["content"])["data"]
+        for message in fake_client.calls[-1][1]["json"]["messages"] if message["role"] == "tool"
+    ]
+    assert tool_results == [
+        {"items": [{"festival_id": festival_id, "name": "청계천의 빛"}]},
+        {"areas": [{"congest_level": "보통"}]},
+        {"items": [{"name": "광화문우체국 화장실"}]},
+    ]
 
 
 def test_answer_removes_markdown_that_the_chat_ui_does_not_render():

@@ -20,12 +20,35 @@ from agents.tools import FESTIVAL_TOOLS, ToolExecutor
 DEFAULT_MODEL = "gpt-4o-mini"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 
+_REGION_NAMES = {
+    "SEOUL": ("서울", "서울시", "서울특별시"),
+    "BUSAN": ("부산", "부산시", "부산광역시"),
+    "DAEGU": ("대구", "대구시", "대구광역시"),
+    "INCHEON": ("인천", "인천시", "인천광역시"),
+    "GWANGJU": ("광주", "광주광역시"),
+    "DAEJEON": ("대전", "대전시", "대전광역시"),
+    "ULSAN": ("울산", "울산시", "울산광역시"),
+    "SEJONG": ("세종", "세종시", "세종특별자치시"),
+    "GYEONGGI": ("경기", "경기도"),
+    "GANGWON": ("강원", "강원도", "강원특별자치도"),
+    "CHUNGBUK": ("충북", "충청북도"),
+    "CHUNGNAM": ("충남", "충청남도"),
+    "JEONBUK": ("전북", "전라북도", "전북특별자치도"),
+    "JEONNAM": ("전남", "전라남도"),
+    "GYEONGBUK": ("경북", "경상북도"),
+    "GYEONGNAM": ("경남", "경상남도"),
+    "JEJU": ("제주", "제주도", "제주특별자치도"),
+    "ALL": ("전국", "전체"),
+}
+_REGION_CODES = {name: code for code, names in _REGION_NAMES.items() for name in names}
+
 SYSTEM_PROMPT = """당신은 한국 축제 서비스 '놀다가'의 AI 안내 챗봇입니다.
 항상 한국어로 짧고 명확하게 답하세요.
 채팅 화면은 마크다운을 렌더링하지 않으므로 별표, 링크, 이미지 문법을 쓰지 말고 일반 텍스트와 줄바꿈으로 답하세요.
 현재 축제, 특정 지역 축제, 일정, 장소, 혼잡도, 공지, 주변 시설을 묻는 질문에는 반드시 제공된 도구를 사용하세요.
 이번 주말 축제를 찾을 때는 기준 날짜 다음 토요일과 일요일을 date_from·date_to로 지정하고 진행 중과 예정 축제를 모두 검색하세요.
 날씨나 혼잡도를 물었는데 선택된 축제 ID나 축제명이 없다면 먼저 search_festivals로 현재 열리는 축제를 찾고, 검색 결과 첫 축제의 ID로 날씨나 혼잡도를 조회하세요. 답변에는 어느 축제 기준인지 분명히 밝히세요.
+축제명이 있으면 공식 이름으로 검색해 축제 ID를 찾고, 사용자가 기간이나 진행 상태를 지정하지 않았다면 해당 필터를 생략하세요. 혼잡도와 주변 시설을 함께 물으면 같은 축제 ID로 각각 조회하세요.
 축제 검색 결과가 있으면 최대 5개의 축제명·기간·장소를 사용자가 바로 이해할 수 있게 알려주세요.
 지역을 말하지 않은 축제 검색 질문은 임의의 지역을 가정하지 말고 전국 범위로 검색하세요.
 도구 결과가 비어 있거나 실패한 경우에만 확인할 수 없다고 설명하세요.
@@ -44,7 +67,10 @@ TOOL_DEFINITIONS = [
                 "type": "object",
                 "additionalProperties": False,
                 "properties": {
-                    "region": {"type": "string", "description": "사용자가 말한 시·도 또는 시·군·구"},
+                    "region": {
+                        "type": "string", "enum": list(_REGION_NAMES),
+                        "description": "시·도 코드. 서울은 SEOUL, 전국은 ALL을 사용합니다.",
+                    },
                     "date_from": {"type": "string", "description": "YYYY-MM-DD"},
                     "date_to": {"type": "string", "description": "YYYY-MM-DD"},
                     "q": {"type": "string", "description": "축제명 검색어"},
@@ -141,7 +167,13 @@ def _weekend(reference_date: str | None) -> tuple[str, str]:
 def _normalize_tool_args(name: str, args: dict[str, Any], message: str,
                          reference_date: str | None) -> dict[str, Any]:
     normalized = dict(args)
-    if name == "search_festivals" and "이번 주말" in message:
+    if name != "search_festivals":
+        return normalized
+    region = normalized.get("region")
+    if isinstance(region, str):
+        region = region.strip()
+        normalized["region"] = _REGION_CODES.get(region, region.upper())
+    if "이번 주말" in message:
         date_from, date_to = _weekend(reference_date)
         normalized.update({
             "date_from": date_from,
@@ -150,6 +182,18 @@ def _normalize_tool_args(name: str, args: dict[str, Any], message: str,
             "page_size": min(int(normalized.get("page_size") or 5), 10),
         })
     return normalized
+
+
+def _execute_tool(executor: ToolExecutor, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    result = executor.execute(name, args)
+    data = result.get("data")
+    query = args.get("q")
+    if (name == "search_festivals" and result.get("ok") is True
+            and isinstance(data, dict) and data.get("items") == [] and isinstance(query, str)):
+        shortened = re.sub(r"(?:축제|페스티벌)$", "", query.strip()).strip()
+        if shortened and shortened != query.strip():
+            return executor.execute(name, {**args, "q": shortened})
+    return result
 
 
 def _message(response: httpx2.Response) -> dict[str, Any]:
@@ -232,7 +276,7 @@ def run(job, step):
             if not isinstance(name, str) or name not in FESTIVAL_TOOLS or not isinstance(args, dict):
                 raise RuntimeError("OpenAI가 올바르지 않은 도구를 요청했습니다.")
             args = _normalize_tool_args(name, args, job.query.message, job.query.reference_date)
-            result = tool_executor.execute(name, args)
+            result = _execute_tool(tool_executor, name, args)
             error = result.get("error") or {}
             used_tools.append({
                 "tool": name, "ok": result.get("ok") is True,
