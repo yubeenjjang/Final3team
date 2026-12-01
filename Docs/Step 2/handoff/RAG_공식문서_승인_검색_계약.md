@@ -55,3 +55,30 @@ python -m agents.rag.service_question --festival-id '<공개 축제 ID>' --quest
 이 경로는 운영 DB에 공식 문서가 `pending` 적재되고 A85로 승인된 뒤 검색·답변을 읽기 전용으로 확인하는 수단이다. **현재 단위 시험은 공개/비공개 분기와 함수 연결만 확인했다.** 같은 DB에서 `pending → 승인 → 답변 → 개정본 대체`를 끝까지 확인한 결과와 A06 워커 연결은 별도로 남긴다.
 
 일회용 PostgreSQL에 마이그레이션과 `TEST_DB_URL`·`TEST_DB_APP_URL`을 설정하면 `python -m pytest tests/api/test_rag_documents_postgres.py -q`에서 A85 승인 전 답변 보류, 승인 후 원본 인용, 개정본 효력 시작 후 새 문서 인용을 같은 DB로 검사한다. 답변 생성기는 시험용 고정 응답이고 임베딩 벡터도 시험용이므로 **실제 모델 품질 시험으로 세지 않는다**. 12/1 로컬 실행은 DB 시험 환경변수가 없어 건너뛰었으며, 실제 DB 연속 시험 완료로 기록하지 않는다.
+
+### 12/1 맥북 일회용 DB 재현 명령
+
+아래는 저장소 루트에서 실행한다. `rag_sample_only`는 이 시험 컨테이너에만 쓰는 비밀번호다. 운영 DB와 OpenAI 키는 사용하지 않는다. `docker run --rm`이므로 `docker stop` 뒤 시험 DB가 제거된다.
+
+```bash
+git pull origin dayoung
+w27_work=$(mktemp -d)
+python3.14 -m venv "$w27_work/venv"
+"$w27_work/venv/bin/python" -m pip install -r backend/requirements-dev.txt -r backend/agents/requirements.txt -r backend/api/requirements.txt
+w27_container="noldaga-w27-$(date +%s)"
+docker run --name "$w27_container" --rm -e POSTGRES_DB=noldaga_test -e POSTGRES_PASSWORD=rag_sample_only -p 127.0.0.1:55433:5432 -d pgvector/pgvector:pg17
+for w27_try in {1..20}; do docker exec "$w27_container" pg_isready -U postgres -d noldaga_test && break; sleep 1; done
+cd backend
+export DB_MIGRATION_DSN='postgresql://postgres:rag_sample_only@127.0.0.1:55433/noldaga_test'
+"$w27_work/venv/bin/python" -m shared.db.migrate
+docker exec "$w27_container" psql -U postgres -d noldaga_test -c "ALTER ROLE noldaga_app PASSWORD 'rag_sample_only'"
+export TEST_DB_URL='postgresql+psycopg://postgres:rag_sample_only@127.0.0.1:55433/noldaga_test'
+export TEST_DB_APP_URL='postgresql+psycopg://noldaga_app:rag_sample_only@127.0.0.1:55433/noldaga_test'
+git rev-parse --short HEAD
+"$w27_work/venv/bin/python" --version
+"$w27_work/venv/bin/python" -m pytest tests/api/test_rag_documents_postgres.py -q -rs
+docker stop "$w27_container"
+unset DB_MIGRATION_DSN TEST_DB_URL TEST_DB_APP_URL
+```
+
+마이그레이션은 001부터 현재 마지막 번호까지 적용돼야 한다. 시험 출력이 `skipped`라면 `TEST_DB_URL` 또는 `TEST_DB_APP_URL`이 빠진 것이므로 통과로 기록하지 않는다. 결과를 기록할 때 실행 커밋, Python 버전, 적용된 마이그레이션 번호, pytest 통과/실패, 승인 전·후·개정본 인용 결과를 함께 남긴다. 이 명령은 실제 PostgreSQL·승인 API·벡터 검색을 연결하지만 임베딩과 답변 생성은 고정 시험 값이다. A06 챗봇 화면 연결은 W59 일정에서 별도로 검증한다.
