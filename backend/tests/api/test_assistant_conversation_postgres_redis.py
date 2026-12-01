@@ -1,0 +1,114 @@
+"""W26: real disposable PostgreSQL queue + local Redis, with a fixed result.
+
+Requires TEST_DB_URL, TEST_DB_APP_URL and W26_TEST_REDIS_URL. The Redis URL
+must point at the dedicated localhost test container on port 56379.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from uuid import uuid4
+
+import pytest
+from redis import Redis
+from sqlalchemy import event, text
+from sqlalchemy.engine import make_url
+
+from agents.conversation_memory import ConversationMemoryStore, TTL_SECONDS
+from api.errors import ApiError
+from api.ingestion.db import create_ingestion_engine
+from api.jobs.assistant_queue import PostgresAssistantQueue
+from api.jobs.assistant_runner import AgentResult
+from api.schemas.assistant import AssistantRequest
+from api.services.assistant import RunAccess
+from shared.db import session as sessions
+
+
+pytestmark = pytest.mark.db
+FESTIVAL_A = "fst_123456"
+FESTIVAL_B = "fst_654321"
+LOCAL_REDIS = "redis://127.0.0.1:56379/0"
+
+
+def test_registered_conversation_carries_selection_and_rejects_other_owner(monkeypatch):
+    redis_url = os.environ.get("W26_TEST_REDIS_URL")
+    if redis_url != LOCAL_REDIS:
+        pytest.skip("W26_TEST_REDIS_URL must point to disposable localhost Redis")
+
+    url = make_url(os.environ["TEST_DB_URL"]).set(drivername="postgresql+psycopg")
+    assert url.host in {"127.0.0.1", "localhost"} and url.port == 55433
+    assert url.database == "noldaga_test"
+    engine = create_ingestion_engine(url)
+
+    @event.listens_for(engine, "begin")
+    def set_service_role(connection):
+        connection.exec_driver_sql("SET LOCAL ROLE noldaga_service")
+
+    monkeypatch.setattr(sessions, "_service_engine", lambda: engine)
+    monkeypatch.setenv("ASSISTANT_PROVIDER", "db")
+    monkeypatch.setenv("ASSISTANT_TOKEN_SECRET", "w26-disposable-test-secret-value-123456")
+    monkeypatch.setenv("REDIS_URL", LOCAL_REDIS)
+    users = (uuid4(), uuid4())
+    queue = PostgresAssistantQueue()
+    redis = Redis.from_url(LOCAL_REDIS, socket_connect_timeout=1, socket_timeout=1)
+    conversation_id = None
+
+    def submit(user_id, festival_id=None):
+        query = AssistantRequest.model_validate({
+            "request_id": str(uuid4()), "message": "축제 정보 알려 주세요",
+            "conversation_id": conversation_id,
+            "context": {"festival_id": festival_id},
+        })
+        return queue.enqueue(query, query.model_dump(mode="json"), RunAccess(user_id))
+
+    def consume(expected_festival_id):
+        claim = queue.claim()
+        assert claim is not None and claim.attempt == 1
+        job = queue.load(claim)
+        assert job is not None
+        assert job.query.context.festival_id == expected_festival_id
+        queue.finish(claim, AgentResult(answer="확인했습니다."))
+        return claim
+
+    try:
+        redis.ping()
+        with engine.begin() as db:
+            for user_id in users:
+                db.execute(text("""
+                    INSERT INTO public.users (user_id, email, password_hash)
+                    VALUES (:id, :email, '!')
+                """), {"id": user_id, "email": f"{user_id}@example.test"})
+
+        first = submit(users[0], FESTIVAL_A)
+        conversation_id = first["conversation_id"]
+        consume(FESTIVAL_A)
+        store = ConversationMemoryStore(redis)
+        assert store.load(conversation_id).festival_id == FESTIVAL_A
+
+        with pytest.raises(ApiError) as forbidden:
+            submit(users[1])
+        assert forbidden.value.status == 403
+        assert store.load(conversation_id).festival_id == FESTIVAL_A
+
+        follow_up = submit(users[0])
+        assert follow_up["conversation_id"] == conversation_id
+        consume(FESTIVAL_A)
+
+        changed = submit(users[0], FESTIVAL_B)
+        assert changed["conversation_id"] == conversation_id
+        consume(FESTIVAL_B)
+        assert store.load(conversation_id).festival_id == FESTIVAL_B
+        consume_id = submit(users[0])["conversation_id"]
+        assert consume_id == conversation_id
+        consume(FESTIVAL_B)
+
+        key = store._key(conversation_id)
+        stored = json.loads(redis.get(key))
+        assert set(stored) == {"festival_id", "context", "capability_flags"}
+        assert 0 < redis.ttl(key) <= TTL_SECONDS
+    finally:
+        if conversation_id:
+            redis.delete(ConversationMemoryStore._key(conversation_id))
+        redis.close()
+        engine.dispose()
