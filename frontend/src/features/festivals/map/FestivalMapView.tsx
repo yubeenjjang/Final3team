@@ -30,14 +30,17 @@ import {
   FACILITY_SYMBOLS,
   getMapCrowd,
   getCrowdMap,
+  getMapTrafficIncidents,
   listMapFacilities,
   type FacilityGroup,
   type FacilityCategory,
   type MapCrowd,
   type CrowdMapResponse,
+  type TrafficIncidentResponse,
   type MapFacility,
 } from "./api";
 import { crowdColor, crowdPolygons, crowdStatusText, roadColor, roadLines } from "./crowdLayer";
+import { activeTrafficIncidents, INCIDENT_LABELS, INCIDENT_SOURCES } from "./incidentLayer";
 
 type LocatedFestival = FestivalListItem & { lat: number; lng: number };
 
@@ -87,6 +90,9 @@ export function FestivalMapView({
   const [crowdMapLoading, setCrowdMapLoading] = useState(true);
   const [crowdLayerEnabled, setCrowdLayerEnabled] = useState(true);
   const [roadLayerEnabled, setRoadLayerEnabled] = useState(false);
+  const [incidentLayerEnabled, setIncidentLayerEnabled] = useState(false);
+  const [incidentResponse, setIncidentResponse] = useState<TrafficIncidentResponse | null>(null);
+  const [incidentLoading, setIncidentLoading] = useState(false);
   const [kakaoLoadFailed, setKakaoLoadFailed] = useState(false);
   const handleKakaoLoadFailure = useCallback(() => setKakaoLoadFailed(true), []);
   const [festivalMenuOpen, setFestivalMenuOpen] = useState(false);
@@ -211,6 +217,16 @@ export function FestivalMapView({
     return () => controller.abort();
   }, [selected]);
 
+  useEffect(() => {
+    if (!selected || !incidentLayerEnabled) return;
+    const controller = new AbortController();
+    getMapTrafficIncidents(selected.festival_id, controller.signal)
+      .then((value) => { if (!controller.signal.aborted) setIncidentResponse(value); })
+      .catch(() => { if (!controller.signal.aborted) setIncidentResponse(null); })
+      .finally(() => { if (!controller.signal.aborted) setIncidentLoading(false); });
+    return () => controller.abort();
+  }, [incidentLayerEnabled, selected]);
+
   function selectFestival(festival: LocatedFestival) {
     setPicked(festival);
     setSelectedId(festival.festival_id);
@@ -220,6 +236,8 @@ export function FestivalMapView({
     setCrowdLoading(true);
     setCrowdMap(null);
     setCrowdMapLoading(true);
+    setIncidentResponse(null);
+    setIncidentLoading(incidentLayerEnabled);
     setFestivalMenuOpen(false);
     setSelectedFacilityId(null);
   }
@@ -320,6 +338,10 @@ export function FestivalMapView({
   const populationLayer = crowdMap?.layers.population;
   const shownCrowdPolygons = useMemo(() => crowdLayerEnabled ? crowdPolygons(crowdMap) : [], [crowdLayerEnabled, crowdMap]);
   const shownRoadLines = useMemo(() => roadLayerEnabled ? roadLines(crowdMap) : [], [roadLayerEnabled, crowdMap]);
+  const shownIncidents = incidentLayerEnabled ? activeTrafficIncidents(incidentResponse) : [];
+  const incidentMarkers = shownIncidents.map((item) => ({
+    lat: item.lat, lng: item.lng, title: `교통 돌발 · ${INCIDENT_LABELS[item.type]}: ${item.title}`,
+  }));
   const visibleCrowdAreas = populationLayer?.features.filter((feature) => feature.properties.status === "ok") ?? [];
 
   const facilitySectionTitle: Record<FacilityGroup, string> = {
@@ -530,6 +552,16 @@ export function FestivalMapView({
                 className={roadLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
                 차량 도로 소통 {roadLayerEnabled ? "켜짐" : "꺼짐"}
               </button>
+              <button type="button" aria-pressed={incidentLayerEnabled} onClick={() => {
+                if (!incidentLayerEnabled) {
+                  setIncidentLoading(true);
+                  setIncidentResponse(null);
+                }
+                setIncidentLayerEnabled((value) => !value);
+              }}
+                className={incidentLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
+                교통 돌발 {incidentLayerEnabled ? "켜짐" : "꺼짐"}
+              </button>
               <span className="text-[10px] text-muted">관측 구역 밖은 정보 없음</span>
             </div>
             {kakaoKey && !kakaoLoadFailed ? (
@@ -539,6 +571,7 @@ export function FestivalMapView({
                 markers={kakaoMarkers}
                 crowdPolygons={shownCrowdPolygons}
                 roadLines={shownRoadLines}
+                incidentMarkers={incidentMarkers}
                 fitBounds={false}
                 level={5}
                 className="h-[360px] w-full"
@@ -559,6 +592,7 @@ export function FestivalMapView({
                     title: facility.name,
                     label: FACILITY_SYMBOLS[facility.category],
                   })),
+                  ...incidentMarkers.map((item) => ({ ...item, label: "!" })),
                 ]}
                 crowdPolygons={shownCrowdPolygons}
                 roadLines={shownRoadLines}
@@ -580,6 +614,20 @@ export function FestivalMapView({
               crowdMapLoading ? "도로 정보 확인 중" : crowdMap?.layers.road_traffic?.status === "stale" ? "도로 관측 정보가 오래되어 표시하지 않았어요." : "표시할 도로 소통 정보가 없어요."}</p>
             {shownRoadLines.length ? <p className="mt-1">도로 섹션 기준 {new Date(shownRoadLines[0].observedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</p> : null}
             <p className="mt-1 text-[10px] text-muted">출처: 서울시 실시간 도시데이터 · 도로 섹션 기준 시각이며 서울 전체 도로를 뜻하지 않아요.</p>
+          </section> : null}
+
+          {incidentLayerEnabled ? <section aria-label="교통 돌발 정보" className="rounded-card border border-line-light bg-surface p-3 text-xs">
+            <strong className="font-extrabold text-ink">교통 돌발 · 축제 반경 2km</strong>
+            {incidentLoading ? <p className="mt-2">교통 돌발 정보 확인 중</p> : shownIncidents.length ? (
+              <ul className="mt-2 space-y-2">{shownIncidents.map((item, index) => (
+                <li key={`${item.source}-${item.lat}-${item.lng}-${index}`}>
+                  <span className="mr-2 rounded-chip bg-red-600 px-2 py-0.5 font-bold text-white">{INCIDENT_LABELS[item.type]}</span>
+                  <strong>{item.title}</strong> · 약 {formatDistance(item.distance_m)} · {INCIDENT_SOURCES[item.source]}
+                </li>
+              ))}</ul>
+            ) : <p className="mt-2">{incidentResponse?.is_mock ? "교통 돌발 실데이터가 연결되지 않았어요." : incidentResponse?.status === "stale" ? "교통 돌발 정보가 오래되어 표시하지 않았어요." : incidentResponse?.status === "ok" ? "현재 표시할 교통 돌발이 없어요." : "교통 돌발 정보를 확인할 수 없어요."}</p>}
+            {shownIncidents.length && incidentResponse?.observed_at ? <p className="mt-2 text-[10px] text-muted">확인 시각: {new Date(incidentResponse.observed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</p> : null}
+            <p className="mt-1 text-[10px] text-muted">사건 제공 좌표 기준 · 도로 통제나 이동 경로 영향은 별도 확인이 필요해요.</p>
           </section> : null}
 
           <section aria-label="인파 혼잡 관측 정보" className="rounded-card border border-line-light bg-surface p-3 text-xs">

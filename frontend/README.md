@@ -31,6 +31,8 @@
 - `NEXT_PUBLIC_SHOW_MOCK_TOOLS`: `1`이면 개발용 모의 시나리오 도구 표시
 - `NEXT_PUBLIC_USE_MOCK_FESTIVALS`: `1`이면 개발 서버에서 디자인 확인용 로컬 축제 데이터 사용
 
+카카오 개발자 콘솔에서 해당 JavaScript 키의 **JavaScript SDK 도메인**에 실제 접속 주소를 등록해야 합니다. 로컬 개발은 `http://localhost:3000`, `127.0.0.1`로 접속할 때는 `http://127.0.0.1:3000`도 각각 등록합니다. 등록되지 않은 주소는 SDK가 `401 domain mismatched`를 반환하며 지도 화면은 OpenStreetMap 대체 지도로 전환됩니다. 키는 `.env.local`에만 보관합니다.
+
 ### 2. 모의 API 서버와 개발 서버 함께 띄우기
 
 터미널 1 — 모의 API 서버(`backend/` 폴더):

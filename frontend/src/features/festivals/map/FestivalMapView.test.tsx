@@ -17,6 +17,14 @@ describe("FestivalMapView", () => {
   it("loads located festivals and moves the fallback map when a festival is selected", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("/traffic-incidents")) {
+        return Response.json({
+          status: "ok", is_mock: false, observed_at: new Date().toISOString(),
+          items: [{ type: "accident", title: "종로 교통사고", lat: 37.57, lng: 126.97,
+            distance_m: 320, start_at: new Date(Date.now() - 60_000).toISOString(),
+            end_at: new Date(Date.now() + 60_000).toISOString(), source: "seoul_topis" }],
+        });
+      }
       if (url.includes("/crowd-map")) {
         const busan = url.includes("fst_map_002");
         return Response.json({
@@ -124,6 +132,9 @@ describe("FestivalMapView", () => {
     fireEvent.click(screen.getByRole("button", { name: "차량 도로 소통 꺼짐" }));
     expect(screen.getByRole("button", { name: "차량 도로 소통 켜짐" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText(/주변 도로 1개 링크/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "교통 돌발 꺼짐" }));
+    expect(screen.getByRole("button", { name: "교통 돌발 켜짐" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByText("종로 교통사고")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" }), {
       target: { value: "해운대" },
     });
@@ -270,6 +281,39 @@ describe("FestivalMapView", () => {
       .map(([input]) => new URL(String(input), "http://localhost"))
       .find((url) => url.pathname.endsWith("/festivals/fst_map_ended/facilities"));
     expect(facilityUrl?.searchParams.get("categories")).toBe("toilet,parking,hospital,emergency");
+  });
+
+  it.each([
+    ["empty", "현재 표시할 교통 돌발이 없어요."],
+    ["mock", "교통 돌발 실데이터가 연결되지 않았어요."],
+    ["failure", "교통 돌발 정보를 확인할 수 없어요."],
+  ] as const)("shows the correct traffic incident state for %s", async (scenario, message) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/traffic-incidents")) {
+        if (scenario === "failure") return Response.json({ error: { code: "SOURCE_HTTP_ERROR" } }, { status: 503 });
+        return Response.json({
+          status: "ok", is_mock: scenario === "mock", observed_at: new Date().toISOString(),
+          items: scenario === "mock" ? [{ type: "accident", title: "모의 사고", lat: 37.57, lng: 126.98,
+            distance_m: 100, start_at: new Date(Date.now() - 1000).toISOString(),
+            end_at: new Date(Date.now() + 60000).toISOString(), source: "seoul_topis" }] : [],
+        });
+      }
+      if (url.includes("/facilities")) return Response.json({ items: [] });
+      if (url.includes("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
+      if (url.includes("/crowd")) return Response.json({ status: "ok", areas: [] });
+      return Response.json({ is_mock: false, total: 1, page: 1, page_size: 100, items: [{
+        festival_id: "fst_map_001", name: "시험 축제", region_code: "SEOUL", venue_name: "시험 장소",
+        lat: 37.57, lng: 126.98, start_date: "2026-12-01", end_date: "2026-12-02", event_status: "ongoing",
+        thumbnail_url: null, image_credit: null, source: "tourapi", last_synced_at: null,
+      }] });
+    }) as unknown as typeof fetch;
+
+    render(<FestivalMapView />);
+    fireEvent.click(await screen.findByRole("button", { name: "교통 돌발 꺼짐" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText("모의 사고")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "교통 돌발 켜짐" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("ignores invalid map query values", () => {

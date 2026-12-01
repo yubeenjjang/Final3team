@@ -72,6 +72,31 @@ export function getCrowdMap(festivalId: string, signal?: AbortSignal): Promise<C
   return apiGet<CrowdMapResponse>(`/festivals/${encodeURIComponent(festivalId)}/crowd-map`, { signal });
 }
 
+export interface TrafficIncident {
+  type: "accident" | "construction" | "event" | "control";
+  title: string;
+  lat: number;
+  lng: number;
+  distance_m: number;
+  start_at: string | null;
+  end_at: string | null;
+  source: "police_incident" | "seoul_topis";
+}
+
+export interface TrafficIncidentResponse {
+  status: "ok" | "stale" | "unavailable" | "unsupported" | "unverified";
+  is_mock: boolean;
+  observed_at: string | null;
+  items: TrafficIncident[];
+}
+
+export function getMapTrafficIncidents(festivalId: string, signal?: AbortSignal): Promise<TrafficIncidentResponse> {
+  return apiGet<TrafficIncidentResponse>(`/festivals/${encodeURIComponent(festivalId)}/traffic-incidents`, {
+    signal,
+    query: { radius_m: 2000 },
+  });
+}
+
 interface FacilitiesResponse {
   items: MapFacility[];
 }

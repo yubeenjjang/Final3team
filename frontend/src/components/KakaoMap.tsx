@@ -31,6 +31,7 @@ export interface KakaoMapProps {
   polylines?: KakaoMapPolyline[];
   crowdPolygons?: CrowdPolygon[];
   roadLines?: RoadLine[];
+  incidentMarkers?: KakaoMapMarker[];
   fitBounds?: boolean;
   level?: number;
   className?: string;
@@ -56,6 +57,7 @@ export function KakaoMap({
   polylines = [],
   crowdPolygons = [],
   roadLines = [],
+  incidentMarkers = [],
   fitBounds = true,
   level = 4,
   className = "h-56 w-full",
@@ -136,6 +138,21 @@ export function KakaoMap({
           pointCount += 1;
         }
 
+        if (incidentMarkers.length) {
+          const icon = new maps.MarkerImage(
+            "/map/traffic-incident.svg",
+            new maps.Size(32, 36),
+          );
+          for (const item of incidentMarkers) {
+            nextMarkers.push(new maps.Marker({
+              position: new maps.LatLng(item.lat, item.lng),
+              map,
+              title: item.title,
+              image: icon,
+            }));
+          }
+        }
+
         const strokeColor = resolveAccentStrokeColor();
         for (const pathCoords of polylines) {
           if (pathCoords.length < 2) {
@@ -211,7 +228,7 @@ export function KakaoMap({
     return () => {
       cancelled = true;
     };
-  }, [apiKey, center.lat, center.lng, level, markers, polylines, crowdPolygons, roadLines, fitBounds, onLoadFailure]);
+  }, [apiKey, center.lat, center.lng, level, markers, polylines, crowdPolygons, roadLines, incidentMarkers, fitBounds, onLoadFailure]);
 
   if (loadFailed) {
     return (

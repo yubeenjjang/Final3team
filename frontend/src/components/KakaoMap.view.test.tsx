@@ -11,6 +11,8 @@ const maps = {
   LatLngBounds: vi.fn(function (this: { extend: () => void }) {
     this.extend = vi.fn();
   }),
+  Size: vi.fn(function () { return {}; }),
+  MarkerImage: vi.fn(function () { return {}; }),
   Map: vi.fn(function () {
     return map;
   }),
@@ -75,5 +77,13 @@ describe("KakaoMap view range", () => {
     expect(maps.Polyline).toHaveBeenCalledTimes(2);
     expect(maps.Polyline).toHaveBeenNthCalledWith(1, expect.objectContaining({ strokeColor: "#ffffff" }));
     expect(map.setBounds).not.toHaveBeenCalled();
+  });
+
+  it("draws incident markers with a distinct image", async () => {
+    render(<KakaoMap center={{ lat: 37.57, lng: 126.98 }} fitBounds={false}
+      incidentMarkers={[{ lat: 37.571, lng: 126.981, title: "교통 돌발 · 사고" }]} />);
+    await waitFor(() => expect(maps.Marker).toHaveBeenCalledOnce());
+    expect(maps.MarkerImage).toHaveBeenCalledWith("/map/traffic-incident.svg", expect.anything());
+    expect(maps.Marker).toHaveBeenCalledWith(expect.objectContaining({ image: expect.anything(), title: "교통 돌발 · 사고" }));
   });
 });

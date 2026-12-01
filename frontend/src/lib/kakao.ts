@@ -17,6 +17,8 @@ export interface KakaoMarkerInstance {
   setMap(map: KakaoMapInstance | null): void;
 }
 
+export type KakaoMarkerImageInstance = object;
+
 export interface KakaoPolylineInstance {
   setMap(map: KakaoMapInstance | null): void;
 }
@@ -29,6 +31,8 @@ export interface KakaoMapsNamespace {
   load(callback: () => void): void;
   LatLng: new (lat: number, lng: number) => KakaoLatLng;
   LatLngBounds: new () => KakaoLatLngBounds;
+  Size: new (width: number, height: number) => object;
+  MarkerImage: new (src: string, size: object) => KakaoMarkerImageInstance;
   Map: new (
     container: HTMLElement,
     options: { center: KakaoLatLng; level?: number },
@@ -37,6 +41,7 @@ export interface KakaoMapsNamespace {
     position: KakaoLatLng;
     map?: KakaoMapInstance;
     title?: string;
+    image?: KakaoMarkerImageInstance;
   }) => KakaoMarkerInstance;
   Polyline: new (options: {
     path: KakaoLatLng[];
@@ -76,7 +81,7 @@ export function getKakaoJsKey(): string {
 }
 
 export function buildKakaoSdkUrl(appKey: string): string {
-  return `//dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false`;
+  return `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false`;
 }
 
 export function loadKakaoMaps(

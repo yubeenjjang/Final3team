@@ -162,3 +162,6 @@ select {
   font-weight: 900;
   box-shadow: 0 4px 10px rgb(0 0 0 / 25%);
 }
+.festival-map-incident-marker {
+  background: #dc2626;
+}

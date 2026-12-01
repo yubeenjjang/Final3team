@@ -77,7 +77,7 @@ describe("F11 KakaoMap", () => {
     );
     expect(scripts).toHaveLength(1);
     expect(scripts[0].getAttribute("src")).toBe(
-      "//dapi.kakao.com/v2/maps/sdk.js?appkey=test-placeholder-key&autoload=false",
+      "https://dapi.kakao.com/v2/maps/sdk.js?appkey=test-placeholder-key&autoload=false",
     );
 
     scripts[0].onerror?.(new Event("error"));

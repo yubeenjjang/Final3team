@@ -75,9 +75,13 @@ export function OpenStreetMap({ center, title, markers = [], crowdPolygons = [],
       if (cancelled || !map) return;
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = markers.map((point) => {
+        const label = document.createElement("span");
+        label.className = point.label === "!" ? "festival-map-marker festival-map-incident-marker" : "festival-map-marker";
+        label.setAttribute("aria-hidden", "true");
+        label.textContent = point.label ?? "";
         const icon = point.label ? leaflet.divIcon({
           className: "",
-          html: `<span class="festival-map-marker" aria-hidden="true">${point.label}</span>`,
+          html: label.outerHTML,
           iconSize: [32, 32],
           iconAnchor: [16, 16],
         }) : leaflet.icon({
@@ -88,8 +92,10 @@ export function OpenStreetMap({ center, title, markers = [], crowdPolygons = [],
           iconAnchor: [12, 41],
           shadowSize: [41, 41],
         });
+        const tooltip = document.createElement("span");
+        tooltip.textContent = point.title;
         return leaflet.marker([point.lat, point.lng], { icon, title: point.title })
-          .bindTooltip(point.title, { direction: "top", offset: [0, -14] })
+          .bindTooltip(tooltip, { direction: "top", offset: [0, -14] })
           .addTo(map);
       });
     });
