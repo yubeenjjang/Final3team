@@ -446,7 +446,7 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
                   setSelectedFacilityId(null);
                 }
               }}
-              className="h-44 w-full shadow-sm"
+              className="h-52 w-full shadow-sm"
             />
             {festival.venue_name || festival.address ? (
               <div className="flex items-center gap-2 rounded-card border border-line-light bg-surface px-3.5 py-2.5 text-xs text-ink shadow-sm">
