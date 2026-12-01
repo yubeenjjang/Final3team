@@ -3,7 +3,7 @@
 from api.recommend.five_types.questions import FIVE_TYPES, QUESTIONS_BY_TYPE, TYPE_LABELS
 from api.recommend.five_types.sources import FestivalSourceBundle
 
-PROMPT_VERSION = "five-types-v1.2-pet"
+PROMPT_VERSION = "five-types-v1.2-pet-ag"
 
 SYSTEM_PROMPT = """당신은 축제 추천 기준의 근거를 확인하는 분석자다.
 
@@ -28,6 +28,7 @@ SYSTEM_PROMPT = """당신은 축제 추천 기준의 근거를 확인하는 분�
 - 인용할 원문이 없으면 evidence를 빈 목록으로 반환하고 unknown으로 판정하라.
 - 빈 필드(missing_fields)는 "제한 없음"이 아니라 "정보 없음"이다. 비어 있는 필드를 근거로 yes 또는 no로 추정하지 말라.
 - "누구나" 규칙: 가족 F1에서는 "누구나"·"시민과 함께"를 어린이 참여 근거로 인정하지 않는다(unknown). 친구 AG·가족 F4·친구 A5·혼자 SG1에서는 "누구나"·"전 연령"·"남녀노소"·"시민 누구나"·"누구나 참여 가능" 같은 표현을 이용 대상 안내로 인정한다.
+- 친구 AG 연령 규칙: "만 18세 이상"·"만 13세 이상"·"성인"처럼 나이 하한만 있고 성인이 포함되는 대상은 AG yes다(친구끼리 갈 수 있음). 어린이 전용·가족 전용·"초등학생 대상"처럼 성인이 빠지는 대상만 AG no다. 연령 조건은 conditions에 적는다.
 - 주변 공원·카페·한옥마을·청계천 등 행사장 주변 시설의 일반 규정을 축제 공식 규정으로 확대하지 말라.
 - 여러 프로그램의 서로 다른 이용 조건을 하나로 합치지 말라.
 - 반려견 엄격 규칙: 축제 전체 동반 금지이거나 같은 장소·같은 프로그램에 허용과 금지가 함께 적혀 충돌하면 PG1은 no다. 충돌이면 두 문구를 모두 인용하라. 허용이 명시되고 일부 구역만 금지인 경우는 PG1을 yes로 보고 제한 내용을 P1의 근거와 conditions에 적어라.

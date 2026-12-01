@@ -108,8 +108,9 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
             'USE_TRGT "누구나"',
             '원문의 "누구나"·"전 연령"·"남녀노소"·"시민 누구나"·"누구나 참여 가능"처럼 누구나라는 뜻이 담긴 표현',
             "성인이 포함된 대상",
+            '"만 18세 이상"·"만 13세 이상"·"성인"처럼 성인이 포함되는 연령 조건 (나이 하한만 있음)',
         ),
-        rejected_examples=("어린이 전용·가족 전용 프로그램만 있음 (→ no)",),
+        rejected_examples=("어린이 전용·가족 전용 프로그램만 있음 (→ no)", '"초등학생 대상"처럼 성인이 빠지는 대상 (→ no)'),
         primary_fields=("USE_TRGT", "agelimit", "program"),
     ),
     QuestionSpec(
