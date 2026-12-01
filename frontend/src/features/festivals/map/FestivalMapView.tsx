@@ -564,46 +564,48 @@ export function FestivalMapView({
               </button>
               <span className="text-[10px] text-muted">관측 구역 밖은 정보 없음</span>
             </div>
-            {kakaoKey && !kakaoLoadFailed ? (
-              <KakaoMap
-                center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
-                onLoadFailure={handleKakaoLoadFailure}
-                markers={kakaoMarkers}
-                crowdPolygons={shownCrowdPolygons}
-                roadLines={shownRoadLines}
-                incidentMarkers={incidentMarkers}
-                fitBounds={false}
-                level={5}
-                className="h-[360px] w-full"
-              />
-            ) : (
-              <OpenStreetMap
-                center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
-                title={selectedFacility?.name ?? selected.name}
-                markers={[
-                  ...mapFestivals.map((festival) => ({
-                    lat: festival.lat,
-                    lng: festival.lng,
-                    title: festival.name,
-                  })),
-                  ...visibleFacilities.map((facility) => ({
-                    lat: facility.lat,
-                    lng: facility.lng,
-                    title: facility.name,
-                    label: FACILITY_SYMBOLS[facility.category],
-                  })),
-                  ...incidentMarkers.map((item) => ({ ...item, label: "!" })),
-                ]}
-                crowdPolygons={shownCrowdPolygons}
-                roadLines={shownRoadLines}
-                className="h-[320px] w-full"
-              />
-            )}
-            <span className="absolute left-3 top-3 z-10 rounded-chip bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-ink shadow-card backdrop-blur-sm">
-              {facilitiesLoading
-                ? "주변 시설 확인 중"
-                : `${FACILITY_LABELS[FACILITY_GROUPS[facilityGroup][0]]} 등 ${facilities.length}곳`}
-            </span>
+            <div className="relative">
+              {kakaoKey && !kakaoLoadFailed ? (
+                <KakaoMap
+                  center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
+                  onLoadFailure={handleKakaoLoadFailure}
+                  markers={kakaoMarkers}
+                  crowdPolygons={shownCrowdPolygons}
+                  roadLines={shownRoadLines}
+                  incidentMarkers={incidentMarkers}
+                  fitBounds={false}
+                  level={5}
+                  className="h-[360px] w-full"
+                />
+              ) : (
+                <OpenStreetMap
+                  center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
+                  title={selectedFacility?.name ?? selected.name}
+                  markers={[
+                    ...mapFestivals.map((festival) => ({
+                      lat: festival.lat,
+                      lng: festival.lng,
+                      title: festival.name,
+                    })),
+                    ...visibleFacilities.map((facility) => ({
+                      lat: facility.lat,
+                      lng: facility.lng,
+                      title: facility.name,
+                      label: FACILITY_SYMBOLS[facility.category],
+                    })),
+                    ...incidentMarkers.map((item) => ({ ...item, label: "!" })),
+                  ]}
+                  crowdPolygons={shownCrowdPolygons}
+                  roadLines={shownRoadLines}
+                  className="h-[320px] w-full"
+                />
+              )}
+              <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-chip bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-ink shadow-card backdrop-blur-sm">
+                {facilitiesLoading
+                  ? "주변 시설 확인 중"
+                  : `${FACILITY_LABELS[FACILITY_GROUPS[facilityGroup][0]]} 등 ${facilities.length}곳`}
+              </span>
+            </div>
           </section>
 
           {roadLayerEnabled ? <section aria-label="차량 도로 소통 정보" className="rounded-card border border-line-light bg-surface p-3 text-xs">
