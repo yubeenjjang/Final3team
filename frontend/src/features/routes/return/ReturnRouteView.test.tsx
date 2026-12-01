@@ -119,6 +119,7 @@ describe("F8 return route flow", () => {
     expect(fetchApi.mock.calls[2][0]).toBe(`http://localhost:8000/api/v1/routes/return/${ACCESS.id}`);
     expect(new Headers(fetchApi.mock.calls[2][1]?.headers).get("X-Route-Access-Token")).toBe(ACCESS.token);
     const card = screen.getByRole("button", { name: /38분/ });
+    expect(card.querySelector(".lucide-chevron-right")).not.toBeInTheDocument();
     for (const label of ["추천", "도보 650m", "환승 1회", "지하철 2호선"]) {
       expect(within(card).getByText(label)).toBeInTheDocument();
     }
@@ -132,7 +133,6 @@ describe("F8 return route flow", () => {
       markers: [
         { lat: FESTIVAL.lat, lng: FESTIVAL.lng, title: `출발 · ${FESTIVAL.venue_name}` },
         expect.objectContaining({ lat: 37.572, lng: 126.979, caption: "승차 · 시청역", variant: "route-subway" }),
-        expect.objectContaining({ lat: 37.568, lng: 126.981, caption: undefined, variant: "route-subway" }),
         expect.objectContaining({ lat: 37.5641, lng: 126.9839, caption: "하차 · 서울역", variant: "route-subway" }),
         { lat: 37.5641, lng: 126.9839, title: "도착 · 서울역" },
       ],

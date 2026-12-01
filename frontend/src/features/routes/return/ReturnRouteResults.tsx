@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BusFront, CarFront, ChevronDown, ChevronRight, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront } from "lucide-react";
+import { BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront } from "lucide-react";
 import {
   KakaoMap,
   type KakaoMapMarker,
@@ -83,6 +83,7 @@ function routeStopMarkers(candidate?: RouteCandidate): KakaoMapMarker[] {
     rawStops.forEach((stop, stopIndex) => {
       const first = stopIndex === 0;
       const last = stopIndex === rawStops.length - 1;
+      if (!first && !last) return;
       const point = stopPoint(
         stop,
         first ? leg.path?.[0] : last ? leg.path?.at(-1) : undefined,
@@ -368,7 +369,6 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                       <span className="flex shrink-0 flex-col items-end gap-1 whitespace-nowrap">
                         <span className="flex items-center gap-0.5 font-display text-2xl font-black tracking-tight text-brand">
                           {candidate.duration_min != null ? `${candidate.duration_min}분` : "시간 정보 없음"}
-                          <ChevronRight size={17} className="text-brand/75" aria-hidden="true" />
                         </span>
                         <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-muted">
                           {expanded ? "상세 접기" : "상세보기"}
