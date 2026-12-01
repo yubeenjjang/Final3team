@@ -96,3 +96,31 @@ def test_kakao_fallback_not_called_in_mock_mode(monkeypatch):
     with TestClient(app) as client:
         assert client.get(URL, params={"categories": "subway_station,parking,hospital"}).status_code == 200
     places.assert_not_called()
+
+
+def test_bus_stop_coordinates_use_kakao_match_and_keep_seoul_metadata(monkeypatch):
+    monkeypatch.setenv("FACILITIES_PROVIDER", "real")
+    monkeypatch.delenv("FESTIVAL_DATA", raising=False)
+    original = FacilityItem(
+        facility_id="bus1", category="bus_stop", name="청계광장 정류소",
+        lat=37.5690, lng=126.9770, source="seoul_bus_stop", ref_code="01123", distance_m=0,
+    )
+    aligned = original.model_copy(update={
+        "lat": 37.5692,
+        "lng": 126.9776,
+        "extra": {"coordinate_source": "kakao_local", "kakao_place_id": "123"},
+    })
+    monkeypatch.setattr(facilities, "nearby_facility_items", AsyncMock(return_value=[original]))
+    align = AsyncMock(return_value=([aligned], 1))
+    monkeypatch.setattr(facilities.kakao_places, "align_bus_stops", align)
+
+    with TestClient(app) as client:
+        body = client.get(URL, params={"categories": "bus_stop"}).json()
+
+    assert len(body["items"]) == 1
+    item = body["items"][0]
+    assert (item["lat"], item["lng"]) == (37.5692, 126.9776)
+    assert item["ref_code"] == "01123"
+    assert item["source"] == "seoul_bus_stop"
+    assert item["extra"]["coordinate_source"] == "kakao_local"
+    assert any("카카오" in notice for notice in body["notices"])

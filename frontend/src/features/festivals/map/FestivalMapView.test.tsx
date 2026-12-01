@@ -226,9 +226,9 @@ describe("FestivalMapView", () => {
     expect(busMarker?.firstElementChild).toHaveClass("festival-map-marker--centered");
     expect(document.querySelectorAll('[title*="청계광장"][title*="버스정류장"]')).toHaveLength(1);
     fireEvent.click(busMarker!);
-    expect(await screen.findByRole("article", { name: "청계광장 정류소 상세 정보" })).toHaveTextContent(
-      "정류소 번호 (ARS)01123",
-    );
+    const busDetails = await screen.findByRole("article", { name: "청계광장 정류소 상세 정보" });
+    expect(busDetails).toHaveTextContent("정류소 번호 (ARS)01123");
+    expect(busDetails.previousElementSibling).toBe(screen.getByRole("button", { name: "청계광장 정류소 지도에서 보기" }));
     fireEvent.change(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" }), {
       target: { value: "해운대" },
     });
@@ -255,10 +255,19 @@ describe("FestivalMapView", () => {
     expect(screen.getByLabelText("한강뷰 카페 상세 정보")).toHaveTextContent("서울 영등포구 여의도동");
     expect(screen.getByLabelText("한강뷰 카페 상세 정보")).toHaveTextContent("320m · 도보 약 4분");
     expect(screen.getByLabelText("한강뷰 카페 상세 정보")).toHaveTextContent("카카오 장소 검색");
-    expect(screen.getByRole("button", { name: "한강뷰 카페 지도에서 보기" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    const cafeButton = screen.getByRole("button", { name: "한강뷰 카페 지도에서 보기" });
+    expect(cafeButton).toHaveAttribute("aria-expanded", "true");
+
+    const laterButton = screen.getByRole("button", { name: "주변 맛집 7 지도에서 보기" });
+    const laterRow = laterButton.closest("li");
+    const previousRow = laterRow?.previousElementSibling;
+    fireEvent.click(laterButton);
+    const laterDetails = screen.getByRole("article", { name: "주변 맛집 7 상세 정보" });
+    expect(laterDetails.previousElementSibling).toBe(laterButton);
+    expect(laterRow?.previousElementSibling).toBe(previousRow);
+    expect(cafeButton).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(laterButton);
+    expect(laterDetails).not.toBeInTheDocument();
   });
 
   it("searches festivals outside the default list through A02 q", async () => {

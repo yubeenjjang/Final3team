@@ -172,7 +172,7 @@ export function FestivalMapView({
   const [facilityFocus, setFacilityFocus] = useState<KakaoMapPoint>();
   const [visibleFacilityCount, setVisibleFacilityCount] = useState(FACILITY_LIST_PAGE_SIZE);
   const festivalInfoRef = useRef<HTMLElement | null>(null);
-  const facilityListRef = useRef<HTMLElement | null>(null);
+  const selectedFacilityRowRef = useRef<HTMLLIElement | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -376,13 +376,8 @@ export function FestivalMapView({
     [facilities, facilityCategory],
   );
   const orderedVisibleFacilities = useMemo(
-    () =>
-      visibleFacilities.slice().sort((left, right) => {
-        if (left.facility_id === selectedFacilityId) return -1;
-        if (right.facility_id === selectedFacilityId) return 1;
-        return left.distance_m - right.distance_m;
-      }),
-    [selectedFacilityId, visibleFacilities],
+    () => [...visibleFacilities].sort((left, right) => left.distance_m - right.distance_m),
+    [visibleFacilities],
   );
   const listedFacilities = orderedVisibleFacilities.slice(0, visibleFacilityCount);
   const remainingFacilityCount = Math.max(
@@ -426,10 +421,15 @@ export function FestivalMapView({
 
   const handleMarkerClick = useCallback((marker: KakaoMapMarker) => {
     if (marker.id?.startsWith("facility:")) {
+      const facilityId = marker.id.slice("facility:".length);
+      const index = orderedVisibleFacilities.findIndex((facility) => facility.facility_id === facilityId);
+      if (index === -1) return;
       setFestivalMarkerSelected(false);
-      setSelectedFacilityId(marker.id.slice("facility:".length));
+      setSelectedFacilityId(facilityId);
+      const requiredCount = Math.ceil((index + 1) / FACILITY_LIST_PAGE_SIZE) * FACILITY_LIST_PAGE_SIZE;
+      setVisibleFacilityCount((count) => Math.max(count, requiredCount));
       window.requestAnimationFrame(() => {
-        facilityListRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+        selectedFacilityRowRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
       });
       return;
     }
@@ -440,7 +440,7 @@ export function FestivalMapView({
         festivalInfoRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
       });
     }
-  }, []);
+  }, [orderedVisibleFacilities]);
   const selectedFacility = visibleFacilities.find(
     (facility) => facility.facility_id === selectedFacilityId,
   );
@@ -449,6 +449,61 @@ export function FestivalMapView({
         .filter(([key, value]) => FACILITY_EXTRA_LABELS[key] && value != null && value !== "")
         .map(([key, value]) => ({ label: FACILITY_EXTRA_LABELS[key], value: String(value) }))
     : [];
+
+  const selectedFacilityDetails = selectedFacility ? (
+    <article
+      aria-label={`${selectedFacility.name} 상세 정보`}
+      className="mt-3 rounded-card-lg border border-brand/35 bg-brand-soft/35 p-4 shadow-sm"
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-card bg-surface text-lg font-black text-brand shadow-sm" aria-hidden="true">
+          {FACILITY_SYMBOLS[selectedFacility.category]}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-black text-ink">{selectedFacility.name}</h3>
+            <span className="rounded-chip bg-brand px-2 py-1 text-[10px] font-extrabold text-surface">
+              {FACILITY_LABELS[selectedFacility.category]}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] font-semibold text-muted">선택한 지도 위치의 상세 정보예요.</p>
+        </div>
+      </div>
+
+      <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+        <div className="rounded-card bg-surface px-3 py-2.5">
+          <dt className="font-bold text-muted">주소</dt>
+          <dd className="mt-1 font-semibold leading-relaxed text-ink">
+            {selectedFacility.address || "주소 정보가 제공되지 않았어요."}
+          </dd>
+        </div>
+        <div className="rounded-card bg-surface px-3 py-2.5">
+          <dt className="font-bold text-muted">축제장에서</dt>
+          <dd className="mt-1 font-semibold text-ink">
+            {formatDistance(selectedFacility.distance_m)} · 도보 약 {estimateWalkingMinutes(selectedFacility.distance_m)}분
+          </dd>
+        </div>
+        {selectedFacilityExtras.map((item) => (
+          <div key={`${item.label}-${item.value}`} className="rounded-card bg-surface px-3 py-2.5">
+            <dt className="font-bold text-muted">{item.label}</dt>
+            <dd className="mt-1 font-semibold text-ink">{item.value}</dd>
+          </div>
+        ))}
+        {selectedFacility.category === "bus_stop" && selectedFacility.ref_code ? (
+          <div className="rounded-card bg-surface px-3 py-2.5">
+            <dt className="font-bold text-muted">정류소 번호 (ARS)</dt>
+            <dd className="mt-1 font-semibold text-ink">{selectedFacility.ref_code}</dd>
+          </div>
+        ) : null}
+        {getFacilitySourceLabel(selectedFacility.source) ? (
+          <div className="rounded-card bg-surface px-3 py-2.5">
+            <dt className="font-bold text-muted">정보 출처</dt>
+            <dd className="mt-1 font-semibold text-ink">{getFacilitySourceLabel(selectedFacility.source)}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </article>
+  ) : null;
 
   const crowdColorClass: Record<AvailableMapCrowd["color"], string> = {
     green: "bg-crowd-green text-ink",
@@ -880,7 +935,7 @@ export function FestivalMapView({
             </section>
           ) : null}
 
-          <section ref={facilityListRef} aria-label="주변 시설 목록" className="-mx-4 scroll-mt-24 rounded-t-[28px] border-t border-line-light bg-surface px-4 pb-2 pt-3 shadow-[0_-8px_24px_rgba(52,53,54,0.08)]">
+          <section aria-label="주변 시설 목록" className="-mx-4 rounded-t-[28px] border-t border-line-light bg-surface px-4 pb-2 pt-3 shadow-[0_-8px_24px_rgba(52,53,54,0.08)]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="h-6 w-1.5 shrink-0 rounded-chip bg-brand" aria-hidden="true" />
@@ -891,61 +946,6 @@ export function FestivalMapView({
               </div>
               <span className="shrink-0 rounded-chip border border-line-light px-3 py-1.5 text-[10px] font-bold text-muted">거리순</span>
             </div>
-
-            {selectedFacility ? (
-              <article
-                aria-label={`${selectedFacility.name} 상세 정보`}
-                className="mt-3 rounded-card-lg border border-brand/35 bg-brand-soft/35 p-4 shadow-sm"
-              >
-                <div className="flex items-start gap-3">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-card bg-surface text-lg font-black text-brand shadow-sm" aria-hidden="true">
-                    {FACILITY_SYMBOLS[selectedFacility.category]}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-black text-ink">{selectedFacility.name}</h3>
-                      <span className="rounded-chip bg-brand px-2 py-1 text-[10px] font-extrabold text-surface">
-                        {FACILITY_LABELS[selectedFacility.category]}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] font-semibold text-muted">선택한 지도 위치의 상세 정보예요.</p>
-                  </div>
-                </div>
-
-                <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-                  <div className="rounded-card bg-surface px-3 py-2.5">
-                    <dt className="font-bold text-muted">주소</dt>
-                    <dd className="mt-1 font-semibold leading-relaxed text-ink">
-                      {selectedFacility.address || "주소 정보가 제공되지 않았어요."}
-                    </dd>
-                  </div>
-                  <div className="rounded-card bg-surface px-3 py-2.5">
-                    <dt className="font-bold text-muted">축제장에서</dt>
-                    <dd className="mt-1 font-semibold text-ink">
-                      {formatDistance(selectedFacility.distance_m)} · 도보 약 {estimateWalkingMinutes(selectedFacility.distance_m)}분
-                    </dd>
-                  </div>
-                  {selectedFacilityExtras.map((item) => (
-                    <div key={`${item.label}-${item.value}`} className="rounded-card bg-surface px-3 py-2.5">
-                      <dt className="font-bold text-muted">{item.label}</dt>
-                      <dd className="mt-1 font-semibold text-ink">{item.value}</dd>
-                    </div>
-                  ))}
-                  {selectedFacility.category === "bus_stop" && selectedFacility.ref_code ? (
-                    <div className="rounded-card bg-surface px-3 py-2.5">
-                      <dt className="font-bold text-muted">정류소 번호 (ARS)</dt>
-                      <dd className="mt-1 font-semibold text-ink">{selectedFacility.ref_code}</dd>
-                    </div>
-                  ) : null}
-                  {getFacilitySourceLabel(selectedFacility.source) ? (
-                    <div className="rounded-card bg-surface px-3 py-2.5">
-                      <dt className="font-bold text-muted">정보 출처</dt>
-                      <dd className="mt-1 font-semibold text-ink">{getFacilitySourceLabel(selectedFacility.source)}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </article>
-            ) : null}
 
             {facilitiesLoading ? (
               <div role="status" className="mt-3 space-y-2">
@@ -959,13 +959,21 @@ export function FestivalMapView({
               <>
                 <ul className="mt-3 space-y-2">
                   {listedFacilities.map((facility) => (
-                    <li key={facility.facility_id}>
+                    <li
+                      key={facility.facility_id}
+                      ref={selectedFacilityId === facility.facility_id ? selectedFacilityRowRef : undefined}
+                      className="scroll-mt-24"
+                    >
                       <button
                         type="button"
                         aria-label={`${facility.name} 지도에서 보기`}
-                        aria-pressed={selectedFacilityId === facility.facility_id}
+                        aria-expanded={selectedFacilityId === facility.facility_id}
                         onClick={() => {
                           setFestivalMarkerSelected(false);
+                          if (selectedFacilityId === facility.facility_id) {
+                            setSelectedFacilityId(null);
+                            return;
+                          }
                           setSelectedFacilityId(facility.facility_id);
                           setFacilityFocus({ lat: facility.lat, lng: facility.lng });
                         }}
@@ -990,8 +998,13 @@ export function FestivalMapView({
                         ) : facilityGroup === "safety" ? (
                           <span className="shrink-0 rounded-chip bg-crowd-green/30 px-2 py-1 text-[10px] font-bold text-ink">운영 중</span>
                         ) : null}
-                        <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                        {selectedFacilityId === facility.facility_id ? (
+                          <ChevronDown className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                        )}
                       </button>
+                      {selectedFacilityId === facility.facility_id ? selectedFacilityDetails : null}
                     </li>
                   ))}
                 </ul>
