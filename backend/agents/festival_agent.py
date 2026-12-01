@@ -177,6 +177,9 @@ def _normalize_tool_args(name: str, args: dict[str, Any], message: str,
     if isinstance(region, str):
         region = region.strip()
         normalized["region"] = _REGION_CODES.get(region, region.upper())
+    compact_message = re.sub(r"\s+", "", message)
+    if "진행중" in compact_message or "현재열리는" in compact_message or "지금열리는" in compact_message:
+        normalized["status"] = "ongoing"
     if "이번 주말" in message:
         date_from, date_to = _weekend(reference_date)
         normalized.update({
@@ -186,6 +189,52 @@ def _normalize_tool_args(name: str, args: dict[str, Any], message: str,
             "page_size": min(int(normalized.get("page_size") or 5), 10),
         })
     return normalized
+
+
+def _reference_day(reference_date: str | None) -> date:
+    try:
+        return date.fromisoformat(reference_date) if reference_date else date.today()
+    except ValueError:
+        return date.today()
+
+
+def _calculated_status(item: dict[str, Any], today: date) -> str | None:
+    if item.get("event_status") == "cancelled":
+        return "cancelled"
+    try:
+        start = date.fromisoformat(str(item["start_date"]))
+        end = date.fromisoformat(str(item["end_date"]))
+    except (KeyError, TypeError, ValueError):
+        status = item.get("event_status")
+        return status if isinstance(status, str) else None
+    if start > today:
+        return "upcoming"
+    if end < today:
+        return "ended"
+    return "ongoing"
+
+
+def _filter_search_result(
+    result: dict[str, Any], args: dict[str, Any], reference_date: str | None,
+) -> dict[str, Any]:
+    """Do not let stale stored statuses turn ended festivals into current answers."""
+    status_value = args.get("status")
+    data = result.get("data")
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(status_value, str) or not isinstance(items, list):
+        return result
+    allowed = {value.strip() for value in status_value.split(",") if value.strip()}
+    if not allowed:
+        return result
+    today = _reference_day(reference_date)
+    filtered = [
+        item for item in items
+        if isinstance(item, dict) and _calculated_status(item, today) in allowed
+    ]
+    if len(filtered) == len(items):
+        return result
+    next_data = {**data, "items": filtered, "total": len(filtered)}
+    return {**result, "data": next_data}
 
 
 def _execute_tool(
@@ -364,6 +413,7 @@ def run(job, step):
                     "is_mock": contains_mock_data,
                 }
             if name == "search_festivals":
+                result = _filter_search_result(result, args, job.query.reference_date)
                 festival_candidates = _search_candidates(result)
                 if selected_festival_id is None:
                     selected_festival_id = _exact_search_selection(args, festival_candidates)

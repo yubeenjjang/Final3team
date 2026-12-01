@@ -87,6 +87,51 @@ def test_search_region_normalizes_to_a_valid_api_code(region, code):
     assert FestivalQuery.model_validate(args).region == code
 
 
+@pytest.mark.parametrize("message", [
+    "현재 서울에서 진행 중인 축제 알려줘",
+    "현재 열리는 서울 축제 알려줘",
+    "지금 열리는 축제 뭐야?",
+])
+def test_current_festival_wording_forces_ongoing_status(message):
+    args = festival_agent._normalize_tool_args(
+        "search_festivals", {"region": "서울"}, message, "2026-12-01",
+    )
+    assert args == {"region": "SEOUL", "status": "ongoing"}
+
+
+def test_ongoing_search_result_drops_festivals_ended_before_reference_date():
+    result = {
+        "ok": True,
+        "data": {
+            "items": [
+                {
+                    "festival_id": "fst_ended",
+                    "name": "서울라이트 광화문",
+                    "start_date": "2025-12-12",
+                    "end_date": "2026-01-04",
+                    # 저장 상태가 잘못되어 있어도 날짜를 우선한다.
+                    "event_status": "ongoing",
+                },
+                {
+                    "festival_id": "fst_current",
+                    "name": "현재 축제",
+                    "start_date": "2026-11-20",
+                    "end_date": "2026-12-31",
+                    "event_status": "ongoing",
+                },
+            ],
+            "total": 2,
+        },
+    }
+
+    filtered = festival_agent._filter_search_result(
+        result, {"status": "ongoing"}, "2026-12-01",
+    )
+
+    assert [item["festival_id"] for item in filtered["data"]["items"]] == ["fst_current"]
+    assert filtered["data"]["total"] == 1
+
+
 @pytest.mark.parametrize("query", ["청계천의 빛 축제", "청계천의 빛 페스티벌"])
 def test_run_retries_empty_title_search_then_fetches_crowd_and_toilets(monkeypatch, query):
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
@@ -167,13 +212,20 @@ def test_run_requires_selection_instead_of_using_first_search_result_for_crowd(m
     def execute(name, args):
         calls.append((name, args))
         return {"ok": True, "data": {"items": [
-            {"festival_id": first_id, "name": "첫 번째 축제"},
-            {"festival_id": "fst_second", "name": "두 번째 축제"},
+            {
+                "festival_id": first_id, "name": "첫 번째 축제",
+                "start_date": "2026-11-20", "end_date": "2026-12-20", "event_status": "ongoing",
+            },
+            {
+                "festival_id": "fst_second", "name": "두 번째 축제",
+                "start_date": "2026-11-25", "end_date": "2026-12-31", "event_status": "ongoing",
+            },
         ]}}
 
     monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *_args: SimpleNamespace(execute=execute))
     job = SimpleNamespace(query=AssistantRequest(
         request_id="assistant-test-selection", message="지금 축제장 혼잡도 어때?",
+        reference_date="2026-12-01",
     ))
 
     result = festival_agent.run(job, lambda _: None)
@@ -251,7 +303,8 @@ def test_run_uses_festival_search_result_to_answer(monkeypatch):
                 "ok": True,
                 "data": {"items": [{
                     "festival_id": "fst_light", "name": "청계천의 빛",
-                    "venue_name": "청계광장", "start_date": "2026-12-11", "end_date": "2026-12-31",
+                        "venue_name": "청계광장", "start_date": "2026-11-20", "end_date": "2026-12-31",
+                        "event_status": "ongoing",
                 }]},
                 "is_mock": False,
             }
