@@ -46,6 +46,7 @@ export interface KakaoMapProps {
   polylines?: KakaoMapPolyline[];
   areas?: KakaoMapArea[];
   level?: number;
+  fitBounds?: boolean;
   className?: string;
   onMarkerClick?: (marker: KakaoMapMarker) => void;
 }
@@ -67,6 +68,7 @@ export function KakaoMap({
   polylines = [],
   areas = [],
   level = 4,
+  fitBounds = true,
   className = "h-56 w-full",
   onMarkerClick,
 }: KakaoMapProps) {
@@ -102,6 +104,7 @@ export function KakaoMap({
           center.lat,
           center.lng,
           level,
+          fitBounds,
           polylines.map((path) => path.length).join("."),
         ].join("|");
         const viewChanged = viewRef.current?.key !== viewKey;
@@ -199,7 +202,7 @@ export function KakaoMap({
 
         // 검색어 입력 등으로 마커 수만 바뀔 때 매번 setBounds하면 지도가 갑자기 확대·축소된다.
         // 중심·경로가 바뀐 뒤 처음 한 번만 범위를 맞춘다.
-        if (pointCount >= 2 && viewRef.current && !viewRef.current.fitted) {
+        if (fitBounds && pointCount >= 2 && viewRef.current && !viewRef.current.fitted) {
           map.setBounds(bounds);
           viewRef.current.fitted = true;
         }
@@ -213,7 +216,7 @@ export function KakaoMap({
     return () => {
       cancelled = true;
     };
-  }, [apiKey, areas, center.lat, center.lng, level, markers, onMarkerClick, polylines]);
+  }, [apiKey, areas, center.lat, center.lng, fitBounds, level, markers, onMarkerClick, polylines]);
 
   if (loadFailed) {
     return (

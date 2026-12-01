@@ -398,6 +398,8 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
         {hasCoordinates && festival.lat !== null && festival.lng !== null ? (
           <div className="space-y-2">
             <KakaoMap
+              level={3}
+              fitBounds={false}
               center={
                 selectedFacility
                   ? { lat: selectedFacility.lat, lng: selectedFacility.lng }

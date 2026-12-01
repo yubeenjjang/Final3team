@@ -6,10 +6,15 @@ module intentionally does not receive database credentials or user tokens.
 
 from __future__ import annotations
 
+import json
 import os
+import re
+from datetime import date, timedelta
 from typing import Any
 
 import httpx2
+
+from agents.tools import FESTIVAL_TOOLS, ToolExecutor
 
 
 DEFAULT_MODEL = "gpt-4o-mini"
@@ -17,12 +22,101 @@ DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 
 SYSTEM_PROMPT = """당신은 한국 축제 서비스 '놀다가'의 AI 안내 챗봇입니다.
 항상 한국어로 짧고 명확하게 답하세요.
+채팅 화면은 마크다운을 렌더링하지 않으므로 별표, 링크, 이미지 문법을 쓰지 말고 일반 텍스트와 줄바꿈으로 답하세요.
+현재 축제, 특정 지역 축제, 일정, 장소, 혼잡도, 공지, 주변 시설을 묻는 질문에는 반드시 제공된 도구를 사용하세요.
+이번 주말 축제를 찾을 때는 기준 날짜 다음 토요일과 일요일을 date_from·date_to로 지정하고 진행 중과 예정 축제를 모두 검색하세요.
+날씨나 혼잡도를 물었는데 선택된 축제 ID나 축제명이 없다면 먼저 search_festivals로 현재 열리는 축제를 찾고, 검색 결과 첫 축제의 ID로 날씨나 혼잡도를 조회하세요. 답변에는 어느 축제 기준인지 분명히 밝히세요.
+축제 검색 결과가 있으면 최대 5개의 축제명·기간·장소를 사용자가 바로 이해할 수 있게 알려주세요.
+지역을 말하지 않은 축제 검색 질문은 임의의 지역을 가정하지 말고 전국 범위로 검색하세요.
+도구 결과가 비어 있거나 실패한 경우에만 확인할 수 없다고 설명하세요.
 확인되지 않은 축제 일정, 장소, 혼잡도, 날씨, 교통 통제와 경로를 만들어 내지 마세요.
-현재 요청에 검증된 서비스 데이터가 포함되지 않았다면 최신 정보라고 단정하지 말고,
-축제 탭·지도 탭·동행 탭·귀가 탭에서 확인하도록 안내하세요.
 사용자의 개인정보를 요구하거나 답변에 추측해서 포함하지 마세요.
 동행 신청, 메시지 전송, 예약처럼 상태를 바꾸는 행동을 실행했다고 말하지 마세요.
 """
+
+TOOL_DEFINITIONS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_festivals",
+            "description": "현재·예정 축제를 지역, 날짜, 이름, 진행 상태로 검색합니다.",
+            "parameters": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "region": {"type": "string", "description": "사용자가 말한 시·도 또는 시·군·구"},
+                    "date_from": {"type": "string", "description": "YYYY-MM-DD"},
+                    "date_to": {"type": "string", "description": "YYYY-MM-DD"},
+                    "q": {"type": "string", "description": "축제명 검색어"},
+                    "status": {"type": "string", "description": "ongoing, upcoming 또는 ongoing,upcoming처럼 쉼표로 연결한 상태"},
+                    "page_size": {"type": "integer", "minimum": 1, "maximum": 10},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_festival",
+            "description": "선택된 축제의 상세 정보를 조회합니다.",
+            "parameters": {
+                "type": "object", "additionalProperties": False,
+                "properties": {"festival_id": {"type": "string"}}, "required": ["festival_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_crowd",
+            "description": "선택된 축제의 현재 혼잡도를 조회합니다.",
+            "parameters": {
+                "type": "object", "additionalProperties": False,
+                "properties": {"festival_id": {"type": "string"}}, "required": ["festival_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_weather",
+            "description": "선택된 축제 장소의 현재 날씨와 단기 예보를 조회합니다.",
+            "parameters": {
+                "type": "object", "additionalProperties": False,
+                "properties": {"festival_id": {"type": "string"}}, "required": ["festival_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_official_notices",
+            "description": "선택된 축제의 공식 운영·교통 공지를 조회합니다.",
+            "parameters": {
+                "type": "object", "additionalProperties": False,
+                "properties": {"festival_id": {"type": "string"}}, "required": ["festival_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_facilities",
+            "description": "선택된 축제 주변의 화장실·병원·대중교통 등 시설을 조회합니다.",
+            "parameters": {
+                "type": "object", "additionalProperties": False,
+                "properties": {
+                    "festival_id": {"type": "string"},
+                    "category": {
+                        "type": "string",
+                        "enum": ["toilet", "parking", "hospital", "emergency", "pharmacy", "subway_station", "bus_stop", "bike_zone", "food", "attraction"],
+                    },
+                },
+                "required": ["festival_id", "category"],
+            },
+        },
+    },
+]
 
 
 def _required_setting(name: str) -> str:
@@ -32,15 +126,63 @@ def _required_setting(name: str) -> str:
     return value
 
 
-def _content(response: httpx2.Response) -> str:
+def _weekend(reference_date: str | None) -> tuple[str, str]:
+    try:
+        current = date.fromisoformat(reference_date) if reference_date else date.today()
+    except ValueError:
+        current = date.today()
+    if current.weekday() == 6:  # Sunday belongs to the weekend already in progress.
+        saturday = current - timedelta(days=1)
+    else:
+        saturday = current + timedelta(days=(5 - current.weekday()) % 7)
+    return saturday.isoformat(), (saturday + timedelta(days=1)).isoformat()
+
+
+def _normalize_tool_args(name: str, args: dict[str, Any], message: str,
+                         reference_date: str | None) -> dict[str, Any]:
+    normalized = dict(args)
+    if name == "search_festivals" and "이번 주말" in message:
+        date_from, date_to = _weekend(reference_date)
+        normalized.update({
+            "date_from": date_from,
+            "date_to": date_to,
+            "status": "ongoing,upcoming",
+            "page_size": min(int(normalized.get("page_size") or 5), 10),
+        })
+    return normalized
+
+
+def _message(response: httpx2.Response) -> dict[str, Any]:
     response.raise_for_status()
     try:
-        value: Any = response.json()["choices"][0]["message"]["content"]
+        value: Any = response.json()["choices"][0]["message"]
     except (KeyError, IndexError, TypeError, ValueError) as error:
         raise RuntimeError("OpenAI 응답 형식을 확인할 수 없습니다.") from error
+    if not isinstance(value, dict):
+        raise RuntimeError("OpenAI 응답 형식을 확인할 수 없습니다.")
+    return value
+
+
+def _answer(message: dict[str, Any]) -> str:
+    value = message.get("content")
     if not isinstance(value, str) or not value.strip():
         raise RuntimeError("OpenAI가 빈 답변을 반환했습니다.")
-    return value.strip()
+    plain = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", value)
+    plain = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", plain)
+    return plain.replace("**", "").replace("__", "").replace("`", "").strip()
+
+
+def _completion(client: httpx2.Client, url: str, headers: dict[str, str], model: str,
+                messages: list[dict[str, Any]], *, tools: bool = True) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "model": model,
+        "temperature": 0.2,
+        "max_tokens": 1000,
+        "messages": messages,
+    }
+    if tools:
+        payload.update({"tools": TOOL_DEFINITIONS, "tool_choice": "auto", "parallel_tool_calls": False})
+    return _message(client.post(url, headers=headers, json=payload))
 
 
 def run(job, step):
@@ -59,19 +201,70 @@ def run(job, step):
     user_content = "\n".join([*context_lines, f"사용자 질문: {job.query.message}"])
 
     step("festival")
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_content},
+    ]
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    tool_executor = ToolExecutor(
+        os.environ.get("ASSISTANT_INTERNAL_API_BASE", "http://127.0.0.1:8000/api/v1"),
+        FESTIVAL_TOOLS,
+    )
+    used_tools: list[dict[str, Any]] = []
+    contains_mock_data = False
     with httpx2.Client(timeout=25.0) as client:
-        response = client.post(
-            f"{base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={
-                "model": model,
-                "temperature": 0.2,
-                "max_tokens": 800,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_content},
-                ],
-            },
+        for _ in range(3):
+            message = _completion(client, f"{base_url}/chat/completions", headers, model, messages)
+            tool_calls = message.get("tool_calls")
+            if not isinstance(tool_calls, list) or not tool_calls:
+                return {
+                    "answer": _answer(message), "used_tools": used_tools,
+                    "is_mock": contains_mock_data,
+                }
+            call = tool_calls[0]
+            function = call.get("function") if isinstance(call, dict) else None
+            name = function.get("name") if isinstance(function, dict) else None
+            raw_args = function.get("arguments") if isinstance(function, dict) else None
+            try:
+                args = json.loads(raw_args) if isinstance(raw_args, str) else {}
+            except (TypeError, ValueError):
+                args = {}
+            if not isinstance(name, str) or name not in FESTIVAL_TOOLS or not isinstance(args, dict):
+                raise RuntimeError("OpenAI가 올바르지 않은 도구를 요청했습니다.")
+            args = _normalize_tool_args(name, args, job.query.message, job.query.reference_date)
+            result = tool_executor.execute(name, args)
+            error = result.get("error") or {}
+            used_tools.append({
+                "tool": name, "ok": result.get("ok") is True,
+                "error_code": error.get("code"),
+            })
+            contains_mock_data = contains_mock_data or result.get("is_mock") is True
+            if result.get("is_mock") is True and os.environ.get(
+                "ASSISTANT_ALLOW_MOCK_DATA", "0"
+            ).strip().lower() not in {"1", "true", "yes"}:
+                return {
+                    "answer": (
+                        "현재 실제 축제 데이터가 연결되지 않아 정확한 정보를 안내할 수 없어요. "
+                        "모의 정보는 답변에 사용하지 않았습니다. 실제 축제 DB와 외부 정보 API 연결을 확인해 주세요."
+                    ),
+                    "used_tools": used_tools,
+                    "is_mock": False,
+                }
+            messages.append({
+                "role": "assistant", "content": message.get("content"),
+                "tool_calls": [call],
+            })
+            messages.append({
+                "role": "tool", "tool_call_id": call.get("id"),
+                "content": json.dumps(result, ensure_ascii=False),
+            })
+
+        messages.append({
+            "role": "system",
+            "content": "추가 도구 호출 없이 지금까지 받은 도구 결과만으로 최종 답변을 작성하세요.",
+        })
+        message = _completion(
+            client, f"{base_url}/chat/completions", headers, model, messages, tools=False,
         )
-    return {"answer": _content(response), "is_mock": False}
+    return {"answer": _answer(message), "used_tools": used_tools, "is_mock": contains_mock_data}
 

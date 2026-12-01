@@ -57,6 +57,28 @@ describe("KakaoMap view range", () => {
     expect(map.setCenter).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the configured zoom when nearby markers arrive and when a marker becomes the center", async () => {
+    const center = { lat: 37.57, lng: 126.98 };
+    const facility = { lat: 37.58, lng: 126.99 };
+    const { rerender } = render(
+      <KakaoMap center={center} markers={[center]} level={3} fitBounds={false} />,
+    );
+    await waitFor(() => expect(maps.Map).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      { center, level: 3 },
+    ));
+
+    rerender(<KakaoMap center={center} markers={[center, facility]} level={3} fitBounds={false} />);
+    await waitFor(() => expect(maps.Marker).toHaveBeenCalledTimes(3));
+    expect(map.setBounds).not.toHaveBeenCalled();
+    expect(map.setLevel).not.toHaveBeenCalled();
+
+    rerender(<KakaoMap center={facility} markers={[center, facility]} level={3} fitBounds={false} />);
+    await waitFor(() => expect(map.setCenter).toHaveBeenCalledWith(facility));
+    expect(map.setLevel).toHaveBeenCalledWith(3);
+    expect(map.setBounds).not.toHaveBeenCalled();
+  });
+
   it("draws a crowd boundary polygon without changing the marker size", async () => {
     render(
       <KakaoMap
