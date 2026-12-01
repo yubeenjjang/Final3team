@@ -1,11 +1,12 @@
-"""맞춤 추천 5유형 점수표 v1.1 질문표 데이터.
+"""맞춤 추천 5유형 점수표 v1.2 질문표 데이터.
 
 계약 출처: 5유형_점수표_v1.1_초안.md 3절(유빈님 확인 2026-11-27).
+v1.2(2026-12-01): 사람 체크 15개 결과로 반려견 배점·PG1 인정 근거 조정(PG1 0→40, P1 25→10, P2 25→10, P3 35→30, P4 15→10).
 """
 
 from dataclasses import dataclass
 
-RULE_ID = "v1.1"
+RULE_ID = "v1.2"
 PASS_THRESHOLD = 60
 LOW_COVERAGE_THRESHOLD = 40
 
@@ -208,17 +209,19 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="PG1",
         text="반려견 동반 허용이 공식 근거로 명시돼 있나",
-        points=0,
+        points=40,
         required=True,
         accepted_examples=(
             "축제 공식 안내(관광공사·서울 문화행사 원문)에 동반 허용이 적힘",
             "반려동물 동반여행 API의 이 축제 항목에 동반 가능이 적힘",
+            "축제 공식 안내에 반려견(반려동물)과 보호자가 함께 참여하는 축제·프로그램이라고 적힘",
         ),
         rejected_examples=(
             "주변 공원·카페·시설 규정",
             "행사장 장소의 일반 규정",
             '"반려인 환영" 같은 모호한 홍보',
             "다른 연도 안내",
+            "반려동물 용품 판매·입양 홍보·반려식물·'펫' 글자만 있음",
         ),
         primary_fields=("overview", "program", "subevent", "pet_api"),
     ),
@@ -226,7 +229,7 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="P1",
         text="동반 허용 구역·제한 구역이 안내돼 있나",
-        points=25,
+        points=10,
         accepted_examples=("동반 가능 구역과 출입 제한 구역이 구체적으로 적힘",),
         rejected_examples=("구역 언급 없음",),
         primary_fields=("overview", "program", "subevent", "pet_api"),
@@ -235,7 +238,7 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="P2",
         text="목줄·이동장·크기 등 동반 조건이 안내돼 있나",
-        points=25,
+        points=10,
         accepted_examples=("목줄 필수, 이동장 필수, 크기 제한 등",),
         rejected_examples=("조건 언급 없음",),
         primary_fields=("overview", "program", "subevent", "pet_api"),
@@ -244,7 +247,7 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="P3",
         text="반려견과 함께하는 프로그램이 있나",
-        points=35,
+        points=30,
         accepted_examples=("반려견 동반 참여 프로그램이 적힘",),
         rejected_examples=("반려견 용품 판매 부스만 있음",),
         primary_fields=("overview", "program", "subevent", "pet_api"),
@@ -253,7 +256,7 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="P4",
         text="반려견 편의시설(급수·휴식 공간 등)이 안내돼 있나",
-        points=15,
+        points=10,
         accepted_examples=("급수대·휴식 공간·배변 시설",),
         rejected_examples=("일반 편의시설",),
         primary_fields=("overview", "program", "subevent", "pet_api"),

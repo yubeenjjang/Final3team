@@ -63,9 +63,9 @@ def test_same_source_across_fields_and_other_type_isolation(bundle: FestivalSour
     raw["answers"].reverse()
     llm = FakeLLM(raw)
     same = classify_bundle(bundle, llm)
-    assert _result(same["pet"]) == (60, 60, "conditional", None)
+    assert _result(same["pet"]) == (80, 60, "conditional", None)
     assert same["pet"].conditions == ("야외 광장만 허용",)
-    assert same["pet"].evidence_quote == TOUR_WALK[2]
+    assert same["pet"].evidence_quote == TOUR_ALLOW[2]  # v1.2: PG1(40점)이 가장 큰 yes
     assert len(llm.calls) == 1
 
     cross = classify_bundle(bundle, FakeLLM(_full_response({
@@ -73,7 +73,7 @@ def test_same_source_across_fields_and_other_type_isolation(bundle: FestivalSour
         "P1": _make_answer("P1", "yes", [SEOUL_ZONE], conditions=["야외 광장만 허용"]),
         "P3": _make_answer("P3", "yes", [TOUR_WALK]),
     })))
-    assert _result(cross["pet"]) == (35, 40, "below", None)
+    assert _result(cross["pet"]) == (70, 40, "recommended", None)
     assert cross["pet"].conditions == ()
     item = _item(cross["pet"], "P1")
     assert (item["verdict"], item["original_verdict"], item["downgrade_reason"], item["points"]) == (
@@ -90,7 +90,7 @@ def test_pet_api_permission_does_not_authorize_tourapi(bundle: FestivalSourceBun
         "P2": _make_answer("P2", "yes", [TOUR_LEASH], conditions=["목줄 필수"]),
         "P4": _make_answer("P4", "yes", [API_WATER]),
     })))["pet"]
-    assert _result(result) == (15, 40, "below", None)
+    assert _result(result) == (50, 40, "below", None)
     assert _item(result, "P2")["downgrade_reason"] == "pet_source_mismatch"
     assert _item(result, "P4")["verdict"] == "yes"
 
@@ -113,7 +113,7 @@ def test_mixed_sources_with_identical_quotes_downgrade_no() -> None:
         "unknown", "no", "pet_source_mismatch",
     )
     assert all(ev["verified"] for ev in item["evidence"])
-    assert _result(result) == (0, 20, "pending", "low_coverage")
+    assert _result(result) == (40, 20, "pending", "low_coverage")
 
 
 @pytest.mark.parametrize(
@@ -138,17 +138,17 @@ def test_mixed_yes_citations_apply_conditions_only_when_all_sources_match(
         for sid, field, quote in (TOUR_ZONE, second_evidence)
     ]
     if second_evidence == TOUR_ALLOW:
-        assert _result(result) == (60, 60, "conditional", None)
+        assert _result(result) == (80, 60, "conditional", None)
         assert item["conditions"] == result.as_dict()["conditions"] == ["야외 광장만 허용"]
-        assert (item["verdict"], item["points"]) == ("yes", 25)
+        assert (item["verdict"], item["points"]) == ("yes", 10)
         assert "downgrade_reason" not in item
     else:
-        assert _result(result) == (35, 40, "below", None)
+        assert _result(result) == (70, 40, "recommended", None)
         assert item["conditions"] == result.as_dict()["conditions"] == []
         assert (item["verdict"], item["original_verdict"], item["downgrade_reason"], item["points"]) == (
             "unknown", "yes", "pet_source_mismatch", 0,
         )
-        assert result.evidence_quote == TOUR_WALK[2]
+        assert result.evidence_quote == TOUR_ALLOW[2]  # v1.2: PG1(40점)이 가장 큰 yes
 
 
 @pytest.mark.parametrize(
@@ -173,7 +173,7 @@ def test_pet_without_storable_representative_evidence_is_saved_as_pending(
     llm = FakeLLM(raw)
     result = classify_bundle(bundle, llm)["pet"]
 
-    assert _result(result) == (60, 60, "pending", "required_unknown")
+    assert _result(result) == (80, 60, "pending", "required_unknown")
     assert (result.evidence_field, result.evidence_quote) == (None, None)
     assert result.unknown_items == ("P2", "P4")
     assert result.missing_fields == bundle.missing_fields
@@ -218,7 +218,7 @@ def test_pet_keeps_an_eligible_quote_among_nonstorable_citations(stored_qid: str
     answers[stored_qid]["evidence"].append({"source_id": source_id, "field": allowed_field, "quote": allowed_quote})
     result = classify_bundle(bundle, FakeLLM(_full_response(answers)))["pet"]
 
-    assert _result(result) == (60, 60, "recommended", None)
+    assert _result(result) == (80, 60, "recommended", None)
     assert (result.evidence_field, result.evidence_quote) == (allowed_field, allowed_quote)
     assert "decision_reason" not in result.answers_json
     assert [ev["field"] for ev in _item(result, stored_qid)["evidence"]] == ["playtime", allowed_field]
@@ -232,7 +232,7 @@ def test_multiple_permission_sources_and_every_citation_checked(bundle: Festival
         "P3": _make_answer("P3", "yes", [TOUR_WALK], conditions=["야외 광장만 허용"]),
         "P4": _make_answer("P4", "yes", [API_WATER]),
     })))["pet"]
-    assert _result(result) == (60, 60, "conditional", None)
+    assert _result(result) == (80, 60, "conditional", None)
     assert _item(result, "P1")["verdict"] == "yes"
     assert _item(result, "P2")["downgrade_reason"] == "quote_verification_failed"
     assert _item(result, "P4")["downgrade_reason"] == "pet_source_mismatch"
@@ -278,7 +278,7 @@ def test_optional_no_only_counts_coverage_with_valid_same_source_evidence(bundle
         "P3": _make_answer("P3", "yes", [("missing_source", "program", TOUR_WALK[2])]),
         "P4": _make_answer("P4", "no", [TOUR_NO_LOUNGE]),
     })))["pet"]
-    assert _result(result) == (0, 40, "below", None)
+    assert _result(result) == (40, 40, "below", None)
     assert _item(result, "P1")["verdict"] == "unknown" and "downgrade_reason" not in _item(result, "P1")
     assert _item(result, "P2")["downgrade_reason"] == "missing_evidence"
     assert _item(result, "P3")["evidence"][0]["failure_reason"] == "source_not_found"

@@ -74,7 +74,9 @@ def test_model_metrics_and_threshold_statuses(run_dir: Path, tmp_path: Path) -> 
     assert "| 반려견 | 0 / 1 | 1 | 별도 기준 없음 | — |" in report
     assert "| 50 | 전체 | 2 | 1 | 1 | 0 | 6 |" in report
     assert "| 60 | 전체 | 0 | 1 | 1 | 2 | 6 |" in report
-    assert "| 70 | 전체 | 0 | 0 | 1 | 4 | 5 |" in report
+    # v1.2 반려견 배점(PG1 40·P2 10·P3 30 = 80점)이라 70점 기준에서도 조건부로 남는다.
+    assert "| 70 | 전체 | 0 | 1 | 1 | 2 | 6 |" in report
+    assert "| 70 | 반려견 | 0 | 1 | 0 | 0 | 1 |" in report
     assert "| 50 | 반려견 | 0 | 1 | 0 | 0 | 1 |" in report
     assert "## 사람 판정" not in report
 
@@ -100,8 +102,9 @@ def test_human_agreement_wrong_recommendations_and_threshold_selection(run_dir: 
     assert "| 사람 판정 미결 | 1건 |" in report
     assert "| 50 | 2/2 (100.0%) | 0/1 (0.0%) | 1 | 2 |" in report
     assert "| 60 | 1/2 (50.0%) | 1/1 (100.0%) | 1 | 2 |" in report
-    assert "| 70 | 0/2 (0.0%) | 1/1 (100.0%) | 0 | 1 |" in report
-    assert "기준선은 **70점**" in report
+    assert "| 70 | 1/2 (50.0%) | 1/1 (100.0%) | 1 | 2 |" in report
+    # 세 기준선 오류 합이 모두 2로 같으면 60점에 가장 가까운 값을 고른다.
+    assert "기준선은 **60점**" in report
     assert main([*args, "--thresholds", "50,60"]) == 0
     assert "기준선은 **60점**" in report_path.read_text(encoding="utf-8")
 
