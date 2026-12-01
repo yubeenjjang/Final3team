@@ -31,6 +31,8 @@ class DemoJourneyTests(unittest.TestCase):
         self.assertTrue(report["passed"])
         self.assertEqual(report["search"]["matched_id"], "F01")
         self.assertEqual(report["detail"]["matched_id"], "F01")
+        self.assertEqual(report["search"]["event_status"], "upcoming")
+        self.assertEqual(report["detail"]["start_date"], "2026-12-11")
         self.assertEqual(report["festival_id"], "F01")
         self.assertEqual(len(paths), 3)
         encoded = json.dumps(report, ensure_ascii=False)
@@ -53,6 +55,7 @@ class DemoJourneyTests(unittest.TestCase):
     def festival(festival_id="F01"):
         return {"is_mock": False, "festival_id": festival_id, "name": "시험 축제",
                 "region_code": "SEOUL", "venue_name": "시험 광장", "source": "tourapi",
+                "event_status": "upcoming", "start_date": "2026-12-11", "end_date": "2026-12-31",
                 "last_synced_at": "2026-12-01T09:00:00+09:00"}
 
 
