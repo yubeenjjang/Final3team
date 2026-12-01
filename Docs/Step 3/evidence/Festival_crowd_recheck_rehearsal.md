@@ -32,6 +32,8 @@ python -m unittest tests.agents.test_festival_graph_crowd_recheck -q
 
 반복 관측 안전 종료는 `python -m agents.check_festival_crowd_graph --scenario repeated`로 재현한다. 첫·두 번째 모의 응답의 관측 시각이 모두 50분 전이라, 모델이 재확인을 골라도 최종 결과는 `unavailable`이고 혼잡 등급을 답하지 않는다. 실제 모델 판단까지 확인하려면 `--live-judge`를 함께 붙인다. 기본 `fresh`는 두 번째 관측이 5분 전인 성공 장면이다.
 
+재조회 공급원 실패는 `python -m agents.check_festival_crowd_graph --scenario failed`로 재현한다. 두 번째 **모의** 응답이 API 계약의 `SOURCE_RESULT_ERROR`를 반환해도 추가 재시도 없이 `unavailable`로 끝내고 오래된 혼잡 등급을 답하지 않는다. 실제 모델 판단을 포함하려면 `--live-judge`를 함께 붙인다.
+
 **12/1 Festival LangGraph + 실제 모델 판단:** 사용자가 `dayoung 59501f0`을 받은 뒤 시연 명령의 출력을 공유했다. 모델은 11:10 관측과 가상 기준 12:00의 50분 차이를 계산해 `recheck`를 선택했고, LangGraph는 두 번째 **모의** 관측 11:55를 검증했다. 결과는 `answered`, 도구 호출 2회, 모델 371토큰이며 답변에 구역·출처·관측 시각·모의 표시가 모두 있다. [공유 출력](Festival_crowd_recheck_festival_graph_live_judge_2026-12-01.json)을 참조한다. 정확한 실행 시각·Python 버전은 출력에 없다. A06 화면·서울시 원본·캐시 우회 검증으로 세지 않는다.
 
 **12/1 반복 관측 + 실제 모델 판단:** 사용자가 `dayoung f1a0c84`의 `--scenario repeated --live-judge` 결과를 공유했다. 모델은 `recheck`를 선택했지만 두 번째 **모의** 관측의 시각도 11:10이라 `recheck_unavailable`로 종료했다. 결과는 `unavailable`, 도구 호출 2회, 모델 370토큰이다. 답변에는 혼잡 등급이 없고 “현재 축제 주변 혼잡은 확인할 수 없습니다”만 남았다. [공유 출력](Festival_crowd_recheck_repeated_live_judge_2026-12-01.json)을 참조한다. 가상 기준 시각은 12/8이며 실제 서울시 갱신 지연을 뜻하지 않는다.

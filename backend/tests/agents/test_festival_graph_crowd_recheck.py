@@ -120,6 +120,27 @@ class FestivalCrowdRecheckGraphTests(unittest.TestCase):
         self.assertNotIn("여유", result.answer)
         self.assertEqual(len(result.used_tools), 4)
 
+    def test_recheck_source_failure_does_not_retry_or_answer_stale_value(self):
+        calls = []
+
+        def tool(*_):
+            calls.append(1)
+            if len(calls) == 1:
+                return crowd(50)
+            return {"ok": False, "is_mock": True,
+                    "error": {"code": "SOURCE_RESULT_ERROR", "retryable": True}}
+
+        result = run_festival_graph(
+            tool, FestivalRequest("crowd", festival_id=FESTIVAL),
+            crowd_judge=JUDGE, crowd_now=lambda: NOW,
+        )
+        self.assertEqual(result.outcome, "unavailable")
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(result.used_tools), 2)
+        self.assertEqual(result.used_tools[-1]["error_code"], "SOURCE_RESULT_ERROR")
+        self.assertIn("recheck_unavailable", result.transitions)
+        self.assertNotIn("여유", result.answer)
+
 
 if __name__ == "__main__":
     unittest.main()
