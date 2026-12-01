@@ -1,6 +1,7 @@
 """DB-backed A06 dispatch. Claims carry identifiers only, even on retries."""
 
 import json
+import os
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -10,6 +11,7 @@ from api.jobs.assistant_runner import AgentResult, RunInput
 from api.repositories.assistant import register, transaction
 from api.schemas.assistant import AssistantRequest
 from api.services import assistant
+from agents.conversation_memory import ConversationMemoryStore, resolve_festival_id
 
 ATTEMPT_SECONDS = 30
 RETRY_SECONDS = 5
@@ -79,6 +81,25 @@ class PostgresAssistantQueue:
             return None
         context = dict(row["execution_context"] or {})
         reference_date = context.pop("reference_date", None)
+        # This run was registered only after A06 checked conversation ownership.
+        # Redis is optional; an unavailable cache never replaces an explicit selection.
+        redis_url = os.environ.get("REDIS_URL")
+        if redis_url and row["conversation_id"]:
+            from redis import Redis
+            from redis.exceptions import RedisError
+
+            client = Redis.from_url(redis_url, socket_connect_timeout=1, socket_timeout=1)
+            try:
+                selected = resolve_festival_id(
+                    ConversationMemoryStore(client), row["conversation_id"],
+                    context.get("festival_id"), save_selection=claim.attempt == 1,
+                )
+                if selected is not None:
+                    context["festival_id"] = selected
+            except (RedisError, ValueError, TypeError, json.JSONDecodeError):
+                pass
+            finally:
+                client.close()
         return RunInput(claim.run_id, AssistantRequest(
             request_id=row["request_id"], conversation_id=row["conversation_id"],
             message=assistant.mask_private_text(row["message"])[:500], context=context,

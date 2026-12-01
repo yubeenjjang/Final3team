@@ -109,3 +109,15 @@ class ConversationMemoryStore:
             "festival_id": checked.festival_id, "context": checked.context,
             "capability_flags": checked.capability_flags,
         }, separators=(",", ":")), ex=TTL_SECONDS)
+
+
+def resolve_festival_id(store: ConversationMemoryStore, conversation_id: str,
+                        explicit_festival_id: str | None, *, save_selection: bool) -> str | None:
+    """Resolve an authorized A06 run's selection; never infer it from chat text."""
+    previous = store.load(conversation_id)
+    if explicit_festival_id is None:
+        return previous.festival_id
+    state = advance_memory(previous, festival_id=explicit_festival_id)
+    if save_selection:
+        store.save(conversation_id, state)
+    return explicit_festival_id

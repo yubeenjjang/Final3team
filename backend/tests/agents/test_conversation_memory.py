@@ -3,6 +3,7 @@ import unittest
 
 from agents.conversation_memory import (
     TTL_SECONDS, ConversationMemory, ConversationMemoryStore, advance_memory,
+    resolve_festival_id,
 )
 
 
@@ -70,6 +71,25 @@ class ConversationMemoryTests(unittest.TestCase):
         })
         with self.assertRaises(ValueError):
             store.load(CONVERSATION)
+
+    def test_authorized_run_can_carry_selection_then_clear_on_change(self):
+        store = ConversationMemoryStore(_Redis())
+        self.assertEqual(resolve_festival_id(store, CONVERSATION, FESTIVAL_A,
+                                             save_selection=True), FESTIVAL_A)
+        self.assertEqual(resolve_festival_id(store, CONVERSATION, None,
+                                             save_selection=False), FESTIVAL_A)
+        store.save(CONVERSATION, advance_memory(store.load(CONVERSATION),
+                                                explicit_context={"status": "ongoing"}))
+        self.assertEqual(resolve_festival_id(store, CONVERSATION, FESTIVAL_B,
+                                             save_selection=True), FESTIVAL_B)
+        self.assertEqual(store.load(CONVERSATION), ConversationMemory(FESTIVAL_B))
+
+    def test_retry_does_not_save_old_selection_over_newer_one(self):
+        store = ConversationMemoryStore(_Redis())
+        resolve_festival_id(store, CONVERSATION, FESTIVAL_B, save_selection=True)
+        self.assertEqual(resolve_festival_id(store, CONVERSATION, FESTIVAL_A,
+                                             save_selection=False), FESTIVAL_A)
+        self.assertEqual(store.load(CONVERSATION).festival_id, FESTIVAL_B)
 
 
 if __name__ == "__main__":
