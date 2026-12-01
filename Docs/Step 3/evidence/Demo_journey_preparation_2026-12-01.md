@@ -6,7 +6,7 @@
 - 고정 응답 시험: Windows, Python 3.14.8에서 `python -m unittest tests.agents.test_demo_journey tests.agents.test_route_live -q` → 5개 통과. 코드 기준은 `dayoung fee7f31`이다.
 - 실제 연속 실행: 다영님이 12/1 09:04 KST 맥북에서 공유한 [안전한 결과 JSON](Demo_journey_live_2026-12-01.json)은 `passed:true`였다. 검색·상세의 `matched_id`가 모두 대표 ID와 같고, 두 Festival 도구가 실제 응답이었다. A04 `request_return_route` 1회가 `ready`로 끝나 Route Agent가 `answered`를 반환했다. `provider:tmap`, `is_mock:false`, `real_verified:true`, `queried_at:2026-12-01T09:04:42.859895+09:00`, 경과 807.91ms였다.
 - 이 실행에서 A05는 호출되지 않았다. A05의 처리 중→완료는 별도 모의 HTTP 시험 범위다. 지도 화면 표시 여부도 이 결과에 포함되지 않는다.
-- 실행에 사용된 스크립트는 `fee7f31`에 추가됐지만, 맥북 터미널에서 확인한 실제 HEAD와 Python 버전은 아직 공유되지 않아 확정하지 않는다.
+- 실행 기준: 다영님이 같은 맥북 터미널에서 `git rev-parse --short HEAD` → `fee7f31`, `"$test_dir/venv/bin/python" --version` → `Python 3.14.7`을 확인했다. 실제 호출은 이 가상환경 Python으로 실행했다.
 - 앞선 개별 실호출: 11/30 귀가 경로에서 같은 대표 ID로 TMAP `answered`, `is_mock:false`를 확인했다. 상세 결과는 [Route_live_2026-11-30.md](Route_live_2026-11-30.md)에 있다.
 
 시연 환경에서 `backend/`로 이동한 뒤 다음 명령을 실행한다. 축제 공개 상태와 실제 경로 공급원이 바뀔 수 있으므로 결과를 다시 확인한다.
