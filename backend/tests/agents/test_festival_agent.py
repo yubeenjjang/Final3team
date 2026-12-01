@@ -1,4 +1,5 @@
 import json
+import re
 from types import SimpleNamespace
 
 import httpx2
@@ -132,7 +133,9 @@ def test_ongoing_search_result_drops_festivals_ended_before_reference_date():
     assert filtered["data"]["total"] == 1
 
 
-@pytest.mark.parametrize("query", ["청계천의 빛 축제", "청계천의 빛 페스티벌"])
+@pytest.mark.parametrize("query", [
+    "청계천의 빛 축제", "청계천의 빛 페스티벌", "청계천의빛 축제",
+])
 def test_run_retries_empty_title_search_then_fetches_crowd_and_toilets(monkeypatch, query):
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
     festival_id = "fst_01M835BMB1QD1DFYQEN3GR8FVK"
@@ -173,7 +176,10 @@ def test_run_retries_empty_title_search_then_fetches_crowd_and_toilets(monkeypat
     assert result["answer"] == answer
     assert calls == [
         ("search_festivals", {**search, "region": "SEOUL"}),
-        ("search_festivals", {**search, "region": "SEOUL", "q": "청계천의 빛"}),
+        ("search_festivals", {
+            **search, "region": "SEOUL",
+            "q": re.sub(r"(?:축제|페스티벌)$", "", query).strip(),
+        }),
         ("get_crowd", crowd), ("get_facilities", facilities),
     ]
     assert [tool["tool"] for tool in result["used_tools"]] == [
@@ -323,6 +329,53 @@ def test_run_uses_festival_search_result_to_answer(monkeypatch):
     tool_message = fake_client.calls[1][1]["json"]["messages"][-1]
     assert tool_message["role"] == "tool"
     assert "청계광장" in tool_message["content"]
+
+
+def test_selected_festival_weather_uses_weather_tool_and_answers(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
+    responses = [
+        response({"choices": [{"message": {
+            "content": None,
+            "tool_calls": [{
+                "id": "call_weather",
+                "type": "function",
+                "function": {"name": "get_weather", "arguments": '{"festival_id":"fst_000001"}'},
+            }],
+        }}]}),
+        response({"choices": [{"message": {
+            "content": "현재 7도이고 맑아요. 비 예보는 없어요.",
+        }}]}),
+    ]
+    fake_client = FakeClient(responses)
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: fake_client)
+
+    class FakeExecutor:
+        def execute(self, name, args):
+            assert name == "get_weather"
+            assert args == {"festival_id": "fst_000001"}
+            return {
+                "ok": True,
+                "data": {
+                    "observed_at": "2026-12-01T15:00:00+09:00",
+                    "temperature_c": 7,
+                    "sky": "맑음",
+                    "precipitation": "없음",
+                },
+                "is_mock": False,
+            }
+
+    monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *_args, **_kwargs: FakeExecutor())
+    job = SimpleNamespace(query=AssistantRequest(
+        request_id="assistant-weather-001",
+        message="지금 축제 날씨 어때?",
+        context={"festival_id": "fst_000001"},
+    ))
+
+    result = festival_agent.run(job, lambda _: None)
+
+    assert result["answer"] == "현재 7도이고 맑아요. 비 예보는 없어요."
+    assert result["used_tools"] == [{"tool": "get_weather", "ok": True, "error_code": None}]
+    assert "관측 시각" in festival_agent.SYSTEM_PROMPT
 
 
 def test_run_does_not_present_mock_festival_data_as_real(monkeypatch):

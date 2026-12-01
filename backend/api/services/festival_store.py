@@ -1,4 +1,5 @@
 from datetime import date, datetime
+import re
 
 from sqlalchemy import RowMapping, case, func, or_, select
 from sqlalchemy.sql.elements import ColumnElement
@@ -66,9 +67,15 @@ def _filters(query: FestivalQuery, status: ColumnElement[str]) -> list[ColumnEle
     if query.q is not None:
         term = query.q.replace("!", "!!").replace("%", "!%").replace("_", "!_")
         pattern = f"%{term}%"
+        compact_term = re.sub(r"\s+", "", query.q)
+        compact_term = compact_term.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        compact_pattern = f"%{compact_term}%"
         filters.append(or_(
             _F.title.ilike(pattern, escape="!"),
             _F.venue_name.ilike(pattern, escape="!"),
+            # 챗봇/모바일 입력에서 띄어쓰기를 생략해도 DB의 공식 명칭을 찾는다.
+            func.replace(_F.title, " ", "").ilike(compact_pattern, escape="!"),
+            func.replace(_F.venue_name, " ", "").ilike(compact_pattern, escape="!"),
         ))
     if query.date_from is not None or query.date_to is not None:
         filters.extend((_F.start_date.is_not(None), _F.end_date.is_not(None)))

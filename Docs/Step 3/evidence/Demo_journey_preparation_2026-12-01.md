@@ -8,6 +8,7 @@
 - 이 실행에서 A05는 호출되지 않았다. A05의 처리 중→완료는 별도 모의 HTTP 시험 범위다. 지도 화면 표시 여부도 이 결과에 포함되지 않는다.
 - 실행 기준: 다영님이 같은 맥북 터미널에서 `git rev-parse --short HEAD` → `fee7f31`, `"$test_dir/venv/bin/python" --version` → `Python 3.14.7`을 확인했다. 실제 호출은 이 가상환경 Python으로 실행했다.
 - 12/1 점검기 보완: 이후 실행부터 검색·상세 응답의 `event_status`·`start_date`·`end_date`도 보고서에 기록한다. 앞선 `fee7f31` 출력에는 이 필드가 없으므로 12/1 실호출의 당시 상태를 새 코드로 소급해 확인한 것으로 보지 않는다.
+- 12/1 공개 상태 별도 조회: 다영님이 `q=서울한국춤페스티벌`, `region=SEOUL`로 목록 API를 직접 조회한 공유 출력에서 `is_mock:false`, `total:1`, ID `fst_01M8CTH3WSE4YSK36D81HYHP22`, `event_status:upcoming`, 기간 `2026-12-07`~`2026-12-08`, 출처 `tourapi`, `last_synced_at:2026-12-01T06:00:05.433196+09:00`을 확인했다. [공유 응답의 필요한 필드](Demo_festival_status_2026-12-01.json)에 남겼다. 이 별도 조회에는 귀가 경로 호출이 없고, 12/8 당일 `ongoing` 상태를 확인한 결과도 아니다.
 - 앞선 개별 실호출: 11/30 귀가 경로에서 같은 대표 ID로 TMAP `answered`, `is_mock:false`를 확인했다. 상세 결과는 [Route_live_2026-11-30.md](Route_live_2026-11-30.md)에 있다.
 
 시연 환경에서 `backend/`로 이동한 뒤 다음 명령을 실행한다. 축제 공개 상태와 실제 경로 공급원이 바뀔 수 있으므로 결과를 다시 확인한다.

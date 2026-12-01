@@ -67,6 +67,23 @@ def _ids(body: dict[str, Any]) -> list[str]:
     return [item["festival_id"] for item in body["items"]]
 
 
+@pytest.mark.parametrize(("provider", "status"), [("mock", 200), ("db", 401)])
+def test_recommendations_route_keeps_personalized_responses_private(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, provider: str, status: int,
+) -> None:
+    monkeypatch.setenv("AUTH_PROVIDER", provider)
+
+    response = client.get(f"{_FESTIVALS}/recommended")
+
+    assert response.status_code == status
+    assert response.headers["Cache-Control"] == "private, no-store"
+    if provider == "mock":
+        assert response.headers["X-Mock"] == "true"
+        assert response.json()["fallback"] == "all_festivals"
+    else:
+        assert "X-Mock" not in response.headers
+
+
 def test_R6_all_mock_festivals_match_seed_data(client: TestClient) -> None:
     items = {item["festival_id"]: item for item in _list(client)["items"]}
     assert set(items) == {row[0] for row in _ROWS}
@@ -141,6 +158,7 @@ def test_R7_date_filters_use_inclusive_overlap(client: TestClient) -> None:
 def test_R7_searches_names_and_venues(client: TestClient) -> None:
     assert _ids(_list(client, "?q=별빛")) == ["fst_000002"]
     assert _ids(_list(client, "?q=여의도")) == ["fst_000002"]
+    assert _ids(_list(client, "?q=별빛축제")) == ["fst_000002"]
 
 
 def test_R7_list_paginates_after_filtering_and_sorting(client: TestClient) -> None:

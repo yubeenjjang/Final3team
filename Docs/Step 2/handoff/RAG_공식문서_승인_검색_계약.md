@@ -41,3 +41,17 @@
 현재 별도 시험 DB의 10/10과 11문항 답변 시험은 **검색 필터와 샘플 판단의 부분 검증**이다. 위 관리자 권한·개정본·운영 API 수용 시험 결과로 대체하지 않는다.
 
 **오현님 구현 대조(2026-11-26):** `ohyun 4f81832`의 PostgreSQL 시험은 승인 전 비노출→승인 후 노출, 권한 없는 승인 거절, 반려, checksum 변경 409, 개정본 승인 전후 효력 경계를 자체 SQL로 검사한다. `dayoung`의 `search_festival_evidence`는 같은 `approved`·축제 ID·효력기간·모델/버전 조건을 사용한다. 운영 DB의 `document_id`·`chunk_id`는 UUID이므로 검색 결과에서는 문자열로 정규화해 답변 `citation_ids`와 연결한다. 이 형식 연결은 단위 시험으로 확인했다. **A85 API를 호출한 뒤 동일 실제 DB에서 우리 검색 함수와 답변 생성까지 이어간 시험은 아직 없다.** API가 `main`에 병합되고 DB 029가 적용되면 승인 전·후·개정판·거절·권한 오류를 같은 DB에서 재검증한다.
+
+## 5. 공개 축제에서 승인 문서 답변까지 읽기 전용 연결
+
+`backend/agents/rag/service_question.py`는 `public.festivals.published_at`을 먼저 확인한다. 비공개 축제면 임베딩·답변 모델을 호출하지 않고 보류한다. 공개 축제면 DB의 `title`과 선택 ID를 `answer_festival_question`에 전달한다. 이후 2절의 승인·효력기간·모델 버전 필터와 출처 검증을 그대로 거친다. 서비스 DB 접속은 읽기 전용 트랜잭션으로 수행한다.
+
+`backend/`에서 DB 환경변수(`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER_USERNAME`, `DB_USER_PASSWORD`, `DB_SERVICE_USERNAME`, `DB_SERVICE_PASSWORD`)가 설정된 상태라면 다음 명령으로 한 축제를 확인할 수 있다. OpenAI 키는 설정돼 있지 않으면 숨김 입력으로 받는다. `--embedding-version`에는 적재 때 기록한 실제 버전을 넣는다.
+
+```bash
+python -m agents.rag.service_question --festival-id '<공개 축제 ID>' --question '공식 안내에 따른 운영 시간은?' --embedding-version '<적재 버전>'
+```
+
+이 경로는 운영 DB에 공식 문서가 `pending` 적재되고 A85로 승인된 뒤 검색·답변을 읽기 전용으로 확인하는 수단이다. **현재 단위 시험은 공개/비공개 분기와 함수 연결만 확인했다.** 같은 DB에서 `pending → 승인 → 답변 → 개정본 대체`를 끝까지 확인한 결과와 A06 워커 연결은 별도로 남긴다.
+
+일회용 PostgreSQL에 마이그레이션과 `TEST_DB_URL`·`TEST_DB_APP_URL`을 설정하면 `python -m pytest tests/api/test_rag_documents_postgres.py -q`에서 A85 승인 전 답변 보류, 승인 후 원본 인용, 개정본 효력 시작 후 새 문서 인용을 같은 DB로 검사한다. 답변 생성기는 시험용 고정 응답이고 임베딩 벡터도 시험용이므로 **실제 모델 품질 시험으로 세지 않는다**. 12/1 로컬 실행은 DB 시험 환경변수가 없어 건너뛰었으며, 실제 DB 연속 시험 완료로 기록하지 않는다.
