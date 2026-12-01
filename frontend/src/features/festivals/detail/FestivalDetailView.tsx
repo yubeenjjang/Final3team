@@ -53,6 +53,8 @@ const NEARBY_ITEMS = [
   { id: "bus", label: "버스", icon: Bus, group: "transport", category: "bus_stop" },
 ] as const;
 
+const NEARBY_PREVIEW_LIMIT = 3;
+
 function formatDistance(distance: number): string {
   return distance < 1000
     ? `${Math.round(distance)}m`
@@ -76,6 +78,7 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState(false);
   const [nearbyReloadTick, setNearbyReloadTick] = useState(0);
+  const [nearbyExpanded, setNearbyExpanded] = useState(false);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
   const [companionPosts, setCompanionPosts] = useState<CompanionPostItem[]>([]);
   const [companionsResolvedId, setCompanionsResolvedId] = useState<string | null>(null);
@@ -207,6 +210,9 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
   const selectedFacility = visibleNearbyFacilities.find(
     (facility) => facility.facility_id === selectedFacilityId,
   );
+  const listedNearbyFacilities = [...visibleNearbyFacilities]
+    .sort((left, right) => left.distance_m - right.distance_m)
+    .slice(0, nearbyExpanded ? undefined : NEARBY_PREVIEW_LIMIT);
 
   if (loading) {
     return (
@@ -376,6 +382,7 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
                 onClick={() => {
                   setNearbyItemId(item.id);
                   setSelectedFacilityId(null);
+                  if (!active) setNearbyExpanded(false);
                 }}
                 className={`flex flex-col items-center justify-center gap-1 rounded-card border px-1 py-2.5 text-center shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                   active
@@ -398,7 +405,7 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
         {hasCoordinates && festival.lat !== null && festival.lng !== null ? (
           <div className="space-y-2">
             <KakaoMap
-              level={3}
+              level={4}
               fitBounds={false}
               center={
                 selectedFacility
@@ -522,40 +529,48 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
                       주변 {activeNearbyItem.label} 정보가 없어요.
                     </p>
                   ) : (
-                    <ul className="grid gap-2 sm:grid-cols-2">
-                      {visibleNearbyFacilities
-                        .slice()
-                        .sort((left, right) => left.distance_m - right.distance_m)
-                        .map((facility) => {
-                          const selected = selectedFacilityId === facility.facility_id;
-                          return (
-                            <li key={facility.facility_id}>
-                              <button
-                                type="button"
-                                aria-label={`${facility.name} 상세 정보 보기`}
-                                aria-pressed={selected}
-                                onClick={() => setSelectedFacilityId(facility.facility_id)}
-                                className={`flex w-full items-center gap-2.5 rounded-card border px-3 py-2.5 text-left transition-colors ${
-                                  selected
-                                    ? "border-brand bg-brand-soft/45"
-                                    : "border-line-light bg-surface hover:border-brand/40"
-                                }`}
-                              >
-                                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-card bg-brand-soft text-xs font-black text-brand" aria-hidden="true">
-                                  {FACILITY_SYMBOLS[facility.category]}
+                    <ul id="festival-nearby-list" className="grid gap-2 sm:grid-cols-2">
+                      {listedNearbyFacilities.map((facility) => {
+                        const selected = selectedFacilityId === facility.facility_id;
+                        return (
+                          <li key={facility.facility_id}>
+                            <button
+                              type="button"
+                              aria-label={`${facility.name} 상세 정보 보기`}
+                              aria-pressed={selected}
+                              onClick={() => setSelectedFacilityId(facility.facility_id)}
+                              className={`flex w-full items-center gap-2.5 rounded-card border px-3 py-2.5 text-left transition-colors ${
+                                selected
+                                  ? "border-brand bg-brand-soft/45"
+                                  : "border-line-light bg-surface hover:border-brand/40"
+                              }`}
+                            >
+                              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-card bg-brand-soft text-xs font-black text-brand" aria-hidden="true">
+                                {FACILITY_SYMBOLS[facility.category]}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <strong className="block truncate text-xs font-extrabold text-ink">{facility.name}</strong>
+                                <span className="mt-0.5 block text-[10px] font-medium text-muted">
+                                  {formatDistance(facility.distance_m)} · 도보 약 {estimateWalkingMinutes(facility.distance_m)}분
                                 </span>
-                                <span className="min-w-0 flex-1">
-                                  <strong className="block truncate text-xs font-extrabold text-ink">{facility.name}</strong>
-                                  <span className="mt-0.5 block text-[10px] font-medium text-muted">
-                                    {formatDistance(facility.distance_m)} · 도보 약 {estimateWalkingMinutes(facility.distance_m)}분
-                                  </span>
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
+                  {!nearbyLoading && !nearbyError && visibleNearbyFacilities.length > NEARBY_PREVIEW_LIMIT ? (
+                    <button
+                      type="button"
+                      aria-expanded={nearbyExpanded}
+                      aria-controls="festival-nearby-list"
+                      onClick={() => setNearbyExpanded((expanded) => !expanded)}
+                      className="w-full rounded-card border border-brand/30 bg-surface px-3 py-2.5 text-xs font-bold text-brand hover:bg-brand-soft/45"
+                    >
+                      {nearbyExpanded ? "접기" : "더 보기"}
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <Link
