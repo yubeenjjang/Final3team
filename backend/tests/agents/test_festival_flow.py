@@ -26,6 +26,20 @@ class FestivalFlowTests(unittest.TestCase):
         bad = FestivalAgent(lambda *_: {"ok": True, "data": {"items": [item]}}).run(FestivalRequest("search"))
         self.assertEqual(bad.outcome, "unavailable")
 
+    def test_invalid_timestamp_is_not_presented_as_festival_evidence(self):
+        item = {"festival_id": "fst_000001", "name": "시험 축제", "source": "tourapi",
+                "last_synced_at": "invalid-time"}
+        for intent, data in (("search", {"items": [item]}), ("detail", item)):
+            with self.subTest(intent=intent):
+                request = FestivalRequest(intent, festival_id="fst_000001")
+                result = FestivalAgent(lambda *_: {"ok": True, "data": data}).run(request)
+                self.assertEqual(result.outcome, "unavailable")
+                self.assertNotIn("invalid-time", result.answer)
+        item["last_synced_at"] = "2026-11-26T09:00:00"
+        result = FestivalAgent(lambda *_: {"ok": True, "data": item}).run(
+            FestivalRequest("detail", festival_id="fst_000001"))
+        self.assertEqual(result.outcome, "unavailable")
+
     def test_detail_missing_id_does_not_call_tool(self):
         result = FestivalAgent(lambda *_: self.fail("tool must not run")).run(FestivalRequest("detail"))
         self.assertEqual(result.outcome, "clarification_needed")

@@ -1,0 +1,34 @@
+Date: 2026-11-30 KST
+Source: team festival HTTP API; Mac terminal output shared by Dayoung
+Request: GET /api/v1/festivals?region=SEOUL&status=ongoing&page_size=10
+
+{
+  "is_mock": false,
+  "items": [],
+  "total": 0,
+  "page": 1,
+  "page_size": 10
+}
+
+The server deployment commit was not returned or otherwise captured.
+This query did not call the reflection model.
+
+Follow-up public query, same date:
+GET /api/v1/festivals?region=SEOUL&page_size=1
+Response: is_mock=false, total=81, page=1, page_size=1.
+The returned first item was Seoul Light Gwanghwamun
+(fst_01M835B53PBSQGDTZXCN0R50KA), event_status=ended,
+last_synced_at=2026-11-30T11:14:28.410465+09:00.
+The full 81 items and their status distribution were not captured.
+
+Follow-up from festival API owner Ohyun, 2026-11-30:
+- Seoul ongoing=0 is expected for the current public dataset; the Seoul
+  festivals are ended or start in December.
+- Without a region filter, ongoing=2 was reported: Unjeong Lake Park
+  Fireworks Festival and Haeundae Light Festival. This was reported by
+  the API owner, not independently captured by this test.
+- December 8 demonstration festival: Seoul Korean Dance Festival,
+  festival_id=fst_01M8CTH3WSE4YSK36D81HYHP22, December 7-8.
+  The owner expects it to be ongoing on December 8, subject to a fresh
+  public API check on the demonstration day.
+- Crowd area reported for this festival: Namsan Park (POI091).

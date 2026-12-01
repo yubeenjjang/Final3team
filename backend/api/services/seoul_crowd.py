@@ -101,7 +101,7 @@ class SeoulCrowdService:
                 return response
 
         response.nearby_areas = await asyncio.gather(
-            *(self._area_result(area, distance) for area, distance in matches)
+            *(self.get_area(area, distance) for area, distance in matches)
         )
         successful = [area for area in response.nearby_areas if area.data is not None]
         if not successful:
@@ -132,6 +132,17 @@ class SeoulCrowdService:
                 notice += " · 정보가 오래됐어요"
             response.notices.append(notice)
         return response
+
+    async def get_area(self, area: SeoulArea, distance: float = 0.0) -> NearbyCrowdArea:
+        """Return a bounded, status-bearing reading for an official Seoul area."""
+        try:
+            return await self._area_result(area, distance)
+        except Exception:
+            return NearbyCrowdArea(
+                area_code=area.code, area_name=area.name, distance_m=max(0.0, round(distance, 1)),
+                status="unavailable",
+                error=SourceError(code="SOURCE_RESULT_ERROR", message="서울시 혼잡 정보를 가져오지 못했어요.", retryable=True),
+            )
 
     async def _area_result(self, area: SeoulArea, distance: float) -> NearbyCrowdArea:
         distance_m = max(0.1, round(distance, 1)) if distance > 0 else 0.0

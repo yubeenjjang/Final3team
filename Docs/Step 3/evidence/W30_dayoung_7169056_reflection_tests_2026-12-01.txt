@@ -1,0 +1,13 @@
+실행 날짜: 2026-12-01 KST
+실행 위치: backend/
+코드 커밋: dayoung 7169056 (origin/main 8700e31 병합 포함)
+환경: Windows, Python 3.14.8
+대상: 자기 성찰 판단, 모델 응답 처리, 실제 API 연결 실행기의 고정 응답 단위 시험
+명령: python -m unittest tests.agents.test_self_reflection tests.agents.test_reflection_model tests.agents.test_reflection_api_live -q
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.103s
+
+OK
+
+실제 축제 API·모델 연속 호출은 이 시험에 포함되지 않는다.

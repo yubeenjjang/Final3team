@@ -11,7 +11,7 @@ from api.schemas.routes import (
     ReturnRouteRequest,
     VisitRouteRequest,
 )
-from api.services import bus_crowding, mock_routes, real_routes, route_rate_limit
+from api.services import bus_crowding, mock_routes, real_routes, route_crowding, route_rate_limit
 from api.services.mock_routes import create_route, get_route
 
 router = APIRouter()
@@ -46,6 +46,9 @@ async def submit_return_route(
     if uses_real_route_request(request):
         service = real_routes.get_service()
         status, body = await service.create_route("return", route, submitted_body)
+        body = await route_crowding.enrich_route_response(
+            body, service.live_candidates_for_selection(body["route_request_id"]),
+        )
         selection_token = service.return_selection_token
     else:
         status, body = await create_route("return", route, submitted_body, scenario)
@@ -68,6 +71,9 @@ async def get_return_route(
     if uses_real_route_request(request):
         service = real_routes.get_service()
         body = await service.get_route_response("return", route_request_id, token)
+        body = await route_crowding.enrich_route_response(
+            body, service.live_candidates_for_selection(route_request_id),
+        )
         if candidate_id is not None and body["route_status"] == "ready":
             live_candidates = service.live_candidates_for_selection(route_request_id)
     else:
