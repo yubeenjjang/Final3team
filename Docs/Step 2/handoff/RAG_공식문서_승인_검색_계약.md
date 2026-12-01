@@ -53,3 +53,5 @@ python -m agents.rag.service_question --festival-id '<공개 축제 ID>' --quest
 ```
 
 이 경로는 운영 DB에 공식 문서가 `pending` 적재되고 A85로 승인된 뒤 검색·답변을 읽기 전용으로 확인하는 수단이다. **현재 단위 시험은 공개/비공개 분기와 함수 연결만 확인했다.** 같은 DB에서 `pending → 승인 → 답변 → 개정본 대체`를 끝까지 확인한 결과와 A06 워커 연결은 별도로 남긴다.
+
+일회용 PostgreSQL에 마이그레이션과 `TEST_DB_URL`·`TEST_DB_APP_URL`을 설정하면 `python -m pytest tests/api/test_rag_documents_postgres.py -q`에서 A85 승인 전 답변 보류, 승인 후 원본 인용, 개정본 효력 시작 후 새 문서 인용을 같은 DB로 검사한다. 답변 생성기는 시험용 고정 응답이고 임베딩 벡터도 시험용이므로 **실제 모델 품질 시험으로 세지 않는다**. 12/1 로컬 실행은 DB 시험 환경변수가 없어 건너뛰었으며, 실제 DB 연속 시험 완료로 기록하지 않는다.
