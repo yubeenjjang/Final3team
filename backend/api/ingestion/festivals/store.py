@@ -48,6 +48,11 @@ FESTIVAL_SOURCES = table(
     column("raw_checksum"), column("fetched_at"), column("last_job_id"), column("source_url"),
     column("source_image_url"),
 )
+FESTIVAL_SOURCE_TEXTS = table(
+    "festival_source_texts", column("text_id"), column("festival_id"), column("source_id"),
+    column("field"), column("text"), column("raw_checksum"), column("fetched_at"),
+    column("created_at"), column("updated_at"),
+)
 FESTIVALS = table(
     "festivals", *(column(name) for name in FESTIVAL_FIELDS), column("festival_id"),
     column("review_status"), column("published_at"), column("collected_at"), column("last_synced_at"),
@@ -75,6 +80,7 @@ class StoredFestival:
     source_updated_at: datetime | None
     raw_checksum: str
     details: dict[str, str | None]
+    has_source_texts: bool = False
 
 
 @dataclass(frozen=True)
@@ -233,6 +239,69 @@ def _last_presence() -> ScalarSelect[dict[str, str]]:
     ).order_by(FESTIVAL_CHANGE_HISTORY.c.change_id.desc()).limit(1).scalar_subquery()
 
 
+def sync_source_texts(
+    connection: Connection,
+    festival_id: str,
+    source_id: str,
+    texts: Mapping[str, str | None],
+    raw_checksum: str,
+    now: datetime,
+) -> bool:
+    """축제 원문 필드를 동기화한다. 바뀐 필드만 갱신하고, 빈 값이 된 필드는 삭제한다."""
+    if not texts:
+        return False
+    target_fields = list(texts.keys())
+    st = FESTIVAL_SOURCE_TEXTS.c
+    existing = dict(connection.execute(
+        select(st.field, st.text).where(
+            st.festival_id == festival_id,
+            st.source_id == source_id,
+            st.field.in_(target_fields),
+        )
+    ).all())
+    changed = False
+    for field_name, raw_value in texts.items():
+        value = raw_value.strip() if isinstance(raw_value, str) else ""
+        if not value:
+            if field_name in existing:
+                connection.execute(
+                    FESTIVAL_SOURCE_TEXTS.delete().where(
+                        st.festival_id == festival_id,
+                        st.source_id == source_id,
+                        st.field == field_name,
+                    )
+                )
+                changed = True
+            continue
+        if field_name not in existing:
+            connection.execute(FESTIVAL_SOURCE_TEXTS.insert().values(
+                festival_id=festival_id,
+                source_id=source_id,
+                field=field_name,
+                text=value,
+                raw_checksum=raw_checksum,
+                fetched_at=now,
+                created_at=now,
+                updated_at=now,
+            ))
+            changed = True
+        elif existing[field_name] != value:
+            connection.execute(
+                FESTIVAL_SOURCE_TEXTS.update().where(
+                    st.festival_id == festival_id,
+                    st.source_id == source_id,
+                    st.field == field_name,
+                ).values(
+                    text=value,
+                    raw_checksum=raw_checksum,
+                    fetched_at=now,
+                    updated_at=now,
+                )
+            )
+            changed = True
+    return changed
+
+
 def _upsert(
     connection: Connection, record: FestivalRecord, job_id: str, started_at: datetime, now: datetime,
 ) -> UpsertAction | None:
@@ -265,6 +334,7 @@ def _upsert(
             festival_id=festival_id, source_id=SOURCE_ID, source_item_id=record.source_item_id,
             raw_checksum=record.raw_checksum, **sync,
         ))
+        sync_source_texts(connection, festival_id, SOURCE_ID, record.source_texts, record.raw_checksum, now)
         return action
 
     if previous["last_job_started_at"] and previous["last_job_started_at"] > started_at:
@@ -342,6 +412,11 @@ def _upsert(
         last_synced_at=now, **changes,
     ))
     connection.execute(FESTIVAL_SOURCES.update().where(source).values(**sync))
+    texts_changed = False
+    if version_is_current and record.source_texts:
+        texts_changed = sync_source_texts(
+            connection, festival_id, SOURCE_ID, record.source_texts, record.raw_checksum, now,
+        )
     if changes:
         _write_history(connection, festival_id, previous, changes, now)
         review_reason = _quality_review_reason({**previous, **changes})
@@ -351,7 +426,7 @@ def _upsert(
             and previous["published_at"] is not None and changes.get("review_status") == "pending"):
         reason = CLASS_UNVERIFIED if record.source_class_level2 is None else NOT_FESTIVAL_CLASS
         _record_classification(connection, festival_id, job_id, reason, now)
-    return "updated" if refresh_fields or changes else "unchanged"
+    return "updated" if refresh_fields or changes or texts_changed else "unchanged"
 
 
 class FestivalStore:
@@ -374,11 +449,17 @@ class FestivalStore:
     def load(self, source_item_ids: Collection[str]) -> dict[str, StoredFestival]:
         if not source_item_ids:
             return {}
+        st = FESTIVAL_SOURCE_TEXTS.c
+        has_source_texts = select(st.text_id).where(
+            st.festival_id == FESTIVALS.c.festival_id,
+            st.source_id == SOURCE_ID,
+        ).exists().label("has_source_texts")
         with self.engine.connect() as connection:
             rows = connection.execute(
                 select(
                     FESTIVAL_SOURCES.c.source_item_id, FESTIVAL_SOURCES.c.raw_checksum,
                     FESTIVALS.c.source_updated_at, *(FESTIVALS.c[name] for name in DETAIL_FIELDS),
+                    has_source_texts,
                 ).select_from(SOURCE_FESTIVALS).where(
                     FESTIVAL_SOURCES.c.source_id == SOURCE_ID,
                     FESTIVAL_SOURCES.c.source_item_id.in_(source_item_ids),
@@ -388,6 +469,7 @@ class FestivalStore:
                 row["source_item_id"]: StoredFestival(
                     _to_kst(row["source_updated_at"]), row["raw_checksum"],
                     {name: row[name] for name in DETAIL_FIELDS},
+                    has_source_texts=bool(row["has_source_texts"]),
                 )
                 for row in rows
             }

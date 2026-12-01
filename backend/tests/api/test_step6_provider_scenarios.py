@@ -66,7 +66,7 @@ def test_R23_secondary_result_is_only_available_on_submit(
     assert ready["direction"] == url.rsplit("/", 1)[-1]
     assert "route_access_token" not in ready
     assert "route_access_token" not in mock
-    assert len(ready["route_candidates"]) == 1
+    assert len(ready["route_candidates"]) == 2
     for candidate in mock["route_candidates"]:
         candidate["mode_evidence"]["bus_crowding"] = {
             "status": "unsupported",

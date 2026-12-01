@@ -1,6 +1,7 @@
 import asyncio
 import hmac
 import json
+import logging
 import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -29,7 +30,7 @@ from api.providers.route_base import (
 from api.providers.tmap import TmapClient
 from api.schemas.routes import ReturnRouteRequest, VisitRouteRequest
 from api.services import real_routes
-from . import FIXTURES, TEST_KEY
+from . import FIXTURES, QUERY, TEST_KEY
 
 _RETURN = "/api/v1/routes/return"
 _VISIT = "/api/v1/routes/visit"
@@ -171,7 +172,7 @@ def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: R
     ("fewest_transfers", ["c1", "c3", "c2"]),
     ("min_walk", ["c2", "c1", "c3"]),
     ("less_crowded", ["c3", "c2", "c1"]),
-    ("accessible", ["c3", "c2", "c1"]),
+    ("accessible", ["c1", "c3", "c2"]),
 ])
 def test_real_candidate_order_matches_preference_across_cache_and_poll(routes, monkeypatch, preference, expected):
     monkeypatch.setenv("TMAP_APP_KEY", TEST_KEY)
@@ -739,21 +740,26 @@ def test_P13_tmap_all_candidates_running(
     assert all(candidate["service_running"] is True for candidate in ready["route_candidates"])
     assert ready["route_candidates"][1]["legs"][1]["line"] == "합성예시 급행"
     assert "운행이 끝난 구간이 있어요" not in ready["notices"]
+    assert not any(
+        notice.startswith("지금 운행하지 않는 노선이 있는 경로") for notice in ready["notices"]
+    )
     assert routes.quota.calls == ["tmap"]
 
 
-@pytest.mark.parametrize("all_ended", [False, True], ids=["partly_ended", "all_ended"])
+@pytest.mark.parametrize(("excluded_count", "expected_notice"), [
+    (1, "지금 운행하지 않는 노선이 있는 경로 1개는 뺐어요"),
+    (2, "지금 운행하지 않는 노선이 있는 경로 2개는 뺐어요"),
+    (3, "운행이 끝난 구간이 있어요"),
+])
 def test_P13_tmap_excludes_ended_candidates(
-    routes: Routes, monkeypatch: pytest.MonkeyPatch, all_ended: bool
+    routes: Routes, monkeypatch: pytest.MonkeyPatch, excluded_count: int, expected_notice: str,
 ) -> None:
     monkeypatch.setenv("TMAP_APP_KEY", TEST_KEY)
     payload = json.loads((FIXTURES / "tmap_seoul.json").read_text())
     itineraries = payload["metaData"]["plan"]["itineraries"]
-    ended = deepcopy(itineraries[0])
-    ended["legs"][1].update(service=0, Lane=[{"service": 0}])
-    itineraries.insert(0, ended)
-    if all_ended:
-        itineraries[1]["legs"][1]["service"] = 0
+    itineraries.extend([deepcopy(itineraries[0]), deepcopy(itineraries[0])])
+    for itinerary in itineraries[:excluded_count]:
+        itinerary["legs"][1].update(service=0, Lane=[{"service": 0}])
 
     with Client(transport=MockTransport(lambda _: Response(200, json=payload))) as http:
         monkeypatch.setattr(routes.service, "_tmap", lambda: TmapClient(http))
@@ -762,23 +768,57 @@ def test_P13_tmap_excludes_ended_candidates(
 
     assert routes.quota.calls == ["tmap"]
     assert not routes.kakao.queries
-    assert "운행이 끝난 구간이 있어요" in result["notices"]
-    if all_ended:
+    assert expected_notice in result["notices"]
+    if excluded_count == 3:
         assert result["route_status"] == "unavailable"
         assert result["completed_valid_route"] is False
         assert result["error"] == {
             "code": "ROUTE_NO_RESULT", "message": "지금은 대중교통으로 갈 수 없어요", "retryable": False,
         }
+        assert result["notices"] == [result["error"]["message"], expected_notice]
         assert "route_candidates" not in result
         assert not routes.service._cache
     else:
         assert result["route_status"] == "ready"
         assert result["completed_valid_route"] is True
-        candidate, = result["route_candidates"]
-        assert candidate["candidate_id"] == "c2"
-        assert candidate["service_running"] is True
+        assert "운행이 끝난 구간이 있어요" not in result["notices"]
+        candidates = result["route_candidates"]
+        assert [candidate["candidate_id"] for candidate in candidates] == [
+            f"c{index}" for index in range(excluded_count + 1, 4)
+        ]
+        assert all(candidate["service_running"] is True for candidate in candidates)
     assert replay == result
     assert "route_access_token" not in result
+
+
+def test_P13_tmap_logs_ended_lines_without_raw_route_data(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("TMAP_APP_KEY", TEST_KEY)
+    caplog.set_level(logging.DEBUG)
+    payload = json.loads((FIXTURES / "tmap_seoul.json").read_text())
+    itineraries = payload["metaData"]["plan"]["itineraries"]
+    running, = itineraries
+    ended, unnamed = deepcopy(running), deepcopy(running)
+    itineraries.extend([ended, unnamed])
+    bus = ended["legs"][1]
+    bus.update(service=0, route="간선:N26")
+    ended["legs"].extend([
+        dict(bus, mode="SUBWAY", route=" ", line="합성예시 2호선\n급행"),
+        deepcopy(running["legs"][1]),
+    ])
+    unnamed["legs"][1].update(service=0, route=None)
+    unnamed["legs"].append(dict(bus, route=TEST_KEY))
+
+    with Client(transport=MockTransport(lambda _: Response(200, json=payload))) as http:
+        TmapClient(http).query(QUERY)
+
+    assert [(level, message) for name, level, message in caplog.record_tuples if name == "api.providers.tmap"] == [
+        (logging.INFO, "TMAP 운행 안 함 후보 제외: 3개 중 2개 — [bus 간선:N26, subway 합성예시 2호선 급행]"),
+        (logging.INFO, "TMAP 운행 안 함 후보 제외: 3개 중 2개 — [bus 알 수 없음, bus [가림]]"),
+    ]
+    for raw_value in (TEST_KEY, *map(str, (*QUERY.origin, *QUERY.destination)), "126.990844", "37.56455"):
+        assert raw_value not in caplog.text
 
 
 def test_P14_tmap_service_ended_after_202(
@@ -808,7 +848,7 @@ def test_P14_tmap_service_ended_after_202(
     assert final["error"] == {
         "code": "ROUTE_NO_RESULT", "message": "지금은 대중교통으로 갈 수 없어요", "retryable": False,
     }
-    assert "운행이 끝난 구간이 있어요" in final["notices"]
+    assert final["notices"] == ["지금은 대중교통으로 갈 수 없어요", "운행이 끝난 구간이 있어요"]
     assert "route_candidates" not in final
     assert routes.quota.calls == ["tmap"]
     assert not routes.kakao.queries

@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Any
 
@@ -16,7 +17,9 @@ from api.providers.route_base import (
 
 _URL = httpx2.URL(scheme="https", host="apis.openapi.sk.com", path="/transit/routes")
 SERVICE_ENDED_NOTICE = "운행이 끝난 구간이 있어요"
+_EXCLUDED_ROUTES_NOTICE = "지금 운행하지 않는 노선이 있는 경로 {count}개는 뺐어요"
 _SERVICE_STATUS = {"0": False, "1": True}
+_logger = logging.getLogger(__name__)
 
 
 class TmapClient(RouteProviderClient):
@@ -58,10 +61,18 @@ class TmapClient(RouteProviderClient):
             candidates = []
         if not candidates:
             raise ProviderError("temporary", self.provider)
-        available = [candidate for candidate in candidates if candidate["service_running"] is not False]
+        available = [candidate for candidate, _ in candidates if candidate["service_running"] is not False]
+        excluded = [lines for candidate, lines in candidates if candidate["service_running"] is False]
+        for lines in excluded:
+            _logger.info(
+                "TMAP 운행 안 함 후보 제외: %d개 중 %d개 — [%s]",
+                len(candidates),
+                len(excluded),
+                ", ".join(f"{mode} {name.replace(self._key, '[가림]')}" for mode, name in lines),
+            )
         if not available:
             raise ProviderError("service_ended", self.provider)
-        notices = [SERVICE_ENDED_NOTICE] if len(available) != len(candidates) else []
+        notices = [_EXCLUDED_ROUTES_NOTICE.format(count=len(excluded))] if excluded else []
         return ProviderResult(self.provider, "primary", queried_at, available, notices)
 
 
@@ -153,13 +164,21 @@ def _leg_service(leg: dict[str, Any]) -> tuple[bool | None, str | None]:
     return False, None
 
 
-def _candidate(index: int, entry: dict[str, Any]) -> dict[str, object]:
+def _log_line_name(leg: dict[str, Any]) -> str:
+    for field in ("route", "line"):
+        name = leg.get(field)
+        if isinstance(name, str) and name.strip():
+            return " ".join(name.split())
+    return "알 수 없음"
+
+
+def _candidate(index: int, entry: dict[str, Any]) -> tuple[dict[str, object], list[tuple[str, str]]]:
     legs = [_leg(leg) for leg in entry["legs"]]
     statuses = {running for _, running in legs}
     running = None if None in statuses else True
     if False in statuses:
         running = False
-    return make_candidate(
+    candidate = make_candidate(
         index,
         duration_min=minutes(entry["totalTime"]),
         distance_m=entry["totalDistance"],
@@ -170,3 +189,9 @@ def _candidate(index: int, entry: dict[str, Any]) -> dict[str, object]:
         service_running=running,
         bus_crowding={"status": "unverified", "reason": "버스 혼잡을 확인하지 않았어요."},
     )
+    ended_lines = [
+        (leg["mode"], _log_line_name(raw_leg))
+        for raw_leg, (leg, service_running) in zip(entry["legs"], legs)
+        if service_running is False
+    ]
+    return candidate, ended_lines

@@ -40,6 +40,22 @@ uv run --with-requirements backend/api/requirements.txt --with-requirements back
 
 `GET /api/v1/routes/return/{route_request_id}`에 접수 응답에서 받은 `X-Route-Access-Token`을 보냅니다. 기본 시나리오에서는 첫 조회가 `processing`, 두 번째부터 `ready`입니다. 처리 실패 상태도 200으로 조회됩니다.
 
+### 경로 후보 이동 편의 칸 (`route_candidates[]`)
+
+모든 완료 경로 후보(`real`·`mock` 공통)에는 서울교통공사 1~8호선 승강기 가동현황(공공누리) 기준 이동 편의 판정 칸 5개가 포함됩니다. `route_preference: "accessible"`일 때는 `blocked` 후보를 빼지 않고 맨 뒤로 보내며, 상태를 `verified` → `partially_verified` → `unverified` → `blocked` 순으로 우선 정렬한 뒤 같은 상태 안에서 `accessibility_score` 내림차순(동점 시 환승 수→도보 거리→소요 시간 오름차순)으로 정렬합니다. 또한 최상위 `notices`에 출처와 점검·미설치 역 안내가 추가됩니다.
+
+| 칸 | 형식 | 설명 |
+| --- | --- | --- |
+| `accessible_status` | `"verified" \| "partially_verified" \| "unverified" \| "blocked"` | 대상 지하철역(승차·환승·하차) 지상 엘리베이터 판정 상태. 지하철 구간이 없는 후보는 `partially_verified` |
+| `elevator_status` | `list[{station, line, role, status, exits, maintenance_exits}]` | 역별 지상 엘리베이터 현황(`role`: `board`\|`transfer`\|`alight`, `status`: `available`\|`maintenance`\|`none`\|`unknown`) |
+| `unverified_segments` | `list[{type, reason}]` | 확인되지 않은 항목 목록(도보 계단·경사는 항상 포함, 서울교통공사 1~8호선 외 노선·역 포함) |
+| `accessibility_score` | `int` (`0`~`100`) | 이동 편의 점수(높을수록 편함) |
+| `accessibility_reason` | `str` | 한국어 한 문장 요약(단정 표현 없이 확인된 정보 범위 안내) |
+
+모의 응답(`sync_ready`, `async_ready`, `sync_secondary`)은 화면 시험용으로 2개 후보를 반환합니다.
+- `c1`: `verified` (1호선 시청→서울역 환승→4호선 충무로, 하차역 `7번 출입구` 지상 엘리베이터 사용가능)
+- `c2`: `blocked` (2호선 시청→합정 환승→6호선 망원, 망원역 지상 엘리베이터 점검 중)
+
 ## A25 가는 길 접수·조회
 
 `POST /api/v1/routes/visit`은 `request_id`, `festival_id`, `origin`을 받습니다. `destination`을 생략하면 축제 장소가 도착지입니다. `X-Route-Access-Token`을 보내 `GET /api/v1/routes/visit/{route_request_id}`로 조회합니다. 완료된 경로의 `direction`은 `visit`입니다.

@@ -121,7 +121,16 @@ def test_saved_candidates_are_ranked_on_lookup_without_reassigning_ids(monkeypat
     store = SimpleNamespace(lookup=lambda *_: (request, result))
     service = real_routes.RealRouteService(now=lambda: clock.now, store=store)
     response = asyncio.run(service.get_route_response("return", route_id, "synthetic-token"))
-    assert response["route_candidates"] == [original[2], original[3], original[1], original[0]]
+    expected = [original[2], original[3], original[1], original[0]]
+    assert [
+        {key: candidate[key] for key in item}
+        for candidate, item in zip(response["route_candidates"], expected, strict=True)
+    ] == expected
+    assert all(
+        {"accessible_status", "elevator_status", "unverified_segments", "accessibility_score", "accessibility_reason"}
+        <= set(candidate)
+        for candidate in response["route_candidates"]
+    )
     assert [candidate["candidate_id"] for candidate in original] == ["c1", "c2", "c3", "c4"]
 
 
