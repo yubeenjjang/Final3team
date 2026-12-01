@@ -32,9 +32,9 @@ export function FavoriteFestivalListView() {
         <header>
           <h1 className="flex items-center gap-2 text-[28px] font-black text-ink">
             <Heart className="h-7 w-7 fill-brand text-brand" aria-hidden="true" />
-            찜한 축제
+            찜한 축제·행사
           </h1>
-          <p className="mt-2 text-sm text-muted">내가 찜한 축제를 한눈에 확인해 보세요.</p>
+          <p className="mt-2 text-sm text-muted">내가 찜한 축제·행사를 한눈에 확인해 보세요.</p>
         </header>
 
         {failed ? (
@@ -50,7 +50,7 @@ export function FavoriteFestivalListView() {
           <div className="h-48 animate-pulse rounded-card-lg bg-surface-muted" />
         ) : items.length === 0 ? (
           <div className="rounded-card-lg bg-surface-soft px-4 py-16 text-center text-sm text-muted">
-            아직 찜한 축제가 없어요.
+            아직 찜한 축제·행사가 없어요.
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">

@@ -18,8 +18,11 @@ _CODES = {"food": "FD6", "attraction": "AT4"}
 # 공공데이터(DB)에 없는 지역에서만 쓰는 보충 분류. 버스정류장·화장실·응급실·택시는 카카오 분류가 없다.
 FALLBACK_CODES = {"subway_station": "SW8", "parking": "PK6", "hospital": "HP8"}
 MATCH_RADII_M = {"bus_stop": 60, "subway_station": 150, "parking": 60, "hospital": 60}
-_ALIGNMENT_CONCURRENCY = 4
-_ALIGNMENT_TIMEOUT_S = 3.5
+# 지도에서 "전체"를 선택하면 분류별 시설이 한 번에 들어온다. 동시 요청 수가
+# 너무 작으면 앞쪽 시설만 보정되고 뒤쪽 정류장·주차장은 전체 제한 시간에 걸려
+# 공공데이터 좌표로 남는다. 카카오 Local API의 짧은 조회를 적당히 병렬화한다.
+_ALIGNMENT_CONCURRENCY = 12
+_ALIGNMENT_TIMEOUT_S = 5.5
 
 
 def _name_key(category: FacilityCategory, value: str) -> str:

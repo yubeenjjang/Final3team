@@ -7,7 +7,7 @@ export const FESTIVAL_SECTION_CONFIG: Record<
   { title: string; description?: string }
 > = {
   popular: {
-    title: "인기있는 축제",
+    title: "인기 축제·행사",
     description: "지금 가장 많은 관심을 받는 축제예요!",
   },
   personal: {
@@ -19,7 +19,7 @@ export const FESTIVAL_SECTION_CONFIG: Record<
     description: "최근 등록된 따끈한 축제 소식이에요!",
   },
   all: {
-    title: "전체 축제",
+    title: "전체 축제·행사",
   },
 };
 

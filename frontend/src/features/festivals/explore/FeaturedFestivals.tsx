@@ -15,7 +15,7 @@ import {
 const POPULAR_STATUSES = DEFAULT_STATUSES as ListFestivalsQuery["status"];
 
 export function FeaturedFestivals({
-  title = "인기있는 축제",
+  title = "인기 축제·행사",
   status = POPULAR_STATUSES,
   moreLabel = "전체보기",
   moreHref = "/festivals/all?section=popular",

@@ -106,7 +106,7 @@ describe("Companions screens", () => {
 
     const browseSearch = screen.getByLabelText("축제 검색");
     fireEvent.change(browseSearch, { target: { value: "서울" } });
-    const browseSelect = screen.getByLabelText("축제 선택");
+    const browseSelect = screen.getByLabelText("축제·행사 선택");
     expect(within(browseSelect).getByRole("option", { name: /서울 불꽃 축제/ })).toBeInTheDocument();
     expect(within(browseSelect).queryByRole("option", { name: /운정호수공원/ })).not.toBeInTheDocument();
     fireEvent.change(browseSearch, { target: { value: "" } });

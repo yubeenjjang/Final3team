@@ -690,7 +690,7 @@ export function CompanionsView({
                   htmlFor="companion-festival-select"
                   className="mb-1.5 block text-xs font-bold text-muted"
                 >
-                  축제 선택
+                  축제·행사 선택
                 </label>
                 <select
                   id="companion-festival-select"
@@ -701,7 +701,7 @@ export function CompanionsView({
                   }}
                   className="h-11 w-full rounded-input border border-line-light bg-surface px-4 text-sm font-semibold text-ink shadow-sm focus:border-brand focus:outline-none"
                 >
-                  <option value="">전체 축제</option>
+                  <option value="">전체 축제·행사</option>
                   {browseFestivalOptions.map((festival) => (
                     <option key={festival.festival_id} value={festival.festival_id}>
                       {festival.name}{festival.venue_name ? ` · ${festival.venue_name}` : ""}

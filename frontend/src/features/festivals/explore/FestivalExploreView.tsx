@@ -26,7 +26,7 @@ const PAGE_SIZE = 20;
 
 export function FestivalExploreView({
   mode = "sections",
-  listTitle = "전체 축제",
+  listTitle = "전체 축제·행사",
   personalized = false,
 }: {
   mode?: "sections" | "list";
