@@ -15,7 +15,7 @@ import {
   RotateCcw,
   Ticket,
   TrainFront,
-  Store,
+  BedDouble,
   Users,
 } from "lucide-react";
 import { FestivalImagePlaceholder } from "@/components/FestivalImagePlaceholder";
@@ -47,7 +47,7 @@ export interface FestivalDetailViewProps {
 const NEARBY_ITEMS = [
   { id: "restroom", label: "화장실", icon: Users, group: "safety", category: "toilet" },
   { id: "parking", label: "주차장", icon: ParkingCircle, group: "safety", category: "parking" },
-  { id: "convenience-store", label: "편의점", icon: Store, group: "food", category: "convenience_store" },
+  { id: "accommodation", label: "숙소", icon: BedDouble, group: "food", category: "accommodation" },
   { id: "hospital", label: "병원", icon: Hospital, group: "safety", category: "hospital" },
   { id: "subway", label: "지하철", icon: TrainFront, group: "transport", category: "subway_station" },
   { id: "bus", label: "버스", icon: Bus, group: "transport", category: "bus_stop" },

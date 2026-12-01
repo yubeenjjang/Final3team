@@ -3,9 +3,9 @@ import { selectFoodFacilitiesByDistance, type MapFacility } from "./api";
 
 function facility(distance: number, index: number): MapFacility {
   return {
-    facility_id: `store_${index}`,
-    category: "convenience_store",
-    name: `편의점 ${index}`,
+    facility_id: `hotel_${index}`,
+    category: "accommodation",
+    name: `숙소 ${index}`,
     lat: 37.57,
     lng: 126.97,
     distance_m: distance,

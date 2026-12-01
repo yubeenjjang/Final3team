@@ -10,7 +10,7 @@ export type FacilityCategory =
   | "bus_stop"
   | "bike_zone"
   | "taxi_stand"
-  | "convenience_store"
+  | "accommodation"
   | "attraction";
 
 export interface MapFacility {
@@ -116,7 +116,7 @@ export function deduplicateMapFacilities(items: MapFacility[]): MapFacility[] {
 }
 
 /**
- * 가까운 장소만 결과를 차지하지 않도록 편의점·관광 후보를 거리대별로 고르게 고른다.
+ * 가까운 장소만 결과를 차지하지 않도록 숙소·관광 후보를 거리대별로 고르게 고른다.
  * 각 구간 안에서는 가까운 순서를 유지하며 최대 20곳만 지도에 노출한다.
  */
 export function selectFoodFacilitiesByDistance(items: MapFacility[]): MapFacility[] {
@@ -138,7 +138,7 @@ export function selectFoodFacilitiesByDistance(items: MapFacility[]): MapFacilit
 
 export const FACILITY_GROUPS = {
   transport: ["subway_station", "bus_stop", "bike_zone"],
-  food: ["convenience_store", "attraction"],
+  food: ["accommodation", "attraction"],
   safety: ["toilet", "parking", "hospital", "emergency"],
 } as const satisfies Record<string, readonly FacilityCategory[]>;
 
@@ -154,7 +154,7 @@ function mockFacilities(
     hospital: ["지역 종합병원", "가까운 내과의원"], emergency: ["지역 응급의료센터", "24시간 응급실"],
     subway_station: ["주변 지하철역", "인근 환승역"], bus_stop: ["축제장 버스정류장", "인근 버스정류장"],
     bike_zone: ["공공자전거 대여소", "자전거 주차장"], taxi_stand: ["택시 승강장", "인근 택시 승강장"],
-    convenience_store: ["축제장 편의점", "가까운 편의점"],
+    accommodation: ["축제장 인근 호텔", "가까운 숙소"],
     attraction: ["주변 전망 명소", "인근 문화공간"],
   };
   return categories.flatMap((category, categoryIndex) => names[category].map((name, itemIndex) => {
@@ -194,7 +194,7 @@ export async function listMapFacilities({
       query: {
         categories: categories.join(","),
         radius_m: 1500,
-        // 편의점·관광은 거리대별 후보를 고르기 위해 분류별 후보를 조금 더 받는다.
+        // 숙소·관광은 거리대별 후보를 고르기 위해 분류별 후보를 조금 더 받는다.
         limit_per_category: group === "food" ? 20 : 10,
       },
       signal,
@@ -317,7 +317,7 @@ export const FACILITY_LABELS: Record<FacilityCategory, string> = {
   bus_stop: "버스정류장",
   bike_zone: "자전거주차장",
   taxi_stand: "택시승강장",
-  convenience_store: "편의점",
+  accommodation: "숙소",
   attraction: "관광지",
 };
 
@@ -330,6 +330,6 @@ export const FACILITY_SYMBOLS: Record<FacilityCategory, string> = {
   bus_stop: "🚌",
   bike_zone: "🚲",
   taxi_stand: "🚕",
-  convenience_store: "🏪",
+  accommodation: "🏨",
   attraction: "★",
 };

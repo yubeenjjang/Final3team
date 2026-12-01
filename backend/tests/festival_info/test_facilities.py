@@ -37,8 +37,8 @@ def test_facility_validation_and_unverified(monkeypatch):
         assert client.get(URL, params={"categories": "parking,bogus"}).status_code == 422
         assert client.get(URL, params={"radius_m": 99}).status_code == 422
         assert client.get(URL, params={"limit_per_category": 51}).status_code == 422
-        body = client.get(URL, params={"categories": "parking,convenience_store"}).json()
-    assert body["categories_status"] == {"parking": "unverified", "convenience_store": "unverified"}
+        body = client.get(URL, params={"categories": "parking,accommodation"}).json()
+    assert body["categories_status"] == {"parking": "unverified", "accommodation": "unverified"}
     assert body["items"] == []
     assert body["status"] == "unverified"
 

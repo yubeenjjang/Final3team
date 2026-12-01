@@ -13,10 +13,10 @@ from api.services.festival_lookup import find_festival
 
 DEFAULT_CATEGORIES: tuple[FacilityCategory, ...] = (
     "toilet", "parking", "hospital", "emergency", "subway_station", "bus_stop",
-    "bike_zone", "taxi_stand", "convenience_store", "attraction",
+    "bike_zone", "taxi_stand", "accommodation", "attraction",
 )
 _ALL_CATEGORIES = set(DEFAULT_CATEGORIES) | {"locker", "pharmacy"}
-_DB_CATEGORIES = set(DEFAULT_CATEGORIES) - {"convenience_store", "attraction"}
+_DB_CATEGORIES = set(DEFAULT_CATEGORIES) - {"accommodation", "attraction"}
 
 
 def parse_categories(value: str | None) -> list[FacilityCategory]:
@@ -99,7 +99,7 @@ async def get_facilities(
                 response.categories_status[category] = "ok"
                 kakao_used = True
     # 카카오 장소 응답은 서버에 보관하지 않고 현재 요청에 중계한다.
-    for category in ("convenience_store", "attraction"):
+    for category in ("accommodation", "attraction"):
         if category not in categories:
             continue
         places = await kakao_places.nearby_places(category, festival.lat, festival.lng, radius_m, limit_per_category)
@@ -112,6 +112,6 @@ async def get_facilities(
         response.status = "unavailable"
     elif not response.items:
         response.status = "unverified"
-    if kakao_used or any(category in categories for category in ("convenience_store", "attraction")):
+    if kakao_used or any(category in categories for category in ("accommodation", "attraction")):
         response.notices.append("카카오 장소 결과는 저장하지 않으며 새로 조회하면 달라질 수 있어요.")
     return response

@@ -18,13 +18,13 @@ describe("FestivalMapView", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes("/facilities")) {
-        const places = url.includes("convenience_store%2Cattraction") || url.includes("convenience_store,attraction");
+        const places = url.includes("accommodation%2Cattraction") || url.includes("accommodation,attraction");
         return Response.json({
           items: places
             ? Array.from({ length: 8 }, (_, index) => ({
-                facility_id: `store_${index + 1}`,
-                category: "convenience_store",
-                name: index === 0 ? "광장 편의점" : `주변 편의점 ${index + 1}`,
+                facility_id: `hotel_${index + 1}`,
+                category: "accommodation",
+                name: index === 0 ? "광장 호텔" : `주변 숙소 ${index + 1}`,
                 lat: 37.57 + index * 0.0001,
                 lng: 126.97 + index * 0.0001,
                 // 거리 구간 선별 뒤에도 8곳이 남도록 세 구간에 후보를 분산한다.
@@ -242,32 +242,32 @@ describe("FestivalMapView", () => {
     expect(searchUrl?.searchParams.get("q")).toBe("해운대");
     expect(searchUrl?.searchParams.get("status")).toBe("ongoing,upcoming,ended");
 
-    fireEvent.click(screen.getByRole("button", { name: /편의점·관광/ }));
+    fireEvent.click(screen.getByRole("button", { name: /숙소·관광/ }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /편의점·관광/ })).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByText("광장 편의점")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /숙소·관광/ })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("광장 호텔")).toBeInTheDocument();
     });
     expect(await screen.findByRole("button", { name: "주변 장소 8곳" })).toBeInTheDocument();
-    expect(screen.queryByText("주변 편의점 7")).not.toBeInTheDocument();
+    expect(screen.queryByText("주변 숙소 7")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "주변 시설 2개 더보기" }));
-    expect(screen.getByText("주변 편의점 7")).toBeInTheDocument();
-    expect(screen.getByText("주변 편의점 8")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "광장 편의점 지도에서 보기" }));
-    expect(screen.getByRole("application", { name: "광장 편의점 지도" })).toBeInTheDocument();
-    expect(screen.getByLabelText("광장 편의점 상세 정보")).toHaveTextContent("서울 영등포구 여의도동");
-    expect(screen.getByLabelText("광장 편의점 상세 정보")).toHaveTextContent("100m · 도보 약 2분");
-    expect(screen.getByLabelText("광장 편의점 상세 정보")).toHaveTextContent("카카오 장소 검색");
-    const storeButton = screen.getByRole("button", { name: "광장 편의점 지도에서 보기" });
-    expect(storeButton).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("주변 숙소 7")).toBeInTheDocument();
+    expect(screen.getByText("주변 숙소 8")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "광장 호텔 지도에서 보기" }));
+    expect(screen.getByRole("application", { name: "광장 호텔 지도" })).toBeInTheDocument();
+    expect(screen.getByLabelText("광장 호텔 상세 정보")).toHaveTextContent("서울 영등포구 여의도동");
+    expect(screen.getByLabelText("광장 호텔 상세 정보")).toHaveTextContent("100m · 도보 약 2분");
+    expect(screen.getByLabelText("광장 호텔 상세 정보")).toHaveTextContent("카카오 장소 검색");
+    const hotelButton = screen.getByRole("button", { name: "광장 호텔 지도에서 보기" });
+    expect(hotelButton).toHaveAttribute("aria-expanded", "true");
 
-    const laterButton = screen.getByRole("button", { name: "주변 편의점 7 지도에서 보기" });
+    const laterButton = screen.getByRole("button", { name: "주변 숙소 7 지도에서 보기" });
     const laterRow = laterButton.closest("li");
     const previousRow = laterRow?.previousElementSibling;
     fireEvent.click(laterButton);
-    const laterDetails = screen.getByRole("article", { name: "주변 편의점 7 상세 정보" });
+    const laterDetails = screen.getByRole("article", { name: "주변 숙소 7 상세 정보" });
     expect(laterDetails.previousElementSibling).toBe(laterButton);
     expect(laterRow?.previousElementSibling).toBe(previousRow);
-    expect(storeButton).toHaveAttribute("aria-expanded", "false");
+    expect(hotelButton).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(laterButton);
     expect(laterDetails).not.toBeInTheDocument();
   });
