@@ -119,6 +119,27 @@ def test_default_fallback_and_configured_festival_runner(monkeypatch):
     assert nodes[-1] == "festival"
 
 
+def test_openai_provider_uses_real_runner_with_in_memory_run_store(client, monkeypatch):
+    monkeypatch.setenv("ASSISTANT_PROVIDER", "openai")
+
+    class Runner:
+        def run(self, job, step):
+            step("supervisor")
+            step("festival")
+            return AgentResult(answer=f"실제 runner 답변: {job.query.message}")
+
+    monkeypatch.setattr(assistant_runner, "get_runner", lambda: Runner())
+    run = submit(client, message="연결 확인").json()
+    assert run["is_mock"] is False
+
+    first = client.get(run["status_url"], headers=run_headers(run)).json()
+    assert first["run_status"] == "running"
+    second = client.get(run["status_url"], headers=run_headers(run)).json()
+    assert second["run_status"] == "succeeded"
+    assert second["answer"] == "실제 runner 답변: 연결 확인"
+    assert second["is_mock"] is False
+
+
 @dataclass
 class UpstreamError(Exception):
     status_code: int
