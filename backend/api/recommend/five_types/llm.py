@@ -93,7 +93,11 @@ class FiveTypesLLMClient(Protocol):
 
 
 class OpenAIChatLLMClient:
-    """OpenAI Chat Completions API(structured output, temperature 0) 얇은 httpx2 클라이언트."""
+    """OpenAI Chat Completions API(structured output) 얇은 httpx2 클라이언트.
+
+    gpt-6.2-sol은 temperature 기본값(1)만 받으므로 temperature를 보내지 않는다(2026-12-01 사전 시험 400 확인).
+    판정 흔들림은 3회 반복 일관성으로 측정한다.
+    """
 
     def __init__(
         self,
@@ -115,7 +119,6 @@ class OpenAIChatLLMClient:
     def build_payload(self, *, system_prompt: str, user_prompt: str) -> dict[str, Any]:
         return {
             "model": self.model,
-            "temperature": 0,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
