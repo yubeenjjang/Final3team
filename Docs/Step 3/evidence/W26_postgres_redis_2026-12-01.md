@@ -10,6 +10,15 @@
 
 답변은 고정 시험값이다. OpenAI 모델 호출, 예진님 자연어 챗봇, 화면, 동시 요청의 선택 순서, Redis 장애 복구는 이 시험에 포함되지 않았다. 일회용 컨테이너 종료는 사용자 확인 전이다.
 
+## 같은 대화의 겹친 요청 순서
+
+- 코드 커밋: `dayoung ba51267`
+- 명령: `python -m pytest tests/api/test_assistant_conversation_postgres_redis.py -q -rs` (`backend/`에서 가상환경 Python 사용)
+- 실행 환경: macOS, Python 3.14.7, 일회용 PostgreSQL 17·Redis 7, 마이그레이션 001~030 적용
+- Mac 터미널 결과: **1 passed, 17 warnings in 0.29s**. LangSmith의 Python 3.14 관련 경고 17개가 출력됐다.
+
+기존 A06 등록·소유권·Redis 저장 시험에 같은 대화의 겹친 요청을 추가했다. 축제 B로 변경하는 작업을 claim한 상태에서 뒤따른 후속 질문은 claim되지 않았고, 변경 작업을 finish한 뒤에야 후속 질문이 claim되어 Redis의 B를 읽었다. 큐는 같은 대화의 앞선 queued/retrying/running 작업이 있는 동안 뒤 작업을 선택하지 않는다. 답변은 고정 시험값이며 실제 동시 워커 프로세스의 경합·모델·화면은 이 실행에서 확인하지 않았다.
+
 ## Redis 초기화 오류 회귀 시험
 
 - 코드 커밋: `dayoung 9a8fc10`
