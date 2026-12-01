@@ -124,11 +124,15 @@ def test_run_retries_empty_title_search_then_fetches_crowd_and_toilets(monkeypat
         request_id="assistant-test-light", message="청계천의 빛 혼잡도·화장실 알려줘",
     ))
 
-    assert festival_agent.run(job, lambda _: None)["answer"] == answer
+    result = festival_agent.run(job, lambda _: None)
+    assert result["answer"] == answer
     assert calls == [
         ("search_festivals", {**search, "region": "SEOUL"}),
         ("search_festivals", {**search, "region": "SEOUL", "q": "청계천의 빛"}),
         ("get_crowd", crowd), ("get_facilities", facilities),
+    ]
+    assert [tool["tool"] for tool in result["used_tools"]] == [
+        "search_festivals", "search_festivals", "get_crowd", "get_facilities",
     ]
     tool_results = [
         json.loads(message["content"])["data"]
@@ -139,6 +143,77 @@ def test_run_retries_empty_title_search_then_fetches_crowd_and_toilets(monkeypat
         {"areas": [{"congest_level": "보통"}]},
         {"items": [{"name": "광화문우체국 화장실"}]},
     ]
+
+
+def test_run_requires_selection_instead_of_using_first_search_result_for_crowd(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
+    first_id = "fst_first"
+    messages = [
+        {"tool_calls": [{
+            "id": "call_search", "type": "function",
+            "function": {"name": "search_festivals", "arguments": '{"status":"ongoing"}'},
+        }]},
+        {"tool_calls": [{
+            "id": "call_crowd", "type": "function",
+            "function": {"name": "get_crowd", "arguments": json.dumps({"festival_id": first_id})},
+        }]},
+    ]
+    fake_client = FakeClient([
+        response({"choices": [{"message": message}]}) for message in messages
+    ])
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: fake_client)
+    calls = []
+
+    def execute(name, args):
+        calls.append((name, args))
+        return {"ok": True, "data": {"items": [
+            {"festival_id": first_id, "name": "첫 번째 축제"},
+            {"festival_id": "fst_second", "name": "두 번째 축제"},
+        ]}}
+
+    monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *_args: SimpleNamespace(execute=execute))
+    job = SimpleNamespace(query=AssistantRequest(
+        request_id="assistant-test-selection", message="지금 축제장 혼잡도 어때?",
+    ))
+
+    result = festival_agent.run(job, lambda _: None)
+
+    assert calls == [("search_festivals", {"status": "ongoing"})]
+    assert "축제를 먼저 선택" in result["answer"]
+    assert "첫 번째 축제" in result["answer"] and "두 번째 축제" in result["answer"]
+    assert [tool["tool"] for tool in result["used_tools"]] == ["search_festivals"]
+
+
+def test_run_enforces_four_actual_tool_calls_including_empty_search_retries(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
+    messages = [
+        {"tool_calls": [{
+            "id": f"call_search_{index}", "type": "function",
+            "function": {"name": "search_festivals", "arguments": json.dumps({"q": f"없는{index} 축제"})},
+        }]}
+        for index in range(3)
+    ]
+    fake_client = FakeClient([
+        response({"choices": [{"message": message}]}) for message in messages
+    ])
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: fake_client)
+    calls = []
+
+    def execute(name, args):
+        calls.append((name, args))
+        return {"ok": True, "data": {"items": []}}
+
+    monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *_args: SimpleNamespace(execute=execute))
+    job = SimpleNamespace(query=AssistantRequest(
+        request_id="assistant-test-budget", message="없는 축제를 찾아줘",
+    ))
+
+    result = festival_agent.run(job, lambda _: None)
+
+    assert len(calls) == festival_agent.MAX_TOOL_CALLS == 4
+    assert len(result["used_tools"]) == 4
+    assert all(tool["tool"] == "search_festivals" for tool in result["used_tools"])
+    assert "질문 범위를 줄여" in result["answer"]
 
 
 def test_answer_removes_markdown_that_the_chat_ui_does_not_render():

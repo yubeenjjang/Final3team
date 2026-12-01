@@ -10,7 +10,7 @@ import json
 import os
 import re
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, Callable
 
 import httpx2
 
@@ -19,6 +19,10 @@ from agents.tools import FESTIVAL_TOOLS, ToolExecutor
 
 DEFAULT_MODEL = "gpt-4o-mini"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
+MAX_TOOL_CALLS = 4
+_FESTIVAL_SCOPED_TOOLS = {
+    "get_festival", "get_crowd", "get_weather", "get_official_notices", "get_facilities",
+}
 
 _REGION_NAMES = {
     "SEOUL": ("서울", "서울시", "서울특별시"),
@@ -47,7 +51,7 @@ SYSTEM_PROMPT = """당신은 한국 축제 서비스 '놀다가'의 AI 안내 �
 채팅 화면은 마크다운을 렌더링하지 않으므로 별표, 링크, 이미지 문법을 쓰지 말고 일반 텍스트와 줄바꿈으로 답하세요.
 현재 축제, 특정 지역 축제, 일정, 장소, 혼잡도, 공지, 주변 시설을 묻는 질문에는 반드시 제공된 도구를 사용하세요.
 이번 주말 축제를 찾을 때는 기준 날짜 다음 토요일과 일요일을 date_from·date_to로 지정하고 진행 중과 예정 축제를 모두 검색하세요.
-날씨나 혼잡도를 물었는데 선택된 축제 ID나 축제명이 없다면 먼저 search_festivals로 현재 열리는 축제를 찾고, 검색 결과 첫 축제의 ID로 날씨나 혼잡도를 조회하세요. 답변에는 어느 축제 기준인지 분명히 밝히세요.
+날씨나 혼잡도를 물었는데 선택된 축제 ID나 축제명이 없다면 먼저 search_festivals로 후보를 찾고, 첫 결과를 임의로 고르지 말고 사용자에게 축제를 선택해 달라고 안내하세요.
 축제명이 있으면 공식 이름으로 검색해 축제 ID를 찾고, 사용자가 기간이나 진행 상태를 지정하지 않았다면 해당 필터를 생략하세요. 혼잡도와 주변 시설을 함께 물으면 같은 축제 ID로 각각 조회하세요.
 축제 검색 결과가 있으면 최대 5개의 축제명·기간·장소를 사용자가 바로 이해할 수 있게 알려주세요.
 지역을 말하지 않은 축제 검색 질문은 임의의 지역을 가정하지 말고 전국 범위로 검색하세요.
@@ -184,16 +188,63 @@ def _normalize_tool_args(name: str, args: dict[str, Any], message: str,
     return normalized
 
 
-def _execute_tool(executor: ToolExecutor, name: str, args: dict[str, Any]) -> dict[str, Any]:
-    result = executor.execute(name, args)
+def _execute_tool(
+    execute: Callable[[str, dict[str, Any]], dict[str, Any]],
+    name: str,
+    args: dict[str, Any],
+) -> dict[str, Any]:
+    result = execute(name, args)
     data = result.get("data")
     query = args.get("q")
     if (name == "search_festivals" and result.get("ok") is True
             and isinstance(data, dict) and data.get("items") == [] and isinstance(query, str)):
         shortened = re.sub(r"(?:축제|페스티벌)$", "", query.strip()).strip()
         if shortened and shortened != query.strip():
-            return executor.execute(name, {**args, "q": shortened})
+            return execute(name, {**args, "q": shortened})
     return result
+
+
+def _normalized_festival_name(value: str) -> str:
+    value = re.sub(r"(?:축제|페스티벌)$", "", value.strip(), flags=re.IGNORECASE).strip()
+    return "".join(re.findall(r"[0-9a-z가-힣]", value.casefold()))
+
+
+def _search_candidates(result: dict[str, Any]) -> list[dict[str, Any]]:
+    data = result.get("data")
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return []
+    return [item for item in items if isinstance(item, dict) and isinstance(item.get("festival_id"), str)]
+
+
+def _exact_search_selection(args: dict[str, Any], candidates: list[dict[str, Any]]) -> str | None:
+    query = args.get("q")
+    if not isinstance(query, str) or not query.strip():
+        return None
+    normalized_query = _normalized_festival_name(query)
+    exact = [
+        item for item in candidates
+        if isinstance(item.get("name"), str)
+        and _normalized_festival_name(item["name"]) == normalized_query
+    ]
+    return exact[0]["festival_id"] if len(exact) == 1 else None
+
+
+def _selection_answer(candidates: list[dict[str, Any]], *, mismatch: bool = False) -> str:
+    lead = (
+        "선택한 축제와 조회하려는 축제가 일치하지 않아요. 확인할 축제를 다시 선택해 주세요."
+        if mismatch else
+        "혼잡도·날씨·주변 정보를 확인할 축제를 먼저 선택해 주세요."
+    )
+    names = [item.get("name") for item in candidates if isinstance(item.get("name"), str)][:5]
+    if not names:
+        return lead
+    options = "\n".join(f"{index}. {name}" for index, name in enumerate(names, start=1))
+    return f"{lead}\n{options}"
+
+
+class _ToolBudgetExceeded(RuntimeError):
+    pass
 
 
 def _message(response: httpx2.Response) -> dict[str, Any]:
@@ -256,6 +307,20 @@ def run(job, step):
     )
     used_tools: list[dict[str, Any]] = []
     contains_mock_data = False
+    selected_festival_id = context.festival_id
+    festival_candidates: list[dict[str, Any]] = []
+
+    def execute_recorded(name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if len(used_tools) >= MAX_TOOL_CALLS:
+            raise _ToolBudgetExceeded
+        result = tool_executor.execute(name, args)
+        error = result.get("error") or {}
+        used_tools.append({
+            "tool": name, "ok": result.get("ok") is True,
+            "error_code": error.get("code"),
+        })
+        return result
+
     with httpx2.Client(timeout=25.0) as client:
         for _ in range(3):
             message = _completion(client, f"{base_url}/chat/completions", headers, model, messages)
@@ -276,12 +341,32 @@ def run(job, step):
             if not isinstance(name, str) or name not in FESTIVAL_TOOLS or not isinstance(args, dict):
                 raise RuntimeError("OpenAI가 올바르지 않은 도구를 요청했습니다.")
             args = _normalize_tool_args(name, args, job.query.message, job.query.reference_date)
-            result = _execute_tool(tool_executor, name, args)
-            error = result.get("error") or {}
-            used_tools.append({
-                "tool": name, "ok": result.get("ok") is True,
-                "error_code": error.get("code"),
-            })
+            if name in _FESTIVAL_SCOPED_TOOLS:
+                requested_festival_id = args.get("festival_id")
+                if selected_festival_id is None:
+                    return {
+                        "answer": _selection_answer(festival_candidates),
+                        "used_tools": used_tools,
+                        "is_mock": contains_mock_data,
+                    }
+                if requested_festival_id != selected_festival_id:
+                    return {
+                        "answer": _selection_answer(festival_candidates, mismatch=True),
+                        "used_tools": used_tools,
+                        "is_mock": contains_mock_data,
+                    }
+            try:
+                result = _execute_tool(execute_recorded, name, args)
+            except _ToolBudgetExceeded:
+                return {
+                    "answer": "정보 조회가 많아 이번 답변에서는 더 확인할 수 없어요. 질문 범위를 줄여 다시 요청해 주세요.",
+                    "used_tools": used_tools,
+                    "is_mock": contains_mock_data,
+                }
+            if name == "search_festivals":
+                festival_candidates = _search_candidates(result)
+                if selected_festival_id is None:
+                    selected_festival_id = _exact_search_selection(args, festival_candidates)
             contains_mock_data = contains_mock_data or result.get("is_mock") is True
             if result.get("is_mock") is True and os.environ.get(
                 "ASSISTANT_ALLOW_MOCK_DATA", "0"
