@@ -88,8 +88,9 @@ class PostgresAssistantQueue:
             from redis import Redis
             from redis.exceptions import RedisError
 
-            client = Redis.from_url(redis_url, socket_connect_timeout=1, socket_timeout=1)
+            client = None
             try:
+                client = Redis.from_url(redis_url, socket_connect_timeout=1, socket_timeout=1)
                 selected = resolve_festival_id(
                     ConversationMemoryStore(client), row["conversation_id"],
                     context.get("festival_id"), save_selection=claim.attempt == 1,
@@ -99,7 +100,8 @@ class PostgresAssistantQueue:
             except (RedisError, ValueError, TypeError, json.JSONDecodeError):
                 pass
             finally:
-                client.close()
+                if client is not None:
+                    client.close()
         return RunInput(claim.run_id, AssistantRequest(
             request_id=row["request_id"], conversation_id=row["conversation_id"],
             message=assistant.mask_private_text(row["message"])[:500], context=context,

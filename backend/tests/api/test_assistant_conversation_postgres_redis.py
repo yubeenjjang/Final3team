@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import pytest
 from redis import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import event, text
 from sqlalchemy.engine import make_url
 
@@ -102,6 +103,20 @@ def test_registered_conversation_carries_selection_and_rejects_other_owner(monke
         consume_id = submit(users[0])["conversation_id"]
         assert consume_id == conversation_id
         consume(FESTIVAL_B)
+
+        # Redis client creation can fail before any GET. An explicit request
+        # still reaches the agent; no cached selection is assumed.
+        submit(users[0], FESTIVAL_B)
+        def unavailable(*_args, **_kwargs):
+            raise RedisConnectionError("test unavailable")
+
+        with monkeypatch.context() as broken_redis:
+            broken_redis.setattr(Redis, "from_url", unavailable)
+            claim = queue.claim()
+            assert claim is not None
+            without_redis = queue.load(claim)
+            assert without_redis.query.context.festival_id == FESTIVAL_B
+        queue.finish(claim, AgentResult(answer="확인했습니다."))
 
         key = store._key(conversation_id)
         stored = json.loads(redis.get(key))
