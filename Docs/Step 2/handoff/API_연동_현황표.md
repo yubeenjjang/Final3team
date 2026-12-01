@@ -2,9 +2,9 @@
 
 > 신유빈 님 11/23 요청 ④(요청·응답 예시, 필수 입력값, 상태·오류 코드, 실제·모의 구분, API별 진행 상황과 연동 가능일)와 강사 11/20 API 피드백 1·2(시연에서 모의 구간과 실제 구간 구분, 동기 전용 결과 구분)에 답하는 문서입니다.
 > **원칙:** 모의 → 실제로 바뀌어도 주소·요청과 기존 응답 키를 유지합니다. 실제 응답은 `is_mock:false`이며 A10은 실제 구역 목록 등 선택 필드를 추가합니다. 화면은 지금 모의 서버로 붙이고, 실제 전환일에 주소(`NEXT_PUBLIC_API_BASE`)만 바꾸면 됩니다.
-> 자세한 요청·응답 예시: [`backend/api/MOCK_API.md`](../../../backend/api/MOCK_API.md)(curl 예시·시나리오) · 화면별 흐름: [프론트_모의API_연결.md](프론트_모의API_연결.md) · 계약 원문: [API 설계문서 v0.5](../API_설계문서.md)
+> 자세한 요청·응답 예시: [`backend/api/MOCK_API.md`](../../../backend/api/MOCK_API.md)(curl 예시·시나리오) · 화면별 흐름: [프론트_모의API_연결.md](프론트_모의API_연결.md) · 계약 원문: [API 설계문서 v0.8](../API_설계문서.md)
 
-> 최종 갱신: 2026-11-30 (ohyun 1af2bbf 기준)
+> 최종 갱신: 2026-12-01 (`main 3ec1059`의 통합 구현 및 `ohyun 8fbdd41`의 5유형 보완 기준)
 
 ## 1. API별 상태 (12/8 중간 시연 흐름 = ★)
 | API | 주소 | 지금 | 실제 연결 예정 | 실제 데이터 | 근거(WBS) | 비회원 |
@@ -14,9 +14,10 @@
 | A42 지금 핫한 축제 | `GET /festivals/trending` | 계약 확정 · 구현 전 | API 신유빈(W125) · 화면 정예진(W127) | 네이버 데이터랩 검색 증가율·대한민국 구석구석 인기순 점수 60:40 합산 | W125 12/03–04 · W127 12/09–11 | ✅ |
 | A81 요즘 올라온 글 | `GET /festivals/{festival_id}/posts` | 계약 확정 · 구현 전 | API 신유빈(W125) · 화면 정예진(W127) | 네이버 블로그·뉴스·카페 검색 결과 | W125 12/03–04 · W127 12/09–11 | ✅ |
 | A38 맞춤 추천(5유형) | *(API 미구현)* | DB 030(`festival_source_texts`·`festival_tags`)·원문 수집·5유형(v1.1) 분류 모듈 구현 ✅ 11/30 (**API 미노출**, 판정은 `status='candidate'` 저장) | API 신유빈(결정 13) | TourAPI·서울 문화행사 원문 + LLM 5유형 분류(v1.1) · 수집 CLI `--refetch-missing-texts` · 서울 제목 연도·`제N회` 제거 | 030 마이그레이션 · `backend/Doc/five_types/RESULT_1130.md` | ✅ *(예정)* |
-| ★ A04·A05 귀가 경로 | `POST /routes/return` → `GET /routes/return/{id}` | 기본 모의 · 실제 모드 막차 및 `ROUTE_STORE=db` 연결 구현(11/24 P18 로컬 DB 통과) · **`accessible` 이동 편한 판정·정렬 ✅ 11/30** (모의·실제 공통, 후보 5칸·`notices`·모의 2후보, [1-4절](#1-4-a04a05a25-이동-편한-경로accessible-응답-칸)) | **11/27** | TMAP 1차 · 카카오 2차 · 서울교통공사 1~8호선 승강기 가동현황(공공누리) | W36 · 강사 DB 4 | 접수는 비회원 가능. DB 상태 조회 토큰은 접수 후 10분 유효 |
+| ★ A04·A05 귀가 경로 | `POST /routes/return` → `GET /routes/return/{id}` | 기본 모의 · 실제 모드 막차 및 `ROUTE_STORE=db` 연결 구현(11/24 P18 로컬 DB 통과) · **`accessible` 이동 편한 판정·정렬 ✅ 11/30** (모의·실제 공통, 후보 5칸·`notices`·모의 2후보, [1-4절](#1-4-a04a05a25-이동-편한-경로accessible-응답-칸)) · **`less_crowded` 비교·대체 정렬 구현**([1-5절](#1-5-혼잡-적은-귀가와-혼잡-지도)) | 혼잡 비교 실연동 확인 대기 | TMAP 1차 · 카카오 2차 · 서울교통공사 1~8호선 승강기 가동현황(공공누리) | W36 · 강사 DB 4 | 접수는 비회원 가능. DB 상태 조회 토큰은 접수 후 10분 유효 |
 | A25 가는 길 | `POST /routes/visit` → `GET /routes/visit/{id}` | 기본 모의 · 실제 모드 막차 및 DB 저장 구현(P18 완료) · **`accessible` 이동 편한 판정·정렬 ✅ 11/30** (A04·A05와 공통, [1-4절](#1-4-a04a05a25-이동-편한-경로accessible-응답-칸)) | 11/27 (A04와 같은 코드) | 같음 | W36 | A04·A05와 같음 |
 | A10 주변 지역 혼잡(서울만) | `GET /festivals/{id}/crowd` | 기본 모의 · 11/23 학원망 공급원 조회 확인 · **11/27 121구역 경계 자동 승인 구현 ✅**(`c933d3a`·`cb3da74`, 안쪽 25m 초과 자동 승인·±25m 검토·범위 밖 미지원, 사람 확인 제외). 12/8 대표 축제 서울한국춤페스티벌(남산공원 POI091)·대체 서울빛초롱축제(결정 16) | 승인 매핑 배포와 HTTP 전송 확인 후 | 서울시 실시간 인구 관측값 · 수동 승인 구역(지역 코드+좌표 100m 이내 일치, 1km 이내 최대 3곳) 또는 공식 121구역 경계 안쪽 25m 초과 자동 승인(최대 3곳, 사람 확인·승인 취소 축제 제외) | W89 · 결정 17 | ✅ |
+| 혼잡 지도(A10 보조) | `GET /festivals/{id}/crowd-map` | `main` 구현 · [1-5절](#1-5-혼잡-적은-귀가와-혼잡-지도) | 발표 화면 연결 확인 후 | 서울시 공식 구역 인구 등급과 지하철역 위치 | W89 | ✅ |
 | A09 날씨 | `GET /festivals/{id}/weather` | 기본 모의 · 실제 모드 구현 및 fixture 검증 | 키로 실황·예보 확인 후 | 기상청 초단기실황·단기예보 | W34 | ✅ |
 | A07 공지·통제 | `GET /festivals/{id}/notices` | 기본 모의 · 승인 공지 조회 구현 및 SQL 시험 | 승인 자료 적재 후 | `official_notices` 승인 공지 | 유빈 11/23 일정 | ✅ |
 | A26 대중교통 실시간 도착 | `GET /festivals/{id}/transit` | 기본 모의 · 실제 모드 구현 및 fixture 검증 | 시설 적재·키 확인 후 | 서울 지하철·서울시 버스·서울 밖 TAGO | 6-2 A26 | ✅ |
@@ -88,7 +89,7 @@
 | `accessibility_score` | `int` (`0`~`100`) | 이동 편의 점수(높을수록 편함). 상태 기본 점수(`verified` 85 · `partially_verified` 70 · `unverified` 58 · `blocked` 25) + 직통 확인(`verified`·환승 0) 보너스 10 - 환승·도보거리·도보구간 감점(`blocked` 상한 35) | 공통 |
 | `accessibility_reason` | `str` | 한국어 한 문장 요약("휠체어 가능" 같은 단정 표현 없이 관측된 정보 범위 안내, `verified` 하차역 사용가능 출구 포함 가능) | 공통 |
 
-- **`route_preference="accessible"` 정렬 규칙(`6397ed3`)**: `blocked` 후보는 빼지 않고 항상 맨 뒤로 보냅니다. 정렬 순서는 **상태 우선(`verified` → `partially_verified` → `unverified` → `blocked`) → 같은 상태 안에서 `accessibility_score` 내림차순 → 동점이면 `transfers` → `walk_m` → `duration_min` 오름차순**입니다. 다른 선호(`fastest`·`fewest_transfers`·`min_walk`·`less_crowded`)는 기존 정렬 규칙을 유지합니다.
+- **`route_preference="accessible"` 정렬 규칙(`6397ed3`)**: `blocked` 후보는 빼지 않고 항상 맨 뒤로 보냅니다. 정렬 순서는 **상태 우선(`verified` → `partially_verified` → `unverified` → `blocked`) → 같은 상태 안에서 `accessibility_score` 내림차순 → 동점이면 `transfers` → `walk_m` → `duration_min` 오름차순**입니다. 다른 선호의 정렬은 고유 기준을 따릅니다. 실제 귀가 `less_crowded`의 비교·대체 규칙은 [1-5절](#1-5-혼잡-적은-귀가와-혼잡-지도)을 봅니다.
 - **최상위 `notices`**: `route_preference="accessible"`일 때 출처 문구(`"지하철 승강기 정보 출처: 서울교통공사 승강기 가동현황(공공누리)"`)가 항상 붙고, 후보 중 `blocked`가 1개 이상 있으면 `"지상 엘리베이터가 없거나 점검 중인 역이 포함된 경로는 뒤로 정렬했어요."`가 함께 붙습니다.
 - **모의 응답 후보 수(1개 → 2개)**: `sync_ready`·`async_ready`·`sync_secondary`에서 화면 시험용으로 2개 후보(`c1` `verified`, `c2` `blocked`)를 반환합니다(버스 시연 `sync_bus_ready`·`async_bus_ready`는 1개 유지).
 - **실시간 갱신 설정**: 기본은 저장 파일(`backend/api/data/seoul_metro_elevators.json`, 1~8호선 274개 역·호선)을 쓰며 **`METRO_ELEVATOR_LIVE`는 기본 꺼짐(`false`)**입니다. `METRO_ELEVATOR_LIVE=true`와 `SEOUL_OPEN_API_KEY`를 함께 켜면 서울 열린데이터 `SeoulMetroFaciInfo` API를 백그라운드 데몬 스레드로 비동기 갱신(응답 차단 없음, 1시간 캐시, 실패 시 10분 재시도 대기, 갱신 전·실패 시 기존 캐시 또는 저장 파일 유지)합니다.
@@ -130,6 +131,13 @@
   ]
 }
 ```
+
+### 1-5. 혼잡 적은 귀가와 혼잡 지도
+
+- **A04·A05 `less_crowded`** — 실제 모드의 `ready` 응답에 `crowd_comparison_status`가 붙습니다. `compared`는 기준을 충족한 후보끼리 확인된 혼잡 근거를 비교했다는 뜻이며 `score_version`은 `crowd-v1`입니다. `insufficient`는 빠른 경로 순서를 유지하고 `score_version:null` 및 안내를 보냅니다. 후보의 선택 필드 `crowd_evidence`에는 상태·점수·관측 비율·분 단위 관측량·출처와 시각·가중치가 들어갑니다. `metro_access`는 역 주변 참고 정보로 표시합니다. 공급원 실연동과 화면 표시는 확인 대기입니다.
+- **A10 요약과 지도** — `/crowd`의 `areas[]`, `nearby_areas[]`, `nearby_areas[].data`에서 `center`·`boundary`를 읽습니다. 별도 `/crowd-map`은 `layers.population.features[]`의 GeoJSON 구역과 관측 시각·등급, `layers.metro_access.features[]`의 역 위치를 제공합니다. 도로 레이어는 서울에서 `unavailable`입니다. 인구 레이어는 모의 공급원에서 `unavailable`이고, 이 지도 응답은 `is_mock:false`이며 `X-Mock` 헤더가 없습니다. 관측 구역의 경계를 등급별로 표시합니다. 역 위치는 해당 시설 위치를 안내합니다.
+- **시험 근거** — 유빈님 `d6d6fdc`는 `3533196`의 귀가·혼잡 시험 260개 통과를 기록했습니다. 12/1에는 통합 `main 3ec1059`에 5유형 패치를 적용한 사본의 Linux 일회용 DB에서 같은 시험 260개가 통과했습니다. [실행 및 확인 범위](../API_구현_검증기록.md#17-7-통합-귀가혼잡과-5유형-저장-검증)
+- **5유형 분류(12/1 보완)** — 반려견 동반 허용을 확인한 공식 출처만 후속 반려견 답변의 근거로 사용합니다. DB 030에서 요구하는 대표 근거가 없으면 해당 판정을 보류합니다. 결과는 `festival_tags.status='candidate'`로 저장하는 내부 분류이며 A38 응답에는 아직 노출되지 않습니다.
 
 ## 2. 귀가 조회 상태값 — 화면이 구분해야 할 것
 
@@ -175,6 +183,7 @@
 ## 5. 변경 기록
 | 날짜 | 내용 | 작성 |
 |---|---|---|
+| 12/01 | 통합 `main`의 혼잡 적은 귀가·혼잡 지도 계약, 추천 5유형 반려견 근거와 030 저장 상태를 반영 | 권오현 |
 | 11/23 | 처음 작성. 6단계(2차 공급원·오류 시나리오) 모의 서버 반영 | 권오현 |
 | 11/23 | A02·A03 실제 DB 조회(TourAPI 870건), 여러 상태 필터, 실제 축제 ID로 귀가 등 연결 | 권오현 |
 | 11/23 | W36 STEP3 막차 처리와 합성 응답 시험 반영(기본 모의 유지) | 권오현 |
