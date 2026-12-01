@@ -133,7 +133,7 @@ def test_I19_reclassifies_legacy_rows_with_cached_details_and_is_idempotent(
     assert run_collector(tmp_path / "reclassified", handler, "--db", "--no-detail") == 0
     _, report = output_files(tmp_path / "reclassified")
     assert report["calls"] == {"searchFestival2": 1}
-    assert report["issues"]["not_festival_class"] == 4
+    assert "not_festival_class" not in report["issues"]
     assert report["issues"]["class_unverified"] == 1
     assert (report["db"]["inserted"], report["db"]["updated"]) == (1, 5)
     job_id = report["db"]["job_id"]
@@ -147,12 +147,15 @@ def test_I19_reclassifies_legacy_rows_with_cached_details_and_is_idempotent(
                    source_class_level2, source_class_code, review_status, published_at
             FROM festival_sources JOIN festivals USING (festival_id) ORDER BY source_item_id
         """)).all()
-        assert {row[0]: row[3:] for row in rows} == {
-            "1234567": ("event", "EV", "EV03", "EV030100", "pending", None),
-            "2536122": ("event", "EV", "EV03", "EV030100", "pending", None),
+        states = {row[0]: row[3:] for row in rows}
+        new_event_published_at = states["1234567"][-1]
+        assert new_event_published_at is not None
+        assert states == {
+            "1234567": ("event", "EV", "EV03", "EV030100", "approved", new_event_published_at),
+            "2536122": ("event", "EV", "EV03", "EV030100", "approved", previous["2536122"]["published_at"]),
             "2865122": ("festival", "EV", "EV01", "EV010200", "pending", None),
             "292950": ("unknown", None, None, None, "pending", None),
-            "3379778": ("performance", "EV", "EV02", "EV020100", "pending", None),
+            "3379778": ("performance", "EV", "EV02", "EV020100", "approved", previous["3379778"]["published_at"]),
             "3486674": ("performance", "EV", "EV02", "EV020100", "hidden", previous["3486674"]["published_at"]),
         }
         for source_id, checksum, summary, *_ in rows:
@@ -164,14 +167,12 @@ def test_I19_reclassifies_legacy_rows_with_cached_details_and_is_idempotent(
             WHERE field = 'source_classification' ORDER BY source_item_id
         """)).all()
         assert reasons == [
-            ("2536122", {"reason": "not_festival_class", "job_id": job_id}, "ingestion"),
             ("292950", {"reason": "class_unverified", "job_id": job_id}, "ingestion"),
-            ("3379778", {"reason": "not_festival_class", "job_id": job_id}, "ingestion"),
         ]
         assert connection.execute(text("""
             SELECT field, count(*) FROM festival_change_history
             WHERE field IN ('published_at', 'review_status') GROUP BY field ORDER BY field
-        """)).all() == [("published_at", 4), ("review_status", 4)]  # 2865122(좌표 범위 밖)도 첫 수집 때 공개됐다가 재분류로 대기
+        """)).all() == [("published_at", 2), ("review_status", 2)]  # 2865122(좌표 범위 밖)도 첫 수집 때 공개됐다가 재분류로 대기
 
     items[0].update(lclsSystm2="EV01", lclsSystm3="EV010600")
     assert run_collector(tmp_path / "restored", handler, "--db", "--no-detail") == 0

@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from api.errors import ApiError
-from api.ingestion.festivals.normalize import FESTIVAL_CATEGORY, FESTIVAL_CLASS
+from api.ingestion.festivals.normalize import TOURAPI_CATEGORIES
 from api.schemas.festival_review import (
     ApprovalStatus, FestivalPatch, ReviewPage, ReviewReason, ReviewRequest, ReviewResult,
 )
@@ -39,8 +39,8 @@ def review_changes(
         raise ApiError(422, "VALIDATION_ERROR", "적용할 축제 필드와 값을 확인해 주세요.") from None
 
     effective = {**festival, **patch}
-    if effective["category"] != FESTIVAL_CATEGORY or effective["source_class_level2"] != FESTIVAL_CLASS:
-        raise ApiError(422, "VALIDATION_ERROR", "EV01로 확인된 축제만 승인할 수 있습니다.")
+    if effective["source_class_level2"] not in TOURAPI_CATEGORIES:
+        raise ApiError(422, "VALIDATION_ERROR", "축제·공연·행사 분류를 확인해 주세요.")
 
     lat, lng = effective["latitude"], effective["longitude"]
     no_coords = lat is None and lng is None

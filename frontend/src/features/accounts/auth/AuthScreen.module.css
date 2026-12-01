@@ -1,0 +1,13 @@
+:global(header):has(+ :global(main) .screen),
+:global(main):has(.screen) ~ :global(nav) {
+  display: none;
+}
+
+:global(main):has(.screen) {
+  padding-bottom: 0;
+}
+
+.login,
+.signup {
+  background: var(--color-surface);
+}

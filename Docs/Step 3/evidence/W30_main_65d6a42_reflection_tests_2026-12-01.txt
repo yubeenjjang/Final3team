@@ -1,0 +1,20 @@
+실행 날짜: 2026-12-01 KST
+코드 커밋: origin/main 65d6a42
+준비: git archive --format=zip origin/main 으로 소스를 임시 폴더에 추출
+실행 위치: 추출한 소스의 backend/
+환경: Windows, Python 3.14.8, langgraph 1.2.24
+명령: python -m unittest tests.agents.test_self_reflection tests.agents.test_reflection_model tests.agents.test_reflection_api_live -q
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.161s
+
+OK
+
+별도 전체 Agent 시험:
+환경: 같은 main 소스, Windows, Python 3.14.8; backend/requirements-dev.txt, backend/agents/requirements.txt, backend/api/requirements.txt 설치
+명령: python -m unittest discover -s tests/agents -q
+결과: Ran 88 tests in 1.222s; FAILED (errors=1)
+오류: test_festival_shared_executor의 API import 중 backend/api/providers/quota.py가 Unix 전용 fcntl을 import하여 ModuleNotFoundError 발생
+HTTPError 404·503 시험 객체의 ResourceWarning 2건도 출력됨.
+
+이 결과는 실제 축제 API·모델 연속 호출이나 전체 백엔드 pytest 결과가 아니다.

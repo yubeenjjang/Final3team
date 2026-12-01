@@ -72,6 +72,22 @@ class FestivalSharedExecutorTests(unittest.TestCase):
         self.assertFalse(response["ok"])
         self.assertEqual(response["error"]["code"], "TOOL_NOT_ALLOWED")
 
+    def test_weather_tool_calls_festival_weather_endpoint(self):
+        requests = []
+
+        def transport(request, _timeout_s):
+            requests.append(request)
+            return 200, {}, {"status": "ok", "data": {"temperature_c": 3.0}, "is_mock": False}
+
+        executor = ToolExecutor("http://example.test/api/v1", FESTIVAL_TOOLS, transport=transport)
+        response = executor.execute("get_weather", {"festival_id": "fst_000001"})
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(
+            requests[0].full_url,
+            "http://example.test/api/v1/festivals/fst_000001/weather",
+        )
+
     def test_composite_flow_uses_current_api_routes(self):
         from api.main import app
 

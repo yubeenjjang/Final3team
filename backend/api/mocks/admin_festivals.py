@@ -5,7 +5,7 @@ from uuid import UUID
 
 from ulid import ULID
 
-from api.ingestion.festivals.normalize import FESTIVAL_CATEGORY, FESTIVAL_CLASS
+from api.ingestion.festivals.normalize import FESTIVAL_CATEGORY, FESTIVAL_CLASS, TOURAPI_CATEGORIES
 from api.mocks.festival_review import MemoryReviewStore
 from api.mocks.festivals import FESTIVALS, MockFestival
 from api.schemas.admin_festivals import (
@@ -113,12 +113,15 @@ class MemoryAdminFestivalStore(MemoryReviewStore):
 
     def public_festivals(self) -> list[MockFestival]:
         with self._lock:
-            return [festival for festival in self.catalog.values() if festival.category == FESTIVAL_CATEGORY]
+            return [
+                festival for festival in self.catalog.values()
+                if festival.category in TOURAPI_CATEGORIES.values()
+            ]
 
     def public_festival(self, festival_id: str) -> MockFestival | None:
         with self._lock:
             festival = self.catalog.get(festival_id)
-            return festival if festival and festival.category == FESTIVAL_CATEGORY else None
+            return festival if festival and festival.category in TOURAPI_CATEGORIES.values() else None
 
     @staticmethod
     def _public_detail(festival_id: str, festival: dict[str, object]) -> MockFestival:

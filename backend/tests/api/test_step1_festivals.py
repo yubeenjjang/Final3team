@@ -11,10 +11,10 @@ from api.services import festival_store
 _FESTIVALS = "/api/v1/festivals"
 _LIST_FIELDS = {
     "festival_id", "name", "region_code", "venue_name", "lat", "lng", "start_date",
-    "end_date", "event_status", "thumbnail_url", "image_credit", "source", "last_synced_at",
+    "end_date", "event_status", "thumbnail_url", "image_url", "image_credit", "source", "last_synced_at",
 }
 _DETAIL_FIELDS = {
-    "address", "overview", "fee_text", "homepage_url", "image_url", "image_copyright",
+    "address", "overview", "fee_text", "homepage_url", "image_copyright",
     "source_ref", "is_mock",
 }
 _ROWS = (
@@ -85,6 +85,7 @@ def test_R6_all_mock_festivals_match_seed_data(client: TestClient) -> None:
             "end_date": end,
             "event_status": status,
             "thumbnail_url": f"{image_path}_2.jpg" if kind else None,
+            "image_url": f"{image_path}_1.jpg" if kind else None,
             "image_credit": credit,
             "source": "tourapi",
             "last_synced_at": "2026-11-22T09:00:00+09:00",
@@ -96,7 +97,6 @@ def test_R6_all_mock_festivals_match_seed_data(client: TestClient) -> None:
             "overview": f"{name} 소개(모의)",
             "fee_text": fee,
             "homepage_url": None,
-            "image_url": f"{image_path}_1.jpg" if kind else None,
             "image_copyright": (
                 {"type": kind, "credit": credit, "modify_allowed": kind == "Type1"}
                 if kind else None
@@ -141,6 +141,7 @@ def test_R7_date_filters_use_inclusive_overlap(client: TestClient) -> None:
 def test_R7_searches_names_and_venues(client: TestClient) -> None:
     assert _ids(_list(client, "?q=별빛")) == ["fst_000002"]
     assert _ids(_list(client, "?q=여의도")) == ["fst_000002"]
+    assert _ids(_list(client, "?q=별빛축제")) == ["fst_000002"]
 
 
 def test_R7_list_paginates_after_filtering_and_sorting(client: TestClient) -> None:
@@ -207,9 +208,9 @@ def test_I20_mock_catalog_filters_categories(client: TestClient, monkeypatch: py
         monkeypatch.setitem(festivals, festival_id, festivals["fst_000001"].model_copy(
             update={"festival_id": festival_id, "category": category, "name": "분류 시험"},
         ))
-        assert client.get(f"{_FESTIVALS}/{festival_id}").status_code == 404
-    assert _list(client)["total"] == 6
-    assert _list(client, "?q=분류+시험")["items"] == []
+        assert client.get(f"{_FESTIVALS}/{festival_id}").status_code == (404 if category == "unknown" else 200)
+    assert _list(client)["total"] == 8
+    assert _ids(_list(client, "?q=분류+시험")) == ["fst_000007", "fst_000008"]
 
 
 def test_I20_catalog_filters_without_relying_on_rls(
@@ -234,14 +235,23 @@ def test_I20_catalog_filters_without_relying_on_rls(
                 VALUES ('fst_T20001', '축제', 'SEOUL', 'festival', 'EV01', 'approved', '2026-11-24'),
                        ('fst_T20002', '공연', 'SEOUL', 'festival', 'EV02', 'approved', '2026-11-24'),
                        ('fst_T20003', '행사', 'SEOUL', 'event', 'EV03', 'approved', '2026-11-24'),
-                       ('fst_T20004', '무안 YD 페스티벌', 'JEONNAM', 'festival', NULL, 'approved', '2026-11-24')
+                       ('fst_T20004', '무안 YD 페스티벌', 'JEONNAM', 'festival', NULL, 'approved', '2026-11-24'),
+                       ('fst_T20005', '다른 분류', 'SEOUL', 'festival', 'EV99', 'approved', '2026-11-24'),
+                       ('fst_T20006', '보류 공연', 'SEOUL', 'performance', 'EV02', 'pending', '2026-11-24'),
+                       ('fst_T20007', '미게시 행사', 'SEOUL', 'event', 'EV03', 'approved', NULL),
+                       ('fst_T20008', '숨김 공연', 'SEOUL', 'performance', 'EV02', 'hidden', '2026-11-24')
             """)
         monkeypatch.setenv("FESTIVAL_DATA", "db")
         checkout = use_sqlite_user_session(festival_store, engine)
         listing = client.get(_FESTIVALS).json()
         checkout.assert_awaited_once_with(execution_options={"isolation_level": "REPEATABLE READ"})
-        assert listing["total"] == 1
-        assert _ids(listing) == ["fst_T20001"]
+        assert listing["total"] == 3
+        assert _ids(listing) == ["fst_T20001", "fst_T20002", "fst_T20003"]
+        search = client.get(_FESTIVALS, params={"q": "공연"})
+        assert search.status_code == 200
+        assert _ids(search.json()) == ["fst_T20002"]
+        for festival_id in ("fst_T20002", "fst_T20003"):
+            assert client.get(f"{_FESTIVALS}/{festival_id}").status_code == 200
         assert (listing["items"][0]["lat"], listing["items"][0]["lng"]) == (None, None)
         detail = client.get(f"{_FESTIVALS}/fst_T20001")
         assert detail.status_code == 200
@@ -257,7 +267,7 @@ def test_I20_catalog_filters_without_relying_on_rls(
         assert crowd.status_code == 200
         assert crowd.json()["status"] == "unsupported"
         assert crowd.json()["unsupported_reason"] == "missing_coordinates"
-        for festival_id in ("fst_T20002", "fst_T20003", "fst_T20004"):
+        for festival_id in ("fst_T20004", "fst_T20005", "fst_T20006", "fst_T20007", "fst_T20008"):
             missing = client.get(f"{_FESTIVALS}/{festival_id}")
             assert missing.status_code == 404
             assert missing.json()["error"]["code"] == "FESTIVAL_NOT_FOUND"

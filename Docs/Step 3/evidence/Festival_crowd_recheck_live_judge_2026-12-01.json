@@ -1,0 +1,32 @@
+{
+  "reported_on": "2026-12-01",
+  "code_commit": "a6fcdaa",
+  "module": "agents.check_crowd_recheck",
+  "live_judge": true,
+  "scenario": "stale_crowd_mock_recheck",
+  "festival_id": "fst_01M8CTH3WSE4YSK36D81HYHP22",
+  "as_of": "2026-12-08T12:00:00+09:00",
+  "first_response_is_mock": true,
+  "second_response_is_mock": true,
+  "judge_is_model": true,
+  "outcome": "answered",
+  "answer": "남산공원 주변 혼잡은 여유입니다. 출처 seoul_citydata, 관측 2026-12-08T11:55:00+09:00. 행사장 내부나 귀갓길의 혼잡은 아닙니다. (모의 데이터)",
+  "evidence": [{
+    "area_code": "POI091",
+    "area_name": "남산공원",
+    "observed_at": "2026-12-08T11:55:00+09:00",
+    "source": "seoul_citydata",
+    "is_mock": true
+  }],
+  "judgment": {
+    "decision": "recheck",
+    "reason": "stale",
+    "explanation": "관측 시각(11:10)은 기준 시각(12:00)보다 50분 앞서 45분 기준을 초과했습니다. 이 관측으로 현재 혼잡도를 판단할 수 없으므로 같은 축제·구역의 최신 관측을 한 번 재확인할 가치가 있습니다.",
+    "usage": {"input_tokens": 288, "output_tokens": 105, "total_tokens": 393},
+    "model": "gpt-6.2-sol"
+  },
+  "first_status": "stale",
+  "second_status": "fresh",
+  "tool_calls": 2,
+  "trace": ["START", "first_crowd", "judge_recheck", "recheck_crowd", "recheck_verified", "END"]
+}

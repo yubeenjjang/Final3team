@@ -107,17 +107,19 @@ def test_I12_catalog_returns_public_festivals_and_filters_in_db(catalog_client: 
     assert "X-Mock" not in response.headers
     page = response.json()
     assert page["is_mock"] is False
-    assert page["total"] == 3
+    assert page["total"] == 4
     assert [(item["festival_id"], item["event_status"]) for item in page["items"]] == [
-        ("fst_I12001", "ongoing"), ("fst_I12002", "upcoming"), ("fst_I12003", "cancelled"),
+        ("fst_I12001", "ongoing"), ("fst_I12005", "ongoing"),
+        ("fst_I12002", "upcoming"), ("fst_I12003", "cancelled"),
     ]
 
     for params, expected in (
-        ({"region": "SEOUL"}, ["fst_I12001", "fst_I12003"]),
+        ({"region": "SEOUL"}, ["fst_I12001", "fst_I12005", "fst_I12003"]),
         ({"q": "바다"}, ["fst_I12002"]),
+        ({"q": "박람회"}, ["fst_I12005"]),
         ({"q": "%"}, ["fst_I12001"]),
         ({"q": "_"}, ["fst_I12003"]),
-        ({"status": " ongoing, upcoming, ongoing "}, ["fst_I12001", "fst_I12002"]),
+        ({"status": " ongoing, upcoming, ongoing "}, ["fst_I12001", "fst_I12005", "fst_I12002"]),
         ({"status": "cancelled"}, ["fst_I12003"]),
     ):
         response = catalog_client.get(_URL, params=params)
@@ -127,8 +129,8 @@ def test_I12_catalog_returns_public_festivals_and_filters_in_db(catalog_client: 
 
     response = catalog_client.get(_URL, params={"page": 3, "page_size": 1})
     assert response.status_code == 200
-    assert response.json()["total"] == 3
-    assert [item["festival_id"] for item in response.json()["items"]] == ["fst_I12003"]
+    assert response.json()["total"] == 4
+    assert [item["festival_id"] for item in response.json()["items"]] == ["fst_I12002"]
 
 
 def test_db2b_list_keeps_snapshot_across_concurrent_publish_change(
@@ -189,7 +191,8 @@ def test_I12_catalog_detail_reads_tourapi_source(catalog_client: TestClient) -> 
     assert detail["source"] == "tourapi"
     assert detail["source_ref"] == "1234567"
 
-    for festival_id in ("fst_I12004", "fst_I12005", "fst_missing"):
+    assert catalog_client.get(f"{_URL}/fst_I12005").status_code == 200
+    for festival_id in ("fst_I12004", "fst_missing"):
         response = catalog_client.get(f"{_URL}/{festival_id}")
         assert response.status_code == 404
         assert response.json()["error"]["code"] == "FESTIVAL_NOT_FOUND"

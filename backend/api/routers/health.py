@@ -29,13 +29,17 @@ def uses_health_db() -> bool:
     )
 
 
+async def _check_db() -> None:
+    async with user_db_session(user_id=None) as db:
+        await db.execute(text(f"SET LOCAL statement_timeout = {_DB_TIMEOUT_SECONDS * 1000}"))
+        await db.execute(text("SELECT 1"))
+
+
 async def db_is_ready() -> bool:
     try:
         # Repeated cancellation also interrupts psycopg's query cancellation wait.
         with fail_after(_DB_TIMEOUT_SECONDS):
-            async with user_db_session(user_id=None) as db:
-                await db.execute(text(f"SET LOCAL statement_timeout = {_DB_TIMEOUT_SECONDS * 1000}"))
-                await db.execute(text("SELECT 1"))
+            await _check_db()
     except (SQLAlchemyError, OSError, RuntimeError, ValueError):
         return False
     return True

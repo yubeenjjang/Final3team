@@ -82,6 +82,7 @@ class FestivalListItem(BaseModel):
     end_date: date | None
     event_status: FestivalStatus
     thumbnail_url: str | None
+    image_url: str | None = None
     image_credit: str | None
     source: Literal["tourapi", "admin"] = "tourapi"
     last_synced_at: str
@@ -104,3 +105,18 @@ class FestivalPage(MockResponse):
     total: int
     page: int
     page_size: int
+
+
+class RecommendedFestivalItem(FestivalListItem):
+    score: int
+    applied_tags: list[str]
+    recommendation_reason: list[str]
+
+
+class RecommendedFestivalPage(BaseModel):
+    items: list[RecommendedFestivalItem]
+    score_version: str = "five-types-v1.1"
+    total: int
+    page: int
+    page_size: int
+    fallback: Literal["all_festivals"] | None = None
