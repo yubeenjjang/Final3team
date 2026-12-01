@@ -15,7 +15,7 @@ import {
   Utensils,
   Users,
 } from "lucide-react";
-import { KakaoMap, type KakaoMapArea, type KakaoMapMarker } from "@/components/KakaoMap";
+import { KakaoMap, type KakaoMapArea, type KakaoMapMarker, type KakaoMapPoint } from "@/components/KakaoMap";
 import { OpenStreetMap } from "@/components/OpenStreetMap";
 import { getKakaoJsKey } from "@/lib/kakao";
 import {
@@ -169,6 +169,7 @@ export function FestivalMapView({
   const [festivalMenuOpen, setFestivalMenuOpen] = useState(false);
   const [festivalMarkerSelected, setFestivalMarkerSelected] = useState(false);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
+  const [facilityFocus, setFacilityFocus] = useState<KakaoMapPoint>();
   const [visibleFacilityCount, setVisibleFacilityCount] = useState(FACILITY_LIST_PAGE_SIZE);
   const festivalInfoRef = useRef<HTMLElement | null>(null);
   const facilityListRef = useRef<HTMLElement | null>(null);
@@ -305,6 +306,7 @@ export function FestivalMapView({
     setFestivalMenuOpen(false);
     setFestivalMarkerSelected(false);
     setSelectedFacilityId(null);
+    setFacilityFocus(undefined);
     setVisibleFacilityCount(FACILITY_LIST_PAGE_SIZE);
   }
 
@@ -408,6 +410,7 @@ export function FestivalMapView({
         lng: facility.lng,
         title: `${facility.name} · ${FACILITY_LABELS[facility.category]}`,
         label: FACILITY_SYMBOLS[facility.category],
+        centered: facility.category === "bus_stop",
         icon:
           facility.category === "subway_station"
             ? "subway" as const
@@ -446,11 +449,6 @@ export function FestivalMapView({
         .filter(([key, value]) => FACILITY_EXTRA_LABELS[key] && value != null && value !== "")
         .map(([key, value]) => ({ label: FACILITY_EXTRA_LABELS[key], value: String(value) }))
     : [];
-  const mapCenter = selectedFacility
-    ? { lat: selectedFacility.lat, lng: selectedFacility.lng }
-    : selected
-      ? { lat: selected.lat, lng: selected.lng }
-      : null;
 
   const crowdColorClass: Record<AvailableMapCrowd["color"], string> = {
     green: "bg-crowd-green text-ink",
@@ -771,7 +769,8 @@ export function FestivalMapView({
           <section aria-label="축제 위치 지도" className="relative">
             {kakaoKey ? (
               <KakaoMap
-                center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
+                center={selected}
+                focusPoint={facilityFocus}
                 markers={mapMarkers}
                 areas={crowdMapAreas}
                 onMarkerClick={handleMarkerClick}
@@ -780,7 +779,8 @@ export function FestivalMapView({
               />
             ) : (
               <OpenStreetMap
-                center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
+                center={selected}
+                focusPoint={facilityFocus}
                 title={selectedFacility?.name ?? selected.name}
                 markers={mapMarkers.map((marker) => ({
                   ...marker,
@@ -931,6 +931,12 @@ export function FestivalMapView({
                       <dd className="mt-1 font-semibold text-ink">{item.value}</dd>
                     </div>
                   ))}
+                  {selectedFacility.category === "bus_stop" && selectedFacility.ref_code ? (
+                    <div className="rounded-card bg-surface px-3 py-2.5">
+                      <dt className="font-bold text-muted">정류소 번호 (ARS)</dt>
+                      <dd className="mt-1 font-semibold text-ink">{selectedFacility.ref_code}</dd>
+                    </div>
+                  ) : null}
                   {getFacilitySourceLabel(selectedFacility.source) ? (
                     <div className="rounded-card bg-surface px-3 py-2.5">
                       <dt className="font-bold text-muted">정보 출처</dt>
@@ -961,6 +967,7 @@ export function FestivalMapView({
                         onClick={() => {
                           setFestivalMarkerSelected(false);
                           setSelectedFacilityId(facility.facility_id);
+                          setFacilityFocus({ lat: facility.lat, lng: facility.lng });
                         }}
                         className={`flex w-full items-center gap-3 rounded-card border px-3 py-3 text-left shadow-sm transition-colors ${
                           selectedFacilityId === facility.facility_id

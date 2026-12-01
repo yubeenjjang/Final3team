@@ -16,8 +16,9 @@ export function buildOpenStreetMapLink(point: KakaoMapPoint): string {
   return `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=14/${point.lat}/${point.lng}`;
 }
 
-export function OpenStreetMap({ center, title, markers = [], areas = [], styledPolylines = [], onMarkerClick, className = "h-80 w-full" }: {
+export function OpenStreetMap({ center, focusPoint, title, markers = [], areas = [], styledPolylines = [], onMarkerClick, className = "h-80 w-full" }: {
   center: KakaoMapPoint;
+  focusPoint?: KakaoMapPoint;
   title: string;
   markers?: Array<KakaoMapMarker & { title: string; label: string }>;
   areas?: KakaoMapArea[];
@@ -75,6 +76,10 @@ export function OpenStreetMap({ center, title, markers = [], areas = [], styledP
   }, [center.lat, center.lng, mapReady]);
 
   useEffect(() => {
+    if (focusPoint) mapRef.current?.panTo([focusPoint.lat, focusPoint.lng]);
+  }, [focusPoint, mapReady]);
+
+  useEffect(() => {
     let cancelled = false;
     void import("leaflet").then((leaflet) => {
       const map = mapRef.current;
@@ -84,9 +89,9 @@ export function OpenStreetMap({ center, title, markers = [], areas = [], styledP
         const symbol = getMapMarkerIconMarkup(point.icon) ?? point.label;
         const icon = leaflet.divIcon({
           className: "",
-          html: `<span class="festival-map-marker festival-map-marker--${point.variant ?? "festival"}${point.selected ? " festival-map-marker--selected" : ""}" aria-hidden="true"><span class="festival-map-marker__symbol">${symbol}</span>${point.caption ? `<span class="festival-map-marker__caption">${escapeHtml(point.caption)}</span>` : ""}</span>`,
+          html: `<span class="festival-map-marker festival-map-marker--${point.variant ?? "festival"}${point.centered ? " festival-map-marker--centered" : ""}${point.selected ? " festival-map-marker--selected" : ""}" aria-hidden="true"><span class="festival-map-marker__symbol">${symbol}</span>${point.caption ? `<span class="festival-map-marker__caption">${escapeHtml(point.caption)}</span>` : ""}</span>`,
           iconSize: point.variant === "festival" ? [40, 40] : [32, 32],
-          iconAnchor: point.variant === "festival" ? [20, 40] : [16, 32],
+          iconAnchor: point.variant === "festival" ? [20, 40] : [16, point.centered ? 16 : 32],
         });
         const marker = leaflet.marker([point.lat, point.lng], { icon, title: point.title })
           .bindTooltip(point.title, { direction: "top", offset: [0, -14] })

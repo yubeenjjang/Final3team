@@ -26,6 +26,7 @@ export interface KakaoMapMarker extends KakaoMapPoint {
   variant?: "festival" | "transport" | "food" | "safety" | "route-walk" | "route-bus" | "route-subway" | "route-transfer";
   selected?: boolean;
   caption?: string;
+  centered?: boolean;
 }
 
 export type KakaoMapPolyline = Array<[number, number]>;
@@ -52,6 +53,7 @@ export interface KakaoMapArea {
 
 export interface KakaoMapProps {
   center: KakaoMapPoint;
+  focusPoint?: KakaoMapPoint;
   markers?: KakaoMapMarker[];
   polylines?: KakaoMapPolyline[];
   styledPolylines?: KakaoMapStyledPolyline[];
@@ -75,6 +77,7 @@ function resolveAccentStrokeColor(): string {
 
 export function KakaoMap({
   center,
+  focusPoint,
   markers = [],
   polylines = [],
   styledPolylines = [],
@@ -93,6 +96,7 @@ export function KakaoMap({
   }>({ markers: [], polylines: [], areas: [] });
   // 마지막으로 화면 범위를 맞춘 기준(중심·확대 수준·경로). 마커만 바뀔 때는 범위를 다시 맞추지 않는다.
   const viewRef = useRef<{ key: string; fitted: boolean } | null>(null);
+  const appliedFocusRef = useRef<KakaoMapPoint | undefined>(undefined);
 
   const apiKey = getKakaoJsKey();
   const [failedKey, setFailedKey] = useState<string | null>(null);
@@ -172,7 +176,7 @@ export function KakaoMap({
                 map,
                 content: createMarkerElement(item, onMarkerClick),
                 xAnchor: 0.5,
-                yAnchor: 1,
+                yAnchor: item.centered ? 0.5 : 1,
                 zIndex: item.variant === "festival" ? 20 : item.selected ? 15 : 10,
               })
             : new maps.Marker({
@@ -237,6 +241,10 @@ export function KakaoMap({
           map.setBounds(bounds);
           viewRef.current.fitted = true;
         }
+        if (focusPoint && appliedFocusRef.current !== focusPoint) {
+          map.setCenter(new maps.LatLng(focusPoint.lat, focusPoint.lng));
+        }
+        appliedFocusRef.current = focusPoint;
       })
       .catch(() => {
         if (!cancelled) {
@@ -247,12 +255,13 @@ export function KakaoMap({
     return () => {
       cancelled = true;
     };
-  }, [apiKey, areas, center.lat, center.lng, fitBounds, level, markers, onMarkerClick, polylines, styledPolylines]);
+  }, [apiKey, areas, center.lat, center.lng, fitBounds, focusPoint, level, markers, onMarkerClick, polylines, styledPolylines]);
 
   if (loadFailed) {
     return (
       <OpenStreetMap
         center={center}
+        focusPoint={focusPoint}
         title="축제 위치"
         markers={markers.map((marker) => ({
           ...marker,
@@ -285,6 +294,7 @@ function createMarkerElement(
   button.className = [
     "festival-map-marker",
     `festival-map-marker--${marker.variant}`,
+    marker.centered ? "festival-map-marker--centered" : "",
     marker.selected ? "festival-map-marker--selected" : "",
   ].filter(Boolean).join(" ");
   const symbol = document.createElement("span");

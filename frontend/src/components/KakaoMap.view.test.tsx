@@ -17,6 +17,9 @@ const maps = {
   Marker: vi.fn(function (this: { setMap: () => void }) {
     this.setMap = vi.fn();
   }),
+  CustomOverlay: vi.fn(function (this: { setMap: () => void }) {
+    this.setMap = vi.fn();
+  }),
   Polyline: vi.fn(function (this: { setMap: () => void }) {
     this.setMap = vi.fn();
   }),
@@ -77,6 +80,26 @@ describe("KakaoMap view range", () => {
     await waitFor(() => expect(map.setCenter).toHaveBeenCalledWith(facility));
     expect(map.setLevel).toHaveBeenCalledWith(3);
     expect(map.setBounds).not.toHaveBeenCalled();
+  });
+
+  it("centers a round bus stop overlay on its coordinate and pans without resetting zoom", async () => {
+    const center = { lat: 37.5692, lng: 126.9776 };
+    const stop = { lat: 37.5688, lng: 126.9773 };
+    const marker = { ...stop, variant: "transport" as const, centered: true };
+    const { rerender } = render(<KakaoMap center={center} markers={[center, marker]} />);
+    await waitFor(() => expect(map.setBounds).toHaveBeenCalledTimes(1));
+    expect(maps.CustomOverlay).toHaveBeenCalledWith(expect.objectContaining({
+      position: stop, xAnchor: 0.5, yAnchor: 0.5,
+    }));
+
+    rerender(<KakaoMap center={center} markers={[center, { ...marker, selected: true }]} />);
+    await waitFor(() => expect(maps.CustomOverlay).toHaveBeenCalledTimes(2));
+    expect(map.setCenter).not.toHaveBeenCalled();
+
+    rerender(<KakaoMap center={center} focusPoint={stop} markers={[center, marker]} />);
+    await waitFor(() => expect(map.setCenter).toHaveBeenCalledWith(stop));
+    expect(map.setLevel).not.toHaveBeenCalled();
+    expect(map.setBounds).toHaveBeenCalledTimes(1);
   });
 
   it("draws a crowd boundary polygon without changing the marker size", async () => {

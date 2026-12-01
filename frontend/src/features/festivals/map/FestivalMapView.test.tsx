@@ -42,6 +42,16 @@ describe("FestivalMapView", () => {
                   address: "서울 종로구 세종대로",
                   source: "seoul_subway_station",
                 },
+                {
+                  facility_id: "bus_1",
+                  category: "bus_stop",
+                  name: "청계광장 정류소",
+                  lat: 37.569,
+                  lng: 126.978,
+                  distance_m: 80,
+                  source: "seoul_bus_stop",
+                  ref_code: "01123",
+                },
               ],
         });
       }
@@ -201,6 +211,12 @@ describe("FestivalMapView", () => {
     expect(screen.getByRole("link", { name: "축제 상세보기" })).toHaveAttribute(
       "href",
       "/festivals/fst_01M835BMB1QD1DFYQEN3GR8FVK",
+    );
+    const busMarker = document.querySelector<HTMLElement>('[title="청계광장 정류소 · 버스정류장"]');
+    expect(busMarker?.firstElementChild).toHaveClass("festival-map-marker--centered");
+    fireEvent.click(busMarker!);
+    expect(await screen.findByRole("article", { name: "청계광장 정류소 상세 정보" })).toHaveTextContent(
+      "정류소 번호 (ARS)01123",
     );
     fireEvent.change(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" }), {
       target: { value: "해운대" },

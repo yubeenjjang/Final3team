@@ -194,6 +194,9 @@ select {
   transform-origin: bottom center;
   transition: filter 150ms ease, transform 150ms ease;
 }
+.festival-map-marker--centered {
+  transform-origin: center;
+}
 .festival-map-marker:hover,
 .festival-map-marker--selected {
   filter: brightness(1.05);
