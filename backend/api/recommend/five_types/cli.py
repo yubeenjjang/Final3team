@@ -3,20 +3,23 @@
 예시:
   python -m api.recommend.five_types.cli --festival-id fst_xxx --dry-run
   python -m api.recommend.five_types.cli --seoul-sample 30 --repeat 3 --dry-run --out result.json
+  python -m api.recommend.five_types.cli --public --live-only --classes EV02,EV03 --dry-run --max-calls 50
+
+대상은 공개된 축제·공연·행사(EV01·EV02·EV03, 2026-12-01 범위 확대)다.
 """
 
 import argparse
 import json
 import sys
 from contextlib import nullcontext
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from time import perf_counter
 from typing import Any
 
-from sqlalchemy import Connection, Engine, select
+from sqlalchemy import Connection, Engine, Select, select
 
-from api.ingestion.festivals.normalize import FESTIVAL_CATEGORY, FESTIVAL_CLASS, KST
+from api.ingestion.festivals.normalize import KST, TOURAPI_CATEGORIES
 from api.ingestion.festivals.store import FESTIVALS
 from api.recommend.five_types.llm import FiveTypesLLMClient, LLMError, OpenAIChatLLMClient, resolve_model
 from api.recommend.five_types.prompt import PROMPT_VERSION, build_system_prompt, build_user_prompt
@@ -51,30 +54,65 @@ def _classify_bundle(
     return raw_response, verified, evaluate_festival(bundle, verified), elapsed_ms
 
 
-def select_seoul_sample_ids(connection: Connection, limit: int) -> list[str]:
-    """공개된 서울 축제(EV01) 중 표본 N개의 festival_id를 고른다."""
+def public_ids_query(
+    *,
+    classes: tuple[str, ...] = tuple(TOURAPI_CATEGORIES),
+    seoul_only: bool = False,
+    live_on: date | None = None,
+    limit: int | None = None,
+) -> Select:
+    """공개된 축제·공연·행사의 festival_id 조회문. live_on을 주면 그날 이후에 끝나는 것만 고른다."""
+    unknown = set(classes) - set(TOURAPI_CATEGORIES)
+    if unknown:
+        raise ValueError(f"알 수 없는 분류 코드: {sorted(unknown)}")
     f = FESTIVALS.c
-    rows = connection.execute(
-        select(f.festival_id)
-        .where(
-            f.region_code == "SEOUL",
-            f.category == FESTIVAL_CATEGORY,
-            f.source_class_level2 == FESTIVAL_CLASS,
-            f.review_status == "approved",
-            f.published_at.is_not(None),
-        )
-        .order_by(f.start_date.desc().nullslast(), f.festival_id.asc())
-        .limit(limit)
-    ).scalars().all()
-    return list(rows)
+    conditions = [
+        f.source_class_level2.in_(classes),
+        f.review_status == "approved",
+        f.published_at.is_not(None),
+    ]
+    if seoul_only:
+        conditions.append(f.region_code == "SEOUL")
+    if live_on is not None:
+        conditions.append(f.end_date >= live_on)
+    query = select(f.festival_id).where(*conditions).order_by(
+        f.start_date.desc().nullslast(), f.festival_id.asc(),
+    )
+    return query.limit(limit) if limit is not None else query
+
+
+def select_seoul_sample_ids(connection: Connection, limit: int) -> list[str]:
+    """공개된 서울 축제·공연·행사 중 표본 N개의 festival_id를 고른다."""
+    return list(connection.execute(public_ids_query(seoul_only=True, limit=limit)).scalars().all())
+
+
+def select_public_ids(
+    connection: Connection, *, classes: tuple[str, ...], live_on: date | None,
+) -> list[str]:
+    """공개된 축제·공연·행사 전체(또는 안 끝난 것)의 festival_id를 고른다."""
+    return list(connection.execute(public_ids_query(classes=classes, live_on=live_on)).scalars().all())
+
+
+def _parse_classes(text: str) -> tuple[str, ...]:
+    classes = tuple(dict.fromkeys(part.strip().upper() for part in text.split(",") if part.strip()))
+    unknown = set(classes) - set(TOURAPI_CATEGORIES)
+    if not classes or unknown:
+        raise argparse.ArgumentTypeError(f"분류는 {', '.join(TOURAPI_CATEGORIES)} 중에서 쉼표로 적어 주세요.")
+    return classes
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="맞춤 추천 5유형(v1.1) 축제 분류 스크립트")
+    parser = argparse.ArgumentParser(description="맞춤 추천 5유형 축제·공연·행사 분류 스크립트")
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--festival-id", help="분류할 단일 축제 festival_id")
-    target.add_argument("--seoul-sample", type=int, help="공개된 서울 축제 표본 개수 N")
+    target.add_argument("--seoul-sample", type=int, help="공개된 서울 축제·공연·행사 표본 개수 N")
+    target.add_argument("--public", action="store_true", help="공개된 축제·공연·행사 전체")
     target.add_argument("--ids-file", type=Path, help="한 줄에 축제 ID 하나를 적은 표본 파일")
+    parser.add_argument(
+        "--classes", type=_parse_classes, default=tuple(TOURAPI_CATEGORIES),
+        help="--public 대상 분류(쉼표 구분, 기본 EV01,EV02,EV03)",
+    )
+    parser.add_argument("--live-only", action="store_true", help="--public에서 오늘(KST) 이후에 끝나는 것만")
     parser.add_argument("--repeat", type=int, default=1, help="반복 실행 횟수(기본 1)")
     parser.add_argument("--max-calls", type=int, help="반복을 포함한 LLM 호출 상한")
     parser.add_argument("--run-dir", type=Path, help="호출별 기록을 저장할 새 디렉터리 또는 빈 디렉터리")
@@ -179,6 +217,8 @@ def run_cli(
         parser.error("--seoul-sample은 1 이상이어야 합니다.")
     if args.max_calls is not None and args.max_calls < 0:
         parser.error("--max-calls는 0 이상이어야 합니다.")
+    if not args.public and (args.live_only or args.classes != tuple(TOURAPI_CATEGORIES)):
+        parser.error("--classes·--live-only는 --public과 함께 씁니다.")
 
     selected_ids = None
     if args.ids_file is not None:
@@ -202,7 +242,11 @@ def run_cli(
     def run(connection: Connection) -> dict[str, Any]:
         festival_ids = selected_ids
         if festival_ids is None:
-            festival_ids = select_seoul_sample_ids(connection, args.seoul_sample)
+            if args.public:
+                live_on = datetime.now(KST).date() if args.live_only else None
+                festival_ids = select_public_ids(connection, classes=args.classes, live_on=live_on)
+            else:
+                festival_ids = select_seoul_sample_ids(connection, args.seoul_sample)
             check_call_limit(festival_ids)
         llm = llm_client or OpenAIChatLLMClient(model=resolve_model(args.model))
         recording = (
@@ -216,7 +260,7 @@ def run_cli(
                 repeat=args.repeat,
                 dry_run=args.dry_run,
                 llm=llm,
-                skip_empty_sources=args.ids_file is not None,
+                skip_empty_sources=args.ids_file is not None or args.public,
                 max_calls=args.max_calls,
                 recorder=recorder,
             )

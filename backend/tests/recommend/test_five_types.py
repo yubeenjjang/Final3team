@@ -666,3 +666,32 @@ def test_solo_uses_type_threshold_70() -> None:
     assert determine_status(
         "friends_activity", friends, score=60, coverage=66, has_conditions=False, evidence_field="program",
     )[0] == "recommended"
+
+
+def test_public_ids_query_covers_events_and_performances() -> None:
+    from datetime import date as _date
+
+    from sqlalchemy.dialects import postgresql
+
+    from api.recommend.five_types.cli import public_ids_query
+
+    def sql(query) -> str:
+        return str(query.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+
+    every = sql(public_ids_query())
+    assert "IN ('EV01', 'EV02', 'EV03')" in every
+    assert "review_status = 'approved'" in every and "published_at IS NOT NULL" in every
+    assert "end_date" not in every and "region_code" not in every
+    live = sql(public_ids_query(classes=("EV02", "EV03"), live_on=_date(2026, 12, 1)))
+    assert "IN ('EV02', 'EV03')" in live and "end_date >= '2026-12-01'" in live
+    seoul = sql(public_ids_query(seoul_only=True, limit=30))
+    assert "region_code = 'SEOUL'" in seoul and "LIMIT 30" in seoul
+    with pytest.raises(ValueError):
+        public_ids_query(classes=("EV99",))
+
+
+def test_cli_public_option_validation() -> None:
+    with pytest.raises(SystemExit):
+        run_cli(["--festival-id", "fst_x", "--live-only", "--dry-run"])
+    with pytest.raises(SystemExit):
+        run_cli(["--public", "--classes", "EV09", "--dry-run"])
