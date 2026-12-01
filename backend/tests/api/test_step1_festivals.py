@@ -141,6 +141,7 @@ def test_R7_date_filters_use_inclusive_overlap(client: TestClient) -> None:
 def test_R7_searches_names_and_venues(client: TestClient) -> None:
     assert _ids(_list(client, "?q=별빛")) == ["fst_000002"]
     assert _ids(_list(client, "?q=여의도")) == ["fst_000002"]
+    assert _ids(_list(client, "?q=별빛축제")) == ["fst_000002"]
 
 
 def test_R7_list_paginates_after_filtering_and_sorting(client: TestClient) -> None:

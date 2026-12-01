@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import date
 from typing import Annotated
 
@@ -59,13 +60,19 @@ async def list_festivals(query: Annotated[FestivalQuery, Query()]) -> FestivalPa
         return await festival_store.list_festivals(query)
 
     term = query.q.casefold() if query.q is not None else ""
+    compact_term = re.sub(r"\s+", "", term)
     statuses = query.statuses
     matches = [
         festival
         for festival in public_mock_festivals()
         if (query.region == "ALL" or festival.region_code == query.region)
         and (not statuses or festival.event_status in statuses)
-        and (term in festival.name.casefold() or term in (festival.venue_name or "").casefold())
+        and (
+            term in festival.name.casefold()
+            or term in (festival.venue_name or "").casefold()
+            or compact_term in re.sub(r"\s+", "", festival.name.casefold())
+            or compact_term in re.sub(r"\s+", "", (festival.venue_name or "").casefold())
+        )
         and _overlaps(festival, query.date_from, query.date_to)
     ]
     if query.sort == "name":

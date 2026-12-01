@@ -1,4 +1,5 @@
 import json
+import re
 from types import SimpleNamespace
 
 import httpx2
@@ -132,7 +133,9 @@ def test_ongoing_search_result_drops_festivals_ended_before_reference_date():
     assert filtered["data"]["total"] == 1
 
 
-@pytest.mark.parametrize("query", ["청계천의 빛 축제", "청계천의 빛 페스티벌"])
+@pytest.mark.parametrize("query", [
+    "청계천의 빛 축제", "청계천의 빛 페스티벌", "청계천의빛 축제",
+])
 def test_run_retries_empty_title_search_then_fetches_crowd_and_toilets(monkeypatch, query):
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
     festival_id = "fst_01M835BMB1QD1DFYQEN3GR8FVK"
@@ -173,7 +176,10 @@ def test_run_retries_empty_title_search_then_fetches_crowd_and_toilets(monkeypat
     assert result["answer"] == answer
     assert calls == [
         ("search_festivals", {**search, "region": "SEOUL"}),
-        ("search_festivals", {**search, "region": "SEOUL", "q": "청계천의 빛"}),
+        ("search_festivals", {
+            **search, "region": "SEOUL",
+            "q": re.sub(r"(?:축제|페스티벌)$", "", query).strip(),
+        }),
         ("get_crowd", crowd), ("get_facilities", facilities),
     ]
     assert [tool["tool"] for tool in result["used_tools"]] == [
