@@ -1,7 +1,8 @@
 """맞춤 추천 5유형 점수표 v1.2 질문표 데이터.
 
 계약 출처: 5유형_점수표_v1.1_초안.md 3절(유빈님 확인 2026-11-27).
-v1.2(2026-12-01): 사람 체크 15개 결과로 반려견 배점·PG1 인정 근거 조정(PG1 0→40, P1 25→10, P2 25→10, P3 35→30, P4 15→10).
+v1.2(2026-12-01): 사람 체크 15개 결과로 반려견 배점·PG1 인정 근거 조정(PG1 0→40, P1 25→10, P2 25→10, P3 35→30, P4 15→10),
+혼자 추천 기준 60→70(유빈님 12/1, 임시 — 검증 표본을 늘려 다시 판단).
 """
 
 from dataclasses import dataclass
@@ -24,6 +25,15 @@ TYPE_LABELS: dict[str, str] = {
     "couple_photo": "연인 + 포토존",
     "pet": "반려견",
     "solo": "혼자",
+}
+
+# 유형별 추천 기준선. 혼자만 70점(유빈님 12/1 임시 결정), 나머지는 PASS_THRESHOLD.
+TYPE_PASS_THRESHOLDS: dict[str, int] = {
+    "family_relaxed": PASS_THRESHOLD,
+    "friends_activity": PASS_THRESHOLD,
+    "couple_photo": PASS_THRESHOLD,
+    "pet": PASS_THRESHOLD,
+    "solo": 70,
 }
 
 

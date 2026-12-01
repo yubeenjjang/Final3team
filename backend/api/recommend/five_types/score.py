@@ -7,7 +7,7 @@ from typing import Any
 from api.recommend.five_types.questions import (
     FIVE_TYPES,
     LOW_COVERAGE_THRESHOLD,
-    PASS_THRESHOLD,
+    TYPE_PASS_THRESHOLDS,
     QUESTIONS_BY_TYPE,
     RULE_ID,
     QuestionSpec,
@@ -111,9 +111,14 @@ def determine_status(
     coverage: int,
     has_conditions: bool,
     evidence_field: str | None,
-    pass_threshold: int = PASS_THRESHOLD,
+    pass_threshold: int | None = None,
 ) -> tuple[str, str | None, str | None]:
-    """확정된 답에서 상태, 보류 이유, 별도 결정 사유를 순서대로 계산한다."""
+    """확정된 답에서 상태, 보류 이유, 별도 결정 사유를 순서대로 계산한다.
+
+    pass_threshold를 주지 않으면 유형별 기준선(TYPE_PASS_THRESHOLDS)을 쓴다.
+    """
+    if pass_threshold is None:
+        pass_threshold = TYPE_PASS_THRESHOLDS[tag]
     questions = QUESTIONS_BY_TYPE[tag]
     if any(
         (q.required and verdicts[q.qid] == "no") or (q.exclude_on_yes and verdicts[q.qid] == "yes")

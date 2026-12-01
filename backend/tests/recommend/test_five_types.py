@@ -648,3 +648,21 @@ def test_db_store_idempotent_and_cli_dry_run_and_seoul_sample(
         )
         assert (summary.inserted, summary.skipped) == (5, 0)
         assert conn.scalar(text("SELECT count(*) FROM festival_tags")) == 15
+
+
+def test_solo_uses_type_threshold_70() -> None:
+    from api.recommend.five_types.questions import TYPE_PASS_THRESHOLDS
+    from api.recommend.five_types.score import determine_status
+
+    assert TYPE_PASS_THRESHOLDS["solo"] == 70
+    assert all(TYPE_PASS_THRESHOLDS[t] == PASS_THRESHOLD for t in FIVE_TYPES if t != "solo")
+    solo = {"SG1": "yes", "SX1": "unknown", "S1": "yes", "S2": "unknown", "S3": "yes", "S4": "unknown", "S5": "yes"}
+    # 무료 + 전시 + 운영 시간 + 즐길 거리 = 65점: 혼자는 기준 미달, 기준선을 직접 주면 60 비교
+    assert determine_status("solo", solo, score=65, coverage=57, has_conditions=False, evidence_field="program")[0] == "below"
+    assert determine_status(
+        "solo", solo, score=65, coverage=57, has_conditions=False, evidence_field="program", pass_threshold=60,
+    )[0] == "recommended"
+    friends = {"AG": "yes", "A1": "yes", "A2": "unknown", "A3": "unknown", "A4": "yes", "A5": "yes"}
+    assert determine_status(
+        "friends_activity", friends, score=60, coverage=66, has_conditions=False, evidence_field="program",
+    )[0] == "recommended"

@@ -126,13 +126,14 @@ def _repeat_agreement(data: RunData) -> tuple[int, Ratio, Ratio]:
     return len(triples), Ratio(question_matches, len(triples) * len(QUESTIONS)), Ratio(status_matches, len(triples) * len(FIVE_TYPES))
 
 
-def _statuses(latest: dict[str, dict[str, Any]], threshold: int = PASS_THRESHOLD) -> Judgments:
+def _statuses(latest: dict[str, dict[str, Any]], threshold: int | None = None) -> Judgments:
+    """threshold가 없으면 실행에 기록된 상태(유형별 기준선), 있으면 모든 유형에 그 기준선을 적용해 다시 계산한다."""
     statuses = {}
     for festival_id, entry in latest.items():
         for tag in FIVE_TYPES:
             decision = entry["decisions"][tag]
-            if threshold == PASS_THRESHOLD:
-                # 본 기준선에서는 실행에 실제로 기록된 최종 상태를 사용한다.
+            if threshold is None:
+                # 실행에 실제로 기록된 최종 상태를 사용한다.
                 status = decision["decision"]
             else:
                 status, _, _ = determine_status(
