@@ -58,6 +58,7 @@ export default function HomePage() {
           moreLabel="더보기"
           moreHref={hasPersonalRecommendations ? "/festivals/all?section=personal" : "/festivals/all?section=new"}
           sort={hasPersonalRecommendations ? undefined : "-start_date"}
+          personalized={hasPersonalRecommendations}
         />
       </div>
 

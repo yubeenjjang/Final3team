@@ -331,6 +331,53 @@ def test_run_uses_festival_search_result_to_answer(monkeypatch):
     assert "청계광장" in tool_message["content"]
 
 
+def test_selected_festival_weather_uses_weather_tool_and_answers(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
+    responses = [
+        response({"choices": [{"message": {
+            "content": None,
+            "tool_calls": [{
+                "id": "call_weather",
+                "type": "function",
+                "function": {"name": "get_weather", "arguments": '{"festival_id":"fst_000001"}'},
+            }],
+        }}]}),
+        response({"choices": [{"message": {
+            "content": "현재 7도이고 맑아요. 비 예보는 없어요.",
+        }}]}),
+    ]
+    fake_client = FakeClient(responses)
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: fake_client)
+
+    class FakeExecutor:
+        def execute(self, name, args):
+            assert name == "get_weather"
+            assert args == {"festival_id": "fst_000001"}
+            return {
+                "ok": True,
+                "data": {
+                    "observed_at": "2026-12-01T15:00:00+09:00",
+                    "temperature_c": 7,
+                    "sky": "맑음",
+                    "precipitation": "없음",
+                },
+                "is_mock": False,
+            }
+
+    monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *_args, **_kwargs: FakeExecutor())
+    job = SimpleNamespace(query=AssistantRequest(
+        request_id="assistant-weather-001",
+        message="지금 축제 날씨 어때?",
+        context={"festival_id": "fst_000001"},
+    ))
+
+    result = festival_agent.run(job, lambda _: None)
+
+    assert result["answer"] == "현재 7도이고 맑아요. 비 예보는 없어요."
+    assert result["used_tools"] == [{"tool": "get_weather", "ok": True, "error_code": None}]
+    assert "관측 시각" in festival_agent.SYSTEM_PROMPT
+
+
 def test_run_does_not_present_mock_festival_data_as_real(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
     monkeypatch.delenv("ASSISTANT_ALLOW_MOCK_DATA", raising=False)

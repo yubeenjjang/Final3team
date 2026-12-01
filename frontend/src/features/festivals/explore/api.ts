@@ -4,6 +4,19 @@ import { listMockFestivals } from "./mockFestivals";
 
 export type FestivalListItem = components["schemas"]["FestivalListItem"];
 export type FestivalPage = components["schemas"]["FestivalPage"];
+export type RecommendedFestivalItem = FestivalListItem & {
+  score: number;
+  applied_tags: string[];
+  recommendation_reason: string[];
+};
+export type RecommendedFestivalPage = {
+  items: RecommendedFestivalItem[];
+  score_version: string;
+  total: number;
+  page: number;
+  page_size: number;
+  fallback: "all_festivals" | null;
+};
 export type ListFestivalsQuery = NonNullable<
   operations["list_festivals_api_v1_festivals_get"]["parameters"]["query"]
 >;
@@ -35,6 +48,17 @@ export function listFestivals(
       page: query.page,
       page_size: query.page_size,
     },
+    signal,
+  });
+}
+
+/** 저장된 5유형 취향과 축제 판정 결과를 조합한 A38 맞춤 추천 목록. */
+export function listRecommendedFestivals(
+  query: { page: number; page_size: number },
+  signal?: AbortSignal,
+): Promise<RecommendedFestivalPage> {
+  return apiGet<RecommendedFestivalPage>("/festivals/recommended", {
+    query,
     signal,
   });
 }

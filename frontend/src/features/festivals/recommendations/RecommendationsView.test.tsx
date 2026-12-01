@@ -19,7 +19,7 @@ describe("RecommendationsView", () => {
       user: { userId: "user-1", displayName: "테스터" },
     });
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const path = new URL(String(input)).pathname;
+      const path = new URL(String(input), "http://localhost").pathname;
       if (path.endsWith("/me/festival-preferences")) {
         return Response.json({
           scenarios: ["family_relaxed", "friends_activity", "couple_photo", "pet", "solo"],

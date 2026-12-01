@@ -6,7 +6,7 @@ import { RotateCcw, Search, X } from "lucide-react";
 import Image from "next/image";
 import { TabPageHero } from "@/components/TabPageHero";
 import { ApiError } from "@/lib/api/client";
-import { listFestivals, type FestivalListItem } from "./api";
+import { listFestivals, listRecommendedFestivals, type FestivalListItem } from "./api";
 import { FestivalCarousel } from "./FestivalCarousel";
 import { FestivalCard } from "./FestivalCard";
 import { PreferenceSetupCta } from "@/features/accounts/profile/PreferenceSetupCta";
@@ -27,9 +27,11 @@ const PAGE_SIZE = 20;
 export function FestivalExploreView({
   mode = "sections",
   listTitle = "전체 축제",
+  personalized = false,
 }: {
   mode?: "sections" | "list";
   listTitle?: string;
+  personalized?: boolean;
 } = {}) {
   const [region, setRegion] = useState<RegionFilter>("ALL");
   const [status, setStatus] = useState<StatusFilter>("");
@@ -37,6 +39,7 @@ export function FestivalExploreView({
   const [searchQuery, setSearchQuery] = useState("");
 
   const [items, setItems] = useState<FestivalListItem[]>([]);
+  const [personalItems, setPersonalItems] = useState<FestivalListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -56,16 +59,18 @@ export function FestivalExploreView({
       setLoading(true);
       setErrorMessage(null);
       try {
-        const res = await listFestivals(
-          {
-            region,
-            q: searchQuery || undefined,
-            status: status || undefined,
-            page: 1,
-            page_size: PAGE_SIZE,
-          },
-          controller.signal,
-        );
+        const res = personalized
+          ? await listRecommendedFestivals({ page: 1, page_size: PAGE_SIZE }, controller.signal)
+          : await listFestivals(
+              {
+                region,
+                q: searchQuery || undefined,
+                status: status || undefined,
+                page: 1,
+                page_size: PAGE_SIZE,
+              },
+              controller.signal,
+            );
         if (!active) {
           return;
         }
@@ -98,7 +103,21 @@ export function FestivalExploreView({
       moreRequest.current?.abort();
       moreRequest.current = null;
     };
-  }, [region, status, searchQuery, reloadTick]);
+  }, [personalized, region, status, searchQuery, reloadTick]);
+
+  useEffect(() => {
+    if (mode !== "sections" || !hasPersonalRecommendations) {
+      setPersonalItems([]);
+      return;
+    }
+    const controller = new AbortController();
+    listRecommendedFestivals({ page: 1, page_size: 4 }, controller.signal)
+      .then((result) => setPersonalItems(result.items.slice(0, 4)))
+      .catch((error) => {
+        if (!(error instanceof Error && error.name === "AbortError")) setPersonalItems([]);
+      });
+    return () => controller.abort();
+  }, [hasPersonalRecommendations, mode, reloadTick]);
 
   const cancelLoadMore = useCallback(() => {
     moreRequest.current?.abort();
@@ -116,13 +135,18 @@ export function FestivalExploreView({
     setLoadingMore(true);
     setErrorMessage(null);
     try {
-      const res = await listFestivals({
-        region,
-        q: searchQuery || undefined,
-        status: status || undefined,
-        page: nextPage,
-        page_size: PAGE_SIZE,
-      }, controller.signal);
+      const res = personalized
+        ? await listRecommendedFestivals({ page: nextPage, page_size: PAGE_SIZE }, controller.signal)
+        : await listFestivals(
+            {
+              region,
+              q: searchQuery || undefined,
+              status: status || undefined,
+              page: nextPage,
+              page_size: PAGE_SIZE,
+            },
+            controller.signal,
+          );
       if (controller.signal.aborted) return;
       setItems((prev) => [...prev, ...res.items]);
       setTotal(res.total);
@@ -140,7 +164,7 @@ export function FestivalExploreView({
         setLoadingMore(false);
       }
     }
-  }, [page, region, searchQuery, status]);
+  }, [page, personalized, region, searchQuery, status]);
 
   const handleSearch = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -160,9 +184,11 @@ export function FestivalExploreView({
     .map((key, index) => ({
       key,
       ...FESTIVAL_SECTION_CONFIG[key],
-      items: key === "all"
-        ? items.slice(0, 4)
-        : items.slice(index * 4, index * 4 + 4),
+      items: key === "personal"
+        ? personalItems
+        : key === "all"
+          ? items.slice(0, 4)
+          : items.slice(index * 4, index * 4 + 4),
     }))
     .filter((section) => section.items.length > 0)
     .filter((section) => hasPersonalRecommendations || section.key !== "personal");

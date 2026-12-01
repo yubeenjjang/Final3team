@@ -8,7 +8,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { FestivalImagePlaceholder } from "@/components/FestivalImagePlaceholder";
 import { RequireAuth } from "@/components/RequireAuth";
 import { getFestivalPreferences, SCENARIO_OPTIONS, type Scenario } from "@/features/accounts/profile/api";
-import { listFestivals, type FestivalListItem } from "@/features/festivals/explore/api";
+import { listRecommendedFestivals, type FestivalListItem } from "@/features/festivals/explore/api";
 import { formatFestivalPeriod } from "@/features/festivals/explore/dday";
 import { getRegionLabel } from "@/features/festivals/explore/regions";
 
@@ -25,7 +25,7 @@ export function RecommendationsView() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      listFestivals({ page: 1, page_size: 5 }, controller.signal),
+      listRecommendedFestivals({ page: 1, page_size: 5 }, controller.signal),
       getFestivalPreferences(controller.signal),
     ])
       .then(([result, preferences]) => {

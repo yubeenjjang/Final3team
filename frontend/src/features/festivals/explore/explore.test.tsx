@@ -88,7 +88,7 @@ describe("F6 festival explore", () => {
 
   it("F6 renders a two-column landscape list with filters and pagination", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       const region = url.searchParams.get("region");
       const status = url.searchParams.get("status");
       const page = Number(url.searchParams.get("page") ?? "1");
@@ -239,7 +239,7 @@ describe("F6 festival explore", () => {
 
   it("searches festivals by name or venue through the q query and shows a two-column result", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       const query = url.searchParams.get("q");
       return Response.json({
         items: query === "빛초롱"
@@ -275,7 +275,7 @@ describe("F6 festival explore", () => {
     fireEvent.click(screen.getByRole("button", { name: "검색" }));
 
     await screen.findByText("서울빛초롱축제");
-    const requestUrl = new URL(String(fetchMock.mock.calls.at(-1)?.[0]));
+    const requestUrl = new URL(String(fetchMock.mock.calls.at(-1)?.[0]), "http://localhost");
     expect(requestUrl.searchParams.get("q")).toBe("빛초롱");
     expect(screen.getByLabelText("축제 검색 결과").querySelector(".grid-cols-2")).not.toBeNull();
   });

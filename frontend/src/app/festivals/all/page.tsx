@@ -17,6 +17,7 @@ export default async function AllFestivalsPage({
     <FestivalExploreView
       mode="list"
       listTitle={FESTIVAL_SECTION_CONFIG[sectionKey].title}
+      personalized={sectionKey === "personal"}
     />
   );
 }

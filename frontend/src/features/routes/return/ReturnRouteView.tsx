@@ -12,6 +12,7 @@ import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
+import { RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
 const DEFAULT_RETURN_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
 
@@ -207,9 +208,17 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
   }
 
   function showInput() {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
     setLookingUp(false);
     setState({ kind: "input" });
   }
+
+  useEffect(() => {
+    const reset = () => showInput();
+    window.addEventListener(RETURN_ROUTE_RESET_EVENT, reset);
+    return () => window.removeEventListener(RETURN_ROUTE_RESET_EVENT, reset);
+  }, []);
 
   async function findRoute(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

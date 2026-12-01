@@ -5,6 +5,7 @@ import { MockBadge } from "@/components/MockBadge";
 import { KakaoMap } from "@/components/KakaoMap";
 import { ReturnRouteView } from "./ReturnRouteView";
 import { storeRouteAccess, type ReadyRoute, type ReturnRouteRequest } from "./api";
+import { RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
 vi.mock("@/components/KakaoMap", () => ({ KakaoMap: vi.fn(() => null) }));
 
@@ -164,6 +165,22 @@ describe("F8 return route flow", () => {
     expect(map.mock.lastCall?.[0]).toMatchObject({
       center: { lat: DEFAULT_FESTIVAL.lat, lng: DEFAULT_FESTIVAL.lng },
     });
+  });
+
+  it("returns to the input screen when the active return tab is selected again", async () => {
+    await openWithFestival();
+    reply({ ...ROUTE, route_status: "ready" });
+
+    findRoute();
+    await flush();
+    expect(screen.getByRole("button", { name: /38분/ })).toBeInTheDocument();
+
+    await act(async () => {
+      window.dispatchEvent(new Event(RETURN_ROUTE_RESET_EVENT));
+    });
+
+    expect(screen.getByRole("button", { name: "집으로 가는 길 찾기" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /38분/ })).not.toBeInTheDocument();
   });
 
   it("searches and selects a festival, submits a custom origin and opens the sync result", async () => {

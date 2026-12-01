@@ -11,6 +11,7 @@ import {
   subscribeAuth,
 } from "@/lib/api/auth";
 import { BrandLogo } from "./BrandLogo";
+import { requestReturnRouteReset } from "@/features/routes/return/returnRouteNavigation";
 
 const nicknameSegmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
 const UNREAD_REFRESH_INTERVAL_MS = 15_000;
@@ -108,6 +109,12 @@ export function Header() {
           <Link
             key={item.href}
             href={item.href}
+            onClick={(event) => {
+              if (item.href !== "/routes/return" || !item.active) return;
+              event.preventDefault();
+              requestReturnRouteReset();
+              router.replace("/routes/return");
+            }}
             aria-label={`${item.label} 메뉴`}
             aria-current={item.active ? "page" : undefined}
             className={`relative grid min-w-20 place-items-center px-4 text-sm font-bold transition-colors after:absolute after:inset-x-4 after:bottom-0 after:h-[3px] after:rounded-t-chip after:content-[''] ${
