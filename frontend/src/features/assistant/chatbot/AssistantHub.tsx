@@ -24,11 +24,10 @@ import {
   type AssistantConversation,
 } from "./api";
 
-type Conversation =
-  | { status: "intro" }
-  | { status: "running"; question: string }
-  | { status: "succeeded"; question: string; answer: AssistantAnswer }
-  | { status: "failed"; question: string; message: string };
+type ConversationTurn =
+  | { id: number; status: "running"; question: string }
+  | { id: number; status: "succeeded"; question: string; answer: AssistantAnswer }
+  | { id: number; status: "failed"; question: string; message: string };
 
 const QUICK_QUESTIONS = [
   { label: "이번 주말 축제 추천해줘", icon: CalendarDays },
@@ -49,21 +48,32 @@ const CAPABILITIES = [
 export function AssistantHub() {
   const router = useRouter();
   const [question, setQuestion] = useState("");
-  const [conversation, setConversation] = useState<Conversation>({ status: "intro" });
+  const [turns, setTurns] = useState<ConversationTurn[]>([]);
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
-  const running = conversation.status === "running";
+  const nextTurnId = useRef(0);
+  const conversationEnd = useRef<HTMLDivElement | null>(null);
+  const running = turns.some((turn) => turn.status === "running");
+  const latestTurn = turns[turns.length - 1];
 
   useEffect(() => () => activeRequest.current?.abort(), []);
+  useEffect(() => {
+    conversationEnd.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+  }, [turns]);
 
-  async function runQuery(rawQuestion: string) {
+  async function runQuery(rawQuestion: string, retryTurnId?: number) {
     const message = rawQuestion.trim();
     if (!message || running) return;
 
     const controller = new AbortController();
+    const turnId = retryTurnId ?? ++nextTurnId.current;
     activeRequest.current = controller;
-    setQuestion(message);
-    setConversation({ status: "running", question: message });
+    setQuestion("");
+    setTurns((current) => retryTurnId === undefined
+      ? [...current, { id: turnId, status: "running", question: message }]
+      : current.map((turn) => turn.id === turnId
+        ? { id: turnId, status: "running", question: message }
+        : turn));
 
     try {
       const answer = await askAssistant(
@@ -75,14 +85,19 @@ export function AssistantHub() {
       if (controller.signal.aborted) return;
       conversationAccess.current = answer.conversation;
       if (answer.route) storeRouteAccess(answer.route);
-      setConversation({ status: "succeeded", question: message, answer });
+      setTurns((current) => current.map((turn) => turn.id === turnId
+        ? { id: turnId, status: "succeeded", question: message, answer }
+        : turn));
     } catch (error) {
       if (controller.signal.aborted) return;
-      setConversation({
-        status: "failed",
-        question: message,
-        message: error instanceof Error ? error.message : "질문을 처리하지 못했어요.",
-      });
+      setTurns((current) => current.map((turn) => turn.id === turnId
+        ? {
+            id: turnId,
+            status: "failed",
+            question: message,
+            message: error instanceof Error ? error.message : "질문을 처리하지 못했어요.",
+          }
+        : turn));
     } finally {
       if (activeRequest.current === controller) activeRequest.current = null;
     }
@@ -127,36 +142,40 @@ export function AssistantHub() {
           </div>
         </section>
 
-        {conversation.status !== "intro" ? (
+        {turns.length > 0 ? (
           <section aria-live="polite" className="mt-7 space-y-4">
-            <div className="ml-auto max-w-[88%] rounded-[22px] rounded-br-md bg-brand-soft px-4 py-3 text-sm font-semibold leading-6 text-ink">
-              {conversation.question}
-            </div>
-            <div className="flex items-start gap-2.5">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand text-surface">
-                <Bot size={20} aria-hidden="true" />
-              </span>
-              <div className="max-w-[88%] rounded-[22px] rounded-tl-md bg-surface-muted px-4 py-3 text-sm leading-6 text-ink">
-                {conversation.status === "running" ? (
-                  <p role="status" className="font-semibold text-ink/70">답변을 준비하고 있어요…</p>
-                ) : conversation.status === "succeeded" ? (
-                  <p className="whitespace-pre-wrap">{conversation.answer.text}</p>
-                ) : (
-                  <div>
-                    <p role="alert">{conversation.message}</p>
-                    <button
-                      type="button"
-                      onClick={() => void runQuery(conversation.question)}
-                      className="mt-2 font-bold text-brand"
-                    >
-                      다시 물어보기
-                    </button>
+            {turns.map((turn) => (
+              <div key={turn.id} className="space-y-4">
+                <div className="ml-auto max-w-[88%] rounded-[22px] rounded-br-md bg-brand-soft px-4 py-3 text-sm font-semibold leading-6 text-ink">
+                  {turn.question}
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand text-surface">
+                    <Bot size={20} aria-hidden="true" />
+                  </span>
+                  <div className="max-w-[88%] rounded-[22px] rounded-tl-md bg-surface-muted px-4 py-3 text-sm leading-6 text-ink">
+                    {turn.status === "running" ? (
+                      <p role="status" className="font-semibold text-ink/70">답변을 준비하고 있어요…</p>
+                    ) : turn.status === "succeeded" ? (
+                      <p className="whitespace-pre-wrap">{turn.answer.text}</p>
+                    ) : (
+                      <div>
+                        <p role="alert">{turn.message}</p>
+                        <button
+                          type="button"
+                          onClick={() => void runQuery(turn.question, turn.id)}
+                          className="mt-2 font-bold text-brand"
+                        >
+                          다시 물어보기
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
-            </div>
+            ))}
 
-            {conversation.status === "succeeded" ? (
+            {latestTurn?.status === "succeeded" ? (
               <div className="grid grid-cols-3 gap-2 pt-3">
                 <Link href="/festivals" className="assistant-action-link">
                   <CalendarDays size={20} aria-hidden="true" />
@@ -167,8 +186,8 @@ export function AssistantHub() {
                   동행 찾기
                 </Link>
                 <Link
-                  href={conversation.answer.route
-                    ? `/routes/return?${new URLSearchParams({ id: conversation.answer.route.id })}`
+                  href={latestTurn.answer.route
+                    ? `/routes/return?${new URLSearchParams({ id: latestTurn.answer.route.id })}`
                     : "/routes/return"}
                   prefetch={false}
                   className="assistant-action-link"
@@ -178,6 +197,7 @@ export function AssistantHub() {
                 </Link>
               </div>
             ) : null}
+            <div ref={conversationEnd} aria-hidden="true" />
           </section>
         ) : (
           <>

@@ -75,15 +75,34 @@ class PostgresAssistantQueue:
                 SELECT request_id, conversation_id, message, execution_context, queued_at
                   FROM public.assistant_runs WHERE {_ACTIVE_CLAIM}
             """), _claim_params(claim)).mappings().one_or_none()
+            history_rows = [] if row is None else db.execute(text("""
+                SELECT message, answer
+                  FROM public.assistant_runs
+                 WHERE conversation_id = :conversation_id
+                   AND run_id <> :run_id
+                   AND run_status = 'succeeded'
+                   AND purged_at IS NULL
+                   AND message IS NOT NULL
+                   AND answer IS NOT NULL
+                 ORDER BY queued_at DESC, run_id DESC
+                 LIMIT 8
+            """), {
+                "conversation_id": row["conversation_id"], "run_id": claim.run_id,
+            }).mappings().all()
         if row is None:
             return None
         context = dict(row["execution_context"] or {})
         reference_date = context.pop("reference_date", None)
+        history = tuple(
+            (assistant.mask_private_text(item["message"])[:500],
+             assistant.mask_private_text(item["answer"])[:4_000])
+            for item in reversed(history_rows)
+        )
         return RunInput(claim.run_id, AssistantRequest(
             request_id=row["request_id"], conversation_id=row["conversation_id"],
             message=assistant.mask_private_text(row["message"])[:500], context=context,
             reference_date=reference_date or row["queued_at"].astimezone(assistant.KST).date().isoformat(),
-        ))
+        ), history)
 
     def step(self, claim: Claim, node: str) -> None:
         if node not in assistant.NODES:

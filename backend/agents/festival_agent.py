@@ -349,8 +349,13 @@ def run(job, step):
     step("festival")
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": user_content},
     ]
+    for previous_question, previous_answer in getattr(job, "history", ()):
+        messages.extend((
+            {"role": "user", "content": previous_question},
+            {"role": "assistant", "content": previous_answer},
+        ))
+    messages.append({"role": "user", "content": user_content})
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     tool_executor = ToolExecutor(
         os.environ.get("ASSISTANT_INTERNAL_API_BASE", "http://127.0.0.1:8000/api/v1"),
