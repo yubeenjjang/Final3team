@@ -48,7 +48,7 @@ describe("F9 assistant flow", () => {
     reply({ items: [] });
     render(<HomePage />);
     await advance(0);
-    const festivalQuery = new URL(String(fetchApi.mock.calls[0][0]));
+    const festivalQuery = new URL(String(fetchApi.mock.calls[0][0]), "http://localhost");
     expect(festivalQuery.searchParams.get("status")).toBe("ongoing,upcoming");
     expect(festivalQuery.searchParams.get("page_size")).toBe("4");
 

@@ -163,10 +163,7 @@ describe("F7 festival detail", () => {
     });
 
     const heroImage = screen.getByAltText("테스트 문화 축제");
-    const assistantInput = screen.getByRole("textbox");
-    expect(
-      assistantInput.compareDocumentPosition(heroImage) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(heroImage.className).toContain("object-cover");
     expect(heroImage.parentElement).toHaveClass("aspect-[3/1]");
     expect(screen.queryByLabelText("축제 목록으로")).not.toBeInTheDocument();

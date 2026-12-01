@@ -134,6 +134,15 @@ interface FestivalMapViewProps {
   initialCategory?: FacilityCategory | "all";
 }
 
+const DEFAULT_MAP_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
+const DEFAULT_MAP_FESTIVAL_NAME = "청계천의 빛";
+
+function defaultMapFestival(festivals: LocatedFestival[]): LocatedFestival | undefined {
+  return festivals.find((festival) => festival.festival_id === DEFAULT_MAP_FESTIVAL_ID)
+    ?? festivals.find((festival) => festival.name.trim() === DEFAULT_MAP_FESTIVAL_NAME)
+    ?? festivals[0];
+}
+
 export function FestivalMapView({
   initialFestivalId = null,
   initialGroup = "transport",
@@ -171,7 +180,7 @@ export function FestivalMapView({
         if (controller.signal.aborted) return;
         const located = result.items.filter(hasLocation);
         setFestivals(located);
-        setSelectedId((current) => current ?? located[0]?.festival_id ?? null);
+        setSelectedId((current) => current ?? defaultMapFestival(located)?.festival_id ?? null);
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);

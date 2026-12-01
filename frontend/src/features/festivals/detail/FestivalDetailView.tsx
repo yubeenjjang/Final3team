@@ -39,7 +39,6 @@ import { dday, formatFestivalPeriod } from "../explore/dday";
 import { getRegionLabel } from "../explore/regions";
 import { LiveInfoSection } from "../live-info/LiveInfoSection";
 import { getFestivalDetail, type FestivalDetail } from "./api";
-import { FestivalAiPrompt } from "./FestivalAiPrompt";
 
 export interface FestivalDetailViewProps {
   festivalId: string;
@@ -277,8 +276,6 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
 
   return (
     <div className="space-y-6 px-4 py-3 pb-6">
-      <FestivalAiPrompt festivalId={festival.festival_id} />
-
       <section className="space-y-4">
         <div className="relative aspect-[3/1] w-full overflow-hidden rounded-card-lg border border-line-light bg-surface-soft/45 shadow-card">
           {showHeroImage && heroImage ? (

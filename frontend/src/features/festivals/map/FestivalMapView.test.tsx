@@ -109,7 +109,7 @@ describe("FestivalMapView", () => {
       }
       const festivalPage = {
         is_mock: true,
-        total: 2,
+        total: 3,
         page: 1,
         page_size: 100,
         items: [
@@ -123,6 +123,21 @@ describe("FestivalMapView", () => {
             start_date: "2026-11-20",
             end_date: "2026-12-31",
             event_status: "ongoing",
+            thumbnail_url: null,
+            image_credit: null,
+            source: "tourapi",
+            last_synced_at: "2026-11-26T09:00:00+09:00",
+          },
+          {
+            festival_id: "fst_01M835BMB1QD1DFYQEN3GR8FVK",
+            name: "청계천의 빛",
+            region_code: "SEOUL",
+            venue_name: "청계광장 일대",
+            lat: 37.5692,
+            lng: 126.9776,
+            start_date: "2026-12-11",
+            end_date: "2026-12-31",
+            event_status: "upcoming",
             thumbnail_url: null,
             image_credit: null,
             source: "tourapi",
@@ -160,7 +175,7 @@ describe("FestivalMapView", () => {
 
     expect(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /내 위치/ })).not.toBeInTheDocument();
-    expect(await screen.findByRole("application", { name: "광화문 겨울빛 축제 지도" })).toBeInTheDocument();
+    expect(await screen.findByRole("application", { name: "청계천의 빛 지도" })).toBeInTheDocument();
     await screen.findByText("주변 지하철역");
     const crowdButton = await screen.findByRole("button", { name: "현재 혼잡도 보통" });
     fireEvent.click(crowdButton);
@@ -176,16 +191,16 @@ describe("FestivalMapView", () => {
     expect(screen.getByLabelText("지도 마커 범례")).toHaveTextContent("축제장");
     expect(screen.getByLabelText("지도 마커 범례")).toHaveTextContent("지하철역");
     const festivalMarker = document.querySelector<HTMLElement>(
-      '[title="광화문 겨울빛 축제 축제장"]',
+      '[title="청계천의 빛 축제장"]',
     );
     expect(festivalMarker).not.toBeNull();
     fireEvent.click(festivalMarker!);
-    expect(await screen.findByLabelText("광화문 겨울빛 축제 축제 정보")).toHaveTextContent(
-      "2026.11.20 ~ 2026.12.31",
+    expect(await screen.findByLabelText("청계천의 빛 축제 정보")).toHaveTextContent(
+      "2026.12.11 ~ 2026.12.31",
     );
     expect(screen.getByRole("link", { name: "축제 상세보기" })).toHaveAttribute(
       "href",
-      "/festivals/fst_map_001",
+      "/festivals/fst_01M835BMB1QD1DFYQEN3GR8FVK",
     );
     fireEvent.change(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" }), {
       target: { value: "해운대" },
@@ -270,7 +285,7 @@ describe("FestivalMapView", () => {
       last_synced_at: "2026-11-26T09:00:00+09:00",
     };
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/facilities")) return Response.json({ items: [] });
       if (url.pathname.endsWith("/crowd")) return Response.json({ status: "ok", areas: [] });
       if (url.searchParams.get("q")) return new Response("boom", { status: 500 });
