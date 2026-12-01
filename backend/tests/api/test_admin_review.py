@@ -51,7 +51,7 @@ def test_roles_filters_pagination_and_mock_marker(client, operator):
     {"queue_id": 1, "decision": "hide", "note": "  "},
     {"queue_id": 1, "decision": "reject", "note": "가" * 201},
     {"queue_id": 2**63, "decision": "approve", "note": "검토"},
-    {"queue_id": 3, "decision": "approve", "note": "공연"},
+    {"queue_id": 3, "decision": "approve", "note": "지원하지 않는 분류"},
     {"queue_id": 4, "decision": "approve", "note": "미분류"},
     {"queue_id": 6, "decision": "approve", "note": "주소 있음"},
     {"queue_id": 6, "decision": "approve", "note": "좌표 오류", "value": {"latitude": 40, "longitude": 127}},
@@ -63,6 +63,16 @@ def test_invalid_decisions_leave_queue_pending(client, operator, payload):
     response = client.post(PATH, headers=operator, json=payload)
     assert response.status_code == 422 and response.json()["error"]["code"] == "VALIDATION_ERROR"
     assert client.get(PATH, headers=operator).json()["total"] == 6
+
+
+@pytest.mark.parametrize(("code", "category"), [("EV02", "performance"), ("EV03", "event")])
+def test_approves_reviewed_performance_and_event(client, operator, code, category):
+    festival_review._mock_store._festivals["fst_REVIEW5"].update(source_class_level2=code, category=category)
+    response = client.post(PATH, headers=operator, json={
+        "queue_id": 5, "decision": "approve", "note": "원본 재등장 확인",
+    })
+    assert response.status_code == 200
+    assert response.json() == {"queue_id": 5, "approval_status": "approved", "applied": True}
 
 
 def test_decisions_and_retry_error(client, operator):

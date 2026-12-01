@@ -271,10 +271,10 @@ def normalize_festival(
     category = TOURAPI_CATEGORIES.get(class_level2, "unknown")
     if class_level2 is None:
         issues.append(CLASS_UNVERIFIED)
-    elif class_level2 != FESTIVAL_CLASS:
+    elif class_level2 not in TOURAPI_CATEGORIES:
         issues.append(NOT_FESTIVAL_CLASS)
     publishable = (
-        class_level2 == FESTIVAL_CLASS
+        class_level2 in TOURAPI_CATEGORIES
         and all(value is not None for value in (title, start, end, region))
     )
     if details_requested and (not common or not intro):

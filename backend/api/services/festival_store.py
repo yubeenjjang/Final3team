@@ -3,7 +3,7 @@ from datetime import date, datetime
 from sqlalchemy import RowMapping, case, func, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
-from api.ingestion.festivals.normalize import FESTIVAL_CATEGORY, FESTIVAL_CLASS, KST
+from api.ingestion.festivals.normalize import KST, TOURAPI_CATEGORIES
 from api.ingestion.festivals.store import FESTIVAL_SOURCES, FESTIVALS, SOURCE_ID
 from api.schemas.festivals import FestivalDetail, FestivalListItem, FestivalPage, FestivalQuery
 from api.services.admin_festivals import ADMIN_IMAGE_CREDIT, ADMIN_SOURCE_ID
@@ -12,7 +12,7 @@ from shared.db.session import user_db_session
 _F = FESTIVALS.c
 _SOURCE = FESTIVAL_SOURCES.c
 _PUBLIC = (
-    _F.category == FESTIVAL_CATEGORY, _F.source_class_level2 == FESTIVAL_CLASS,
+    _F.source_class_level2.in_(tuple(TOURAPI_CATEGORIES)),
     _F.review_status == "approved", _F.published_at.is_not(None),
 )
 _IMAGE_CREDIT = "한국관광공사"
