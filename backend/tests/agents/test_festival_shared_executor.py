@@ -1,7 +1,7 @@
 """Check the Festival graph through the shared W14 tool executor."""
 
 import unittest
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlsplit
 
 from fastapi.testclient import TestClient
@@ -59,6 +59,7 @@ class FestivalSharedExecutorTests(unittest.TestCase):
         result = run_festival_graph(
             lambda name, args: executor.execute(name, args, trace_id="req_ABCDEF123"),
             FestivalRequest("search_detail_crowd", select_first=True, region="SEOUL"),
+            crowd_now=lambda: datetime.fromisoformat("2026-11-24T09:05:00+09:00"),
         )
         self.assertEqual(result.outcome, "answered")
         self.assertEqual(len(requests), 3)

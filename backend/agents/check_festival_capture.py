@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ from agents.festival_graph import run_festival_graph
 from agents.roles.festival import FestivalRequest, FestivalResult
 
 
-def check_crowd_capture(body: dict[str, Any]) -> FestivalResult:
+def check_crowd_capture(body: dict[str, Any], *, now: datetime | None = None) -> FestivalResult:
     festival_id = body.get("festival_id")
     if not isinstance(festival_id, str) or not festival_id or body.get("is_mock") is not False:
         raise ValueError("A real crowd response with festival_id and is_mock:false is required")
@@ -22,11 +23,12 @@ def check_crowd_capture(body: dict[str, Any]) -> FestivalResult:
         calls.append((name, dict(args)))
         return {"ok": True, "data": body, "is_mock": False}
 
-    result = run_festival_graph(captured_tool, FestivalRequest("crowd", festival_id=festival_id))
+    result = run_festival_graph(captured_tool, FestivalRequest("crowd", festival_id=festival_id),
+                                crowd_now=(lambda: now) if now is not None else lambda: datetime.now().astimezone())
     if calls != [("get_crowd", {"festival_id": festival_id})]:
         raise RuntimeError(f"Unexpected tool calls: {calls}")
-    if body.get("status") == "ok" and result.outcome != "answered":
-        raise RuntimeError(f"Agent did not answer an OK response: {result.outcome}")
+    if body.get("status") == "ok" and result.outcome not in {"answered", "unavailable"}:
+        raise RuntimeError(f"Unexpected outcome for an OK response: {result.outcome}")
     if body.get("is_estimate") is True and result.outcome == "answered":
         if "최근 4주 같은 요일·시간대 평균" not in result.answer:
             raise RuntimeError("Replacement value was not labeled as an average")

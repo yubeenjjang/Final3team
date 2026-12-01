@@ -1,6 +1,9 @@
+import hmac
+import os
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Path, Query, Request
+from api.errors import ApiError
 
 from api.providers.traffic_incidents import DEFAULT_RADIUS_M, MAX_RADIUS_M, MIN_RADIUS_M
 from api.schemas.festival_info import (
@@ -111,7 +114,12 @@ async def get_visit_forecast(
 async def get_crowd(
     request: Request, festival_id: FestivalId, scenario: Scenario = None,
     recheck: bool = False,
+    recheck_token: Annotated[str | None, Header(alias="X-Crowd-Recheck-Token")] = None,
 ) -> RealCrowdResponse | CrowdResponse:
+    if recheck:
+        expected = os.environ.get("CROWD_RECHECK_TOKEN", "")
+        if not expected or not recheck_token or not hmac.compare_digest(recheck_token, expected):
+            raise ApiError(403, "CROWD_RECHECK_FORBIDDEN", "혼잡 원본 재조회 권한이 없습니다.")
     if seoul_crowd.uses_real_crowd():
         result = await seoul_crowd.get_service().get_crowd(festival_id, bypass_cache=recheck)
     else:

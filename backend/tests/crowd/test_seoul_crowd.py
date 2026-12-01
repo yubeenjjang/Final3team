@@ -492,6 +492,26 @@ def test_agent_recheck_bypasses_cached_crowd() -> None:
     asyncio.run(check())
 
 
+def test_recheck_endpoint_requires_server_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+
+    def send(request: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return _observed(request)
+
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    monkeypatch.setenv("CROWD_RECHECK_TOKEN", "test-only-recheck-secret")
+    monkeypatch.setattr(seoul_crowd, "get_service", lambda: _service(send))
+    with TestClient(app) as client:
+        forbidden = client.get(f"{_URL}?recheck=true")
+        wrong = client.get(f"{_URL}?recheck=true", headers={"X-Crowd-Recheck-Token": "wrong"})
+        allowed = client.get(f"{_URL}?recheck=true", headers={"X-Crowd-Recheck-Token": "test-only-recheck-secret"})
+    assert forbidden.status_code == wrong.status_code == 403
+    assert allowed.status_code == 200
+    assert calls == 1
+
+
 @pytest.mark.parametrize("available", [True, False])
 def test_P3_positive_distance_below_rounding_threshold_stays_adjacent(
     monkeypatch: pytest.MonkeyPatch, available: bool,

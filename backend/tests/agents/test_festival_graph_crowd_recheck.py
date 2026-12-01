@@ -43,8 +43,8 @@ class FestivalCrowdRecheckGraphTests(unittest.TestCase):
         self.assertEqual(result.outcome, "unavailable")
         self.assertEqual(len(result.used_tools), 2)
         self.assertIn("recheck_crowd", result.transitions)
-        self.assertIn("모의 데이터", result.answer)
-        self.assertIn("출처 seoul_citydata", result.answer)
+        self.assertNotIn("남산공원", result.answer)
+        self.assertNotIn("출처 seoul_citydata", result.answer)
         self.assertEqual(result.reflection["reason"], "stale")
 
     def test_composite_keeps_detail_and_four_call_ceiling(self):
