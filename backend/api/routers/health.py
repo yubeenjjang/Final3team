@@ -36,7 +36,7 @@ async def db_is_ready() -> bool:
             async with user_db_session(user_id=None) as db:
                 await db.execute(text(f"SET LOCAL statement_timeout = {_DB_TIMEOUT_SECONDS * 1000}"))
                 await db.execute(text("SELECT 1"))
-    except (SQLAlchemyError, OSError, RuntimeError, ValueError):
+    except (SQLAlchemyError, OSError, RuntimeError, ValueError, TimeoutError):
         return False
     return True
 
@@ -51,13 +51,7 @@ async def get_health(request: Request, response: Response) -> HealthResponse:
 
     db_status = "mock"
     if db_enabled:
-        try:
-            # Repeated cancellation also interrupts psycopg's query cancellation wait.
-            with fail_after(_DB_TIMEOUT_SECONDS):
-                await _check_db()
-            db_status = "ok"
-        except (SQLAlchemyError, OSError, RuntimeError, ValueError, TimeoutError):
-            db_status = "unavailable"
+        db_status = "ok" if await db_is_ready() else "unavailable"
 
     redis_status = "not_configured"
     if redis_enabled:
