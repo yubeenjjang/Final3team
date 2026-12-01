@@ -1,0 +1,76 @@
+"""Read-only bridge from a published festival to approved RAG evidence."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from datetime import datetime, timezone
+
+from agents.rag.answer_question import answer_festival_question
+
+
+def answer_published_festival_question(
+    connection, *, festival_id: str, question: str, as_of: datetime,
+    embedding_version: str, api_key: str, generate=None,
+) -> dict:
+    """Answer only for a festival visible in the public catalog."""
+    if not festival_id or not festival_id.strip():
+        raise ValueError("festival_id is required")
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT title FROM public.festivals "
+            "WHERE festival_id = %s AND published_at IS NOT NULL",
+            (festival_id,),
+        )
+        festival = cursor.fetchone()
+    if festival is None:
+        return {
+            "decision": "abstain",
+            "answer": "공개된 축제 정보를 확인할 수 없습니다.",
+            "citation_ids": [],
+            "source_urls": [],
+            "festival_id": festival_id,
+        }
+    return answer_festival_question(
+        connection, festival_id=festival_id, selected_festival_name=festival[0],
+        question=question, as_of=as_of, embedding_version=embedding_version,
+        api_key=api_key, generate=generate,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Check a published festival's approved RAG answer")
+    parser.add_argument("--festival-id", required=True)
+    parser.add_argument("--question", required=True)
+    parser.add_argument("--embedding-version", required=True)
+    args = parser.parse_args()
+
+    from getpass import getpass
+
+    import psycopg
+
+    from shared.config import load_db_settings
+
+    settings = load_db_settings()
+    key = os.environ.get("OPENAI_API_KEY") or getpass("OpenAI API key (hidden): ")
+    if not key.strip():
+        raise SystemExit("OpenAI API key is required")
+    try:
+        with psycopg.connect(
+            host=settings.host, port=settings.port, dbname=settings.name,
+            user=settings.service_username, password=settings.service_password,
+            connect_timeout=5, options="-c default_transaction_read_only=on",
+        ) as connection:
+            result = answer_published_festival_question(
+                connection, festival_id=args.festival_id, question=args.question,
+                as_of=datetime.now(timezone.utc), embedding_version=args.embedding_version,
+                api_key=key,
+            )
+    except psycopg.Error:
+        raise SystemExit("RAG service database check failed; inspect DB connection and approved documents") from None
+    print(json.dumps(result, ensure_ascii=False, default=str, indent=2))
+
+
+if __name__ == "__main__":
+    main()

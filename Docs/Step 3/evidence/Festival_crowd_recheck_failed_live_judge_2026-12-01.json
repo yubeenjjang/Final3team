@@ -1,0 +1,25 @@
+{
+  "reported_on": "2026-12-01",
+  "code_commit": "80ef3a2",
+  "module": "agents.check_festival_crowd_graph",
+  "scenario_option": "failed",
+  "live_judge": true,
+  "scenario": "festival_graph_stale_crowd_failed_mock_recheck",
+  "festival_id": "fst_01M8CTH3WSE4YSK36D81HYHP22",
+  "as_of": "2026-12-08T12:00:00+09:00",
+  "first_response_is_mock": true,
+  "second_response_is_mock": true,
+  "judge_is_model": true,
+  "outcome": "unavailable",
+  "answer": "현재 축제 주변 혼잡은 확인할 수 없습니다.",
+  "evidence": [],
+  "judgment": {
+    "decision": "recheck",
+    "reason": "stale",
+    "explanation": "관측 시각은 11:10으로 기준 시각 12:00보다 50분 앞서 45분 기준을 초과했습니다. 현재 혼잡 상태로 판단하지 않고 같은 축제·구역의 최신 관측을 재확인합니다.",
+    "usage": {"input_tokens": 288, "output_tokens": 85, "total_tokens": 373},
+    "model": "gpt-6.2-sol"
+  },
+  "tool_calls": 2,
+  "trace": ["START", "interpret", "check_slots", "select_tool", "call_tool", "stale_detected", "judge_recheck", "recheck_crowd", "recheck_unavailable", "END"]
+}
