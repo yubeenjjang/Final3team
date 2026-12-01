@@ -206,6 +206,7 @@ select {
   object-fit: cover !important;
   object-position: 50% 8% !important;
 }
+
 .festival-map-marker-wrap {
   position: relative;
   display: grid;
