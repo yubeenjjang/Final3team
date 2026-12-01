@@ -133,10 +133,17 @@ def test_R11_sync_ready_payload_is_complete(client: TestClient) -> None:
         },
         "coverage": {"scope": "national", "region_code": "SEOUL", "supported": True},
         "score_version": None,
-        "notices": ["공식 교통통제 반영 여부를 확인하지 못했어요."],
+        "notices": [
+            "공식 교통통제 반영 여부를 확인하지 못했어요.",
+            "지하철 승강기 정보 출처: 서울교통공사 승강기 가동현황(공공누리)",
+            "지상 엘리베이터가 없거나 점검 중인 역이 포함된 경로는 뒤로 정렬했어요.",
+        ],
         "is_mock": True,
     }
-    candidate, = candidates
+    assert len(candidates) == 2
+    candidate, blocked_candidate = candidates
+    assert blocked_candidate["candidate_id"] == "c2"
+    assert blocked_candidate["accessible_status"] == "blocked"
     legs = candidate["legs"]
     assert candidate == {
         "candidate_id": "c1",
@@ -151,10 +158,16 @@ def test_R11_sync_ready_payload_is_complete(client: TestClient) -> None:
         "score": None,
         "area_evidence": {"crowd_areas": [], "traffic_incidents": []},
         "mode_evidence": {"bus_crowding": {"status": "unverified", "reason": "모의 응답"}},
+        "accessible_status": "verified",
+        "elevator_status": candidate["elevator_status"],
+        "unverified_segments": candidate["unverified_segments"],
+        "accessibility_score": candidate["accessibility_score"],
+        "accessibility_reason": candidate["accessibility_reason"],
     }
     assert [{key: value for key, value in leg.items() if key != "path"} for leg in legs] == [
         {"mode": "walk", "duration_min": 6},
-        {"mode": "subway", "line": "(모의)", "duration_min": 24},
+        {"mode": "subway", "line": "수도권1호선", "duration_min": 10, "stops": [{"name": "시청"}, {"name": "서울역"}]},
+        {"mode": "subway", "line": "수도권4호선", "duration_min": 14, "stops": [{"name": "서울역"}, {"name": "충무로"}]},
         {"mode": "walk", "duration_min": 8},
     ]
     for leg in legs:

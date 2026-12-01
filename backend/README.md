@@ -28,7 +28,9 @@ FastAPI 서버와 AI Agent 작업을 만드는 폴더입니다.
 
 ## 공통 시험
 
-저장소 루트에서 `uv run --with-requirements backend/api/requirements.txt --with-requirements backend/requirements-dev.txt python -m pytest backend/tests -q`로 실행합니다. `db`가 표시된 시험은 일회용 PostgreSQL의 `TEST_DB_URL`을 설정한 경우에 실행합니다.
+저장소 루트에서 `uv run --with-requirements backend/api/requirements.txt --with-requirements backend/requirements-dev.txt python -m pytest backend/tests -q`로 실행합니다. `db`가 표시된 시험은 일회용 PostgreSQL의 `TEST_DB_URL`을 설정한 경우에 실행하며, 비어 있으면 자동으로 건너뜁니다.
+
+DB 시험을 실행할 때는 서비스 계정(`noldaga_service`)용 `TEST_DB_URL`과 함께 앱 계정(`noldaga_app`)용 `TEST_DB_APP_URL`을 반드시 설정해야 합니다(`noldaga_service`는 `noldaga_app`으로 `SET ROLE`할 수 없으므로 `TEST_DB_APP_URL`이 비어 있으면 안내 후 중단합니다). 스키마 적용·테이블 초기화·DB 복제가 필요한 통합·수집 시험에는 관리자/소유자 계정용 `TEST_DB_MIGRATION_URL`도 함께 설정합니다.
 
 ## 로컬 DB 설정
 

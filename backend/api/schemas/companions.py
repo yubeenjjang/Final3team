@@ -73,10 +73,26 @@ class PostItem(BaseModel):
 
 class PostDetail(PostItem):
     my_application_status: ApplicationStatus | None
+    room_id: str | None = None
 
 
 class PostList(BaseModel):
     items: list[PostItem]
+
+
+class FeedPostItem(PostItem):
+    festival_id: str
+    festival_name: str
+    festival_thumbnail_url: str | None
+    festival_venue_name: str | None
+    festival_region_code: str
+
+
+class FeedPostList(BaseModel):
+    items: list[FeedPostItem]
+    total: int
+    page: int
+    page_size: int
 
 
 class PostChanged(BaseModel):
