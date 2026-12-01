@@ -3,7 +3,7 @@
 from api.recommend.five_types.questions import FIVE_TYPES, QUESTIONS_BY_TYPE, TYPE_LABELS
 from api.recommend.five_types.sources import FestivalSourceBundle
 
-PROMPT_VERSION = "five-types-v1.1-pet-source"
+PROMPT_VERSION = "five-types-v1.1-pet-source-cond"
 
 SYSTEM_PROMPT = """당신은 축제 추천 기준의 근거를 확인하는 분석자다.
 
@@ -19,7 +19,8 @@ SYSTEM_PROMPT = """당신은 축제 추천 기준의 근거를 확인하는 분�
 1. qid: 질문 ID
 2. verdict: yes / no / unknown
 3. evidence: [{source_id, field, quote}] — 원문 근거 문장 목록(필요 시 여러 개 가능)
-4. conditions: 연령·인원·예약·동반·구역 제한·운영 기간 등 적용 조건 목록
+4. conditions: 그 근거 프로그램을 이용하려면 지켜야 하는 제한만 적는다 — 연령 제한, 최소 인원·팀 구성, 사전 예약·신청 필수, 보호자 동반 필수, 반려견 목줄·이동장·크기·허용 구역, 특정 날짜·회차에만 운영 같은 것. 제한이 없으면 빈 목록이다.
+   conditions에 넣지 않는 것: 행사 기간, 운영 시간, 무료·요금 안내, "누구나"·"전 연령" 같은 이용 대상 안내, 프로그램 이름·설명, 장소. 이런 정보는 evidence와 reason에만 쓴다.
 5. reason: 짧은 판단 이유
 
 공통 규칙:
