@@ -36,6 +36,7 @@ const ROUTE = {
         path: [[37.572, 126.979], [37.5641, 126.9839]],
         stops: [
           { id: "s1", name: "시청역", lat: 37.572, lng: 126.979 },
+          { id: "s-mid", name: "을지로입구역", lat: 37.568, lng: 126.981 },
           { id: "s2", name: "서울역", lat: 37.5641, lng: 126.9839 },
         ],
       },
@@ -131,10 +132,23 @@ describe("F8 return route flow", () => {
       markers: [
         { lat: FESTIVAL.lat, lng: FESTIVAL.lng, title: `출발 · ${FESTIVAL.venue_name}` },
         expect.objectContaining({ lat: 37.572, lng: 126.979, caption: "승차 · 시청역", variant: "route-subway" }),
+        expect.objectContaining({ lat: 37.568, lng: 126.981, caption: undefined, variant: "route-subway" }),
         expect.objectContaining({ lat: 37.5641, lng: 126.9839, caption: "하차 · 서울역", variant: "route-subway" }),
         { lat: 37.5641, lng: 126.9839, title: "도착 · 서울역" },
       ],
     });
+
+    expect(card).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(card);
+    expect(card).toHaveAttribute("aria-expanded", "true");
+    const detail = screen.getByTestId("route-detail-c1");
+    expect(within(detail).getByRole("list", { name: "지하철 1회 환승(모의) 상세 경로" })).toBeInTheDocument();
+    expect(detail).toHaveTextContent("광화문광장에서 시청역까지 걸어서 이동");
+    expect(detail).toHaveTextContent("2호선 지하철");
+    expect(detail).toHaveTextContent("경유 정류장 1곳");
+    expect(detail).toHaveTextContent("을지로입구역");
+    expect(detail).toHaveTextContent("승차시청역");
+    expect(detail).toHaveTextContent("하차서울역");
   });
 
   it("selects 청계천의 빛 by default and omits the heart from the heading", async () => {

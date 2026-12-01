@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BusFront, CarFront, ChevronRight, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront } from "lucide-react";
+import { BusFront, CarFront, ChevronDown, ChevronRight, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront } from "lucide-react";
 import {
   KakaoMap,
   type KakaoMapMarker,
@@ -158,6 +158,99 @@ export function RouteNotices({ notices }: { notices?: string[] }) {
   );
 }
 
+function stopName(stop?: RouteStop, fallback = "이동 지점"): string {
+  return stop?.name?.trim() || fallback;
+}
+
+function walkEndpoints(candidate: RouteCandidate, legIndex: number, route: ReadyRoute): [string, string] {
+  const previous = candidate.legs[legIndex - 1];
+  const next = candidate.legs[legIndex + 1];
+  const start = previous?.stops?.at(-1)?.name
+    || (legIndex === 0 ? route.origin.name || route.origin.label : undefined)
+    || "이전 이동 지점";
+  const end = next?.stops?.[0]?.name
+    || (legIndex === candidate.legs.length - 1 ? route.destination.name || route.destination.label : undefined)
+    || "다음 이동 지점";
+  return [start, end];
+}
+
+function RouteDetail({ candidate, route }: { candidate: RouteCandidate; route: ReadyRoute }) {
+  return (
+    <div className="border-t border-line-light bg-surface px-4 pb-4 pt-3" data-testid={`route-detail-${candidate.candidate_id}`}>
+      <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-muted">
+        <span>총 {candidate.duration_min != null ? `${candidate.duration_min}분` : "시간 정보 없음"}</span>
+        {candidate.fare_krw != null ? <span>{candidate.fare_krw.toLocaleString("ko-KR")}원</span> : null}
+        {candidate.walk_m != null ? <span>도보 {candidate.walk_m.toLocaleString("ko-KR")}m</span> : null}
+        {candidate.transfers != null ? <span>환승 {candidate.transfers}회</span> : null}
+      </div>
+
+      <ol className="space-y-0" aria-label={`${candidate.summary} 상세 경로`}>
+        {candidate.legs.map((leg, legIndex) => {
+          const { label, Icon } = modeDetails(leg.mode);
+          const transit = TRANSIT_MODES.has(leg.mode);
+          const stops = leg.stops ?? [];
+          const firstStop = stops[0];
+          const lastStop = stops.at(-1);
+          const [walkStart, walkEnd] = walkEndpoints(candidate, legIndex, route);
+          const tone = leg.mode === "walk"
+            ? "border-slate-400 bg-slate-500"
+            : leg.mode === "bus" || leg.mode === "transit"
+              ? "border-blue-500 bg-blue-600"
+              : "border-violet-500 bg-violet-600";
+
+          return (
+            <li key={`${candidate.candidate_id}-detail-${legIndex}`} className="relative grid grid-cols-[2rem_1fr] gap-2.5 pb-4 last:pb-0">
+              {legIndex < candidate.legs.length - 1 ? (
+                <span className="absolute bottom-0 left-[0.94rem] top-7 border-l-2 border-dotted border-line-light" aria-hidden="true" />
+              ) : null}
+              <span className={`relative z-[1] grid h-8 w-8 place-items-center rounded-full border-2 border-surface text-white shadow-sm ${tone}`}>
+                <Icon size={15} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 rounded-xl bg-surface-muted/65 px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm font-extrabold text-ink">
+                    {transit && leg.line ? `${leg.line} ${label}` : label}
+                  </strong>
+                  <span className="rounded-chip bg-surface px-2 py-0.5 text-[11px] font-bold text-muted">
+                    {leg.duration_min != null ? `${leg.duration_min}분` : "시간 정보 없음"}
+                  </span>
+                </div>
+
+                {leg.mode === "walk" ? (
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                    <b className="text-ink">{walkStart}</b>에서 <b className="text-ink">{walkEnd}</b>까지 걸어서 이동
+                  </p>
+                ) : (
+                  <div className="mt-2 space-y-2 text-xs">
+                    <p className="flex items-start gap-2">
+                      <span className="mt-0.5 shrink-0 rounded bg-brand px-1.5 py-0.5 text-[10px] font-extrabold text-white">승차</span>
+                      <b className="leading-5 text-ink">{stopName(firstStop, `${leg.line || label} 승차 지점`)}</b>
+                    </p>
+                    {stops.length > 2 ? (
+                      <details className="ml-1 rounded-lg border border-line-light bg-surface px-2.5 py-2 text-muted">
+                        <summary className="cursor-pointer font-bold text-ink">경유 정류장 {stops.length - 2}곳</summary>
+                        <ol className="mt-2 space-y-1 border-l border-dashed border-line-light pl-3">
+                          {stops.slice(1, -1).map((stop, stopIndex) => (
+                            <li key={stop.id || `${stop.name}-${stopIndex}`}>{stop.name}</li>
+                          ))}
+                        </ol>
+                      </details>
+                    ) : null}
+                    <p className="flex items-start gap-2">
+                      <span className="mt-0.5 shrink-0 rounded bg-banner-dark px-1.5 py-0.5 text-[10px] font-extrabold text-white">하차</span>
+                      <b className="leading-5 text-ink">{stopName(lastStop, `${leg.line || label} 하차 지점`)}</b>
+                    </p>
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 export function ReturnRouteResults({ route, onEdit, fromLink }: {
   route: ReadyRoute;
   onEdit: () => void;
@@ -165,6 +258,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
 }) {
   const candidates = route.route_candidates.slice(0, 3);
   const [selectedId, setSelectedId] = useState(candidates[0]?.candidate_id);
+  const [expandedId, setExpandedId] = useState<string>();
   const selected = candidates.find((candidate) => candidate.candidate_id === selectedId) ?? candidates[0];
   const origin = route.origin.name || route.origin.label;
   const destination = route.destination.name || route.destination.label;
@@ -221,18 +315,24 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
           <ol className="space-y-2.5">
             {candidates.map((candidate, index) => {
               const active = candidate === selected;
+              const expanded = candidate.candidate_id === expandedId;
 
               return (
-                <li key={candidate.candidate_id}>
+                <li
+                  key={candidate.candidate_id}
+                  className={`overflow-hidden rounded-card border shadow-sm transition-colors ${
+                    active ? "border-brand bg-surface-soft/55" : "border-line-light bg-surface hover:border-brand/40"
+                  }`}
+                >
                   <button
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSelectedId(candidate.candidate_id)}
-                    className={`w-full space-y-2.5 rounded-card border px-3.5 py-3 text-left shadow-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                      active
-                        ? "border-brand bg-surface-soft/55"
-                        : "border-line-light bg-surface hover:border-brand/40"
-                    }`}
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      setSelectedId(candidate.candidate_id);
+                      setExpandedId((current) => current === candidate.candidate_id ? undefined : candidate.candidate_id);
+                    }}
+                    className="w-full space-y-2.5 px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
                   >
                     <span className="flex items-start gap-2.5">
                       <span
@@ -265,9 +365,15 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                           </span>
                         </span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-0.5 whitespace-nowrap font-display text-2xl font-black tracking-tight text-brand">
-                        {candidate.duration_min != null ? `${candidate.duration_min}분` : "시간 정보 없음"}
-                        <ChevronRight size={17} className="text-brand/75" aria-hidden="true" />
+                      <span className="flex shrink-0 flex-col items-end gap-1 whitespace-nowrap">
+                        <span className="flex items-center gap-0.5 font-display text-2xl font-black tracking-tight text-brand">
+                          {candidate.duration_min != null ? `${candidate.duration_min}분` : "시간 정보 없음"}
+                          <ChevronRight size={17} className="text-brand/75" aria-hidden="true" />
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-muted">
+                          {expanded ? "상세 접기" : "상세보기"}
+                          <ChevronDown size={12} className={`transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
+                        </span>
                       </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-x-1 gap-y-1.5 pl-1">
@@ -295,6 +401,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                       })}
                     </span>
                   </button>
+                  {expanded ? <RouteDetail candidate={candidate} route={route} /> : null}
                 </li>
               );
             })}
