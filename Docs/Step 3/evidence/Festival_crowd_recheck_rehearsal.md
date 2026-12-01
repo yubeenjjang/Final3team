@@ -38,7 +38,10 @@ python -m unittest tests.agents.test_festival_graph_crowd_recheck -q
 
 **12/1 반복 관측 + 실제 모델 판단:** 사용자가 `dayoung f1a0c84`의 `--scenario repeated --live-judge` 결과를 공유했다. 모델은 `recheck`를 선택했지만 두 번째 **모의** 관측의 시각도 11:10이라 `recheck_unavailable`로 종료했다. 결과는 `unavailable`, 도구 호출 2회, 모델 370토큰이다. 답변에는 혼잡 등급이 없고 “현재 축제 주변 혼잡은 확인할 수 없습니다”만 남았다. [공유 출력](Festival_crowd_recheck_repeated_live_judge_2026-12-01.json)을 참조한다. 가상 기준 시각은 12/8이며 실제 서울시 갱신 지연을 뜻하지 않는다.
 
+**12/1 공급원 실패 + 실제 모델 판단:** 사용자가 `dayoung 80ef3a2`의 `--scenario failed --live-judge` 결과를 공유했다. 모델은 `recheck`를 선택했지만 두 번째 **모의** 응답이 공급원 실패라 `recheck_unavailable`로 종료했다. 결과는 `unavailable`, 도구 호출 2회, 모델 373토큰이다. 답변에는 혼잡 등급이 없다. [공유 출력](Festival_crowd_recheck_failed_live_judge_2026-12-01.json)을 참조한다. 실제 서울시 장애 재현으로 세지 않는다.
+
 | 실제 모델 판단 + 모의 혼잡 응답 | 두 번째 관측 시각 | 결과 | 도구 호출 |
 |---|---|---|---:|
 | 새 관측 | 11:55 | `answered`, 출처·시각·모의 표시 | 2 |
 | 같은 시각 반복 | 11:10 | `unavailable`, 혼잡 등급 안내 없음 | 2 |
+| 공급원 실패 | 응답 없음 | `unavailable`, 혼잡 등급 안내 없음 | 2 |
