@@ -115,6 +115,10 @@ def test_run_dir_never_records_request_credentials_or_error_body(tmp_path: Path,
         assert request.headers["Authorization"] == header
         if attempts == 1:
             return httpx2.Response(400, json={"error": header, "Authorization": header})
+        if attempts == 2:
+            return httpx2.Response(200, json={
+                "choices": [{"message": {"content": json.dumps({"unexpected": header})}}], "usage": usage,
+            })
         raw = _full_response({})
         raw["answers"][0].update(reason=header)
         raw["answers"].append({"qid": key, "Authorization": header})
@@ -125,15 +129,18 @@ def test_run_dir_never_records_request_credentials_or_error_body(tmp_path: Path,
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
         cli.run_cli([
-            "--festival-id", sample.festival_id, "--repeat", "2", "--max-calls", "2", "--dry-run", "--run-dir", str(run_dir),
+            "--festival-id", sample.festival_id, "--repeat", "3", "--max-calls", "3", "--dry-run", "--run-dir", str(run_dir),
         ], llm_client=OpenAIChatLLMClient(api_key=key, http_client=http), engine=MagicMock())
     failure = json.loads((run_dir / "fst_OK/run1.json").read_text(encoding="utf-8"))
     assert failure["error"] == "LLM_ERROR" and failure["http_status"] == 400
-    success = json.loads((run_dir / "fst_OK/run2.json").read_text(encoding="utf-8"))
+    malformed = json.loads((run_dir / "fst_OK/run2.json").read_text(encoding="utf-8"))
+    assert malformed["error"] == "LLM_ERROR" and malformed["usage"] == usage
+    assert malformed["raw_response"] == {"unexpected": "[가림]"}
+    success = json.loads((run_dir / "fst_OK/run3.json").read_text(encoding="utf-8"))
     assert success["usage"] == usage
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
-    assert (manifest["calls"], manifest["failures"], manifest["usage_call_count"]) == (2, 1, 1)
-    assert manifest["usage_totals"] == {"prompt_tokens": 10, "completion_tokens": 4, "reasoning_tokens": 2}
+    assert (manifest["calls"], manifest["failures"], manifest["usage_call_count"]) == (3, 2, 2)
+    assert manifest["usage_totals"] == {"prompt_tokens": 20, "completion_tokens": 8, "reasoning_tokens": 4}
     stream = capsys.readouterr()
     recorded = "\n".join(path.read_text(encoding="utf-8") for path in run_dir.rglob("*.json"))
     for output in (recorded, stream.out, stream.err, caplog.text):

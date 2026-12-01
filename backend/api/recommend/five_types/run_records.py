@@ -101,6 +101,8 @@ class RunRecorder:
         }
         if error is not None:
             entry["error"] = "LLM_ERROR"
+            entry["raw_response"] = error.raw_response
+            usage = entry["usage"] = error.usage
             if error.http_status is not None:
                 entry["http_status"] = error.http_status
 

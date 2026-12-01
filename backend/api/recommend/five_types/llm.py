@@ -53,9 +53,14 @@ RESPONSE_JSON_SCHEMA: dict[str, Any] = {
 class LLMError(RuntimeError):
     """LLM 호출 또는 응답 파싱 실패."""
 
-    def __init__(self, message: str, *, http_status: int | None = None) -> None:
+    def __init__(
+        self, message: str, *, http_status: int | None = None, usage: dict[str, Any] | None = None,
+        raw_response: Any = None,
+    ) -> None:
         super().__init__(message)
         self.http_status = http_status
+        self.usage = usage
+        self.raw_response = raw_response
 
 
 def _without_credentials(value: Any, api_key: str) -> Any:
@@ -145,11 +150,18 @@ class OpenAIChatLLMClient:
             if own_client:
                 client.close()
 
-        if response.status_code != 200:
-            raise LLMError(f"OpenAI 응답 오류: HTTP {response.status_code}", http_status=response.status_code)
-
         try:
             body = response.json()
+        except ValueError:
+            body = None
+        usage = body.get("usage") if isinstance(body, dict) else None
+        usage = _without_credentials(usage, self._api_key) if isinstance(usage, dict) else None
+        if response.status_code != 200:
+            raise LLMError(
+                f"OpenAI 응답 오류: HTTP {response.status_code}", http_status=response.status_code, usage=usage,
+            )
+
+        try:
             content = body["choices"][0]["message"]["content"]
             if isinstance(content, str):
                 parsed = json.loads(content)
@@ -158,13 +170,14 @@ class OpenAIChatLLMClient:
             else:
                 raise ValueError("지원하지 않는 응답 본문 형식")
         except (KeyError, IndexError, TypeError, ValueError):
-            raise LLMError("OpenAI JSON 응답 파싱 실패") from None
+            raise LLMError("OpenAI JSON 응답 파싱 실패", usage=usage) from None
 
+        parsed = _without_credentials(parsed, self._api_key)
         if not isinstance(parsed, dict) or not isinstance(parsed.get("answers"), list):
-            raise LLMError("OpenAI 응답에 answers 배열이 없습니다.")
-        if isinstance(body.get("usage"), dict):
-            parsed["usage"] = body["usage"]
-        return _without_credentials(parsed, self._api_key)
+            raise LLMError("OpenAI 응답에 answers 배열이 없습니다.", usage=usage, raw_response=parsed)
+        if usage is not None:
+            parsed["usage"] = usage
+        return parsed
 
 
 class FakeLLM:
