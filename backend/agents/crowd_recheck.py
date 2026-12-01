@@ -108,12 +108,12 @@ def run_crowd_recheck(
         try:
             judgment = dict(judge({"festival_id": festival_id, "source": reading["source"],
                                    "area_code": reading["area_code"],
-                                   "observed_at": reading["observed_at"], "issue": "stale"}))
-        except (OSError, TimeoutError, ValueError):
+                                   "observed_at": reading["observed_at"], "as_of": now.isoformat()}))
+        except (OSError, TimeoutError, ValueError, TypeError):
             return finish(state, "judge_unavailable")
         if clock() >= state["deadline"]:
             return finish(state, "budget_exceeded")
-        if judgment.get("decision") != "recheck":
+        if judgment.get("decision") != "recheck" or judgment.get("reason") != "stale":
             return {**finish(state, "judge_abstain"), "judgment": judgment}
         return {"judgment": judgment, "trace": state["trace"] + ["judge_recheck"]}
 
