@@ -1,3 +1,4 @@
+import asyncio
 import os
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -98,20 +99,27 @@ async def get_facilities(
                 response.items.extend(places)
                 response.categories_status[category] = "ok"
                 kakao_used = True
-    # 카카오 장소 응답은 서버에 보관하지 않고 현재 요청에 중계한다.
-    for category in ("food", "attraction"):
-        if category not in categories:
-            continue
-        places = await kakao_places.nearby_places(category, festival.lat, festival.lng, radius_m, limit_per_category)
+    place_categories = [category for category in categories if category in ("food", "attraction")]
+    results = await asyncio.gather(*(
+        kakao_places.nearby_places(
+            category, festival.lat, festival.lng, radius_m, limit_per_category, festival_id=festival_id,
+        )
+        for category in place_categories
+    ))
+    nearby_places = []
+    for category, places in zip(place_categories, results, strict=True):
         if places is None:
             response.categories_status[category] = "unavailable"
         else:
-            response.items.extend(places)
+            nearby_places.extend(places)
             response.categories_status[category] = "ok" if places else "unverified"
+    response.items.extend(sorted(nearby_places, key=lambda item: (item.distance_m, item.facility_id)))
     if any(status == "unavailable" for status in response.categories_status.values()):
         response.status = "unavailable"
     elif not response.items:
         response.status = "unverified"
-    if kakao_used or any(category in categories for category in ("food", "attraction")):
+    if place_categories:
+        response.notices.append("카카오 맛집·관광 결과는 10분간 재사용하며, 이후 조회 결과는 달라질 수 있어요.")
+    elif kakao_used:
         response.notices.append("카카오 장소 결과는 저장하지 않으며 새로 조회하면 달라질 수 있어요.")
     return response
