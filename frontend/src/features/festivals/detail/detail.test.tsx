@@ -135,7 +135,7 @@ describe("F7 festival detail", () => {
                 address: "서울특별시 종로구 맛집로 2",
                 source: "kakao_local",
               },
-              ...[480, 320, 160].map((distance) => ({
+              ...[560, 480, 320, 160].map((distance) => ({
                 facility_id: `food_${distance}`,
                 category: "food",
                 name: `맛집 ${distance}m`,
@@ -207,19 +207,19 @@ describe("F7 festival detail", () => {
     });
     const nearbyList = document.getElementById("festival-nearby-list");
     expect(Array.from(nearbyList?.children ?? [], (item) => item.querySelector("strong")?.textContent)).toEqual([
-      "맛집 160m", "테스트 맛집", "맛집 320m",
+      "맛집 160m", "테스트 맛집", "맛집 320m", "맛집 480m",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
-    expect(screen.getByRole("button", { name: "맛집 480m 상세 정보 보기" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "맛집 560m 상세 정보 보기" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "접기" }));
-    expect(screen.queryByRole("button", { name: "맛집 480m 상세 정보 보기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "맛집 560m 상세 정보 보기" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
     fireEvent.click(screen.getByRole("button", { name: "주변 화장실 정보 보기" }));
     await screen.findByText("주변 화장실 정보가 없어요.");
     expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
     fireEvent.click(foodButton);
     await screen.findByRole("button", { name: "더 보기" });
-    expect(screen.queryByRole("button", { name: "맛집 480m 상세 정보 보기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "맛집 560m 상세 정보 보기" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "테스트 맛집 상세 정보 보기" }));
     expect(screen.getByRole("article", { name: "테스트 맛집 상세 정보" })).toHaveTextContent(
       "서울특별시 종로구 맛집로 2",

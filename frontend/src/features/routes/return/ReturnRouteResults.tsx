@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { BusFront, CarFront, ChevronRight, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront } from "lucide-react";
-import { KakaoMap, type KakaoMapMarker, type KakaoMapPoint } from "@/components/KakaoMap";
-import type { ReadyRoute, RouteCandidate, RoutePoint } from "./api";
+import {
+  KakaoMap,
+  type KakaoMapMarker,
+  type KakaoMapPoint,
+  type KakaoMapStyledPolyline,
+} from "@/components/KakaoMap";
+import type { ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
 import { RoutePreferences } from "./RoutePreferences";
 
 const MODE_DETAILS = {
@@ -28,19 +33,102 @@ function endpointMarker(endpoint: ReadyRoute["origin"], prefix: string, pathPoin
   return point ? { ...point, title: name ? `${prefix} · ${name}` : prefix } : undefined;
 }
 
+const TRANSIT_MODES = new Set(["bus", "subway", "train", "transit"]);
+
+function subwayColor(line?: string | null): string {
+  const normalized = line?.replace(/\s/g, "") ?? "";
+  if (normalized.includes("1호선")) return "#0052a4";
+  if (normalized.includes("2호선")) return "#00a84d";
+  if (normalized.includes("3호선")) return "#ef7c1c";
+  if (normalized.includes("4호선")) return "#00a5de";
+  if (normalized.includes("5호선")) return "#996cac";
+  if (normalized.includes("6호선")) return "#cd7c2f";
+  if (normalized.includes("7호선")) return "#747f00";
+  if (normalized.includes("8호선")) return "#e6186c";
+  if (normalized.includes("9호선")) return "#bdb092";
+  return "#7c3aed";
+}
+
+function routeLine(leg: RouteLeg, index: number): KakaoMapStyledPolyline | undefined {
+  if (!leg.path || leg.path.length < 2) return undefined;
+  if (leg.mode === "walk") {
+    return { id: `walk-${index}`, path: leg.path, strokeColor: "#64748b", strokeWeight: 5, strokeStyle: "shortdash" };
+  }
+  if (leg.mode === "bus" || leg.mode === "transit") {
+    return { id: `bus-${index}`, path: leg.path, strokeColor: "#2563eb", strokeWeight: 7 };
+  }
+  if (leg.mode === "subway" || leg.mode === "train") {
+    return { id: `subway-${index}`, path: leg.path, strokeColor: subwayColor(leg.line), strokeWeight: 7 };
+  }
+  return { id: `route-${index}`, path: leg.path, strokeColor: "#f43f75", strokeWeight: 6 };
+}
+
+function stopPoint(stop?: RouteStop, fallback?: RoutePoint): KakaoMapPoint | undefined {
+  return mapPoint(stop?.lat, stop?.lng) ?? mapPoint(fallback?.[0], fallback?.[1]);
+}
+
+function routeStopMarkers(candidate?: RouteCandidate): KakaoMapMarker[] {
+  if (!candidate) return [];
+  const transitIndexes = candidate.legs
+    .map((leg, index) => TRANSIT_MODES.has(leg.mode) ? index : -1)
+    .filter((index) => index >= 0);
+  const markers: KakaoMapMarker[] = [];
+
+  transitIndexes.forEach((legIndex, transitIndex) => {
+    const leg = candidate.legs[legIndex];
+    const rawStops = leg.stops?.length ? leg.stops : [
+      { name: leg.line ? `${leg.line} 승차` : "승차 지점" },
+      { name: leg.line ? `${leg.line} 하차` : "하차 지점" },
+    ];
+    rawStops.forEach((stop, stopIndex) => {
+      const first = stopIndex === 0;
+      const last = stopIndex === rawStops.length - 1;
+      const point = stopPoint(
+        stop,
+        first ? leg.path?.[0] : last ? leg.path?.at(-1) : undefined,
+      );
+      if (!point) return;
+
+      const isFirstTransit = transitIndex === 0;
+      const isLastTransit = transitIndex === transitIndexes.length - 1;
+      const role = first
+        ? (isFirstTransit ? "승차" : "환승 승차")
+        : last
+          ? (isLastTransit ? "하차" : "환승 하차")
+          : "경유";
+      const transfer = role.startsWith("환승");
+      const subway = leg.mode === "subway" || leg.mode === "train";
+      markers.push({
+        ...point,
+        id: `route-stop-${legIndex}-${stopIndex}`,
+        title: `${role} · ${stop.name}${leg.line ? ` · ${leg.line}` : ""}`,
+        caption: first || last ? `${role} · ${stop.name}` : undefined,
+        icon: transfer ? "transfer" : subway ? "subway" : "bus",
+        variant: transfer ? "route-transfer" : subway ? "route-subway" : "route-bus",
+      });
+    });
+  });
+
+  return markers;
+}
+
 function RouteMap({ route, candidate }: { route: ReadyRoute; candidate?: RouteCandidate }) {
   const paths = (candidate?.legs ?? []).flatMap((leg) => (leg.path?.length ? [leg.path] : []));
+  const styledPolylines = (candidate?.legs ?? [])
+    .map(routeLine)
+    .filter((line): line is KakaoMapStyledPolyline => line !== undefined);
   const origin = endpointMarker(route.origin, "출발", paths[0]?.[0]);
   const destination = endpointMarker(route.destination, "도착", paths.at(-1)?.at(-1));
   const center = origin ?? destination;
+  const stops = routeStopMarkers(candidate);
 
   return (
     <div className="relative" role="region" aria-label="귀가 경로 지도">
       {center ? (
         <KakaoMap
           center={center}
-          markers={[origin, destination].filter((marker) => marker !== undefined)}
-          polylines={paths}
+          markers={[origin, ...stops, destination].filter((marker) => marker !== undefined)}
+          styledPolylines={styledPolylines}
           className="h-[280px] w-full rounded-none border-x-0 md:h-[380px]"
         />
       ) : (
@@ -48,6 +136,14 @@ function RouteMap({ route, candidate }: { route: ReadyRoute; candidate?: RouteCa
           <MapPinOff size={22} aria-hidden="true" /> 지도에 표시할 위치가 없어요.
         </div>
       )}
+      {center ? (
+        <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-1.5 rounded-xl border border-line-light bg-surface/95 px-2.5 py-2 text-[10px] font-bold text-ink shadow-md backdrop-blur-sm" aria-label="경로 지도 범례">
+          <span className="inline-flex items-center gap-1"><i className="h-0 w-5 border-t-[3px] border-dashed border-slate-500" />도보</span>
+          <span className="inline-flex items-center gap-1"><i className="h-[3px] w-5 rounded bg-blue-600" />버스</span>
+          <span className="inline-flex items-center gap-1"><i className="h-[3px] w-5 rounded bg-violet-600" />지하철</span>
+          <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-orange-500" />환승</span>
+        </div>
+      ) : null}
     </div>
   );
 }

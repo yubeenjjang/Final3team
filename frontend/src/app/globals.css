@@ -177,6 +177,7 @@ select {
   }
 }
 .festival-map-marker {
+  position: relative;
   display: grid;
   width: 2rem;
   height: 2rem;
@@ -241,4 +242,47 @@ select {
 }
 .festival-map-marker--safety {
   background: #7548ee;
+}
+.festival-map-marker--route-walk,
+.festival-map-marker--route-bus,
+.festival-map-marker--route-subway,
+.festival-map-marker--route-transfer {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-width: 2px;
+  overflow: visible;
+}
+.festival-map-marker--route-walk {
+  background: #64748b;
+}
+.festival-map-marker--route-bus {
+  background: #2563eb;
+}
+.festival-map-marker--route-subway {
+  background: #7c3aed;
+}
+.festival-map-marker--route-transfer {
+  width: 2rem;
+  height: 2rem;
+  background: #f97316;
+}
+.festival-map-marker__caption {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.3rem);
+  width: max-content;
+  max-width: 10rem;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid rgb(226 232 240 / 95%);
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 96%);
+  padding: 0.25rem 0.45rem;
+  color: #1f2937;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 18%);
 }

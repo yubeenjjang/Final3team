@@ -23,11 +23,21 @@ export interface KakaoMapMarker extends KakaoMapPoint {
   title?: string;
   label?: string;
   icon?: MapMarkerIcon;
-  variant?: "festival" | "transport" | "food" | "safety";
+  variant?: "festival" | "transport" | "food" | "safety" | "route-walk" | "route-bus" | "route-subway" | "route-transfer";
   selected?: boolean;
+  caption?: string;
 }
 
 export type KakaoMapPolyline = Array<[number, number]>;
+
+export interface KakaoMapStyledPolyline {
+  id: string;
+  path: KakaoMapPolyline;
+  strokeColor: string;
+  strokeWeight?: number;
+  strokeOpacity?: number;
+  strokeStyle?: "solid" | "shortdash" | "dash";
+}
 
 export interface KakaoMapArea {
   id: string;
@@ -44,6 +54,7 @@ export interface KakaoMapProps {
   center: KakaoMapPoint;
   markers?: KakaoMapMarker[];
   polylines?: KakaoMapPolyline[];
+  styledPolylines?: KakaoMapStyledPolyline[];
   areas?: KakaoMapArea[];
   level?: number;
   fitBounds?: boolean;
@@ -66,6 +77,7 @@ export function KakaoMap({
   center,
   markers = [],
   polylines = [],
+  styledPolylines = [],
   areas = [],
   level = 4,
   fitBounds = true,
@@ -106,6 +118,7 @@ export function KakaoMap({
           level,
           fitBounds,
           polylines.map((path) => path.length).join("."),
+          styledPolylines.map((line) => `${line.id}:${line.path.length}`).join("."),
         ].join("|");
         const viewChanged = viewRef.current?.key !== viewKey;
         if (!mapRef.current) {
@@ -194,6 +207,24 @@ export function KakaoMap({
           nextPolylines.push(polyline);
         }
 
+        for (const line of styledPolylines) {
+          if (line.path.length < 2) continue;
+          const path = line.path.map(([lat, lng]) => {
+            const point = new maps.LatLng(lat, lng);
+            bounds.extend(point);
+            pointCount += 1;
+            return point;
+          });
+          nextPolylines.push(new maps.Polyline({
+            path,
+            map,
+            strokeWeight: line.strokeWeight ?? 6,
+            strokeColor: line.strokeColor,
+            strokeOpacity: line.strokeOpacity ?? 0.95,
+            strokeStyle: line.strokeStyle ?? "solid",
+          }));
+        }
+
         overlaysRef.current = {
           markers: nextMarkers,
           polylines: nextPolylines,
@@ -216,7 +247,7 @@ export function KakaoMap({
     return () => {
       cancelled = true;
     };
-  }, [apiKey, areas, center.lat, center.lng, fitBounds, level, markers, onMarkerClick, polylines]);
+  }, [apiKey, areas, center.lat, center.lng, fitBounds, level, markers, onMarkerClick, polylines, styledPolylines]);
 
   if (loadFailed) {
     return (
@@ -229,6 +260,7 @@ export function KakaoMap({
           label: marker.label ?? "📍",
         }))}
         areas={areas}
+        styledPolylines={styledPolylines}
         onMarkerClick={onMarkerClick}
         className={className}
       />
@@ -262,6 +294,12 @@ function createMarkerElement(
   else symbol.textContent = marker.label ?? "●";
   symbol.setAttribute("aria-hidden", "true");
   button.appendChild(symbol);
+  if (marker.caption) {
+    const caption = document.createElement("span");
+    caption.className = "festival-map-marker__caption";
+    caption.textContent = marker.caption;
+    button.appendChild(caption);
+  }
   button.title = marker.title ?? "지도 위치";
   button.setAttribute("aria-label", marker.title ?? "지도 위치");
   if (onMarkerClick) button.addEventListener("click", () => onMarkerClick(marker));

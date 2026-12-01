@@ -53,7 +53,7 @@ const NEARBY_ITEMS = [
   { id: "bus", label: "버스", icon: Bus, group: "transport", category: "bus_stop" },
 ] as const;
 
-const NEARBY_PREVIEW_LIMIT = 3;
+const NEARBY_PREVIEW_LIMIT = 4;
 
 function formatDistance(distance: number): string {
   return distance < 1000

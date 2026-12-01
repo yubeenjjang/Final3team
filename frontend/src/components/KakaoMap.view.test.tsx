@@ -98,4 +98,35 @@ describe("KakaoMap view range", () => {
     );
     await waitFor(() => expect(maps.Polygon).toHaveBeenCalledTimes(1));
   });
+
+  it("draws route legs with their own colors and line styles", async () => {
+    render(
+      <KakaoMap
+        center={{ lat: 37.57, lng: 126.98 }}
+        styledPolylines={[
+          {
+            id: "walk-0",
+            path: [[37.57, 126.98], [37.571, 126.981]],
+            strokeColor: "#64748b",
+            strokeStyle: "shortdash",
+            strokeWeight: 5,
+          },
+          {
+            id: "bus-1",
+            path: [[37.571, 126.981], [37.58, 126.99]],
+            strokeColor: "#2563eb",
+            strokeWeight: 7,
+          },
+        ]}
+      />,
+    );
+
+    await waitFor(() => expect(maps.Polyline).toHaveBeenCalledTimes(2));
+    expect(maps.Polyline).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      strokeColor: "#64748b", strokeStyle: "shortdash", strokeWeight: 5,
+    }));
+    expect(maps.Polyline).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      strokeColor: "#2563eb", strokeStyle: "solid", strokeWeight: 7,
+    }));
+  });
 });

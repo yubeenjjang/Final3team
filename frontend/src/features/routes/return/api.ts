@@ -52,11 +52,19 @@ export function readRouteAccess(id?: string): RouteAccess | undefined {
 
 export type RoutePoint = [lat: number, lng: number];
 
+export interface RouteStop {
+  id?: string | null;
+  name: string;
+  lat?: number | null;
+  lng?: number | null;
+}
+
 export interface RouteLeg {
   mode: string;
   duration_min: number | null;
   line?: string | null;
   path?: RoutePoint[] | null;
+  stops?: RouteStop[] | null;
 }
 
 export interface RouteCandidate {

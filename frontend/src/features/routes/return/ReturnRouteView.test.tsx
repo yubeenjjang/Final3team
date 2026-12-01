@@ -31,7 +31,14 @@ const ROUTE = {
     candidate_id: "c1", summary: "지하철 1회 환승(모의)", duration_min: 38, walk_m: 650, transfers: 1,
     legs: [
       { mode: "walk", duration_min: 6, path: [[37.5759, 126.9768], [37.572, 126.979]] },
-      { mode: "subway", duration_min: 24, line: "(모의)", path: [[37.572, 126.979], [37.5641, 126.9839]] },
+      {
+        mode: "subway", duration_min: 24, line: "2호선",
+        path: [[37.572, 126.979], [37.5641, 126.9839]],
+        stops: [
+          { id: "s1", name: "시청역", lat: 37.572, lng: 126.979 },
+          { id: "s2", name: "서울역", lat: 37.5641, lng: 126.9839 },
+        ],
+      },
     ],
   }],
   notices: [NOTICE],
@@ -111,15 +118,20 @@ describe("F8 return route flow", () => {
     expect(fetchApi.mock.calls[2][0]).toBe(`http://localhost:8000/api/v1/routes/return/${ACCESS.id}`);
     expect(new Headers(fetchApi.mock.calls[2][1]?.headers).get("X-Route-Access-Token")).toBe(ACCESS.token);
     const card = screen.getByRole("button", { name: /38분/ });
-    for (const label of ["추천", "도보 650m", "환승 1회", "지하철 (모의)"]) {
+    for (const label of ["추천", "도보 650m", "환승 1회", "지하철 2호선"]) {
       expect(within(card).getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByRole("list", { name: "경로 안내" })).toHaveTextContent(NOTICE);
     expect(screen.getByText("모의 데이터")).toBeInTheDocument();
     expect(map.mock.lastCall?.[0]).toMatchObject({
-      polylines: ROUTE.route_candidates[0].legs.map((leg) => leg.path),
+      styledPolylines: [
+        expect.objectContaining({ id: "walk-0", strokeColor: "#64748b", strokeStyle: "shortdash" }),
+        expect.objectContaining({ id: "subway-1", strokeColor: "#00a84d" }),
+      ],
       markers: [
         { lat: FESTIVAL.lat, lng: FESTIVAL.lng, title: `출발 · ${FESTIVAL.venue_name}` },
+        expect.objectContaining({ lat: 37.572, lng: 126.979, caption: "승차 · 시청역", variant: "route-subway" }),
+        expect.objectContaining({ lat: 37.5641, lng: 126.9839, caption: "하차 · 서울역", variant: "route-subway" }),
         { lat: 37.5641, lng: 126.9839, title: "도착 · 서울역" },
       ],
     });
@@ -335,7 +347,9 @@ describe("F8 return route flow", () => {
     const card = screen.getByRole("button", { name: /다른 경로/, pressed: false });
     fireEvent.click(card);
     expect(card).toHaveAttribute("aria-pressed", "true");
-    expect(map.mock.lastCall?.[0].polylines).toEqual(second.legs.map((leg) => leg.path));
+    expect(map.mock.lastCall?.[0].styledPolylines).toEqual([
+      expect.objectContaining({ id: "bus-0", path: second.legs[0].path, strokeColor: "#2563eb" }),
+    ]);
   });
 
   it("stops lookups when leaving the page", async () => {

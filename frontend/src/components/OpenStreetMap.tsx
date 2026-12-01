@@ -3,18 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import type { Layer as LeafletLayer, Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
-import type { KakaoMapArea, KakaoMapMarker, KakaoMapPoint } from "./KakaoMap";
+import type { KakaoMapArea, KakaoMapMarker, KakaoMapPoint, KakaoMapStyledPolyline } from "./KakaoMap";
 import { getMapMarkerIconMarkup } from "./mapMarkerIcons";
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] ?? character);
+}
 
 export function buildOpenStreetMapLink(point: KakaoMapPoint): string {
   return `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=14/${point.lat}/${point.lng}`;
 }
 
-export function OpenStreetMap({ center, title, markers = [], areas = [], onMarkerClick, className = "h-80 w-full" }: {
+export function OpenStreetMap({ center, title, markers = [], areas = [], styledPolylines = [], onMarkerClick, className = "h-80 w-full" }: {
   center: KakaoMapPoint;
   title: string;
   markers?: Array<KakaoMapMarker & { title: string; label: string }>;
   areas?: KakaoMapArea[];
+  styledPolylines?: KakaoMapStyledPolyline[];
   onMarkerClick?: (marker: KakaoMapMarker) => void;
   className?: string;
 }) {
@@ -22,6 +29,7 @@ export function OpenStreetMap({ center, title, markers = [], areas = [], onMarke
   const mapRef = useRef<LeafletMap | null>(null);
   const markersRef = useRef<LeafletMarker[]>([]);
   const areasRef = useRef<LeafletLayer[]>([]);
+  const linesRef = useRef<LeafletLayer[]>([]);
   const [mapReady, setMapReady] = useState(false);
 
   useEffect(() => {
@@ -45,6 +53,7 @@ export function OpenStreetMap({ center, title, markers = [], areas = [], onMarke
       cancelled = true;
       markersRef.current = [];
       areasRef.current = [];
+      linesRef.current = [];
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -75,7 +84,7 @@ export function OpenStreetMap({ center, title, markers = [], areas = [], onMarke
         const symbol = getMapMarkerIconMarkup(point.icon) ?? point.label;
         const icon = leaflet.divIcon({
           className: "",
-          html: `<span class="festival-map-marker festival-map-marker--${point.variant ?? "festival"}${point.selected ? " festival-map-marker--selected" : ""}" aria-hidden="true"><span class="festival-map-marker__symbol">${symbol}</span></span>`,
+          html: `<span class="festival-map-marker festival-map-marker--${point.variant ?? "festival"}${point.selected ? " festival-map-marker--selected" : ""}" aria-hidden="true"><span class="festival-map-marker__symbol">${symbol}</span>${point.caption ? `<span class="festival-map-marker__caption">${escapeHtml(point.caption)}</span>` : ""}</span>`,
           iconSize: point.variant === "festival" ? [40, 40] : [32, 32],
           iconAnchor: point.variant === "festival" ? [20, 40] : [16, 32],
         });
@@ -110,6 +119,24 @@ export function OpenStreetMap({ center, title, markers = [], areas = [], onMarke
     });
     return () => { cancelled = true; };
   }, [areas, mapReady]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void import("leaflet").then((leaflet) => {
+      const map = mapRef.current;
+      if (cancelled || !map) return;
+      linesRef.current.forEach((line) => line.remove());
+      linesRef.current = styledPolylines
+        .filter((line) => line.path.length >= 2)
+        .map((line) => leaflet.polyline(line.path, {
+          color: line.strokeColor,
+          weight: line.strokeWeight ?? 6,
+          opacity: line.strokeOpacity ?? 0.95,
+          dashArray: line.strokeStyle === "solid" || !line.strokeStyle ? undefined : "8 8",
+        }).addTo(map));
+    });
+    return () => { cancelled = true; };
+  }, [mapReady, styledPolylines]);
 
   return (
     <div className="overflow-hidden rounded-card-lg border border-line-light bg-surface shadow-card">
