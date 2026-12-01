@@ -31,6 +31,7 @@ ALLOWED_EVIDENCE_FIELDS = frozenset({
     "pet_api",
 })
 
+# 030_five_types.sql의 festival_tags_check2에 따른 반려견 대표 근거 필드.
 PET_ALLOWED_EVIDENCE_FIELDS = frozenset({
     "overview",
     "program",
@@ -131,6 +132,9 @@ def evaluate_type(
     unknown_items = tuple(
         q.qid for q in questions if verified_answers[q.qid].verdict == "unknown"
     )
+    evidence_field, evidence_quote = _select_representative_evidence(
+        tag, questions, verified_answers,
+    )
 
     # 4-1 상태 결정 순서 (위에서부터 처음 맞는 것으로 결정)
     has_required_no = any(
@@ -143,28 +147,28 @@ def evaluate_type(
         for q in questions
     )
 
+    decision_reason = None
     if has_required_no:
         decision = "excluded"
         pending_reason = None
     elif has_required_unknown:
         decision = "pending"
         pending_reason = "required_unknown"
-    elif score >= PASS_THRESHOLD and type_conditions:
-        decision = "conditional"
-        pending_reason = None
     elif score >= PASS_THRESHOLD:
-        decision = "recommended"
-        pending_reason = None
+        if tag == "pet" and evidence_field is None:
+            # 추천에 필수인 대표 근거를 저장할 수 없으므로 보류한다.
+            decision = "pending"
+            pending_reason = "required_unknown"
+            decision_reason = "pet_no_storable_evidence"
+        else:
+            decision = "conditional" if type_conditions else "recommended"
+            pending_reason = None
     elif coverage < LOW_COVERAGE_THRESHOLD:
         decision = "pending"
         pending_reason = "low_coverage"
     else:
         decision = "below"
         pending_reason = None
-
-    evidence_field, evidence_quote = _select_representative_evidence(
-        tag, questions, verified_answers,
-    )
 
     items_payload = []
     for q in questions:
@@ -189,6 +193,8 @@ def evaluate_type(
         "missing_fields": list(bundle.missing_fields),
         "conditions": list(type_conditions),
     }
+    if decision_reason is not None:
+        answers_json["decision_reason"] = decision_reason
 
     return TypeDecision(
         festival_id=bundle.festival_id,
