@@ -120,12 +120,20 @@ export function deduplicateMapFacilities(items: MapFacility[]): MapFacility[] {
  * 각 구간 안에서는 가까운 순서를 유지하며 최대 20곳만 지도에 노출한다.
  */
 export function selectFoodFacilitiesByDistance(items: MapFacility[]): MapFacility[] {
-  return FOOD_DISTANCE_BANDS.flatMap(({ minExclusive, maxInclusive, limit }) =>
+  const selected = FOOD_DISTANCE_BANDS.flatMap(({ minExclusive, maxInclusive, limit }) =>
     items
       .filter((item) => item.distance_m > minExclusive && item.distance_m <= maxInclusive)
       .sort((left, right) => left.distance_m - right.distance_m)
       .slice(0, limit),
   );
+  // 특정 거리대에 후보가 부족하더라도 화면 전체가 4~5곳으로 줄지 않도록,
+  // 아직 선택되지 않은 1.5km 이내 후보를 가까운 순으로 보충한다.
+  const selectedIds = new Set(selected.map((item) => item.facility_id));
+  const supplements = items
+    .filter((item) => item.distance_m <= 1500 && !selectedIds.has(item.facility_id))
+    .sort((left, right) => left.distance_m - right.distance_m)
+    .slice(0, Math.max(0, 20 - selected.length));
+  return [...selected, ...supplements];
 }
 
 export const FACILITY_GROUPS = {

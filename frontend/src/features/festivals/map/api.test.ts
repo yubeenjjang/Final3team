@@ -30,4 +30,13 @@ describe("selectFoodFacilitiesByDistance", () => {
     expect(selected.filter((item) => item.distance_m > 700 && item.distance_m <= 1500)).toHaveLength(8);
     expect(selected.some((item) => item.distance_m > 1500)).toBe(false);
   });
+
+  it("fills empty distance bands with remaining nearby places", () => {
+    const selected = selectFoodFacilitiesByDistance(
+      Array.from({ length: 12 }, (_, index) => facility(40 + index * 15, index)),
+    );
+
+    expect(selected).toHaveLength(12);
+    expect(new Set(selected.map((item) => item.facility_id)).size).toBe(12);
+  });
 });

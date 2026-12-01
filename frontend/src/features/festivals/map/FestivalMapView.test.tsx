@@ -247,6 +247,7 @@ describe("FestivalMapView", () => {
       expect(screen.getByRole("button", { name: /맛집·관광/ })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByText("한강뷰 카페")).toBeInTheDocument();
     });
+    expect(await screen.findByRole("button", { name: "주변 장소 8곳" })).toBeInTheDocument();
     expect(screen.queryByText("주변 맛집 7")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "주변 시설 2개 더보기" }));
     expect(screen.getByText("주변 맛집 7")).toBeInTheDocument();

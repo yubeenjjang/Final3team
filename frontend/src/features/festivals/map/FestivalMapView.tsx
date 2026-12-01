@@ -389,6 +389,11 @@ export function FestivalMapView({
   );
   // 렌더마다 새 배열을 넘기면 지도가 매번 다시 그려지므로 묶어 둔다.
   const mapMarkers = useMemo<KakaoMapMarker[]>(() => {
+    const facilitiesByMarkerId = new Map(
+      visibleFacilities.map((facility) => [`facility:${facility.facility_id}`, facility]),
+    );
+    const buildingKey = (address?: string | null) =>
+      (address ?? "").normalize("NFKC").toLocaleLowerCase("ko-KR").replace(/[^0-9a-z가-힣]/g, "");
     const facilityMarkers: KakaoMapMarker[] = visibleFacilities.map((facility) => ({
       id: `facility:${facility.facility_id}`,
       lat: facility.lat,
@@ -412,9 +417,14 @@ export function FestivalMapView({
       const members = [first];
       for (let index = remaining.length - 1; index >= 0; index -= 1) {
         const candidate = remaining[index];
+        const firstFacility = first.id ? facilitiesByMarkerId.get(first.id) : undefined;
+        const candidateFacility = candidate.id ? facilitiesByMarkerId.get(candidate.id) : undefined;
+        const firstAddress = buildingKey(firstFacility?.address);
+        const candidateAddress = buildingKey(candidateFacility?.address);
+        const sameBuilding = Boolean(firstAddress) && firstAddress === candidateAddress;
         const latMeters = (candidate.lat - first.lat) * 111_320;
         const lngMeters = (candidate.lng - first.lng) * 88_000;
-        if (Math.hypot(latMeters, lngMeters) <= 28) {
+        if (sameBuilding || Math.hypot(latMeters, lngMeters) <= 28) {
           members.push(candidate);
           remaining.splice(index, 1);
         }

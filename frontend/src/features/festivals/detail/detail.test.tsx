@@ -175,7 +175,7 @@ describe("F7 festival detail", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(heroImage).toHaveClass("festival-card-image");
     expect(heroImage.parentElement).toHaveClass("aspect-square");
-    expect(screen.getByLabelText("축제 상세 소개").firstElementChild).toHaveClass("grid");
+    expect(screen.getByLabelText("썸네일과 기본 정보")).toHaveClass("grid");
     expect(screen.queryByLabelText("축제 목록으로")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("공유하기")).not.toBeInTheDocument();
     expect(screen.getByText("테스트 한 줄 소개입니다.")).toBeInTheDocument();
