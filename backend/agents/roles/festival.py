@@ -161,7 +161,9 @@ class FestivalAgent:
         is_estimate = data.get("is_estimate") is True
         prefix = "오래된 자료입니다. " if status == "stale" else ""
         basis = "최근 4주 같은 요일·시간대 평균" if is_estimate else "관측"
-        answer = f"{prefix}{area['area_name']} 지역 혼잡은 {area['congest_level']}입니다. {basis} 기준 시각 {observed_at}. 행사장 내부나 이동 경로의 혼잡을 뜻하지 않습니다.{mock}"
+        source = data.get("source")
+        source_text = f" 출처 {source}." if isinstance(source, str) and source.strip() else ""
+        answer = f"{prefix}{area['area_name']} 지역 혼잡은 {area['congest_level']}입니다. {basis} 기준 시각 {observed_at}.{source_text} 행사장 내부나 이동 경로의 혼잡을 뜻하지 않습니다.{mock}"
         evidence = [{"festival_id": request.festival_id, "area_name": area["area_name"], "observed_at": observed_at, "status": status, "coverage": coverage, "is_estimate": is_estimate, "source": data.get("source")}]
         return self._end("answered", answer, trace + ["stale" if status == "stale" else "answer"], used, evidence)
 

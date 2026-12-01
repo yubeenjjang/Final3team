@@ -27,3 +27,5 @@ python -m unittest tests.agents.test_festival_graph_crowd_recheck -q
 ```
 
 이 통합 시험은 **주입한 모의 도구 응답과 고정 판단 함수**로 검증했다. A06 워커·실제 모델·서울시 API를 함께 실행한 결과가 아니다. 운영 요청에 `crowd_judge`를 전달하는 연결과 재조회 캐시 정책은 팀 결정 후 적용한다.
+
+12/8 발표에서 기존 Festival LangGraph 전이를 직접 보여주려면 `backend/`에서 `python -m agents.check_festival_crowd_graph --live-judge`를 실행한다. 이는 **실제 LLM 판단 + 첫·두 번째 모의 혼잡 응답**이며, 결과 JSON에 `judgment`·`tool_calls`·`trace`가 나온다. 기본 `check_crowd_recheck` 스크립트와 달리 기존 `festival_graph.py`를 실행한다. 사이트의 AI 질문 화면이나 실제 서울시 혼잡 API에 연결됐다고 설명하지 않는다.

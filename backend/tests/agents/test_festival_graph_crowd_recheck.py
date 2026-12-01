@@ -36,6 +36,7 @@ class FestivalCrowdRecheckGraphTests(unittest.TestCase):
                             for name, args in calls))
         self.assertIn("recheck_crowd", result.transitions)
         self.assertIn("모의 데이터", result.answer)
+        self.assertIn("출처 seoul_citydata", result.answer)
         self.assertEqual(result.reflection["reason"], "stale")
 
     def test_composite_keeps_detail_and_four_call_ceiling(self):
