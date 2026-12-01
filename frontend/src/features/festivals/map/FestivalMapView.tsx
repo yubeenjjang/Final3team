@@ -367,7 +367,7 @@ export function FestivalMapView({
     Icon: typeof TrainFront;
   }> = [
     { key: "transport", label: "교통", Icon: TrainFront },
-    { key: "food", label: "맛집·관광", Icon: Utensils },
+    { key: "food", label: "편의점·관광", Icon: Store },
     { key: "safety", label: "편의·안전", Icon: ShieldCheck },
   ];
 
@@ -606,7 +606,7 @@ export function FestivalMapView({
 
   const facilitySectionTitle: Record<FacilityGroup, string> = {
     transport: "주변 교통",
-    food: "주변 맛집·관광",
+    food: "주변 편의점·관광",
     safety: "주변 편의·안전시설",
   };
 

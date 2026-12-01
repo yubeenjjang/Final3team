@@ -14,7 +14,7 @@ from api.schemas.festival_info import FacilityCategory, FacilityItem
 
 _URL = "https://dapi.kakao.com/v2/local/search/category.json"
 _KEYWORD_URL = "https://dapi.kakao.com/v2/local/search/keyword.json"
-_CODES = {"food": "FD6", "attraction": "AT4"}
+_CODES = {"convenience_store": "CS2", "attraction": "AT4"}
 # 공공데이터(DB)에 없는 지역에서만 쓰는 보충 분류. 버스정류장·화장실·응급실·택시는 카카오 분류가 없다.
 FALLBACK_CODES = {"subway_station": "SW8", "parking": "PK6", "hospital": "HP8"}
 MATCH_RADII_M = {"bus_stop": 60, "subway_station": 150, "parking": 60, "hospital": 60}
