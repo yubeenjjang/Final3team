@@ -110,9 +110,10 @@ async def get_visit_forecast(
 @router.get("/{festival_id}/crowd")
 async def get_crowd(
     request: Request, festival_id: FestivalId, scenario: Scenario = None,
+    recheck: bool = False,
 ) -> RealCrowdResponse | CrowdResponse:
     if seoul_crowd.uses_real_crowd():
-        result = await seoul_crowd.get_service().get_crowd(festival_id)
+        result = await seoul_crowd.get_service().get_crowd(festival_id, bypass_cache=recheck)
     else:
         result = await mock_festival_info.get_crowd(festival_id, scenario)
     request.state.result_status = result.status

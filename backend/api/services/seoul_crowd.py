@@ -50,7 +50,7 @@ class SeoulCrowdService:
     def _quota(self) -> QuotaGuard:
         return QuotaGuard(now=self._now, crowd=True)
 
-    async def get_crowd(self, festival_id: str) -> RealCrowdResponse:
+    async def get_crowd(self, festival_id: str, *, bypass_cache: bool = False) -> RealCrowdResponse:
         festival = await find_festival(festival_id)
         if festival is None:
             raise ApiError(404, "FESTIVAL_NOT_FOUND", "축제를 찾을 수 없습니다.")
@@ -101,7 +101,7 @@ class SeoulCrowdService:
                 return response
 
         response.nearby_areas = await asyncio.gather(
-            *(self.get_area(area, distance) for area, distance in matches)
+            *(self.get_area(area, distance, bypass_cache=bypass_cache) for area, distance in matches)
         )
         successful = [area for area in response.nearby_areas if area.data is not None]
         if not successful:
@@ -133,10 +133,10 @@ class SeoulCrowdService:
             response.notices.append(notice)
         return response
 
-    async def get_area(self, area: SeoulArea, distance: float = 0.0) -> NearbyCrowdArea:
+    async def get_area(self, area: SeoulArea, distance: float = 0.0, *, bypass_cache: bool = False) -> NearbyCrowdArea:
         """Return a bounded, status-bearing reading for an official Seoul area."""
         try:
-            return await self._area_result(area, distance)
+            return await self._area_result(area, distance, bypass_cache=bypass_cache)
         except Exception:
             return NearbyCrowdArea(
                 area_code=area.code, area_name=area.name, distance_m=max(0.0, round(distance, 1)),
@@ -144,10 +144,10 @@ class SeoulCrowdService:
                 error=SourceError(code="SOURCE_RESULT_ERROR", message="서울시 혼잡 정보를 가져오지 못했어요.", retryable=True),
             )
 
-    async def _area_result(self, area: SeoulArea, distance: float) -> NearbyCrowdArea:
+    async def _area_result(self, area: SeoulArea, distance: float, *, bypass_cache: bool = False) -> NearbyCrowdArea:
         distance_m = max(0.1, round(distance, 1)) if distance > 0 else 0.0
         center, boundary = build_crowd_geometry(*area_geometry(area))
-        reading = await self._reading(area.code)
+        reading = await self._reading(area.code, bypass_cache=bypass_cache)
         if isinstance(reading, SourceError):
             return NearbyCrowdArea(
                 area_code=area.code, area_name=area.name, distance_m=distance_m,
@@ -178,9 +178,9 @@ class SeoulCrowdService:
             ),
         )
 
-    async def _reading(self, area_code: str) -> PopulationReading | SourceError:
+    async def _reading(self, area_code: str, *, bypass_cache: bool = False) -> PopulationReading | SourceError:
         cached = self._cache.get(area_code)
-        if cached is not None and self._clock() < cached[0]:
+        if not bypass_cache and cached is not None and self._clock() < cached[0]:
             return cached[1]
         self._cache.pop(area_code, None)
         task = self._inflight.get(area_code)

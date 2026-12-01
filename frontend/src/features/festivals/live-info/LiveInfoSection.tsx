@@ -200,6 +200,9 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
                     ) : area.error?.message ? (
                       <p className="text-[11px] text-muted">{area.error.message}</p>
                     ) : null}
+                    {area.data?.observed_at ? (
+                      <p className="text-[11px] text-muted">혼잡 관측 {formatDateTimeShort(area.data.observed_at)} · 출처 서울시 실시간 도시데이터</p>
+                    ) : null}
                     {area.status === "stale" && crowdState.data?.status !== "stale" ? (
                       <p className="text-[11px] font-semibold text-ink">
                         정보가 오래됐어요
@@ -238,6 +241,9 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
                       추정 인구 {area.population_min.toLocaleString("ko-KR")}~
                       {area.population_max.toLocaleString("ko-KR")}명
                     </p>
+                    {area.observed_at ? (
+                      <p className="text-[11px] text-muted">혼잡 관측 {formatDateTimeShort(area.observed_at)} · 출처 서울시 실시간 도시데이터</p>
+                    ) : null}
                   </li>
                 ))}
               </ul>

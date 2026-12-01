@@ -32,12 +32,15 @@ class FestivalApiTools:
             if "type" in args:
                 url += "?" + urlencode({"type": args["type"]})
         elif name in {"get_festival", "get_crowd"}:
-            if set(args) != {"festival_id"} or not isinstance(args["festival_id"], str):
+            expected = {"festival_id", "recheck"} if name == "get_crowd" and args.get("recheck") is True else {"festival_id"}
+            if set(args) != expected or not isinstance(args["festival_id"], str):
                 return self._invalid()
             festival_id = quote(args["festival_id"], safe="")
             url = f"{self.base_url}/festivals/{festival_id}"
             if name == "get_crowd":
                 url += "/crowd"
+                if args.get("recheck") is True:
+                    url += "?recheck=true"
         else:
             return self._invalid()
 

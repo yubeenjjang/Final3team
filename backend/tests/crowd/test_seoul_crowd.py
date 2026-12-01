@@ -473,6 +473,25 @@ def test_P4_success_cache_expires_at_sixty_seconds_and_rechecks_stale(
     asyncio.run(check())
 
 
+def test_agent_recheck_bypasses_cached_crowd() -> None:
+    calls = 0
+
+    def send(request: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return _observed(request)
+
+    async def check() -> None:
+        service = _service(send)
+        await service.get_crowd(_FESTIVAL)
+        await service.get_crowd(_FESTIVAL)
+        assert calls == 1
+        await service.get_crowd(_FESTIVAL, bypass_cache=True)
+        assert calls == 2
+
+    asyncio.run(check())
+
+
 @pytest.mark.parametrize("available", [True, False])
 def test_P3_positive_distance_below_rounding_threshold_stays_adjacent(
     monkeypatch: pytest.MonkeyPatch, available: bool,

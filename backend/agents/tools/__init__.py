@@ -114,6 +114,8 @@ class ToolExecutor:
         elif name in {"get_festival", "get_crowd", "get_official_notices", "get_facilities"}:
             festival_id = args.get("festival_id")
             expected = {"festival_id"}
+            if name == "get_crowd" and args.get("recheck") is True:
+                expected.add("recheck")
             if name == "get_facilities":
                 expected.add("category")
             if name == "get_official_notices" and "type" in args:
@@ -123,6 +125,8 @@ class ToolExecutor:
             path = "/festivals/" + quote(festival_id, safe="")
             if name == "get_crowd":
                 path += "/crowd"
+                if args.get("recheck") is True:
+                    path += "?recheck=true"
             elif name == "get_official_notices":
                 notice_type = args.get("type")
                 if notice_type is not None and (not isinstance(notice_type, str) or notice_type not in _NOTICE_TYPES):
