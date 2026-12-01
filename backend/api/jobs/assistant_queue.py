@@ -54,12 +54,22 @@ class PostgresAssistantQueue:
         with transaction() as db:
             row = db.execute(text("""
                 WITH due AS (
-                    SELECT run_id
-                      FROM public.assistant_runs
-                     WHERE run_kind = 'chat' AND purged_at IS NULL AND attempt < :max_attempts
-                       AND run_status IN ('queued', 'retrying') AND next_attempt_at <= now()
-                       AND (started_at IS NULL OR started_at + make_interval(secs => :total) > now())
-                     ORDER BY next_attempt_at, run_id
+                    SELECT current_run.run_id
+                      FROM public.assistant_runs AS current_run
+                     WHERE current_run.run_kind = 'chat' AND current_run.purged_at IS NULL
+                       AND current_run.attempt < :max_attempts
+                       AND current_run.run_status IN ('queued', 'retrying')
+                       AND current_run.next_attempt_at <= now()
+                       AND (current_run.started_at IS NULL OR current_run.started_at + make_interval(secs => :total) > now())
+                       AND NOT EXISTS (
+                           SELECT 1 FROM public.assistant_runs AS earlier
+                           WHERE earlier.conversation_id = current_run.conversation_id
+                             AND earlier.run_kind = 'chat' AND earlier.purged_at IS NULL
+                             AND earlier.run_status IN ('queued', 'retrying', 'running')
+                             AND (earlier.queued_at, earlier.run_id)
+                                 < (current_run.queued_at, current_run.run_id)
+                       )
+                     ORDER BY current_run.next_attempt_at, current_run.run_id
                      LIMIT 1 FOR UPDATE SKIP LOCKED
                 )
                 UPDATE public.assistant_runs AS runs

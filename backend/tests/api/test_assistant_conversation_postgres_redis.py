@@ -98,7 +98,18 @@ def test_registered_conversation_carries_selection_and_rejects_other_owner(monke
 
         changed = submit(users[0], FESTIVAL_B)
         assert changed["conversation_id"] == conversation_id
-        consume(FESTIVAL_B)
+        # A later follow-up must wait while the selection-changing run is active.
+        overlapping_follow_up = submit(users[0])
+        changing_claim = queue.claim()
+        assert changing_claim is not None and changing_claim.run_id == changed["run_id"]
+        assert queue.claim() is None
+        changing_job = queue.load(changing_claim)
+        assert changing_job.query.context.festival_id == FESTIVAL_B
+        queue.finish(changing_claim, AgentResult(answer="확인했습니다."))
+        follow_up_claim = queue.claim()
+        assert follow_up_claim is not None and follow_up_claim.run_id == overlapping_follow_up["run_id"]
+        assert queue.load(follow_up_claim).query.context.festival_id == FESTIVAL_B
+        queue.finish(follow_up_claim, AgentResult(answer="확인했습니다."))
         assert store.load(conversation_id).festival_id == FESTIVAL_B
         consume_id = submit(users[0])["conversation_id"]
         assert consume_id == conversation_id
