@@ -58,13 +58,16 @@ def create_user_engine(settings: DBSettings | None = None) -> "AsyncEngine":
     return engine
 
 
-def create_service_engine(settings: DBSettings | None = None) -> "Engine":
+def create_service_engine(
+    settings: DBSettings | None = None, *, connect_args: dict[str, object] | None = None,
+) -> "Engine":
     """수집·감지·Celery 작업용 동기 풀(RLS 우회 계정)."""
     from sqlalchemy import create_engine
 
     settings = settings or load_db_settings()
     engine = create_engine(
         _connection_url(settings, "service"),
+        connect_args=connect_args or {},
         pool_pre_ping=True,
         pool_reset_on_return=None,
     )

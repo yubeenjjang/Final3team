@@ -71,6 +71,20 @@ async def get_facilities(
                 grouped[row.category].append(row)
         for category, items in grouped.items():
             items.sort(key=lambda item: (item.distance_m, item.facility_id))
+            if category == "bus_stop":
+                items = items[:limit_per_category]
+                aligned_items, aligned_count = await kakao_places.align_bus_stops(items)
+                if aligned_count:
+                    for index, aligned in enumerate(aligned_items):
+                        if aligned is items[index]:
+                            continue
+                        aligned.distance_m = round(
+                            distance_m(festival.lat, festival.lng, aligned.lat, aligned.lng), 1,
+                        )
+                        if aligned.distance_m <= radius_m:
+                            items[index] = aligned
+                            kakao_used = True
+                    items.sort(key=lambda item: (item.distance_m, item.facility_id))
             response.items.extend(items[:limit_per_category])
             response.categories_status[category] = "ok" if items else "unverified"
         # 시설 DB(서울 공공데이터)가 비어 있는 지역은 지하철역·주차장·병원만 카카오로 보충한다.

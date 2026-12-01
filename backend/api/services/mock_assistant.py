@@ -2,6 +2,8 @@ import secrets
 import string
 from datetime import datetime
 
+from starlette.concurrency import run_in_threadpool
+
 from api.errors import ApiError
 from api.mocks.store import (
     AssistantRun,
@@ -86,7 +88,37 @@ def create_run(
 
 
 def _accepted(run: AssistantRun) -> dict[str, object]:
-    return assistant.accepted(run.run_id, run.conversation_id, "queued", run.access_token, True)
+    return assistant.accepted(
+        run.run_id, run.conversation_id, "queued", run.access_token,
+        not assistant.uses_assistant_openai(),
+    )
+
+
+def _run_real_assistant(run_id: str, request: AssistantRequest) -> dict[str, object]:
+    # Import lazily: assistant_runner imports this module for its mock fallback.
+    from api.jobs.assistant_runner import AgentResult, RunInput, get_runner, is_transient
+
+    try:
+        result = get_runner().run(RunInput(run_id, request), lambda _: None)
+    except Exception as error:
+        result = AgentResult(error_code=assistant.FAILURE_CODE, retryable=is_transient(error))
+    error_code = result.error_code or (None if result.answer else assistant.FAILURE_CODE)
+    if error_code:
+        return {
+            "run_status": "failed",
+            "error": assistant.failure(error_code, result.retryable),
+            "used_tools": [tool.model_dump() for tool in result.used_tools],
+            "evidence": [],
+            "is_mock": result.is_mock,
+        }
+    return {
+        "run_status": "succeeded",
+        "answer": result.answer,
+        "used_tools": [tool.model_dump() for tool in result.used_tools],
+        "evidence": [item.model_dump(mode="json") for item in result.evidence],
+        "route_request_id": result.route_request_id,
+        "is_mock": result.is_mock,
+    }
 
 
 async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]:
@@ -100,7 +132,11 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
         if run.started_at is None:
             run.started_at = _now()
         elif run.outcome is None:
-            run.outcome = await complete_run(run.request)
+            run.outcome = (
+                await run_in_threadpool(_run_real_assistant, run.run_id, run.request)
+                if assistant.uses_assistant_openai()
+                else await complete_run(run.request)
+            )
             run.ended_at = _now()
         return {
             "run_id": run.run_id,
@@ -117,7 +153,7 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
             "queued_at": run.queued_at,
             "started_at": run.started_at,
             "ended_at": run.ended_at,
-            "is_mock": True,
+            "is_mock": not assistant.uses_assistant_openai(),
             **(run.outcome or {}),
         }
 

@@ -21,7 +21,7 @@ Name = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{1,63}$")]
 
 
 class UsedTool(BaseModel):
-    tool: Literal["search_festivals", "get_festival", "get_crowd", "get_facilities",
+    tool: Literal["search_festivals", "get_festival", "get_crowd", "get_weather", "get_facilities",
                   "get_official_notices", "request_return_route", "get_route_request_status"]
     ok: bool
     error_code: Code | None = None
