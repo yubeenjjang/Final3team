@@ -1,0 +1,14 @@
+실행 날짜: 2026-12-01 KST (사용자 제공 맥북 터미널 출력)
+코드 커밋: dayoung 30cb252
+환경: macOS, Python 3.14.7, 일회용 pgvector/pgvector:pg17 PostgreSQL
+DB 준비: shared.db.migrate에서 001~030 적용, 시험용 noldaga_app 역할 비밀번호 설정
+실행 위치: 저장소 backend/
+명령: python -m pytest tests/api/test_rag_documents_postgres.py -q -rs
+
+. [100%]
+1 passed, 17 warnings in 0.70s
+
+경고: LangSmith의 asyncio.iscoroutinefunction 사용에 대한 Python 3.14 DeprecationWarning 17건.
+시험 범위: 같은 일회용 DB에서 관리자 승인 API, 승인 전 검색·답변 보류, 승인 후 문서 ID·출처 URL 인용, 개정본 승인 후 효력 경계와 새 문서 인용, 반려·권한·checksum 처리를 검사.
+임베딩 벡터와 답변 생성 함수는 고정 시험 값이다. OpenAI 모델 호출, 운영 DB, A06 챗봇 화면 연결의 결과가 아니다.
+원출력의 개인 임시 경로와 일회용 DB 비밀번호는 이 증빙에서 제외했다.
