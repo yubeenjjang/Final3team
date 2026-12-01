@@ -208,8 +208,8 @@ describe("F6 festival explore", () => {
     expect(screen.getByLabelText("인기있는 축제 목록").querySelector(".grid-cols-2")).not.toBeNull();
 
     const image = screen.getAllByAltText("첫 번째 축제")[0];
-    expect(image.className).toContain("object-cover");
-    expect(image.parentElement?.className).toContain("aspect-[3/2]");
+    expect(image).toHaveClass("object-cover", "object-[50%_10%]");
+    expect(image.parentElement).toHaveClass("aspect-square");
     expect(screen.queryByText("출처: 한국관광공사")).not.toBeInTheDocument();
     const favoriteButton = screen.getAllByRole("button", { name: "찜하기" })[0];
     expect(favoriteButton.className).toContain("bg-transparent");

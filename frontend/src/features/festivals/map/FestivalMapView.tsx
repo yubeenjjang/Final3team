@@ -169,6 +169,7 @@ export function FestivalMapView({
   const [festivalMenuOpen, setFestivalMenuOpen] = useState(false);
   const [festivalMarkerSelected, setFestivalMarkerSelected] = useState(false);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
+  const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const [facilityFocus, setFacilityFocus] = useState<KakaoMapPoint>();
   const [visibleFacilityCount, setVisibleFacilityCount] = useState(FACILITY_LIST_PAGE_SIZE);
   const festivalInfoRef = useRef<HTMLElement | null>(null);
@@ -306,6 +307,7 @@ export function FestivalMapView({
     setFestivalMenuOpen(false);
     setFestivalMarkerSelected(false);
     setSelectedFacilityId(null);
+    setSelectedClusterId(null);
     setFacilityFocus(undefined);
     setVisibleFacilityCount(FACILITY_LIST_PAGE_SIZE);
   }
@@ -316,6 +318,7 @@ export function FestivalMapView({
     setFacilities([]);
     setFacilitiesLoading(true);
     setSelectedFacilityId(null);
+    setSelectedClusterId(null);
     setVisibleFacilityCount(FACILITY_LIST_PAGE_SIZE);
   }
 
@@ -385,8 +388,56 @@ export function FestivalMapView({
     orderedVisibleFacilities.length - visibleFacilityCount,
   );
   // 렌더마다 새 배열을 넘기면 지도가 매번 다시 그려지므로 묶어 둔다.
-  const mapMarkers = useMemo<KakaoMapMarker[]>(
-    () => [
+  const mapMarkers = useMemo<KakaoMapMarker[]>(() => {
+    const facilityMarkers: KakaoMapMarker[] = visibleFacilities.map((facility) => ({
+      id: `facility:${facility.facility_id}`,
+      lat: facility.lat,
+      lng: facility.lng,
+      title: `${facility.name} · ${FACILITY_LABELS[facility.category]}`,
+      label: FACILITY_SYMBOLS[facility.category],
+      centered: facility.category === "bus_stop",
+      icon:
+        facility.category === "subway_station"
+          ? "subway" as const
+          : facility.category === "toilet"
+            ? "toilet" as const
+            : undefined,
+      variant: facilityGroup,
+      selected: selectedFacilityId === facility.facility_id,
+    }));
+    const clustered: KakaoMapMarker[] = [];
+    const remaining = [...facilityMarkers];
+    while (remaining.length) {
+      const first = remaining.shift()!;
+      const members = [first];
+      for (let index = remaining.length - 1; index >= 0; index -= 1) {
+        const candidate = remaining[index];
+        const latMeters = (candidate.lat - first.lat) * 111_320;
+        const lngMeters = (candidate.lng - first.lng) * 88_000;
+        if (Math.hypot(latMeters, lngMeters) <= 28) {
+          members.push(candidate);
+          remaining.splice(index, 1);
+        }
+      }
+      if (members.length === 1) {
+        clustered.push(first);
+        continue;
+      }
+      members.sort((left, right) => (left.title ?? "").localeCompare(right.title ?? "", "ko"));
+      const clusterId = `cluster:${members.map((member) => member.id).join("|")}`;
+      clustered.push({
+        id: clusterId,
+        lat: members.reduce((sum, member) => sum + member.lat, 0) / members.length,
+        lng: members.reduce((sum, member) => sum + member.lng, 0) / members.length,
+        title: `주변 장소 ${members.length}곳`,
+        label: String(members.length),
+        centered: true,
+        variant: facilityGroup,
+        selected: selectedClusterId === clusterId,
+        clusterMembers: members,
+      });
+    }
+    return [
       ...(selected
         ? [{
             id: `festival:${selected.festival_id}`,
@@ -399,32 +450,23 @@ export function FestivalMapView({
             selected: festivalMarkerSelected,
           }]
         : []),
-      ...visibleFacilities.map((facility) => ({
-        id: `facility:${facility.facility_id}`,
-        lat: facility.lat,
-        lng: facility.lng,
-        title: `${facility.name} · ${FACILITY_LABELS[facility.category]}`,
-        label: FACILITY_SYMBOLS[facility.category],
-        centered: facility.category === "bus_stop",
-        icon:
-          facility.category === "subway_station"
-            ? "subway" as const
-            : facility.category === "toilet"
-              ? "toilet" as const
-              : undefined,
-        variant: facilityGroup,
-        selected: selectedFacilityId === facility.facility_id,
-      })),
-    ],
-    [facilityGroup, festivalMarkerSelected, selected, selectedFacilityId, visibleFacilities],
-  );
+      ...clustered,
+    ];
+  }, [facilityGroup, festivalMarkerSelected, selected, selectedClusterId, selectedFacilityId, visibleFacilities]);
 
   const handleMarkerClick = useCallback((marker: KakaoMapMarker) => {
+    if (marker.id?.startsWith("cluster:")) {
+      setFestivalMarkerSelected(false);
+      setSelectedFacilityId(null);
+      setSelectedClusterId((current) => current === marker.id ? null : marker.id!);
+      return;
+    }
     if (marker.id?.startsWith("facility:")) {
       const facilityId = marker.id.slice("facility:".length);
       const index = orderedVisibleFacilities.findIndex((facility) => facility.facility_id === facilityId);
       if (index === -1) return;
       setFestivalMarkerSelected(false);
+      setSelectedClusterId(null);
       setSelectedFacilityId(facilityId);
       const requiredCount = Math.ceil((index + 1) / FACILITY_LIST_PAGE_SIZE) * FACILITY_LIST_PAGE_SIZE;
       setVisibleFacilityCount((count) => Math.max(count, requiredCount));
@@ -436,6 +478,7 @@ export function FestivalMapView({
     if (marker.id?.startsWith("festival:")) {
       setFestivalMarkerSelected(true);
       setSelectedFacilityId(null);
+      setSelectedClusterId(null);
       window.requestAnimationFrame(() => {
         festivalInfoRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
       });

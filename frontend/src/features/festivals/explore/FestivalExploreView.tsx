@@ -327,7 +327,7 @@ export function FestivalExploreView({
           {[0, 1, 2, 3].map((skeleton) => (
             <div
               key={skeleton}
-              className={`${mode === "list" ? "aspect-[3/2]" : "h-64"} animate-pulse rounded-card border border-line-light bg-surface`}
+              className={`${mode === "list" ? "aspect-square" : "h-64"} animate-pulse rounded-card border border-line-light bg-surface`}
             />
           ))}
         </div>

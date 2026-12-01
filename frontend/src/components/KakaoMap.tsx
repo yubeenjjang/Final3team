@@ -27,6 +27,8 @@ export interface KakaoMapMarker extends KakaoMapPoint {
   selected?: boolean;
   caption?: string;
   centered?: boolean;
+  /** 같은 위치에 겹친 장소를 숫자 마커 하나와 선택 목록으로 표시한다. */
+  clusterMembers?: KakaoMapMarker[];
 }
 
 export type KakaoMapPolyline = Array<[number, number]>;
@@ -288,7 +290,9 @@ export function KakaoMap({
 function createMarkerElement(
   marker: KakaoMapMarker,
   onMarkerClick?: (marker: KakaoMapMarker) => void,
-): HTMLButtonElement {
+): HTMLElement {
+  const root = document.createElement("div");
+  root.className = "festival-map-marker-wrap";
   const button = document.createElement("button");
   button.type = "button";
   button.className = [
@@ -313,5 +317,28 @@ function createMarkerElement(
   button.title = marker.title ?? "지도 위치";
   button.setAttribute("aria-label", marker.title ?? "지도 위치");
   if (onMarkerClick) button.addEventListener("click", () => onMarkerClick(marker));
-  return button;
+  root.appendChild(button);
+
+  if (marker.selected && marker.clusterMembers?.length) {
+    const list = document.createElement("div");
+    list.className = "festival-map-cluster-list";
+    list.setAttribute("role", "menu");
+    list.setAttribute("aria-label", "겹친 주변 장소");
+    marker.clusterMembers.forEach((member) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "festival-map-cluster-list__item";
+      item.setAttribute("role", "menuitem");
+      item.textContent = member.title ?? "주변 장소";
+      if (onMarkerClick) {
+        item.addEventListener("click", (event) => {
+          event.stopPropagation();
+          onMarkerClick(member);
+        });
+      }
+      list.appendChild(item);
+    });
+    root.appendChild(list);
+  }
+  return root;
 }

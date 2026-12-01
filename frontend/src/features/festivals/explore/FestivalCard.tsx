@@ -40,7 +40,7 @@ export function FestivalCard({
         data-testid={`festival-card-${item.festival_id}`}
         className="group block w-full min-w-0 overflow-hidden rounded-card-lg bg-surface shadow-card transition-shadow hover:shadow-md"
       >
-        <div className="relative aspect-[3/2] w-full overflow-hidden bg-surface-soft/45">
+        <div className="relative aspect-square w-full overflow-hidden bg-surface-soft/45">
           {showImage && item.thumbnail_url ? (
             <>
               <Image
@@ -50,7 +50,7 @@ export function FestivalCard({
                 sizes="(max-width: 767px) 40vw, 180px"
                 unoptimized
                 onError={() => setFailedSrc(item.thumbnail_url ?? null)}
-                className="bg-ink/5 object-cover object-center transition-transform duration-200 group-hover:scale-[1.02]"
+                className="bg-ink/5 object-cover object-[50%_10%] transition-transform duration-200 group-hover:scale-[1.02]"
               />
             </>
           ) : (

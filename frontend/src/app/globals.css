@@ -194,6 +194,58 @@ select {
   transform-origin: bottom center;
   transition: filter 150ms ease, transform 150ms ease;
 }
+.festival-map-marker-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.festival-map-cluster-list {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  bottom: calc(100% + 0.55rem);
+  width: max-content;
+  min-width: 12rem;
+  max-width: min(18rem, 72vw);
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid rgb(226 232 240 / 95%);
+  border-radius: 0.75rem;
+  background: white;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 22%);
+}
+.festival-map-cluster-list::after {
+  position: absolute;
+  left: 50%;
+  bottom: -0.35rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  transform: translateX(-50%) rotate(45deg);
+  border-right: 1px solid rgb(226 232 240 / 95%);
+  border-bottom: 1px solid rgb(226 232 240 / 95%);
+  background: white;
+  content: "";
+}
+.festival-map-cluster-list__item {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 0.65rem 0.8rem;
+  border-bottom: 1px solid rgb(241 245 249);
+  color: #1f2937;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.festival-map-cluster-list__item:last-child { border-bottom: 0; }
+.festival-map-cluster-list__item:hover,
+.festival-map-cluster-list__item:focus-visible {
+  background: #fff1f5;
+  color: #f43f75;
+  outline: none;
+}
 .festival-map-marker--centered {
   transform-origin: center;
 }
