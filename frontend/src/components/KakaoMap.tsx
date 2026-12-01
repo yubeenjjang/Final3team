@@ -8,7 +8,10 @@ import {
   type KakaoMapInstance,
   type KakaoMarkerInstance,
   type KakaoPolylineInstance,
+  type KakaoPolygonInstance,
 } from "@/lib/kakao";
+import type { CrowdPolygon, RoadLine } from "@/features/festivals/map/crowdLayer";
+import { crowdColor, roadStyle } from "@/features/festivals/map/crowdLayer";
 
 export interface KakaoMapPoint {
   lat: number;
@@ -23,8 +26,12 @@ export type KakaoMapPolyline = Array<[number, number]>;
 
 export interface KakaoMapProps {
   center: KakaoMapPoint;
+  onLoadFailure?: () => void;
   markers?: KakaoMapMarker[];
   polylines?: KakaoMapPolyline[];
+  crowdPolygons?: CrowdPolygon[];
+  roadLines?: RoadLine[];
+  fitBounds?: boolean;
   level?: number;
   className?: string;
 }
@@ -44,8 +51,12 @@ function resolveAccentStrokeColor(): string {
 
 export function KakaoMap({
   center,
+  onLoadFailure,
   markers = [],
   polylines = [],
+  crowdPolygons = [],
+  roadLines = [],
+  fitBounds = true,
   level = 4,
   className = "h-56 w-full",
 }: KakaoMapProps) {
@@ -54,7 +65,9 @@ export function KakaoMap({
   const overlaysRef = useRef<{
     markers: KakaoMarkerInstance[];
     polylines: KakaoPolylineInstance[];
-  }>({ markers: [], polylines: [] });
+    crowdPolygons: KakaoPolygonInstance[];
+    roadLines: KakaoPolylineInstance[];
+  }>({ markers: [], polylines: [], crowdPolygons: [], roadLines: [] });
   // 마지막으로 화면 범위를 맞춘 기준(중심·확대 수준·경로). 마커만 바뀔 때는 범위를 다시 맞추지 않는다.
   const viewRef = useRef<{ key: string; fitted: boolean } | null>(null);
 
@@ -80,6 +93,7 @@ export function KakaoMap({
           center.lat,
           center.lng,
           level,
+          fitBounds,
           polylines.map((path) => path.length).join("."),
         ].join("|");
         const viewChanged = viewRef.current?.key !== viewKey;
@@ -100,9 +114,13 @@ export function KakaoMap({
 
         overlaysRef.current.markers.forEach((m) => m.setMap(null));
         overlaysRef.current.polylines.forEach((p) => p.setMap(null));
+        overlaysRef.current.crowdPolygons.forEach((p) => p.setMap(null));
+        overlaysRef.current.roadLines.forEach((p) => p.setMap(null));
 
         const nextMarkers: KakaoMarkerInstance[] = [];
         const nextPolylines: KakaoPolylineInstance[] = [];
+        const nextCrowdPolygons: KakaoPolygonInstance[] = [];
+        const nextRoadLines: KakaoPolylineInstance[] = [];
         const bounds = new maps.LatLngBounds();
         let pointCount = 0;
 
@@ -140,14 +158,45 @@ export function KakaoMap({
           nextPolylines.push(polyline);
         }
 
+        for (const area of crowdPolygons) {
+          const rings = area.rings.map((ring) => ring.map(([lat, lng]) => new maps.LatLng(lat, lng)));
+          if (!rings.length) continue;
+          nextCrowdPolygons.push(new maps.Polygon({
+            path: rings.length === 1 ? rings[0] : rings,
+            map,
+            strokeWeight: 2,
+            strokeColor: crowdColor(area.level),
+            strokeOpacity: 0.9,
+            fillColor: crowdColor(area.level),
+            fillOpacity: 0.32,
+          }));
+        }
+        for (const road of roadLines) {
+          nextRoadLines.push(new maps.Polyline({
+            path: road.path.map(([lat, lng]) => new maps.LatLng(lat, lng)),
+            map, strokeWeight: roadStyle(road.level).weight + 2,
+            strokeColor: "#ffffff", strokeOpacity: 0.76, strokeStyle: "solid",
+          }));
+        }
+        for (const road of roadLines) {
+          nextRoadLines.push(new maps.Polyline({
+            path: road.path.map(([lat, lng]) => new maps.LatLng(lat, lng)),
+            map, strokeWeight: roadStyle(road.level).weight,
+            strokeColor: roadStyle(road.level).color,
+            strokeOpacity: roadStyle(road.level).opacity, strokeStyle: "solid",
+          }));
+        }
+
         overlaysRef.current = {
           markers: nextMarkers,
           polylines: nextPolylines,
+          crowdPolygons: nextCrowdPolygons,
+          roadLines: nextRoadLines,
         };
 
         // 검색어 입력 등으로 마커 수만 바뀔 때 매번 setBounds하면 지도가 갑자기 확대·축소된다.
         // 중심·경로가 바뀐 뒤 처음 한 번만 범위를 맞춘다.
-        if (pointCount >= 2 && viewRef.current && !viewRef.current.fitted) {
+        if (fitBounds && pointCount >= 2 && viewRef.current && !viewRef.current.fitted) {
           map.setBounds(bounds);
           viewRef.current.fitted = true;
         }
@@ -155,13 +204,14 @@ export function KakaoMap({
       .catch(() => {
         if (!cancelled) {
           setFailedKey(apiKey);
+          onLoadFailure?.();
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [apiKey, center.lat, center.lng, level, markers, polylines]);
+  }, [apiKey, center.lat, center.lng, level, markers, polylines, crowdPolygons, roadLines, fitBounds, onLoadFailure]);
 
   if (loadFailed) {
     return (

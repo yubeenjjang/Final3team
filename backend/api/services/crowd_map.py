@@ -1,9 +1,10 @@
 """Festival crowd map data. The response keeps unavailable layers explicit."""
 
+import asyncio
 from math import isfinite
 
 from api.errors import ApiError
-from api.services import facilities, seoul_crowd
+from api.services import facilities, seoul_crowd, seoul_road_traffic
 from api.services.festival_lookup import find_festival
 from api.services.seoul_areas import classify_areas, load_catalog
 from api.services.seoul_crowd_mapping import approved_area_codes, needs_human_review
@@ -24,7 +25,7 @@ async def get_crowd_map(festival_id: str) -> dict[str, object]:
     catalog = load_catalog()
     layers: dict[str, object] = {
         "population": {"status": "unsupported", "features": []},
-        "road_traffic": {"status": "unavailable", "features": [], "reason": "road_link_geometry_unverified"},
+        "road_traffic": {"status": "unavailable", "features": [], "reason": "no_approved_mapping"},
         "metro_access": {"status": "unavailable", "features": [], "reason": "facility_positions_unavailable"},
     }
     result: dict[str, object] = {
@@ -41,6 +42,7 @@ async def get_crowd_map(festival_id: str) -> dict[str, object]:
     lat, lng = festival.lat, festival.lng
     if lat is None or lng is None or not (isfinite(lat) and isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180):
         layers["population"] = {"status": "unavailable", "features": [], "reason": "missing_coordinates"}
+        layers["road_traffic"] = {"status": "unavailable", "features": [], "reason": "missing_coordinates"}
         return result
 
     result["center"] = {"lat": lat, "lng": lng}
@@ -51,9 +53,13 @@ async def get_crowd_map(festival_id: str) -> dict[str, object]:
         selected = [area for area in catalog.areas if area.code in codes]
         if selected:
             service = seoul_crowd.get_service()
+            road_enabled = seoul_road_traffic.uses_real_roads()
+            population_task = asyncio.gather(*(service.get_area(area) for area in selected))
+            road_task = (asyncio.gather(*(seoul_road_traffic.get_service().get_area(area.code) for area in selected))
+                         if road_enabled else None)
+            population_readings = await population_task
             features = []
-            for area in selected:
-                reading = await service.get_area(area)
+            for area, reading in zip(selected, population_readings, strict=True):
                 properties = {
                     "area_code": area.code, "area_name": area.name, "status": reading.status,
                     "source": "seoul_citydata", "observed_at": None,
@@ -72,10 +78,31 @@ async def get_crowd_map(festival_id: str) -> dict[str, object]:
                           "stale" if any(f["properties"]["status"] == "stale" for f in features) else "unavailable",
                 "features": features,
             }
+            if road_task is not None:
+                road_readings = await road_task
+                road_features: dict[str, dict[str, object]] = {}
+                for reading in road_readings:
+                    for feature in reading["features"]:
+                        props = feature["properties"]
+                        key = props["link_id"]
+                        previous = road_features.get(key)
+                        if previous is None or props["observed_at"] > previous["properties"]["observed_at"]:
+                            road_features[key] = feature
+                road_status = ("ok" if any(r["status"] == "ok" for r in road_readings) else
+                               "stale" if any(r["status"] == "stale" for r in road_readings) else "unavailable")
+                layers["road_traffic"] = {
+                    "status": road_status,
+                    "features": list(road_features.values()),
+                    "source": "seoul_citydata", "scope": "approved_areas_only",
+                    "notice": "차량 도로 소통이며 관측 구역 주변 링크만 표시합니다. 시각은 도로 섹션 기준입니다.",
+                }
+            else:
+                layers["road_traffic"]["reason"] = "road_provider_not_real"
         else:
             layers["population"] = {"status": "unavailable", "features": [], "reason": "no_approved_mapping"}
     else:
         layers["population"] = {"status": "unavailable", "features": [], "reason": "crowd_provider_not_real"}
+        layers["road_traffic"] = {"status": "unavailable", "features": [], "reason": "crowd_provider_not_real"}
 
     try:
         facility_result = await facilities.get_facilities(festival_id, ["subway_station"], 500, 50)

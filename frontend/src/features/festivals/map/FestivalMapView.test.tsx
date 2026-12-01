@@ -17,6 +17,18 @@ describe("FestivalMapView", () => {
   it("loads located festivals and moves the fallback map when a festival is selected", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("/crowd-map")) {
+        const busan = url.includes("fst_map_002");
+        return Response.json({
+          festival_id: busan ? "fst_map_002" : "fst_map_001",
+          coverage: { scope: "seoul_only", region_code: busan ? "BUSAN" : "SEOUL", supported: !busan },
+          layers: { population: busan
+            ? { status: "unsupported", reason: "outside_seoul", features: [] }
+            : { status: "ok", features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [[[126.97, 37.57], [126.98, 37.57], [126.98, 37.58], [126.97, 37.57]]] }, properties: { area_code: "POI009", area_name: "광화문·덕수궁", status: "ok", congest_level: "보통", population_min: 1000, population_max: 2000, observed_at: "2026-11-26T09:00:00+09:00", source: "seoul_citydata" } }] },
+            road_traffic: busan ? { status: "unsupported", features: [] } : { status: "ok", features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [[126.97, 37.57], [126.98, 37.57]] }, properties: { link_id: "101", road_name: "종로", congest_level: "서행", speed_kmh: 20, observed_at: "2026-11-26T09:05:00+09:00", time_scope: "road_section", status: "ok", source: "seoul_citydata" } }] },
+          },
+        });
+      }
       if (url.includes("/facilities")) {
         const food = url.includes("food%2Cattraction") || url.includes("food,attraction");
         return Response.json({
@@ -106,11 +118,17 @@ describe("FestivalMapView", () => {
     expect(screen.queryByRole("button", { name: /내 위치/ })).not.toBeInTheDocument();
     expect(await screen.findByRole("application", { name: "광화문 겨울빛 축제 지도" })).toBeInTheDocument();
     await screen.findByText("주변 지하철역");
-    expect(await screen.findByText("보통")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText("보통").length).toBeGreaterThan(0));
+    expect(await screen.findByText(/광화문·덕수궁/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "인파 혼잡 켜짐" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "차량 도로 소통 꺼짐" }));
+    expect(screen.getByRole("button", { name: "차량 도로 소통 켜짐" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/주변 도로 1개 링크/)).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" }), {
       target: { value: "해운대" },
     });
     expect(await screen.findByRole("application", { name: "해운대 빛축제 지도" })).toBeInTheDocument();
+    expect(await screen.findByText("서울 외 지역은 인파 지도를 지원하지 않아요.")).toBeInTheDocument();
     expect(screen.getByText("해운대 빛축제 (부산)")).toBeInTheDocument();
     const searchUrl = fetchMock.mock.calls
       .map(([input]) => new URL(String(input), "http://localhost"))
@@ -145,6 +163,7 @@ describe("FestivalMapView", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://localhost");
       if (url.pathname.includes("/facilities")) return Response.json({ items: [] });
+      if (url.pathname.endsWith("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
       if (url.pathname.includes("/crowd")) return Response.json({ status: "ok", areas: [] });
       const q = url.searchParams.get("q");
       const items = q === "없는축제"
@@ -184,6 +203,7 @@ describe("FestivalMapView", () => {
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
       if (url.pathname.endsWith("/facilities")) return Response.json({ items: [] });
+      if (url.pathname.endsWith("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
       if (url.pathname.endsWith("/crowd")) return Response.json({ status: "ok", areas: [] });
       if (url.searchParams.get("q")) return new Response("boom", { status: 500 });
       return Response.json({
@@ -226,6 +246,7 @@ describe("FestivalMapView", () => {
           ],
         });
       }
+      if (url.pathname.endsWith("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
       if (url.pathname.includes("/crowd")) return Response.json({ status: "ok", areas: [] });
       if (url.pathname.endsWith("/festivals/fst_map_ended")) {
         return Response.json({

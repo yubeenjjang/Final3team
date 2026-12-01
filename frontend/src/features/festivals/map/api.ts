@@ -29,6 +29,49 @@ export interface MapCrowd {
   color: "green" | "yellow" | "orange" | "red";
 }
 
+export type CrowdMapStatus = "ok" | "stale" | "unavailable" | "unsupported";
+export interface CrowdMapFeature {
+  type: "Feature";
+  geometry: { type: "Polygon" | "MultiPolygon"; coordinates: number[][][] | number[][][][] };
+  properties: {
+    area_code: string;
+    area_name: string;
+    status: CrowdMapStatus;
+    congest_level: MapCrowd["level"] | null;
+    population_min: number | null;
+    population_max: number | null;
+    observed_at: string | null;
+    source: string;
+  };
+}
+export interface CrowdMapResponse {
+  festival_id: string;
+  coverage: { scope: string; supported: boolean; region_code: string };
+  layers: {
+    population: { status: CrowdMapStatus; features: CrowdMapFeature[]; reason?: string };
+    road_traffic?: { status: CrowdMapStatus; features: RoadMapFeature[]; reason?: string; notice?: string };
+  };
+}
+
+export interface RoadMapFeature {
+  type: "Feature";
+  geometry: { type: "LineString"; coordinates: number[][] };
+  properties: {
+    link_id: string;
+    road_name: string;
+    congest_level: "원활" | "서행" | "정체";
+    speed_kmh: number;
+    observed_at: string;
+    time_scope: "road_section";
+    status: CrowdMapStatus;
+    source: "seoul_citydata";
+  };
+}
+
+export function getCrowdMap(festivalId: string, signal?: AbortSignal): Promise<CrowdMapResponse> {
+  return apiGet<CrowdMapResponse>(`/festivals/${encodeURIComponent(festivalId)}/crowd-map`, { signal });
+}
+
 interface FacilitiesResponse {
   items: MapFacility[];
 }

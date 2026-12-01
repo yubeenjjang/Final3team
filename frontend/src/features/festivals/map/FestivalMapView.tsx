@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
@@ -29,12 +29,15 @@ import {
   FACILITY_LABELS,
   FACILITY_SYMBOLS,
   getMapCrowd,
+  getCrowdMap,
   listMapFacilities,
   type FacilityGroup,
   type FacilityCategory,
   type MapCrowd,
+  type CrowdMapResponse,
   type MapFacility,
 } from "./api";
+import { crowdColor, crowdPolygons, crowdStatusText, roadColor, roadLines } from "./crowdLayer";
 
 type LocatedFestival = FestivalListItem & { lat: number; lng: number };
 
@@ -80,6 +83,12 @@ export function FestivalMapView({
   const [facilitiesLoading, setFacilitiesLoading] = useState(true);
   const [crowd, setCrowd] = useState<MapCrowd | null>(null);
   const [crowdLoading, setCrowdLoading] = useState(true);
+  const [crowdMap, setCrowdMap] = useState<CrowdMapResponse | null>(null);
+  const [crowdMapLoading, setCrowdMapLoading] = useState(true);
+  const [crowdLayerEnabled, setCrowdLayerEnabled] = useState(true);
+  const [roadLayerEnabled, setRoadLayerEnabled] = useState(false);
+  const [kakaoLoadFailed, setKakaoLoadFailed] = useState(false);
+  const handleKakaoLoadFailure = useCallback(() => setKakaoLoadFailed(true), []);
   const [festivalMenuOpen, setFestivalMenuOpen] = useState(false);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
 
@@ -179,6 +188,16 @@ export function FestivalMapView({
   useEffect(() => {
     if (!selected) return;
     const controller = new AbortController();
+    getCrowdMap(selected.festival_id, controller.signal)
+      .then((value) => { if (!controller.signal.aborted) setCrowdMap(value); })
+      .catch(() => { if (!controller.signal.aborted) setCrowdMap(null); })
+      .finally(() => { if (!controller.signal.aborted) setCrowdMapLoading(false); });
+    return () => controller.abort();
+  }, [selected]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const controller = new AbortController();
     getMapCrowd(selected.festival_id, controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) setCrowd(value);
@@ -199,6 +218,8 @@ export function FestivalMapView({
     setFacilitiesLoading(true);
     setCrowd(null);
     setCrowdLoading(true);
+    setCrowdMap(null);
+    setCrowdMapLoading(true);
     setFestivalMenuOpen(false);
     setSelectedFacilityId(null);
   }
@@ -296,6 +317,10 @@ export function FestivalMapView({
     orange: "bg-crowd-orange text-ink",
     red: "bg-crowd-red text-ink",
   };
+  const populationLayer = crowdMap?.layers.population;
+  const shownCrowdPolygons = useMemo(() => crowdLayerEnabled ? crowdPolygons(crowdMap) : [], [crowdLayerEnabled, crowdMap]);
+  const shownRoadLines = useMemo(() => roadLayerEnabled ? roadLines(crowdMap) : [], [roadLayerEnabled, crowdMap]);
+  const visibleCrowdAreas = populationLayer?.features.filter((feature) => feature.properties.status === "ok") ?? [];
 
   const facilitySectionTitle: Record<FacilityGroup, string> = {
     transport: "주변 교통",
@@ -496,23 +521,47 @@ export function FestivalMapView({
           </div>
 
           <section aria-label="축제 위치 지도" className="relative">
-            {kakaoKey ? (
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <button type="button" aria-pressed={crowdLayerEnabled} onClick={() => setCrowdLayerEnabled((value) => !value)}
+                className={crowdLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
+                인파 혼잡 {crowdLayerEnabled ? "켜짐" : "꺼짐"}
+              </button>
+              <button type="button" aria-pressed={roadLayerEnabled} onClick={() => setRoadLayerEnabled((value) => !value)}
+                className={roadLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
+                차량 도로 소통 {roadLayerEnabled ? "켜짐" : "꺼짐"}
+              </button>
+              <span className="text-[10px] text-muted">관측 구역 밖은 정보 없음</span>
+            </div>
+            {kakaoKey && !kakaoLoadFailed ? (
               <KakaoMap
                 center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
+                onLoadFailure={handleKakaoLoadFailure}
                 markers={kakaoMarkers}
-                level={12}
+                crowdPolygons={shownCrowdPolygons}
+                roadLines={shownRoadLines}
+                fitBounds={false}
+                level={5}
                 className="h-[360px] w-full"
               />
             ) : (
               <OpenStreetMap
                 center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
                 title={selectedFacility?.name ?? selected.name}
-                markers={visibleFacilities.map((facility) => ({
-                  lat: facility.lat,
-                  lng: facility.lng,
-                  title: facility.name,
-                  label: FACILITY_SYMBOLS[facility.category],
-                }))}
+                markers={[
+                  ...mapFestivals.map((festival) => ({
+                    lat: festival.lat,
+                    lng: festival.lng,
+                    title: festival.name,
+                  })),
+                  ...visibleFacilities.map((facility) => ({
+                    lat: facility.lat,
+                    lng: facility.lng,
+                    title: facility.name,
+                    label: FACILITY_SYMBOLS[facility.category],
+                  })),
+                ]}
+                crowdPolygons={shownCrowdPolygons}
+                roadLines={shownRoadLines}
                 className="h-[320px] w-full"
               />
             )}
@@ -521,6 +570,32 @@ export function FestivalMapView({
                 ? "주변 시설 확인 중"
                 : `${FACILITY_LABELS[FACILITY_GROUPS[facilityGroup][0]]} 등 ${facilities.length}곳`}
             </span>
+          </section>
+
+          {roadLayerEnabled ? <section aria-label="차량 도로 소통 정보" className="rounded-card border border-line-light bg-surface p-3 text-xs">
+            <div className="mb-2 flex gap-3" aria-label="차량 도로 소통 범례">
+              {(["원활", "서행", "정체"] as const).map((level) => <span key={level} className="inline-flex items-center gap-1"><span className="h-1 w-5 rounded-full shadow-[0_0_0_1px_white]" style={{ backgroundColor: roadColor(level) }} />{level}</span>)}
+            </div>
+            <p>{shownRoadLines.length ? `선택한 축제 주변 도로 ${shownRoadLines.length}개 링크의 차량 소통 정보입니다.` :
+              crowdMapLoading ? "도로 정보 확인 중" : crowdMap?.layers.road_traffic?.status === "stale" ? "도로 관측 정보가 오래되어 표시하지 않았어요." : "표시할 도로 소통 정보가 없어요."}</p>
+            {shownRoadLines.length ? <p className="mt-1">도로 섹션 기준 {new Date(shownRoadLines[0].observedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</p> : null}
+            <p className="mt-1 text-[10px] text-muted">출처: 서울시 실시간 도시데이터 · 도로 섹션 기준 시각이며 서울 전체 도로를 뜻하지 않아요.</p>
+          </section> : null}
+
+          <section aria-label="인파 혼잡 관측 정보" className="rounded-card border border-line-light bg-surface p-3 text-xs">
+            <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1" aria-label="인파 혼잡 범례">
+              {(["여유", "보통", "약간 붐빔", "붐빔"] as const).map((level) => (
+                <span key={level} className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-sm" style={{ backgroundColor: crowdColor(level) }} />{level}</span>
+              ))}
+            </div>
+            {crowdMapLoading ? <p>인파 관측 정보 확인 중</p> : visibleCrowdAreas.length ? (
+              <ul className="space-y-1">{visibleCrowdAreas.map((feature) => (
+                <li key={feature.properties.area_code}>
+                  <strong>{feature.properties.area_name}</strong> · {feature.properties.congest_level} · 추정 {feature.properties.population_min?.toLocaleString()}~{feature.properties.population_max?.toLocaleString()}명 · 관측 {feature.properties.observed_at ? new Date(feature.properties.observed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "시각 없음"}
+                </li>
+              ))}</ul>
+            ) : <p>{crowdMap ? crowdStatusText(populationLayer!.status, populationLayer?.reason) : "인파 지도를 불러오지 못했어요."}</p>}
+            <p className="mt-2 text-[10px] text-muted">출처: 서울시 실시간 도시데이터 · 관측 구역의 인파이며 행사장 내부 혼잡과 다를 수 있어요.</p>
           </section>
 
           <section aria-label="주변 시설 목록" className="-mx-4 rounded-t-[28px] border-t border-line-light bg-surface px-4 pb-2 pt-3 shadow-[0_-8px_24px_rgba(52,53,54,0.08)]">

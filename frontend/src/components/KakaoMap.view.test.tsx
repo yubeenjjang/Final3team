@@ -20,6 +20,9 @@ const maps = {
   Polyline: vi.fn(function (this: { setMap: () => void }) {
     this.setMap = vi.fn();
   }),
+  Polygon: vi.fn(function (this: { setMap: () => void }) {
+    this.setMap = vi.fn();
+  }),
 } as unknown as KakaoMapsNamespace;
 
 vi.mock("@/lib/kakao", () => ({
@@ -52,5 +55,25 @@ describe("KakaoMap view range", () => {
     rerender(<KakaoMap center={{ lat: 35.16, lng: 129.16 }} markers={two} />);
     await waitFor(() => expect(map.setBounds).toHaveBeenCalledTimes(2));
     expect(map.setCenter).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the selected festival center when a map contains distant festival markers", async () => {
+    render(<KakaoMap center={{ lat: 37.57, lng: 126.98 }} level={5} fitBounds={false}
+      markers={[{ lat: 37.57, lng: 126.98 }, { lat: 35.16, lng: 129.16 }]} />);
+    await waitFor(() => expect(maps.Marker).toHaveBeenCalledTimes(2));
+    expect(map.setBounds).not.toHaveBeenCalled();
+  });
+
+  it("draws the festival pin, population area, and road link together", async () => {
+    render(<KakaoMap center={{ lat: 37.559542, lng: 126.994739 }} fitBounds={false}
+      markers={[{ lat: 37.559542, lng: 126.994739, title: "서울한국춤페스티벌" }]}
+      crowdPolygons={[{ areaCode: "POI091", name: "남산공원", level: "여유", rings: [[[37.55, 126.99], [37.56, 126.99], [37.56, 127]]] }]}
+      roadLines={[{ linkId: "road-1", name: "퇴계로", level: "서행", speedKmh: 20, observedAt: "2026-12-01T10:00:00+09:00", path: [[37.55, 126.99], [37.56, 127]] }]}
+    />);
+    await waitFor(() => expect(maps.Polygon).toHaveBeenCalledOnce());
+    expect(maps.Marker).toHaveBeenCalledOnce();
+    expect(maps.Polyline).toHaveBeenCalledTimes(2);
+    expect(maps.Polyline).toHaveBeenNthCalledWith(1, expect.objectContaining({ strokeColor: "#ffffff" }));
+    expect(map.setBounds).not.toHaveBeenCalled();
   });
 });
