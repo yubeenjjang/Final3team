@@ -16,3 +16,14 @@ python -m unittest tests.agents.test_crowd_reflection_model -q
 **12/1 실제 모델 판단 리허설:** 사용자가 macOS에서 `dayoung a6fcdaa`를 받은 뒤 `--live-judge` 실행 결과를 공유했다. 모델 `gpt-6.2-sol`이 11:10 관측과 12:00 기준의 50분 차이를 계산해 `recheck`를 선택했다. 같은 축제·구역의 두 번째 **모의** 관측(11:55)을 검증해 `answered`, 도구 호출 2회, 총 393토큰이었다. 답변에는 `seoul_citydata`·관측 시각·모의 표시가 있었다. [공유 출력](Festival_crowd_recheck_live_judge_2026-12-01.json)에 핵심 필드를 보존했다. 정확한 실행 명령·시각·Python 버전은 이 출력에 없으므로 기록하지 않는다. `as_of=2026-12-08`은 시연용 가상 기준 시각이며 12/8 실호출을 뜻하지 않는다.
 
 **팀 결정 후 남은 연결:** 운영 `Festival Agent` 전이, 재조회 시 캐시 정책, 혼잡 응답의 원본/캐시 구분, 발표 전 한국춤 축제와 남산공원 연결 확인. 이 연결 전에는 운영 동작이 바뀌지 않는다.
+
+## 기존 Festival LangGraph 선택 연결
+
+`backend/agents/festival_graph.py`에도 `crowd_judge`와 `crowd_now`를 전달할 때만 재확인 전이가 작동하도록 연결했다. 기본 호출의 기존 `stale` 안내는 바뀌지 않는다. 선택 연결에서는 혼잡 단독 요청이 오래되면 모델 판단 뒤 같은 ID의 `get_crowd`를 한 번 더 호출한다. 검색→상세→혼잡 복합 요청도 이전 호출에 재시도가 없으면 총 4회 안에서 재확인한다. 앞 단계에서 재시도를 써서 이미 4회에 도달했다면 새 호출 없이 `partial`로 끝낸다. 모델 결정 이유는 `FestivalResult.reflection`에 남긴다.
+
+```bash
+cd backend
+python -m unittest tests.agents.test_festival_graph_crowd_recheck -q
+```
+
+이 통합 시험은 **주입한 모의 도구 응답과 고정 판단 함수**로 검증했다. A06 워커·실제 모델·서울시 API를 함께 실행한 결과가 아니다. 운영 요청에 `crowd_judge`를 전달하는 연결과 재조회 캐시 정책은 팀 결정 후 적용한다.

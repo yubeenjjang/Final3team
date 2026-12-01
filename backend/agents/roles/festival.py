@@ -37,6 +37,7 @@ class FestivalResult:
     transitions: list[str] = field(default_factory=list)
     used_tools: list[dict[str, Any]] = field(default_factory=list)
     handoff_target: str | None = None
+    reflection: dict[str, Any] | None = None
 
 
 class FestivalAgent:

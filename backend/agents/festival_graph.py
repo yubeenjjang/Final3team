@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
 from time import monotonic
 from typing import Any, Callable, Mapping, TypedDict
 
@@ -10,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 
 from agents.roles.festival import FestivalAgent, FestivalRequest, FestivalResult, ToolCall
 from agents.self_reflection import run_reflected_detail
+from agents.crowd_recheck import _reading
 
 MAX_TOOL_CALLS = 4  # Three normal stages plus one transient retry.
 
@@ -31,12 +32,18 @@ class FestivalGraphState(TypedDict, total=False):
     tool_call_count: int
     timeout_s: float
     reflection_record: dict[str, Any]
+    crowd_first: dict[str, Any]
+    crowd_as_of: datetime
+    crowd_judgment: dict[str, Any]
+    crowd_pending: bool
 
 
 def build_festival_graph(call_tool: ToolCall, *, timeout_s: float = 30.0,
                          clock: Callable[[], float] = monotonic,
                          reflect_judge: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None,
-                         as_of: date | None = None):
+                         as_of: date | None = None,
+                         crowd_judge: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None,
+                         crowd_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
     """Compile a bounded graph; callers provide resolved intent and slots."""
     if reflect_judge is not None and as_of is None:
         raise ValueError("as_of is required for W28 detail reflection")
@@ -122,10 +129,18 @@ def build_festival_graph(call_tool: ToolCall, *, timeout_s: float = 30.0,
 
     def validate(state: FestivalGraphState) -> dict[str, Any]:
         request = state["request"]
+        stage = state["stage"]
+        if crowd_judge is not None and stage == "crowd":
+            selected_id = state.get("selected_festival_id") or request.festival_id
+            checked_at = crowd_now()
+            status, _ = _reading(state["response"], selected_id, checked_at)
+            if status == "stale" or (isinstance(state["response"].get("data"), dict)
+                                     and state["response"]["data"].get("status") == "stale"):
+                return {"crowd_first": state["response"], "crowd_as_of": checked_at,
+                        "crowd_pending": True, "trace": state["trace"] + ["stale_detected"]}
         if request.intent != "search_detail_crowd":
             result = agent.validate(request, state["response"], list(state["trace"]), state["used_tools"])
             return {"result": result, "trace": result.transitions}
-        stage = state["stage"]
         phase_request = FestivalRequest(stage, festival_id=state.get("selected_festival_id"),
                                         region=request.region, date_from=request.date_from,
                                         date_to=request.date_to, q=request.q, status=request.status,
@@ -140,6 +155,68 @@ def build_festival_graph(call_tool: ToolCall, *, timeout_s: float = 30.0,
                     "evidence": state["evidence"] + result.evidence,
                     "trace": result.transitions[:-1] + ["advance_crowd"]}
         return _finish_composite(state, result)
+
+    def crowd_unavailable(state: FestivalGraphState, reason: str) -> dict[str, Any]:
+        trace = state["trace"] + [reason, "END"]
+        parts = state.get("parts") or []
+        answer = " ".join(parts + ["현재 축제 주변 혼잡은 확인할 수 없습니다."])
+        result = FestivalResult("partial" if parts else "unavailable", answer,
+                                state.get("evidence") or [], trace, state["used_tools"])
+        return {"result": result, "trace": trace, "crowd_pending": False}
+
+    def reflect_crowd(state: FestivalGraphState) -> dict[str, Any]:
+        selected_id = state.get("selected_festival_id") or state["request"].festival_id
+        status, reading = _reading(state["crowd_first"], selected_id, state["crowd_as_of"])
+        if status != "stale" or reading is None:
+            return crowd_unavailable(state, "stale_invalid")
+        if clock() >= state["deadline_at"] or state["tool_call_count"] >= MAX_TOOL_CALLS:
+            result = _budget_result(state, state["trace"] + ["reflect_crowd"])
+            return {"result": result, "trace": result.transitions, "crowd_pending": False}
+        try:
+            judgment = dict(crowd_judge({"festival_id": selected_id, "source": reading["source"],
+                                         "area_code": reading["area_code"],
+                                         "observed_at": reading["observed_at"],
+                                         "as_of": state["crowd_as_of"].isoformat()}))
+        except (OSError, TimeoutError, ValueError, TypeError):
+            return crowd_unavailable(state, "judge_unavailable")
+        if clock() >= state["deadline_at"]:
+            result = _budget_result(state, state["trace"] + ["reflect_crowd"])
+            return {"result": result, "trace": result.transitions, "crowd_pending": False}
+        if judgment.get("decision") != "recheck" or judgment.get("reason") != "stale":
+            return {**crowd_unavailable(state, "judge_abstain"), "crowd_judgment": judgment}
+        return {"crowd_judgment": judgment, "trace": state["trace"] + ["judge_recheck"]}
+
+    def recheck_crowd(state: FestivalGraphState) -> dict[str, Any]:
+        if clock() >= state["deadline_at"] or state["tool_call_count"] >= MAX_TOOL_CALLS:
+            result = _budget_result(state, state["trace"] + ["recheck_crowd"])
+            return {"result": result, "trace": result.transitions, "crowd_pending": False}
+        try:
+            response = dict(call_tool("get_crowd", state["args"]))
+        except (OSError, TimeoutError):
+            response = {"ok": False, "error": {"code": "TOOL_TIMEOUT"}}
+        error = response.get("error") or {}
+        used = state["used_tools"] + [{"tool": "get_crowd", "ok": response.get("ok") is True,
+                                         "error_code": error.get("code")}]
+        updated = {"response": response, "used_tools": used,
+                   "tool_call_count": state["tool_call_count"] + 1,
+                   "trace": state["trace"] + ["recheck_crowd"]}
+        if clock() >= state["deadline_at"]:
+            result = _budget_result({**state, **updated}, updated["trace"])
+            return {**updated, "result": result, "trace": result.transitions, "crowd_pending": False}
+        return updated
+
+    def verify_crowd(state: FestivalGraphState) -> dict[str, Any]:
+        selected_id = state.get("selected_festival_id") or state["request"].festival_id
+        first_status, old = _reading(state["crowd_first"], selected_id, state["crowd_as_of"])
+        second_status, new = _reading(state["response"], selected_id, crowd_now())
+        if (first_status != "stale" or old is None or second_status != "fresh" or new is None
+                or old["area_code"] != new["area_code"] or new["observed"] <= old["observed"]):
+            return crowd_unavailable(state, "recheck_unavailable")
+        phase_request = FestivalRequest("crowd", festival_id=selected_id)
+        phase = agent.validate(phase_request, state["response"], list(state["trace"]), state["used_tools"])
+        if state["request"].intent == "search_detail_crowd":
+            return {**_finish_composite(state, phase), "crowd_pending": False}
+        return {"result": phase, "trace": phase.transitions, "crowd_pending": False}
 
     def error(state: FestivalGraphState) -> dict[str, Any]:
         if ((state["response"].get("error") or {}).get("retryable")
@@ -176,6 +253,9 @@ def build_festival_graph(call_tool: ToolCall, *, timeout_s: float = 30.0,
     graph.add_node("retry", retry)
     graph.add_node("validate", validate)
     graph.add_node("error", error)
+    graph.add_node("reflect_crowd", reflect_crowd)
+    graph.add_node("recheck_crowd", recheck_crowd)
+    graph.add_node("verify_crowd", verify_crowd)
     graph.add_edge(START, "interpret")
     graph.add_conditional_edges("interpret", lambda s: "done" if "result" in s else "slots", {"done": END, "slots": "check_slots"})
     graph.add_conditional_edges("check_slots", lambda s: "done" if "result" in s else
@@ -185,7 +265,14 @@ def build_festival_graph(call_tool: ToolCall, *, timeout_s: float = 30.0,
     graph.add_edge("select_tool", "call_tool")
     graph.add_conditional_edges("call_tool", after_call, {"validate": "validate", "retry": "retry", "error": "error", "done": END})
     graph.add_edge("retry", "call_tool")
-    graph.add_conditional_edges("validate", lambda s: "done" if "result" in s else "next", {"done": END, "next": "select_tool"})
+    graph.add_conditional_edges("validate", lambda s: "done" if "result" in s else
+        "reflect_crowd" if s.get("crowd_pending") else "next",
+        {"done": END, "reflect_crowd": "reflect_crowd", "next": "select_tool"})
+    graph.add_conditional_edges("reflect_crowd", lambda s: "done" if "result" in s else "recheck_crowd",
+                                {"done": END, "recheck_crowd": "recheck_crowd"})
+    graph.add_conditional_edges("recheck_crowd", lambda s: "done" if "result" in s else "verify_crowd",
+                                {"done": END, "verify_crowd": "verify_crowd"})
+    graph.add_edge("verify_crowd", END)
     graph.add_edge("error", END)
     return graph.compile()
 
@@ -193,7 +280,13 @@ def build_festival_graph(call_tool: ToolCall, *, timeout_s: float = 30.0,
 def run_festival_graph(call_tool: ToolCall, request: FestivalRequest, *, timeout_s: float = 30.0,
                        clock: Callable[[], float] = monotonic,
                        reflect_judge: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None,
-                       as_of: date | None = None) -> FestivalResult:
+                       as_of: date | None = None,
+                       crowd_judge: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None,
+                       crowd_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> FestivalResult:
     state = build_festival_graph(call_tool, timeout_s=timeout_s, clock=clock,
-        reflect_judge=reflect_judge, as_of=as_of).invoke({"request": request})
-    return state["result"]
+        reflect_judge=reflect_judge, as_of=as_of, crowd_judge=crowd_judge,
+        crowd_now=crowd_now).invoke({"request": request})
+    result = state["result"]
+    if crowd_judge is not None and state.get("crowd_judgment"):
+        result.reflection = state["crowd_judgment"]
+    return result
