@@ -11,7 +11,7 @@ from api.jobs.assistant_runner import AgentResult, RunInput
 from api.repositories.assistant import register, transaction
 from api.schemas.assistant import AssistantRequest
 from api.services import assistant
-from agents.conversation_memory import ConversationMemoryStore, resolve_festival_id
+from agents.conversation_memory import ConversationMemoryStore, advance_memory, resolve_festival_id
 
 ATTEMPT_SECONDS = 30
 RETRY_SECONDS = 5
@@ -43,6 +43,34 @@ _ACTIVE_CLAIM = """
 
 def _claim_params(claim: Claim) -> dict:
     return {"run_id": claim.run_id, "attempt": claim.attempt, "total": TOTAL_SECONDS}
+
+
+def _save_agent_selection(row, result: AgentResult) -> None:
+    """Carry a verified name search to Redis while the completed DB row is locked."""
+    if (row is None or row["run_status"] != "succeeded" or not row["conversation_id"]
+            or (row["execution_context"] or {}).get("festival_id")
+            or not result.selected_festival_id or result.is_mock
+            or not any(tool.tool == "search_festivals" and tool.ok for tool in result.used_tools)):
+        return
+    redis_url = os.environ.get("REDIS_URL")
+    if not redis_url:
+        return
+    from redis import Redis
+    from redis.exceptions import RedisError
+
+    client = None
+    try:
+        client = Redis.from_url(redis_url, socket_connect_timeout=1, socket_timeout=1)
+        store = ConversationMemoryStore(client)
+        previous = store.load(row["conversation_id"])
+        store.save(row["conversation_id"], advance_memory(
+            previous, festival_id=result.selected_festival_id))
+    except (RedisError, ValueError, TypeError, json.JSONDecodeError):
+        # The answer remains valid when the optional conversation cache is down.
+        pass
+    finally:
+        if client is not None:
+            client.close()
 
 
 class PostgresAssistantQueue:
@@ -160,7 +188,7 @@ class PostgresAssistantQueue:
                 answer = assistant.ROUTE_ANSWER if route_id else "귀가 화면에서 경로를 확인해 주세요."
             error = result.error_code or (None if answer else assistant.FAILURE_CODE)
             # Respect cancellation/deletion and never let a late attempt replace the terminal state.
-            db.execute(text(f"""
+            completed = db.execute(text(f"""
                 WITH stamp AS (SELECT clock_timestamp() AS at)
                 UPDATE public.assistant_runs SET
                     run_status = CASE WHEN CAST(:error AS text) IS NULL AND stamp.at <= started_at + make_interval(secs => :total)
@@ -175,13 +203,16 @@ class PostgresAssistantQueue:
                     used_tools = CAST(:tools AS jsonb), evidence = CAST(:evidence AS jsonb),
                     is_mock = :is_mock, ended_at = stamp.at
                 FROM stamp WHERE {_ACTIVE_CLAIM}
+                RETURNING conversation_id, execution_context, run_status
             """), {
                 **_claim_params(claim), "error": error, "failed_code": assistant.FAILURE_CODE,
                 "answer": assistant.mask_private_text(answer) if answer and not error else None,
                 "route_id": route_id, "retryable": result.retryable or retry, "is_mock": result.is_mock,
                 "tools": json.dumps([tool.model_dump() for tool in result.used_tools]),
                 "evidence": json.dumps([item.model_dump(mode="json") for item in result.evidence]) if not error else "[]",
-            })
+            }).mappings().one_or_none()
+            if not error and answer:
+                _save_agent_selection(completed, result)
 
     def maintain(self) -> None:
         with transaction() as db:

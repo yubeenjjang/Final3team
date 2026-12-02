@@ -20,7 +20,7 @@ from agents.conversation_memory import ConversationMemoryStore, TTL_SECONDS
 from api.errors import ApiError
 from api.ingestion.db import create_ingestion_engine
 from api.jobs.assistant_queue import PostgresAssistantQueue
-from api.jobs.assistant_runner import AgentResult
+from api.jobs.assistant_runner import AgentResult, UsedTool
 from api.schemas.assistant import AssistantRequest
 from api.services.assistant import RunAccess
 from shared.db import session as sessions
@@ -54,6 +54,7 @@ def test_registered_conversation_carries_selection_and_rejects_other_owner(monke
     queue = PostgresAssistantQueue()
     redis = Redis.from_url(LOCAL_REDIS, socket_connect_timeout=1, socket_timeout=1)
     conversation_id = None
+    name_conversation_id = None
 
     def submit(user_id, festival_id=None):
         query = AssistantRequest.model_validate({
@@ -115,6 +116,31 @@ def test_registered_conversation_carries_selection_and_rejects_other_owner(monke
         assert consume_id == conversation_id
         consume(FESTIVAL_B)
 
+        # A separate conversation can remember one exact, real search result
+        # only after the agent has returned a successful answer.
+        name_query = AssistantRequest.model_validate({
+            "request_id": str(uuid4()), "message": "시험 축제 날씨 알려 주세요",
+        })
+        name_run = queue.enqueue(name_query, name_query.model_dump(mode="json"), RunAccess(users[0]))
+        name_conversation_id = name_run["conversation_id"]
+        name_claim = queue.claim()
+        assert name_claim is not None and name_claim.run_id == name_run["run_id"]
+        assert queue.load(name_claim).query.context.festival_id is None
+        queue.finish(name_claim, AgentResult(
+            answer="시험 축제 날씨입니다.", selected_festival_id=FESTIVAL_A,
+            used_tools=[UsedTool(tool="search_festivals", ok=True)],
+        ))
+        assert store.load(name_conversation_id).festival_id == FESTIVAL_A
+        follow_query = AssistantRequest.model_validate({
+            "request_id": str(uuid4()), "conversation_id": name_conversation_id,
+            "message": "그 축제 혼잡도는 어때요?",
+        })
+        follow_run = queue.enqueue(follow_query, follow_query.model_dump(mode="json"), RunAccess(users[0]))
+        follow_claim = queue.claim()
+        assert follow_claim is not None and follow_claim.run_id == follow_run["run_id"]
+        assert queue.load(follow_claim).query.context.festival_id == FESTIVAL_A
+        queue.finish(follow_claim, AgentResult(answer="혼잡도를 확인했습니다."))
+
         # Redis client creation can fail before any GET. An explicit request
         # still reaches the agent; no cached selection is assumed.
         submit(users[0], FESTIVAL_B)
@@ -136,5 +162,7 @@ def test_registered_conversation_carries_selection_and_rejects_other_owner(monke
     finally:
         if conversation_id:
             redis.delete(ConversationMemoryStore._key(conversation_id))
+        if name_conversation_id:
+            redis.delete(ConversationMemoryStore._key(name_conversation_id))
         redis.close()
         engine.dispose()
