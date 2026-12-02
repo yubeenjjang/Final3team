@@ -40,6 +40,15 @@ def uses_assistant_db() -> bool:
     return os.environ.get("ASSISTANT_PROVIDER") == "db"
 
 
+def uses_assistant_openai() -> bool:
+    """Use the in-memory run store with the configured real agent runner.
+
+    This mode is intended for local UI verification where PostgreSQL and the
+    separate worker are not running. Production keeps the DB-backed worker.
+    """
+    return os.environ.get("ASSISTANT_PROVIDER") == "openai"
+
+
 def now() -> datetime:
     return datetime.now(timezone.utc)
 

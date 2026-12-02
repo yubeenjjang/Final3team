@@ -1,0 +1,17 @@
+{
+  "is_mock": false,
+  "query": {"q": "서울한국춤페스티벌", "region": "SEOUL"},
+  "total": 1,
+  "items": [
+    {
+      "festival_id": "fst_01M8CTH3WSE4YSK36D81HYHP22",
+      "name": "서울한국춤페스티벌",
+      "region_code": "SEOUL",
+      "start_date": "2026-12-07",
+      "end_date": "2026-12-08",
+      "event_status": "upcoming",
+      "source": "tourapi",
+      "last_synced_at": "2026-12-01T06:00:05.433196+09:00"
+    }
+  ]
+}

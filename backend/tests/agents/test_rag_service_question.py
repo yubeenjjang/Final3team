@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from agents.rag.service_question import answer_published_festival_question
+from agents.rag.service_question import answer_published_festival_question, main
 
 
 class _Connection:
@@ -53,6 +53,24 @@ class ServiceQuestionTests(unittest.TestCase):
         self.assertEqual(result["citation_ids"], ["D1"])
         self.assertIs(answer.call_args.args[0], connection)
         self.assertEqual(answer.call_args.kwargs["selected_festival_name"], "서울빛초롱축제")
+
+    @patch("agents.rag.service_question.answer_published_festival_question")
+    @patch("shared.db.connection.create_service_engine")
+    @patch("shared.config.load_db_settings")
+    def test_cli_closes_read_only_service_connection(self, settings, create_engine, answer):
+        args = ["service_question", "--festival-id", "fst_123456", "--question", "언제 시작해요?",
+                "--embedding-version", "v1"]
+        answer.return_value = {"decision": "answer"}
+        with patch("sys.argv", args), patch.dict("os.environ", {"OPENAI_API_KEY": "test-only"}), patch("builtins.print"):
+            main()
+        create_engine.assert_called_once_with(settings.return_value, connect_args={
+            "connect_timeout": 5, "options": "-c default_transaction_read_only=on",
+        })
+        engine = create_engine.return_value
+        connection = engine.raw_connection.return_value
+        self.assertIs(answer.call_args.args[0], connection)
+        connection.close.assert_called_once_with()
+        engine.dispose.assert_called_once_with()
 
 
 if __name__ == "__main__":

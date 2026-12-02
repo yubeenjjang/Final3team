@@ -96,6 +96,55 @@ class RouteAgentTests(unittest.TestCase):
         self.assertNotIn("route_candidates", str(ready))
         self.assertEqual(len(requests), 2)
 
+    def test_shared_executor_synchronous_ready_retains_only_provenance(self):
+        def transport(request, _timeout):
+            self.assertEqual(request.get_method(), "POST")
+            self.assertTrue(request.full_url.endswith("/routes/return"))
+            return 200, {"X-Route-Access-Token": "private-token"}, {
+                "route_request_id": "RR01", "route_status": "ready",
+                "completed_valid_route": True, "provider": "tmap",
+                "queried_at": "2026-11-30T12:00:00+09:00", "is_mock": False,
+                "route_candidates": [{"path": "private-route-body"}],
+            }
+
+        executor = ToolExecutor("https://example.test/api/v1", ROUTE_TOOLS, transport=transport)
+        agent = RouteAgent(lambda name, args: executor.execute(
+            name, args, operation_id="route-operation-ready"))
+        result = agent.request(RouteRequest("F01", {"query": "서울역"}))
+        self.assertEqual(result.outcome, "answered")
+        self.assertEqual(result.used_tools, ["request_return_route"])
+        self.assertEqual(result.evidence["provider"], "tmap")
+        self.assertEqual(result.evidence["queried_at"], "2026-11-30T12:00:00+09:00")
+        self.assertIn("출처: tmap", result.answer)
+        self.assertIn("조회 시각", result.answer)
+        self.assertNotIn("private-token", str(result))
+        self.assertNotIn("private-route-body", str(result))
+
+    def test_shared_executor_failed_routes_keep_error_codes(self):
+        for status, code, phrase in (
+            ("unavailable", "ROUTE_NO_RESULT", "찾지 못했습니다"),
+            ("timed_out", "ROUTE_TIMEOUT", "초과"),
+        ):
+            with self.subTest(status=status):
+                def transport(_request, _timeout):
+                    return 200, {}, {
+                        "route_request_id": "RR01", "route_status": status,
+                        "completed_valid_route": False,
+                        "error": {"code": code, "message": "supplier detail"},
+                        "route_candidates": [{"path": "private-route-body"}],
+                    }
+
+                executor = ToolExecutor("https://example.test/api/v1", ROUTE_TOOLS,
+                                        transport=transport)
+                agent = RouteAgent(lambda name, args: executor.execute(
+                    name, args, operation_id="route-operation-failure"))
+                result = agent.request(RouteRequest("F01", {"query": "서울역"}))
+                self.assertEqual(result.outcome, "unavailable")
+                self.assertEqual(result.evidence["error_code"], code)
+                self.assertIn(phrase, result.answer)
+                self.assertNotIn("supplier detail", str(result))
+                self.assertNotIn("private-route-body", str(result))
+
 
 if __name__ == "__main__":
     unittest.main()

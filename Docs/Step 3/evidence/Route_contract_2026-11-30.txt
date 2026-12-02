@@ -1,0 +1,23 @@
+Date: 2026-11-30 KST
+Code base before commit: dayoung 987d354 plus two Route Agent contract tests
+Environment: Windows, Python 3.14.8, langgraph 1.2.24
+Working directory: backend/
+
+<temporary-venv>/Scripts/python.exe -m unittest tests.agents.test_route_agent -q
+----------------------------------------------------------------------
+Ran 8 tests in 0.001s
+
+OK
+
+<temporary-venv>/Scripts/python.exe -m unittest discover -s tests/agents -q
+ResourceWarning: Implicitly cleaning up <HTTPError 404: 'FESTIVAL_NOT_FOUND'>
+ResourceWarning: Implicitly cleaning up <HTTPError 503: 'TOOL_HTTP_ERROR'>
+----------------------------------------------------------------------
+Ran 82 tests in 0.226s
+
+OK
+
+The added contract cases used a simulated HTTP transport through ToolExecutor.
+They covered synchronous A04 ready, A04 route unavailable, and A04 timeout.
+The route body and access token did not appear in Route Agent results.
+No real TMAP, Kakao, route API server, or screen was called by these tests.

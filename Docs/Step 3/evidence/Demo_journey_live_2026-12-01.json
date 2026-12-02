@@ -1,0 +1,39 @@
+{
+  "checked_at": "2026-12-01T00:04:43.609397+00:00",
+  "festival_id": "fst_01M8CTH3WSE4YSK36D81HYHP22",
+  "search": {
+    "outcome": "answered",
+    "matched_id": "fst_01M8CTH3WSE4YSK36D81HYHP22",
+    "source": "tourapi"
+  },
+  "detail": {
+    "outcome": "answered",
+    "matched_id": "fst_01M8CTH3WSE4YSK36D81HYHP22",
+    "source": "tourapi",
+    "last_synced_at": "2026-12-01T06:00:05.433196+09:00"
+  },
+  "route": {
+    "route_request_id": "rr_01M8QEP01M4Q7C6XYASQCQ968F",
+    "outcome": "answered",
+    "route_status": "ready",
+    "provider": "tmap",
+    "queried_at": "2026-12-01T09:04:42.859895+09:00",
+    "error_code": null,
+    "is_mock": false,
+    "real_verified": true,
+    "calls": [
+      {
+        "tool": "request_return_route",
+        "ok": true,
+        "is_mock": false,
+        "real_response": true
+      }
+    ],
+    "elapsed_ms": 807.91
+  },
+  "festival_calls": [
+    {"tool": "search_festivals", "ok": true, "real_response": true},
+    {"tool": "get_festival", "ok": true, "real_response": true}
+  ],
+  "passed": true
+}

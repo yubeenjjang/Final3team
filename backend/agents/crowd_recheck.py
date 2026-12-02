@@ -2,6 +2,7 @@
 
 This graph uses injected tool responses. The production Festival graph has a
 separate authenticated cache-bypass call for live rechecks.
+This rehearsal graph is not connected to A06.
 """
 
 from __future__ import annotations

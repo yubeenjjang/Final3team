@@ -36,7 +36,7 @@ async def db_is_ready() -> bool:
             async with user_db_session(user_id=None) as db:
                 await db.execute(text(f"SET LOCAL statement_timeout = {_DB_TIMEOUT_SECONDS * 1000}"))
                 await db.execute(text("SELECT 1"))
-    except (SQLAlchemyError, OSError, RuntimeError, ValueError):
+    except (SQLAlchemyError, OSError, RuntimeError, ValueError, TimeoutError):
         return False
     return True
 

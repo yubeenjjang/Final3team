@@ -2,9 +2,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.errors import ApiError
+from api.festival_visibility import PUBLIC_FESTIVAL_SQL
 from api.schemas.favorites import FavoritesPage, FavoritesQuery, FavoriteSave
-
-_PUBLIC_FESTIVAL = "f.category = 'festival' AND f.review_status = 'approved' AND f.published_at IS NOT NULL"
 
 
 async def list_favorites(db: AsyncSession, query: FavoritesQuery) -> FavoritesPage:
@@ -17,7 +16,7 @@ async def list_favorites(db: AsyncSession, query: FavoritesQuery) -> FavoritesPa
             SELECT f.festival_id, f.title AS name, f.region_code, f.start_date, f.end_date,
                    f.event_status, f.thumbnail_url, fav.created_at AS saved_at
             FROM public.favorites fav JOIN public.festivals f USING (festival_id)
-            WHERE fav.user_id = public.app_current_user() AND {_PUBLIC_FESTIVAL}
+            WHERE fav.user_id = public.app_current_user() AND {PUBLIC_FESTIVAL_SQL}
         )
         SELECT page.*, totals.total
         FROM (SELECT count(*) AS total FROM visible) totals
@@ -37,7 +36,7 @@ async def save_favorite(db: AsyncSession, festival_id: str) -> tuple[FavoriteSav
     saved_at = await db.scalar(text(f"""
         INSERT INTO public.favorites (user_id, festival_id)
         SELECT public.app_current_user(), f.festival_id FROM public.festivals f
-        WHERE f.festival_id = :festival_id AND {_PUBLIC_FESTIVAL}
+        WHERE f.festival_id = :festival_id AND {PUBLIC_FESTIVAL_SQL}
         ON CONFLICT (user_id, festival_id) DO NOTHING
         RETURNING created_at
     """), params)
@@ -46,7 +45,7 @@ async def save_favorite(db: AsyncSession, festival_id: str) -> tuple[FavoriteSav
         saved_at = await db.scalar(text(f"""
             SELECT fav.created_at FROM public.favorites fav JOIN public.festivals f USING (festival_id)
             WHERE fav.user_id = public.app_current_user() AND f.festival_id = :festival_id
-              AND {_PUBLIC_FESTIVAL}
+              AND {PUBLIC_FESTIVAL_SQL}
         """), params)
         if saved_at is None:
             raise ApiError(404, "FESTIVAL_NOT_FOUND", "축제를 찾을 수 없습니다.")

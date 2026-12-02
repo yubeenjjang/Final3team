@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError, TimeoutError as DBPoolTimeout
 from sqlalchemy.orm import Session
 
 from api.errors import ApiError
+from api.festival_visibility import PUBLIC_FESTIVAL_SQL
 from api.schemas.notices import NoticeCreate, NoticeUpdate
 from api.services.notices import (
     SOURCE_ID, Action, ControlSnapshot, NoticeRecord, apply_change, control_version,
@@ -132,9 +133,7 @@ class PostgresNoticeStore:
                       AND (n.ended_at IS NULL OR n.ended_at > observation.observed_at)
                       AND EXISTS (
                           SELECT 1 FROM public.festivals f
-                          WHERE f.festival_id = :festival_id AND f.category = 'festival'
-                            AND f.source_class_level2 = 'EV01' AND f.review_status = 'approved'
-                            AND f.published_at IS NOT NULL
+                          WHERE f.festival_id = :festival_id AND {PUBLIC_FESTIVAL_SQL}
                       )
                     ORDER BY n.effective_from DESC NULLS LAST, n.notice_id LIMIT 3
                 ) FROM observation

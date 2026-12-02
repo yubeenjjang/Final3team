@@ -337,7 +337,7 @@ def test_traffic_concurrent_requests_share_a_fetch(upstream):
 
 
 @pytest.mark.db
-def test_traffic_and_forecast_only_use_public_ev01_festivals_under_rls(upstream, monkeypatch, use_user_db):
+def test_traffic_and_forecast_use_public_festivals_and_performances_under_rls(upstream, monkeypatch, use_user_db):
     admin_url = make_url(os.environ["TEST_DB_URL"]).set(drivername="postgresql+psycopg")
     app_url = make_url(os.environ.get("TEST_DB_APP_URL") or admin_url).set(drivername="postgresql+psycopg")
     admin = create_engine(admin_url, hide_parameters=True)
@@ -359,13 +359,13 @@ def test_traffic_and_forecast_only_use_public_ev01_festivals_under_rls(upstream,
                 )
                 VALUES (:open, '공개 축제', 'BUSAN', 'festival', 'EV01', 35.1003, 129.0337, 'approved', now()),
                        (:hidden, '검토 중', 'BUSAN', 'festival', 'EV01', 35.1003, 129.0337, 'pending', NULL),
-                       (:event, '공연', 'BUSAN', 'festival', 'EV02', 35.1003, 129.0337, 'approved', now())
+                       (:event, '공연', 'BUSAN', 'performance', 'EV02', 35.1003, 129.0337, 'approved', now())
             """), dict(zip(("open", "hidden", "event"), ids)))
         with public.begin() as db:
             assert db.scalar(text("SELECT current_user")) == "noldaga_app"
             visible = db.scalars(text("SELECT festival_id FROM public.festivals WHERE festival_id = ANY(:ids)"),
                                  {"ids": ids}).all()
-            assert visible == ids[:1]
+            assert set(visible) == {ids[0], ids[2]}
 
         async def get():
             async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app), base_url="http://test") as client:
@@ -376,7 +376,7 @@ def test_traffic_and_forecast_only_use_public_ev01_festivals_under_rls(upstream,
                 )
 
         results = asyncio.run(get())
-        assert [result.status_code for result in results] == [200] * 6 + [404] * 4
+        assert [result.status_code for result in results] == [200] * 6 + [404, 404, 200, 200]
         assert [result.json()["items"][0]["type"] for result in results[:6]] == ["event"] * 6
         assert calls == ["police"]
     finally:

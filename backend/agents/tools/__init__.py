@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 
-FESTIVAL_TOOLS = frozenset({"search_festivals", "get_festival", "get_official_notices", "get_facilities", "get_crowd"})
+FESTIVAL_TOOLS = frozenset({"search_festivals", "get_festival", "get_official_notices", "get_facilities", "get_crowd", "get_weather"})
 ROUTE_TOOLS = frozenset({"get_festival", "request_return_route", "get_route_request_status"})
 _STATUSES = frozenset({"upcoming", "ongoing", "ended", "cancelled"})
 _NOTICE_TYPES = frozenset({"operation", "traffic_control", "no_stop", "bus_detour", "road_closure"})
@@ -112,7 +112,7 @@ class ToolExecutor:
             ):
                 return self._failure("VALIDATION_ERROR", "축제 상태값이 올바르지 않습니다")
             path = "/festivals?" + urlencode({"page_size": 10, **args})
-        elif name in {"get_festival", "get_crowd", "get_official_notices", "get_facilities"}:
+        elif name in {"get_festival", "get_crowd", "get_weather", "get_official_notices", "get_facilities"}:
             festival_id = args.get("festival_id")
             expected = {"festival_id"}
             if name == "get_crowd" and args.get("recheck") is True:
@@ -132,6 +132,8 @@ class ToolExecutor:
                         return self._failure("CROWD_RECHECK_NOT_CONFIGURED", "혼잡 재조회 설정이 없습니다")
                     headers["X-Crowd-Recheck-Token"] = token
                     path += "?recheck=true"
+            elif name == "get_weather":
+                path += "/weather"
             elif name == "get_official_notices":
                 notice_type = args.get("type")
                 if notice_type is not None and (not isinstance(notice_type, str) or notice_type not in _NOTICE_TYPES):
