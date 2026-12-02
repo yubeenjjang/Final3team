@@ -105,7 +105,7 @@ def make_candidate(
     distance_m: int,
     walk_m: int | None,
     transfers: int,
-    fare_krw: int,
+    fare_krw: int | None,
     legs: list[dict[str, Any]],
     service_running: bool | None,
     bus_crowding: dict[str, str],
