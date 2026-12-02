@@ -47,5 +47,6 @@ export function crowdStatusText(status: CrowdMapStatus, reason?: string): string
   if (status === "unsupported") return "서울 외 지역은 인파 지도를 지원하지 않아요.";
   if (reason === "no_approved_mapping") return "확인된 인파 관측 구역이 없어요.";
   if (reason === "crowd_provider_not_real") return "실시간 인파 정보가 연결되지 않았어요.";
+  if (status === "unavailable" && !reason) return "서울시 실시간 인파 정보를 가져오지 못했어요. 잠시 후 다시 조회해 주세요.";
   return "표시할 인파 관측 정보가 없어요.";
 }

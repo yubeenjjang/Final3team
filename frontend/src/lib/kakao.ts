@@ -29,6 +29,7 @@ export interface KakaoPolygonInstance {
 
 export interface KakaoMapsNamespace {
   load(callback: () => void): void;
+  event: { addListener(target: KakaoMarkerInstance, event: "click", listener: () => void): void };
   LatLng: new (lat: number, lng: number) => KakaoLatLng;
   LatLngBounds: new () => KakaoLatLngBounds;
   Size: new (width: number, height: number) => object;

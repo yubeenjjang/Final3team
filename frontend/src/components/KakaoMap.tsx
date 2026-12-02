@@ -20,6 +20,8 @@ export interface KakaoMapPoint {
 
 export interface KakaoMapMarker extends KakaoMapPoint {
   title?: string;
+  onClick?: () => void;
+  iconUrl?: string;
 }
 
 export type KakaoMapPolyline = Array<[number, number]>;
@@ -32,6 +34,7 @@ export interface KakaoMapProps {
   crowdPolygons?: CrowdPolygon[];
   roadLines?: RoadLine[];
   incidentMarkers?: KakaoMapMarker[];
+  metroMarkers?: KakaoMapMarker[];
   fitBounds?: boolean;
   level?: number;
   className?: string;
@@ -58,6 +61,7 @@ export function KakaoMap({
   crowdPolygons = [],
   roadLines = [],
   incidentMarkers = [],
+  metroMarkers = [],
   fitBounds = true,
   level = 4,
   className = "h-56 w-full",
@@ -153,6 +157,15 @@ export function KakaoMap({
           }
         }
 
+        if (metroMarkers.length) {
+          for (const item of metroMarkers) {
+            const marker = new maps.Marker({ position: new maps.LatLng(item.lat, item.lng), map, title: item.title,
+              image: new maps.MarkerImage(item.iconUrl ?? "/map/metro-station-unknown.svg", new maps.Size(28, 34)) });
+            if (item.onClick) maps.event.addListener(marker, "click", item.onClick);
+            nextMarkers.push(marker);
+          }
+        }
+
         const strokeColor = resolveAccentStrokeColor();
         for (const pathCoords of polylines) {
           if (pathCoords.length < 2) {
@@ -228,7 +241,7 @@ export function KakaoMap({
     return () => {
       cancelled = true;
     };
-  }, [apiKey, center.lat, center.lng, level, markers, polylines, crowdPolygons, roadLines, incidentMarkers, fitBounds, onLoadFailure]);
+  }, [apiKey, center.lat, center.lng, level, markers, polylines, crowdPolygons, roadLines, incidentMarkers, metroMarkers, fitBounds, onLoadFailure]);
 
   if (loadFailed) {
     return (

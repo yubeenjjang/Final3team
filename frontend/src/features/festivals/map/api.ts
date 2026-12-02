@@ -42,14 +42,16 @@ export interface CrowdMapFeature {
     population_max: number | null;
     observed_at: string | null;
     source: string;
+    last_success_used?: boolean;
+    latest_fetch_failed?: boolean;
   };
 }
 export interface CrowdMapResponse {
   festival_id: string;
   coverage: { scope: string; supported: boolean; region_code: string };
   layers: {
-    population: { status: CrowdMapStatus; features: CrowdMapFeature[]; reason?: string };
-    road_traffic?: { status: CrowdMapStatus; features: RoadMapFeature[]; reason?: string; notice?: string };
+    population: { status: CrowdMapStatus; features: CrowdMapFeature[]; reason?: string; last_success_used?: boolean; latest_fetch_failed?: boolean };
+    road_traffic?: { status: CrowdMapStatus; features: RoadMapFeature[]; reason?: string; notice?: string; last_success_used?: boolean; latest_fetch_failed?: boolean };
   };
 }
 
@@ -65,11 +67,35 @@ export interface RoadMapFeature {
     time_scope: "road_section";
     status: CrowdMapStatus;
     source: "seoul_citydata";
+    last_success_used?: boolean;
+    latest_fetch_failed?: boolean;
   };
 }
 
-export function getCrowdMap(festivalId: string, signal?: AbortSignal): Promise<CrowdMapResponse> {
-  return apiGet<CrowdMapResponse>(`/festivals/${encodeURIComponent(festivalId)}/crowd-map`, { signal });
+export function getCrowdMap(festivalId: string, layers: { population: boolean; roads: boolean }, signal?: AbortSignal): Promise<CrowdMapResponse> {
+  return apiGet<CrowdMapResponse>(`/festivals/${encodeURIComponent(festivalId)}/crowd-map`, {
+    signal, query: { include_population: layers.population, include_roads: layers.roads, include_metro_access: false },
+  });
+}
+
+export interface MetroAreaCrowd {
+  area_code: string; area_name: string; distance_m: number; within_radius: boolean;
+  status: "ok" | "unavailable"; reason: string | null; level: MapCrowd["level"] | null;
+  population_min: number | null; population_max: number | null; observed_at: string | null;
+  last_success_used?: boolean; latest_fetch_failed?: boolean;
+}
+export interface MetroStation {
+  station_id: string; name: string; line: string; lat: number; lng: number; distance_m: number;
+  crowd: { status: "ok" | "multiple" | "unavailable"; level: MapCrowd["level"] | null; reason: string | null;
+    area_code: string | null; area_name: string | null; area_distance_m: number | null;
+    matched_areas: Array<{ area_code: string; area_name: string }>;
+    areas?: MetroAreaCrowd[];
+    population_min: number | null; population_max: number | null; observed_at: string | null; source: string;
+    last_success_used?: boolean; latest_fetch_failed?: boolean };
+}
+export interface MetroStationsResponse { status: string; is_mock: boolean; stations: MetroStation[]; radius_m: number; source?: string; unique_area_lookups?: number }
+export function getMetroStations(festivalId: string, signal?: AbortSignal): Promise<MetroStationsResponse> {
+  return apiGet<MetroStationsResponse>(`/festivals/${encodeURIComponent(festivalId)}/metro-stations`, { signal });
 }
 
 export interface TrafficIncident {

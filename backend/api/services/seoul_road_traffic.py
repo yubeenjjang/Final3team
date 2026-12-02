@@ -24,16 +24,19 @@ class SeoulRoadService:
         self._quota: QuotaGuard | None = None
         self._cache: dict[str, tuple[float, RoadReading]] = {}
         self._inflight: dict[str, asyncio.Task[RoadReading]] = {}
+        self._failures: dict[str, tuple[int, float]] = {}
 
     async def get_area(self, area_code: str) -> dict[str, object]:
         try:
-            reading = await self._reading(area_code)
+            reading, fallback = await self._reading(area_code)
             age = datetime.now(KST) - reading.observed_at
             if age < timedelta(0):
                 raise ValueError("future road observation")
             status = "stale" if age > _STALE_AFTER else "ok"
             return {
                 "status": status,
+                "last_success_used": fallback,
+                "latest_fetch_failed": fallback,
                 "observed_at": reading.observed_at.isoformat(),
                 "features": [{
                     "type": "Feature",
@@ -44,27 +47,49 @@ class SeoulRoadService:
                         "observed_at": reading.observed_at.isoformat(),
                         "time_scope": "road_section", "source": "seoul_citydata",
                         "status": status,
+                        "last_success_used": fallback,
+                        "latest_fetch_failed": fallback,
                     },
                 } for link in reading.links],
             }
         except Exception:
             return {"status": "unavailable", "observed_at": None, "features": []}
 
-    async def _reading(self, area_code: str) -> RoadReading:
+    async def _reading(self, area_code: str) -> tuple[RoadReading, bool]:
         cached = self._cache.get(area_code)
         if cached and monotonic() < cached[0]:
-            return cached[1]
-        self._cache.pop(area_code, None)
+            return cached[1], False
+        cooldown = self._failures.get(area_code)
+        if cooldown and monotonic() < cooldown[1]:
+            if cached and timedelta(0) <= datetime.now(KST) - cached[1].observed_at <= _STALE_AFTER:
+                return cached[1], True
+            raise ValueError("road source retry delayed")
         task = self._inflight.get(area_code)
         if task is None:
             if self._quota is None:
                 self._quota = QuotaGuard(crowd=True)
-            task = asyncio.create_task(self._provider.fetch(area_code, self._quota))
+            task = asyncio.create_task(self._fetch(area_code))
             self._inflight[area_code] = task
             task.add_done_callback(lambda _: self._inflight.pop(area_code, None))
-        reading = await asyncio.shield(task)
+        try:
+            reading = await asyncio.shield(task)
+        except Exception:
+            if cached:
+                age = datetime.now(KST) - cached[1].observed_at
+                if timedelta(0) <= age <= _STALE_AFTER:
+                    return cached[1], True
+            raise
         self._cache[area_code] = (monotonic() + _CACHE_SECONDS, reading)
-        return reading
+        self._failures.pop(area_code, None)
+        return reading, False
+
+    async def _fetch(self, area_code: str) -> RoadReading:
+        try:
+            return await self._provider.fetch(area_code, self._quota)
+        except Exception:
+            failures = self._failures.get(area_code, (0, 0))[0] + 1
+            self._failures[area_code] = (failures, monotonic() + min(300 * (2 ** (failures - 1)), 1200))
+            raise
 
 
 @lru_cache(maxsize=1)

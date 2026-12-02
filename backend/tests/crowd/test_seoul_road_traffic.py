@@ -46,6 +46,66 @@ def test_old_section_time_is_stale():
     assert result["features"][0]["properties"]["time_scope"] == "road_section"
 
 
+def test_recent_road_success_survives_temporary_failure_but_old_data_does_not():
+    reading = RoadReading("POI033", datetime.now(KST) - timedelta(minutes=2), [
+        RoadLink("101", "시험로", "서행", 20.0, [[126.97, 37.55], [126.98, 37.55]]),
+    ])
+    provider = SimpleNamespace(fetch=AsyncMock(side_effect=[reading, RuntimeError("temporary"), RuntimeError("temporary")]))
+    service = SeoulRoadService(provider)
+
+    async def check():
+        first = await service.get_area("POI033")
+        assert first["status"] == "ok"
+        service._cache["POI033"] = (0, reading)
+        fallback = await service.get_area("POI033")
+        assert fallback["status"] == "ok"
+        assert fallback["observed_at"] == first["observed_at"]
+        old = RoadReading("POI033", datetime.now(KST) - timedelta(minutes=16), reading.links)
+        service._cache["POI033"] = (0, old)
+        unavailable = await service.get_area("POI033")
+        assert unavailable["status"] == "unavailable"
+        assert unavailable["features"] == []
+
+    with patch("api.services.seoul_road_traffic.QuotaGuard", return_value=object()):
+        asyncio.run(check())
+
+
+def test_road_failure_backoff_and_recovery_without_restart():
+    clock = [0.0]
+    failing = [False]
+    reading = RoadReading("POI033", datetime.now(KST), [
+        RoadLink("101", "시험로", "원활", 40.0, [[126.97, 37.55], [126.98, 37.55]]),
+    ])
+
+    async def fetch(*_):
+        if failing[0]:
+            raise RuntimeError("temporary")
+        return reading
+
+    provider = SimpleNamespace(fetch=AsyncMock(side_effect=fetch))
+    service = SeoulRoadService(provider)
+
+    async def check():
+        assert not (await service.get_area("POI033"))["last_success_used"]
+        failing[0] = True
+        clock[0] = 61
+        fallback = await service.get_area("POI033")
+        assert fallback["last_success_used"] and fallback["latest_fetch_failed"]
+        assert fallback["observed_at"] == reading.observed_at.isoformat()
+        await service.get_area("POI033")
+        assert provider.fetch.await_count == 2
+        failing[0] = False
+        clock[0] = 362
+        recovered = await service.get_area("POI033")
+        assert recovered["status"] == "ok" and not recovered["last_success_used"]
+        assert provider.fetch.await_count == 3
+        assert "POI033" not in service._failures
+
+    with patch("api.services.seoul_road_traffic.QuotaGuard", return_value=object()), \
+         patch("api.services.seoul_road_traffic.monotonic", side_effect=lambda: clock[0]):
+        asyncio.run(check())
+
+
 def test_map_uses_only_approved_area_and_keeps_population_when_roads_fail():
     festival = SimpleNamespace(region_code="SEOUL", lat=37.555, lng=126.975)
     population = SimpleNamespace(status="unavailable", data=None)

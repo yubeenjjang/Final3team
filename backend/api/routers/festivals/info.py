@@ -11,7 +11,7 @@ from api.schemas.festival_info import (
     TrafficIncidentType, TransitMode, TransitResponse, VisitForecastResponse, WeatherResponse,
 )
 from api.schemas.festivals import FESTIVAL_ID_PATTERN
-from api.services import crowd_map, facilities, mock_festival_info, real_festival_info, seoul_crowd
+from api.services import crowd_map, facilities, metro_map, mock_festival_info, real_festival_info, seoul_crowd
 
 router = APIRouter(prefix="/festivals")
 FestivalId = Annotated[str, Path(pattern=FESTIVAL_ID_PATTERN)]
@@ -19,9 +19,19 @@ Scenario = Annotated[str | None, Header(alias="X-Mock-Scenario")]
 
 
 @router.get("/{festival_id}/crowd-map")
-async def get_crowd_map(request: Request, festival_id: FestivalId) -> dict[str, object]:
-    result = await crowd_map.get_crowd_map(festival_id)
+async def get_crowd_map(request: Request, festival_id: FestivalId,
+                        include_population: bool = True, include_roads: bool = True,
+                        include_metro_access: bool = True) -> dict[str, object]:
+    result = await crowd_map.get_crowd_map(festival_id, include_population=include_population,
+                                            include_roads=include_roads, include_metro_access=include_metro_access)
     request.state.result_status = result["layers"]["population"]["status"]
+    return result
+
+
+@router.get("/{festival_id}/metro-stations")
+async def get_metro_stations(request: Request, festival_id: FestivalId) -> dict[str, object]:
+    result = await metro_map.list_stations(festival_id)
+    request.state.result_status = result["status"]
     return result
 
 

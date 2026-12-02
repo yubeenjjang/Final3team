@@ -14,7 +14,7 @@ export function buildOpenStreetMapLink(point: KakaoMapPoint): string {
 export function OpenStreetMap({ center, title, markers = [], crowdPolygons = [], roadLines = [], className = "h-80 w-full" }: {
   center: KakaoMapPoint;
   title: string;
-  markers?: Array<KakaoMapPoint & { title: string; label?: string }>;
+  markers?: Array<KakaoMapPoint & { title: string; label?: string; color?: string; onClick?: () => void }>;
   crowdPolygons?: CrowdPolygon[];
   roadLines?: RoadLine[];
   className?: string;
@@ -79,6 +79,7 @@ export function OpenStreetMap({ center, title, markers = [], crowdPolygons = [],
         label.className = point.label === "!" ? "festival-map-marker festival-map-incident-marker" : "festival-map-marker";
         label.setAttribute("aria-hidden", "true");
         label.textContent = point.label ?? "";
+        if (point.color) label.style.backgroundColor = point.color;
         const icon = point.label ? leaflet.divIcon({
           className: "",
           html: label.outerHTML,
@@ -94,9 +95,11 @@ export function OpenStreetMap({ center, title, markers = [], crowdPolygons = [],
         });
         const tooltip = document.createElement("span");
         tooltip.textContent = point.title;
-        return leaflet.marker([point.lat, point.lng], { icon, title: point.title })
+        const marker = leaflet.marker([point.lat, point.lng], { icon, title: point.title })
           .bindTooltip(tooltip, { direction: "top", offset: [0, -14] })
           .addTo(map);
+        if (point.onClick) marker.on("click", point.onClick);
+        return marker;
       });
     });
     return () => { cancelled = true; };

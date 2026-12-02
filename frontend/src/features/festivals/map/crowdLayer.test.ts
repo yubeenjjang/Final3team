@@ -23,6 +23,7 @@ describe("population crowd layer", () => {
     expect(crowdStatusText("stale")).toContain("오래");
     expect(crowdStatusText("unsupported")).toContain("서울 외");
     expect(crowdStatusText("unavailable", "no_approved_mapping")).toContain("관측 구역");
+    expect(crowdStatusText("unavailable")).toContain("가져오지 못했어요");
   });
 
   it("keeps vehicle lines separate and does not draw stale road data", () => {

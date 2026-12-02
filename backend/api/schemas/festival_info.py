@@ -244,6 +244,8 @@ class NearbyCrowdArea(BaseModel):
     status: Literal["ok", "stale", "unavailable"]
     data: CrowdArea | None = None
     is_estimate: bool | None = None
+    last_success_used: bool = False
+    latest_fetch_failed: bool = False
     error: SourceError | None = None
     center: GeoPoint | None = None
     boundary: list[list[GeoPoint]] | None = None
