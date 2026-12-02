@@ -1,0 +1,13 @@
+# docker/images/agents/Dockerfile 전용 제외 목록
+*
+!backend/
+
+**/.env
+**/.env.*
+!**/.env.example
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.venv/
+backend/tests/
+backend/Doc/

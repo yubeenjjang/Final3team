@@ -34,7 +34,8 @@ backend/agents/      LangGraph Agent(roles/ 5개)·RAG·Celery 워커           
 backend/shared/      API·Agent 공통 설정·DB 연결·계약                       — 신유빈
 backend/tests/       API·Agent·실시간·복구·통합·부하 시험                   — 한태경(통합·부하·복구)
 Docs/Step 2/db/      DB 마이그레이션 SQL (001~032, 번호순)
-infra/               실행·배포 환경 (→ `docker/`로 옮기는 중, 아래 7절)    — 신유빈 주, 한태경 부
+docker/              전체 서비스 Docker 구성(nol-*: build/start/stop/restart.sh) — 아래 7절
+infra/               기존 Compose 초안·AWS 계획(그대로 유지)                — 신유빈 주, 한태경 부
 ```
 
 ## 4. 작업 규칙 (반드시)
@@ -75,23 +76,23 @@ infra/               실행·배포 환경 (→ `docker/`로 옮기는 중, 아�
 **지금 (12/2)**
 - 팀 공용 서버 = **강사님 제공 VM**(Ubuntu, 메모리 약 3.3GB + 스왑, 외부 포트는 SSH만). 접속 정보는 비공개 채널로만 공유.
 - VM에는 학원 노트북 구성을 옮겨 `db`·`api`·`web` 컨테이너가 스크립트(`docker run`)로 떠 있고, GitHub 새 커밋을 5분마다 받아 갱신합니다. 화면·API는 **SSH 터널**(`-L 3000:127.0.0.1:3000`)로 접속합니다.
-- 저장소의 Compose 초안은 `infra/deployment/compose.yaml`(한태경, 11/24)에 있으나 **화면(web) 서비스가 없고 API 설정 11개(날씨·대중교통·지하철 키·UTIC 2개·방문 예측·`JWT_ISSUER`·귀가 시연 옵션·OpenAI 키·탈퇴 기록 위치·혼잡 재확인 토큰)가 빠져 있으며**, 백엔드 이미지가 `requirements-realtime.txt`(채팅 WebSocket)를 설치하지 않습니다.
+- 저장소의 예전 Compose 초안 `infra/deployment/compose.yaml`(한태경, 11/24)은 화면이 없고 API 설정이 빠져 있어 **`docker/`로 새로 구성**했습니다(infra는 AWS 계획 문서와 함께 그대로 둠).
 
-**다음 작업: 강사님 지시 `docker/` 구조로 전환** — 상세는 [Docker 배포 구성](Docs/3team/Docker_배포_구성.md)
+**`docker/` 구성 (강사님 지시 구조)** — 사용법은 [`docker/README.md`](docker/README.md), 배경·전환 계획은 [Docker 배포 구성](Docs/3team/Docker_배포_구성.md)
 ```
 docker/
-├─ images/backend/   Dockerfile, VERSION(빌드 시각 YYMMDD-hhmm)
-├─ images/frontend/  Dockerfile, VERSION
-├─ build.sh   모든 이미지 빌드 (noldaga-<이름>:<VERSION> + :latest, 성공 시에만 VERSION 기록)
-├─ start.sh   docker compose up -d
-├─ stop.sh    docker compose down   (-v 절대 금지: DB 볼륨 삭제)
+├─ images/backend/   Dockerfile, VERSION  → nol-backend  (api·migrate·role-passwords·scheduler)
+├─ images/agents/    Dockerfile, VERSION  → nol-agents   (에이전트 워커, 지금은 PostgreSQL 큐 워커)
+├─ images/frontend/  Dockerfile, VERSION  → nol-frontend (화면)
+├─ build.sh   모든 이미지 빌드 (nol-<이름>:<YYMMDD-hhmm> + :latest, 성공 시에만 VERSION 기록, VERSION은 Git 제외)
+├─ start.sh   docker compose up -d      (맨 위 .env 사용)
+├─ stop.sh    docker compose down       (-v는 막아 둠: DB 볼륨 삭제)
 ├─ restart.sh stop → start
-└─ compose/compose.yaml
+└─ compose/compose.yaml   nol-db·nol-redis·nol-migrate·nol-role-passwords·nol-api·nol-web·nol-agent-worker·nol-scheduler
 ```
-- 이미지·컨테이너 이름은 모두 `noldaga-*`(Compose 프로젝트 이름 `noldaga`).
-- `infra/deployment/`의 compose·Dockerfile을 옮길 때 **깨지는 경로를 함께 고칩니다**: `compose.aws*.yaml`, `W64-STARTUP.md`, `W65-AWS-*.md`, `README.md`, Dockerfile의 `COPY infra/deployment/set_role_passwords.py`.
-- 지킬 원칙(초안 그대로): 비밀값을 이미지에 넣지 않음 · 서비스마다 필요한 값만 넘김 · 포트는 `127.0.0.1` · non-root(uid 10001) · `db → migrate → role-passwords → api` 순서.
-- VM 전환 때: 기존 DB 볼륨을 그대로 연결(새 빈 DB로 시작 금지), `POSTGRES_PASSWORD`는 기존 값 유지, TMAP 등 **사용량 기록 파일 이름**(`route_quota.json`·`crowd_quota.json`·`info_quota.json`)을 이어 쓰기, 기존 컨테이너는 지우지 말고 정지(되돌리기용).
+- 이미지·컨테이너 이름은 모두 `nol-*`(Compose 프로젝트 이름 `nol`), 볼륨은 `nol-db`(DB)·`nol-state`(사용량·탈퇴 기록).
+- 지킬 원칙: 비밀값을 이미지에 넣지 않음 · 서비스마다 필요한 값만 넘김 · 포트는 `127.0.0.1` · non-root(uid 10001) · `db → migrate → role-passwords → api → web·agent-worker` 순서.
+- VM 전환 때(아직 안 함): 기존 DB 볼륨을 그대로 연결(`.env`의 `NOL_DB_VOLUME`, 새 빈 DB로 시작 금지), `POSTGRES_PASSWORD`는 기존 값 유지, TMAP 등 **사용량 기록 파일**(`route_quota.json`·`crowd_quota.json`·`info_quota.json`)을 `nol-state`로 옮겨 이어 쓰기, 기존 컨테이너는 지우지 말고 정지(되돌리기용).
 - CI/CD: 중간 발표까지 학원 자료 **방식 A**(GitHub Actions → SSH → VM에서 `git pull` → `build.sh` → `start.sh` → `/api/v1/health` 확인), 최종은 **방식 B**(Actions 빌드 → 이미지 저장소 → VM은 받기만). Secrets 등록은 팀장 권한.
 
 ## 8. 실행·시험 명령

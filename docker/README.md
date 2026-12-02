@@ -1,0 +1,71 @@
+# docker/ — 놀다가 전체 서비스 Docker 구성
+
+모든 이미지·컨테이너 이름은 `nol-*`로 시작합니다(Compose 프로젝트 이름 `nol`).
+설정은 **저장소 맨 위 `.env` 하나**를 씁니다([환경설정 가이드](../Docs/3team/환경설정_가이드.md)).
+
+```
+docker/
+├─ images/
+│  ├─ backend/   Dockerfile, VERSION   → nol-backend  (api·migrate·role-passwords·scheduler)
+│  ├─ agents/    Dockerfile, VERSION   → nol-agents   (에이전트 워커)
+│  └─ frontend/  Dockerfile, VERSION   → nol-frontend (Next.js 화면)
+├─ build.sh     모든 이미지 빌드 (일부만: ./docker/build.sh backend frontend)
+├─ start.sh     docker compose up -d
+├─ stop.sh      docker compose down   (볼륨은 남김, -v 막아 둠)
+├─ restart.sh   stop → start
+└─ compose/compose.yaml
+```
+
+- `VERSION` = 마지막으로 **빌드에 성공한** 시각 `YYMMDD-hhmm`(한국 시각). 이미지에는 `nol-<이름>:<VERSION>`과 `:latest`를 함께 붙입니다. 빌드할 때마다 바뀌므로 Git에는 올리지 않습니다(`docker/.gitignore`).
+
+## 사용법 (저장소 루트에서)
+
+```bash
+cp .env.example .env            # 처음 한 번. 값은 팀 비공개 경로로 받아 채움 (LF 줄바꿈)
+# .env에 DB 관리자 비밀번호 POSTGRES_PASSWORD도 필요 (빈 값 채우기: python3 infra/deployment/fill_env_secrets.py)
+./docker/build.sh               # 이미지 3개 빌드 (화면은 .env의 NEXT_PUBLIC_* 값이 빌드 때 굳음)
+./docker/start.sh               # 올리기
+curl -s http://127.0.0.1:8000/api/v1/health   # {"status":"ok","db":"ok","redis":"ok",...}
+# 화면: http://localhost:3000
+./docker/stop.sh                # 내리기 (데이터 유지)
+```
+
+| 하고 싶은 것 | 명령 |
+|---|---|
+| 코드 바꾼 뒤 반영 | `./docker/build.sh` → `./docker/restart.sh` |
+| 이전 버전으로 되돌리기 | `BACKEND_VERSION=261202-1550 FRONTEND_VERSION=261202-1550 ./docker/start.sh` (`docker images 'nol-*'`로 남은 버전 확인) |
+| 로그 보기 | `docker logs -f nol-api` |
+| 상태 보기 | `docker ps --filter name=nol-` |
+| 다른 설정 파일 쓰기 | `ENV_FILE=/경로/.env ./docker/start.sh` |
+
+## 컨테이너
+
+| 컨테이너 | 이미지 | 하는 일 | 바깥 포트 |
+|---|---|---|---|
+| `nol-db` | pgvector/pgvector:pg17 | PostgreSQL + pgvector, 데이터는 볼륨 `nol-db` | `127.0.0.1:5432` |
+| `nol-redis` | redis:7-alpine | 큐·진행 이벤트·캐시 | 없음 |
+| `nol-migrate` | nol-backend | 켤 때 새 SQL만 적용하고 종료 | 없음 |
+| `nol-role-passwords` | nol-backend | 앱·서비스 DB 계정 비밀번호 설정하고 종료 | 없음 |
+| `nol-api` | nol-backend | FastAPI, 채팅 WebSocket | `127.0.0.1:8000` |
+| `nol-web` | nol-frontend | 화면. `/api/v1/*`를 `http://api:8000`으로 넘김 | `127.0.0.1:3000` |
+| `nol-agent-worker` | nol-agents | 챗봇 작업 실행(지금 PostgreSQL 큐 워커, `ASSISTANT_PROVIDER=db`일 때 일함) | 없음 |
+| `nol-scheduler` | nol-backend | 매시 정기 작업(수집·정리) | 없음 |
+
+- 켜지는 순서: `db`·`redis` → `migrate` → `role-passwords` → `api`(healthy) → `web`·`agent-worker`, `scheduler`
+- 바깥 포트가 겹치면 `.env`에 `NOL_DB_PORT`·`NOL_API_PORT`·`NOL_WEB_PORT`로 바꿉니다. `.env`의 `DB_HOST`·`DB_PORT`·`REDIS_URL`은 "내 컴퓨터에서 직접 실행"용이라 컨테이너에서는 쓰지 않습니다.
+- 사용량·탈퇴 기록은 볼륨 `nol-state`(`/var/lib/noldaga/route_quota.json`·`crowd_quota.json`·`info_quota.json`·`withdrawals.jsonl`).
+- 기존 DB를 이어 쓰려면 `.env`에 `NOL_DB_VOLUME=<기존 볼륨 이름>` (새 빈 DB로 시작하지 않게). 같은 볼륨을 다른 DB 컨테이너가 쓰는 중이면 먼저 그 컨테이너를 멈춥니다.
+
+## 에이전트 워커를 바꿀 때
+
+- Celery가 구현되면(`backend/agents/celery_app.py`·`tasks.py`) `compose.yaml`의 `agent-worker` `command`만 `celery -A agents.celery_app worker`로 바꾸고, `celery` 패키지를 `backend/agents/requirements.txt`에 추가합니다.
+- 에이전트를 여러 워커로 나누면 `agent-worker` 서비스를 복사해 `agent-<이름>` / `container_name: nol-agent-<이름>`으로 더합니다(이미지는 같은 `nol-agents`).
+
+## 지키는 원칙
+
+- 비밀값은 이미지에 넣지 않음(실행할 때 환경변수로만). 예외: `NEXT_PUBLIC_*`는 원래 브라우저에 공개되는 값이라 화면 빌드에 들어감.
+- 서비스마다 필요한 값만 넘김. api·워커에는 DB 관리자 비밀번호를 주지 않음.
+- 포트는 `127.0.0.1`에만. 컨테이너는 root가 아닌 계정(uid 10001 / node).
+- `docker compose down -v`·`docker volume rm nol-db` 금지 — DB가 지워집니다.
+
+> 기존 `infra/deployment/`(Compose 초안·AWS 계획)는 그대로 둡니다. `nol-backend`는 `infra/deployment/set_role_passwords.py`를 이미지에 넣어 씁니다.
