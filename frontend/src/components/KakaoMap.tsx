@@ -53,6 +53,11 @@ function resolveAccentStrokeColor(): string {
   return value || "currentColor";
 }
 
+function resolveSurfaceStrokeColor(): string {
+  if (typeof window === "undefined") return "white";
+  return window.getComputedStyle(document.documentElement).getPropertyValue("--color-surface").trim() || "white";
+}
+
 export function KakaoMap({
   center,
   onLoadFailure,
@@ -205,7 +210,7 @@ export function KakaoMap({
           nextRoadLines.push(new maps.Polyline({
             path: road.path.map(([lat, lng]) => new maps.LatLng(lat, lng)),
             map, strokeWeight: roadStyle(road.level).weight + 2,
-            strokeColor: "#ffffff", strokeOpacity: 0.76, strokeStyle: "solid",
+            strokeColor: resolveSurfaceStrokeColor(), strokeOpacity: 0.76, strokeStyle: "solid",
           }));
         }
         for (const road of roadLines) {

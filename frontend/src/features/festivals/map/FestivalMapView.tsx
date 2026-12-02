@@ -174,7 +174,10 @@ export function FestivalMapView({
   const selectedFestivalId = selected?.festival_id ?? null;
   useEffect(() => {
     if (!congestionMode || !selectedFestivalId) return;
-    const timer = window.setInterval(() => setLiveRefresh((value) => value + 1), 5 * 60 * 1000);
+    const timer = window.setInterval(() => {
+      setCrowdMapLoading(true);
+      setLiveRefresh((value) => value + 1);
+    }, 5 * 60 * 1000);
     return () => window.clearInterval(timer);
   }, [congestionMode, selectedFestivalId]);
   useEffect(() => {
@@ -206,14 +209,9 @@ export function FestivalMapView({
 
   useEffect(() => {
     if (!selected || !congestionMode || (!crowdLayerEnabled && !roadLayerEnabled)) {
-      setCrowdMap(null);
-      setCrowd(null);
-      setCrowdLoading(false);
-      setCrowdMapLoading(false);
       return;
     }
     const controller = new AbortController();
-    setCrowdMapLoading(true);
     getCrowdMap(selected.festival_id, { population: crowdLayerEnabled, roads: roadLayerEnabled }, controller.signal)
       .then((value) => { if (!controller.signal.aborted) {
         setCrowdMap(value);
@@ -250,7 +248,7 @@ export function FestivalMapView({
     return () => controller.abort();
   }, [selectedFestivalId, congestionMode, metroLayerEnabled, liveRefresh]);
 
-  function selectFestival(festival: LocatedFestival) {
+  const selectFestival = useCallback((festival: LocatedFestival) => {
     setPicked(festival);
     setSelectedId(festival.festival_id);
     setFacilities([]);
@@ -261,12 +259,12 @@ export function FestivalMapView({
     setCrowdMapLoading(true);
     setIncidentResponse(null);
     setMetroStations([]);
-    setMetroStatus(metroLayerEnabled ? "loading" : "idle");
+    setMetroStatus("loading");
     setSelectedMetroId(null);
-    setIncidentLoading(incidentLayerEnabled);
+    setIncidentLoading(true);
     setFestivalMenuOpen(false);
     setSelectedFacilityId(null);
-  }
+  }, []);
 
   function selectFacilityGroup(group: FacilityGroup) {
     setFacilityGroup(group);
@@ -313,7 +311,7 @@ export function FestivalMapView({
       controller.abort();
     };
     // 검색어가 바뀔 때만 다시 찾는다 (selectFestival은 setter만 쓴다)
-  }, [trimmedQuery]);
+  }, [trimmedQuery, selectFestival]);
 
   const groupOptions: Array<{
     key: FacilityGroup;
@@ -372,7 +370,7 @@ export function FestivalMapView({
   const selectedMetro = metroStations.find((station) => station.station_id === selectedMetroId);
   const metroMarkers = useMemo(() => congestionMode && metroLayerEnabled ? metroStations.map((station) => ({
     lat: station.lat, lng: station.lng, title: `${station.name} · ${station.line} · ${station.crowd.status === "multiple" ? "주변 관측 구역 복수" : station.crowd.status === "ok" ? station.crowd.level : "판단 불가"}`,
-    color: station.crowd.status === "multiple" ? MULTI_AREA_COLOR : station.crowd.status === "ok" && station.crowd.level ? crowdColor(station.crowd.level) : "#9CA3AF",
+    color: station.crowd.status === "multiple" ? MULTI_AREA_COLOR : station.crowd.status === "ok" && station.crowd.level ? crowdColor(station.crowd.level) : "var(--color-metro-unknown)",
     iconUrl: metroMarkerIcon(station.crowd.status === "ok" ? station.crowd.level : null, station.crowd.status === "multiple"),
     onClick: () => chooseMetro(station.station_id),
   })) : [], [congestionMode, metroLayerEnabled, metroStations, chooseMetro]);
@@ -484,6 +482,14 @@ export function FestivalMapView({
               <ChevronDown className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
             </button>
             <button type="button" aria-label={congestionMode ? "통합 혼잡 지도 닫기" : "통합 혼잡 지도 보기"} aria-pressed={congestionMode} onClick={() => {
+              if (congestionMode) {
+                setCrowdMap(null);
+                setCrowd(null);
+                setCrowdLoading(false);
+                setCrowdMapLoading(false);
+              } else {
+                setCrowdMapLoading(true);
+              }
               setCongestionMode((value) => !value);
               if (!congestionMode) setLiveRefresh((value) => value + 1);
               setSelectedFacilityId(null);
@@ -582,11 +588,27 @@ export function FestivalMapView({
 
           <section aria-label="축제 위치 지도" className="relative">
             {congestionMode ? <div className="mb-2 flex flex-wrap items-center gap-2" role="group" aria-label="통합 혼잡 지도 레이어">
-              <button type="button" aria-pressed={crowdLayerEnabled} onClick={() => setCrowdLayerEnabled((value) => !value)}
+              <button type="button" aria-pressed={crowdLayerEnabled} onClick={() => {
+                const next = !crowdLayerEnabled;
+                if (next || roadLayerEnabled) setCrowdMapLoading(true);
+                else {
+                  setCrowdMap(null);
+                  setCrowdMapLoading(false);
+                }
+                setCrowdLayerEnabled(next);
+              }}
                 className={crowdLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
                 인파 혼잡 {crowdLayerEnabled ? "켜짐" : "꺼짐"}
               </button>
-              <button type="button" aria-pressed={roadLayerEnabled} onClick={() => setRoadLayerEnabled((value) => !value)}
+              <button type="button" aria-pressed={roadLayerEnabled} onClick={() => {
+                const next = !roadLayerEnabled;
+                if (next || crowdLayerEnabled) setCrowdMapLoading(true);
+                else {
+                  setCrowdMap(null);
+                  setCrowdMapLoading(false);
+                }
+                setRoadLayerEnabled(next);
+              }}
                 className={roadLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
                 차량 도로 소통 {roadLayerEnabled ? "켜짐" : "꺼짐"}
               </button>
@@ -607,7 +629,10 @@ export function FestivalMapView({
               }} className={metroLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
                 지하철 {metroLayerEnabled ? "켜짐" : "꺼짐"}
               </button>
-              <button type="button" aria-label="실시간 정보 다시 조회" onClick={() => setLiveRefresh((value) => value + 1)}
+              <button type="button" aria-label="실시간 정보 다시 조회" onClick={() => {
+                setCrowdMapLoading(true);
+                setLiveRefresh((value) => value + 1);
+              }}
                 className="inline-flex items-center gap-1 rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted">
                 <RotateCcw className="h-3 w-3" aria-hidden="true" /> 다시 조회
               </button>
@@ -667,11 +692,11 @@ export function FestivalMapView({
             <div className="mt-2 flex flex-wrap gap-3" aria-label="지하철역 주변 인파 혼잡도 범례">
               {(["여유", "보통", "약간 붐빔", "붐빔"] as const).map((level) => <span key={level} className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: crowdColor(level) }} />{level}</span>)}
               <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: MULTI_AREA_COLOR }} />복수 관측 구역</span>
-              <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-full bg-[#9CA3AF]" />판단 불가</span>
+              <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: "var(--color-metro-unknown)" }} />판단 불가</span>
             </div>
             <p className="mt-2 text-[10px] text-muted">서울시 공식 관측 구역의 실시간 인파 정보이며, 지하철역 내부 및 승강장 혼잡도와는 다를 수 있습니다.</p>
             {metroStations.some((station) => station.crowd.last_success_used) ? <p className="mt-2 font-bold text-orange-700">최신 조회 실패 · 마지막 관측 정보 표시 중</p> : null}
-            {metroStatus === "loading" ? <p className="mt-2">지하철역 확인 중</p> : metroStatus === "error" ? <p className="mt-2">지하철역 정보를 불러오지 못했어요.</p> : metroStations.length ? <div className="mt-2 flex flex-wrap gap-1">{metroStations.map((station) => <button key={station.station_id} type="button" onClick={() => chooseMetro(station.station_id)} className="rounded-chip border border-line-light px-2 py-1" aria-pressed={selectedMetroId === station.station_id}><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: station.crowd.status === "multiple" ? MULTI_AREA_COLOR : station.crowd.status === "ok" && station.crowd.level ? crowdColor(station.crowd.level) : "#9CA3AF" }} />{station.name} {station.line}</button>)}</div> : <p className="mt-2">반경 1km에 표시할 역이 없어요.</p>}
+            {metroStatus === "loading" ? <p className="mt-2">지하철역 확인 중</p> : metroStatus === "error" ? <p className="mt-2">지하철역 정보를 불러오지 못했어요.</p> : metroStations.length ? <div className="mt-2 flex flex-wrap gap-1">{metroStations.map((station) => <button key={station.station_id} type="button" onClick={() => chooseMetro(station.station_id)} className="rounded-chip border border-line-light px-2 py-1" aria-pressed={selectedMetroId === station.station_id}><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: station.crowd.status === "multiple" ? MULTI_AREA_COLOR : station.crowd.status === "ok" && station.crowd.level ? crowdColor(station.crowd.level) : "var(--color-metro-unknown)" }} />{station.name} {station.line}</button>)}</div> : <p className="mt-2">반경 1km에 표시할 역이 없어요.</p>}
             {selectedMetro ? <div className="mt-3 rounded-card bg-surface-muted p-3" aria-label="선택한 지하철역 상세">
               <strong>{selectedMetro.name} · {selectedMetro.line}</strong>
               {selectedMetro.crowd.last_success_used ? <p className="mt-2 font-bold text-orange-700">최신 조회 실패 · 마지막 관측 정보 표시 중</p> : null}

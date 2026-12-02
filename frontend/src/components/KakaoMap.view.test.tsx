@@ -75,7 +75,7 @@ describe("KakaoMap view range", () => {
     await waitFor(() => expect(maps.Polygon).toHaveBeenCalledOnce());
     expect(maps.Marker).toHaveBeenCalledOnce();
     expect(maps.Polyline).toHaveBeenCalledTimes(2);
-    expect(maps.Polyline).toHaveBeenNthCalledWith(1, expect.objectContaining({ strokeColor: "#ffffff" }));
+    expect(maps.Polyline).toHaveBeenNthCalledWith(1, expect.objectContaining({ strokeColor: "white" }));
     expect(map.setBounds).not.toHaveBeenCalled();
   });
 

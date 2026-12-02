@@ -14,5 +14,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ["@testing-library/jest-dom/vitest"],
     include: ["src/**/*.test.{ts,tsx}"],
+    // Limit parallel jsdom workers so Windows runs do not starve UI tests with 5s defaults.
+    maxWorkers: 2,
   },
 });
