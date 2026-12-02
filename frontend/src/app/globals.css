@@ -116,6 +116,24 @@ select {
   box-shadow: var(--shadow-nav);
 }
 
+.assistant-launcher {
+  right: max(
+    calc(var(--space-4) + var(--safe-area-right)),
+    calc((100vw - var(--app-mobile-width)) / 2 + var(--space-4))
+  );
+  bottom: calc(var(--app-bottom-nav-height) + var(--safe-area-bottom) + var(--space-4));
+}
+
+.assistant-chat-composer {
+  width: min(100%, var(--app-mobile-width));
+}
+
+@layer components {
+  .assistant-action-link {
+    @apply flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line-light bg-surface text-xs font-bold text-ink shadow-sm transition-colors hover:border-brand/40 hover:text-brand;
+  }
+}
+
 @media (max-width: 390px) {
   .app-shell-frame {
     box-shadow: none;
@@ -138,6 +156,15 @@ select {
     padding-bottom: var(--space-8);
   }
 
+  .assistant-launcher {
+    right: max(24px, calc((100vw - var(--app-desktop-width)) / 2 + 24px));
+    bottom: 28px;
+  }
+
+  .assistant-chat-composer {
+    width: min(100%, 48rem);
+  }
+
 }
 
 .festival-carousel-card {
@@ -151,6 +178,7 @@ select {
   }
 }
 .festival-map-marker {
+  position: relative;
   display: grid;
   width: 2rem;
   height: 2rem;
@@ -162,7 +190,168 @@ select {
   font-size: 0.75rem;
   font-weight: 900;
   box-shadow: 0 4px 10px rgb(0 0 0 / 25%);
+  cursor: pointer;
+  line-height: 1;
+  transform-origin: bottom center;
+  transition: filter 150ms ease, transform 150ms ease;
 }
-.festival-map-incident-marker {
-  background: #dc2626;
+
+/*
+ * 축제 카드에는 가로 사진과 세로 포스터가 함께 들어온다.
+ * 원본 비율은 유지하고 카드 영역을 채우되, 세로 포스터는 위쪽 내용을 최대한
+ * 남기고 아래쪽이 더 많이 잘리도록 초점을 상단 8%에 둔다.
+ */
+.festival-card-image {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: 50% 8% !important;
+}
+
+.festival-map-marker-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.festival-map-cluster-list {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  bottom: calc(100% + 0.55rem);
+  width: max-content;
+  min-width: 12rem;
+  max-width: min(18rem, 72vw);
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid rgb(226 232 240 / 95%);
+  border-radius: 0.75rem;
+  background: white;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 22%);
+}
+.festival-map-cluster-list::after {
+  position: absolute;
+  left: 50%;
+  bottom: -0.35rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  transform: translateX(-50%) rotate(45deg);
+  border-right: 1px solid rgb(226 232 240 / 95%);
+  border-bottom: 1px solid rgb(226 232 240 / 95%);
+  background: white;
+  content: "";
+}
+.festival-map-cluster-list__item {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 0.65rem 0.8rem;
+  border-bottom: 1px solid rgb(241 245 249);
+  color: #1f2937;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.festival-map-cluster-list__item:last-child { border-bottom: 0; }
+.festival-map-cluster-list__item:hover,
+.festival-map-cluster-list__item:focus-visible {
+  background: #fff1f5;
+  color: #f43f75;
+  outline: none;
+}
+.festival-map-marker--centered {
+  transform-origin: center;
+}
+.festival-map-marker:hover,
+.festival-map-marker--selected {
+  filter: brightness(1.05);
+  transform: scale(1.16);
+}
+.festival-map-marker__symbol {
+  display: grid;
+  place-items: center;
+}
+.festival-map-marker__symbol svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.25;
+}
+.festival-map-marker__symbol svg.map-marker-icon--filled {
+  fill: currentColor;
+  stroke: none;
+}
+.festival-map-marker--festival {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 1.25rem 1.25rem 1.25rem 0.3rem;
+  background: #ff477e;
+  font-size: 1rem;
+}
+.festival-map-marker--festival .festival-map-marker__symbol svg {
+  width: 1.45rem;
+  height: 1.45rem;
+  stroke-width: 2.1;
+}
+.festival-map-marker--transport {
+  background: #367bf5;
+}
+.festival-map-marker--transport .festival-map-marker__symbol {
+  filter: grayscale(1) brightness(0) invert(1);
+}
+.festival-map-marker--food {
+  background: #ff8a1f;
+}
+.festival-map-marker--food .festival-map-marker__symbol {
+  filter: grayscale(1) brightness(0) invert(1);
+}
+.festival-map-marker--safety {
+  background: #7548ee;
+}
+.festival-map-marker--route-walk,
+.festival-map-marker--route-bus,
+.festival-map-marker--route-subway,
+.festival-map-marker--route-transfer {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-width: 2px;
+  overflow: visible;
+}
+.festival-map-marker--route-walk {
+  background: #64748b;
+}
+.festival-map-marker--route-bus {
+  background: #2563eb;
+}
+.festival-map-marker--route-subway {
+  background: #7c3aed;
+}
+.festival-map-marker--route-transfer {
+  width: 2rem;
+  height: 2rem;
+  background: #f97316;
+}
+.festival-map-marker__caption {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.3rem);
+  width: max-content;
+  max-width: 10rem;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid rgb(226 232 240 / 95%);
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 96%);
+  padding: 0.25rem 0.45rem;
+  color: #1f2937;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 18%);
 }

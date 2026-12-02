@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -40,6 +41,7 @@ import {
   type ChatRoomItem,
   type RoomStatus,
 } from "./api";
+import { getChatRoomTitle } from "./roomDisplay";
 import { CLOSED_DIRECT_HINT } from "./ChatListView";
 
 type ConnectionState = "connecting" | "connected" | "reconnecting" | "closed";
@@ -172,6 +174,21 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
   const stopReconnectRef = useRef(false);
+  const messageViewportRef = useRef<HTMLDivElement | null>(null);
+  const scrollToLatestRef = useRef(true);
+
+  const isNearLatestMessage = useCallback(() => {
+    const viewport = messageViewportRef.current;
+    if (!viewport) return true;
+    return viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 120;
+  }, []);
+
+  useLayoutEffect(() => {
+    const viewport = messageViewportRef.current;
+    if (!viewport || !scrollToLatestRef.current) return;
+    viewport.scrollTop = viewport.scrollHeight;
+    scrollToLatestRef.current = false;
+  }, [messages]);
 
   useEffect(() => {
     if (me?.userId && me.displayName) {
@@ -213,6 +230,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
         );
         if (controller.signal.aborted) return;
         const merged = mergeMessages([], historyRes.items, senderNamesRef.current);
+        scrollToLatestRef.current = true;
         setMessages(merged);
         setHasMore(historyRes.has_more);
         const latestSeq = merged[merged.length - 1]?.seq ?? 0;
@@ -258,6 +276,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
         limit: 100,
       });
       if (!mountedRef.current || res.items.length === 0) return;
+      const shouldFollowLatest = isNearLatestMessage();
       setMessages((prev) => {
         const merged = mergeMessages(prev, res.items, senderNamesRef.current);
         const maxSeq = merged[merged.length - 1]?.seq ?? lastSeqRef.current;
@@ -267,10 +286,31 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
         }
         return merged;
       });
+      scrollToLatestRef.current = shouldFollowLatest;
     } catch {
       // Best-effort catch-up alongside WS subscribe after_seq
     }
-  }, [roomId]);
+  }, [isNearLatestMessage, roomId]);
+
+  // WebSocket is the primary transport. This lightweight catch-up closes gaps
+  // when a proxy or a multi-worker server drops an individual wake-up event.
+  useEffect(() => {
+    if (loading || error || stopReconnectRef.current) return;
+
+    const catchUp = () => {
+      if (document.visibilityState === "visible") {
+        void syncMissedAfterSeq();
+      }
+    };
+    const timer = window.setInterval(catchUp, 2_000);
+    window.addEventListener("focus", catchUp);
+    document.addEventListener("visibilitychange", catchUp);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", catchUp);
+      document.removeEventListener("visibilitychange", catchUp);
+    };
+  }, [error, loading, syncMissedAfterSeq]);
 
   const resolveSenderNameFromHistory = useCallback(
     async (seq: number, senderId: string) => {
@@ -372,6 +412,8 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
               body: parsed.body,
               created_at: parsed.created_at ?? new Date().toISOString(),
             };
+            scrollToLatestRef.current =
+              isNearLatestMessage() || incoming.sender_id === me?.userId;
             setMessages((prev) =>
               mergeMessages(prev, [incoming], senderNamesRef.current),
             );
@@ -392,9 +434,10 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
 
           if (parsed.type === "ack") {
             setSending(false);
-            if (typeof parsed.seq === "number" && parsed.seq > lastSeqRef.current) {
-              lastSeqRef.current = parsed.seq;
-            }
+            // An ack confirms persistence but does not contain the message body.
+            // Do not advance the cursor before the message itself is fetched.
+            scrollToLatestRef.current = true;
+            void syncMissedAfterSeq();
             return;
           }
 
@@ -466,7 +509,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
         wsRef.current = null;
       }
     };
-  }, [loading, error, roomId, room, syncMissedAfterSeq, resolveSenderNameFromHistory]);
+  }, [loading, error, roomId, room, me?.userId, isNearLatestMessage, syncMissedAfterSeq, resolveSenderNameFromHistory]);
 
   async function handleLoadOlder() {
     if (loadingMore || !hasMore || messages.length === 0) return;
@@ -638,7 +681,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-144px)] flex-col px-4 py-3">
+    <div className="flex h-[calc(100dvh-var(--app-header-height)-var(--app-bottom-nav-height)-var(--safe-area-bottom)-var(--space-4))] min-h-[420px] flex-col overflow-hidden px-4 py-3 md:h-[calc(100dvh-var(--app-header-height)-var(--space-8))]">
       {/* 상단 바 */}
       <div className="flex items-center justify-between gap-2 border-b border-line-light pb-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -651,12 +694,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
           </Link>
           <div className="min-w-0">
             <h1 className="truncate text-sm font-black text-ink">
-              {room?.name ||
-                (room?.room_type === "direct"
-                  ? "1:1 대화"
-                  : room?.room_type === "companion"
-                    ? "동행 채팅방"
-                    : "채팅방")}
+              {getChatRoomTitle(room)}
             </h1>
             <p className="text-[11px] text-muted">
               {connState === "connected"
@@ -762,7 +800,11 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
       ) : null}
 
       {/* 메시지 영역 */}
-      <div className="flex-1 space-y-2.5 py-3">
+      <div
+        ref={messageViewportRef}
+        data-testid="chat-message-viewport"
+        className="min-h-0 flex-1 scroll-pb-4 space-y-2.5 overflow-y-auto overscroll-contain pb-5 pt-3 pr-1"
+      >
         {hasMore ? (
           <div className="text-center">
             <button
@@ -836,7 +878,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
       {/* 입력 폼 */}
       <form
         onSubmit={handleSend}
-        className="sticky bottom-[76px] flex items-center gap-2 border-t border-line-light bg-surface pt-3"
+        className="flex shrink-0 items-center gap-2 border-t border-line-light bg-surface pb-1 pt-3"
       >
         <input
           type="text"

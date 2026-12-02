@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAuthStateForTest, setAuthSession } from "@/lib/api/auth";
 import {
@@ -10,7 +10,6 @@ import { AppShell } from "./AppShell";
 import { ComingSoon } from "./ComingSoon";
 
 let mockPathname = "/";
-
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
   useRouter: () => ({ replace: vi.fn() }),
@@ -23,8 +22,20 @@ describe("F3 AppShell & F5 MockBadge", () => {
     resetMockDataDetected();
   });
 
+  it("links the header logo to the home page", () => {
+    mockPathname = "/festivals/fst_000001";
+    render(
+      <AppShell>
+        <div>축제 상세</div>
+      </AppShell>,
+    );
+
+    expect(screen.getByRole("link", { name: "놀다가 홈" })).toHaveAttribute("href", "/");
+  });
+
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
   });
 
   it("F3 renders 5 bottom tabs and applies light theme across routes", () => {
@@ -96,9 +107,44 @@ describe("F3 AppShell & F5 MockBadge", () => {
       });
     });
 
-    const accountButton = screen.getByRole("button", { name: /계정 메뉴/ });
-    expect(accountButton.textContent).toBe(initial);
-    expect(accountButton).toHaveAttribute("aria-expanded", "false");
+    const accountMenu = screen.getByRole("button", { name: /계정 메뉴/ });
+    expect(accountMenu).toHaveTextContent(initial);
+    fireEvent.click(accountMenu);
+    const accountLink = screen.getByRole("link", { name: /마이페이지/ });
+    expect(accountLink).toHaveAttribute("href", "/me");
+    expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+  });
+
+  it("shows the total unread message count on the header chat icon", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          items: [
+            { room_id: "room-1", unread_count: 7, my_status: "joined" },
+            { room_id: "room-2", unread_count: 5, my_status: "joined" },
+            { room_id: "room-3", unread_count: 9, my_status: "invited" },
+          ],
+        }),
+      ),
+    );
+    setAuthSession({
+      accessToken: "token-a",
+      refreshToken: "token-r",
+      user: { userId: "usr_1", displayName: "테스터" },
+    });
+
+    render(
+      <AppShell>
+        <div>본문</div>
+      </AppShell>,
+    );
+
+    expect(
+      await screen.findByRole("link", {
+        name: "채팅, 안 읽은 메시지 12개",
+      }),
+    ).toHaveTextContent("12");
   });
 
   it("F5 displays mock badge once mock response is observed", () => {

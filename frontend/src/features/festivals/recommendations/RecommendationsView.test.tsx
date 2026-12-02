@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { StrictMode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAuthStateForTest, setAuthSession } from "@/lib/api/auth";
 import { RecommendationsView } from "./RecommendationsView";
@@ -19,7 +19,7 @@ describe("RecommendationsView", () => {
       user: { userId: "user-1", displayName: "테스터" },
     });
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const path = new URL(String(input)).pathname;
+      const path = new URL(String(input), "http://localhost").pathname;
       if (path.endsWith("/me/festival-preferences")) {
         return Response.json({
           scenarios: ["family_relaxed", "friends_activity", "couple_photo", "pet", "solo"],
@@ -62,6 +62,27 @@ describe("RecommendationsView", () => {
       expect(screen.getByText((content) => content.includes(label))).toBeInTheDocument();
     }
     expect(screen.getByText("추천 축제").closest("div.no-scrollbar")).toBeInTheDocument();
+    const detailLink = screen.getByRole("link", { name: /축제 상세보기/ });
+    expect(detailLink).toHaveAttribute("href", "/festivals/festival-1");
+
+    const carousel = detailLink.closest("div.no-scrollbar") as HTMLDivElement;
+    const setPointerCapture = vi.fn();
+    Object.defineProperty(carousel, "setPointerCapture", {
+      configurable: true,
+      value: setPointerCapture,
+    });
+    fireEvent.pointerDown(carousel, {
+      pointerType: "mouse",
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+    });
+    fireEvent.pointerUp(carousel, {
+      pointerType: "mouse",
+      pointerId: 1,
+      clientX: 200,
+    });
+    expect(setPointerCapture).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: /메인페이지로 가기/ })).toHaveAttribute("href", "/");
   });
   it("keeps the loaded recommendations in StrictMode (the cancelled first request does not end loading empty)", async () => {

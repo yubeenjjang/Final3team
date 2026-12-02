@@ -21,7 +21,7 @@ export function FestivalCard({
   today,
   className = "",
 }: FestivalCardProps) {
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [failedSrcs, setFailedSrcs] = useState<string[]>([]);
   const badge =
     item.event_status === "cancelled"
       ? "취소"
@@ -31,7 +31,9 @@ export function FestivalCard({
   const locationText = item.venue_name
     ? `${regionLabel} · ${item.venue_name}`
     : regionLabel;
-  const showImage = Boolean(item.thumbnail_url) && failedSrc !== item.thumbnail_url;
+  const imageSrc = item.thumbnail_url && !failedSrcs.includes(item.thumbnail_url)
+    ? item.thumbnail_url
+    : null;
 
   return (
     <div className={`relative min-w-0 ${className}`}>
@@ -40,19 +42,18 @@ export function FestivalCard({
         data-testid={`festival-card-${item.festival_id}`}
         className="group block w-full min-w-0 overflow-hidden rounded-card-lg bg-surface shadow-card transition-shadow hover:shadow-md"
       >
-        <div className="relative aspect-[3/2] w-full overflow-hidden bg-surface-soft/45">
-          {showImage && item.thumbnail_url ? (
-            <>
-              <Image
-                src={item.thumbnail_url}
-                alt={item.name}
-                fill
-                sizes="(max-width: 767px) 40vw, 180px"
-                unoptimized
-                onError={() => setFailedSrc(item.thumbnail_url ?? null)}
-                className="bg-ink/5 object-cover object-center transition-transform duration-200 group-hover:scale-[1.02]"
-              />
-            </>
+        <div className="relative aspect-square w-full overflow-hidden bg-surface-soft/45">
+          {imageSrc ? (
+            <Image
+              key={imageSrc}
+              src={imageSrc}
+              alt={item.name}
+              fill
+              sizes="(max-width: 767px) 40vw, 180px"
+              unoptimized
+              onError={() => setFailedSrcs((sources) => [...sources, imageSrc])}
+              className="festival-card-image bg-ink/5 transition-transform duration-200 group-hover:scale-[1.02]"
+            />
           ) : (
             <FestivalImagePlaceholder />
           )}

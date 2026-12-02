@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, MessageCircle, User, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { listChatRooms } from "@/features/community/chats/api";
 import {
   getAuthUser,
   getAuthUserServerSnapshot,
@@ -13,6 +14,7 @@ import { BrandLogo } from "./BrandLogo";
 import { logoutAuthSession } from "@/lib/api/client";
 
 const nicknameSegmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
+const UNREAD_REFRESH_INTERVAL_MS = 15_000;
 
 export function Header() {
   const pathname = usePathname() ?? "/";
@@ -20,11 +22,52 @@ export function Header() {
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
+  const [unreadState, setUnreadState] = useState({ userId: "", count: 0 });
   const user = useSyncExternalStore(
     subscribeAuth,
     getAuthUser,
     getAuthUserServerSnapshot,
   );
+  const unreadCount = user?.userId === unreadState.userId ? unreadState.count : 0;
+
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    let refreshing = false;
+
+    async function refreshUnreadCount() {
+      if (refreshing || controller.signal.aborted) return;
+      refreshing = true;
+      try {
+        const response = await listChatRooms("all", controller.signal);
+        if (!controller.signal.aborted) {
+          const count = response.items.reduce((sum, room) =>
+            sum + (room.my_status === "joined" && Number.isFinite(room.unread_count)
+              ? Math.max(0, room.unread_count)
+              : 0), 0);
+          setUnreadState({ userId: user?.userId ?? "", count });
+        }
+      } catch {
+        // Keep the last successful count when a background refresh fails.
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    void refreshUnreadCount();
+    const interval = window.setInterval(() => void refreshUnreadCount(), UNREAD_REFRESH_INTERVAL_MS);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void refreshUnreadCount();
+    };
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [user]);
 
   const initial = nicknameSegmenter
     .segment(user?.displayName.trim() ?? "")
@@ -92,10 +135,11 @@ export function Header() {
           <>
             <Link
               href="/chats"
-              aria-label="채팅"
+              aria-label={unreadCount > 0 ? `채팅, 안 읽은 메시지 ${unreadCount}개` : "채팅"}
               className="flex h-11 w-11 items-center justify-center rounded-chip text-ink transition-colors hover:bg-surface-soft hover:text-brand"
             >
               <MessageCircle className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
+              {unreadCount > 0 ? <span className="sr-only">{unreadCount}</span> : null}
             </Link>
             <div ref={accountMenuRef} className="relative">
               <button
