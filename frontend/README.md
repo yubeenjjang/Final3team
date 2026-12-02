@@ -24,9 +24,9 @@
 
 ### 1. 환경변수 준비
 
-`.env.local.example`을 참고해 필요 시 `.env.local`을 만듭니다(`.env.local`은 git에 올라가지 않습니다).
+설정은 **저장소 맨 위 `.env` 하나**에 둡니다(팀 결정 12/2, 이름 목록은 맨 위 `.env.example`의 "화면" 절). 화면 개발 서버는 그 값을 넘겨 실행합니다: `set -a; source ../.env; set +a; npm run dev`
 
-- `NEXT_PUBLIC_API_BASE`: 기본값 `http://localhost:8000/api/v1`
+- `NEXT_PUBLIC_API_BASE`: 보통 비움 → 같은 주소의 `/api/v1` 프록시 사용(`API_PROXY_TARGET`, 기본 `http://127.0.0.1:8000`)
 - `NEXT_PUBLIC_KAKAO_JS_KEY`: 카카오 지도 JavaScript 키(비워 두면 지도 자리에 안내 문구 표시)
 - `NEXT_PUBLIC_SHOW_MOCK_TOOLS`: `1`이면 개발용 모의 시나리오 도구 표시
 - `NEXT_PUBLIC_USE_MOCK_FESTIVALS`: `1`이면 개발 서버에서 디자인 확인용 로컬 축제 데이터 사용
@@ -62,7 +62,7 @@ npm run demo
 ```
 
 귀가 화면의 모의 시나리오 선택기는 `NEXT_PUBLIC_SHOW_MOCK_TOOLS=1`일 때만 표시됩니다.
-일반 시연에서는 `.env.local` 값을 `0`으로 유지하세요.
+일반 시연에서는 저장소 루트 `.env`의 `NEXT_PUBLIC_SHOW_MOCK_TOOLS`를 `0`으로 유지하세요.
 
 ### 3. API 타입 생성·확인·빌드 명령
 
