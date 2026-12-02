@@ -3,6 +3,7 @@ import type { components } from "@/lib/api/schema";
 
 export type ReturnRouteRequest = components["schemas"]["ReturnRouteRequest"];
 export type RoutePreference = ReturnRouteRequest["route_preference"];
+export type RouteDirection = "visit" | "return";
 
 export const MOCK_SCENARIOS = [
   { value: "", label: "기본" },
@@ -100,6 +101,12 @@ export interface ReadyRoute extends RouteResponse {
   origin: RouteEndpoint;
   destination: RouteEndpoint;
   route_candidates: RouteCandidate[];
+  direction?: RouteDirection;
+  route_recommendations?: Partial<Record<RoutePreference, {
+    status: "available" | "insufficient";
+    candidate_id: string | null;
+    reason: string;
+  }>>;
 }
 
 interface PendingRoute extends RouteResponse {
@@ -120,7 +127,16 @@ export function submitReturnRoute(
   scenario: MockScenario,
   signal: AbortSignal,
 ): Promise<RouteSubmission> {
-  return apiPost<RouteSubmission>("/routes/return", body, {
+  return submitRoute("return", body, scenario, signal);
+}
+
+export function submitRoute(
+  direction: RouteDirection,
+  body: ReturnRouteRequest,
+  scenario: MockScenario,
+  signal: AbortSignal,
+): Promise<RouteSubmission> {
+  return apiPost<RouteSubmission>(`/routes/${direction}`, body, {
     headers: scenario ? { "X-Mock-Scenario": scenario } : undefined,
     signal,
     timeoutMs: 10_000,
@@ -128,7 +144,11 @@ export function submitReturnRoute(
 }
 
 export function getReturnRoute(access: RouteAccess, signal: AbortSignal): Promise<RouteStatus> {
-  return apiGet<RouteStatus>(`/routes/return/${encodeURIComponent(access.id)}`, {
+  return getRoute("return", access, signal);
+}
+
+export function getRoute(direction: RouteDirection, access: RouteAccess, signal: AbortSignal): Promise<RouteStatus> {
+  return apiGet<RouteStatus>(`/routes/${direction}/${encodeURIComponent(access.id)}`, {
     headers: { "X-Route-Access-Token": access.token },
     signal,
     timeoutMs: 10_000,

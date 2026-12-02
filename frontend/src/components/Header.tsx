@@ -103,7 +103,7 @@ export function Header() {
           { href: "/", label: "홈", active: pathname === "/" },
           { href: "/festivals", label: "축제", active: pathname.startsWith("/festivals") },
           { href: "/companions", label: "동행", active: pathname.startsWith("/companions") },
-          { href: "/routes/return", label: "귀가", active: pathname.startsWith("/routes/return") },
+          { href: "/routes/return", label: "길찾기", active: pathname.startsWith("/routes/return") },
           { href: "/map", label: "지도", active: pathname.startsWith("/map") },
         ].map((item) => (
           <Link

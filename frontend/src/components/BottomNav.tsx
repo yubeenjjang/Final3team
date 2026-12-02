@@ -36,7 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/routes/return",
-    label: "귀가",
+    label: "길찾기",
     icon: Route,
     match: (pathname) =>
       pathname === "/routes/return" || pathname.startsWith("/routes/return/"),

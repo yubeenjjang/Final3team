@@ -59,7 +59,7 @@ describe("F3 AppShell & F5 MockBadge", () => {
       { label: "홈", href: "/" },
       { label: "축제", href: "/festivals" },
       { label: "동행", href: "/companions" },
-      { label: "귀가", href: "/routes/return" },
+      { label: "길찾기", href: "/routes/return" },
       { label: "지도", href: "/map" },
     ];
 

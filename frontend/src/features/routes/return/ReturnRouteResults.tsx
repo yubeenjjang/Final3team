@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront } from "lucide-react";
+import { Accessibility, ArrowLeftRight, BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront, UsersRound, Zap } from "lucide-react";
 import {
   KakaoMap,
   type KakaoMapMarker,
@@ -7,7 +7,7 @@ import {
   type KakaoMapStyledPolyline,
 } from "@/components/KakaoMap";
 import type { ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
-import { RoutePreferences } from "./RoutePreferences";
+import type { RoutePreference } from "./api";
 
 const MODE_DETAILS = {
   walk: { label: "도보", Icon: Footprints },
@@ -124,7 +124,7 @@ function RouteMap({ route, candidate }: { route: ReadyRoute; candidate?: RouteCa
   const stops = routeStopMarkers(candidate);
 
   return (
-    <div className="relative" role="region" aria-label="귀가 경로 지도">
+    <div className="relative" role="region" aria-label="길찾기 경로 지도">
       {center ? (
         <KakaoMap
           center={center}
@@ -258,18 +258,32 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
   fromLink: boolean;
 }) {
   const candidates = route.route_candidates.slice(0, 3);
-  const [selectedId, setSelectedId] = useState(candidates[0]?.candidate_id);
-  const [expandedId, setExpandedId] = useState<string>();
-  const selected = candidates.find((candidate) => candidate.candidate_id === selectedId) ?? candidates[0];
+  const criteria = [
+    { key: "fastest", label: "가장 빠른", Icon: Zap },
+    { key: "min_walk", label: "도보 최소", Icon: Footprints },
+    { key: "fewest_transfers", label: "환승 최소", Icon: ArrowLeftRight },
+    { key: "less_crowded", label: "혼잡 적은", Icon: UsersRound },
+    { key: "accessible", label: "이동 편한", Icon: Accessibility },
+  ] as const;
+  const [selectedPreference, setSelectedPreference] = useState<RoutePreference>("fastest");
+  const [expandedPreference, setExpandedPreference] = useState<RoutePreference>();
+  const choices = criteria.map(({ key, label, Icon }) => {
+    const recommendation = route.route_recommendations?.[key];
+    const fallback = key === "fastest" && !recommendation ? candidates[0] : undefined;
+    const candidate = recommendation?.status === "available"
+      ? candidates.find((item) => item.candidate_id === recommendation.candidate_id)
+      : fallback;
+    const reason = recommendation?.reason || (fallback ? "제공된 경로 후보예요." : "비교 근거가 부족해 준비 중이에요.");
+    const sameAsFastest = key !== "fastest" && candidate?.candidate_id === route.route_recommendations?.fastest?.candidate_id;
+    return { key, label, Icon, candidate, reason: sameAsFastest ? `${reason} 가장 빠른 경로와 같은 후보예요.` : reason };
+  });
+  const selected = choices.find((choice) => choice.key === selectedPreference)?.candidate ?? candidates[0];
   const origin = route.origin.name || route.origin.label;
   const destination = route.destination.name || route.destination.label;
   const isTmapRoute = route.provider?.toLowerCase() === "tmap";
 
   return (
     <>
-      <div className="px-4 pb-3">
-        <RoutePreferences value={route.route_preference} />
-      </div>
       <div className="relative">
         <RouteMap route={route} candidate={selected} />
         {origin || destination ? (
@@ -305,22 +319,33 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
           <h2 id="return-results-heading" className="flex items-center gap-1.5 text-base font-black tracking-tight text-ink">
             <Sparkles size={17} className="fill-brand text-brand" aria-hidden="true" />
             <span className="rounded-chip bg-brand px-2 py-0.5 text-[11px] font-extrabold text-surface">AI</span>
-            <span>추천 귀가 경로</span>
+            <span>추천 경로 비교</span>
           </h2>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
             <Clock size={13} aria-hidden="true" /> 지금 출발 · {modeDetails(route.travel_mode).label}
           </span>
         </div>
+        <p className="text-xs text-muted">5가지 기준으로 나에게 맞는 경로를 비교해 보세요.</p>
 
         {candidates.length ? (
           <ol className="space-y-2.5">
-            {candidates.map((candidate, index) => {
-              const active = candidate === selected;
-              const expanded = candidate.candidate_id === expandedId;
+            {choices.map(({ key, label, Icon, candidate, reason }, index) => {
+              const active = key === selectedPreference;
+              const expanded = key === expandedPreference;
+
+              if (!candidate) return (
+                <li key={key} className="rounded-card border border-line-light bg-surface-muted/60 px-4 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="inline-flex items-center gap-1 text-sm font-extrabold text-ink"><Icon size={15} className="text-brand" aria-hidden="true" />{label}</strong>
+                    <span className="rounded-chip bg-surface px-2.5 py-1 text-xs font-bold text-muted">준비 중</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted">{reason}</p>
+                </li>
+              );
 
               return (
                 <li
-                  key={candidate.candidate_id}
+                  key={key}
                   className={`overflow-hidden rounded-card border shadow-sm transition-colors ${
                     active ? "border-brand bg-surface-soft/55" : "border-line-light bg-surface hover:border-brand/40"
                   }`}
@@ -330,8 +355,8 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                     aria-pressed={active}
                     aria-expanded={expanded}
                     onClick={() => {
-                      setSelectedId(candidate.candidate_id);
-                      setExpandedId((current) => current === candidate.candidate_id ? undefined : candidate.candidate_id);
+                      setSelectedPreference(key);
+                      setExpandedPreference((current) => current === key ? undefined : key);
                     }}
                     className="w-full space-y-2.5 px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
                   >
@@ -346,13 +371,14 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                          <span className="text-sm font-extrabold text-ink">{candidate.summary}</span>
+                          <span className="inline-flex items-center gap-1 text-sm font-extrabold text-ink"><Icon size={15} className="text-brand" aria-hidden="true" />{label} · {candidate.summary}</span>
                           {index === 0 && route.completed_valid_route ? (
                             <span className="inline-flex items-center gap-1 rounded-chip bg-brand px-2 py-0.5 text-[10px] font-extrabold text-surface">
                               <Crown size={11} aria-hidden="true" /> 추천
                             </span>
                           ) : null}
                         </span>
+                        <span className="mt-1 block text-[11px] text-muted">{reason}</span>
                         <span className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-muted">
                           <span className="inline-flex items-center gap-1">
                             <Footprints size={13} aria-hidden="true" />

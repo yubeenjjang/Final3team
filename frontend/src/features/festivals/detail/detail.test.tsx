@@ -231,7 +231,7 @@ describe("F7 festival detail", () => {
     const returnLink = screen.getByRole("link", { name: /귀가 경로 보기/ });
     expect(returnLink).toHaveAttribute(
       "href",
-      "/routes/return?festivalId=fst_000001",
+      "/routes/return?direction=return&festivalId=fst_000001",
     );
 
     const favoriteButton = screen.getByRole("button", { name: "찜하기" });
