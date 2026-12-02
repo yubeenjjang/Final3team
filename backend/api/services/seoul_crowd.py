@@ -46,6 +46,7 @@ class SeoulCrowdService:
         self._cache: dict[str, tuple[float, PopulationReading]] = {}
         self._inflight: dict[str, asyncio.Task[PopulationReading | SourceError]] = {}
         self._failures: dict[str, tuple[int, float]] = {}
+        self._failure_day = as_kst(self._now()).date()
 
     @cached_property
     def _quota(self) -> QuotaGuard:
@@ -193,6 +194,11 @@ class SeoulCrowdService:
         )
 
     async def _reading(self, area_code: str, *, bypass_cache: bool = False) -> tuple[PopulationReading | SourceError, bool]:
+        today = as_kst(self._now()).date()
+        if today != self._failure_day:
+            self._failures.clear()
+            self._failure_day = today
+
         cached = self._cache.get(area_code)
         if not bypass_cache and cached is not None and self._clock() < cached[0]:
             return cached[1], False

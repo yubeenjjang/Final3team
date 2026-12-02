@@ -23,7 +23,7 @@ class Coverage(BaseModel):
 class SourceError(BaseModel):
     code: Literal[
         "FESTIVAL_LOCATION_UNKNOWN", "REGION_UNSUPPORTED", "SOURCE_HTTP_ERROR",
-        "SOURCE_RESULT_ERROR", "SOURCE_STALE", "SOURCE_NOT_CONFIGURED",
+        "SOURCE_RESULT_ERROR", "SOURCE_RETRY_DELAYED", "SOURCE_STALE", "SOURCE_NOT_CONFIGURED",
     ]
     message: str
     retryable: bool

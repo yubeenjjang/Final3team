@@ -151,17 +151,22 @@ def test_P2_P3_real_headers_legacy_keys_and_labels(monkeypatch) -> None:
 
 def test_P2_replacement_values_are_neither_returned_nor_cached(monkeypatch) -> None:
     calls = 0
+    clock = [0.0]
 
     def send(request: httpx2.Request) -> httpx2.Response:
         nonlocal calls
         calls += 1
         return httpx2.Response(200, json=_body("replacement")) if calls == 1 else _observed(request)
 
-    service = _service(send, now=lambda: _REPLACEMENT_NOW)
+    service = _service(send, now=lambda: _REPLACEMENT_NOW, clock=lambda: clock[0])
     monkeypatch.setattr(seoul_crowd, "get_service", lambda: service)
     monkeypatch.setenv("CROWD_PROVIDER", "real")
+    delayed_calls = 0
     with TestClient(app) as client:
         first = client.get(_URL)
+        delayed = client.get(_URL)
+        delayed_calls = calls
+        clock[0] = 300.0
         second = client.get(_URL)
     assert first.status_code == 200
     body = first.json()
@@ -171,6 +176,8 @@ def test_P2_replacement_values_are_neither_returned_nor_cached(monkeypatch) -> N
     (area,) = body["nearby_areas"]
     assert area["data"] is None and area["is_estimate"] is None
     assert "4주" not in first.text
+    assert delayed.json()["status"] == "unavailable"
+    assert delayed.json()["error"]["code"] == "SOURCE_RETRY_DELAYED" and delayed_calls == 1
     assert second.json()["status"] == "stale" and calls == 2
 
 
@@ -341,6 +348,7 @@ def test_P1_string_approval_does_not_enable_real_lookup() -> None:
 )
 def test_P2_failures_keep_source_error_and_are_not_cached(fault, retryable) -> None:
     calls = 0
+    clock = [0.0]
 
     def send(request: httpx2.Request) -> httpx2.Response:
         nonlocal calls
@@ -375,7 +383,7 @@ def test_P2_failures_keep_source_error_and_are_not_cached(fault, retryable) -> N
         return httpx2.Response(200, json=body)
 
     async def check() -> None:
-        service = _service(send)
+        service = _service(send, clock=lambda: clock[0])
         first = await service.get_crowd(_FESTIVAL)
         assert first.status == "unavailable"
         assert first.error.code == "SOURCE_RESULT_ERROR" and first.error.retryable is retryable
@@ -383,6 +391,10 @@ def test_P2_failures_keep_source_error_and_are_not_cached(fault, retryable) -> N
         assert first.nearby_areas[0].status == "unavailable"
         assert first.nearby_areas[0].error == first.error
         assert _TEST_KEY not in first.model_dump_json()
+        delayed = await service.get_crowd(_FESTIVAL)
+        assert delayed.status == "unavailable"
+        assert delayed.error.code == "SOURCE_RETRY_DELAYED" and calls == 1
+        clock[0] = 300.0
         assert (await service.get_crowd(_FESTIVAL)).status == "ok"
         assert calls == 2
 

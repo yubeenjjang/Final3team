@@ -17,6 +17,55 @@ AREA = SeoulArea("TEST", "시험 구역", [[[(37.56, 126.97), (37.56, 126.99),
 
 
 class CrowdResilienceTests(unittest.TestCase):
+    def test_failure_backoff_grows_to_twenty_minutes_and_resets_at_kst_midnight(self):
+        clock = [0.0]
+        current = [NOW.replace(hour=23, minute=59)]
+        calls = []
+
+        class FailingProvider:
+            async def fetch(self, area_code, quota):
+                calls.append(area_code)
+                raise CityDataError("temporary", retryable=True)
+
+        service = SeoulCrowdService(FailingProvider(), now=lambda: current[0], clock=lambda: clock[0])
+
+        async def check():
+            first = await service.get_area(AREA)
+            self.assertEqual(first.status, "unavailable")
+            self.assertEqual(len(calls), 1)
+
+            delayed = await service.get_area(AREA)
+            self.assertEqual(delayed.error.code, "SOURCE_RETRY_DELAYED")
+            self.assertEqual(len(calls), 1)
+
+            # 첫 실패 뒤 5분, 두 번째 실패 뒤 10분, 이후에는 20분으로 제한한다.
+            for retry_at, expected_calls in ((300, 2), (900, 3), (2100, 4)):
+                clock[0] = retry_at - 0.1
+                delayed = await service.get_area(AREA)
+                self.assertEqual(delayed.error.code, "SOURCE_RETRY_DELAYED")
+                self.assertEqual(len(calls), expected_calls - 1)
+                clock[0] = retry_at
+                result = await service.get_area(AREA)
+                self.assertEqual(result.status, "unavailable")
+                self.assertEqual(len(calls), expected_calls)
+
+            clock[0] = 3299.9
+            delayed = await service.get_area(AREA)
+            self.assertEqual(delayed.error.code, "SOURCE_RETRY_DELAYED")
+            self.assertEqual(len(calls), 4)
+            clock[0] = 3300
+            result = await service.get_area(AREA)
+            self.assertEqual(result.status, "unavailable")
+            self.assertEqual(len(calls), 5)
+
+            # KST 자정에는 일일 쿼터와 함께 실패 횟수·대기 시간도 초기화한다.
+            current[0] += timedelta(minutes=1)
+            clock[0] = 3301
+            await service.get_area(AREA)
+            self.assertEqual(len(calls), 6)
+
+        asyncio.run(check())
+
     def test_failure_cooldown_and_recovery_without_restart(self):
         clock = [0.0]
         current = [NOW]
