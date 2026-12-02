@@ -85,6 +85,12 @@ select {
   box-shadow: var(--shadow-shell);
 }
 
+.admin-app-frame {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+}
+
 .app-header {
   min-height: calc(var(--app-header-height) + var(--safe-area-top));
   padding-top: var(--safe-area-top);
@@ -143,6 +149,11 @@ select {
   .app-shell-frame {
     width: min(100%, var(--app-desktop-width));
     box-shadow: none;
+  }
+
+  .app-shell-frame.admin-app-frame {
+    width: 100%;
+    max-width: none;
   }
 
   .app-header {

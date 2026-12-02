@@ -14,12 +14,14 @@ export interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname() ?? "/";
   const immersive =
+    pathname.startsWith("/admin") ||
     pathname.startsWith("/auth/") ||
     pathname === "/onboarding" ||
     pathname.startsWith("/onboarding/") ||
     pathname === "/recommendations" ||
     pathname === "/assistant";
   const isChatRoom = /^\/chats\/[^/]+/.test(pathname);
+  const isAdmin = pathname.startsWith("/admin");
 
   return (
     <div
@@ -27,11 +29,11 @@ export function AppShell({ children }: AppShellProps) {
       data-theme="light"
       className="min-h-dvh w-full bg-canvas text-ink"
     >
-      <div className="app-shell-frame relative mx-auto flex min-h-dvh flex-col overflow-x-clip bg-surface">
+      <div className={`app-shell-frame relative mx-auto flex min-h-dvh flex-col overflow-x-clip bg-surface ${isAdmin ? "admin-app-frame" : ""}`}>
         {immersive ? null : <Header />}
         <main className={immersive ? "min-w-0 flex-1" : "app-main flex-1"}>{children}</main>
-        {isChatRoom ? null : <AssistantLauncher />}
-        <MockBadge />
+        {isChatRoom || isAdmin ? null : <AssistantLauncher />}
+        {isAdmin ? null : <MockBadge />}
         {immersive ? null : <BottomNav />}
       </div>
     </div>
