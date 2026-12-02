@@ -12,6 +12,7 @@ from httpx2 import TimeoutException
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, field_validator
 
 from api.schemas.assistant import AssistantRequest
+from api.schemas.festivals import FESTIVAL_ID_PATTERN
 from api.schemas.routes import ROUTE_REQUEST_ID_PATTERN
 from api.services import assistant, mock_assistant
 
@@ -36,6 +37,7 @@ class Evidence(BaseModel):
 
 class AgentResult(BaseModel):
     answer: str | None = Field(default=None, repr=False, max_length=12_000)
+    selected_festival_id: str | None = Field(default=None, pattern=FESTIVAL_ID_PATTERN, repr=False)
     used_tools: list[UsedTool] = Field(default_factory=list, max_length=50)
     evidence: list[Evidence] = Field(default_factory=list, max_length=50)
     route_request_id: str | None = Field(default=None, pattern=ROUTE_REQUEST_ID_PATTERN)
