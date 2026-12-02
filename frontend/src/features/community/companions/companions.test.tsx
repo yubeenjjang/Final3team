@@ -82,7 +82,7 @@ describe("Companions screens", () => {
       user: { userId: "usr_member", displayName: "축제친구" },
     });
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
         return Response.json({
           items: [sampleFestival, ongoingFestival],
@@ -149,7 +149,7 @@ describe("Companions screens", () => {
       user: { userId: "usr_member", displayName: "축제친구" },
     });
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
         return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 });
       }
@@ -184,7 +184,7 @@ describe("Companions screens", () => {
       user: { userId: "usr_owner", displayName: "축제러버" },
     });
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
         return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 });
       }
@@ -212,7 +212,7 @@ describe("Companions screens", () => {
       user: { userId: "usr_applicant", displayName: "신청자" },
     });
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
         return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 });
       }
@@ -263,7 +263,7 @@ describe("Companions screens", () => {
 
   it("renders companion posts, empty state, and error state", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
         return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 50 });
       }
@@ -313,7 +313,7 @@ describe("Companions screens", () => {
       status: "full",
     };
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
         return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 });
       }
@@ -351,7 +351,7 @@ describe("Companions screens", () => {
 
   it("falls back to festival post lists when the global feed endpoint is unavailable", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
         return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 });
       }
@@ -382,7 +382,7 @@ describe("Companions screens", () => {
 
   it("locks meeting place for unapproved users and shows it for approved users", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/companion-posts/cpo_01JD8Q3K2M")) {
         return Response.json({ ...samplePost, my_application_status: null });
       }
@@ -413,7 +413,7 @@ describe("Companions screens", () => {
     });
 
     const approvedFetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/companion-posts/cpo_01JD8Q3K2M")) {
         return Response.json({ ...samplePost, my_application_status: "approved" });
       }
@@ -496,7 +496,7 @@ describe("Companions screens", () => {
     });
     let approved = false;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/companion-posts/cpo_01JD8Q3K2M")) {
         return Response.json({
           ...samplePost,

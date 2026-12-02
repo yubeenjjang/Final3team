@@ -49,7 +49,7 @@ describe("My Page screen", () => {
 
     let displayName = "테스터";
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/profile")) {
         if (init?.method === "PATCH") {
           const body = JSON.parse(String(init.body)) as { display_name: string };
@@ -144,7 +144,7 @@ describe("My Page screen", () => {
     });
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/profile")) {
         return Response.json(
           { error: { code: "HTTP_ERROR", message: "프로필 조회 실패" } },
@@ -169,7 +169,7 @@ describe("My Page screen", () => {
     });
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/profile")) {
         return Response.json({
           user_id: "11111111-1111-1111-1111-111111111111",
@@ -197,7 +197,7 @@ describe("My Page screen", () => {
 
     let passwordAttempt = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/profile")) {
         return Response.json({
           user_id: "11111111-1111-1111-1111-111111111111",

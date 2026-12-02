@@ -107,7 +107,6 @@ export function FestivalExploreView({
 
   useEffect(() => {
     if (mode !== "sections" || !hasPersonalRecommendations) {
-      setPersonalItems([]);
       return;
     }
     const controller = new AbortController();
@@ -118,6 +117,7 @@ export function FestivalExploreView({
       });
     return () => controller.abort();
   }, [hasPersonalRecommendations, mode, reloadTick]);
+  const visiblePersonalItems = mode === "sections" && hasPersonalRecommendations ? personalItems : [];
 
   const cancelLoadMore = useCallback(() => {
     moreRequest.current?.abort();
@@ -185,7 +185,7 @@ export function FestivalExploreView({
       key,
       ...FESTIVAL_SECTION_CONFIG[key],
       items: key === "personal"
-        ? personalItems
+        ? visiblePersonalItems
         : key === "all"
           ? items.slice(0, 4)
           : items.slice(index * 4, index * 4 + 4),

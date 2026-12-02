@@ -27,6 +27,7 @@ import { formatFestivalPeriod } from "@/features/festivals/explore/dday";
 import { getRegionLabel } from "@/features/festivals/explore/regions";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
 import { formatDateTimeShort } from "@/features/festivals/live-info/liveInfoUtils";
+import { MAP_PALETTE } from "@/lib/mapPalette";
 import {
   FACILITY_GROUPS,
   FACILITY_LABELS,
@@ -67,10 +68,10 @@ const CROWD_LEGEND = [
   { label: "붐빔", className: "bg-crowd-red" },
 ] as const;
 const CROWD_MAP_COLOR: Record<AvailableMapCrowd["color"], string> = {
-  green: "#22c55e",
-  yellow: "#facc15",
-  orange: "#f97316",
-  red: "#ef4444",
+  green: MAP_PALETTE.crowdGreen,
+  yellow: MAP_PALETTE.crowdYellow,
+  orange: MAP_PALETTE.crowdOrange,
+  red: MAP_PALETTE.crowdRed,
 };
 
 function formatDistance(distance: number): string {
@@ -313,7 +314,7 @@ export function FestivalMapView({
   }, [crowdAttempt, selected]);
 
   useEffect(() => {
-    if (!selected || !roadLayerEnabled) { setRoadCrowdMap(null); return; }
+    if (!selected || !roadLayerEnabled) return;
     const controller = new AbortController();
     getCrowdMap(selected.festival_id, { population: false, roads: true }, controller.signal)
       .then((value) => { if (!controller.signal.aborted) setRoadCrowdMap(value); })
@@ -322,7 +323,7 @@ export function FestivalMapView({
   }, [roadLayerEnabled, selected]);
 
   useEffect(() => {
-    if (!selected || !incidentLayerEnabled) { setIncidents(null); return; }
+    if (!selected || !incidentLayerEnabled) return;
     const controller = new AbortController();
     getMapTrafficIncidents(selected.festival_id, controller.signal)
       .then((value) => { if (!controller.signal.aborted) setIncidents(value); })
@@ -331,7 +332,7 @@ export function FestivalMapView({
   }, [incidentLayerEnabled, selected]);
 
   useEffect(() => {
-    if (!selected || !metroLayerEnabled) { setMetroStations([]); return; }
+    if (!selected || !metroLayerEnabled) return;
     const controller = new AbortController();
     getMetroStations(selected.festival_id, controller.signal)
       .then((value) => { if (!controller.signal.aborted) setMetroStations(value.stations ?? []); })
@@ -346,6 +347,9 @@ export function FestivalMapView({
     setFacilitiesLoading(true);
     setCrowd(null);
     setCrowdLoading(true);
+    setRoadCrowdMap(null);
+    setIncidents(null);
+    setMetroStations([]);
     setCrowdOpen(false);
     setFestivalMenuOpen(false);
     setFestivalMarkerSelected(false);
@@ -648,13 +652,13 @@ export function FestivalMapView({
   const oldCrowdAreas: KakaoMapArea[] = crowdPolygons(roadCrowdMap).map((polygon) => ({
     id: `population-${polygon.areaCode}`, label: `${polygon.name} 혼잡도 ${polygon.level}`,
     paths: polygon.rings.map((ring) => ring.map(([lat, lng]) => ({ lat, lng }))),
-    fillColor: polygon.level === "붐빔" ? "#db5551" : polygon.level === "약간 붐빔" ? "#f39436" : polygon.level === "보통" ? "#f4cf55" : "#35b779",
-    strokeColor: "#ffffff", fillOpacity: 0.32, strokeOpacity: 0.8, strokeWeight: 1,
+    fillColor: polygon.level === "붐빔" ? MAP_PALETTE.areaRed : polygon.level === "약간 붐빔" ? MAP_PALETTE.areaOrange : polygon.level === "보통" ? MAP_PALETTE.areaYellow : MAP_PALETTE.areaGreen,
+    strokeColor: MAP_PALETTE.white, fillOpacity: 0.32, strokeOpacity: 0.8, strokeWeight: 1,
   }));
   const overlayAreas = [...crowdMapAreas, ...oldCrowdAreas];
   const roadStyledLines: KakaoMapStyledPolyline[] = roadLines(roadCrowdMap).map((road) => ({
     id: road.linkId, path: road.path,
-    strokeColor: road.level === "정체" ? "#db5551" : road.level === "서행" ? "#dc9224" : "#169b77",
+    strokeColor: road.level === "정체" ? MAP_PALETTE.areaRed : road.level === "서행" ? MAP_PALETTE.roadAmber : MAP_PALETTE.roadGreen,
     strokeWeight: road.level === "정체" ? 5 : road.level === "서행" ? 4 : 3, strokeOpacity: 0.95,
   }));
   const incidentMarkers: KakaoMapMarker[] = activeTrafficIncidents(incidents).map((item, index) => ({

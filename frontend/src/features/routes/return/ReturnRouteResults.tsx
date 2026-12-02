@@ -9,6 +9,7 @@ import {
 import type { ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
 import type { RoutePreference } from "./api";
 import { recommendationForRoute } from "./routeComparisonFallback";
+import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
 
 const MODE_DETAILS = {
   walk: { label: "도보", Icon: Footprints },
@@ -38,30 +39,24 @@ const TRANSIT_MODES = new Set(["bus", "subway", "train", "transit"]);
 
 function subwayColor(line?: string | null): string {
   const normalized = line?.replace(/\s/g, "") ?? "";
-  if (normalized.includes("1호선")) return "#0052a4";
-  if (normalized.includes("2호선")) return "#00a84d";
-  if (normalized.includes("3호선")) return "#ef7c1c";
-  if (normalized.includes("4호선")) return "#00a5de";
-  if (normalized.includes("5호선")) return "#996cac";
-  if (normalized.includes("6호선")) return "#cd7c2f";
-  if (normalized.includes("7호선")) return "#747f00";
-  if (normalized.includes("8호선")) return "#e6186c";
-  if (normalized.includes("9호선")) return "#bdb092";
-  return "#7c3aed";
+  for (const line of Object.keys(SUBWAY_LINE_COLORS)) {
+    if (normalized.includes(`${line}호선`)) return SUBWAY_LINE_COLORS[line]!;
+  }
+  return MAP_PALETTE.fallback;
 }
 
 function routeLine(leg: RouteLeg, index: number): KakaoMapStyledPolyline | undefined {
   if (!leg.path || leg.path.length < 2) return undefined;
   if (leg.mode === "walk") {
-    return { id: `walk-${index}`, path: leg.path, strokeColor: "#64748b", strokeWeight: 5, strokeStyle: "shortdash" };
+    return { id: `walk-${index}`, path: leg.path, strokeColor: MAP_PALETTE.walk, strokeWeight: 5, strokeStyle: "shortdash" };
   }
   if (leg.mode === "bus" || leg.mode === "transit") {
-    return { id: `bus-${index}`, path: leg.path, strokeColor: "#2563eb", strokeWeight: 7 };
+    return { id: `bus-${index}`, path: leg.path, strokeColor: MAP_PALETTE.bus, strokeWeight: 7 };
   }
   if (leg.mode === "subway" || leg.mode === "train") {
     return { id: `subway-${index}`, path: leg.path, strokeColor: subwayColor(leg.line), strokeWeight: 7 };
   }
-  return { id: `route-${index}`, path: leg.path, strokeColor: "#f43f75", strokeWeight: 6 };
+  return { id: `route-${index}`, path: leg.path, strokeColor: MAP_PALETTE.route, strokeWeight: 6 };
 }
 
 function stopPoint(stop?: RouteStop, fallback?: RoutePoint): KakaoMapPoint | undefined {

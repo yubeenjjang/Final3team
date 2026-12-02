@@ -6,6 +6,7 @@ import { KakaoMap } from "@/components/KakaoMap";
 import { ReturnRouteView } from "./ReturnRouteView";
 import { storeRouteAccess, type ReadyRoute, type ReturnRouteRequest } from "./api";
 import { RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
+import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
 
 vi.mock("@/components/KakaoMap", () => ({ KakaoMap: vi.fn(() => null) }));
 
@@ -136,8 +137,8 @@ describe("F8 return route flow", () => {
     expect(screen.getByText("모의 데이터")).toBeInTheDocument();
     expect(map.mock.lastCall?.[0]).toMatchObject({
       styledPolylines: [
-        expect.objectContaining({ id: "walk-0", strokeColor: "#64748b", strokeStyle: "shortdash" }),
-        expect.objectContaining({ id: "subway-1", strokeColor: "#00a84d" }),
+        expect.objectContaining({ id: "walk-0", strokeColor: MAP_PALETTE.walk, strokeStyle: "shortdash" }),
+        expect.objectContaining({ id: "subway-1", strokeColor: SUBWAY_LINE_COLORS["2"] }),
       ],
       markers: [
         { lat: FESTIVAL.lat, lng: FESTIVAL.lng, title: `출발 · ${FESTIVAL.venue_name}` },
@@ -411,7 +412,7 @@ describe("F8 return route flow", () => {
     fireEvent.click(card);
     expect(card).toHaveAttribute("aria-pressed", "true");
     expect(map.mock.lastCall?.[0].styledPolylines).toEqual([
-      expect.objectContaining({ id: "bus-0", path: second.legs[0].path, strokeColor: "#2563eb" }),
+      expect.objectContaining({ id: "bus-0", path: second.legs[0].path, strokeColor: MAP_PALETTE.bus }),
     ]);
   });
 

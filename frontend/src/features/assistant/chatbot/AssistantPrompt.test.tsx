@@ -93,7 +93,9 @@ describe("F9 assistant flow", () => {
     )!;
     expect(String(routeUrl)).toMatch(/\/routes\/return\/rr_test01$/);
     expect(new Headers(routeRequest?.headers).get("X-Route-Access-Token")).toBe(route.route_access_token);
-    expect(screen.getByRole("button", { name: /12분/ })).toBeInTheDocument();
+    const matchingRouteOptions = screen.getAllByRole("button", { name: /12분/ });
+    expect(matchingRouteOptions.length).toBeGreaterThan(0);
+    expect(matchingRouteOptions.some((button) => button.getAttribute("aria-pressed") === "true")).toBe(true);
   });
 
   it.each(["submission", "lookup"])("F9 aborts a stalled %s after ten seconds and offers retry", async (step) => {

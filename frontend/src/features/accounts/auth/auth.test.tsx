@@ -68,7 +68,7 @@ describe("F10 auth flow", () => {
 
   it("signs up, logs in with the prefilled email, and renders festivals with favorite controls", async () => {
     fetchApi.mockImplementation(async (input, init) => {
-      const path = new URL(String(input)).pathname;
+      const path = new URL(String(input), "http://localhost").pathname;
       if (path.endsWith("/auth/signup")) {
         expect(JSON.parse(String(init?.body))).toEqual(fixture);
         return Response.json({ user_id: tokens.user.user_id, display_name: fixture.display_name }, { status: 201 });

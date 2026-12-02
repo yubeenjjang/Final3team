@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KakaoMapsNamespace } from "@/lib/kakao";
+import { MAP_PALETTE } from "@/lib/mapPalette";
 
 const map = { setCenter: vi.fn(), setLevel: vi.fn(), setBounds: vi.fn() };
 const maps = {
@@ -109,8 +110,8 @@ describe("KakaoMap view range", () => {
         areas={[{
           id: "crowd-1",
           label: "혼잡도 보통",
-          fillColor: "#facc15",
-          strokeColor: "#facc15",
+          fillColor: MAP_PALETTE.crowdYellow,
+          strokeColor: MAP_PALETTE.crowdYellow,
           paths: [[
             { lat: 37.56, lng: 126.97 },
             { lat: 37.58, lng: 126.97 },
@@ -130,14 +131,14 @@ describe("KakaoMap view range", () => {
           {
             id: "walk-0",
             path: [[37.57, 126.98], [37.571, 126.981]],
-            strokeColor: "#64748b",
+            strokeColor: MAP_PALETTE.walk,
             strokeStyle: "shortdash",
             strokeWeight: 5,
           },
           {
             id: "bus-1",
             path: [[37.571, 126.981], [37.58, 126.99]],
-            strokeColor: "#2563eb",
+            strokeColor: MAP_PALETTE.bus,
             strokeWeight: 7,
           },
         ]}
@@ -146,10 +147,10 @@ describe("KakaoMap view range", () => {
 
     await waitFor(() => expect(maps.Polyline).toHaveBeenCalledTimes(2));
     expect(maps.Polyline).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      strokeColor: "#64748b", strokeStyle: "shortdash", strokeWeight: 5,
+      strokeColor: MAP_PALETTE.walk, strokeStyle: "shortdash", strokeWeight: 5,
     }));
     expect(maps.Polyline).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      strokeColor: "#2563eb", strokeStyle: "solid", strokeWeight: 7,
+      strokeColor: MAP_PALETTE.bus, strokeStyle: "solid", strokeWeight: 7,
     }));
   });
 });
