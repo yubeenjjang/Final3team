@@ -39,7 +39,17 @@ def test_R18_shared_validation_and_scenarios(
     stale = client.get(path, headers={"X-Mock-Scenario": "stale"})
     assert stale.status_code == 200
     assert stale.json()["status"] == "stale"
-    assert stale.json()[data_field] == body[data_field]
+    if endpoint == "crowd":
+        current_areas = body[data_field]
+        stale_areas = stale.json()[data_field]
+        assert len(stale_areas) == len(current_areas)
+        for current_area, stale_area in zip(current_areas, stale_areas, strict=True):
+            assert {**stale_area, "observed_at": current_area["observed_at"]} == current_area
+            assert datetime.fromisoformat(stale_area["observed_at"]) < datetime.fromisoformat(
+                current_area["observed_at"]
+            )
+    else:
+        assert stale.json()[data_field] == body[data_field]
     assert "정보가 오래됐어요" in stale.json()["notices"]
 
     unavailable = client.get(path, headers={"X-Mock-Scenario": "source_error"})

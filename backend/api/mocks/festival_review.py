@@ -27,7 +27,7 @@ class MemoryReviewStore:
             self._festivals[festival_id] = {
                 **FestivalPatch().model_dump(),
                 "title": title, "region_code": "SEOUL", "category": "festival",
-                "source_class_level2": {"not_festival_class": "EV02", "class_unverified": None}.get(reason, "EV01"),
+                "source_class_level2": {"not_festival_class": "EV99", "class_unverified": None}.get(reason, "EV01"),
                 "address": "서울특별시" if reason == "coords_out_of_range" else None,
                 "event_status": "upcoming", "review_status": "pending", "published_at": None,
             }

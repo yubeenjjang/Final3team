@@ -1,0 +1,19 @@
+{
+  "TimeKST": "2026-11-27T22:26:02.3510918",
+  "HTTP": 200,
+  "ElapsedMs": 1699,
+  "Status": "OK",
+  "Valid": true,
+  "Active": true,
+  "ResponseFieldNames": [
+    "api_key_private",
+    "api_key_public",
+    "status",
+    "active",
+    "credits_forecast",
+    "credits_query",
+    "valid",
+    "restricted_website_public",
+    "restricted_website_private"
+  ]
+}

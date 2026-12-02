@@ -1,6 +1,7 @@
 """DB-backed A06 dispatch. Claims carry identifiers only, even on retries."""
 
 import json
+import os
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -10,6 +11,7 @@ from api.jobs.assistant_runner import AgentResult, RunInput
 from api.repositories.assistant import register, transaction
 from api.schemas.assistant import AssistantRequest
 from api.services import assistant
+from agents.conversation_memory import ConversationMemoryStore, advance_memory, resolve_festival_id
 
 ATTEMPT_SECONDS = 30
 RETRY_SECONDS = 5
@@ -43,6 +45,34 @@ def _claim_params(claim: Claim) -> dict:
     return {"run_id": claim.run_id, "attempt": claim.attempt, "total": TOTAL_SECONDS}
 
 
+def _save_agent_selection(row, result: AgentResult) -> None:
+    """Carry a verified name search to Redis while the completed DB row is locked."""
+    if (row is None or row["run_status"] != "succeeded" or not row["conversation_id"]
+            or (row["execution_context"] or {}).get("festival_id")
+            or not result.selected_festival_id or result.is_mock
+            or not any(tool.tool == "search_festivals" and tool.ok for tool in result.used_tools)):
+        return
+    redis_url = os.environ.get("REDIS_URL")
+    if not redis_url:
+        return
+    from redis import Redis
+    from redis.exceptions import RedisError
+
+    client = None
+    try:
+        client = Redis.from_url(redis_url, socket_connect_timeout=1, socket_timeout=1)
+        store = ConversationMemoryStore(client)
+        previous = store.load(row["conversation_id"])
+        store.save(row["conversation_id"], advance_memory(
+            previous, festival_id=result.selected_festival_id))
+    except (RedisError, ValueError, TypeError, json.JSONDecodeError):
+        # The answer remains valid when the optional conversation cache is down.
+        pass
+    finally:
+        if client is not None:
+            client.close()
+
+
 class PostgresAssistantQueue:
     def enqueue(self, query: AssistantRequest, body: object, access: assistant.RunAccess) -> dict[str, object]:
         # A queued assistant_runs insert records the job and makes it claimable in the same commit.
@@ -52,12 +82,22 @@ class PostgresAssistantQueue:
         with transaction() as db:
             row = db.execute(text("""
                 WITH due AS (
-                    SELECT run_id
-                      FROM public.assistant_runs
-                     WHERE run_kind = 'chat' AND purged_at IS NULL AND attempt < :max_attempts
-                       AND run_status IN ('queued', 'retrying') AND next_attempt_at <= now()
-                       AND (started_at IS NULL OR started_at + make_interval(secs => :total) > now())
-                     ORDER BY next_attempt_at, run_id
+                    SELECT current_run.run_id
+                      FROM public.assistant_runs AS current_run
+                     WHERE current_run.run_kind = 'chat' AND current_run.purged_at IS NULL
+                       AND current_run.attempt < :max_attempts
+                       AND current_run.run_status IN ('queued', 'retrying')
+                       AND current_run.next_attempt_at <= now()
+                       AND (current_run.started_at IS NULL OR current_run.started_at + make_interval(secs => :total) > now())
+                       AND NOT EXISTS (
+                           SELECT 1 FROM public.assistant_runs AS earlier
+                           WHERE earlier.conversation_id = current_run.conversation_id
+                             AND earlier.run_kind = 'chat' AND earlier.purged_at IS NULL
+                             AND earlier.run_status IN ('queued', 'retrying', 'running')
+                             AND (earlier.queued_at, earlier.run_id)
+                                 < (current_run.queued_at, current_run.run_id)
+                       )
+                     ORDER BY current_run.next_attempt_at, current_run.run_id
                      LIMIT 1 FOR UPDATE SKIP LOCKED
                 )
                 UPDATE public.assistant_runs AS runs
@@ -75,15 +115,55 @@ class PostgresAssistantQueue:
                 SELECT request_id, conversation_id, message, execution_context, queued_at
                   FROM public.assistant_runs WHERE {_ACTIVE_CLAIM}
             """), _claim_params(claim)).mappings().one_or_none()
+            history_rows = [] if row is None else db.execute(text("""
+                SELECT message, answer
+                  FROM public.assistant_runs
+                 WHERE conversation_id = :conversation_id
+                   AND run_id <> :run_id
+                   AND run_status = 'succeeded'
+                   AND purged_at IS NULL
+                   AND message IS NOT NULL
+                   AND answer IS NOT NULL
+                 ORDER BY queued_at DESC, run_id DESC
+                 LIMIT 8
+            """), {
+                "conversation_id": row["conversation_id"], "run_id": claim.run_id,
+            }).mappings().all()
         if row is None:
             return None
         context = dict(row["execution_context"] or {})
         reference_date = context.pop("reference_date", None)
+        history = tuple(
+            (assistant.mask_private_text(item["message"])[:500],
+             assistant.mask_private_text(item["answer"])[:4_000])
+            for item in reversed(history_rows)
+        )
+        # This run was registered only after A06 checked conversation ownership.
+        # Redis is optional; an unavailable cache never replaces an explicit selection.
+        redis_url = os.environ.get("REDIS_URL")
+        if redis_url and row["conversation_id"]:
+            from redis import Redis
+            from redis.exceptions import RedisError
+
+            client = None
+            try:
+                client = Redis.from_url(redis_url, socket_connect_timeout=1, socket_timeout=1)
+                selected = resolve_festival_id(
+                    ConversationMemoryStore(client), row["conversation_id"],
+                    context.get("festival_id"), save_selection=claim.attempt == 1,
+                )
+                if selected is not None:
+                    context["festival_id"] = selected
+            except (RedisError, ValueError, TypeError, json.JSONDecodeError):
+                pass
+            finally:
+                if client is not None:
+                    client.close()
         return RunInput(claim.run_id, AssistantRequest(
             request_id=row["request_id"], conversation_id=row["conversation_id"],
             message=assistant.mask_private_text(row["message"])[:500], context=context,
             reference_date=reference_date or row["queued_at"].astimezone(assistant.KST).date().isoformat(),
-        ))
+        ), history)
 
     def step(self, claim: Claim, node: str) -> None:
         if node not in assistant.NODES:
@@ -127,7 +207,7 @@ class PostgresAssistantQueue:
                 answer = assistant.ROUTE_ANSWER if route_id else "귀가 화면에서 경로를 확인해 주세요."
             error = result.error_code or (None if answer else assistant.FAILURE_CODE)
             # Respect cancellation/deletion and never let a late attempt replace the terminal state.
-            db.execute(text(f"""
+            completed = db.execute(text(f"""
                 WITH stamp AS (SELECT clock_timestamp() AS at)
                 UPDATE public.assistant_runs SET
                     run_status = CASE WHEN CAST(:error AS text) IS NULL AND stamp.at <= started_at + make_interval(secs => :total)
@@ -142,13 +222,16 @@ class PostgresAssistantQueue:
                     used_tools = CAST(:tools AS jsonb), evidence = CAST(:evidence AS jsonb),
                     is_mock = :is_mock, ended_at = stamp.at
                 FROM stamp WHERE {_ACTIVE_CLAIM}
+                RETURNING conversation_id, execution_context, run_status
             """), {
                 **_claim_params(claim), "error": error, "failed_code": assistant.FAILURE_CODE,
                 "answer": assistant.mask_private_text(answer) if answer and not error else None,
                 "route_id": route_id, "retryable": result.retryable or retry, "is_mock": result.is_mock,
                 "tools": json.dumps([tool.model_dump() for tool in result.used_tools]),
                 "evidence": json.dumps([item.model_dump(mode="json") for item in result.evidence]) if not error else "[]",
-            })
+            }).mappings().one_or_none()
+            if not error and answer:
+                _save_agent_selection(completed, result)
 
     def maintain(self) -> None:
         with transaction() as db:

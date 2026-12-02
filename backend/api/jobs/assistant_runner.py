@@ -12,6 +12,7 @@ from httpx2 import TimeoutException
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, field_validator
 
 from api.schemas.assistant import AssistantRequest
+from api.schemas.festivals import FESTIVAL_ID_PATTERN
 from api.schemas.routes import ROUTE_REQUEST_ID_PATTERN
 from api.services import assistant, mock_assistant
 
@@ -21,7 +22,7 @@ Name = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{1,63}$")]
 
 
 class UsedTool(BaseModel):
-    tool: Literal["search_festivals", "get_festival", "get_crowd", "get_facilities",
+    tool: Literal["search_festivals", "get_festival", "get_crowd", "get_weather", "get_facilities",
                   "get_official_notices", "request_return_route", "get_route_request_status"]
     ok: bool
     error_code: Code | None = None
@@ -36,6 +37,7 @@ class Evidence(BaseModel):
 
 class AgentResult(BaseModel):
     answer: str | None = Field(default=None, repr=False, max_length=12_000)
+    selected_festival_id: str | None = Field(default=None, pattern=FESTIVAL_ID_PATTERN, repr=False)
     used_tools: list[UsedTool] = Field(default_factory=list, max_length=50)
     evidence: list[Evidence] = Field(default_factory=list, max_length=50)
     route_request_id: str | None = Field(default=None, pattern=ROUTE_REQUEST_ID_PATTERN)
@@ -56,6 +58,7 @@ class AgentResult(BaseModel):
 class RunInput:
     run_id: str
     query: AssistantRequest = field(repr=False)
+    history: tuple[tuple[str, str], ...] = field(default=(), repr=False)
 
 
 class AgentRunner(Protocol):

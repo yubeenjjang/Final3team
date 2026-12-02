@@ -1,5 +1,6 @@
 from unittest.mock import AsyncMock
 
+import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
@@ -36,8 +37,8 @@ def test_facility_validation_and_unverified(monkeypatch):
         assert client.get(URL, params={"categories": "parking,bogus"}).status_code == 422
         assert client.get(URL, params={"radius_m": 99}).status_code == 422
         assert client.get(URL, params={"limit_per_category": 51}).status_code == 422
-        body = client.get(URL, params={"categories": "parking,food"}).json()
-    assert body["categories_status"] == {"parking": "unverified", "food": "unverified"}
+        body = client.get(URL, params={"categories": "parking,accommodation"}).json()
+    assert body["categories_status"] == {"parking": "unverified", "accommodation": "unverified"}
     assert body["items"] == []
     assert body["status"] == "unverified"
 
@@ -96,3 +97,62 @@ def test_kakao_fallback_not_called_in_mock_mode(monkeypatch):
     with TestClient(app) as client:
         assert client.get(URL, params={"categories": "subway_station,parking,hospital"}).status_code == 200
     places.assert_not_called()
+
+
+@pytest.mark.parametrize(("category", "source", "ref_code"), [
+    ("bus_stop", "seoul_bus_stop", "01123"),
+    ("subway_station", "seoul_subway_station", "0533"),
+])
+def test_facility_coordinates_use_kakao_match_and_keep_seoul_metadata(monkeypatch, category, source, ref_code):
+    monkeypatch.setenv("FACILITIES_PROVIDER", "real")
+    monkeypatch.delenv("FESTIVAL_DATA", raising=False)
+    original = FacilityItem(
+        facility_id="bus1", category=category, name="청계광장 정류소",
+        lat=37.5690, lng=126.9770, source=source, ref_code=ref_code, distance_m=0,
+    )
+    aligned = original.model_copy(update={
+        "lat": 37.5692,
+        "lng": 126.9776,
+        "extra": {"coordinate_source": "kakao_local", "kakao_place_id": "123"},
+    })
+    monkeypatch.setattr(facilities, "nearby_facility_items", AsyncMock(return_value=[original]))
+    align = AsyncMock(return_value=[aligned])
+    monkeypatch.setattr(facilities.kakao_places, "align_facilities", align)
+
+    with TestClient(app) as client:
+        body = client.get(URL, params={"categories": category}).json()
+
+    assert len(body["items"]) == 1
+    item = body["items"][0]
+    assert (item["lat"], item["lng"]) == (37.5692, 126.9776)
+    assert item["ref_code"] == ref_code
+    assert item["source"] == source
+    assert item["extra"]["coordinate_source"] == "kakao_local"
+    assert any("카카오" in notice for notice in body["notices"])
+
+
+@pytest.mark.parametrize(("category", "source", "original_lat"), [
+    ("bus_stop", "seoul_bus_stop", 37.5767),
+    ("subway_station", "seoul_subway_station", 37.5765),
+])
+def test_alignment_keeps_facility_inside_requested_radius(monkeypatch, category, source, original_lat):
+    monkeypatch.setenv("FACILITIES_PROVIDER", "real")
+    monkeypatch.delenv("FESTIVAL_DATA", raising=False)
+    original = FacilityItem(
+        facility_id="station1", category=category, name="가까운 정류 지점",
+        lat=original_lat, lng=126.9768, source=source, ref_code="0510", distance_m=0,
+    )
+    aligned = original.model_copy(update={
+        "lat": 37.5770, "extra": {"coordinate_source": "kakao_local", "kakao_place_id": "123"},
+    })
+    monkeypatch.setattr(facilities, "nearby_facility_items", AsyncMock(return_value=[original]))
+    monkeypatch.setattr(facilities.kakao_places, "align_facilities", AsyncMock(return_value=[aligned]))
+
+    with TestClient(app) as client:
+        body = client.get(URL, params={"categories": category, "radius_m": 100}).json()
+
+    assert body["categories_status"] == {category: "ok"}
+    [item] = body["items"]
+    assert (item["lat"], item["lng"], item["extra"]) == (original.lat, original.lng, {})
+    assert item["distance_m"] <= 100
+    assert not any("카카오" in notice for notice in body["notices"])

@@ -61,12 +61,23 @@ def test_I10_publication_rule(
     assert (values["review_status"], values["published_at"]) == expected
 
 
-@pytest.mark.parametrize("category", ["performance", "event", "unknown"])
-def test_I19_nonfestival_cannot_publish(record: FestivalRecord, category: str) -> None:
-    incoming = replace(record, category=category)
-    for review, expected in (("approved", ("pending", None)), ("hidden", ("hidden", NOW))):
-        values = festival_values(incoming, {"review_status": review, "published_at": NOW}, NOW)
-        assert (values["review_status"], values["published_at"]) == expected
+@pytest.mark.parametrize(
+    ("category", "source_class", "expected"),
+    [
+        ("performance", "EV02", ("approved", NOW)),
+        ("event", "EV03", ("approved", NOW)),
+        ("festival", "EV99", ("pending", None)),
+        ("unknown", None, ("pending", None)),
+    ],
+)
+def test_publication_uses_tourapi_class(
+    record: FestivalRecord, category: str, source_class: str | None, expected: tuple[str, datetime | None],
+) -> None:
+    incoming = replace(record, category=category, source_class_level2=source_class)
+    inserted = festival_values(incoming, {}, NOW)
+    assert (inserted["review_status"], inserted["published_at"]) == expected
+    hidden = festival_values(incoming, {"review_status": "hidden", "published_at": NOW}, NOW)
+    assert (hidden["review_status"], hidden["published_at"]) == ("hidden", NOW)
 
 
 @pytest.mark.db
@@ -129,6 +140,33 @@ def test_I10_insert_rerun_update_history_and_hidden(db_engine: Engine, record: F
         assert connection.execute(text(
             "SELECT festival_id, field, before_value, after_value, actor, source_id FROM festival_change_history"
         )).one() == (festival_id, "title", record.title, updated.title, "ingestion", "tourapi")
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("source_class", "category"), [("EV02", "performance"), ("EV03", "event")])
+def test_collector_preserves_rejected_publication(
+    db_engine: Engine, record: FestivalRecord, source_class: str, category: str,
+) -> None:
+    store = FestivalStore(db_engine)
+    incoming = replace(record, source_class_level2=source_class, category=category)
+    assert store.finish_job(store.start_job(NOW), [incoming], []).inserted == 1
+    with db_engine.begin() as connection:
+        festival_id, status, published_at = connection.execute(text(
+            "SELECT festival_id, review_status, published_at FROM festivals"
+        )).one()
+        assert status == "approved" and published_at is not None
+        connection.execute(text("UPDATE festivals SET review_status = 'pending', published_at = NULL"))
+        connection.execute(text("""
+            INSERT INTO festival_review_queue (festival_id, reason, approval_status)
+            VALUES (:id, 'conflict', 'rejected')
+        """), {"id": festival_id})
+
+    refreshed = replace(incoming, title="새 이름", raw_checksum="changed")
+    assert store.finish_job(store.start_job(NOW + timedelta(days=1)), [refreshed], []).updated == 1
+    with db_engine.connect() as connection:
+        assert connection.execute(text(
+            "SELECT title, review_status, published_at FROM festivals"
+        )).one() == ("새 이름", "pending", None)
 
 
 @pytest.mark.db

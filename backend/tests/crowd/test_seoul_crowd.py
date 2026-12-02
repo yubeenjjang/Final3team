@@ -151,17 +151,22 @@ def test_P2_P3_real_headers_legacy_keys_and_labels(monkeypatch) -> None:
 
 def test_P2_replacement_values_are_neither_returned_nor_cached(monkeypatch) -> None:
     calls = 0
+    clock = [0.0]
 
     def send(request: httpx2.Request) -> httpx2.Response:
         nonlocal calls
         calls += 1
         return httpx2.Response(200, json=_body("replacement")) if calls == 1 else _observed(request)
 
-    service = _service(send, now=lambda: _REPLACEMENT_NOW)
+    service = _service(send, now=lambda: _REPLACEMENT_NOW, clock=lambda: clock[0])
     monkeypatch.setattr(seoul_crowd, "get_service", lambda: service)
     monkeypatch.setenv("CROWD_PROVIDER", "real")
+    delayed_calls = 0
     with TestClient(app) as client:
         first = client.get(_URL)
+        delayed = client.get(_URL)
+        delayed_calls = calls
+        clock[0] = 300.0
         second = client.get(_URL)
     assert first.status_code == 200
     body = first.json()
@@ -171,6 +176,8 @@ def test_P2_replacement_values_are_neither_returned_nor_cached(monkeypatch) -> N
     (area,) = body["nearby_areas"]
     assert area["data"] is None and area["is_estimate"] is None
     assert "4주" not in first.text
+    assert delayed.json()["status"] == "unavailable"
+    assert delayed.json()["error"]["code"] == "SOURCE_RETRY_DELAYED" and delayed_calls == 1
     assert second.json()["status"] == "stale" and calls == 2
 
 
@@ -286,7 +293,8 @@ def test_P1_three_tier_classification_on_official_catalog(monkeypatch) -> None:
     monkeypatch.setattr(seoul_crowd, "find_festival", AsyncMock(return_value=lantern_resynced))
     lantern_res = asyncio.run(_service(_observed).get_crowd(lantern_resynced.festival_id))
     assert lantern_res.status == "ok"
-    assert {area.area_code for area in lantern_res.nearby_areas} == {"POI009", "POI130", "POI003"}
+    assert [area.area_code for area in lantern_res.nearby_areas][:3] == ["POI009", "POI130", "POI003"]
+    assert len(lantern_res.nearby_areas) == 5
 
 
 def test_P1_human_review_mapping_blocks_auto_approval(monkeypatch) -> None:
@@ -340,6 +348,7 @@ def test_P1_string_approval_does_not_enable_real_lookup() -> None:
 )
 def test_P2_failures_keep_source_error_and_are_not_cached(fault, retryable) -> None:
     calls = 0
+    clock = [0.0]
 
     def send(request: httpx2.Request) -> httpx2.Response:
         nonlocal calls
@@ -374,7 +383,7 @@ def test_P2_failures_keep_source_error_and_are_not_cached(fault, retryable) -> N
         return httpx2.Response(200, json=body)
 
     async def check() -> None:
-        service = _service(send)
+        service = _service(send, clock=lambda: clock[0])
         first = await service.get_crowd(_FESTIVAL)
         assert first.status == "unavailable"
         assert first.error.code == "SOURCE_RESULT_ERROR" and first.error.retryable is retryable
@@ -382,6 +391,10 @@ def test_P2_failures_keep_source_error_and_are_not_cached(fault, retryable) -> N
         assert first.nearby_areas[0].status == "unavailable"
         assert first.nearby_areas[0].error == first.error
         assert _TEST_KEY not in first.model_dump_json()
+        delayed = await service.get_crowd(_FESTIVAL)
+        assert delayed.status == "unavailable"
+        assert delayed.error.code == "SOURCE_RETRY_DELAYED" and calls == 1
+        clock[0] = 300.0
         assert (await service.get_crowd(_FESTIVAL)).status == "ok"
         assert calls == 2
 
@@ -418,9 +431,9 @@ def test_P2_key_does_not_escape_through_logs_or_public_messages(caplog) -> None:
 def test_P3_partial_failure_preserves_order_and_uses_nearest_success(monkeypatch, write_mappings, failure) -> None:
     codes = ["POI009", "POI008", "POI007", "POI006"]
     areas = tuple(_area(code, index * 0.001) for index, code in enumerate(codes))
-    unapproved = _area("POI005")
-    _set_areas(monkeypatch, areas[::-1] + (unapproved,))
-    write_mappings(_mapping(festivals[_FESTIVAL], dict.fromkeys(codes, True) | {unapproved.code: False}))
+    adjacent = _area("POI005")
+    _set_areas(monkeypatch, areas[::-1] + (adjacent,))
+    write_mappings(_mapping(festivals[_FESTIVAL], dict.fromkeys(codes, True)))
     calls = set()
 
     def send(request: httpx2.Request) -> httpx2.Response:
@@ -433,9 +446,9 @@ def test_P3_partial_failure_preserves_order_and_uses_nearest_success(monkeypatch
         return httpx2.Response(503)
 
     response = asyncio.run(_service(send).get_crowd(_FESTIVAL))
-    assert [area.area_code for area in response.nearby_areas] == codes[:3]
-    assert [area.status for area in response.nearby_areas] == ["unavailable", "ok", "ok"]
-    assert calls == set(codes[:3])
+    assert [area.area_code for area in response.nearby_areas] == codes + [adjacent.code]
+    assert [area.status for area in response.nearby_areas] == ["unavailable", "ok", "ok", "ok", "ok"]
+    assert calls == set(codes + [adjacent.code])
     assert response.status == "ok" and response.error is None
     assert response.areas[0].area_code == codes[1]
     assert response.areas[0].relation_type == "adjacent"
@@ -471,6 +484,45 @@ def test_P4_success_cache_expires_at_sixty_seconds_and_rechecks_stale(
         assert calls == 2
 
     asyncio.run(check())
+
+
+def test_agent_recheck_bypasses_cached_crowd() -> None:
+    calls = 0
+
+    def send(request: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return _observed(request)
+
+    async def check() -> None:
+        service = _service(send)
+        await service.get_crowd(_FESTIVAL)
+        await service.get_crowd(_FESTIVAL)
+        assert calls == 1
+        await service.get_crowd(_FESTIVAL, bypass_cache=True)
+        assert calls == 2
+
+    asyncio.run(check())
+
+
+def test_recheck_endpoint_requires_server_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+
+    def send(request: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return _observed(request)
+
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    monkeypatch.setenv("CROWD_RECHECK_TOKEN", "test-only-recheck-secret")
+    monkeypatch.setattr(seoul_crowd, "get_service", lambda: _service(send))
+    with TestClient(app) as client:
+        forbidden = client.get(f"{_URL}?recheck=true")
+        wrong = client.get(f"{_URL}?recheck=true", headers={"X-Crowd-Recheck-Token": "wrong"})
+        allowed = client.get(f"{_URL}?recheck=true", headers={"X-Crowd-Recheck-Token": "test-only-recheck-secret"})
+    assert forbidden.status_code == wrong.status_code == 403
+    assert allowed.status_code == 200
+    assert calls == 1
 
 
 @pytest.mark.parametrize("available", [True, False])
@@ -639,10 +691,10 @@ def test_real_crowd_returns_official_center_and_boundary_on_areas_and_nearby(
     body = response.json()
     assert body["is_mock"] is False and body["status"] == "ok"
     assert len(body["areas"]) == 1
-    assert len(body["nearby_areas"]) == 2
+    assert len(body["nearby_areas"]) == 5
 
     primary = body["areas"][0]
-    poi009_nearby, poi130_nearby = body["nearby_areas"]
+    poi009_nearby, poi130_nearby = body["nearby_areas"][:2]
 
     # 기존 필드 유지 확인
     assert primary["area_code"] == "POI009"

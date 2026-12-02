@@ -13,8 +13,8 @@ from ulid import ULID
 
 from api.ingestion.festivals.admin_edits import DATE_FIELDS, protect_admin_edits
 from api.ingestion.festivals.normalize import (
-    CLASS_UNVERIFIED, COORDS_OUT_OF_RANGE, FESTIVAL_CATEGORY, FESTIVAL_CLASS, KST, NOT_FESTIVAL_CLASS,
-    FestivalRecord,
+    CLASS_UNVERIFIED, COORDS_OUT_OF_RANGE, FESTIVAL_CLASS, KST, NOT_FESTIVAL_CLASS,
+    TOURAPI_CATEGORIES, FestivalRecord,
 )
 from api.ingestion.seoul_culture.normalize import SOURCE_ID as SEOUL_SOURCE_ID, SUPPLEMENT_FIELDS
 
@@ -121,10 +121,7 @@ def festival_values(
 
     if previous.get("review_status") == "hidden":
         values.update(review_status="hidden", published_at=previous["published_at"])
-    elif (
-        record.category == FESTIVAL_CATEGORY and record.source_class_level2 == FESTIVAL_CLASS
-        and record.publishable
-    ):
+    elif record.publishable and record.source_class_level2 in TOURAPI_CATEGORIES:
         values.update(review_status="approved", published_at=previous.get("published_at") or now)
     else:
         values.update(review_status="pending", published_at=None)
@@ -203,7 +200,7 @@ def _quality_review_reason(values: Mapping[str, FieldValue]) -> str | None:
     level2 = values["source_class_level2"]
     if not level2 or not str(level2).strip():
         return CLASS_UNVERIFIED
-    if level2 != FESTIVAL_CLASS:
+    if level2 not in TOURAPI_CATEGORIES:
         return NOT_FESTIVAL_CLASS
     if values["address"] and (values["latitude"] is None or values["longitude"] is None):
         return COORDS_OUT_OF_RANGE
@@ -339,7 +336,7 @@ def _upsert(
 
     if previous["last_job_started_at"] and previous["last_job_started_at"] > started_at:
         return "unchanged"
-    if not has_required_fields and record.category == FESTIVAL_CATEGORY:
+    if not has_required_fields and record.source_class_level2 in TOURAPI_CATEGORIES:
         return None
 
     festival_id = previous["festival_id"]
@@ -349,8 +346,18 @@ def _upsert(
     )
     refresh_fields = action == "updated" and has_required_fields and version_is_current
     values = festival_values(record, previous, now)
-    if previous["source_presence"] and previous["review_status"] == "pending":
-        values.update(review_status="pending", published_at=None)
+    hold_publication = False
+    if previous["review_status"] == "pending":
+        hold_publication = bool(previous["source_presence"])
+        if record.source_class_level2 in TOURAPI_CATEGORIES and record.source_class_level2 != FESTIVAL_CLASS:
+            # 031에서 제외된 공연·행사의 검토 거절 상태를 재수집에서도 존중한다.
+            queue = FESTIVAL_REVIEW_QUEUE.c
+            rejected = select(queue.festival_id).where(
+                queue.festival_id == festival_id, queue.approval_status == "rejected",
+            ).exists()
+            hold_publication = hold_publication or connection.execute(select(rejected)).scalar_one()
+    if hold_publication:
+        values.update(review_status="pending", published_at=previous["published_at"])
     if refresh_fields:
         sync["raw_checksum"] = record.raw_checksum
     else:
@@ -360,7 +367,7 @@ def _upsert(
             saved_version is None or record.listing_updated_at is None
             or record.listing_updated_at >= saved_version
         )
-        # 같은 목록을 재수집해도 좌표 보정과 주소 없는 축제의 공개 판정을 반영한다.
+        # 같은 목록을 재수집해도 위치 변경에 따른 공개 판정을 반영한다.
         recheck_location = has_required_fields and listing_is_current and (
             COORDS_OUT_OF_RANGE in record.issues
             or any(previous[name] != values[name] for name in LOCATION_FIELDS)
@@ -368,7 +375,7 @@ def _upsert(
         if recheck_location:
             fields += LOCATION_FIELDS
         if (
-            recheck_location or record.source_class_level2 != FESTIVAL_CLASS
+            recheck_location or record.source_class_level2 not in TOURAPI_CATEGORIES
             or previous["source_class_level2"] != record.source_class_level2
             or previous["category"] != record.category
         ):
@@ -389,7 +396,7 @@ def _upsert(
     if (
         conflicts.intersection((*LOCATION_FIELDS, *DATE_FIELDS)) and "review_status" in values
         and previous["review_status"] != "hidden"
-        and not (previous["source_presence"] and previous["review_status"] == "pending")
+        and not hold_publication
     ):
         # 게시 판단은 수집 제안 대신 실제로 저장될 날짜·위치와 분류를 사용합니다.
         effective = {**previous, **changes}
@@ -397,7 +404,7 @@ def _upsert(
             effective["latitude"] is not None and effective["longitude"] is not None
         )
         publishable = (
-            effective["category"] == FESTIVAL_CATEGORY and effective["source_class_level2"] == FESTIVAL_CLASS
+            effective["source_class_level2"] in TOURAPI_CATEGORIES
             and effective["start_date"] is not None and effective["end_date"] is not None and valid_location
         )
         for field in PUBLICATION_FIELDS:
@@ -422,7 +429,7 @@ def _upsert(
         review_reason = _quality_review_reason({**previous, **changes})
         if review_reason and review_reason != _quality_review_reason(previous):
             _queue_review(connection, festival_id, review_reason)
-    if (record.source_class_level2 != FESTIVAL_CLASS and previous["review_status"] == "approved"
+    if (record.source_class_level2 not in TOURAPI_CATEGORIES and previous["review_status"] == "approved"
             and previous["published_at"] is not None and changes.get("review_status") == "pending"):
         reason = CLASS_UNVERIFIED if record.source_class_level2 is None else NOT_FESTIVAL_CLASS
         _record_classification(connection, festival_id, job_id, reason, now)
@@ -544,7 +551,7 @@ class FestivalStore:
         rows = connection.execute(select(
             FESTIVALS.c.festival_id, FESTIVALS.c.review_status, FESTIVALS.c.published_at,
         ).where(
-            FESTIVALS.c.category == FESTIVAL_CATEGORY,
+            FESTIVALS.c.category.in_(tuple(TOURAPI_CATEGORIES.values())),
             FESTIVALS.c.review_status == "approved",
             FESTIVALS.c.published_at.is_not(None),
             func.nullif(func.btrim(FESTIVALS.c.source_class_level2), "").is_(None),
@@ -583,7 +590,7 @@ class FestivalStore:
             FESTIVAL_SOURCES.c.source_item_id.in_(missing),
             ~still_listed,
             FESTIVALS.c.start_date >= scope.since,
-            FESTIVALS.c.category == FESTIVAL_CATEGORY,
+            FESTIVALS.c.source_class_level2.in_(tuple(TOURAPI_CATEGORIES)),
             FESTIVALS.c.review_status == "approved",
             FESTIVALS.c.published_at.is_not(None),
         )

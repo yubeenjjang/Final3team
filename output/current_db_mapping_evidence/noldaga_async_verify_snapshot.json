@@ -1,0 +1,9 @@
+{
+  "role": "noldaga_app",
+  "database": "noldaga_async_verify",
+  "queried_at": "2026-11-29T15:09:45.838123+00:00",
+  "is_superuser": false,
+  "facility_rows": 0,
+  "transaction_read_only": "on",
+  "public_seoul_festivals": []
+}

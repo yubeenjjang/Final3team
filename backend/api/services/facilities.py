@@ -1,3 +1,4 @@
+import asyncio
 import os
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -13,10 +14,10 @@ from api.services.festival_lookup import find_festival
 
 DEFAULT_CATEGORIES: tuple[FacilityCategory, ...] = (
     "toilet", "parking", "hospital", "emergency", "subway_station", "bus_stop",
-    "bike_zone", "taxi_stand", "food", "attraction",
+    "bike_zone", "taxi_stand", "accommodation", "attraction",
 )
 _ALL_CATEGORIES = set(DEFAULT_CATEGORIES) | {"locker", "pharmacy"}
-_DB_CATEGORIES = set(DEFAULT_CATEGORIES) - {"food", "attraction"}
+_DB_CATEGORIES = set(DEFAULT_CATEGORIES) - {"accommodation", "attraction"}
 
 
 def parse_categories(value: str | None) -> list[FacilityCategory]:
@@ -69,9 +70,24 @@ async def get_facilities(
             row.distance_m = round(distance_m(festival.lat, festival.lng, row.lat, row.lng), 1)
             if row.distance_m <= radius_m:
                 grouped[row.category].append(row)
+        selected = []
+        for items in grouped.values():
+            items.sort(key=lambda item: (item.distance_m, item.facility_id))
+            selected.extend(items[:limit_per_category])
+            items.clear()
+        aligned = await kakao_places.align_facilities(selected)
+        for original, item in zip(selected, aligned, strict=True):
+            if item is not original:
+                distance = distance_m(festival.lat, festival.lng, item.lat, item.lng)
+                if distance <= radius_m:
+                    item.distance_m = round(distance, 1)
+                    kakao_used = True
+                else:
+                    item = original
+            grouped[item.category].append(item)
         for category, items in grouped.items():
             items.sort(key=lambda item: (item.distance_m, item.facility_id))
-            response.items.extend(items[:limit_per_category])
+            response.items.extend(items)
             response.categories_status[category] = "ok" if items else "unverified"
         # 시설 DB(서울 공공데이터)가 비어 있는 지역은 지하철역·주차장·병원만 카카오로 보충한다.
         # 보충 실패는 DB 조회 결과(미확인)를 그대로 두고 응답 전체를 실패로 만들지 않는다.
@@ -83,20 +99,28 @@ async def get_facilities(
                 response.items.extend(places)
                 response.categories_status[category] = "ok"
                 kakao_used = True
-    # Kakao place results are relayed only in this response, never written to DB or cache.
-    for category in ("food", "attraction"):
-        if category not in categories:
-            continue
-        places = await kakao_places.nearby_places(category, festival.lat, festival.lng, radius_m, limit_per_category)
+    # 숙소·관광지는 축제·분류·범위별 결과를 10분간 재사용해 중복 호출을 줄인다.
+    place_categories = [category for category in categories if category in ("accommodation", "attraction")]
+    results = await asyncio.gather(*(
+        kakao_places.nearby_places(
+            category, festival.lat, festival.lng, radius_m, limit_per_category, festival_id=festival_id,
+        )
+        for category in place_categories
+    ))
+    nearby_places = []
+    for category, places in zip(place_categories, results, strict=True):
         if places is None:
             response.categories_status[category] = "unavailable"
         else:
-            response.items.extend(places)
+            nearby_places.extend(places)
             response.categories_status[category] = "ok" if places else "unverified"
+    response.items.extend(sorted(nearby_places, key=lambda item: (item.distance_m, item.facility_id)))
     if any(status == "unavailable" for status in response.categories_status.values()):
         response.status = "unavailable"
     elif not response.items:
         response.status = "unverified"
-    if kakao_used or any(category in categories for category in ("food", "attraction")):
+    if place_categories:
+        response.notices.append("카카오 숙소·관광 결과는 10분간 재사용하며, 이후 조회 결과는 달라질 수 있어요.")
+    elif kakao_used:
         response.notices.append("카카오 장소 결과는 저장하지 않으며 새로 조회하면 달라질 수 있어요.")
     return response

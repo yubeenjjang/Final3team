@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError, TimeoutError as DBPoolTimeout
 from sqlalchemy.orm import Session
 
 from api.errors import ApiError
+from api.festival_visibility import PUBLIC_FESTIVAL_SQL
 from api.schemas.rag_documents import (
     RagChunkPreview, RagDocumentDetail, RagDocumentEvent, RagDocumentItem, RagDocumentPage,
     RagDocumentQuery, RagDocumentReview, RagDocumentReviewResult,
@@ -149,9 +150,9 @@ class PostgresRagDocumentStore:
         if session.execute(text("SELECT EXISTS (SELECT 1 FROM public.rag_chunks WHERE document_id = :id)"),
                            {"id": document_id}).scalar_one() is not True:
             raise no_chunks()
-        if festival_id is not None and session.execute(text("""
-            SELECT festival_id FROM public.festivals
-            WHERE festival_id = :festival_id AND published_at IS NOT NULL FOR KEY SHARE
+        if festival_id is not None and session.execute(text(f"""
+            SELECT f.festival_id FROM public.festivals f
+            WHERE f.festival_id = :festival_id AND {PUBLIC_FESTIVAL_SQL} FOR KEY SHARE
         """), {"festival_id": festival_id}).scalar_one_or_none() is None:
             raise festival_not_public()
 

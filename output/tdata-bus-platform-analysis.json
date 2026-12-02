@@ -1,0 +1,37 @@
+{
+  "Service": "bus-platform",
+  "CallKST": "2026-11-27T22:54:10.7504459+09:00",
+  "Http": 200,
+  "ElapsedMs": 59,
+  "Rows": 10,
+  "EarliestTransmissionKST": "2026-11-28T07:12:48.7220000+09:00",
+  "LatestTransmissionKST": "2026-11-28T07:18:57.9120000+09:00",
+  "TransmissionAgeMinutes": -504.786,
+  "LatestRegistrationKST": "2026-11-27T22:18:57.0000000+09:00",
+  "RegistrationAgeMinutes": 35.229,
+  "CameraCount": 1,
+  "ObjectCount": 3,
+  "CoordinatePairCount": 1,
+  "InvalidCoordinates": 0,
+  "ExactDuplicateRows": 0,
+  "NullCounts": {
+    "trsmTm": 0,
+    "trsmMt": 0,
+    "trsmYear": 0,
+    "trsmMs": 0,
+    "detcLot": 0,
+    "trsmDy": 0,
+    "itisCd": 0,
+    "cameraId": 0,
+    "sttnId": 0,
+    "detcLat": 0,
+    "trsmUtcTime": 0,
+    "linkId": 0,
+    "regDt": 0,
+    "objId": 0,
+    "rgtrId": 0
+  },
+  "Codes": [
+    "1545"
+  ]
+}

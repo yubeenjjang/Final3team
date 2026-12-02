@@ -500,7 +500,9 @@ class RealRouteService:
             "origin": [f"{value:.4f}" for value in query.origin],
             "destination": [f"{value:.4f}" for value in query.destination],
             "travel_mode": request.travel_mode,
-            "route_preference": request.route_preference,
+            # TMAP returns the same candidate set for every ranking preference.
+            # Keep the preference only for fallback providers whose query may vary.
+            **({"route_preference": request.route_preference} if provider != "tmap" else {}),
             "user_constraints": request.user_constraints.model_dump(),
             "departure": request.departure,
             "departure_bucket": int(record.depart_at.timestamp()) // 300,

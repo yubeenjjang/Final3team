@@ -1,0 +1,13 @@
+실행 날짜: 2026-12-01 KST
+코드 커밋: dayoung ebfa8a5
+환경: Windows, Python 3.14.8
+실행 위치: 저장소 backend/
+명령: python3.14.exe -m unittest tests.agents.test_rag_service_question tests.agents.test_rag_answer_question tests.agents.test_rag_retrieve_question -q
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.004s
+
+OK
+
+범위: 공개 축제 확인, 검색 근거의 답변 인용 검증, 질문 검색 연결의 고정 응답 단위 시험.
+실제 PostgreSQL·관리자 승인 API·OpenAI 모델·A06 챗봇을 한 번에 호출한 결과가 아니다.

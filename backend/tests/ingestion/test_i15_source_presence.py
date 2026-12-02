@@ -20,10 +20,13 @@ def set_test_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", TEST_KEY)
 
 
-def list_response(page: int, *, total: int, present: bool = True, title: str | None = None) -> httpx2.Response:
+def list_response(
+    page: int, *, total: int, present: bool = True, title: str | None = None, source_class: str = "EV01",
+) -> httpx2.Response:
     payload = listing()
     body = payload["response"]["body"]
     item = body["items"]["item"][0]
+    item.update(lclsSystm2=source_class, lclsSystm3=f"{source_class}0600")
     if title is not None:
         item.update(title=title, modifiedtime="20261123090000")
     body.update(pageNo=page, totalCount=total, items={"item": [item] if present else []})
@@ -75,10 +78,11 @@ def festival_state(engine: Engine) -> tuple[str, bool, str, str]:
 
 
 @pytest.mark.db
+@pytest.mark.parametrize("source_class", ["EV01", "EV02", "EV03"])
 def test_I16_I17_same_scope_missing_and_reappearance_keep_review(
-    db_engine: Engine, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    db_engine: Engine, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, source_class: str,
 ) -> None:
-    original = lambda request: list_response(1, total=1)
+    original = lambda request: list_response(1, total=1, source_class=source_class)
     empty = lambda request: list_response(1, total=0, present=False)
     assert run_collector(tmp_path, original, "--db", "--no-detail") == 0
     initial = festival_state(db_engine)
@@ -98,7 +102,7 @@ def test_I16_I17_same_scope_missing_and_reappearance_keep_review(
     _, report = output_files(tmp_path)
     return_job = report["db"]["job_id"]
     assert festival_state(db_engine) == ("pending", False, *initial[2:])
-    updated = lambda request: list_response(1, total=1, title="재등장 후 수정한 축제")
+    updated = lambda request: list_response(1, total=1, title="재등장 후 수정한 축제", source_class=source_class)
     assert run_collector(tmp_path, updated, "--db", "--no-detail") == 0
     assert festival_state(db_engine) == ("pending", False, initial[2], "재등장 후 수정한 축제")
 

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import os
 from uuid import uuid4
 
 from agents.festival_graph import run_festival_graph
 from agents.roles.festival import FestivalRequest
 from agents.tools import FESTIVAL_TOOLS, ToolExecutor
+from agents.crowd_reflection_model import generate_crowd_reflection
 
 
 def _trace_id() -> str:
@@ -18,9 +20,12 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", required=True, help="Festival API root ending in /api/v1")
     parser.add_argument("--crowd-festival-id", help="Optional Seoul festival ID for real crowd check")
+    parser.add_argument("--crowd-autoheal", action="store_true", help="Use live LLM judgment and cache-bypassing recheck for crowd")
     parser.add_argument("--require-crowd-answered", action="store_true", help="Fail unless the selected public festival returns a real crowd answer")
     parser.add_argument("--verify-multi-festival", action="store_true", help="Verify detail for two distinct public festivals")
     args = parser.parse_args()
+    if args.crowd_autoheal and not os.environ.get("OPENAI_API_KEY"):
+        parser.error("--crowd-autoheal requires OPENAI_API_KEY")
     if args.require_crowd_answered and not args.crowd_festival_id:
         parser.error("--require-crowd-answered requires --crowd-festival-id")
     # Each Agent run gets its own executor; raw checks use a separate instance.
@@ -35,6 +40,8 @@ def main() -> None:
         return run_festival_graph(
             lambda name, tool_args: executor.execute(name, tool_args, trace_id=trace_id),
             request,
+            crowd_judge=(lambda context: generate_crowd_reflection(context, api_key=os.environ["OPENAI_API_KEY"]))
+            if args.crowd_autoheal else None,
         )
 
     chosen_id = None

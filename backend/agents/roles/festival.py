@@ -7,7 +7,7 @@ integration step. This module never calls Route or administrative tools.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
 
@@ -37,6 +37,7 @@ class FestivalResult:
     transitions: list[str] = field(default_factory=list)
     used_tools: list[dict[str, Any]] = field(default_factory=list)
     handoff_target: str | None = None
+    reflection: dict[str, Any] | None = None
 
 
 class FestivalAgent:
@@ -86,7 +87,7 @@ class FestivalAgent:
 
         return self.validate(request, result, trace, used)
 
-    def validate(self, request: FestivalRequest, result: Mapping[str, Any], trace: list[str], used: list[dict[str, Any]]) -> FestivalResult:
+    def validate(self, request: FestivalRequest, result: Mapping[str, Any], trace: list[str], used: list[dict[str, Any]], *, now: datetime | None = None) -> FestivalResult:
         """Validate a successful tool result; shared by direct and LangGraph runs."""
         trace.append("validate_result")
         data = result.get("data")
@@ -147,6 +148,8 @@ class FestivalAgent:
             return self._end("unavailable", "현재 혼잡 정보를 확인할 수 없습니다." + mock, trace + ["unavailable"], used)
         if status not in {"ok", "stale"}:
             return self._end("unavailable", "혼잡 정보의 상태를 확인할 수 없습니다.", trace, used)
+        if status == "stale":
+            return self._end("unavailable", "현재 축제 주변 혼잡은 확인할 수 없습니다.", trace + ["stale"], used)
         coverage = data.get("coverage")
         if not isinstance(coverage, dict) or coverage.get("supported") is not True:
             return self._end("unavailable", "혼잡 정보의 지원 범위를 확인할 수 없습니다.", trace, used)
@@ -157,10 +160,18 @@ class FestivalAgent:
         observed_at = area.get("observed_at") or data.get("observed_at")
         if not (area.get("area_name") and area.get("congest_level") and observed_at):
             return self._end("unavailable", "혼잡 자료의 구역·시각·수준을 확인할 수 없습니다.", trace, used)
+        try:
+            observed = datetime.fromisoformat(observed_at)
+            checked_at = now or datetime.now(timezone.utc)
+            if observed.tzinfo is None or observed.utcoffset() is None or (data.get("source") == "seoul_citydata" and (checked_at - observed > timedelta(minutes=45) or observed > checked_at)):
+                return self._end("unavailable", "현재 축제 주변 혼잡은 확인할 수 없습니다.", trace + ["stale"], used)
+        except (TypeError, ValueError):
+            return self._end("unavailable", "혼잡 관측 시각을 확인할 수 없습니다.", trace, used)
         is_estimate = data.get("is_estimate") is True
-        prefix = "오래된 자료입니다. " if status == "stale" else ""
         basis = "최근 4주 같은 요일·시간대 평균" if is_estimate else "관측"
-        answer = f"{prefix}{area['area_name']} 지역 혼잡은 {area['congest_level']}입니다. {basis} 기준 시각 {observed_at}. 행사장 내부나 이동 경로의 혼잡을 뜻하지 않습니다.{mock}"
+        source = data.get("source")
+        source_text = f" 출처 {source}." if isinstance(source, str) and source.strip() else ""
+        answer = f"{area['area_name']} 지역 혼잡은 {area['congest_level']}입니다. {basis} 기준 시각 {observed_at}.{source_text} 행사장 내부나 이동 경로의 혼잡을 뜻하지 않습니다.{mock}"
         evidence = [{"festival_id": request.festival_id, "area_name": area["area_name"], "observed_at": observed_at, "status": status, "coverage": coverage, "is_estimate": is_estimate, "source": data.get("source")}]
         return self._end("answered", answer, trace + ["stale" if status == "stale" else "answer"], used, evidence)
 

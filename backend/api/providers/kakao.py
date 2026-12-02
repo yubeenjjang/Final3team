@@ -79,12 +79,15 @@ class KakaoClient(RouteProviderClient):
             raise ProviderError("no_result", self.provider)
         if not isinstance(routes, list):
             raise ProviderError("temporary", self.provider)
-        try:
-            candidates = [
-                _candidate(index, entry) for index, entry in enumerate(routes[:3], start=1)
-            ]
-        except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
-            candidates = []
+        candidates = []
+        for entry in routes:
+            try:
+                candidates.append(_candidate(len(candidates) + 1, entry))
+            except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
+                # 한 후보의 필드가 잘못돼도 다른 정상 경로는 계속 사용한다.
+                continue
+            if len(candidates) == 3:
+                break
         if not candidates:
             raise ProviderError("temporary", self.provider)
         return ProviderResult(self.provider, "secondary", queried_at, candidates, list(_NOTICES))
@@ -134,7 +137,9 @@ class KakaoClient(RouteProviderClient):
 def _leg(step: dict[str, Any]) -> dict[str, Any]:
     properties = step["properties"]
     normalized = {
-        "mode": {"WALK": "walk", "BUS": "bus", "SUBWAY": "subway"}[properties["type"]],
+        "mode": {
+            "WALK": "walk", "WALKING": "walk", "BUS": "bus", "SUBWAY": "subway",
+        }[properties["type"]],
         "duration_min": minutes(properties["time"]),
         "path": [[float(lat), float(lng)] for lng, lat in (step.get("path") or {}).get("points", [])],
     }
@@ -149,13 +154,16 @@ def _leg(step: dict[str, Any]) -> dict[str, Any]:
 
 def _candidate(index: int, route: dict[str, Any]) -> dict[str, object]:
     properties = route["properties"]
+    fare = properties["fare"]
+    # min/max만 있는 요금은 확정 금액이 아니므로 화면에 숫자를 표시하지 않는다.
+    fare_value = fare.get("value")
     return make_candidate(
         index,
         duration_min=minutes(properties["totalTime"]),
         distance_m=properties["totalDistance"],
         walk_m=None,
         transfers=properties["transfers"],
-        fare_krw=properties["fare"]["value"],
+        fare_krw=fare_value if type(fare_value) is int else None,
         legs=[_leg(step) for step in route["steps"]],
         service_running=None,
         bus_crowding={"status": "unsupported", "reason": "2차 공급원은 버스 혼잡 근거를 주지 않아요"},

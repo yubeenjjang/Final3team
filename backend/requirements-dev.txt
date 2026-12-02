@@ -1,1 +1,2 @@
 pytest>=8.4,<10
+-r agents/requirements.txt

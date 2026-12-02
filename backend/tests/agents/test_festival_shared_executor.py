@@ -1,7 +1,7 @@
 """Check the Festival graph through the shared W14 tool executor."""
 
 import unittest
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlsplit
 
 from fastapi.testclient import TestClient
@@ -59,6 +59,7 @@ class FestivalSharedExecutorTests(unittest.TestCase):
         result = run_festival_graph(
             lambda name, args: executor.execute(name, args, trace_id="req_ABCDEF123"),
             FestivalRequest("search_detail_crowd", select_first=True, region="SEOUL"),
+            crowd_now=lambda: datetime.fromisoformat("2026-11-24T09:05:00+09:00"),
         )
         self.assertEqual(result.outcome, "answered")
         self.assertEqual(len(requests), 3)
@@ -71,6 +72,22 @@ class FestivalSharedExecutorTests(unittest.TestCase):
         response = executor.execute("request_return_route", {}, trace_id="req_ABCDEF123")
         self.assertFalse(response["ok"])
         self.assertEqual(response["error"]["code"], "TOOL_NOT_ALLOWED")
+
+    def test_weather_tool_calls_festival_weather_endpoint(self):
+        requests = []
+
+        def transport(request, _timeout_s):
+            requests.append(request)
+            return 200, {}, {"status": "ok", "data": {"temperature_c": 3.0}, "is_mock": False}
+
+        executor = ToolExecutor("http://example.test/api/v1", FESTIVAL_TOOLS, transport=transport)
+        response = executor.execute("get_weather", {"festival_id": "fst_000001"})
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(
+            requests[0].full_url,
+            "http://example.test/api/v1/festivals/fst_000001/weather",
+        )
 
     def test_composite_flow_uses_current_api_routes(self):
         from api.main import app

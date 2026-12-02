@@ -280,27 +280,38 @@ class FestivalInfoService:
             except FestivalSourceError as exc:
                 return exc.error
 
-        local = []
-        if festival.region_code == "SEOUL" and os.environ.get(traffic_incidents.SEOUL_KEY, "").strip():
-            local.append(fetch(traffic_incidents.topis_incidents))
-
-        results = await asyncio.gather(fetch(traffic_incidents.public_incidents), *local)
+        police_configured = bool(os.environ.get("POLICE_INCIDENT_API_URL", "").strip())
+        topis_configured = festival.region_code == "SEOUL" and bool(
+            os.environ.get(traffic_incidents.SEOUL_KEY, "").strip()
+        )
+        sources = []
+        if police_configured:
+            sources.append(fetch(traffic_incidents.public_incidents))
+        if topis_configured:
+            sources.append(fetch(traffic_incidents.topis_incidents))
+        results = await asyncio.gather(*sources)
         utic = await utic_store.read() if utic_store is not None else None
         max_age = timedelta(seconds=2 * traffic_incidents.INCIDENT_TTL_S)
         now = self._now()
         if utic is not None and now - utic.observed_at <= max_age:
-            results.insert(1, utic)
+            results.insert(1 if police_configured else 0, utic)
         readings = [result for result in results if isinstance(result, traffic_incidents.IncidentReading)]
         if not readings:
             errors = [result for result in results if isinstance(result, SourceError)]
-            _mark_error(response, next((error for error in errors if error.retryable), errors[0]))
+            if errors:
+                _mark_error(response, next((error for error in errors if error.retryable), errors[0]))
+            else:
+                response.coverage = _coverage(festival, seoul_only=True)
+                _mark_error(response, SourceError(
+                    code="SOURCE_NOT_CONFIGURED", message="교통 돌발 공급원이 설정되지 않았어요.", retryable=False,
+                ))
             return response
 
         response.source = readings[0].source
         if response.source == "seoul_topis":
             response.coverage = _coverage(festival, seoul_only=True)
             response.notices.append("전국 교통 돌발을 확인할 수 없어 서울 TOPIS 정보만 표시해요.")
-        if local and isinstance(results[-1], SourceError):
+        if topis_configured and isinstance(results[-1], SourceError):
             response.notices.append("서울 TOPIS 정보를 가져오지 못했어요.")
         response.observed_at = min(reading.observed_at for reading in readings)
         response.items = traffic_incidents.nearby_incidents(readings, coordinates, radius_m, kind)

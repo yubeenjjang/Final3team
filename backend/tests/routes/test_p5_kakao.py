@@ -1,5 +1,6 @@
 import json
 import traceback
+from copy import deepcopy
 from typing import Any
 
 import httpx2
@@ -132,6 +133,37 @@ def test_P6_normalizes_synthetic_routes(city: str, mode: str) -> None:
     assert leg["duration_min"] == 11
     assert leg["line"] == leg_props["vehicles"][0]["name"]
     assert leg["stops"][0] == {"name": leg_props["stops"][0]["name"]}
+
+
+def test_P6_accepts_range_fare_and_walking_steps() -> None:
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    body["routes"] = [deepcopy(body["routes"][0]) for _ in range(3)]
+    third = body["routes"][2]
+    third["properties"]["fare"] = {"min": 1500, "max": 1900}
+    third["steps"][0]["properties"]["type"] = "WALKING"
+
+    with httpx2.Client(transport=httpx2.MockTransport(
+        lambda _: httpx2.Response(200, json=body)
+    )) as http:
+        candidates = KakaoClient(http).query(QUERY).candidates
+
+    assert [candidate["candidate_id"] for candidate in candidates] == ["c1", "c2", "c3"]
+    assert candidates[2]["fare_krw"] is None
+    assert candidates[2]["legs"][0]["mode"] == "walk"
+
+
+def test_P6_skips_malformed_route_without_losing_valid_candidates() -> None:
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    body["routes"] = [deepcopy(body["routes"][0]) for _ in range(4)]
+    del body["routes"][0]["properties"]["totalTime"]
+
+    with httpx2.Client(transport=httpx2.MockTransport(
+        lambda _: httpx2.Response(200, json=body)
+    )) as http:
+        candidates = KakaoClient(http).query(QUERY).candidates
+
+    assert [candidate["candidate_id"] for candidate in candidates] == ["c1", "c2", "c3"]
+    assert len(candidates) == 3
 
 
 def test_P7_search_place_preserves_label_and_queries_every_time() -> None:

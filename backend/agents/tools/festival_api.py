@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any, Mapping
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, quote
@@ -32,17 +33,26 @@ class FestivalApiTools:
             if "type" in args:
                 url += "?" + urlencode({"type": args["type"]})
         elif name in {"get_festival", "get_crowd"}:
-            if set(args) != {"festival_id"} or not isinstance(args["festival_id"], str):
+            expected = {"festival_id", "recheck"} if name == "get_crowd" and args.get("recheck") is True else {"festival_id"}
+            if set(args) != expected or not isinstance(args["festival_id"], str):
                 return self._invalid()
             festival_id = quote(args["festival_id"], safe="")
             url = f"{self.base_url}/festivals/{festival_id}"
             if name == "get_crowd":
                 url += "/crowd"
+                if args.get("recheck") is True:
+                    url += "?recheck=true"
         else:
             return self._invalid()
 
         try:
-            with urlopen(Request(url, headers={"Accept": "application/json"}), timeout=self.timeout_s) as response:
+            headers = {"Accept": "application/json"}
+            if name == "get_crowd" and args.get("recheck") is True:
+                token = os.environ.get("CROWD_RECHECK_TOKEN", "")
+                if not token:
+                    return {"ok": False, "error": {"code": "CROWD_RECHECK_NOT_CONFIGURED", "retryable": False}}
+                headers["X-Crowd-Recheck-Token"] = token
+            with urlopen(Request(url, headers=headers), timeout=self.timeout_s) as response:
                 body = json.load(response)
                 return self._wrap(body, response.headers.get("X-Request-ID"), response.headers.get("X-Mock") == "true")
         except HTTPError as exc:
