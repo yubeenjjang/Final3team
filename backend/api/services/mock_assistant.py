@@ -96,9 +96,12 @@ def _accepted(run: AssistantRun) -> dict[str, object]:
 
 def _run_real_assistant(run_id: str, request: AssistantRequest) -> dict[str, object]:
     # Import lazily: assistant_runner imports this module for its mock fallback.
-    from api.jobs.assistant_runner import RunInput, get_runner
+    from api.jobs.assistant_runner import AgentResult, RunInput, get_runner, is_transient
 
-    result = get_runner().run(RunInput(run_id, request), lambda _: None)
+    try:
+        result = get_runner().run(RunInput(run_id, request), lambda _: None)
+    except Exception as error:
+        result = AgentResult(error_code=assistant.FAILURE_CODE, retryable=is_transient(error))
     error_code = result.error_code or (None if result.answer else assistant.FAILURE_CODE)
     if error_code:
         return {

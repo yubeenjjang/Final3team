@@ -331,8 +331,8 @@ def test_run_uses_festival_search_result_to_answer(monkeypatch):
                 "ok": True,
                 "data": {"items": [{
                     "festival_id": "fst_light", "name": "청계천의 빛",
-                        "venue_name": "청계광장", "start_date": "2026-11-20", "end_date": "2026-12-31",
-                        "event_status": "ongoing",
+                    "venue_name": "청계광장", "start_date": "2026-11-20", "end_date": "2026-12-31",
+                    "event_status": "ongoing",
                 }]},
                 "is_mock": False,
             }

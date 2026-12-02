@@ -72,6 +72,29 @@ def _verify_single_evidence(
     return VerifiedEvidence(source_id, field, quote, True, None)
 
 
+def _normalized_sources(bundle: FestivalSourceBundle) -> dict[tuple[str, str], str]:
+    return {key: normalize_whitespace(value) for key, value in bundle.text_map().items()}
+
+
+def count_submitted_evidence(raw_response: Mapping[str, Any], bundle: FestivalSourceBundle) -> dict[str, int]:
+    """중복·미등록 질문을 포함해 모델이 제출한 인용과 인용이 빠진 yes/no를 센다."""
+    counts = {"submitted": 0, "passed": 0, "missing_yes_no": 0}
+    normalized_sources = _normalized_sources(bundle)
+    entries = raw_response.get("answers")
+    if not isinstance(entries, list):
+        return counts
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            continue
+        evidence = entry.get("evidence")
+        if isinstance(evidence, list) and evidence:
+            counts["submitted"] += len(evidence)
+            counts["passed"] += sum(_verify_single_evidence(item, normalized_sources).verified for item in evidence)
+        elif str(entry.get("verdict") or "").strip().lower() in ("yes", "no"):
+            counts["missing_yes_no"] += 1
+    return counts
+
+
 def _clean_conditions(raw_conditions: Any) -> tuple[str, ...]:
     if not isinstance(raw_conditions, list):
         return ()
@@ -110,9 +133,7 @@ def verify_answers(
     bundle: FestivalSourceBundle,
 ) -> dict[str, VerifiedAnswer]:
     """LLM 응답을 검증하고, 인용 실패·형식 또는 출처 규칙 위반 답을 unknown으로 낮춘다."""
-    normalized_sources = {
-        key: normalize_whitespace(value) for key, value in bundle.text_map().items()
-    }
+    normalized_sources = _normalized_sources(bundle)
     raw_answers = raw_response.get("answers")
     if not isinstance(raw_answers, list):
         logger.warning("5유형 LLM 응답에 answers 목록이 없어 전체 unknown 처리: festival_id=%s", bundle.festival_id)

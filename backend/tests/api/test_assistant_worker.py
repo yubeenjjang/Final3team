@@ -140,6 +140,22 @@ def test_openai_provider_uses_real_runner_with_in_memory_run_store(client, monke
     assert second["is_mock"] is False
 
 
+def test_openai_provider_records_missing_key_as_a_failed_run(client, monkeypatch):
+    monkeypatch.setenv("ASSISTANT_PROVIDER", "openai")
+    monkeypatch.setenv("ASSISTANT_FESTIVAL_RUNNER", "agents.festival_agent:run")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    run = submit(client).json()
+    headers = run_headers(run)
+
+    assert client.get(run["status_url"], headers=headers).json()["run_status"] == "running"
+    failed = client.get(run["status_url"], headers=headers)
+    assert failed.status_code == 200
+    assert failed.json()["run_status"] == "failed"
+    assert failed.json()["error"] == assistant.failure(retryable=False)
+    assert failed.json()["is_mock"] is False
+    assert client.get(run["status_url"], headers=headers).json() == failed.json()
+
+
 @dataclass
 class UpstreamError(Exception):
     status_code: int

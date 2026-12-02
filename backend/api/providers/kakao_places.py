@@ -2,11 +2,13 @@ import asyncio
 import os
 import re
 from collections import Counter
+from time import monotonic
 from typing import Any
 from unicodedata import normalize
 
 import httpx2
 
+from api.providers.festival_source import MemorySourceCache
 from api.providers.quota import QuotaGuard
 from api.providers.route_base import private_transport_logs
 from api.providers.transit_arrivals import distance_m
@@ -23,6 +25,16 @@ MATCH_RADII_M = {"bus_stop": 60, "subway_station": 150, "parking": 60, "hospital
 # 공공데이터 좌표로 남는다. 카카오 Local API의 짧은 조회를 적당히 병렬화한다.
 _ALIGNMENT_CONCURRENCY = 12
 _ALIGNMENT_TIMEOUT_S = 5.5
+_PLACE_CACHE = MemorySourceCache(monotonic)
+_PLACE_TTL_S = 600
+_SEARCH_PAGE_SIZE = 15
+_SEARCH_TIMEOUT_S = 3.0
+_NEAR_M, _MIDDLE_M = 300, 700
+_METERS_PER_LAT_DEGREE = 111_195
+_BAND_SLOTS = (0, 1, 2, 0, 1, 2, 0, 1, 2, 0)
+_BUILDING_ADDRESS = re.compile(
+    r"^(.+?(?:대로|로|길))\s+((?:지하\s+)?[0-9]+(?:\s*-\s*[0-9]+)?)(?=$|[\s,(])"
+)
 
 
 def _name_key(category: FacilityCategory, value: str) -> str:
@@ -137,40 +149,158 @@ async def align_facilities(items: list[FacilityItem]) -> list[FacilityItem]:
     return [matches.get(item.facility_id, item) for item in items]
 
 
+def _place_candidates(
+    documents: list[Any], category: FacilityCategory, lat: float, lng: float, radius_m: int,
+) -> list[tuple[FacilityItem, str | None]]:
+    candidates = []
+    for doc in documents:
+        try:
+            place_lat, place_lng = float(doc["y"]), float(doc["x"])
+            place_id, name = doc["id"], doc["place_name"]
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        if not (33 <= place_lat <= 39 and 124 <= place_lng <= 132):
+            continue
+        if not (isinstance(place_id, str) and place_id and isinstance(name, str) and name):
+            continue
+        distance = distance_m(lat, lng, place_lat, place_lng)
+        if distance > radius_m:
+            continue
+        road = doc.get("road_address_name")
+        building = None
+        if isinstance(road, str):
+            normalized_road = " ".join(normalize("NFKC", road).casefold().split())
+            if match := _BUILDING_ADDRESS.match(normalized_road):
+                building = f"{match[1]} {match[2].replace(' ', '')}"
+        candidates.append((FacilityItem(
+            facility_id=f"kakao:{place_id}", category=category, name=name,
+            lat=place_lat, lng=place_lng, distance_m=distance,
+            address=road or doc.get("address_name"), source="kakao_local",
+        ), building))
+    return candidates
+
+
+def _place_order(item: FacilityItem) -> tuple[float, str]:
+    return item.distance_m, item.facility_id
+
+
+def _distribute_places(
+    candidates: list[tuple[FacilityItem, str | None]], limit: int,
+) -> tuple[list[FacilityItem], bool]:
+    seen_ids, seen_buildings = set(), set()
+    unique: list[FacilityItem] = []
+    for item, building in sorted(candidates, key=lambda candidate: _place_order(candidate[0])):
+        if item.facility_id in seen_ids or building in seen_buildings:
+            continue
+        seen_ids.add(item.facility_id)
+        if building:
+            seen_buildings.add(building)
+        if any(distance_m(item.lat, item.lng, other.lat, other.lng) <= 25 for other in unique):
+            continue
+        unique.append(item)
+
+    bands: list[list[FacilityItem]] = [[], [], []]
+    for item in unique:
+        band = int(item.distance_m > _NEAR_M) + int(item.distance_m > _MIDDLE_M)
+        bands[band].append(item)
+    slots = Counter(_BAND_SLOTS[index % len(_BAND_SLOTS)] for index in range(limit))
+    reserved = {item.facility_id for index, band in enumerate(bands) for item in band[:slots[index]]}
+    remaining = limit - len(reserved)
+    for item in unique:
+        if remaining == 0:
+            break
+        if item.facility_id not in reserved:
+            reserved.add(item.facility_id)
+            remaining -= 1
+    selected = [item for item in unique if item.facility_id in reserved]
+    needs_more = any(len(band) < slots[index] for index, band in enumerate(bands))
+    return selected, needs_more
+
+
+async def _search_diverse_places(
+    category: FacilityCategory, lat: float, lng: float, radius_m: int, limit: int, key: str,
+) -> list[FacilityItem]:
+    quota = QuotaGuard()
+    deadline = asyncio.get_running_loop().time() + _SEARCH_TIMEOUT_S
+    near_radius = min(radius_m, _NEAR_M)
+    queries = [(lat, near_radius)]
+    # 카카오는 중심과 반경으로 검색한다. 바깥 구간은 각각 중심을 옮겨
+    # 축제장 바로 앞의 가게가 양쪽 구간의 첫 페이지까지 채우지 않게 한다.
+    for lower, upper, direction in ((_NEAR_M, _MIDDLE_M, 1), (_MIDDLE_M, radius_m, -1)):
+        upper = min(upper, radius_m)
+        if upper > lower:
+            offset = (lower + upper) / 2 * direction / _METERS_PER_LAT_DEGREE
+            queries.append((lat + offset, (upper - lower + 1) // 2))
+
+    async with httpx2.AsyncClient(timeout=_SEARCH_TIMEOUT_S, trust_env=False) as client:
+        async def fetch(center: float, radius: int, page: int = 1) -> tuple[list[Any], bool] | None:
+            try:
+                async with asyncio.timeout_at(deadline):
+                    documents, body = await _search(client, _URL, key, quota, {
+                        "category_group_code": _CODES[category], "x": lng, "y": center,
+                        "radius": radius, "sort": "distance", "size": _SEARCH_PAGE_SIZE, "page": page,
+                    })
+                meta = body.get("meta")
+                return documents, isinstance(meta, dict) and meta.get("is_end") is False
+            except (TimeoutError, httpx2.HTTPError, OSError, ValueError, TypeError, KeyError):
+                return None
+
+        pages = await asyncio.gather(*(fetch(center, radius) for center, radius in queries))
+        candidates = [
+            candidate
+            for result in pages if result is not None
+            for candidate in _place_candidates(result[0], category, lat, lng, radius_m)
+        ]
+        selected, needs_more = _distribute_places(candidates, limit)
+        near_documents, has_next = pages[0] or ([], False)
+        use_extra_page = needs_more if radius_m > near_radius else has_next and len(selected) < limit
+        if use_extra_page:
+            page = 2 if has_next or len(near_documents) == _SEARCH_PAGE_SIZE else 1
+            extra = await fetch(lat, radius_m, page)
+            pages.append(extra)
+            if extra is not None:
+                candidates.extend(_place_candidates(extra[0], category, lat, lng, radius_m))
+                selected, _ = _distribute_places(candidates, limit)
+
+    if not selected and any(result is None for result in pages):
+        raise ValueError("카카오 장소를 조회할 수 없어요.")
+    return selected
+
+
+async def _search_fallback_places(
+    category: FacilityCategory, lat: float, lng: float, radius_m: int, limit: int, key: str,
+) -> list[FacilityItem]:
+    items: list[FacilityItem] = []
+    quota = QuotaGuard()
+    async with asyncio.timeout(_SEARCH_TIMEOUT_S), httpx2.AsyncClient(timeout=_SEARCH_TIMEOUT_S, trust_env=False) as client:
+        for page in range(1, min(4, (limit + _SEARCH_PAGE_SIZE - 1) // _SEARCH_PAGE_SIZE) + 1):
+            documents, body = await _search(client, _URL, key, quota, {
+                "category_group_code": FALLBACK_CODES[category], "x": lng, "y": lat,
+                "radius": radius_m, "sort": "distance", "size": _SEARCH_PAGE_SIZE, "page": page,
+            })
+            items.extend(item for item, _ in _place_candidates(documents, category, lat, lng, radius_m))
+            meta = body.get("meta")
+            if not isinstance(meta, dict) or meta.get("is_end") is not False:
+                break
+    return sorted(items, key=_place_order)[:limit]
+
+
 async def nearby_places(
     category: FacilityCategory, lat: float, lng: float, radius_m: int, limit: int,
+    *, festival_id: str | None = None,
 ) -> list[FacilityItem] | None:
     key = os.environ.get("KAKAO_REST_API_KEY", "").strip()
     if not key:
         return None
-    items: list[FacilityItem] = []
     try:
-        quota = QuotaGuard()
-        async with asyncio.timeout(3.0), httpx2.AsyncClient(timeout=3.0, trust_env=False) as client:
-            for page in range(1, min(4, (limit + 14) // 15) + 1):
-                documents, body = await _search(client, _URL, key, quota, {
-                    "category_group_code": _CODES.get(category) or FALLBACK_CODES[category], "x": lng, "y": lat,
-                    "radius": radius_m, "sort": "distance", "size": 15, "page": page,
-                })
-                for doc in documents:
-                    try:
-                        place_lat, place_lng = float(doc["y"]), float(doc["x"])
-                        place_id, name = str(doc["id"]), str(doc["place_name"])
-                    except (KeyError, TypeError, ValueError):
-                        continue
-                    if not (33 <= place_lat <= 39 and 124 <= place_lng <= 132 and place_id and name):
-                        continue
-                    distance = round(distance_m(lat, lng, place_lat, place_lng), 1)
-                    if distance <= radius_m:
-                        items.append(FacilityItem(
-                            facility_id=f"kakao:{place_id}", category=category, name=name,
-                            lat=place_lat, lng=place_lng, distance_m=distance,
-                            address=doc.get("road_address_name") or doc.get("address_name"),
-                            source="kakao_local",
-                        ))
-                if body.get("meta", {}).get("is_end", True):
-                    break
+        if category in _CODES:
+            target = repr((festival_id, category, lat, lng, radius_m, limit))
+            items = await _PLACE_CACHE.cached(
+                "kakao_local", target, _PLACE_TTL_S,
+                lambda: _search_diverse_places(category, lat, lng, radius_m, limit, key),
+            )
+        else:
+            items = await _search_fallback_places(category, lat, lng, radius_m, limit, key)
     except (TimeoutError, httpx2.HTTPError, OSError, ValueError, TypeError, KeyError):
         return None
-    items.sort(key=lambda item: (item.distance_m, item.facility_id))
-    return items[:limit]
+    return [item.model_copy(deep=True, update={"distance_m": round(item.distance_m, 1)}) for item in items]

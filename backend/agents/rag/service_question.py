@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from contextlib import closing
 from datetime import datetime, timezone
 
 from agents.rag.answer_question import answer_festival_question
@@ -50,26 +51,30 @@ def main() -> None:
     from getpass import getpass
 
     import psycopg
+    from sqlalchemy.exc import SQLAlchemyError
 
     from shared.config import load_db_settings
+    from shared.db.connection import create_service_engine
 
     settings = load_db_settings()
     key = os.environ.get("OPENAI_API_KEY") or getpass("OpenAI API key (hidden): ")
     if not key.strip():
         raise SystemExit("OpenAI API key is required")
+    engine = create_service_engine(settings, connect_args={
+        "connect_timeout": 5,
+        "options": "-c default_transaction_read_only=on",
+    })
     try:
-        with psycopg.connect(
-            host=settings.host, port=settings.port, dbname=settings.name,
-            user=settings.service_username, password=settings.service_password,
-            connect_timeout=5, options="-c default_transaction_read_only=on",
-        ) as connection:
+        with closing(engine.raw_connection()) as connection:
             result = answer_published_festival_question(
                 connection, festival_id=args.festival_id, question=args.question,
                 as_of=datetime.now(timezone.utc), embedding_version=args.embedding_version,
                 api_key=key,
             )
-    except psycopg.Error:
+    except (psycopg.Error, SQLAlchemyError):
         raise SystemExit("RAG service database check failed; inspect DB connection and approved documents") from None
+    finally:
+        engine.dispose()
     print(json.dumps(result, ensure_ascii=False, default=str, indent=2))
 
 
