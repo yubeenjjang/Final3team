@@ -86,3 +86,5 @@ unset DB_MIGRATION_DSN TEST_DB_URL TEST_DB_APP_URL
 **12/1 실행 결과:** 다영님 맥북의 `dayoung 30cb252`, Python 3.14.7, 일회용 `pgvector/pgvector:pg17`에서 마이그레이션 001~030 적용 후 위 시험이 **1 passed, 17 warnings in 0.70s**였다. 경고는 LangSmith의 Python 3.14 사용 중단 예정 API 경고다. [경로를 가린 실행 증빙](../../Step%203/evidence/W27_mac_postgres_2026-12-01.txt)을 남겼다. 같은 DB에서 승인 API와 검색·답변 경계를 확인했으나 임베딩·답변 생성은 고정값이고 A06 챗봇은 시험하지 않았다. 일회용 컨테이너는 사용자 확인 후 종료됐다.
 
 **실제 공식 원문 준비:** 12/8 대표 후보인 서울한국춤페스티벌의 [서울시 펀서울 원문 후보](../../Step%203/evidence/W27_공식_원문_후보_2026-12-01.md)를 12/1 확인했다. 축제 ID·원문 URL·기간·안내 항목을 연결했고, 게시 시각·운영 주체 확인과 관리자 승인 전에는 `pending` 후보로만 취급한다. 이는 위 고정값 DB 시험과 다른 단계다.
+
+**12/2 DB-20 보완:** `service_question.py`의 수동 점검 명령도 공통 `create_service_engine()`을 사용하도록 바꿨다. 조회 전 트랜잭션을 읽기 전용으로 설정하고 종료 시 rollback·연결 반납·엔진 정리를 수행한다. `backend/tests/db/test_worker_db_role.py`와 `backend/tests/agents/test_rag_service_question.py` 집중 시험은 Windows Python 3.12.15에서 **18 passed**였다. 이 결과는 실제 서비스 DB의 공식 문서 적재·모델 답변 시험이 아니다.

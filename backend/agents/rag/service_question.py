@@ -50,25 +50,31 @@ def main() -> None:
 
     import psycopg
 
-    from shared.config import load_db_settings
+    from sqlalchemy.exc import SQLAlchemyError
 
-    settings = load_db_settings()
+    from shared.db.connection import create_service_engine
+
     key = os.environ.get("OPENAI_API_KEY") or getpass("OpenAI API key (hidden): ")
     if not key.strip():
         raise SystemExit("OpenAI API key is required")
+    engine = create_service_engine()
     try:
-        with psycopg.connect(
-            host=settings.host, port=settings.port, dbname=settings.name,
-            user=settings.service_username, password=settings.service_password,
-            connect_timeout=5, options="-c default_transaction_read_only=on",
-        ) as connection:
+        connection = engine.raw_connection()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION READ ONLY")
             result = answer_published_festival_question(
                 connection, festival_id=args.festival_id, question=args.question,
                 as_of=datetime.now(timezone.utc), embedding_version=args.embedding_version,
                 api_key=key,
             )
-    except psycopg.Error:
+        finally:
+            connection.rollback()
+            connection.close()
+    except (SQLAlchemyError, psycopg.Error):
         raise SystemExit("RAG service database check failed; inspect DB connection and approved documents") from None
+    finally:
+        engine.dispose()
     print(json.dumps(result, ensure_ascii=False, default=str, indent=2))
 
 
