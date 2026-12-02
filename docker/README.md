@@ -1,7 +1,7 @@
 # docker/ — 놀다가 전체 서비스 Docker 구성
 
 모든 이미지·컨테이너 이름은 `nol-*`로 시작합니다(Compose 프로젝트 이름 `nol`).
-설정은 **저장소 맨 위 `.env` 하나**를 씁니다([환경설정 가이드](../Docs/3team/환경설정_가이드.md)).
+설정은 **저장소 맨 위 `.env` 하나**를 씁니다([환경설정 가이드](../Docs/3team/환경설정_가이드.md)). `docker/compose/.env`는 맨 위 `.env`를 가리키는 심볼릭 링크로, `docker/*.sh`를 실행하면 자동으로 만들어집니다(Git 제외). 그래서 `cd docker/compose && docker compose ps`처럼 직접 실행해도 같은 설정을 읽습니다.
 
 ```
 docker/

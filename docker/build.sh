@@ -21,6 +21,7 @@ frontend_args() {
     [[ "$line" =~ ^(export[[:space:]]+)?(NEXT_PUBLIC_[A-Z0-9_]+)=(.*)$ ]] || continue
     key="${BASH_REMATCH[2]}"; value="${BASH_REMATCH[3]}"
     value="${value%\"}"; value="${value#\"}"; value="${value%\'}"; value="${value#\'}"
+    [[ -n "$value" ]] || continue   # 빈 값은 넘기지 않음 → Dockerfile 기본값(예: NEXT_PUBLIC_API_BASE=/api/v1) 사용
     printf -- '--build-arg\n%s=%s\n' "$key" "$value"
   done < "$ENV_FILE"
 }

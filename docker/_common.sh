@@ -5,6 +5,20 @@ ENV_FILE="${ENV_FILE:-$REPO_ROOT/.env}"            # 설정은 저장소 맨 위
 COMPOSE_FILE="$DOCKER_DIR/compose/compose.yaml"
 PROJECT=nol
 
+# docker/compose/.env → 맨 위 .env 심볼릭 링크 (docker/compose에서 docker compose를 직접 실행해도 같은 설정을 읽게)
+# 링크는 Git에 올리지 않고 스크립트가 만든다(Windows 등 심볼릭 링크를 못 만드는 환경에서 깨지지 않게).
+ensure_env_link() {
+  local link="$DOCKER_DIR/compose/.env" target="../../.env"
+  if [[ -L "$link" ]]; then
+    [[ "$(readlink "$link")" == "$target" ]] || ln -sfn "$target" "$link"
+  elif [[ -e "$link" ]]; then
+    echo "주의: $link 가 링크가 아닌 일반 파일입니다. 맨 위 .env 하나만 쓰도록 이 파일을 지우세요(스크립트는 지우지 않음)." >&2
+  else
+    ln -s "$target" "$link" 2>/dev/null || echo "주의: $link 심볼릭 링크를 만들지 못했습니다(스크립트는 맨 위 .env를 직접 읽으므로 동작에는 지장 없음)." >&2
+  fi
+}
+ensure_env_link
+
 need_env() {
   if [[ ! -f "$ENV_FILE" ]]; then
     echo "설정 파일이 없습니다: $ENV_FILE  (cp .env.example .env 후 값을 채우세요)" >&2
