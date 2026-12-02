@@ -159,10 +159,11 @@ def test_case_auto_approval_seoul_korean_dance_festival_namsan_park(
     assert [area.area_code for area in response.areas] == ["POI091"]
     assert response.areas[0].area_name == "남산공원"
     assert response.areas[0].relation_type == "contains"
-    assert [area.area_code for area in response.nearby_areas] == ["POI091"]
+    assert response.nearby_areas[0].area_code == "POI091"
+    assert len(response.nearby_areas) <= 5
     assert response.nearby_areas[0].distance_m == 0.0
     assert response.nearby_areas[0].status == "ok"
-    assert called_areas == ["POI091"]
+    assert set(called_areas) == {area.area_code for area in response.nearby_areas}
 
 
 def test_case_boundary_review_quad_hwayeom_hyehwa_station(

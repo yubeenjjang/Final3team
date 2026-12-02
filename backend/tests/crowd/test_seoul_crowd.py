@@ -286,7 +286,8 @@ def test_P1_three_tier_classification_on_official_catalog(monkeypatch) -> None:
     monkeypatch.setattr(seoul_crowd, "find_festival", AsyncMock(return_value=lantern_resynced))
     lantern_res = asyncio.run(_service(_observed).get_crowd(lantern_resynced.festival_id))
     assert lantern_res.status == "ok"
-    assert {area.area_code for area in lantern_res.nearby_areas} == {"POI009", "POI130", "POI003"}
+    assert [area.area_code for area in lantern_res.nearby_areas][:3] == ["POI009", "POI130", "POI003"]
+    assert len(lantern_res.nearby_areas) == 5
 
 
 def test_P1_human_review_mapping_blocks_auto_approval(monkeypatch) -> None:
@@ -418,9 +419,9 @@ def test_P2_key_does_not_escape_through_logs_or_public_messages(caplog) -> None:
 def test_P3_partial_failure_preserves_order_and_uses_nearest_success(monkeypatch, write_mappings, failure) -> None:
     codes = ["POI009", "POI008", "POI007", "POI006"]
     areas = tuple(_area(code, index * 0.001) for index, code in enumerate(codes))
-    unapproved = _area("POI005")
-    _set_areas(monkeypatch, areas[::-1] + (unapproved,))
-    write_mappings(_mapping(festivals[_FESTIVAL], dict.fromkeys(codes, True) | {unapproved.code: False}))
+    adjacent = _area("POI005")
+    _set_areas(monkeypatch, areas[::-1] + (adjacent,))
+    write_mappings(_mapping(festivals[_FESTIVAL], dict.fromkeys(codes, True)))
     calls = set()
 
     def send(request: httpx2.Request) -> httpx2.Response:
@@ -433,9 +434,9 @@ def test_P3_partial_failure_preserves_order_and_uses_nearest_success(monkeypatch
         return httpx2.Response(503)
 
     response = asyncio.run(_service(send).get_crowd(_FESTIVAL))
-    assert [area.area_code for area in response.nearby_areas] == codes[:3]
-    assert [area.status for area in response.nearby_areas] == ["unavailable", "ok", "ok"]
-    assert calls == set(codes[:3])
+    assert [area.area_code for area in response.nearby_areas] == codes + [adjacent.code]
+    assert [area.status for area in response.nearby_areas] == ["unavailable", "ok", "ok", "ok", "ok"]
+    assert calls == set(codes + [adjacent.code])
     assert response.status == "ok" and response.error is None
     assert response.areas[0].area_code == codes[1]
     assert response.areas[0].relation_type == "adjacent"
@@ -639,10 +640,10 @@ def test_real_crowd_returns_official_center_and_boundary_on_areas_and_nearby(
     body = response.json()
     assert body["is_mock"] is False and body["status"] == "ok"
     assert len(body["areas"]) == 1
-    assert len(body["nearby_areas"]) == 2
+    assert len(body["nearby_areas"]) == 5
 
     primary = body["areas"][0]
-    poi009_nearby, poi130_nearby = body["nearby_areas"]
+    poi009_nearby, poi130_nearby = body["nearby_areas"][:2]
 
     # 기존 필드 유지 확인
     assert primary["area_code"] == "POI009"

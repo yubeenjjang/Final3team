@@ -78,10 +78,10 @@ class SeoulCrowdService:
         approved_codes = approved_area_codes(festival)
         if approved_codes:
             approved_areas = tuple(area for area in catalog.areas if area.code in approved_codes)
-            matches = nearby_areas(lat, lng, approved_areas)
-            if not matches:
+            primary_matches = nearby_areas(lat, lng, approved_areas)
+            if not primary_matches:
                 response.unsupported_reason = "no_nearby_areas"
-                response.notices.append("축제에서 1km 이내에 승인된 주변 지역 혼잡 구역이 없어요.")
+                response.notices.append("축제에서 2km 이내에 승인된 주변 지역 혼잡 구역이 없어요.")
                 return response
         elif needs_human_review(festival):
             response.unsupported_reason = "no_approved_mapping"
@@ -90,7 +90,7 @@ class SeoulCrowdService:
         else:
             classification = classify_areas(lat, lng, catalog.areas)
             if classification.auto_areas:
-                matches = [(area, 0.0) for area in classification.auto_areas]
+                primary_matches = [(area, 0.0) for area in classification.auto_areas]
             elif classification.near_boundary:
                 response.unsupported_reason = "no_approved_mapping"
                 response.notices.append("관측 구역 경계 근처 축제라 확인 후 주변 지역 혼잡을 연결할 예정이에요.")
@@ -99,6 +99,17 @@ class SeoulCrowdService:
                 response.unsupported_reason = "no_nearby_areas"
                 response.notices.append("이 축제는 서울시 실시간 혼잡 관측 구역(121곳) 범위 밖이에요.")
                 return response
+
+        # 축제에 연결된 구역을 먼저 두고, 지도에는 가까운 공식 관측 구역도 함께 표시한다.
+        # 주변 구역은 행사장 자체의 혼잡도가 아니라 각 구역의 관측값이다.
+        matches = list(primary_matches)
+        selected_codes = {area.code for area, _ in matches}
+        for area, distance in nearby_areas(lat, lng, catalog.areas):
+            if len(matches) >= 5:
+                break
+            if area.code not in selected_codes:
+                matches.append((area, distance))
+                selected_codes.add(area.code)
 
         response.nearby_areas = await asyncio.gather(
             *(self.get_area(area, distance) for area, distance in matches)
