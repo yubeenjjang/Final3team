@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { CalendarDays, Home, MapPin, Route, Users } from "lucide-react";
 import type { ComponentType } from "react";
+import { requestReturnRouteReset } from "@/features/routes/return/returnRouteNavigation";
 
 interface NavItem {
   href: string;
@@ -35,7 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/routes/return",
-    label: "귀가",
+    label: "길찾기",
     icon: Route,
     match: (pathname) =>
       pathname === "/routes/return" || pathname.startsWith("/routes/return/"),
@@ -50,6 +51,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export function BottomNav() {
   const pathname = usePathname() ?? "/";
+  const router = useRouter();
 
   return (
     <nav
@@ -65,6 +67,12 @@ export function BottomNav() {
             <li key={item.href} className="flex justify-center">
               <Link
                 href={item.href}
+                onClick={(event) => {
+                  if (item.href !== "/routes/return" || !active) return;
+                  event.preventDefault();
+                  requestReturnRouteReset();
+                  router.replace("/routes/return");
+                }}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-16 w-full flex-col items-center justify-center gap-1 rounded-nav px-1 text-[13px] font-semibold transition-colors ${
                   active

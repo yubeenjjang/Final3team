@@ -72,6 +72,23 @@ describe("F7 festival detail", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
+      if (url.includes("/festivals/fst_000001/companion-posts")) {
+        return Response.json({
+          items: [
+            {
+              post_id: "cpo_detail_1",
+              author_display_name: "동행친구",
+              meet_at: "2026-12-06T09:00:00Z",
+              capacity: 4,
+              approved_count: 2,
+              age_pref: "any",
+              gender_pref: "any",
+              memo: "테스트 축제 같이 가요!",
+              status: "open",
+            },
+          ],
+        });
+      }
       if (url.endsWith("/crowd")) {
         return new Response(
           JSON.stringify({
@@ -104,6 +121,34 @@ describe("F7 festival detail", () => {
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
+      if (url.includes("/festivals/fst_000001/facilities")) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                facility_id: "hotel_1",
+                category: "accommodation",
+                name: "테스트 숙소",
+                lat: 37.5762,
+                lng: 126.9771,
+                distance_m: 240,
+                address: "서울특별시 종로구 세종대로 2",
+                source: "kakao_local",
+              },
+              ...[560, 480, 320, 160].map((distance) => ({
+                facility_id: `hotel_${distance}`,
+                category: "accommodation",
+                name: `숙소 ${distance}m`,
+                lat: 37.5762,
+                lng: 126.9771,
+                distance_m: distance,
+                source: "kakao_local",
+              })),
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
       return new Response(
         JSON.stringify({
           is_mock: true,
@@ -127,36 +172,71 @@ describe("F7 festival detail", () => {
     });
 
     const heroImage = screen.getByAltText("테스트 문화 축제");
-    expect(heroImage.className).toContain("object-cover");
-    expect(heroImage.parentElement).toHaveClass("aspect-[3/1]");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(heroImage).toHaveClass("festival-card-image");
+    expect(heroImage.parentElement).toHaveClass("aspect-square");
+    expect(screen.getByLabelText("썸네일과 기본 정보")).toHaveClass("grid");
     expect(screen.queryByLabelText("축제 목록으로")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("공유하기")).not.toBeInTheDocument();
     expect(screen.getByText("테스트 한 줄 소개입니다.")).toBeInTheDocument();
     expect(screen.getByText("무료")).toBeInTheDocument();
     expect(screen.getByText("서울")).toBeInTheDocument();
 
-    // 주변 정보 아이콘은 지도 탭을 이 축제·분류가 선택된 상태로 연다 (A08)
-    expect(screen.getByRole("link", { name: "주변 화장실 지도에서 보기" })).toHaveAttribute(
+    const companionPostLink = await screen.findByRole("link", {
+      name: "테스트 축제 같이 가요! 상세보기",
+    });
+    expect(companionPostLink).toHaveAttribute("href", "/companions/cpo_detail_1");
+    expect(screen.getByRole("link", { name: "모집 글쓰기" })).toHaveAttribute(
       "href",
-      "/map?festival=fst_000001&group=safety&category=toilet",
+      "/companions?festivalId=fst_000001&write=1",
     );
-    expect(screen.getByRole("link", { name: "주변 지하철 지도에서 보기" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /전체보기/ })).toHaveAttribute(
       "href",
-      "/map?festival=fst_000001&group=transport&category=subway_station",
+      "/companions?festivalId=fst_000001",
     );
-    expect(screen.getByRole("link", { name: "주변 맛집 지도에서 보기" })).toHaveAttribute(
-      "href",
-      "/map?festival=fst_000001&group=food&category=food",
+
+    // 주변 정보는 지도 탭으로 이동하지 않고 상세페이지 안에서 목록·상세를 연다 (A08)
+    expect(
+      screen.getByRole("link", { name: "지도 탭으로 이동해서 자세히 보기" }),
+    ).toHaveAttribute("href", "/map?festival=fst_000001");
+    const hotelButton = screen.getByRole("button", { name: "주변 숙소 정보 보기" });
+    expect(hotelButton).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(hotelButton);
+    expect(hotelButton).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => {
+      expect(screen.getByText("테스트 숙소")).toBeInTheDocument();
+    });
+    const nearbyList = document.getElementById("festival-nearby-list");
+    expect(Array.from(nearbyList?.children ?? [], (item) => item.querySelector("strong")?.textContent)).toEqual([
+      "숙소 160m", "테스트 숙소", "숙소 320m", "숙소 480m",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    expect(screen.getByRole("button", { name: "숙소 560m 상세 정보 보기" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "접기" }));
+    expect(screen.queryByRole("button", { name: "숙소 560m 상세 정보 보기" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "주변 화장실 정보 보기" }));
+    await screen.findByText("주변 화장실 정보가 없어요.");
+    expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
+    fireEvent.click(hotelButton);
+    await screen.findByRole("button", { name: "더 보기" });
+    expect(screen.queryByRole("button", { name: "숙소 560m 상세 정보 보기" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "테스트 숙소 상세 정보 보기" }));
+    expect(screen.getByRole("article", { name: "테스트 숙소 상세 정보" })).toHaveTextContent(
+      "서울특별시 종로구 세종대로 2",
     );
+    expect(screen.queryByRole("link", { name: /주변 숙소/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/정보는 준비 중이에요/)).not.toBeInTheDocument();
 
     const returnLink = screen.getByRole("link", { name: /귀가 경로 보기/ });
     expect(returnLink).toHaveAttribute(
       "href",
-      "/routes/return?festivalId=fst_000001",
+      "/routes/return?direction=return&festivalId=fst_000001",
     );
 
-    expect(screen.getByRole("button", { name: "찜하기" })).toBeInTheDocument();
+    const favoriteButton = screen.getByRole("button", { name: "찜하기" });
+    expect(favoriteButton).toHaveClass("bg-transparent");
+    expect(favoriteButton).not.toHaveClass("rounded-chip");
   });
 
   it("F7 shows not found message and link to list on 404", async () => {

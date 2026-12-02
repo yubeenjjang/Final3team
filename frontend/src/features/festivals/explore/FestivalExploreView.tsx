@@ -39,7 +39,7 @@ export function FestivalExploreView({
   const [searchQuery, setSearchQuery] = useState("");
 
   const [items, setItems] = useState<FestivalListItem[]>([]);
-  const [personalResult, setPersonalResult] = useState<{ key: string; items: FestivalListItem[] } | null>(null);
+  const [personalItems, setPersonalItems] = useState<FestivalListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -48,7 +48,6 @@ export function FestivalExploreView({
   const [reloadTick, setReloadTick] = useState(0);
   const preferenceStatus = useFestivalPreferenceStatus();
   const hasPersonalRecommendations = preferenceStatus === "completed";
-  const personalKey = `${mode}:${preferenceStatus}:${reloadTick}`;
 
   const moreRequest = useRef<AbortController | null>(null);
 
@@ -107,19 +106,18 @@ export function FestivalExploreView({
   }, [personalized, region, status, searchQuery, reloadTick]);
 
   useEffect(() => {
-    if (mode !== "sections" || !hasPersonalRecommendations) return;
+    if (mode !== "sections" || !hasPersonalRecommendations) {
+      setPersonalItems([]);
+      return;
+    }
     const controller = new AbortController();
     listRecommendedFestivals({ page: 1, page_size: 4 }, controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setPersonalResult({ key: personalKey, items: result.items.slice(0, 4) });
-      })
+      .then((result) => setPersonalItems(result.items.slice(0, 4)))
       .catch((error) => {
-        if (!controller.signal.aborted && !(error instanceof Error && error.name === "AbortError")) {
-          setPersonalResult({ key: personalKey, items: [] });
-        }
+        if (!(error instanceof Error && error.name === "AbortError")) setPersonalItems([]);
       });
     return () => controller.abort();
-  }, [hasPersonalRecommendations, mode, personalKey]);
+  }, [hasPersonalRecommendations, mode, reloadTick]);
 
   const cancelLoadMore = useCallback(() => {
     moreRequest.current?.abort();
@@ -187,7 +185,7 @@ export function FestivalExploreView({
       key,
       ...FESTIVAL_SECTION_CONFIG[key],
       items: key === "personal"
-        ? personalResult?.key === personalKey ? personalResult.items : []
+        ? personalItems
         : key === "all"
           ? items.slice(0, 4)
           : items.slice(index * 4, index * 4 + 4),

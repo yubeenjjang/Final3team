@@ -9,8 +9,8 @@ export function SafeReturnBanner({
   className?: string;
 }) {
   const href = festivalId
-    ? `/routes/return?festivalId=${encodeURIComponent(festivalId)}`
-    : "/routes/return";
+    ? `/routes/return?direction=return&festivalId=${encodeURIComponent(festivalId)}`
+    : "/routes/return?direction=return";
 
   return (
     <section

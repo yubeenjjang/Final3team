@@ -17,7 +17,9 @@ export interface KakaoMarkerInstance {
   setMap(map: KakaoMapInstance | null): void;
 }
 
-export type KakaoMarkerImageInstance = object;
+export interface KakaoCustomOverlayInstance {
+  setMap(map: KakaoMapInstance | null): void;
+}
 
 export interface KakaoPolylineInstance {
   setMap(map: KakaoMapInstance | null): void;
@@ -29,11 +31,8 @@ export interface KakaoPolygonInstance {
 
 export interface KakaoMapsNamespace {
   load(callback: () => void): void;
-  event: { addListener(target: KakaoMarkerInstance, event: "click", listener: () => void): void };
   LatLng: new (lat: number, lng: number) => KakaoLatLng;
   LatLngBounds: new () => KakaoLatLngBounds;
-  Size: new (width: number, height: number) => object;
-  MarkerImage: new (src: string, size: object) => KakaoMarkerImageInstance;
   Map: new (
     container: HTMLElement,
     options: { center: KakaoLatLng; level?: number },
@@ -42,8 +41,15 @@ export interface KakaoMapsNamespace {
     position: KakaoLatLng;
     map?: KakaoMapInstance;
     title?: string;
-    image?: KakaoMarkerImageInstance;
   }) => KakaoMarkerInstance;
+  CustomOverlay: new (options: {
+    position: KakaoLatLng;
+    map?: KakaoMapInstance;
+    content: HTMLElement;
+    xAnchor?: number;
+    yAnchor?: number;
+    zIndex?: number;
+  }) => KakaoCustomOverlayInstance;
   Polyline: new (options: {
     path: KakaoLatLng[];
     map?: KakaoMapInstance;
@@ -58,6 +64,7 @@ export interface KakaoMapsNamespace {
     strokeWeight?: number;
     strokeColor?: string;
     strokeOpacity?: number;
+    strokeStyle?: string;
     fillColor?: string;
     fillOpacity?: number;
   }) => KakaoPolygonInstance;
@@ -82,7 +89,7 @@ export function getKakaoJsKey(): string {
 }
 
 export function buildKakaoSdkUrl(appKey: string): string {
-  return `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false`;
+  return `//dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false`;
 }
 
 export function loadKakaoMaps(

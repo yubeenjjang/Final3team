@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { crowdColor } from "./crowdLayer";
 import { MULTI_AREA_COLOR, metroMarkerIcon } from "./metroLayer";
-import type { MapCrowd } from "./api";
+import type { AvailableMapCrowd } from "./api";
 
 describe("metro marker colours", () => {
-  it.each(["여유", "보통", "약간 붐빔", "붐빔"] as MapCrowd["level"][])("uses the official polygon colour for %s", (level) => {
+  it.each(["여유", "보통", "약간 붐빔", "붐빔"] as AvailableMapCrowd["level"][])("uses the official polygon colour for %s", (level) => {
     const icon = metroMarkerIcon(level);
     const svg = readFileSync(join(process.cwd(), "public", icon), "utf8").toLowerCase();
     expect(svg).toContain(crowdColor(level).toLowerCase());

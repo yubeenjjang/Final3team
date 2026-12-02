@@ -1,6 +1,6 @@
 # API 구현·검증 기록
 
-놀다가(NOLDAGA) / 3팀 수다수다 | 짝 문서: [API 설계 문서](API_설계문서.md) v0.8 | 작성 2026-11-25 · 권오현(백엔드)
+놀다가(NOLDAGA) / 3팀 수다수다 | 짝 문서: [API 설계 문서](API_설계문서.md) v0.7 | 작성 2026-11-25 · 권오현(백엔드)
 
 > API 설계 문서 v0.6까지 한 문서에 있던 **강사 피드백 반영·실호출 근거·미확인 항목·기획서 대조·실행 기록·결정 기록**을 v0.7에서 이 문서로 옮겼습니다. 설계 문서는 학원 산출물 양식(03. API 설계 문서, 1~8절)만 남깁니다.
 > 절 번호는 옮기기 전 번호를 그대로 씁니다(예: 17-6절). 설계 문서를 가리킬 때는 '[설계서 7-2-6](API_설계문서.md#7-2-6-알림신고마이페이지탈퇴비밀번호-변경-a74a80a82)'처럼 새 번호를 씁니다.
@@ -742,23 +742,6 @@ python3 'Docs/Step 2/evidence/first_flow_2026-11-23/run_first_flow.py' \
 
 AWS에서는 아직 실행하지 않았습니다(W65, AWS 환경 신유빈 관리). 제출 기준 커밋은 `main` 병합 뒤 신유빈이 고정하고, 같은 명령을 그 커밋에서 다시 실행해 기록합니다.
 
-### 17-7. 통합 귀가·혼잡과 5유형 저장 검증
-
-2026-12-01, 집 PC Linux(WSL2)·Python 3.14·일회용 `pgvector/pgvector:pg17`. 기준은 `main 3ec1059`에 5유형 패치(`ohyun 8fbdd41`과 같은 변경)를 적용한 소스다. `python -m backend.shared.db.migrate`로 001~030을 적용했고, 일회용 DB 관리자와 `noldaga_app` 시험 계정을 준비했다.
-
-| 범위 | 명령·입력 | 결과 |
-|---|---|---|
-| 5유형 회귀 | `python -m pytest backend/tests/recommend -m 'not db' -q` · 고정 모델 응답으로 인용·동일 출처·보류 판정 | 28개 통과 |
-| 5유형 저장 | `python -m pytest backend/tests/recommend -m db -q` · 두 축제 원문, CLI `--dry-run`, 중복 방지, 프롬프트 버전 변경 | 1개 통과 |
-| 030 제약 | `psql -X -v ON_ERROR_STOP=1 -v applied=true -f tests_030_five_types.sql` · 원문/태그 제약과 앱 권한 | T030a·b·c 통과 |
-| 귀가·혼잡 비교와 지도 | `python -m pytest backend/tests/routes backend/tests/crowd -q -rs --tb=short` · 공급원 고정 응답, Linux 잠금 및 일회용 DB | 260개 통과, 건너뜀 0개 |
-
-Python 명령은 저장소 루트에서 `PYTHONPATH=backend`와 `backend/api/requirements.txt`·`backend/requirements-dev.txt` 의존성으로 실행했다. DB 시험에 `TEST_DB_URL`·`TEST_DB_MIGRATION_URL`은 일회용 DB 관리자, `TEST_DB_APP_URL`은 같은 DB의 앱 계정을 사용했다. SQL 파일은 `Docs/Step 2/db/`에 있다.
-
-유빈님의 [11/30 기록](https://github.com/yubeenjjang/Final3team/commit/d6d6fdc)에는 `3533196`에서 같은 귀가·혼잡 범위 260개 통과가 기록돼 있다. 두 실행의 공급원 응답은 시험 자료이며 실제 TMAP·서울시 혼잡값의 동시 연동과 발표 화면의 `crowd-map` 표시는 별도 검증 대상이다. 5유형 실제 모델 호출과 A38 연결도 후속 범위다.
-
-팀 통합본을 `ohyun`에 맞추면서 A01 DB 모드에서 빠진 상태 점검 호출을 기존 `db_is_ready()`에 다시 연결했다(`0fad7c3`). 이 커밋에서 동일한 Python 의존성에 `backend/agents/requirements.txt`를 추가해 `python -m pytest backend/tests -q -m 'not db'`로 실행했다. 955개 통과, 26개 건너뜀, 85개 제외, 1개 실패였다. 실패한 SEC-02는 `c3bff47`에 다시 들어온 시험용 비밀번호가 기존 예외와 같은 해시임을 확인했다. 예외 등록은 기존 커밋 기준이다.
-
 ## 19. 결정 반영 기록 (강사 11/20 API 4)
 아래는 11/23~24 검토 기록입니다. 11/24 오후 신유빈 님이 확인한 팀 결정 14건은 이어지는 표에 기록합니다.
 
@@ -887,11 +870,10 @@ Python 명령은 저장소 루트에서 `PYTHONPATH=backend`와 `backend/api/req
 | (route_key 비밀키) | 환경변수 `ROUTE_KEY_SECRET` — **없으면 서버가 켜질 때 임의 키를 만듦**(재시작하면 키가 바뀌어 캐시 키도 바뀜) | 없음 |
 | `TMAP_PAID_PLAN` | **코드가 읽는 환경변수가 아님** — 유료 전환 결정 항목의 이름 | — |
 
-## 27. 설계서 변경 이력 전체 (v0.1~v0.8, 제출본에는 요약만 둠)
+## 27. 설계서 변경 이력 전체 (v0.1~v0.7, 제출본에는 요약만 둠)
 
 | 버전 | 날짜 | 바뀐 점 |
 |---|---|---|
-| v0.8 | 2026-12-01 | 실제 A04·A05 혼잡 비교와 대체 정렬, A10 승인·도형 및 혼잡 지도 API, DB 030의 반려견 동일 출처 판정·A38 상태 반영. |
 | v0.7 | 2026-11-25 | 6절 A42·A81의 관련 FR을 기획서 FR-REC17·18로 연결(신유빈 `yubeen` 수정과 같게). |
 | v0.7 | 2026-11-25 | A80 탈퇴: 커밋 뒤 DB 밖 탈퇴 기록 추가(백업 복원 뒤 다시 정리, DB 설계서 7-0 ⑥), 8-2에 `WITHDRAWAL_LOG_KEEP_DAYS`. |
 | v0.7 | 2026-11-25 | **제한값 표기 변경**: 8-2의 숫자는 '초기값'(측정 전 출발점)으로 두고, 측정으로 확정한 값은 [기록 25](API_구현_검증기록.md#25-제한값-확정-기록-설계서-8-4의-초기값--측정-뒤-확정값)절에 `LIMITS_VERSION`과 함께 적음 — 숫자만 바뀌면 설계서는 고치지 않음. 8-2의 '현재 코드 기준' 표는 [기록 26](API_구현_검증기록.md#26-제한값-설정의-현재-코드-상태-설계서-8-4에서-옮김-1123-교차-검토-기준)절로 이동. |

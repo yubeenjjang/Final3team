@@ -280,7 +280,7 @@ describe("F6 festival explore", () => {
     expect(screen.getByLabelText("축제 검색 결과").querySelector(".grid-cols-2")).not.toBeNull();
   });
 
-  it("F6 shows the list thumbnail and falls back to the placeholder when it fails", () => {
+  it("F6 prefers the original image and falls back to the thumbnail and then the placeholder", () => {
     render(
       <FestivalCard
         item={{
@@ -293,6 +293,7 @@ describe("F6 festival explore", () => {
           start_date: "2026-12-05",
           end_date: "2026-12-07",
           event_status: "upcoming",
+          image_url: "https://example.com/original.jpg",
           thumbnail_url: "https://example.com/missing.jpg",
           image_credit: "한국관광공사",
           source: "tourapi",
@@ -303,10 +304,13 @@ describe("F6 festival explore", () => {
     );
 
     const img = screen.getByAltText("이미지 실패 테스트 축제");
-    expect(img).toHaveAttribute("src", "https://example.com/missing.jpg");
+    expect(img).toHaveAttribute("src", "https://example.com/original.jpg");
     expect(screen.queryByText("출처: 한국관광공사")).not.toBeInTheDocument();
 
     fireEvent.error(img);
+    const thumbnail = screen.getByAltText("이미지 실패 테스트 축제");
+    expect(thumbnail).toHaveAttribute("src", "https://example.com/missing.jpg");
+    fireEvent.error(thumbnail);
 
     expect(screen.getByText("이미지 준비 중")).toBeInTheDocument();
     expect(screen.queryByText("출처: 한국관광공사")).not.toBeInTheDocument();

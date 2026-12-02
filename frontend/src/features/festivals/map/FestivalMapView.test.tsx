@@ -17,46 +17,64 @@ describe("FestivalMapView", () => {
   it("loads located festivals and moves the fallback map when a festival is selected", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes("/metro-stations")) return Response.json({ is_mock: false, status: "ok", radius_m: 1000,
-        stations: url.includes("fst_map_002") ? [] : [{ station_id: "0151", name: "광화문역", line: "5호선", lat: 37.57, lng: 126.97, distance_m: 200,
-          crowd: { status: "unavailable", level: null, reason: "no_official_area", area_code: null, area_name: null,
-            matched_areas: [], population_min: null, population_max: null, observed_at: null, source: "서울시 실시간 도시데이터" } }] });
-      if (url.includes("/traffic-incidents")) {
-        return Response.json({
-          status: "ok", is_mock: false, observed_at: new Date().toISOString(),
-          items: [{ type: "accident", title: "종로 교통사고", lat: 37.57, lng: 126.97,
-            distance_m: 320, start_at: new Date(Date.now() - 60_000).toISOString(),
-            end_at: new Date(Date.now() + 60_000).toISOString(), source: "seoul_topis" }],
-        });
-      }
-      if (url.includes("/crowd-map")) {
-        const busan = url.includes("fst_map_002");
-        return Response.json({
-          festival_id: busan ? "fst_map_002" : "fst_map_001",
-          coverage: { scope: "seoul_only", region_code: busan ? "BUSAN" : "SEOUL", supported: !busan },
-          layers: { population: busan
-            ? { status: "unsupported", reason: "outside_seoul", features: [] }
-            : { status: "ok", features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [[[126.97, 37.57], [126.98, 37.57], [126.98, 37.58], [126.97, 37.57]]] }, properties: { area_code: "POI009", area_name: "광화문·덕수궁", status: "ok", congest_level: "보통", population_min: 1000, population_max: 2000, observed_at: "2026-11-26T09:00:00+09:00", source: "seoul_citydata" } }] },
-            road_traffic: busan ? { status: "unsupported", features: [] } : { status: "ok", features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [[126.97, 37.57], [126.98, 37.57]] }, properties: { link_id: "101", road_name: "종로", congest_level: "서행", speed_kmh: 20, observed_at: "2026-11-26T09:05:00+09:00", time_scope: "road_section", status: "ok", source: "seoul_citydata" } }] },
-          },
-        });
-      }
       if (url.includes("/facilities")) {
-        const food = url.includes("food%2Cattraction") || url.includes("food,attraction");
+        const places = url.includes("accommodation%2Cattraction") || url.includes("accommodation,attraction");
         return Response.json({
-          items: [
-            {
-              facility_id: food ? "food_1" : "station_1",
-              category: food ? "food" : "subway_station",
-              name: food ? "한강뷰 카페" : "주변 지하철역",
-              lat: 37.57,
-              lng: 126.97,
-              distance_m: 320,
-            },
-          ],
+          items: places
+            ? Array.from({ length: 8 }, (_, index) => ({
+                facility_id: `hotel_${index + 1}`,
+                category: "accommodation",
+                name: index === 0 ? "광장 호텔" : `주변 숙소 ${index + 1}`,
+                lat: 37.57 + index * 0.0001,
+                lng: 126.97 + index * 0.0001,
+                // 거리 구간 선별 뒤에도 8곳이 남도록 세 구간에 후보를 분산한다.
+                distance_m: [100, 150, 200, 250, 350, 450, 800, 900][index],
+                address: "서울 영등포구 여의도동",
+                source: "kakao_local",
+              }))
+            : [
+                {
+                  facility_id: "station_1",
+                  category: "subway_station",
+                  name: "주변 지하철역",
+                  lat: 37.57,
+                  lng: 126.97,
+                  distance_m: 320,
+                  address: "서울 종로구 세종대로",
+                  source: "seoul_subway_station",
+                },
+                {
+                  facility_id: "bus_1",
+                  category: "bus_stop",
+                  name: "청계광장 정류소",
+                  lat: 37.569,
+                  lng: 126.978,
+                  distance_m: 80,
+                  source: "seoul_bus_stop",
+                  ref_code: "01123",
+                },
+                {
+                  facility_id: "bus_1_duplicate",
+                  category: "bus_stop",
+                  name: "청계광장 버스정류장",
+                  lat: 37.56905,
+                  lng: 126.97804,
+                  distance_m: 84,
+                  source: "seoul_bus_stop",
+                  ref_code: "01999",
+                },
+              ],
         });
       }
       if (url.includes("/crowd")) {
+        if (url.includes("fst_map_002")) {
+          return Response.json({
+            status: "unsupported",
+            unsupported_reason: "outside_seoul",
+            notices: ["서울시 실시간 혼잡 정보 지원 지역이 아니에요."],
+            areas: [],
+          });
+        }
         return Response.json({
           status: "ok",
           areas: [
@@ -71,13 +89,48 @@ describe("FestivalMapView", () => {
               population_max: 2000,
               observed_at: "2026-11-26T09:00:00+09:00",
               forecast: [],
+              center: { lat: 37.5759, lng: 126.9768 },
+              boundary: [[
+                { lat: 37.574, lng: 126.975 },
+                { lat: 37.578, lng: 126.975 },
+                { lat: 37.578, lng: 126.979 },
+                { lat: 37.574, lng: 126.979 },
+              ]],
+            },
+            {
+              area_code: "area_2",
+              area_name: "광화문광장",
+              relation_type: "adjacent",
+              congest_level: "붐빔",
+              congest_color: "red",
+              congest_message: "사람이 많아요",
+              population_min: 3000,
+              population_max: 4000,
+              observed_at: "2026-11-26T09:00:00+09:00",
+              forecast: [],
+              center: { lat: 37.572, lng: 126.976 },
+              boundary: [],
+            },
+            {
+              area_code: "area_3",
+              area_name: "청계천",
+              relation_type: "adjacent",
+              congest_level: "여유",
+              congest_color: "green",
+              congest_message: "이동이 원활해요",
+              population_min: 200,
+              population_max: 500,
+              observed_at: "2026-11-26T09:00:00+09:00",
+              forecast: [],
+              center: { lat: 37.569, lng: 126.982 },
+              boundary: [],
             },
           ],
         });
       }
       const festivalPage = {
         is_mock: true,
-        total: 2,
+        total: 3,
         page: 1,
         page_size: 100,
         items: [
@@ -91,6 +144,21 @@ describe("FestivalMapView", () => {
             start_date: "2026-11-20",
             end_date: "2026-12-31",
             event_status: "ongoing",
+            thumbnail_url: null,
+            image_credit: null,
+            source: "tourapi",
+            last_synced_at: "2026-11-26T09:00:00+09:00",
+          },
+          {
+            festival_id: "fst_01M835BMB1QD1DFYQEN3GR8FVK",
+            name: "청계천의 빛",
+            region_code: "SEOUL",
+            venue_name: "청계광장 일대",
+            lat: 37.5692,
+            lng: 126.9776,
+            start_date: "2026-12-11",
+            end_date: "2026-12-31",
+            event_status: "upcoming",
             thumbnail_url: null,
             image_credit: null,
             source: "tourapi",
@@ -128,48 +196,80 @@ describe("FestivalMapView", () => {
 
     expect(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /내 위치/ })).not.toBeInTheDocument();
-    expect(await screen.findByRole("application", { name: "광화문 겨울빛 축제 지도" })).toBeInTheDocument();
+    expect(await screen.findByRole("application", { name: "청계천의 빛 지도" })).toBeInTheDocument();
     await screen.findByText("주변 지하철역");
-    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/crowd-map"))).toBe(false);
-    expect(screen.queryByRole("button", { name: "인파 혼잡 켜짐" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "통합 혼잡 지도 보기" }));
-    expect(await screen.findByText(/광화문·덕수궁/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByText("보통").length).toBeGreaterThan(0));
-    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/crowd-map") && String(input).includes("include_roads=false"))).toBe(true);
-    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/crowd") && !String(input).includes("/crowd-map"))).toBe(false);
-    expect(screen.getByRole("button", { name: "인파 혼잡 켜짐" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "차량 도로 소통 꺼짐" }));
-    expect(screen.getByRole("button", { name: "차량 도로 소통 켜짐" })).toHaveAttribute("aria-pressed", "true");
-    expect(await screen.findByText(/주변 도로 1개 링크/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "교통 돌발 꺼짐" }));
-    expect(screen.getByRole("button", { name: "교통 돌발 켜짐" })).toHaveAttribute("aria-pressed", "true");
-    expect(await screen.findByText("종로 교통사고")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "지하철 꺼짐" }));
-    expect(await screen.findByRole("button", { name: /광화문역 5호선/ })).toBeInTheDocument();
+    const crowdButton = await screen.findByRole("button", { name: "현재 혼잡도 보통" });
+    fireEvent.click(crowdButton);
+    expect(screen.getByLabelText("혼잡도 상세")).toHaveTextContent("축제장 주변");
+    expect(screen.getByLabelText("혼잡도 상세")).toHaveTextContent("보통 수준");
+    expect(screen.getByLabelText("혼잡도 상세")).toHaveTextContent("1,000~2,000명");
+    expect(screen.getByLabelText("주변 혼잡 구역")).toHaveTextContent("광화문광장");
+    expect(screen.getByLabelText("주변 혼잡 구역")).toHaveTextContent("붐빔");
+    expect(screen.getByLabelText("주변 혼잡 구역")).toHaveTextContent("청계천");
+    expect(screen.getByLabelText("주변 혼잡 구역")).toHaveTextContent("여유");
+    expect(screen.getByText("혼잡도 보통")).toBeInTheDocument();
+    expect(screen.getByLabelText("지도 마커 범례")).toHaveTextContent("약간 붐빔");
+    expect(screen.getByLabelText("지도 마커 범례")).toHaveTextContent("축제장");
+    expect(screen.getByLabelText("지도 마커 범례")).toHaveTextContent("지하철역");
+    const festivalMarker = document.querySelector<HTMLElement>(
+      '[title="청계천의 빛 축제장"]',
+    );
+    expect(festivalMarker).not.toBeNull();
+    fireEvent.click(festivalMarker!);
+    expect(await screen.findByLabelText("청계천의 빛 축제 정보")).toHaveTextContent(
+      "2026.12.11 ~ 2026.12.31",
+    );
+    expect(screen.getByRole("link", { name: "축제 상세보기" })).toHaveAttribute(
+      "href",
+      "/festivals/fst_01M835BMB1QD1DFYQEN3GR8FVK",
+    );
+    const busMarker = document.querySelector<HTMLElement>('[title="청계광장 정류소 · 버스정류장"]');
+    expect(busMarker?.firstElementChild).toHaveClass("festival-map-marker--centered");
+    expect(document.querySelectorAll('[title*="청계광장"][title*="버스정류장"]')).toHaveLength(1);
+    fireEvent.click(busMarker!);
+    const busDetails = await screen.findByRole("article", { name: "청계광장 정류소 상세 정보" });
+    expect(busDetails).toHaveTextContent("정류소 번호 (ARS)01123");
+    expect(busDetails.previousElementSibling).toBe(screen.getByRole("button", { name: "청계광장 정류소 지도에서 보기" }));
     fireEvent.change(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" }), {
       target: { value: "해운대" },
     });
     expect(await screen.findByRole("application", { name: "해운대 빛축제 지도" })).toBeInTheDocument();
-    expect(await screen.findByText("서울 외 지역은 인파 지도를 지원하지 않아요.")).toBeInTheDocument();
     expect(screen.getByText("해운대 빛축제 (부산)")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("button", { name: /광화문역 5호선/ })).not.toBeInTheDocument());
+    expect(await screen.findByRole("button", { name: "현재 혼잡도 서울 외 미지원" })).toBeInTheDocument();
     const searchUrl = fetchMock.mock.calls
       .map(([input]) => new URL(String(input), "http://localhost"))
       .find((url) => url.pathname.endsWith("/festivals") && url.searchParams.has("q"));
     expect(searchUrl?.searchParams.get("q")).toBe("해운대");
     expect(searchUrl?.searchParams.get("status")).toBe("ongoing,upcoming,ended");
 
-    fireEvent.click(screen.getByRole("button", { name: /맛집·관광/ }));
+    fireEvent.click(screen.getByRole("button", { name: /숙소·관광/ }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /맛집·관광/ })).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByText("한강뷰 카페")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /숙소·관광/ })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("광장 호텔")).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole("button", { name: "한강뷰 카페 지도에서 보기" }));
-    expect(screen.getByRole("application", { name: "한강뷰 카페 지도" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "한강뷰 카페 지도에서 보기" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(await screen.findByRole("button", { name: "주변 장소 8곳" })).toBeInTheDocument();
+    expect(screen.queryByText("주변 숙소 7")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "주변 시설 2개 더보기" }));
+    expect(screen.getByText("주변 숙소 7")).toBeInTheDocument();
+    expect(screen.getByText("주변 숙소 8")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "광장 호텔 지도에서 보기" }));
+    expect(screen.getByRole("application", { name: "광장 호텔 지도" })).toBeInTheDocument();
+    expect(screen.getByLabelText("광장 호텔 상세 정보")).toHaveTextContent("서울 영등포구 여의도동");
+    expect(screen.getByLabelText("광장 호텔 상세 정보")).toHaveTextContent("100m · 도보 약 2분");
+    expect(screen.getByLabelText("광장 호텔 상세 정보")).toHaveTextContent("카카오 장소 검색");
+    const hotelButton = screen.getByRole("button", { name: "광장 호텔 지도에서 보기" });
+    expect(hotelButton).toHaveAttribute("aria-expanded", "true");
+
+    const laterButton = screen.getByRole("button", { name: "주변 숙소 7 지도에서 보기" });
+    const laterRow = laterButton.closest("li");
+    const previousRow = laterRow?.previousElementSibling;
+    fireEvent.click(laterButton);
+    const laterDetails = screen.getByRole("article", { name: "주변 숙소 7 상세 정보" });
+    expect(laterDetails.previousElementSibling).toBe(laterButton);
+    expect(laterRow?.previousElementSibling).toBe(previousRow);
+    expect(hotelButton).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(laterButton);
+    expect(laterDetails).not.toBeInTheDocument();
   });
 
   it("searches festivals outside the default list through A02 q", async () => {
@@ -186,7 +286,6 @@ describe("FestivalMapView", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://localhost");
       if (url.pathname.includes("/facilities")) return Response.json({ items: [] });
-      if (url.pathname.endsWith("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
       if (url.pathname.includes("/crowd")) return Response.json({ status: "ok", areas: [] });
       const q = url.searchParams.get("q");
       const items = q === "없는축제"
@@ -224,9 +323,8 @@ describe("FestivalMapView", () => {
       last_synced_at: "2026-11-26T09:00:00+09:00",
     };
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/facilities")) return Response.json({ items: [] });
-      if (url.pathname.endsWith("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
       if (url.pathname.endsWith("/crowd")) return Response.json({ status: "ok", areas: [] });
       if (url.searchParams.get("q")) return new Response("boom", { status: 500 });
       return Response.json({
@@ -269,7 +367,6 @@ describe("FestivalMapView", () => {
           ],
         });
       }
-      if (url.pathname.endsWith("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
       if (url.pathname.includes("/crowd")) return Response.json({ status: "ok", areas: [] });
       if (url.pathname.endsWith("/festivals/fst_map_ended")) {
         return Response.json({
@@ -295,48 +392,6 @@ describe("FestivalMapView", () => {
     expect(facilityUrl?.searchParams.get("categories")).toBe("toilet,parking,hospital,emergency");
   });
 
-  it.each([
-    ["empty", "현재 표시할 교통 돌발이 없어요."],
-    ["mock", "교통 돌발 실데이터가 연결되지 않았어요."],
-    ["failure", "교통 돌발 정보를 확인할 수 없어요."],
-  ] as const)("shows the correct traffic incident state for %s", async (scenario, message) => {
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/traffic-incidents")) {
-        if (scenario === "failure") return Response.json({ error: { code: "SOURCE_HTTP_ERROR" } }, { status: 503 });
-        return Response.json({
-          status: "ok", is_mock: scenario === "mock", observed_at: new Date().toISOString(),
-          items: scenario === "mock" ? [{ type: "accident", title: "모의 사고", lat: 37.57, lng: 126.98,
-            distance_m: 100, start_at: new Date(Date.now() - 1000).toISOString(),
-            end_at: new Date(Date.now() + 60000).toISOString(), source: "seoul_topis" }] : [],
-        });
-      }
-      if (url.includes("/facilities")) return Response.json({ items: [] });
-      if (url.includes("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
-      if (url.includes("/crowd")) return Response.json({ status: "ok", areas: [] });
-      return Response.json({ is_mock: false, total: 1, page: 1, page_size: 100, items: [{
-        festival_id: "fst_map_001", name: "시험 축제", region_code: "SEOUL", venue_name: "시험 장소",
-        lat: 37.57, lng: 126.98, start_date: "2026-12-01", end_date: "2026-12-02", event_status: "ongoing",
-        thumbnail_url: null, image_credit: null, source: "tourapi", last_synced_at: null,
-      }] });
-    }) as unknown as typeof fetch;
-
-    render(<FestivalMapView />);
-    fireEvent.click(await screen.findByRole("button", { name: "통합 혼잡 지도 보기" }));
-    fireEvent.click(await screen.findByRole("button", { name: "교통 돌발 꺼짐" }));
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(screen.queryByText("모의 사고")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "교통 돌발 켜짐" })).toHaveAttribute("aria-pressed", "true");
-    if (scenario === "failure") {
-      expect(await screen.findByText("서울시 실시간 데이터 조회 실패 · 다시 조회")).toBeInTheDocument();
-      const before = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls
-        .filter(([url]) => String(url).includes("/crowd-map")).length;
-      fireEvent.click(screen.getByRole("button", { name: "실시간 정보 다시 조회" }));
-      await waitFor(() => expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls
-        .filter(([url]) => String(url).includes("/crowd-map")).length).toBeGreaterThan(before));
-    }
-  });
-
   it("ignores invalid map query values", () => {
     expect(parseMapSelection({ festival: "fst_1", group: "safety", category: "hospital" })).toEqual({
       festivalId: "fst_1", group: "safety", category: "hospital",
@@ -347,65 +402,5 @@ describe("FestivalMapView", () => {
     expect(parseMapSelection({ festival: "  ", group: "food", category: "toilet" })).toEqual({
       festivalId: null, group: "food", category: "all",
     });
-  });
-
-  it("keeps mock metro data grey and removes its legend when switched off", async () => {
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/metro-stations")) return Response.json({ is_mock: true, status: "ok", radius_m: 1000,
-        stations: [{ station_id: "0150", name: "서울역", line: "1호선", lat: 37.55, lng: 126.97, distance_m: 100,
-          crowd: { status: "ok", level: "붐빔", area_code: "POI033", area_name: "서울역",
-            matched_areas: [{ area_code: "POI033", area_name: "서울역" }], population_min: 100, population_max: 200,
-            observed_at: new Date().toISOString(), source: "서울시 실시간 도시데이터" } }] });
-      if (url.includes("/facilities")) return Response.json({ items: [] });
-      if (url.includes("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
-      if (url.includes("/crowd")) return Response.json({ status: "unavailable", areas: [] });
-      return Response.json({ is_mock: false, items: [{ festival_id: "fst_map_001", name: "시험 축제",
-        region_code: "SEOUL", lat: 37.55, lng: 126.97, start_date: "2026-12-01", end_date: "2026-12-02",
-        event_status: "ongoing", venue_name: "시험 장소" }] });
-    }) as unknown as typeof fetch;
-    render(<FestivalMapView />);
-    fireEvent.click(await screen.findByRole("button", { name: "통합 혼잡 지도 보기" }));
-    fireEvent.click(screen.getByRole("button", { name: "지하철 꺼짐" }));
-    fireEvent.click(await screen.findByRole("button", { name: /서울역 1호선/ }));
-    expect(await screen.findByText(/모의 데이터라 실시간 혼잡 등급을 표시하지 않아요/)).toBeInTheDocument();
-    expect(screen.getByLabelText("지하철역 주변 인파 혼잡도 범례")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "지하철 켜짐" }));
-    expect(screen.queryByLabelText("지하철역 주변 인파 혼잡도 범례")).not.toBeInTheDocument();
-  });
-
-  it("shows separate readings and the outside-radius label for multiple official areas", async () => {
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/metro-stations")) return Response.json({ is_mock: false, status: "ok", radius_m: 1000,
-        stations: [{ station_id: "0204", name: "을지로4가", line: "2호선", lat: 37.566595, lng: 126.997817,
-          distance_m: 829, crowd: { status: "multiple", level: null, reason: "competing_areas",
-            area_code: null, area_name: null, area_distance_m: 249.9, matched_areas: [],
-            areas: [
-              { area_code: "POI060", area_name: "광장(전통)시장", distance_m: 249.9, within_radius: true,
-                status: "ok", reason: null, level: "여유", population_min: 4000, population_max: 4500,
-                observed_at: new Date().toISOString() },
-              { area_code: "POI006", area_name: "종로·청계 관광특구", distance_m: 252.7, within_radius: false,
-                status: "ok", reason: null, level: "보통", population_min: 36000, population_max: 38000,
-                observed_at: new Date().toISOString() },
-            ], population_min: null, population_max: null, observed_at: null } }] });
-      if (url.includes("/facilities")) return Response.json({ items: [] });
-      if (url.includes("/crowd-map")) return Response.json({ layers: { population: { status: "unavailable", features: [] } } });
-      if (url.includes("/crowd")) return Response.json({ status: "unavailable", areas: [] });
-      return Response.json({ is_mock: false, items: [{ festival_id: "fst_map_001", name: "시험 축제",
-        region_code: "SEOUL", lat: 37.566595, lng: 126.997817, start_date: "2026-12-01", end_date: "2026-12-02",
-        event_status: "ongoing", venue_name: "시험 장소" }] });
-    }) as unknown as typeof fetch;
-    render(<FestivalMapView />);
-    fireEvent.click(await screen.findByRole("button", { name: "통합 혼잡 지도 보기" }));
-    fireEvent.click(screen.getByRole("button", { name: "지하철 꺼짐" }));
-    fireEvent.click(await screen.findByRole("button", { name: /을지로4가 2호선/ }));
-    const detail = screen.getByLabelText("선택한 지하철역 상세");
-    expect(detail).toHaveTextContent("광장(전통)시장 (POI060) · 역에서 폴리곤까지 249.9m");
-    expect(detail).toHaveTextContent("종로·청계 관광특구 (POI006) · 역에서 폴리곤까지 252.7m");
-    expect(detail).toHaveTextContent("250m 반경 밖의 경쟁 후보");
-    expect(detail).toHaveTextContent("공식 혼잡 등급: 여유");
-    expect(detail).toHaveTextContent("공식 혼잡 등급: 보통");
-    expect(screen.getByLabelText("지하철역 주변 인파 혼잡도 범례")).toHaveTextContent("복수 관측 구역");
   });
 });

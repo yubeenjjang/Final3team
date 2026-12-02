@@ -31,8 +31,6 @@
 - `NEXT_PUBLIC_SHOW_MOCK_TOOLS`: `1`이면 개발용 모의 시나리오 도구 표시
 - `NEXT_PUBLIC_USE_MOCK_FESTIVALS`: `1`이면 개발 서버에서 디자인 확인용 로컬 축제 데이터 사용
 
-카카오 개발자 콘솔에서 해당 JavaScript 키의 **JavaScript SDK 도메인**에 실제 접속 주소를 등록해야 합니다. 로컬 개발은 `http://localhost:3000`, `127.0.0.1`로 접속할 때는 `http://127.0.0.1:3000`도 각각 등록합니다. 등록되지 않은 주소는 SDK가 `401 domain mismatched`를 반환하며 지도 화면은 OpenStreetMap 대체 지도로 전환됩니다. 키는 `.env.local`에만 보관합니다.
-
 ### 2. 모의 API 서버와 개발 서버 함께 띄우기
 
 터미널 1 — 모의 API 서버(`backend/` 폴더):
@@ -51,6 +49,20 @@ npm run dev
 ```
 
 브라우저에서 `http://localhost:3000`으로 접속합니다.
+
+### 시연용 프로덕션 서버
+
+개발 서버의 중복 렌더링과 파일 재컴파일 영향을 피하려면 백엔드가 준비된 뒤 프론트엔드를
+프로덕션 모드로 실행합니다. 먼저 `http://localhost:8000/api/v1/health`가 200인지 확인한 후
+다음 명령을 실행하세요.
+
+```sh
+cd frontend
+npm run demo
+```
+
+귀가 화면의 모의 시나리오 선택기는 `NEXT_PUBLIC_SHOW_MOCK_TOOLS=1`일 때만 표시됩니다.
+일반 시연에서는 `.env.local` 값을 `0`으로 유지하세요.
 
 ### 3. API 타입 생성·확인·빌드 명령
 

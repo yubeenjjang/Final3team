@@ -389,7 +389,6 @@ def test_P10_cache_key_uses_hmac_and_rounded_coordinates(routes: Routes) -> None
     {"user_constraints": {"with_child": True}},
     {"user_constraints": {"wheelchair": True}},
     {"user_constraints": {"max_walk_m": 0}},
-    {"route_preference": "min_walk"},
     {"travel_mode": "walk"},
 ])
 def test_P23_cache_and_idempotency_distinguish_request_conditions(routes: Routes, conditions) -> None:
@@ -412,6 +411,21 @@ def test_P23_cache_and_idempotency_distinguish_request_conditions(routes: Routes
     assert len(routes.tmap.queries) == 2
     conflict = _body(routes.client.post(_RETURN, json={**_BODY, **conditions}), 409)
     assert conflict["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+
+
+def test_preferences_share_one_tmap_result_but_rank_candidates_independently(routes: Routes) -> None:
+    fastest = _body(routes.client.post(_RETURN, json=_BODY), 200)
+    walking = _body(routes.client.post(_RETURN, json={
+        **_BODY, "request_id": "shared-min-walk", "route_preference": "min_walk",
+    }), 200)
+    assert len(routes.tmap.queries) == 1
+    assert routes.service._records[fastest["route_request_id"]].route_key == (
+        routes.service._records[walking["route_request_id"]].route_key
+    )
+    assert walking["route_preference"] == "min_walk"
+    assert set(walking["route_recommendations"]) == {
+        "fastest", "min_walk", "fewest_transfers", "less_crowded", "accessible",
+    }
 
 
 def test_P23_route_key_includes_direction_departure_control_and_provider(routes: Routes) -> None:

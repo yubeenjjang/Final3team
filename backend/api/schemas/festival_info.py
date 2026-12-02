@@ -134,7 +134,7 @@ class TransitResponse(InfoResponse):
 
 FacilityCategory = Literal[
     "toilet", "parking", "hospital", "emergency", "subway_station", "bus_stop",
-    "bike_zone", "taxi_stand", "food", "attraction", "locker", "pharmacy",
+    "bike_zone", "taxi_stand", "accommodation", "attraction", "locker", "pharmacy",
 ]
 
 

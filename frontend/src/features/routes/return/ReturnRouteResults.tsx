@@ -1,8 +1,14 @@
 import { useState } from "react";
-import { BusFront, CarFront, ChevronRight, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront } from "lucide-react";
-import { KakaoMap, type KakaoMapMarker, type KakaoMapPoint } from "@/components/KakaoMap";
-import type { ReadyRoute, RouteCandidate, RoutePoint } from "./api";
-import { RoutePreferences } from "./RoutePreferences";
+import { Accessibility, ArrowLeftRight, BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront, UsersRound, Zap } from "lucide-react";
+import {
+  KakaoMap,
+  type KakaoMapMarker,
+  type KakaoMapPoint,
+  type KakaoMapStyledPolyline,
+} from "@/components/KakaoMap";
+import type { ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
+import type { RoutePreference } from "./api";
+import { recommendationForRoute } from "./routeComparisonFallback";
 
 const MODE_DETAILS = {
   walk: { label: "도보", Icon: Footprints },
@@ -28,26 +34,118 @@ function endpointMarker(endpoint: ReadyRoute["origin"], prefix: string, pathPoin
   return point ? { ...point, title: name ? `${prefix} · ${name}` : prefix } : undefined;
 }
 
+const TRANSIT_MODES = new Set(["bus", "subway", "train", "transit"]);
+
+function subwayColor(line?: string | null): string {
+  const normalized = line?.replace(/\s/g, "") ?? "";
+  if (normalized.includes("1호선")) return "#0052a4";
+  if (normalized.includes("2호선")) return "#00a84d";
+  if (normalized.includes("3호선")) return "#ef7c1c";
+  if (normalized.includes("4호선")) return "#00a5de";
+  if (normalized.includes("5호선")) return "#996cac";
+  if (normalized.includes("6호선")) return "#cd7c2f";
+  if (normalized.includes("7호선")) return "#747f00";
+  if (normalized.includes("8호선")) return "#e6186c";
+  if (normalized.includes("9호선")) return "#bdb092";
+  return "#7c3aed";
+}
+
+function routeLine(leg: RouteLeg, index: number): KakaoMapStyledPolyline | undefined {
+  if (!leg.path || leg.path.length < 2) return undefined;
+  if (leg.mode === "walk") {
+    return { id: `walk-${index}`, path: leg.path, strokeColor: "#64748b", strokeWeight: 5, strokeStyle: "shortdash" };
+  }
+  if (leg.mode === "bus" || leg.mode === "transit") {
+    return { id: `bus-${index}`, path: leg.path, strokeColor: "#2563eb", strokeWeight: 7 };
+  }
+  if (leg.mode === "subway" || leg.mode === "train") {
+    return { id: `subway-${index}`, path: leg.path, strokeColor: subwayColor(leg.line), strokeWeight: 7 };
+  }
+  return { id: `route-${index}`, path: leg.path, strokeColor: "#f43f75", strokeWeight: 6 };
+}
+
+function stopPoint(stop?: RouteStop, fallback?: RoutePoint): KakaoMapPoint | undefined {
+  return mapPoint(stop?.lat, stop?.lng) ?? mapPoint(fallback?.[0], fallback?.[1]);
+}
+
+function routeStopMarkers(candidate?: RouteCandidate): KakaoMapMarker[] {
+  if (!candidate) return [];
+  const transitIndexes = candidate.legs
+    .map((leg, index) => TRANSIT_MODES.has(leg.mode) ? index : -1)
+    .filter((index) => index >= 0);
+  const markers: KakaoMapMarker[] = [];
+
+  transitIndexes.forEach((legIndex, transitIndex) => {
+    const leg = candidate.legs[legIndex];
+    const rawStops = leg.stops?.length ? leg.stops : [
+      { name: leg.line ? `${leg.line} 승차` : "승차 지점" },
+      { name: leg.line ? `${leg.line} 하차` : "하차 지점" },
+    ];
+    rawStops.forEach((stop, stopIndex) => {
+      const first = stopIndex === 0;
+      const last = stopIndex === rawStops.length - 1;
+      if (!first && !last) return;
+      const point = stopPoint(
+        stop,
+        first ? leg.path?.[0] : last ? leg.path?.at(-1) : undefined,
+      );
+      if (!point) return;
+
+      const isFirstTransit = transitIndex === 0;
+      const isLastTransit = transitIndex === transitIndexes.length - 1;
+      const role = first
+        ? (isFirstTransit ? "승차" : "환승 승차")
+        : last
+          ? (isLastTransit ? "하차" : "환승 하차")
+          : "경유";
+      const transfer = role.startsWith("환승");
+      const subway = leg.mode === "subway" || leg.mode === "train";
+      markers.push({
+        ...point,
+        id: `route-stop-${legIndex}-${stopIndex}`,
+        title: `${role} · ${stop.name}${leg.line ? ` · ${leg.line}` : ""}`,
+        caption: first || last ? `${role} · ${stop.name}` : undefined,
+        icon: transfer ? "transfer" : subway ? "subway" : "bus",
+        variant: transfer ? "route-transfer" : subway ? "route-subway" : "route-bus",
+      });
+    });
+  });
+
+  return markers;
+}
+
 function RouteMap({ route, candidate }: { route: ReadyRoute; candidate?: RouteCandidate }) {
   const paths = (candidate?.legs ?? []).flatMap((leg) => (leg.path?.length ? [leg.path] : []));
+  const styledPolylines = (candidate?.legs ?? [])
+    .map(routeLine)
+    .filter((line): line is KakaoMapStyledPolyline => line !== undefined);
   const origin = endpointMarker(route.origin, "출발", paths[0]?.[0]);
   const destination = endpointMarker(route.destination, "도착", paths.at(-1)?.at(-1));
   const center = origin ?? destination;
+  const stops = routeStopMarkers(candidate);
 
   return (
-    <div className="relative" role="region" aria-label="귀가 경로 지도">
+    <div className="relative" role="region" aria-label="길찾기 경로 지도">
       {center ? (
         <KakaoMap
           center={center}
-          markers={[origin, destination].filter((marker) => marker !== undefined)}
-          polylines={paths}
-          className="h-[224px] w-full rounded-none border-x-0"
+          markers={[origin, ...stops, destination].filter((marker) => marker !== undefined)}
+          styledPolylines={styledPolylines}
+          className="h-[280px] w-full rounded-none border-x-0 md:h-[380px]"
         />
       ) : (
-        <div className="flex h-[224px] flex-col items-center justify-center gap-2 bg-surface-soft/50 text-sm font-medium text-muted">
+        <div className="flex h-[280px] flex-col items-center justify-center gap-2 bg-surface-soft/50 text-sm font-medium text-muted md:h-[380px]">
           <MapPinOff size={22} aria-hidden="true" /> 지도에 표시할 위치가 없어요.
         </div>
       )}
+      {center ? (
+        <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-1.5 rounded-xl border border-line-light bg-surface/95 px-2.5 py-2 text-[10px] font-bold text-ink shadow-md backdrop-blur-sm" aria-label="경로 지도 범례">
+          <span className="inline-flex items-center gap-1"><i className="h-0 w-5 border-t-[3px] border-dashed border-slate-500" />도보</span>
+          <span className="inline-flex items-center gap-1"><i className="h-[3px] w-5 rounded bg-blue-600" />버스</span>
+          <span className="inline-flex items-center gap-1"><i className="h-[3px] w-5 rounded bg-violet-600" />지하철</span>
+          <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-orange-500" />환승</span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -62,23 +160,130 @@ export function RouteNotices({ notices }: { notices?: string[] }) {
   );
 }
 
+function stopName(stop?: RouteStop, fallback = "이동 지점"): string {
+  return stop?.name?.trim() || fallback;
+}
+
+function walkEndpoints(candidate: RouteCandidate, legIndex: number, route: ReadyRoute): [string, string] {
+  const previous = candidate.legs[legIndex - 1];
+  const next = candidate.legs[legIndex + 1];
+  const start = previous?.stops?.at(-1)?.name
+    || (legIndex === 0 ? route.origin.name || route.origin.label : undefined)
+    || "이전 이동 지점";
+  const end = next?.stops?.[0]?.name
+    || (legIndex === candidate.legs.length - 1 ? route.destination.name || route.destination.label : undefined)
+    || "다음 이동 지점";
+  return [start, end];
+}
+
+function RouteDetail({ candidate, route }: { candidate: RouteCandidate; route: ReadyRoute }) {
+  return (
+    <div className="border-t border-line-light bg-surface px-4 pb-4 pt-3" data-testid={`route-detail-${candidate.candidate_id}`}>
+      <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-muted">
+        <span>총 {candidate.duration_min != null ? `${candidate.duration_min}분` : "시간 정보 없음"}</span>
+        {candidate.fare_krw != null ? <span>{candidate.fare_krw.toLocaleString("ko-KR")}원</span> : null}
+        {candidate.walk_m != null ? <span>도보 {candidate.walk_m.toLocaleString("ko-KR")}m</span> : null}
+        {candidate.transfers != null ? <span>환승 {candidate.transfers}회</span> : null}
+      </div>
+
+      <ol className="space-y-0" aria-label={`${candidate.summary} 상세 경로`}>
+        {candidate.legs.map((leg, legIndex) => {
+          const { label, Icon } = modeDetails(leg.mode);
+          const transit = TRANSIT_MODES.has(leg.mode);
+          const stops = leg.stops ?? [];
+          const firstStop = stops[0];
+          const lastStop = stops.at(-1);
+          const [walkStart, walkEnd] = walkEndpoints(candidate, legIndex, route);
+          const tone = leg.mode === "walk"
+            ? "border-slate-400 bg-slate-500"
+            : leg.mode === "bus" || leg.mode === "transit"
+              ? "border-blue-500 bg-blue-600"
+              : "border-violet-500 bg-violet-600";
+
+          return (
+            <li key={`${candidate.candidate_id}-detail-${legIndex}`} className="relative grid grid-cols-[2rem_1fr] gap-2.5 pb-4 last:pb-0">
+              {legIndex < candidate.legs.length - 1 ? (
+                <span className="absolute bottom-0 left-[0.94rem] top-7 border-l-2 border-dotted border-line-light" aria-hidden="true" />
+              ) : null}
+              <span className={`relative z-[1] grid h-8 w-8 place-items-center rounded-full border-2 border-surface text-white shadow-sm ${tone}`}>
+                <Icon size={15} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 rounded-xl bg-surface-muted/65 px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm font-extrabold text-ink">
+                    {transit && leg.line ? `${leg.line} ${label}` : label}
+                  </strong>
+                  <span className="rounded-chip bg-surface px-2 py-0.5 text-[11px] font-bold text-muted">
+                    {leg.duration_min != null ? `${leg.duration_min}분` : "시간 정보 없음"}
+                  </span>
+                </div>
+
+                {leg.mode === "walk" ? (
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                    <b className="text-ink">{walkStart}</b>에서 <b className="text-ink">{walkEnd}</b>까지 걸어서 이동
+                  </p>
+                ) : (
+                  <div className="mt-2 space-y-2 text-xs">
+                    <p className="flex items-start gap-2">
+                      <span className="mt-0.5 shrink-0 rounded bg-brand px-1.5 py-0.5 text-[10px] font-extrabold text-white">승차</span>
+                      <b className="leading-5 text-ink">{stopName(firstStop, `${leg.line || label} 승차 지점`)}</b>
+                    </p>
+                    {stops.length > 2 ? (
+                      <details className="ml-1 rounded-lg border border-line-light bg-surface px-2.5 py-2 text-muted">
+                        <summary className="cursor-pointer font-bold text-ink">경유 정류장 {stops.length - 2}곳</summary>
+                        <ol className="mt-2 space-y-1 border-l border-dashed border-line-light pl-3">
+                          {stops.slice(1, -1).map((stop, stopIndex) => (
+                            <li key={stop.id || `${stop.name}-${stopIndex}`}>{stop.name}</li>
+                          ))}
+                        </ol>
+                      </details>
+                    ) : null}
+                    <p className="flex items-start gap-2">
+                      <span className="mt-0.5 shrink-0 rounded bg-banner-dark px-1.5 py-0.5 text-[10px] font-extrabold text-white">하차</span>
+                      <b className="leading-5 text-ink">{stopName(lastStop, `${leg.line || label} 하차 지점`)}</b>
+                    </p>
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 export function ReturnRouteResults({ route, onEdit, fromLink }: {
   route: ReadyRoute;
   onEdit: () => void;
   fromLink: boolean;
 }) {
   const candidates = route.route_candidates.slice(0, 3);
-  const [selectedId, setSelectedId] = useState(candidates[0]?.candidate_id);
-  const selected = candidates.find((candidate) => candidate.candidate_id === selectedId) ?? candidates[0];
+  const criteria = [
+    { key: "fastest", label: "가장 빠른", Icon: Zap },
+    { key: "min_walk", label: "도보 최소", Icon: Footprints },
+    { key: "fewest_transfers", label: "환승 최소", Icon: ArrowLeftRight },
+    { key: "less_crowded", label: "혼잡 적은", Icon: UsersRound },
+    { key: "accessible", label: "이동 편한", Icon: Accessibility },
+  ] as const;
+  const [selectedPreference, setSelectedPreference] = useState<RoutePreference>("fastest");
+  const [expandedPreference, setExpandedPreference] = useState<RoutePreference>();
+  const choices = criteria.map(({ key, label, Icon }) => {
+    const recommendation = recommendationForRoute(route, key);
+    const candidate = recommendation?.status === "available"
+      ? candidates.find((item) => item.candidate_id === recommendation.candidate_id)
+      : undefined;
+    const reason = recommendation.reason;
+    const sameAsFastest = key !== "fastest" && candidate?.candidate_id === recommendationForRoute(route, "fastest").candidate_id;
+    return { key, label, Icon, candidate, reason: sameAsFastest ? `${reason} 가장 빠른 경로와 같은 후보예요.` : reason };
+  });
+  const selected = choices.find((choice) => choice.key === selectedPreference)?.candidate ?? candidates[0];
   const origin = route.origin.name || route.origin.label;
   const destination = route.destination.name || route.destination.label;
   const isTmapRoute = route.provider?.toLowerCase() === "tmap";
 
   return (
     <>
-      <div className="px-4 pb-3">
-        <RoutePreferences value={route.route_preference} />
-      </div>
       <div className="relative">
         <RouteMap route={route} candidate={selected} />
         {origin || destination ? (
@@ -114,29 +319,46 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
           <h2 id="return-results-heading" className="flex items-center gap-1.5 text-base font-black tracking-tight text-ink">
             <Sparkles size={17} className="fill-brand text-brand" aria-hidden="true" />
             <span className="rounded-chip bg-brand px-2 py-0.5 text-[11px] font-extrabold text-surface">AI</span>
-            <span>추천 귀가 경로</span>
+            <span>추천 경로 비교</span>
           </h2>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
             <Clock size={13} aria-hidden="true" /> 지금 출발 · {modeDetails(route.travel_mode).label}
           </span>
         </div>
+        <p className="text-xs text-muted">5가지 기준으로 나에게 맞는 경로를 비교해 보세요.</p>
 
         {candidates.length ? (
           <ol className="space-y-2.5">
-            {candidates.map((candidate, index) => {
-              const active = candidate === selected;
+            {choices.map(({ key, label, Icon, candidate, reason }, index) => {
+              const active = key === selectedPreference;
+              const expanded = key === expandedPreference;
+
+              if (!candidate) return (
+                <li key={key} className="rounded-card border border-line-light bg-surface-muted/60 px-4 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="inline-flex items-center gap-1 text-sm font-extrabold text-ink"><Icon size={15} className="text-brand" aria-hidden="true" />{label}</strong>
+                    <span className="rounded-chip bg-surface px-2.5 py-1 text-xs font-bold text-muted">준비 중</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted">{reason}</p>
+                </li>
+              );
 
               return (
-                <li key={candidate.candidate_id}>
+                <li
+                  key={key}
+                  className={`overflow-hidden rounded-card border shadow-sm transition-colors ${
+                    active ? "border-brand bg-surface-soft/55" : "border-line-light bg-surface hover:border-brand/40"
+                  }`}
+                >
                   <button
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSelectedId(candidate.candidate_id)}
-                    className={`w-full space-y-2.5 rounded-card border px-3.5 py-3 text-left shadow-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                      active
-                        ? "border-brand bg-surface-soft/55"
-                        : "border-line-light bg-surface hover:border-brand/40"
-                    }`}
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      setSelectedPreference(key);
+                      setExpandedPreference((current) => current === key ? undefined : key);
+                    }}
+                    className="w-full space-y-2.5 px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
                   >
                     <span className="flex items-start gap-2.5">
                       <span
@@ -149,21 +371,35 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                          <span className="text-sm font-extrabold text-ink">{candidate.summary}</span>
+                          <span className="inline-flex items-center gap-1 text-sm font-extrabold text-ink"><Icon size={15} className="text-brand" aria-hidden="true" />{label} · {candidate.summary}</span>
                           {index === 0 && route.completed_valid_route ? (
                             <span className="inline-flex items-center gap-1 rounded-chip bg-brand px-2 py-0.5 text-[10px] font-extrabold text-surface">
                               <Crown size={11} aria-hidden="true" /> 추천
                             </span>
                           ) : null}
                         </span>
+                        <span className="mt-1 block text-[11px] text-muted">{reason}</span>
                         <span className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-muted">
-                          <span className="inline-flex items-center gap-1"><Footprints size={13} aria-hidden="true" /> 도보 {candidate.walk_m.toLocaleString("ko-KR")}m</span>
-                          <span className="inline-flex items-center gap-1"><BusFront size={13} aria-hidden="true" /> 환승 {candidate.transfers}회</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Footprints size={13} aria-hidden="true" />
+                            {candidate.walk_m != null
+                              ? `도보 ${candidate.walk_m.toLocaleString("ko-KR")}m`
+                              : "도보 정보 없음"}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <BusFront size={13} aria-hidden="true" />
+                            {candidate.transfers != null ? `환승 ${candidate.transfers}회` : "환승 정보 없음"}
+                          </span>
                         </span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-0.5 whitespace-nowrap font-display text-2xl font-black tracking-tight text-brand">
-                        {candidate.duration_min}분
-                        <ChevronRight size={17} className="text-brand/75" aria-hidden="true" />
+                      <span className="flex shrink-0 flex-col items-end gap-1 whitespace-nowrap">
+                        <span className="flex items-center gap-0.5 font-display text-2xl font-black tracking-tight text-brand">
+                          {candidate.duration_min != null ? `${candidate.duration_min}분` : "시간 정보 없음"}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-muted">
+                          {expanded ? "상세 접기" : "상세보기"}
+                          <ChevronDown size={12} className={`transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
+                        </span>
                       </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-x-1 gap-y-1.5 pl-1">
@@ -179,13 +415,19 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                                   : "bg-surface-soft text-brand"
                               }`}
                             >
-                              <Icon size={12} aria-hidden="true" /> {label}{leg.line ? ` ${leg.line}` : ` ${leg.duration_min}분`}
+                              <Icon size={12} aria-hidden="true" /> {label}
+                              {leg.line
+                                ? ` ${leg.line}`
+                                : leg.duration_min != null
+                                  ? ` ${leg.duration_min}분`
+                                  : " 시간 정보 없음"}
                             </span>
                           </span>
                         );
                       })}
                     </span>
                   </button>
+                  {expanded ? <RouteDetail candidate={candidate} route={route} /> : null}
                 </li>
               );
             })}

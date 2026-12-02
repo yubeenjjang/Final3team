@@ -1,8 +1,8 @@
-import type { MapCrowd } from "./api";
+import type { AvailableMapCrowd } from "./api";
 
 export const MULTI_AREA_COLOR = "#7C3AED";
 
-export function metroMarkerIcon(level: MapCrowd["level"] | null, multiple = false): string {
+export function metroMarkerIcon(level: AvailableMapCrowd["level"] | null, multiple = false): string {
   const suffix = multiple ? "multiple" : level === "여유" ? "green" : level === "보통" ? "yellow" : level === "약간 붐빔" ? "orange" : level === "붐빔" ? "red" : "unknown";
   return `/map/metro-station-${suffix}.svg`;
 }

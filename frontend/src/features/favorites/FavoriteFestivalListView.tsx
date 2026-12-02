@@ -15,6 +15,7 @@ export function FavoriteFestivalListView() {
 
   useEffect(() => {
     const controller = new AbortController();
+    setFailed(false);
     listFavorites(controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setItems(result.items);
@@ -39,10 +40,7 @@ export function FavoriteFestivalListView() {
         {failed ? (
           <button
             type="button"
-            onClick={() => {
-              setFailed(false);
-              setAttempt((value) => value + 1);
-            }}
+            onClick={() => setAttempt((value) => value + 1)}
             className="flex w-full items-center justify-center gap-2 rounded-card-lg border border-line-light py-8 text-sm font-bold text-ink"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />

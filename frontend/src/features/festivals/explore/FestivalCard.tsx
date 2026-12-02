@@ -31,9 +31,9 @@ export function FestivalCard({
   const locationText = item.venue_name
     ? `${regionLabel} · ${item.venue_name}`
     : regionLabel;
-  const imageSrc = item.thumbnail_url && !failedSrcs.includes(item.thumbnail_url)
-    ? item.thumbnail_url
-    : null;
+  const imageSrc = [item.image_url, item.thumbnail_url].find(
+    (src) => src && !failedSrcs.includes(src),
+  );
 
   return (
     <div className={`relative min-w-0 ${className}`}>

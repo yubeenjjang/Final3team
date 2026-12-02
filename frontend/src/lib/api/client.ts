@@ -6,7 +6,10 @@ import {
   updateAccessTokens,
 } from "./auth";
 
-const DEFAULT_API_BASE = "http://localhost:8000/api/v1";
+// Use the current web origin by default. Next.js proxies this path to the API
+// process, so a browser opened from another PC does not accidentally call that
+// PC's own localhost:8000.
+const DEFAULT_API_BASE = "/api/v1";
 const REQUEST_ID_ALPHABET =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const REQUEST_ID_LENGTH = 26;
@@ -96,7 +99,12 @@ export function getWsUrl(
   path: string,
   query?: Record<string, string | number | boolean | null | undefined>,
 ): string {
-  const base = getApiBase().replace(/^http(s?):\/\//i, "ws$1://");
+  const apiBase = getApiBase();
+  const base = /^https?:\/\//i.test(apiBase)
+    ? apiBase.replace(/^http(s?):\/\//i, "ws$1://")
+    : typeof window !== "undefined"
+      ? `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${apiBase.startsWith("/") ? "" : "/"}${apiBase}`
+      : `ws://localhost:3000${apiBase.startsWith("/") ? "" : "/"}${apiBase}`;
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${base}${normalizedPath}`;
   if (!query) {

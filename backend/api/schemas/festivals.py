@@ -82,6 +82,7 @@ class FestivalListItem(BaseModel):
     end_date: date | None
     event_status: FestivalStatus
     thumbnail_url: str | None
+    image_url: str | None = None
     image_credit: str | None
     source: Literal["tourapi", "admin"] = "tourapi"
     last_synced_at: str

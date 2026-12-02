@@ -1,4 +1,4 @@
-import { getReturnRoute, type RouteAccess, type RouteStatus } from "./api";
+import { getRoute, type RouteAccess, type RouteDirection, type RouteStatus } from "./api";
 
 const DEFAULT_RETRY_SECONDS = 2;
 const MAX_ATTEMPTS = 5;
@@ -28,6 +28,7 @@ export async function pollRoute(
   access: RouteAccess,
   signal: AbortSignal,
   initialDelaySeconds = DEFAULT_RETRY_SECONDS,
+  direction: RouteDirection = "return",
 ) {
   let delay = initialDelaySeconds;
   let notices: RouteStatus["notices"];
@@ -35,7 +36,7 @@ export async function pollRoute(
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     await wait(delay, signal);
     signal.throwIfAborted();
-    const response = await getReturnRoute(access, signal);
+    const response = await getRoute(direction, access, signal);
     signal.throwIfAborted();
 
     if (response.route_status !== "queued" && response.route_status !== "processing") {

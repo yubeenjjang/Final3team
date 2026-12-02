@@ -1977,6 +1977,17 @@
             ],
             "title": "Thumbnail Url"
           },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
           "image_credit": {
             "anyOf": [
               {

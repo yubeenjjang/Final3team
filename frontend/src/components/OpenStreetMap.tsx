@@ -2,28 +2,35 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import type { Map as LeafletMap, Marker as LeafletMarker, Polygon as LeafletPolygon, Polyline as LeafletPolyline } from "leaflet";
-import type { KakaoMapPoint } from "./KakaoMap";
-import type { CrowdPolygon, RoadLine } from "@/features/festivals/map/crowdLayer";
-import { crowdColor, roadStyle } from "@/features/festivals/map/crowdLayer";
+import type { Layer as LeafletLayer, Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
+import type { KakaoMapArea, KakaoMapMarker, KakaoMapPoint, KakaoMapStyledPolyline } from "./KakaoMap";
+import { getMapMarkerIconMarkup } from "./mapMarkerIcons";
 
-export function buildOpenStreetMapLink(point: KakaoMapPoint): string {
-  return `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=15/${point.lat}/${point.lng}`;
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] ?? character);
 }
 
-export function OpenStreetMap({ center, title, markers = [], crowdPolygons = [], roadLines = [], className = "h-80 w-full" }: {
+export function buildOpenStreetMapLink(point: KakaoMapPoint): string {
+  return `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=14/${point.lat}/${point.lng}`;
+}
+
+export function OpenStreetMap({ center, focusPoint, title, markers = [], areas = [], styledPolylines = [], onMarkerClick, className = "h-80 w-full" }: {
   center: KakaoMapPoint;
+  focusPoint?: KakaoMapPoint;
   title: string;
-  markers?: Array<KakaoMapPoint & { title: string; label?: string; color?: string; onClick?: () => void }>;
-  crowdPolygons?: CrowdPolygon[];
-  roadLines?: RoadLine[];
+  markers?: Array<KakaoMapMarker & { title: string; label: string }>;
+  areas?: KakaoMapArea[];
+  styledPolylines?: KakaoMapStyledPolyline[];
+  onMarkerClick?: (marker: KakaoMapMarker) => void;
   className?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const markersRef = useRef<LeafletMarker[]>([]);
-  const polygonsRef = useRef<LeafletPolygon[]>([]);
-  const roadsRef = useRef<LeafletPolyline[]>([]);
+  const areasRef = useRef<LeafletLayer[]>([]);
+  const linesRef = useRef<LeafletLayer[]>([]);
   const [mapReady, setMapReady] = useState(false);
 
   useEffect(() => {
@@ -32,7 +39,7 @@ export function OpenStreetMap({ center, title, markers = [], crowdPolygons = [],
       if (cancelled || !containerRef.current || mapRef.current) return;
       const map = leaflet.map(containerRef.current, {
         center: [center.lat, center.lng],
-        zoom: 15,
+        zoom: 14,
         zoomControl: true,
         attributionControl: true,
       });
@@ -46,8 +53,8 @@ export function OpenStreetMap({ center, title, markers = [], crowdPolygons = [],
     return () => {
       cancelled = true;
       markersRef.current = [];
-      polygonsRef.current = [];
-      roadsRef.current = [];
+      areasRef.current = [];
+      linesRef.current = [];
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -69,75 +76,75 @@ export function OpenStreetMap({ center, title, markers = [], crowdPolygons = [],
   }, [center.lat, center.lng, mapReady]);
 
   useEffect(() => {
+    if (focusPoint) mapRef.current?.panTo([focusPoint.lat, focusPoint.lng]);
+  }, [focusPoint, mapReady]);
+
+  useEffect(() => {
     let cancelled = false;
     void import("leaflet").then((leaflet) => {
       const map = mapRef.current;
       if (cancelled || !map) return;
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = markers.map((point) => {
-        const label = document.createElement("span");
-        label.className = point.label === "!" ? "festival-map-marker festival-map-incident-marker" : "festival-map-marker";
-        label.setAttribute("aria-hidden", "true");
-        label.textContent = point.label ?? "";
-        if (point.color) label.style.backgroundColor = point.color;
-        const icon = point.label ? leaflet.divIcon({
+        const safeIconUrl = point.iconUrl?.startsWith("/map/") ? point.iconUrl : null;
+        const symbol = safeIconUrl
+          ? `<img src="${safeIconUrl}" alt="" width="24" height="28" />`
+          : getMapMarkerIconMarkup(point.icon) ?? escapeHtml(point.label ?? "●");
+        const icon = leaflet.divIcon({
           className: "",
-          html: label.outerHTML,
-          iconSize: [32, 32],
-          iconAnchor: [16, 16],
-        }) : leaflet.icon({
-          iconUrl: "/map/marker-icon.png",
-          iconRetinaUrl: "/map/marker-icon-2x.png",
-          shadowUrl: "/map/marker-shadow.png",
-          iconSize: [25, 41],
-          iconAnchor: [12, 41],
-          shadowSize: [41, 41],
+          html: `<span class="festival-map-marker festival-map-marker--${point.variant ?? "festival"}${point.centered ? " festival-map-marker--centered" : ""}${point.selected ? " festival-map-marker--selected" : ""}" aria-hidden="true"><span class="festival-map-marker__symbol">${symbol}</span>${point.caption ? `<span class="festival-map-marker__caption">${escapeHtml(point.caption)}</span>` : ""}</span>`,
+          iconSize: point.variant === "festival" ? [40, 40] : [32, 32],
+          iconAnchor: point.variant === "festival" ? [20, 40] : [16, point.centered ? 16 : 32],
         });
-        const tooltip = document.createElement("span");
-        tooltip.textContent = point.title;
         const marker = leaflet.marker([point.lat, point.lng], { icon, title: point.title })
-          .bindTooltip(tooltip, { direction: "top", offset: [0, -14] })
+          .bindTooltip(point.title, { direction: "top", offset: [0, -14] })
           .addTo(map);
-        if (point.onClick) marker.on("click", point.onClick);
+        if (onMarkerClick) marker.on("click", () => onMarkerClick(point));
         return marker;
       });
     });
     return () => { cancelled = true; };
-  }, [mapReady, markers]);
+  }, [mapReady, markers, onMarkerClick]);
 
   useEffect(() => {
     let cancelled = false;
     void import("leaflet").then((leaflet) => {
       const map = mapRef.current;
       if (cancelled || !map) return;
-      polygonsRef.current.forEach((polygon) => polygon.remove());
-      polygonsRef.current = crowdPolygons.map((area) => leaflet.polygon(area.rings, {
-        color: crowdColor(area.level), fillColor: crowdColor(area.level), fillOpacity: 0.32, weight: 2,
-      }).bindTooltip(`${area.name}: ${area.level}`).addTo(map));
+      areasRef.current.forEach((area) => area.remove());
+      areasRef.current = areas.flatMap((area) => area.paths
+        .filter((ring) => ring.length >= 3)
+        .map((ring) => leaflet.polygon(
+          ring.map((point) => [point.lat, point.lng]),
+          {
+            color: area.strokeColor,
+            weight: area.strokeWeight ?? 2,
+            opacity: area.strokeOpacity ?? 0.9,
+            fillColor: area.fillColor,
+            fillOpacity: area.fillOpacity ?? 0.28,
+          },
+        ).bindTooltip(area.label).addTo(map)));
     });
     return () => { cancelled = true; };
-  }, [mapReady, crowdPolygons]);
+  }, [areas, mapReady]);
 
   useEffect(() => {
     let cancelled = false;
     void import("leaflet").then((leaflet) => {
       const map = mapRef.current;
       if (cancelled || !map) return;
-      roadsRef.current.forEach((road) => road.remove());
-      const casings = roadLines.map((road) => leaflet.polyline(road.path, {
-        color: "#fff", weight: roadStyle(road.level).weight + 2,
-        opacity: 0.76, interactive: false, lineCap: "round", lineJoin: "round",
-      }).addTo(map));
-      const cores = roadLines.map((road) => leaflet.polyline(road.path, {
-        color: roadStyle(road.level).color,
-        weight: roadStyle(road.level).weight,
-        opacity: roadStyle(road.level).opacity,
-        lineCap: "round", lineJoin: "round",
-      }).bindTooltip(`${road.name}: ${road.level} · ${road.speedKmh}km/h`).addTo(map));
-      roadsRef.current = [...casings, ...cores];
+      linesRef.current.forEach((line) => line.remove());
+      linesRef.current = styledPolylines
+        .filter((line) => line.path.length >= 2)
+        .map((line) => leaflet.polyline(line.path, {
+          color: line.strokeColor,
+          weight: line.strokeWeight ?? 6,
+          opacity: line.strokeOpacity ?? 0.95,
+          dashArray: line.strokeStyle === "solid" || !line.strokeStyle ? undefined : "8 8",
+        }).addTo(map));
     });
     return () => { cancelled = true; };
-  }, [mapReady, roadLines]);
+  }, [mapReady, styledPolylines]);
 
   return (
     <div className="overflow-hidden rounded-card-lg border border-line-light bg-surface shadow-card">

@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
     ...(process.env.DEV_ALLOWED_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? []),
   ],
   async rewrites() {
-    const target = process.env.LOCAL_API_PROXY_TARGET?.replace(/\/+$/, "");
-    return target ? [{ source: "/api/v1/:path*", destination: `${target}/api/v1/:path*` }] : [];
+    const target = (process.env.LOCAL_API_PROXY_TARGET || process.env.API_PROXY_TARGET || "http://127.0.0.1:8000").replace(/\/+$/, "");
+    return [{ source: "/api/v1/:path*", destination: `${target}/api/v1/:path*` }];
   },
   images: {
     unoptimized: true,

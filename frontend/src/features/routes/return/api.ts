@@ -3,6 +3,7 @@ import type { components } from "@/lib/api/schema";
 
 export type ReturnRouteRequest = components["schemas"]["ReturnRouteRequest"];
 export type RoutePreference = ReturnRouteRequest["route_preference"];
+export type RouteDirection = "visit" | "return";
 
 export const MOCK_SCENARIOS = [
   { value: "", label: "기본" },
@@ -52,20 +53,39 @@ export function readRouteAccess(id?: string): RouteAccess | undefined {
 
 export type RoutePoint = [lat: number, lng: number];
 
+export interface RouteStop {
+  id?: string | null;
+  name: string;
+  lat?: number | null;
+  lng?: number | null;
+}
+
 export interface RouteLeg {
   mode: string;
-  duration_min: number;
+  duration_min: number | null;
   line?: string | null;
   path?: RoutePoint[] | null;
+  stops?: RouteStop[] | null;
 }
 
 export interface RouteCandidate {
   candidate_id: string;
   summary: string;
-  duration_min: number;
-  walk_m: number;
-  transfers: number;
+  duration_min: number | null;
+  walk_m: number | null;
+  transfers: number | null;
+  fare_krw?: number | null;
   legs: RouteLeg[];
+  accessible_status?: "verified" | "partially_verified" | "unverified" | "blocked";
+  accessibility_score?: number | null;
+  accessibility_reason?: string | null;
+  crowd_evidence?: { status?: string; score?: number | null; coverage?: number | null };
+}
+
+export interface RouteRecommendation {
+  status: "available" | "insufficient";
+  candidate_id: string | null;
+  reason: string;
 }
 
 interface RouteEndpoint {
@@ -91,6 +111,9 @@ export interface ReadyRoute extends RouteResponse {
   origin: RouteEndpoint;
   destination: RouteEndpoint;
   route_candidates: RouteCandidate[];
+  crowd_comparison_status?: "compared" | "insufficient";
+  direction?: RouteDirection;
+  route_recommendations?: Partial<Record<RoutePreference, RouteRecommendation>>;
 }
 
 interface PendingRoute extends RouteResponse {
@@ -98,20 +121,29 @@ interface PendingRoute extends RouteResponse {
   retry_after_s?: number;
 }
 
-interface FailedRoute extends RouteResponse {
+export interface FailedRoute extends RouteResponse {
   route_status: "unavailable" | "timed_out" | "rejected";
   error?: { message: string } | null;
 }
 
 export type RouteStatus = PendingRoute | ReadyRoute | FailedRoute;
-type RouteSubmission = ReadyRoute | (PendingRoute & { route_access_token: string });
+type RouteSubmission = ReadyRoute | FailedRoute | (PendingRoute & { route_access_token: string });
 
 export function submitReturnRoute(
   body: ReturnRouteRequest,
   scenario: MockScenario,
   signal: AbortSignal,
 ): Promise<RouteSubmission> {
-  return apiPost<RouteSubmission>("/routes/return", body, {
+  return submitRoute("return", body, scenario, signal);
+}
+
+export function submitRoute(
+  direction: RouteDirection,
+  body: ReturnRouteRequest,
+  scenario: MockScenario,
+  signal: AbortSignal,
+): Promise<RouteSubmission> {
+  return apiPost<RouteSubmission>(`/routes/${direction}`, body, {
     headers: scenario ? { "X-Mock-Scenario": scenario } : undefined,
     signal,
     timeoutMs: 10_000,
@@ -119,7 +151,11 @@ export function submitReturnRoute(
 }
 
 export function getReturnRoute(access: RouteAccess, signal: AbortSignal): Promise<RouteStatus> {
-  return apiGet<RouteStatus>(`/routes/return/${encodeURIComponent(access.id)}`, {
+  return getRoute("return", access, signal);
+}
+
+export function getRoute(direction: RouteDirection, access: RouteAccess, signal: AbortSignal): Promise<RouteStatus> {
+  return apiGet<RouteStatus>(`/routes/${direction}/${encodeURIComponent(access.id)}`, {
     headers: { "X-Route-Access-Token": access.token },
     signal,
     timeoutMs: 10_000,

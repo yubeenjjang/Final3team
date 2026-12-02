@@ -55,6 +55,28 @@ def test_run_calls_configured_openai_model_without_exposing_key(monkeypatch):
     assert "기준 날짜: 2026-12-01" in options["json"]["messages"][1]["content"]
 
 
+def test_run_includes_previous_turns_before_the_follow_up(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
+    fake = FakeClient(response({"choices": [{"message": {"content": "가장 가까운 곳은 A병원이에요."}}]}))
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: fake)
+    job = SimpleNamespace(
+        query=AssistantRequest(
+            request_id="assistant-history-001",
+            message="그중 가장 가까운 곳은 어디야?",
+            reference_date="2026-12-01",
+        ),
+        history=(("청계천의 빛 주변 응급실 알려줘", "A병원과 B병원이 있어요."),),
+    )
+
+    festival_agent.run(job, lambda _: None)
+
+    messages = fake.calls[0][1]["json"]["messages"]
+    assert [message["role"] for message in messages] == ["system", "user", "assistant", "user"]
+    assert messages[1]["content"] == "청계천의 빛 주변 응급실 알려줘"
+    assert messages[2]["content"] == "A병원과 B병원이 있어요."
+    assert "그중 가장 가까운 곳은 어디야?" in messages[3]["content"]
+
+
 def test_run_requires_api_key(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     job = SimpleNamespace(query=AssistantRequest(request_id="assistant-test-002", message="축제 알려줘"))

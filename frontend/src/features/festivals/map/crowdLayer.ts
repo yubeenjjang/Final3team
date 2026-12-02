@@ -1,13 +1,13 @@
-import type { CrowdMapFeature, CrowdMapResponse, CrowdMapStatus, MapCrowd, RoadMapFeature } from "./api";
+import type { CrowdMapFeature, CrowdMapResponse, CrowdMapStatus, AvailableMapCrowd, RoadMapFeature } from "./api";
 
-export type CrowdPolygon = { areaCode: string; name: string; level: MapCrowd["level"]; rings: Array<Array<[number, number]>> };
+export type CrowdPolygon = { areaCode: string; name: string; level: AvailableMapCrowd["level"]; rings: Array<Array<[number, number]>> };
 export type RoadLine = { linkId: string; name: string; level: RoadMapFeature["properties"]["congest_level"]; speedKmh: number; observedAt: string; path: Array<[number, number]> };
 
-const COLORS: Record<MapCrowd["level"], string> = {
+const COLORS: Record<AvailableMapCrowd["level"], string> = {
   "여유": "#35b779", "보통": "#f4cf55", "약간 붐빔": "#f39436", "붐빔": "#e45555",
 };
 
-export function crowdColor(level: MapCrowd["level"]): string { return COLORS[level]; }
+export function crowdColor(level: AvailableMapCrowd["level"]): string { return COLORS[level]; }
 
 const ROAD_STYLES = {
   "원활": { color: "#169b77", weight: 2.5, opacity: 0.72 },

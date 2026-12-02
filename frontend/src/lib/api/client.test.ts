@@ -36,7 +36,7 @@ describe("F4 API client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     const [calledUrl, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(calledUrl).toBe("http://localhost:8000/api/v1/health");
+    expect(calledUrl).toBe("/api/v1/health");
     const headers = new Headers(init.headers);
     expect(headers.get("X-Request-ID")).toMatch(/^req_[0-9A-Za-z]{26}$/);
     expect(isMockDataDetected()).toBe(false);

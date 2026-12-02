@@ -21,8 +21,6 @@
 
 ### 1-1. 문서 정보
 
-**버전:** v0.8 (2026-12-01)
-
 **기준 자료:** [놀다가 기획서](../Step%201/놀다가_기획서.md), [WBS](../Step%201/놀다가_WBS.md), 팀 자체 평가 30문항(BFCL), 17개 시·도 데이터 조사, 수업 가이드 「API 설계 문서 작성법」.
 
 **설계 범위:** 핵심 서비스 흐름(4절), 장애 대응(5절), AI Tool(6절), 추가 기능(7절).
@@ -207,8 +205,7 @@
 | A07 | GET | `/api/v1/festivals/{festival_id}/notices` | 없음 | 공식 운영 공지·교통통제(무정차·우회 등). `type` 필터 | FR-F05/F13 | 최종 |
 | A08 | GET | `/api/v1/festivals/{festival_id}/facilities` | 없음 | **지도 표시용 주변 시설**(`categories` 여러 개, `radius_m`). **1차 10종**: 화장실·주차장 위치·병원·응급실·지하철역·버스 정류장·자전거 존·택시 승강장(**둘 다** 전국 통합 공급원·좌표가 확인되면 전국, 없으면 검증된 서울 공급원으로, **위치 안내만** — 실시간 대여 가능 수·택시 호출 제외)·맛집·주변 관광지 (**보류**: 물품보관함¹·약국²). 공급원 미확인 항목은 `status:"unverified"`(2-3절) | FR-F04/F11 | 최종 |
 | A09 | GET | `/api/v1/festivals/{festival_id}/weather` | 없음 | 축제 위치 날씨·예보(발표 시각 포함, 기상청 전국) | FR-F09 | 최종 |
-| A10 | GET | `/api/v1/festivals/{festival_id}/crowd` | 없음 | 수동 또는 자동 승인된 서울시 공식 구역 최대 3곳의 주변 지역 혼잡 | FR-F02/F14 | 보조(서울만) |
-| A10 보조 | GET | `/api/v1/festivals/{festival_id}/crowd-map` | 없음 | 공식 인구 관측 구역 도형·등급과 주변 지하철역 위치 | FR-F02/F14 | 보조(서울만) |
+| A10 | GET | `/api/v1/festivals/{festival_id}/crowd` | 없음 | 축제에 연결이 승인된 서울시 공식 구역 중 1km 이내 최대 3곳의 주변 지역 혼잡 | FR-F02/F14 | 보조(서울만) |
 | A11 | GET | `/api/v1/me/favorites` | user | 내 관심 축제 목록 | FR-A08 | 최종 |
 | A12 | PUT | `/api/v1/me/favorites/{festival_id}` | user | 관심 저장(이미 있으면 그대로 200) | FR-A08 | 최종 |
 | A13 | DELETE | `/api/v1/me/favorites/{festival_id}` | user | 관심 해제 | FR-A08 | 최종 |
@@ -227,7 +224,7 @@
 | **A35** | POST | `/api/v1/auth/logout` | user | 로그아웃(Refresh 폐기, `jti` 차단) | — | 최종 |
 | **A36** | GET | `/api/v1/me/festival-preferences` | user | 내 축제 취향·온보딩 상태 조회. 취향 값 5개: `family_relaxed`(가족 + 한가로운) · `friends_activity`(친구 + 액티비티) · `couple_photo`(연인 + 포토존) · `pet`(반려견과 함께하는 축제) · `solo`(혼자 즐기기), 복수 선택 | 기획서 최신본 5.18 (신규 필수: 맞춤 추천) | 최종 |
 | **A37** | PUT | `/api/v1/me/festival-preferences` | user | 취향 선택·변경·건너뛰기 저장 (7-2-2) | 〃 | 최종 |
-| **A38** | GET | `/api/v1/festivals/recommended` | 선택(취향 계정 기준) | 맞춤 추천 예정 계약(필터·페이지·`recommendation_reason`, 실제 DB의 축제 대상) | 〃 | 최종 |
+| **A38** | GET | `/api/v1/festivals/recommended` | 선택(취향 계정 기준) | 맞춤 추천(필터·페이지·`recommendation_reason`, **규칙 기반**, 실제 축제 DB에 있는 것만) | 〃 | 최종 |
 | **A39** | GET | `/api/v1/festivals/popular` | 없음 | 실제 참여 지표(상세 조회·관심 추가) 기반 인기 | 〃 | 최종 |
 | **A43–A50** | — | `/api/v1/users/search`, `/api/v1/friend-requests`(+`/{id}/{action}`), `/api/v1/me/friend-requests`, `/api/v1/me/friends`(+`/{user_id}`), `/api/v1/me/blocks/{user_id}` | user | **친구 검색(닉네임 정확히 일치, 친구 코드 없음)·신청·수락·거절·취소·목록·삭제·차단·차단 해제** (7-2-3) | FR-COM12–14 | 최종 |
 | **A51** | POST | `/api/v1/assistant/visit-course` (결과는 A06-1) | 없음(선택 로그인) | **AI 방문 코스**: 동행 유형·시간에 맞춘 축제 안 코스, 코드가 실존·운영 시각·동선 검증 (7-3) | FR-P01·P03 | 최종 |
@@ -504,24 +501,19 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 **동작 규칙** — A04의 동기 `ready` 응답은 `X-Route-Access-Token` 헤더로 후보 선택용 토큰을 전달한다(카카오맵 제외). 202 응답은 기존 `route_access_token` 본문 필드를 사용한다. 선택 후 화면은 A05에 `candidate_id`와 조회 토큰을 보내며, 해당 후보의 `mode_evidence.bus_crowding`을 읽는다.
 
-**추천 기준과 점수 (기획서 FR-R01–R05 '고급 5유형', Should)**
+**추천 기준과 점수 (기획서 FR-R01–R05 '고급 5유형'과 같은 이름, 비율 미정, Should)**
 
 | `route_preference` 값 | 뜻 | 점수에 크게 반영하는 것 |
 |---|---|---|
 | `fastest` (기본) | **최단시간 경로** (FR-R01) | 소요 시간 |
-| `less_crowded` | **혼잡 적은 귀가** (FR-R02) | 서울시 공식 구역과 일치한 도보 구간의 인파 근거를 비교 |
+| `less_crowded` | **혼잡 회피 경로** (FR-R02) | 혼잡(지역·차내) — 구간 단위 근거가 있을 때만, 지역 혼잡을 길 혼잡으로 단정하지 않음 |
 | `accessible` | **교통약자 배려** (FR-R03) | 계단·승강기·통제 데이터가 확인된 범위만 — **없으면 `not_verifiable`** |
 | `min_walk` | **최소 도보 경로** (FR-R04) — 노약자·보행 약자를 위해 **엘리베이터·에스컬레이터 등 보행 부담이 적은 동선과 도보 구간**을 안내. '최단 거리'가 아님 | 도보 거리·계단 회피(시설 데이터 확인 범위) |
 | `fewest_transfers` | **최소 환승 경로** (FR-R05) | 환승 횟수 |
 
 경로 유형 이름은 기획서와 같게 `less_crowded`·`min_walk`를 쓴다. '최단 거리'는 따로 두지 않는다.
 
-**혼잡 비교 (`less_crowded`, A04·A05)**
-
-- 실제 모드의 `ready`에서 서울 도보 구간의 경로 좌표가 한 공식 구역 안쪽에 모이고 관측값이 신선할 때 비교 근거로 쓴다. 도로 및 버스 내부는 현행 비교의 미관측 신호다. 지하철역 접근 위치와 주변 인파 참고 정보(`metro_access`)는 점수 가중치에서 제외한다.
-- 유효한 근거가 있는 신호의 분 합을 전체 비교 대상 신호의 분 합으로 나눈 `coverage`가 0.60 이상인 후보를 비교 대상으로 삼는다. 근거가 충분한 후보가 최소 2개이며 서로 관측 비율 차가 0.20 이내여야 한다. 후보는 비교 대상 중 최단시간 경로보다 15분 및 30% 이내로 길어야 한다.
-- 점수는 `50 × (1 − 관측분 가중 혼잡도) + 30 × (전체 후보 최단시간 ÷ 후보 시간) + 20 ÷ (1 + 환승 수)`를 소수점 둘째 자리까지 반올림한다. 확인 구간의 서울시 혼잡도 `여유 / 보통 / 약간 붐빔 / 붐빔`은 각각 `0 / 1⁄3 / 2⁄3 / 1`로 환산한다. 비교가 가능하면 해당 후보가 차지하던 자리 안에서 점수 내림차순, 동점이면 소요 시간 오름차순으로 정렬한다.
-- 비교 결과가 `insufficient`이면 기존 빠른 경로 순서를 유지하고 `notices`에 근거 부족을 표시한다. 서울 밖 요청에도 이 방식이 적용된다. 자료가 없는 구간의 혼잡도는 미확인으로 다룬다.
+점수 = 시간·거리·비용·혼잡에 기준별 비율을 곱한 합(낮을수록 좋음). **비율은 실제 응답을 넣어 보고 정한다**(지금은 미정). 점수와 쓴 비율 버전을 응답(`score`, `score_version`)에 남긴다.
 
 **요청 필드 명세**
 
@@ -558,23 +550,11 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `verification_status` | string | 불가 | `verified_basic`·`constraint_unverified`·`control_unverified`·`failed` |
 | `constraint_status` | object | `{}` | 조건별 `verified`·`not_verifiable`·`unverified`(통제 등 공급원 미확인) |
 | `coverage` | object | 불가 | 2절 공통 형식 |
-| `crowd_comparison_status` | string | 생략 가능 | 실제 `less_crowded` 귀가 완료만 `compared` 또는 `insufficient`. |
-| `route_candidates[].crowd_evidence` | object | 생략 가능 | 실제 혼잡 비교 시 아래의 후보 근거. |
-| `score_version` | string | null | `compared`이면 `crowd-v1`. 혼잡 비교가 불충분하면 `null`. |
+| `score_version` | string | null | 점수 비율 버전 |
 | `is_mock` | boolean | 불가 | 모의 응답이면 true |
 | `notices[]` | array | 빈 배열 | 활성 공식 교통통제 제목·A07 경로와 통제 반영 여부 안내 |
 | `festival_id` · `travel_mode` | string | 불가 | 요청 값 그대로 |
 | `completed_valid_route` | boolean | 불가 | 검증된 경로가 실제로 담겼으면 true(`ready`일 때만) |
-
-| `crowd_evidence` 하위 필드 | 타입 | 설명 |
-|---|---|---|
-| `status`, `score_version`, `score` | string, string, number 또는 null | `comparable` 또는 `insufficient`, `crowd-v1`, 후보 점수. 후보 근거가 부족하면 점수는 `null`. |
-| `coverage`, `observed_signal_minutes`, `expected_signal_minutes` | number | 관측 비율(0–1) 및 평가 신호 기준의 분 합. 한 구간이 여러 신호를 비교할 수 있다. |
-| `weights`, `is_mock` | object, boolean | `{crowd:50,time:30,transfers:20}` 및 근거의 모의 여부. |
-| `signals[]` | array | `leg_index`(0부터), `signal`, `status`, `source`, `target_id`, `observed_at`, `level`. 미확인 관측값은 `null`이다. |
-| `metro_access[]` | array | 조회할 수 있을 때 역 접근 위치·구역·관측 상태를 보낸다. `included_in_score:false`이며 역 내부와 차내의 혼잡도 판정에 쓰지 않는다. |
-
-혼잡 근거가 부족한 `ready` 응답 발췌 — `{"route_status":"ready","route_preference":"less_crowded","crowd_comparison_status":"insufficient","score_version":null,"notices":["혼잡 비교 근거가 부족해 빠른 경로 순서로 안내해요."]}`
 
 **처리 중 응답 필드 명세 (202)**
 
@@ -600,7 +580,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 }
 ```
 
-**모의 정상 응답 예시 (200, ready)** — 수치·구간은 응답 모양을 보이기 위한 가상 값이다(`is_mock:true`). 혼잡 비교는 실제 귀가 모드에서 실행한다.
+**정상 응답 예시 (200, ready)** — 수치·구간은 모양을 보이기 위한 **가상 값**이다(실호출 전, `is_mock: true`). 점수 비율이 미정이라 `score`는 `null`이다.
 
 ```json
 {
@@ -680,8 +660,6 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 ### 4-4. 귀가 상태 조회: `GET /api/v1/routes/return/{route_request_id}` (A05)
 
-실제 `less_crowded`의 `ready` 응답은 A04와 같은 혼잡 근거 필드와 비교·대체 규칙을 적용한다. 모의 폴링의 `queued`·`processing`에는 혼잡 비교 필드를 붙이지 않는다.
-
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | 호출 목적 | 202로 접수된 귀가 요청의 처리 상태·결과 확인(FR-R14), 사용자가 선택한 귀가 후보의 버스 혼잡 확인. 화면 폴링, Route Agent(`get_route_request_status`) |
@@ -721,7 +699,6 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `direction`·`festival_id`·`travel_mode`·`route_preference` | string | 불가 | `ready` | 요청 값 그대로 | `route_requests` |
 | `route_candidates[]` | array | 빈 배열 가능 | `ready` | 4-3절 정상 응답 필드와 같은 모양 | `route_results.candidates` (카카오는 저장 안 함 → 6-7절 규칙) |
 | `provider`·`provider_tier`·`queried_at` | string | 불가 | `ready` | 실제로 답한 공급원·순위·조회 시각 | `route_results` |
-| `crowd_comparison_status`·`score_version` | string·string 또는 null | 조건부 | 실제 `less_crowded`의 `ready` | A04와 동일. 후보별 `crowd_evidence` 포함 가능 | 조회 시 계산 |
 | `verification_status`·`constraint_status` | string·object | 불가 | `ready` | 4-3절과 같음 | `route_results.validation_status` · `route_results.evidence` |
 | `error` | object | — | `unavailable`·`rejected`·`timed_out` | `{code, message, retryable}` — `ROUTE_UPSTREAM_ERROR`·`ROUTE_QUOTA_EXCEEDED`·`ROUTE_OVERLOADED`·`ROUTE_TIMEOUT`·`ROUTE_SECONDARY_SYNC_ONLY`·`ROUTE_PROVIDER_UNVERIFIED`·`ROUTE_RESULT_EXPIRED`·`ROUTE_NO_RESULT` | `route_requests.error_code` |
 | `notices[]` | array | 빈 배열 | 항상 가능 | 확인 못 한 것·대체 안내 | 계산값 |
@@ -1996,9 +1973,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | 항목 | 현재 동작 |
 |---|---|
 | 쿼리 | 없음 |
-| 실제/모의 | 기본 `mock`은 저장된 모의 자료와 `X-Mock`을 사용한다. `CROWD_PROVIDER=real`은 `is_mock:false`를 반환하며 수동·자동 승인 구역을 서울시 `citydata_ppltn`에 요청한다. |
-| 수동 승인 | 축제 ID와 지역 코드가 같고 저장 좌표와 현재 좌표의 차이가 100m 이내인 승인 매핑을 우선한다. 공식 구역 경계까지 1km 이내에서 거리순으로 최대 3곳을 선택한다. 거리 동률은 경계 안쪽 깊이, 그 뒤 구역 코드순이다. |
-| 자동 승인 | 수동 승인이 없을 때 공식 121구역의 경계 안쪽 25m 초과를 자동 승인한다(깊이순 최대 3곳). 경계 ±25m는 검토 대상으로 `no_approved_mapping`, 그 바깥은 `no_nearby_areas`다. 장소 확인이 필요한 축제 또는 승인 취소가 기록된 축제는 자동 승인 대상에서 제외한다. |
+| 실제/모의 | 기본 `mock`은 저장된 모의 자료와 `X-Mock`을 사용한다. `CROWD_PROVIDER=real`은 `is_mock:false`를 반환하며 승인된 매핑만 서울시 `citydata_ppltn`에 요청한다. |
+| 반경 | 승인된 공식 구역 경계까지 최단거리를 잰다. 구역 안과 경계 위는 0m이다. 1km 이내에서 가까운 순으로 최대 3곳을 선택한다. 거리가 같으면(좌표가 여러 구역 안에 있으면) 경계에서 더 깊이 들어간 구역을 먼저 두고, 그래도 같으면 구역 코드순이다. 첫 번째 구역이 대표 혼잡이다. |
 | 미지원 | 서울 밖·좌표 없음·승인 매핑 없음·반경 내 승인 구역 없음은 각각 `outside_seoul`·`missing_coordinates`·`no_approved_mapping`·`no_nearby_areas`를 `unsupported_reason`에 넣고 `status:"unsupported"`를 반환한다. |
 | 구역 실패 | 일부가 실패하면 `nearby_areas`에 실패 상태와 오류를 남기고 관측값이 있는 구역을 제공한다. 모두 실패하면 200 `unavailable`이다. 오류가 같으면 해당 오류를, 다르면 `SOURCE_RESULT_ERROR`를 반환한다. HTTP 200 본문 오류, 요청 구역 불일치, 형식 오류, 공급원 대체 평균도 조회 실패로 처리한다. Agent 종료 상태는 6-5절을 따른다. |
 | 호출 제한 | 기본값은 구역별 3초 제한, 60초 메모리 캐시, KST 일일 예산 `CROWD_SEOUL_DAILY_LIMIT` 1,000회, 기준 시각에서 45분 초과 시 `stale`이다. 같은 구역의 요청은 병합하고 실패는 캐시하지 않는다. 운영값은 확인이 필요한다. |
@@ -2007,7 +1983,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 | 실제 모드 추가 필드 | 타입 | 설명 |
 |---|---|---|
-| `nearby_areas` | array | 수동 또는 자동 승인된 최대 3곳. `area_code`, `area_name`, `distance_m`(m, 소수점 한 자리), `status`(`ok`·`stale`·`unavailable`), `data`(아래 구역 모양 또는 `null`), `center`, `boundary`, `is_estimate`, `error`를 가진다. 실패 시 `data`·`is_estimate`는 `null`이다. |
+| `nearby_areas` | array | 거리순으로 선택한 최대 3곳. 각 항목은 `area_code`, `area_name`, `distance_m`(m, 소수점 한 자리), `status`(`ok`·`stale`·`unavailable`), `data`(아래 기존 구역 모양 또는 `null`), `is_estimate`, `error`를 가진다. 실패 시 `data`·`is_estimate`는 `null`이다. |
 | `is_estimate` | bool 또는 null | `areas[0]` 및 각 구역에서 관측값을 제공하면 `false`, 제공할 자료가 없으면 `null`이다. |
 | `unsupported_reason` | string 또는 null | 실제 모드 미지원 사유이다. |
 | `source_url` | string | 서울특별시의 OA-21778 데이터셋 주소이다. |
@@ -2021,25 +1997,10 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `population_min`·`population_max` | int | `AREA_PPLTN_MIN`·`AREA_PPLTN_MAX` |
 | `observed_at` | string | `PPLTN_TIME`을 KST ISO 8601로 변환한 기준 시각 |
 | `forecast` | array | 실제 모드는 빈 배열. 모의 응답의 기존 예보는 유지한다. |
-| `center`, `boundary` | object 또는 null, array 또는 null | `center`는 `{lat,lng}`. `boundary`는 `{lat,lng}` 점으로 이루어진 링 배열(외곽 링 우선). 공식 도형이 없으면 `null`. |
 
 **서울 혼잡 시연 대상**은 서울빛초롱축제(`fst_01M835B57450M888RBNEFVRWWA`)이다. 주변 구역은 광화문·덕수궁 POI009, 시의회 앞 POI130, 명동 관광특구 POI003이다. 숭례문 파수의식은 TourAPI EV03 행사로 범위에서 제외한다.
 
 `notices`는 관측값을 **주변 지역 혼잡(서울시 실시간 도시데이터)**으로 안내하고 구역 이름·축제에서의 거리·기준 시각·출처와 **“행사장 안 혼잡과 다를 수 있어요”**를 제공한다. 공급원의 4주 대체 평균은 응답과 캐시에서 제외한다. 성별·연령 비율도 응답과 저장에서 제외한다. 실연동 승인 절차는 [서울 혼잡 매핑 명세](../../backend/Doc/seoul-crowd/SPEC.md)에 있다.
-
-##### 혼잡 지도(A10 보조) `GET /api/v1/festivals/{festival_id}/crowd-map`
-
-별도 쿼리나 인증 없이 호출한다. 없는 축제는 404 `FESTIVAL_NOT_FOUND`. 유효한 서울 축제 좌표와 구역의 관측 상태에 따라 레이어를 독립적으로 채운다.
-
-| 필드 | 타입 | 설명 |
-|---|---|---|
-| `festival_id`, `coverage`, `source_url` | string, object, string | 조회 축제, `scope:"seoul_only"`·지역 코드·지원 여부, 서울 공식 구역 출처. |
-| `center`, `is_mock` | object(선택), boolean | 유효한 서울 축제 좌표 `{lat,lng}`. 현재 이 응답은 `false`이고 `X-Mock` 헤더는 없다. |
-| `layers.population` | object | `status`는 `ok`·`stale`·`unavailable`·`unsupported`. `features[]`는 GeoJSON `Polygon`·`MultiPolygon`(`coordinates`는 `[경도, 위도]`) 및 `properties`의 구역 코드·이름·상태·출처·`observed_at`·`congest_level`·인구 범위를 담는다. 모의 인구 공급원에서는 `unavailable`과 `reason:"crowd_provider_not_real"`이다. |
-| `layers.metro_access` | object | 시설 조회 성공 시 `features[]`에 `Point`와 `station_id`·`name`·`distance_m`·`containing_area_codes`가 있다. `crowd_scope:"outside_access_only"`, 역 내부·차내 혼잡 값은 `null`이다. |
-| `layers.road_traffic` | object | 서울에서 `unavailable`, `features:[]`, `reason:"road_link_geometry_unverified"`. 서울 밖에서는 세 레이어가 `unsupported`다. |
-
-화면은 인구 관측 구역의 공식 도형을 등급별로 표시하고 관측 시각을 함께 제공한다. `unavailable`·`unsupported` 레이어는 각각 확인 불가·미지원으로 표시한다.
 
 #### A11–A13. 관심 축제 (로그인 필요)
 
@@ -2344,12 +2305,6 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 #### 7-2-1. 축제를 5가지 취향으로 분류하는 방법 (규칙 후보 → LLM 검증)
 
-**현재 내부 분류(v1.1, DB 030)** — 수집된 TourAPI·서울 문화행사 원문을 한 축제로 묶고, CLI에서 축제별 질문표 1회 응답을 받아 인용이 원문과 일치하는지 확인한 뒤 5유형을 계산한다. 판정(`recommended`·`conditional`·`pending`·`below`·`excluded`)과 점수·근거 충실도·응답을 `festival_tags`에 `status='candidate'`로 저장한다. 축제·유형·원문 체크섬·규칙 버전·프롬프트 버전 조합이 같으면 저장을 건너뛴다.
-
-반려견 질문 P1~P4는 PG1에서 동반 허용을 확인한 같은 공식 출처의 인용만 인정한다. 충족하지 못한 답은 `unknown`으로 기록한다. 추천 점수에 도달해도 030에서 허용하는 대표 근거를 저장할 수 없으면 `pending / required_unknown`과 `answers.decision_reason="pet_no_storable_evidence"`로 보류한다. 프롬프트 버전은 `five-types-v1.1-pet-source`다.
-
-**A38 예정 설계** — 아래 태그 연계·추천 점수는 API 제공 단계의 설계안이다. 현재 A38은 내부 5유형 판정을 노출하지 않는다.
-
 **원칙(FR-REC09):** 공식 원문에 근거가 있는 태그만 추천에 쓴다. 반려견 동반 가능, '한가로움' 같은 속성을 추측으로 붙이지 않는다. 근거가 없으면 그 취향으로 분류하지 않는다(추천에서 빠질 뿐, 축제 검색에는 그대로 나옴).
 
 **① 취향 → 태그 연결표** (축제에는 *태그*를 붙이고, 취향은 태그 조합으로 찾음)
@@ -2391,8 +2346,6 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 동점이면 시작일 → `festival_id` 순으로 고정한다(같은 요청이면 같은 순서).
 
 #### 7-2-2. 추천 API (A36–A41)
-
-A38의 요청·응답은 예정 계약이다. 내부 분류의 030 저장 결과는 현재 이 API에서 제공하지 않는다.
 
 | API | 요청 | 응답 | 권한·규칙 | 오류 |
 |---|---|---|---|---|

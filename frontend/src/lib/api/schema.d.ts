@@ -577,6 +577,8 @@ export interface components {
             event_status: ("upcoming" | "ongoing" | "ended" | "cancelled") | "needs_review";
             /** Thumbnail Url */
             thumbnail_url: string | null;
+            /** Image Url */
+            image_url?: string | null;
             /** Image Credit */
             image_credit: string | null;
             /**

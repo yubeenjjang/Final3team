@@ -5,11 +5,15 @@ import { MockBadge } from "@/components/MockBadge";
 import { KakaoMap } from "@/components/KakaoMap";
 import { ReturnRouteView } from "./ReturnRouteView";
 import { storeRouteAccess, type ReadyRoute, type ReturnRouteRequest } from "./api";
+import { RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
 vi.mock("@/components/KakaoMap", () => ({ KakaoMap: vi.fn(() => null) }));
 
 const FESTIVAL = {
   festival_id: "fst_000001", name: "광화문 겨울빛 축제", venue_name: "광화문광장", lat: 37.5759, lng: 126.9768, is_mock: true,
+};
+const DEFAULT_FESTIVAL = {
+  festival_id: "fst_01M835BMB1QD1DFYQEN3GR8FVK", name: "청계천의 빛", venue_name: "청계천 청계광장 일대", lat: 37.569, lng: 126.9783,
 };
 const ACCESS = { id: "rr_route01", token: "rrt_test" };
 const QUEUED = {
@@ -28,9 +32,24 @@ const ROUTE = {
     candidate_id: "c1", summary: "지하철 1회 환승(모의)", duration_min: 38, walk_m: 650, transfers: 1,
     legs: [
       { mode: "walk", duration_min: 6, path: [[37.5759, 126.9768], [37.572, 126.979]] },
-      { mode: "subway", duration_min: 24, line: "(모의)", path: [[37.572, 126.979], [37.5641, 126.9839]] },
+      {
+        mode: "subway", duration_min: 24, line: "2호선",
+        path: [[37.572, 126.979], [37.5641, 126.9839]],
+        stops: [
+          { id: "s1", name: "시청역", lat: 37.572, lng: 126.979 },
+          { id: "s-mid", name: "을지로입구역", lat: 37.568, lng: 126.981 },
+          { id: "s2", name: "서울역", lat: 37.5641, lng: 126.9839 },
+        ],
+      },
     ],
   }],
+  route_recommendations: {
+    fastest: { status: "available", candidate_id: "c1", reason: "소요 시간이 가장 짧아요." },
+    min_walk: { status: "insufficient", candidate_id: null, reason: "도보 거리 정보가 없어요." },
+    fewest_transfers: { status: "insufficient", candidate_id: null, reason: "환승 정보가 없어요." },
+    less_crowded: { status: "insufficient", candidate_id: null, reason: "혼잡 근거가 없어요." },
+    accessible: { status: "insufficient", candidate_id: null, reason: "편의 근거가 없어요." },
+  },
   notices: [NOTICE],
   is_mock: true,
 } satisfies ReadyRoute & { is_mock: boolean };
@@ -47,7 +66,7 @@ async function flush(ms = 0) {
 
 async function openWithFestival() {
   reply(FESTIVAL);
-  const rendered = render(<><ReturnRouteView festivalId={FESTIVAL.festival_id} /><MockBadge /></>);
+  const rendered = render(<><ReturnRouteView festivalId={FESTIVAL.festival_id} initialDirection="return" /><MockBadge /></>);
   await flush();
   fireEvent.change(screen.getByLabelText("도착지"), { target: { value: "서울역" } });
   return rendered;
@@ -100,6 +119,7 @@ describe("F8 return route flow", () => {
       destination: { type: "place", query: "서울역" },
       route_preference: "fastest",
     });
+    expect(fetchApi.mock.calls[1][0]).toBe("http://localhost:8000/api/v1/routes/return");
     expect(new Headers(fetchApi.mock.calls[1][1]?.headers).has("X-Mock-Scenario")).toBe(false);
 
     await flush(4000);
@@ -108,44 +128,116 @@ describe("F8 return route flow", () => {
     expect(fetchApi.mock.calls[2][0]).toBe(`http://localhost:8000/api/v1/routes/return/${ACCESS.id}`);
     expect(new Headers(fetchApi.mock.calls[2][1]?.headers).get("X-Route-Access-Token")).toBe(ACCESS.token);
     const card = screen.getByRole("button", { name: /38분/ });
-    for (const label of ["추천", "도보 650m", "환승 1회", "지하철 (모의)"]) {
+    expect(card.querySelector(".lucide-chevron-right")).not.toBeInTheDocument();
+    for (const label of ["추천", "도보 650m", "환승 1회", "지하철 2호선"]) {
       expect(within(card).getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByRole("list", { name: "경로 안내" })).toHaveTextContent(NOTICE);
     expect(screen.getByText("모의 데이터")).toBeInTheDocument();
     expect(map.mock.lastCall?.[0]).toMatchObject({
-      polylines: ROUTE.route_candidates[0].legs.map((leg) => leg.path),
+      styledPolylines: [
+        expect.objectContaining({ id: "walk-0", strokeColor: "#64748b", strokeStyle: "shortdash" }),
+        expect.objectContaining({ id: "subway-1", strokeColor: "#00a84d" }),
+      ],
       markers: [
         { lat: FESTIVAL.lat, lng: FESTIVAL.lng, title: `출발 · ${FESTIVAL.venue_name}` },
+        expect.objectContaining({ lat: 37.572, lng: 126.979, caption: "승차 · 시청역", variant: "route-subway" }),
+        expect.objectContaining({ lat: 37.5641, lng: 126.9839, caption: "하차 · 서울역", variant: "route-subway" }),
         { lat: 37.5641, lng: 126.9839, title: "도착 · 서울역" },
       ],
     });
+
+    expect(card).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(card);
+    expect(card).toHaveAttribute("aria-expanded", "true");
+    const detail = screen.getByTestId("route-detail-c1");
+    expect(within(detail).getByRole("list", { name: "지하철 1회 환승(모의) 상세 경로" })).toBeInTheDocument();
+    expect(detail).toHaveTextContent("광화문광장에서 시청역까지 걸어서 이동");
+    expect(detail).toHaveTextContent("2호선 지하철");
+    expect(detail).toHaveTextContent("경유 정류장 1곳");
+    expect(detail).toHaveTextContent("을지로입구역");
+    expect(detail).toHaveTextContent("승차시청역");
+    expect(detail).toHaveTextContent("하차서울역");
+  });
+
+  it("selects 청계천의 빛 by default and omits the heart from the heading", async () => {
+    reply(DEFAULT_FESTIVAL);
+    const { container } = render(<ReturnRouteView />);
+    await flush();
+
+    expect(screen.getAllByText(DEFAULT_FESTIVAL.name).length).toBeGreaterThan(0);
+    expect(fetchApi.mock.calls[0][0]).toBe(
+      `http://localhost:8000/api/v1/festivals/${DEFAULT_FESTIVAL.festival_id}`,
+    );
+    expect(container.querySelector(".lucide-heart")).not.toBeInTheDocument();
+    expect(map.mock.lastCall?.[0]).toMatchObject({
+      center: { lat: DEFAULT_FESTIVAL.lat, lng: DEFAULT_FESTIVAL.lng },
+    });
+  });
+
+  it("starts with a visit and preserves the address and custom return origin when swapping", async () => {
+    reply(FESTIVAL);
+    render(<ReturnRouteView festivalId={FESTIVAL.festival_id} />);
+    await flush();
+
+    expect(screen.getByRole("heading", { name: "축제 즐기러 가기!" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("출발 장소"), { target: { value: "서울역" } });
+    fireEvent.click(screen.getByRole("button", { name: "출발지와 도착지 바꾸기" }));
+    expect(screen.getByRole("heading", { name: "집으로 가는 길!" })).toBeInTheDocument();
+    expect(screen.getByLabelText("도착지")).toHaveValue("서울역");
+    fireEvent.change(screen.getByLabelText("귀가 출발지 유형"), { target: { value: "place" } });
+    fireEvent.change(screen.getByLabelText("귀가 출발 장소"), { target: { value: "광화문역" } });
+    fireEvent.click(screen.getByRole("button", { name: "출발지와 도착지 바꾸기" }));
+    expect(screen.getByLabelText("출발 장소")).toHaveValue("서울역");
+    fireEvent.click(screen.getByRole("button", { name: "출발지와 도착지 바꾸기" }));
+    expect(screen.getByLabelText("귀가 출발 장소")).toHaveValue("광화문역");
+    reply(ROUTE);
+    findRoute();
+    await flush();
+    expect(submittedRequest(1).origin).toEqual({ type: "place", query: "광화문역" });
+  });
+
+  it("returns to the input screen when the active return tab is selected again", async () => {
+    await openWithFestival();
+    reply({ ...ROUTE, route_status: "ready" });
+
+    findRoute();
+    await flush();
+    expect(screen.getByRole("button", { name: /38분/ })).toBeInTheDocument();
+
+    await act(async () => {
+      window.dispatchEvent(new Event(RETURN_ROUTE_RESET_EVENT));
+    });
+
+    expect(screen.getByRole("button", { name: "축제 가는 길 찾기" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /38분/ })).not.toBeInTheDocument();
   });
 
   it("searches and selects a festival, submits a custom origin and opens the sync result", async () => {
     vi.stubEnv("NEXT_PUBLIC_SHOW_MOCK_TOOLS", "1");
-    render(<ReturnRouteView />);
-    fireEvent.click(screen.getByRole("button", { name: /축제 검색 및 선택/ }));
+    reply(DEFAULT_FESTIVAL);
+    render(<ReturnRouteView initialDirection="visit" />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(DEFAULT_FESTIVAL.name) }));
     fireEvent.change(screen.getByRole("searchbox", { name: "축제 검색" }), { target: { value: "겨울빛" } });
     reply({ items: [FESTIVAL], total: 1, is_mock: true });
     await flush(250);
-    expect(new URL(String(fetchApi.mock.calls[0][0])).searchParams.get("q")).toBe("겨울빛");
+    expect(new URL(String(fetchApi.mock.calls[1][0])).searchParams.get("q")).toBe("겨울빛");
     fireEvent.click(screen.getByRole("button", { name: new RegExp(FESTIVAL.name) }));
-    fireEvent.change(screen.getByLabelText("출발지"), { target: { value: "place" } });
     fireEvent.change(screen.getByLabelText("출발 장소"), { target: { value: "시청역" } });
-    fireEvent.change(screen.getByLabelText("도착지"), { target: { value: "서울역" } });
-    fireEvent.click(screen.getByLabelText("도보 최소"));
     fireEvent.change(screen.getByLabelText("시나리오"), { target: { value: "sync_ready" } });
     reply({ ...ROUTE, route_preference: "min_walk" });
 
-    findRoute();
+    fireEvent.click(screen.getByRole("button", { name: "축제 가는 길 찾기" }));
     await flush(5000);
 
-    expect(fetchApi).toHaveBeenCalledTimes(2);
-    expect(submittedRequest(1)).toMatchObject({
-      festival_id: FESTIVAL.festival_id, origin: { type: "place", query: "시청역" }, route_preference: "min_walk",
+    expect(fetchApi).toHaveBeenCalledTimes(3);
+    expect(submittedRequest(2)).toMatchObject({
+      festival_id: FESTIVAL.festival_id, origin: { type: "place", query: "시청역" },
+      destination: { type: "festival" }, route_preference: "fastest",
     });
-    expect(new Headers(fetchApi.mock.calls[1][1]?.headers).get("X-Mock-Scenario")).toBe("sync_ready");
+    expect(fetchApi.mock.calls[2][0]).toBe("http://localhost:8000/api/v1/routes/visit");
+    expect(new Headers(fetchApi.mock.calls[2][1]?.headers).get("X-Mock-Scenario")).toBe("sync_ready");
     expect(screen.getByRole("button", { name: /38분/ })).toBeInTheDocument();
   });
 
@@ -172,6 +264,53 @@ describe("F8 return route flow", () => {
     await flush();
     expect(submittedRequest(4).request_id).not.toBe(submittedRequest(1).request_id);
     expect(screen.getByRole("button", { name: /38분/ })).toBeInTheDocument();
+  });
+
+  it.each(["unavailable", "timed_out", "rejected"] as const)(
+    "does not poll when submission immediately returns %s",
+    async (status) => {
+      await openWithFestival();
+      const message = `${status} 즉시 실패`;
+      reply({
+        route_request_id: ACCESS.id,
+        route_status: status,
+        error: { message },
+        notices: [NOTICE],
+      });
+
+      findRoute();
+      await flush();
+
+      expect(fetchApi).toHaveBeenCalledTimes(2);
+      expect(fetchApi.mock.calls[1][1]?.method).toBe("POST");
+      expect(screen.getByRole("alert")).toHaveTextContent(message);
+      expect(screen.getByRole("list", { name: "경로 안내" })).toHaveTextContent(NOTICE);
+    },
+  );
+
+  it("renders a Kakao result when optional numeric fields are null", async () => {
+    await openWithFestival();
+    reply({
+      ...ROUTE,
+      provider: "kakao",
+      route_candidates: [{
+        ...ROUTE.route_candidates[0],
+        duration_min: null,
+        walk_m: null,
+        transfers: null,
+        fare_krw: null,
+        legs: [{ mode: "transit", duration_min: null, line: null }],
+      }],
+    });
+
+    findRoute();
+    await flush();
+
+    expect(screen.getByText("도보 정보 없음")).toBeInTheDocument();
+    expect(screen.getByText("환승 정보 없음")).toBeInTheDocument();
+    const card = screen.getByRole("button", { name: /시간 정보 없음/ });
+    expect(card).toHaveTextContent("시간 정보 없음");
+    expect(card).toHaveTextContent("대중교통 시간 정보 없음");
   });
 
   it.each([400, 404, 422, 503])("keeps the inputs and shows the error on HTTP %s", async (status) => {
@@ -254,7 +393,10 @@ describe("F8 return route flow", () => {
       summary: "다른 경로",
       legs: [{ mode: "bus", duration_min: 40, path: [[37.5759, 126.9768], [37.57, 126.98]] }],
     } satisfies (typeof ROUTE)["route_candidates"][number];
-    reply({ ...ROUTE, route_candidates: [first, second] });
+    reply({ ...ROUTE, route_candidates: [first, second], route_recommendations: {
+      fastest: { status: "available", candidate_id: "c1", reason: "가장 빠름" },
+      min_walk: { status: "available", candidate_id: "c2", reason: "도보 최소" },
+    } });
     window.history.replaceState(null, "", `/routes/return?${new URLSearchParams(ACCESS)}`);
     render(<ReturnRouteView routeId={ACCESS.id} />);
     await flush();
@@ -265,10 +407,12 @@ describe("F8 return route flow", () => {
     expect(url).toBe(`http://localhost:8000/api/v1/routes/return/${ACCESS.id}`);
     expect(options?.method).toBe("GET");
     expect(new Headers(options?.headers).get("X-Route-Access-Token")).toBe(ACCESS.token);
-    const card = screen.getByRole("button", { name: /다른 경로/, pressed: false });
+    const card = screen.getByRole("button", { name: /도보 최소 · 다른 경로/, pressed: false });
     fireEvent.click(card);
     expect(card).toHaveAttribute("aria-pressed", "true");
-    expect(map.mock.lastCall?.[0].polylines).toEqual(second.legs.map((leg) => leg.path));
+    expect(map.mock.lastCall?.[0].styledPolylines).toEqual([
+      expect.objectContaining({ id: "bus-0", path: second.legs[0].path, strokeColor: "#2563eb" }),
+    ]);
   });
 
   it("stops lookups when leaving the page", async () => {
@@ -286,18 +430,43 @@ describe("F8 return route flow", () => {
     expect(fetchApi).toHaveBeenCalledTimes(3);
   });
 
-  it("renders all 5 preference chips and displays TMAP attribution when provider is tmap", async () => {
+  it("shows five criteria from one request and displays TMAP attribution", async () => {
     await openWithFestival();
-    for (const label of ["가장 빠른", "도보 최소", "환승 최소", "혼잡 적은", "이동 편한"]) {
-      expect(screen.getByLabelText(label)).toBeInTheDocument();
-    }
-    fireEvent.click(screen.getByLabelText("이동 편한"));
-    reply({ ...ROUTE, route_preference: "accessible", provider: "tmap", provider_tier: "primary" });
+    reply({ ...ROUTE, provider: "tmap", provider_tier: "primary", route_recommendations: {
+      fastest: { status: "available", candidate_id: "c1", reason: "가장 빠름" },
+      min_walk: { status: "available", candidate_id: "c1", reason: "도보 최소" },
+      fewest_transfers: { status: "available", candidate_id: "c1", reason: "환승 최소" },
+      less_crowded: { status: "insufficient", candidate_id: null, reason: "혼잡 근거 부족" },
+      accessible: { status: "insufficient", candidate_id: null, reason: "편의 근거 부족" },
+    } });
 
     findRoute();
     await flush();
 
-    expect(submittedRequest(1)).toMatchObject({ route_preference: "accessible" });
+    expect(submittedRequest(1)).toMatchObject({ route_preference: "fastest" });
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+    for (const label of ["가장 빠른", "도보 최소", "환승 최소", "혼잡 적은", "이동 편한"]) {
+      expect(screen.getAllByText(new RegExp(label)).length).toBeGreaterThan(0);
+    }
     expect(screen.getByText("경로 정보: TMAP")).toBeInTheDocument();
+  });
+
+  it("compares existing TMAP candidates when the backend has not sent recommendation IDs", async () => {
+    await openWithFestival();
+    const first = ROUTE.route_candidates[0];
+    const second = { ...first, candidate_id: "c2", summary: "짧은 도보 경로", duration_min: 46, walk_m: 200, transfers: 1 };
+    const third = { ...first, candidate_id: "c3", summary: "무환승 경로", duration_min: 50, walk_m: 500, transfers: 0 };
+    reply({ ...ROUTE, provider: "tmap", route_recommendations: undefined, route_candidates: [first, second, third] });
+
+    findRoute();
+    await flush();
+
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: /도보 최소 · 짧은 도보 경로/ }));
+    expect(screen.getByTestId("route-detail-c2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /환승 최소 · 무환승 경로/ }));
+    expect(screen.getByTestId("route-detail-c3")).toBeInTheDocument();
+    expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("준비 중");
+    expect(fetchApi).toHaveBeenCalledTimes(2);
   });
 });

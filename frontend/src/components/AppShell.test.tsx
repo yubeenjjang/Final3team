@@ -10,9 +10,11 @@ import { AppShell } from "./AppShell";
 import { ComingSoon } from "./ComingSoon";
 
 let mockPathname = "/";
+const pushMock = vi.fn();
+
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: pushMock }),
 }));
 
 describe("F3 AppShell & F5 MockBadge", () => {
@@ -20,9 +22,10 @@ describe("F3 AppShell & F5 MockBadge", () => {
     mockPathname = "/";
     resetAuthStateForTest();
     resetMockDataDetected();
+    pushMock.mockReset();
   });
 
-  it("links the header logo to the home page", () => {
+  it("moves to the home page when the header logo is clicked", () => {
     mockPathname = "/festivals/fst_000001";
     render(
       <AppShell>
@@ -30,7 +33,8 @@ describe("F3 AppShell & F5 MockBadge", () => {
       </AppShell>,
     );
 
-    expect(screen.getByRole("link", { name: "놀다가 홈" })).toHaveAttribute("href", "/");
+    fireEvent.click(screen.getByRole("link", { name: "놀다가 홈" }));
+    expect(pushMock).toHaveBeenCalledWith("/");
   });
 
   afterEach(() => {
@@ -55,7 +59,7 @@ describe("F3 AppShell & F5 MockBadge", () => {
       { label: "홈", href: "/" },
       { label: "축제", href: "/festivals" },
       { label: "동행", href: "/companions" },
-      { label: "귀가", href: "/routes/return" },
+      { label: "길찾기", href: "/routes/return" },
       { label: "지도", href: "/map" },
     ];
 
@@ -107,12 +111,9 @@ describe("F3 AppShell & F5 MockBadge", () => {
       });
     });
 
-    const accountMenu = screen.getByRole("button", { name: /계정 메뉴/ });
-    expect(accountMenu).toHaveTextContent(initial);
-    fireEvent.click(accountMenu);
     const accountLink = screen.getByRole("link", { name: /마이페이지/ });
+    expect(accountLink.textContent).toBe(initial);
     expect(accountLink).toHaveAttribute("href", "/me");
-    expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
   });
 
   it("shows the total unread message count on the header chat icon", async () => {

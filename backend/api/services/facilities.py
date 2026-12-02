@@ -14,10 +14,10 @@ from api.services.festival_lookup import find_festival
 
 DEFAULT_CATEGORIES: tuple[FacilityCategory, ...] = (
     "toilet", "parking", "hospital", "emergency", "subway_station", "bus_stop",
-    "bike_zone", "taxi_stand", "food", "attraction",
+    "bike_zone", "taxi_stand", "accommodation", "attraction",
 )
 _ALL_CATEGORIES = set(DEFAULT_CATEGORIES) | {"locker", "pharmacy"}
-_DB_CATEGORIES = set(DEFAULT_CATEGORIES) - {"food", "attraction"}
+_DB_CATEGORIES = set(DEFAULT_CATEGORIES) - {"accommodation", "attraction"}
 
 
 def parse_categories(value: str | None) -> list[FacilityCategory]:
@@ -99,7 +99,8 @@ async def get_facilities(
                 response.items.extend(places)
                 response.categories_status[category] = "ok"
                 kakao_used = True
-    place_categories = [category for category in categories if category in ("food", "attraction")]
+    # 숙소·관광지는 축제·분류·범위별 결과를 10분간 재사용해 중복 호출을 줄인다.
+    place_categories = [category for category in categories if category in ("accommodation", "attraction")]
     results = await asyncio.gather(*(
         kakao_places.nearby_places(
             category, festival.lat, festival.lng, radius_m, limit_per_category, festival_id=festival_id,
@@ -119,7 +120,7 @@ async def get_facilities(
     elif not response.items:
         response.status = "unverified"
     if place_categories:
-        response.notices.append("카카오 맛집·관광 결과는 10분간 재사용하며, 이후 조회 결과는 달라질 수 있어요.")
+        response.notices.append("카카오 숙소·관광 결과는 10분간 재사용하며, 이후 조회 결과는 달라질 수 있어요.")
     elif kakao_used:
         response.notices.append("카카오 장소 결과는 저장하지 않으며 새로 조회하면 달라질 수 있어요.")
     return response

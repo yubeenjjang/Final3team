@@ -1,19 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
   ChevronRight,
   MapPin,
+  Plus,
   RotateCcw,
   Search,
   ShieldCheck,
+  BedDouble,
   TrainFront,
-  Utensils,
   Users,
 } from "lucide-react";
-import { KakaoMap } from "@/components/KakaoMap";
+import { KakaoMap, type KakaoMapArea, type KakaoMapMarker, type KakaoMapPoint, type KakaoMapStyledPolyline } from "@/components/KakaoMap";
 import { OpenStreetMap } from "@/components/OpenStreetMap";
 import { getKakaoJsKey } from "@/lib/kakao";
 import {
@@ -24,6 +26,7 @@ import {
 import { formatFestivalPeriod } from "@/features/festivals/explore/dday";
 import { getRegionLabel } from "@/features/festivals/explore/regions";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
+import { formatDateTimeShort } from "@/features/festivals/live-info/liveInfoUtils";
 import {
   FACILITY_GROUPS,
   FACILITY_LABELS,
@@ -31,18 +34,20 @@ import {
   getCrowdMap,
   getMapTrafficIncidents,
   getMetroStations,
+  getMapCrowd,
   listMapFacilities,
   type FacilityGroup,
   type FacilityCategory,
+  type AvailableMapCrowd,
   type MapCrowd,
+  type MapFacility,
   type CrowdMapResponse,
   type TrafficIncidentResponse,
-  type MapFacility,
   type MetroStation,
 } from "./api";
-import { crowdColor, crowdPolygons, crowdStatusText, roadColor, roadLines } from "./crowdLayer";
-import { activeTrafficIncidents, INCIDENT_LABELS, INCIDENT_SOURCES } from "./incidentLayer";
-import { MULTI_AREA_COLOR, metroMarkerIcon, metroReasonText } from "./metroLayer";
+import { crowdPolygons, roadLines } from "./crowdLayer";
+import { activeTrafficIncidents } from "./incidentLayer";
+import { metroMarkerIcon } from "./metroLayer";
 
 type LocatedFestival = FestivalListItem & { lat: number; lng: number };
 
@@ -52,8 +57,21 @@ function hasLocation(festival: FestivalListItem): festival is LocatedFestival {
 
 // 검색은 서버(A02 q)에서 한다. 기본 목록(진행 중·예정)만으로는 다른 축제를 찾을 수 없다.
 const SEARCH_DEBOUNCE_MS = 300;
+const FACILITY_LIST_PAGE_SIZE = 6;
 // A02는 쉼표로 여러 상태를 받지만 생성된 타입은 한 값만 허용해서 맞춰 준다 (explore/api.ts와 같은 방식)
 const SEARCH_STATUSES = "ongoing,upcoming,ended" as ListFestivalsQuery["status"];
+const CROWD_LEGEND = [
+  { label: "여유", className: "bg-crowd-green" },
+  { label: "보통", className: "bg-crowd-yellow" },
+  { label: "약간 붐빔", className: "bg-crowd-orange" },
+  { label: "붐빔", className: "bg-crowd-red" },
+] as const;
+const CROWD_MAP_COLOR: Record<AvailableMapCrowd["color"], string> = {
+  green: "#22c55e",
+  yellow: "#facc15",
+  orange: "#f97316",
+  red: "#ef4444",
+};
 
 function formatDistance(distance: number): string {
   return distance < 1000
@@ -61,10 +79,77 @@ function formatDistance(distance: number): string {
     : `${(distance / 1000).toFixed(1)}km`;
 }
 
+function estimateWalkingMinutes(distance: number): number {
+  return Math.max(1, Math.ceil(distance / 80));
+}
+
+function createCrowdCircle(
+  center: { lat: number; lng: number },
+  radiusM = 420,
+): Array<{ lat: number; lng: number }> {
+  const latitudeRadius = radiusM / 111_320;
+  const longitudeRadius = radiusM / (111_320 * Math.cos((center.lat * Math.PI) / 180));
+  return Array.from({ length: 32 }, (_, index) => {
+    const angle = (index / 32) * Math.PI * 2;
+    return {
+      lat: center.lat + Math.sin(angle) * latitudeRadius,
+      lng: center.lng + Math.cos(angle) * longitudeRadius,
+    };
+  });
+}
+
+function getPathCenter(
+  paths: Array<Array<{ lat: number; lng: number }>>,
+): { lat: number; lng: number } | null {
+  const points = paths[0];
+  if (!points?.length) return null;
+  return points.reduce(
+    (center, point) => ({ lat: center.lat + point.lat / points.length, lng: center.lng + point.lng / points.length }),
+    { lat: 0, lng: 0 },
+  );
+}
+
+function scaleCrowdPaths(
+  paths: Array<Array<{ lat: number; lng: number }>>,
+  center: { lat: number; lng: number },
+  scale: number,
+): Array<Array<{ lat: number; lng: number }>> {
+  return paths.map((ring) => ring.map((point) => ({
+    lat: center.lat + (point.lat - center.lat) * scale,
+    lng: center.lng + (point.lng - center.lng) * scale,
+  })));
+}
+
+function getFacilitySourceLabel(source?: string | null): string | null {
+  if (!source) return null;
+  if (source === "kakao_local") return "카카오 장소 검색";
+  if (source.startsWith("seoul_")) return "서울 공공데이터";
+  return "공공·제휴 데이터";
+}
+
+const FACILITY_EXTRA_LABELS: Record<string, string> = {
+  phone: "전화번호",
+  telephone: "전화번호",
+  tel: "전화번호",
+  opening_hours: "운영시간",
+  operating_hours: "운영시간",
+  line: "노선",
+  capacity: "수용 정보",
+};
+
 interface FestivalMapViewProps {
   initialFestivalId?: string | null;
   initialGroup?: FacilityGroup;
   initialCategory?: FacilityCategory | "all";
+}
+
+const DEFAULT_MAP_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
+const DEFAULT_MAP_FESTIVAL_NAME = "청계천의 빛";
+
+function defaultMapFestival(festivals: LocatedFestival[]): LocatedFestival | undefined {
+  return festivals.find((festival) => festival.festival_id === DEFAULT_MAP_FESTIVAL_ID)
+    ?? festivals.find((festival) => festival.name.trim() === DEFAULT_MAP_FESTIVAL_NAME)
+    ?? festivals[0];
 }
 
 export function FestivalMapView({
@@ -88,23 +173,23 @@ export function FestivalMapView({
   const [facilitiesLoading, setFacilitiesLoading] = useState(true);
   const [crowd, setCrowd] = useState<MapCrowd | null>(null);
   const [crowdLoading, setCrowdLoading] = useState(true);
-  const [crowdMap, setCrowdMap] = useState<CrowdMapResponse | null>(null);
-  const [crowdMapLoading, setCrowdMapLoading] = useState(true);
+  const [crowdAttempt, setCrowdAttempt] = useState(0);
+  const [crowdOpen, setCrowdOpen] = useState(false);
   const [crowdLayerEnabled, setCrowdLayerEnabled] = useState(true);
-  const [congestionMode, setCongestionMode] = useState(false);
   const [roadLayerEnabled, setRoadLayerEnabled] = useState(false);
   const [incidentLayerEnabled, setIncidentLayerEnabled] = useState(false);
   const [metroLayerEnabled, setMetroLayerEnabled] = useState(false);
-  const [liveRefresh, setLiveRefresh] = useState(0);
+  const [roadCrowdMap, setRoadCrowdMap] = useState<CrowdMapResponse | null>(null);
+  const [incidents, setIncidents] = useState<TrafficIncidentResponse | null>(null);
   const [metroStations, setMetroStations] = useState<MetroStation[]>([]);
-  const [metroStatus, setMetroStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
-  const [selectedMetroId, setSelectedMetroId] = useState<string | null>(null);
-  const [incidentResponse, setIncidentResponse] = useState<TrafficIncidentResponse | null>(null);
-  const [incidentLoading, setIncidentLoading] = useState(false);
-  const [kakaoLoadFailed, setKakaoLoadFailed] = useState(false);
-  const handleKakaoLoadFailure = useCallback(() => setKakaoLoadFailed(true), []);
   const [festivalMenuOpen, setFestivalMenuOpen] = useState(false);
+  const [festivalMarkerSelected, setFestivalMarkerSelected] = useState(false);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
+  const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
+  const [facilityFocus, setFacilityFocus] = useState<KakaoMapPoint>();
+  const [visibleFacilityCount, setVisibleFacilityCount] = useState(FACILITY_LIST_PAGE_SIZE);
+  const festivalInfoRef = useRef<HTMLElement | null>(null);
+  const selectedFacilityRowRef = useRef<HTMLLIElement | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -113,7 +198,7 @@ export function FestivalMapView({
         if (controller.signal.aborted) return;
         const located = result.items.filter(hasLocation);
         setFestivals(located);
-        setSelectedId((current) => current ?? located[0]?.festival_id ?? null);
+        setSelectedId((current) => current ?? defaultMapFestival(located)?.festival_id ?? null);
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
@@ -173,14 +258,6 @@ export function FestivalMapView({
   const selectedIdRef = useRef<string | null>(null);
   const selectedFestivalId = selected?.festival_id ?? null;
   useEffect(() => {
-    if (!congestionMode || !selectedFestivalId) return;
-    const timer = window.setInterval(() => {
-      setCrowdMapLoading(true);
-      setLiveRefresh((value) => value + 1);
-    }, 5 * 60 * 1000);
-    return () => window.clearInterval(timer);
-  }, [congestionMode, selectedFestivalId]);
-  useEffect(() => {
     selectedIdRef.current = selectedFestivalId;
   }, [selectedFestivalId]);
   const kakaoKey = getKakaoJsKey();
@@ -208,63 +285,75 @@ export function FestivalMapView({
   }, [facilityGroup, selected]);
 
   useEffect(() => {
-    if (!selected || !congestionMode || (!crowdLayerEnabled && !roadLayerEnabled)) {
-      return;
-    }
+    if (!selected) return;
     const controller = new AbortController();
-    getCrowdMap(selected.festival_id, { population: crowdLayerEnabled, roads: roadLayerEnabled }, controller.signal)
-      .then((value) => { if (!controller.signal.aborted) {
-        setCrowdMap(value);
-        const level = crowdLayerEnabled ? value.layers.population.features.find((feature) => feature.properties.status === "ok")?.properties.congest_level : null;
-        const color = level === "여유" ? "green" : level === "보통" ? "yellow" : level === "약간 붐빔" ? "orange" : level === "붐빔" ? "red" : null;
-        setCrowd(level && color ? { level, color } : null);
-        setCrowdLoading(false);
-      } })
-      .catch(() => { if (!controller.signal.aborted) setCrowdMap(null); })
-      .finally(() => { if (!controller.signal.aborted) { setCrowdMapLoading(false); setCrowdLoading(false); } });
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) {
+        setCrowdLoading(true);
+        setCrowd(null);
+      }
+    });
+    getMapCrowd(selected.festival_id, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) setCrowd(value);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setCrowd({
+            available: false,
+            reason: "조회 지연",
+            message: "혼잡 정보를 불러오지 못했어요. 잠시 후 다시 확인해 주세요.",
+          });
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCrowdLoading(false);
+      });
     return () => controller.abort();
-  }, [selected, congestionMode, crowdLayerEnabled, roadLayerEnabled, liveRefresh]);
+  }, [crowdAttempt, selected]);
 
   useEffect(() => {
-    if (!selected || !congestionMode || !incidentLayerEnabled) return;
+    if (!selected || !roadLayerEnabled) { setRoadCrowdMap(null); return; }
+    const controller = new AbortController();
+    getCrowdMap(selected.festival_id, { population: false, roads: true }, controller.signal)
+      .then((value) => { if (!controller.signal.aborted) setRoadCrowdMap(value); })
+      .catch(() => { if (!controller.signal.aborted) setRoadCrowdMap(null); });
+    return () => controller.abort();
+  }, [roadLayerEnabled, selected]);
+
+  useEffect(() => {
+    if (!selected || !incidentLayerEnabled) { setIncidents(null); return; }
     const controller = new AbortController();
     getMapTrafficIncidents(selected.festival_id, controller.signal)
-      .then((value) => { if (!controller.signal.aborted) setIncidentResponse(value); })
-      .catch(() => { if (!controller.signal.aborted) setIncidentResponse(null); })
-      .finally(() => { if (!controller.signal.aborted) setIncidentLoading(false); });
+      .then((value) => { if (!controller.signal.aborted) setIncidents(value); })
+      .catch(() => { if (!controller.signal.aborted) setIncidents(null); });
     return () => controller.abort();
-  }, [congestionMode, incidentLayerEnabled, selected, liveRefresh]);
+  }, [incidentLayerEnabled, selected]);
 
   useEffect(() => {
-    if (!selectedFestivalId || !congestionMode || !metroLayerEnabled) return;
+    if (!selected || !metroLayerEnabled) { setMetroStations([]); return; }
     const controller = new AbortController();
-    getMetroStations(selectedFestivalId, controller.signal)
-      .then((value) => { if (!controller.signal.aborted) {
-        setMetroStations(value.is_mock ? value.stations.map((station) => ({ ...station,
-          crowd: { ...station.crowd, status: "unavailable" as const, level: null, reason: "mock_data" } })) : value.stations);
-        setMetroStatus("ok");
-      } })
-      .catch(() => { if (!controller.signal.aborted) setMetroStatus("error"); });
+    getMetroStations(selected.festival_id, controller.signal)
+      .then((value) => { if (!controller.signal.aborted) setMetroStations(value.stations ?? []); })
+      .catch(() => { if (!controller.signal.aborted) setMetroStations([]); });
     return () => controller.abort();
-  }, [selectedFestivalId, congestionMode, metroLayerEnabled, liveRefresh]);
+  }, [metroLayerEnabled, selected]);
 
-  const selectFestival = useCallback((festival: LocatedFestival) => {
+  function selectFestival(festival: LocatedFestival) {
     setPicked(festival);
     setSelectedId(festival.festival_id);
     setFacilities([]);
     setFacilitiesLoading(true);
     setCrowd(null);
     setCrowdLoading(true);
-    setCrowdMap(null);
-    setCrowdMapLoading(true);
-    setIncidentResponse(null);
-    setMetroStations([]);
-    setMetroStatus("loading");
-    setSelectedMetroId(null);
-    setIncidentLoading(true);
+    setCrowdOpen(false);
     setFestivalMenuOpen(false);
+    setFestivalMarkerSelected(false);
     setSelectedFacilityId(null);
-  }, []);
+    setSelectedClusterId(null);
+    setFacilityFocus(undefined);
+    setVisibleFacilityCount(FACILITY_LIST_PAGE_SIZE);
+  }
 
   function selectFacilityGroup(group: FacilityGroup) {
     setFacilityGroup(group);
@@ -272,6 +361,8 @@ export function FestivalMapView({
     setFacilities([]);
     setFacilitiesLoading(true);
     setSelectedFacilityId(null);
+    setSelectedClusterId(null);
+    setVisibleFacilityCount(FACILITY_LIST_PAGE_SIZE);
   }
 
   function changeQuery(value: string) {
@@ -311,7 +402,7 @@ export function FestivalMapView({
       controller.abort();
     };
     // 검색어가 바뀔 때만 다시 찾는다 (selectFestival은 setter만 쓴다)
-  }, [trimmedQuery, selectFestival]);
+  }, [trimmedQuery]);
 
   const groupOptions: Array<{
     key: FacilityGroup;
@@ -319,7 +410,7 @@ export function FestivalMapView({
     Icon: typeof TrainFront;
   }> = [
     { key: "transport", label: "교통", Icon: TrainFront },
-    { key: "food", label: "맛집·관광", Icon: Utensils },
+    { key: "food", label: "숙소·관광", Icon: BedDouble },
     { key: "safety", label: "편의·안전", Icon: ShieldCheck },
   ];
 
@@ -330,55 +421,255 @@ export function FestivalMapView({
         : facilities.filter((facility) => facility.category === facilityCategory),
     [facilities, facilityCategory],
   );
-  // 렌더마다 새 배열을 넘기면 지도가 매번 다시 그려지므로 묶어 둔다.
-  const kakaoMarkers = useMemo(
-    () =>
-      mapFestivals
-        .map((festival) => ({ lat: festival.lat, lng: festival.lng, title: festival.name }))
-        .concat(
-          visibleFacilities.map((facility) => ({
-            lat: facility.lat,
-            lng: facility.lng,
-            title: facility.name,
-          })),
-        ),
-    [mapFestivals, visibleFacilities],
+  const orderedVisibleFacilities = useMemo(
+    () => [...visibleFacilities].sort((left, right) => left.distance_m - right.distance_m),
+    [visibleFacilities],
   );
+  const listedFacilities = orderedVisibleFacilities.slice(0, visibleFacilityCount);
+  const remainingFacilityCount = Math.max(
+    0,
+    orderedVisibleFacilities.length - visibleFacilityCount,
+  );
+  // 렌더마다 새 배열을 넘기면 지도가 매번 다시 그려지므로 묶어 둔다.
+  const mapMarkers = useMemo<KakaoMapMarker[]>(() => {
+    const facilitiesByMarkerId = new Map(
+      visibleFacilities.map((facility) => [`facility:${facility.facility_id}`, facility]),
+    );
+    const buildingKey = (address?: string | null) =>
+      (address ?? "").normalize("NFKC").toLocaleLowerCase("ko-KR").replace(/[^0-9a-z가-힣]/g, "");
+    const facilityMarkers: KakaoMapMarker[] = visibleFacilities.map((facility) => ({
+      id: `facility:${facility.facility_id}`,
+      lat: facility.lat,
+      lng: facility.lng,
+      title: `${facility.name} · ${FACILITY_LABELS[facility.category]}`,
+      label: FACILITY_SYMBOLS[facility.category],
+      centered: facility.category === "bus_stop",
+      icon:
+        facility.category === "subway_station"
+          ? "subway" as const
+          : facility.category === "toilet"
+            ? "toilet" as const
+            : undefined,
+      variant: facilityGroup,
+      selected: selectedFacilityId === facility.facility_id,
+    }));
+    const clustered: KakaoMapMarker[] = [];
+    const remaining = [...facilityMarkers];
+    while (remaining.length) {
+      const first = remaining.shift()!;
+      const members = [first];
+      for (let index = remaining.length - 1; index >= 0; index -= 1) {
+        const candidate = remaining[index];
+        const firstFacility = first.id ? facilitiesByMarkerId.get(first.id) : undefined;
+        const candidateFacility = candidate.id ? facilitiesByMarkerId.get(candidate.id) : undefined;
+        const firstAddress = buildingKey(firstFacility?.address);
+        const candidateAddress = buildingKey(candidateFacility?.address);
+        const sameBuilding = Boolean(firstAddress) && firstAddress === candidateAddress;
+        const latMeters = (candidate.lat - first.lat) * 111_320;
+        const lngMeters = (candidate.lng - first.lng) * 88_000;
+        if (sameBuilding || Math.hypot(latMeters, lngMeters) <= 28) {
+          members.push(candidate);
+          remaining.splice(index, 1);
+        }
+      }
+      if (members.length === 1) {
+        clustered.push(first);
+        continue;
+      }
+      members.sort((left, right) => (left.title ?? "").localeCompare(right.title ?? "", "ko"));
+      const clusterId = `cluster:${members.map((member) => member.id).join("|")}`;
+      clustered.push({
+        id: clusterId,
+        lat: members.reduce((sum, member) => sum + member.lat, 0) / members.length,
+        lng: members.reduce((sum, member) => sum + member.lng, 0) / members.length,
+        title: `주변 장소 ${members.length}곳`,
+        label: String(members.length),
+        centered: true,
+        variant: facilityGroup,
+        selected: selectedClusterId === clusterId,
+        clusterMembers: members,
+      });
+    }
+    return [
+      ...(selected
+        ? [{
+            id: `festival:${selected.festival_id}`,
+            lat: selected.lat,
+            lng: selected.lng,
+            title: `${selected.name} 축제장`,
+            label: "🎪",
+            icon: "festival" as const,
+            variant: "festival" as const,
+            selected: festivalMarkerSelected,
+          }]
+        : []),
+      ...clustered,
+    ];
+  }, [facilityGroup, festivalMarkerSelected, selected, selectedClusterId, selectedFacilityId, visibleFacilities]);
+
+  const handleMarkerClick = useCallback((marker: KakaoMapMarker) => {
+    if (marker.id?.startsWith("cluster:")) {
+      setFestivalMarkerSelected(false);
+      setSelectedFacilityId(null);
+      setSelectedClusterId((current) => current === marker.id ? null : marker.id!);
+      return;
+    }
+    if (marker.id?.startsWith("facility:")) {
+      const facilityId = marker.id.slice("facility:".length);
+      const index = orderedVisibleFacilities.findIndex((facility) => facility.facility_id === facilityId);
+      if (index === -1) return;
+      setFestivalMarkerSelected(false);
+      setSelectedClusterId(null);
+      setSelectedFacilityId(facilityId);
+      const requiredCount = Math.ceil((index + 1) / FACILITY_LIST_PAGE_SIZE) * FACILITY_LIST_PAGE_SIZE;
+      setVisibleFacilityCount((count) => Math.max(count, requiredCount));
+      window.requestAnimationFrame(() => {
+        selectedFacilityRowRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+      });
+      return;
+    }
+    if (marker.id?.startsWith("festival:")) {
+      setFestivalMarkerSelected(true);
+      setSelectedFacilityId(null);
+      setSelectedClusterId(null);
+      window.requestAnimationFrame(() => {
+        festivalInfoRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      });
+    }
+  }, [orderedVisibleFacilities]);
   const selectedFacility = visibleFacilities.find(
     (facility) => facility.facility_id === selectedFacilityId,
   );
-  const mapCenter = selectedFacility
-    ? { lat: selectedFacility.lat, lng: selectedFacility.lng }
-    : selected
-      ? { lat: selected.lat, lng: selected.lng }
-      : null;
+  const selectedFacilityExtras = selectedFacility?.extra
+    ? Object.entries(selectedFacility.extra)
+        .filter(([key, value]) => FACILITY_EXTRA_LABELS[key] && value != null && value !== "")
+        .map(([key, value]) => ({ label: FACILITY_EXTRA_LABELS[key], value: String(value) }))
+    : [];
 
-  const crowdColorClass: Record<MapCrowd["color"], string> = {
+  const selectedFacilityDetails = selectedFacility ? (
+    <article
+      aria-label={`${selectedFacility.name} 상세 정보`}
+      className="mt-3 rounded-card-lg border border-brand/35 bg-brand-soft/35 p-4 shadow-sm"
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-card bg-surface text-lg font-black text-brand shadow-sm" aria-hidden="true">
+          {FACILITY_SYMBOLS[selectedFacility.category]}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-black text-ink">{selectedFacility.name}</h3>
+            <span className="rounded-chip bg-brand px-2 py-1 text-[10px] font-extrabold text-surface">
+              {FACILITY_LABELS[selectedFacility.category]}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] font-semibold text-muted">선택한 지도 위치의 상세 정보예요.</p>
+        </div>
+      </div>
+
+      <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+        <div className="rounded-card bg-surface px-3 py-2.5">
+          <dt className="font-bold text-muted">주소</dt>
+          <dd className="mt-1 font-semibold leading-relaxed text-ink">
+            {selectedFacility.address || "주소 정보가 제공되지 않았어요."}
+          </dd>
+        </div>
+        <div className="rounded-card bg-surface px-3 py-2.5">
+          <dt className="font-bold text-muted">축제장에서</dt>
+          <dd className="mt-1 font-semibold text-ink">
+            {formatDistance(selectedFacility.distance_m)} · 도보 약 {estimateWalkingMinutes(selectedFacility.distance_m)}분
+          </dd>
+        </div>
+        {selectedFacilityExtras.map((item) => (
+          <div key={`${item.label}-${item.value}`} className="rounded-card bg-surface px-3 py-2.5">
+            <dt className="font-bold text-muted">{item.label}</dt>
+            <dd className="mt-1 font-semibold text-ink">{item.value}</dd>
+          </div>
+        ))}
+        {selectedFacility.category === "bus_stop" && selectedFacility.ref_code ? (
+          <div className="rounded-card bg-surface px-3 py-2.5">
+            <dt className="font-bold text-muted">정류소 번호 (ARS)</dt>
+            <dd className="mt-1 font-semibold text-ink">{selectedFacility.ref_code}</dd>
+          </div>
+        ) : null}
+        {getFacilitySourceLabel(selectedFacility.source) ? (
+          <div className="rounded-card bg-surface px-3 py-2.5">
+            <dt className="font-bold text-muted">정보 출처</dt>
+            <dd className="mt-1 font-semibold text-ink">{getFacilitySourceLabel(selectedFacility.source)}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </article>
+  ) : null;
+
+  const crowdColorClass: Record<AvailableMapCrowd["color"], string> = {
     green: "bg-crowd-green text-ink",
     yellow: "bg-crowd-yellow text-ink",
     orange: "bg-crowd-orange text-ink",
     red: "bg-crowd-red text-ink",
   };
-  const populationLayer = crowdMap?.layers.population;
-  const shownCrowdPolygons = useMemo(() => congestionMode && crowdLayerEnabled ? crowdPolygons(crowdMap) : [], [congestionMode, crowdLayerEnabled, crowdMap]);
-  const shownRoadLines = useMemo(() => congestionMode && roadLayerEnabled ? roadLines(crowdMap) : [], [congestionMode, roadLayerEnabled, crowdMap]);
-  const shownIncidents = congestionMode && incidentLayerEnabled ? activeTrafficIncidents(incidentResponse) : [];
-  const incidentMarkers = shownIncidents.map((item) => ({
-    lat: item.lat, lng: item.lng, title: `교통 돌발 · ${INCIDENT_LABELS[item.type]}: ${item.title}`,
+  const crowdMapAreas = useMemo<KakaoMapArea[]>(() => {
+    if (!crowdLayerEnabled || !crowd?.available || !selected) return [];
+    const fallbackOffsets = [
+      { lat: 0, lng: 0 },
+      { lat: 0.0035, lng: 0.0045 },
+      { lat: -0.0035, lng: 0.0045 },
+      { lat: 0.0035, lng: -0.0045 },
+    ];
+    const layers = [
+      { scale: 1.18, opacity: 0.045 },
+      { scale: 1.1, opacity: 0.075 },
+      { scale: 1, opacity: 0.15 },
+    ];
+
+    return crowd.zones.flatMap((zone, zoneIndex) => {
+      const offset = fallbackOffsets[zoneIndex % fallbackOffsets.length];
+      const fallbackCenter = {
+        lat: selected.lat + offset.lat,
+        lng: selected.lng + offset.lng,
+      };
+      const basePaths = zone.boundary.length > 0
+        ? zone.boundary
+        : [createCrowdCircle(zone.center ?? fallbackCenter, 360)];
+      const center = zone.center ?? getPathCenter(basePaths) ?? fallbackCenter;
+      const color = CROWD_MAP_COLOR[zone.color];
+
+      return layers.map((layer, layerIndex) => ({
+        id: `crowd-${selected.festival_id}-${zoneIndex}-${layerIndex}`,
+        label: `${zone.areaName} · 혼잡도 ${zone.level}`,
+        paths: scaleCrowdPaths(basePaths, center, layer.scale),
+        fillColor: color,
+        strokeColor: color,
+        fillOpacity: layer.opacity,
+        strokeOpacity: 0,
+        strokeWeight: 0,
+      }));
+    });
+  }, [crowd, crowdLayerEnabled, selected]);
+  const oldCrowdAreas: KakaoMapArea[] = crowdPolygons(roadCrowdMap).map((polygon) => ({
+    id: `population-${polygon.areaCode}`, label: `${polygon.name} 혼잡도 ${polygon.level}`,
+    paths: polygon.rings.map((ring) => ring.map(([lat, lng]) => ({ lat, lng }))),
+    fillColor: polygon.level === "붐빔" ? "#db5551" : polygon.level === "약간 붐빔" ? "#f39436" : polygon.level === "보통" ? "#f4cf55" : "#35b779",
+    strokeColor: "#ffffff", fillOpacity: 0.32, strokeOpacity: 0.8, strokeWeight: 1,
   }));
-  const chooseMetro = useCallback((id: string) => setSelectedMetroId(id), []);
-  const selectedMetro = metroStations.find((station) => station.station_id === selectedMetroId);
-  const metroMarkers = useMemo(() => congestionMode && metroLayerEnabled ? metroStations.map((station) => ({
-    lat: station.lat, lng: station.lng, title: `${station.name} · ${station.line} · ${station.crowd.status === "multiple" ? "주변 관측 구역 복수" : station.crowd.status === "ok" ? station.crowd.level : "판단 불가"}`,
-    color: station.crowd.status === "multiple" ? MULTI_AREA_COLOR : station.crowd.status === "ok" && station.crowd.level ? crowdColor(station.crowd.level) : "var(--color-metro-unknown)",
-    iconUrl: metroMarkerIcon(station.crowd.status === "ok" ? station.crowd.level : null, station.crowd.status === "multiple"),
-    onClick: () => chooseMetro(station.station_id),
-  })) : [], [congestionMode, metroLayerEnabled, metroStations, chooseMetro]);
-  const visibleCrowdAreas = populationLayer?.features.filter((feature) => feature.properties.status === "ok") ?? [];
+  const overlayAreas = [...crowdMapAreas, ...oldCrowdAreas];
+  const roadStyledLines: KakaoMapStyledPolyline[] = roadLines(roadCrowdMap).map((road) => ({
+    id: road.linkId, path: road.path,
+    strokeColor: road.level === "정체" ? "#db5551" : road.level === "서행" ? "#dc9224" : "#169b77",
+    strokeWeight: road.level === "정체" ? 5 : road.level === "서행" ? 4 : 3, strokeOpacity: 0.95,
+  }));
+  const incidentMarkers: KakaoMapMarker[] = activeTrafficIncidents(incidents).map((item, index) => ({
+    id: `incident-${index}`, lat: item.lat, lng: item.lng, title: item.title, label: "⚠", variant: "safety",
+  }));
+  const metroMapMarkers: KakaoMapMarker[] = metroStations.map((station) => ({
+    id: station.station_id, lat: station.lat, lng: station.lng, title: `${station.name} ${station.line}`,
+    label: "🚇", variant: "transport", caption: station.name, iconUrl: metroMarkerIcon(station.crowd.level),
+  }));
+  const allMapMarkers = [...mapMarkers, ...(incidentLayerEnabled ? incidentMarkers : []), ...(metroLayerEnabled ? metroMapMarkers : [])];
+  const crowdLabel = crowd?.available ? crowd.level : crowd?.reason ?? "정보 없음";
 
   const facilitySectionTitle: Record<FacilityGroup, string> = {
     transport: "주변 교통",
-    food: "주변 맛집·관광",
+    food: "주변 숙소·관광",
     safety: "주변 편의·안전시설",
   };
 
@@ -481,27 +772,21 @@ export function FestivalMapView({
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
             </button>
-            <button type="button" aria-label={congestionMode ? "통합 혼잡 지도 닫기" : "통합 혼잡 지도 보기"} aria-pressed={congestionMode} onClick={() => {
-              if (congestionMode) {
-                setCrowdMap(null);
-                setCrowd(null);
-                setCrowdLoading(false);
-                setCrowdMapLoading(false);
-              } else {
-                setCrowdMapLoading(true);
-              }
-              setCongestionMode((value) => !value);
-              if (!congestionMode) setLiveRefresh((value) => value + 1);
-              setSelectedFacilityId(null);
-            }} className="flex min-w-[104px] items-center justify-center gap-1.5 rounded-input border border-brand/20 bg-surface px-2.5 shadow-card">
+            <button
+              type="button"
+              aria-expanded={crowdOpen}
+              aria-label={`현재 혼잡도 ${crowdLabel}`}
+              onClick={() => setCrowdOpen((open) => !open)}
+              className="flex min-w-[104px] items-center justify-center gap-1.5 rounded-input border border-brand/20 bg-surface px-2.5 shadow-card"
+            >
               <Users className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
-              <span className="text-[10px] font-bold text-ink">{congestionMode ? "혼잡 지도 닫기" : "현재 혼잡도"}</span>
+              <span className="text-[10px] font-bold text-ink">현재 혼잡도</span>
               <span
                 className={`rounded-chip px-2 py-1 text-[10px] font-extrabold ${
-                  crowd ? crowdColorClass[crowd.color] : "bg-surface-muted text-muted"
+                  crowd?.available ? crowdColorClass[crowd.color] : "bg-surface-muted text-muted"
                 }`}
               >
-                {crowdLoading ? "확인 중" : crowd?.level ?? "정보 없음"}
+                {crowdLoading ? "확인 중" : crowdLabel}
               </span>
             </button>
 
@@ -526,6 +811,71 @@ export function FestivalMapView({
               </div>
             ) : null}
           </section>
+
+          {crowdOpen ? (
+            <section
+              aria-label="혼잡도 상세"
+              className="rounded-card border border-line-light bg-surface-soft/70 px-4 py-3 shadow-sm"
+            >
+              {crowdLoading ? (
+                <p className="text-xs font-semibold text-muted">혼잡 정보를 확인하고 있어요.</p>
+              ) : crowd?.available ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <strong className="truncate text-sm font-extrabold text-ink">{crowd.areaName}</strong>
+                    <span className={`shrink-0 rounded-chip px-2.5 py-1 text-[11px] font-extrabold ${crowdColorClass[crowd.color]}`}>
+                      {crowd.level}
+                    </span>
+                  </div>
+                  {crowd.message ? <p className="text-xs leading-relaxed text-ink">{crowd.message}</p> : null}
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-medium text-muted">
+                    {crowd.populationMin != null && crowd.populationMax != null ? (
+                      <span>예상 인구 {crowd.populationMin.toLocaleString()}~{crowd.populationMax.toLocaleString()}명</span>
+                    ) : null}
+                    {crowd.observedAt ? <span>관측 {formatDateTimeShort(crowd.observedAt)}</span> : null}
+                    {crowd.isEstimate ? <span>추정 정보</span> : null}
+                    {crowd.stale ? <span className="font-bold text-brand">업데이트 지연</span> : null}
+                  </div>
+                  {crowd.zones.length > 1 ? (
+                    <div aria-label="주변 혼잡 구역" className="grid gap-1.5 pt-1 sm:grid-cols-2">
+                      {crowd.zones.map((zone, index) => (
+                        <div
+                          key={`${zone.areaName}-${index}`}
+                          className="flex items-center justify-between gap-2 rounded-card bg-surface px-3 py-2"
+                        >
+                          <span className="truncate text-[11px] font-bold text-ink">{zone.areaName}</span>
+                          <span className={`shrink-0 rounded-chip px-2 py-0.5 text-[9px] font-extrabold ${crowdColorClass[zone.color]}`}>
+                            {zone.level}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : crowd ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="text-xs font-extrabold text-ink">{crowd.reason}</p>
+                    <p className="text-xs font-semibold leading-relaxed text-muted">
+                      {crowd.message || "이 축제 주변의 실시간 혼잡 정보를 제공하지 않아요."}
+                    </p>
+                  </div>
+                  {crowd.reason === "조회 지연" ? (
+                    <button
+                      type="button"
+                      onClick={() => setCrowdAttempt((value) => value + 1)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-chip border border-line-light bg-surface px-3 py-1.5 text-[10px] font-extrabold text-ink"
+                    >
+                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                      다시 확인
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-xs font-semibold text-muted">이 축제 주변의 혼잡 정보를 확인하지 못했어요.</p>
+              )}
+            </section>
+          ) : null}
 
           <div className="grid grid-cols-3 rounded-panel bg-surface p-1 shadow-card" role="group" aria-label="지도 정보 종류">
             {groupOptions.map(({ key, label, Icon }) => {
@@ -573,6 +923,7 @@ export function FestivalMapView({
                 onClick={() => {
                   setFacilityCategory(category);
                   setSelectedFacilityId(null);
+                  setVisibleFacilityCount(FACILITY_LIST_PAGE_SIZE);
                 }}
                 className={
                   facilityCategory === category
@@ -587,175 +938,133 @@ export function FestivalMapView({
           </div>
 
           <section aria-label="축제 위치 지도" className="relative">
-            {congestionMode ? <div className="mb-2 flex flex-wrap items-center gap-2" role="group" aria-label="통합 혼잡 지도 레이어">
-              <button type="button" aria-pressed={crowdLayerEnabled} onClick={() => {
-                const next = !crowdLayerEnabled;
-                if (next || roadLayerEnabled) setCrowdMapLoading(true);
-                else {
-                  setCrowdMap(null);
-                  setCrowdMapLoading(false);
-                }
-                setCrowdLayerEnabled(next);
-              }}
-                className={crowdLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
-                인파 혼잡 {crowdLayerEnabled ? "켜짐" : "꺼짐"}
-              </button>
-              <button type="button" aria-pressed={roadLayerEnabled} onClick={() => {
-                const next = !roadLayerEnabled;
-                if (next || crowdLayerEnabled) setCrowdMapLoading(true);
-                else {
-                  setCrowdMap(null);
-                  setCrowdMapLoading(false);
-                }
-                setRoadLayerEnabled(next);
-              }}
-                className={roadLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
-                차량 도로 소통 {roadLayerEnabled ? "켜짐" : "꺼짐"}
-              </button>
-              <button type="button" aria-pressed={incidentLayerEnabled} onClick={() => {
-                if (!incidentLayerEnabled) {
-                  setIncidentLoading(true);
-                  setIncidentResponse(null);
-                }
-                setIncidentLayerEnabled((value) => !value);
-              }}
-                className={incidentLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
-                교통 돌발 {incidentLayerEnabled ? "켜짐" : "꺼짐"}
-              </button>
-              <button type="button" aria-pressed={metroLayerEnabled} onClick={() => {
-                if (!metroLayerEnabled) { setMetroStatus("loading"); setMetroStations([]); }
-                else { setSelectedMetroId(null); }
-                setMetroLayerEnabled((value) => !value);
-              }} className={metroLayerEnabled ? "rounded-chip bg-brand px-3 py-2 text-xs font-bold text-surface" : "rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted"}>
-                지하철 {metroLayerEnabled ? "켜짐" : "꺼짐"}
-              </button>
-              <button type="button" aria-label="실시간 정보 다시 조회" onClick={() => {
-                setCrowdMapLoading(true);
-                setLiveRefresh((value) => value + 1);
-              }}
-                className="inline-flex items-center gap-1 rounded-chip border border-line-light px-3 py-2 text-xs font-bold text-muted">
-                <RotateCcw className="h-3 w-3" aria-hidden="true" /> 다시 조회
-              </button>
-              <span className="text-[10px] text-muted">{!crowdMapLoading && (
-                (crowdLayerEnabled && populationLayer?.status === "unavailable" && !populationLayer.reason) ||
-                (roadLayerEnabled && crowdMap?.layers.road_traffic?.status === "unavailable" && !crowdMap.layers.road_traffic.reason)
-              ) ? "서울시 실시간 데이터 조회 실패 · 다시 조회" : "관측 구역 밖은 정보 없음"}</span>
-            </div> : null}
-            <div className="relative">
-              {kakaoKey && !kakaoLoadFailed ? (
-                <KakaoMap
-                  center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
-                  onLoadFailure={handleKakaoLoadFailure}
-                  markers={kakaoMarkers}
-                  crowdPolygons={shownCrowdPolygons}
-                  roadLines={shownRoadLines}
-                  incidentMarkers={incidentMarkers}
-                  metroMarkers={metroMarkers}
-                  fitBounds={false}
-                  level={congestionMode && metroLayerEnabled ? 6 : 5}
-                  className="h-[360px] w-full"
-                />
-              ) : (
-                <OpenStreetMap
-                  center={mapCenter ?? { lat: selected.lat, lng: selected.lng }}
-                  title={selectedFacility?.name ?? selected.name}
-                  markers={[
-                    ...mapFestivals.map((festival) => ({
-                      lat: festival.lat,
-                      lng: festival.lng,
-                      title: festival.name,
-                    })),
-                    ...visibleFacilities.map((facility) => ({
-                      lat: facility.lat,
-                      lng: facility.lng,
-                      title: facility.name,
-                      label: FACILITY_SYMBOLS[facility.category],
-                    })),
-                    ...incidentMarkers.map((item) => ({ ...item, label: "!" })),
-                    ...metroMarkers.map((item) => ({ ...item, title: item.title ?? "지하철역", label: "🚇" })),
-                  ]}
-                  crowdPolygons={shownCrowdPolygons}
-                  roadLines={shownRoadLines}
-                  className="h-[320px] w-full"
-                />
-              )}
-              <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-chip bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-ink shadow-card backdrop-blur-sm">
-                {facilitiesLoading
-                  ? "주변 시설 확인 중"
-                  : `${FACILITY_LABELS[FACILITY_GROUPS[facilityGroup][0]]} 등 ${facilities.length}곳`}
-              </span>
-            </div>
-          </section>
-
-          {congestionMode && metroLayerEnabled ? <section aria-label="지하철역 주변 인파 혼잡도" className="rounded-card border border-line-light bg-surface p-3 text-xs">
-            <strong className="font-extrabold">지하철역 주변 인파 혼잡도</strong>
-            <div className="mt-2 flex flex-wrap gap-3" aria-label="지하철역 주변 인파 혼잡도 범례">
-              {(["여유", "보통", "약간 붐빔", "붐빔"] as const).map((level) => <span key={level} className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: crowdColor(level) }} />{level}</span>)}
-              <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: MULTI_AREA_COLOR }} />복수 관측 구역</span>
-              <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: "var(--color-metro-unknown)" }} />판단 불가</span>
-            </div>
-            <p className="mt-2 text-[10px] text-muted">서울시 공식 관측 구역의 실시간 인파 정보이며, 지하철역 내부 및 승강장 혼잡도와는 다를 수 있습니다.</p>
-            {metroStations.some((station) => station.crowd.last_success_used) ? <p className="mt-2 font-bold text-orange-700">최신 조회 실패 · 마지막 관측 정보 표시 중</p> : null}
-            {metroStatus === "loading" ? <p className="mt-2">지하철역 확인 중</p> : metroStatus === "error" ? <p className="mt-2">지하철역 정보를 불러오지 못했어요.</p> : metroStations.length ? <div className="mt-2 flex flex-wrap gap-1">{metroStations.map((station) => <button key={station.station_id} type="button" onClick={() => chooseMetro(station.station_id)} className="rounded-chip border border-line-light px-2 py-1" aria-pressed={selectedMetroId === station.station_id}><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: station.crowd.status === "multiple" ? MULTI_AREA_COLOR : station.crowd.status === "ok" && station.crowd.level ? crowdColor(station.crowd.level) : "var(--color-metro-unknown)" }} />{station.name} {station.line}</button>)}</div> : <p className="mt-2">반경 1km에 표시할 역이 없어요.</p>}
-            {selectedMetro ? <div className="mt-3 rounded-card bg-surface-muted p-3" aria-label="선택한 지하철역 상세">
-              <strong>{selectedMetro.name} · {selectedMetro.line}</strong>
-              {selectedMetro.crowd.last_success_used ? <p className="mt-2 font-bold text-orange-700">최신 조회 실패 · 마지막 관측 정보 표시 중</p> : null}
-              {selectedMetro.crowd.status === "ok" ? <div className="mt-2 space-y-1"><p>역 주변 인파 혼잡: <b>{selectedMetro.crowd.level}</b></p><p>공식 관측 구역: {selectedMetro.crowd.area_name} ({selectedMetro.crowd.area_code}) · 역에서 폴리곤까지 {selectedMetro.crowd.area_distance_m?.toLocaleString()}m</p><p>구역 전체 추정 인구 {selectedMetro.crowd.population_min?.toLocaleString()}~{selectedMetro.crowd.population_max?.toLocaleString()}명</p><p>관측 {selectedMetro.crowd.observed_at ? new Date(selectedMetro.crowd.observed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "시각 없음"}</p><p className="text-[10px] text-muted">추정 인구는 관측 구역 전체 인구이며 역 이용객 수가 아니에요. 250m 이내 주변 구역의 인파이며 역 내부 혼잡도가 아니에요.</p></div> : selectedMetro.crowd.status === "unavailable" ? <div className="mt-2"><p>혼잡 상태: 판단 불가 · {metroReasonText(selectedMetro.crowd.reason)}</p><p className="text-[10px] text-muted">서울시 공식 관측 구역의 최신 인파 데이터가 있는 역에서만 등급을 표시합니다. 회색은 혼잡하지 않다는 뜻이 아니에요.</p></div> : null}
-              {selectedMetro.crowd.status === "multiple" ? <div className="mt-2 space-y-2">
-                <p className="font-bold">주변 공식 관측 구역이 여러 곳입니다. 단일 혼잡 등급을 적용하지 않습니다.</p>
-                {(selectedMetro.crowd.areas ?? []).map((area) => <div key={area.area_code} className="rounded-card border border-line-light bg-surface p-2">
-                  <p className="font-bold">{area.area_name} ({area.area_code}) · 역에서 폴리곤까지 {area.distance_m.toLocaleString()}m</p>
-                  <p>{area.within_radius ? "역 반경 250m 이내" : "250m 반경 밖의 경쟁 후보"}</p>
-                  {area.status === "ok" ? <p>공식 혼잡 등급: {area.level} · 구역 전체 추정 인구 {area.population_min?.toLocaleString()}~{area.population_max?.toLocaleString()}명 · 관측 {area.observed_at ? new Date(area.observed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "시각 없음"}</p> : <p>공식 인파 정보: {metroReasonText(area.reason)}</p>}
-                  {area.last_success_used ? <p className="font-bold text-orange-700">최신 조회 실패 · 마지막 관측 정보 표시 중</p> : null}
-                </div>)}
-                <p className="text-[10px] text-muted">각 관측 구역 전체의 인파이며 역 내부·승강장 혼잡도가 아니에요. 구역별 값을 합산하거나 평균하지 않았습니다.</p>
-              </div> : null}
-              <p className="mt-2 text-[10px] text-muted">출처: 서울시 실시간 도시데이터</p>
-            </div> : null}
-          </section> : null}
-
-          {congestionMode && roadLayerEnabled ? <section aria-label="차량 도로 소통 정보" className="rounded-card border border-line-light bg-surface p-3 text-xs">
-            {crowdMap?.layers.road_traffic?.last_success_used ? <p className="mb-2 font-bold text-orange-700">최신 조회 실패 · 마지막 관측 정보 표시 중</p> : null}
-            <div className="mb-2 flex gap-3" aria-label="차량 도로 소통 범례">
-              {(["원활", "서행", "정체"] as const).map((level) => <span key={level} className="inline-flex items-center gap-1"><span className="h-1 w-5 rounded-full shadow-[0_0_0_1px_white]" style={{ backgroundColor: roadColor(level) }} />{level}</span>)}
-            </div>
-            <p>{shownRoadLines.length ? `선택한 축제 주변 도로 ${shownRoadLines.length}개 링크의 차량 소통 정보입니다.` :
-              crowdMapLoading ? "도로 정보 확인 중" : crowdMap?.layers.road_traffic?.status === "stale" ? "도로 관측 정보가 오래되어 표시하지 않았어요." : crowdMap?.layers.road_traffic?.status === "unavailable" && !crowdMap.layers.road_traffic.reason ? "서울시 도로 소통 정보를 가져오지 못했어요. 잠시 후 다시 조회해 주세요." : "표시할 도로 소통 정보가 없어요."}</p>
-            {shownRoadLines.length ? <p className="mt-1">도로 섹션 기준 {new Date(shownRoadLines[0].observedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</p> : null}
-            <p className="mt-1 text-[10px] text-muted">출처: 서울시 실시간 도시데이터 · 도로 섹션 기준 시각이며 서울 전체 도로를 뜻하지 않아요.</p>
-          </section> : null}
-
-          {congestionMode && incidentLayerEnabled ? <section aria-label="교통 돌발 정보" className="rounded-card border border-line-light bg-surface p-3 text-xs">
-            <strong className="font-extrabold text-ink">교통 돌발 · 축제 반경 2km</strong>
-            {incidentLoading ? <p className="mt-2">교통 돌발 정보 확인 중</p> : shownIncidents.length ? (
-              <ul className="mt-2 space-y-2">{shownIncidents.map((item, index) => (
-                <li key={`${item.source}-${item.lat}-${item.lng}-${index}`}>
-                  <span className="mr-2 rounded-chip bg-red-600 px-2 py-0.5 font-bold text-white">{INCIDENT_LABELS[item.type]}</span>
-                  <strong>{item.title}</strong> · 약 {formatDistance(item.distance_m)} · {INCIDENT_SOURCES[item.source]}
-                </li>
-              ))}</ul>
-            ) : <p className="mt-2">{incidentResponse?.is_mock ? "교통 돌발 실데이터가 연결되지 않았어요." : incidentResponse?.status === "stale" ? "교통 돌발 정보가 오래되어 표시하지 않았어요." : incidentResponse?.status === "ok" ? "현재 표시할 교통 돌발이 없어요." : "교통 돌발 정보를 확인할 수 없어요."}</p>}
-            {shownIncidents.length && incidentResponse?.observed_at ? <p className="mt-2 text-[10px] text-muted">확인 시각: {new Date(incidentResponse.observed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</p> : null}
-            <p className="mt-1 text-[10px] text-muted">사건 제공 좌표 기준 · 도로 통제나 이동 경로 영향은 별도 확인이 필요해요.</p>
-          </section> : null}
-
-          {congestionMode && crowdLayerEnabled ? <section aria-label="인파 혼잡 관측 정보" className="rounded-card border border-line-light bg-surface p-3 text-xs">
-            {populationLayer?.last_success_used ? <p className="mb-2 font-bold text-orange-700">최신 조회 실패 · 마지막 관측 정보 표시 중</p> : null}
-            <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1" aria-label="인파 혼잡 범례">
-              {(["여유", "보통", "약간 붐빔", "붐빔"] as const).map((level) => (
-                <span key={level} className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-sm" style={{ backgroundColor: crowdColor(level) }} />{level}</span>
+            {kakaoKey ? (
+              <KakaoMap
+                center={selected}
+                focusPoint={facilityFocus}
+                markers={allMapMarkers}
+                areas={overlayAreas}
+                styledPolylines={roadLayerEnabled ? roadStyledLines : []}
+                onMarkerClick={handleMarkerClick}
+                level={4}
+                className="h-[420px] w-full sm:h-[480px]"
+              />
+            ) : (
+              <OpenStreetMap
+                center={selected}
+                focusPoint={facilityFocus}
+                title={selectedFacility?.name ?? selected.name}
+                markers={allMapMarkers.map((marker) => ({
+                  ...marker,
+                  title: marker.title ?? "지도 위치",
+                  label: marker.label ?? "●",
+                }))}
+                areas={overlayAreas}
+                styledPolylines={roadLayerEnabled ? roadStyledLines : []}
+                onMarkerClick={handleMarkerClick}
+                className="h-[420px] w-full sm:h-[480px]"
+              />
+            )}
+            <div className="absolute right-3 top-3 z-10 flex flex-wrap justify-end gap-1.5" role="group" aria-label="혼잡 지도 레이어">
+              {([
+                ["인파", crowdLayerEnabled, () => setCrowdLayerEnabled((value) => !value)],
+                ["도로", roadLayerEnabled, () => setRoadLayerEnabled((value) => !value)],
+                ["돌발", incidentLayerEnabled, () => setIncidentLayerEnabled((value) => !value)],
+                ["지하철", metroLayerEnabled, () => setMetroLayerEnabled((value) => !value)],
+              ] as const).map(([label, active, toggle]) => (
+                <button key={label} type="button" aria-pressed={active} onClick={toggle}
+                  className={`rounded-chip px-2.5 py-1.5 text-[10px] font-extrabold shadow-card ${active ? "bg-brand text-white" : "bg-surface/95 text-ink"}`}>
+                  {label}
+                </button>
               ))}
             </div>
-            {crowdMapLoading ? <p>인파 관측 정보 확인 중</p> : visibleCrowdAreas.length ? (
-              <ul className="space-y-1">{visibleCrowdAreas.map((feature) => (
-                <li key={feature.properties.area_code}>
-                  <strong>{feature.properties.area_name}</strong> · {feature.properties.congest_level} · 추정 {feature.properties.population_min?.toLocaleString()}~{feature.properties.population_max?.toLocaleString()}명 · 관측 {feature.properties.observed_at ? new Date(feature.properties.observed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "시각 없음"}
-                </li>
-              ))}</ul>
-            ) : <p>{crowdMap ? crowdStatusText(populationLayer!.status, populationLayer?.reason) : "인파 지도를 불러오지 못했어요."}</p>}
-            <p className="mt-2 text-[10px] text-muted">출처: 서울시 실시간 도시데이터 · 관측 구역의 인파이며 행사장 내부 혼잡과 다를 수 있어요.</p>
-          </section> : null}
+            <span className="absolute left-3 top-3 z-10 rounded-chip bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-ink shadow-card backdrop-blur-sm">
+              {facilitiesLoading
+                ? "주변 시설 확인 중"
+                : `${FACILITY_LABELS[FACILITY_GROUPS[facilityGroup][0]]} 등 ${facilities.length}곳`}
+            </span>
+            {crowdLoading ? (
+              <span className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-2 rounded-chip bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-muted shadow-card backdrop-blur-sm">
+                <span className="h-3 w-3 animate-pulse rounded-full bg-line-light" aria-hidden="true" />
+                혼잡도 확인 중
+              </span>
+            ) : crowd?.available ? (
+              <span className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-2 rounded-chip bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-ink shadow-card backdrop-blur-sm">
+                <span className={`h-3 w-3 rounded-full ${crowdColorClass[crowd.color].split(" ")[0]}`} aria-hidden="true" />
+                혼잡도 {crowd.level}
+              </span>
+            ) : crowd ? (
+              <button
+                type="button"
+                onClick={() => setCrowdOpen(true)}
+                className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-2 rounded-chip bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-muted shadow-card backdrop-blur-sm"
+              >
+                혼잡도 {crowd.reason}
+              </button>
+            ) : null}
+          </section>
+
+          <div
+            aria-label="지도 마커 범례"
+            className="no-scrollbar flex items-center gap-2 overflow-x-auto rounded-card border border-line-light bg-surface px-3 py-2 text-[10px] font-bold text-ink shadow-sm"
+          >
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className="h-3 w-3 rounded-full bg-brand" aria-hidden="true" /> 축제장
+            </span>
+            {crowd?.available ? (
+              <span className="mx-1 h-4 w-px shrink-0 bg-line-light" aria-hidden="true" />
+            ) : null}
+            {crowd?.available
+              ? CROWD_LEGEND.map((item) => (
+                  <span key={item.label} className="flex shrink-0 items-center gap-1">
+                    <span className={`h-2.5 w-2.5 rounded-full ${item.className}`} aria-hidden="true" />
+                    {item.label}
+                  </span>
+                ))
+              : null}
+            {Array.from(new Set(visibleFacilities.map((facility) => facility.category))).map((category) => (
+              <span key={category} className="flex shrink-0 items-center gap-1">
+                <span aria-hidden="true">{FACILITY_SYMBOLS[category]}</span>
+                {FACILITY_LABELS[category]}
+              </span>
+            ))}
+          </div>
+
+          {festivalMarkerSelected ? (
+            <section
+              ref={festivalInfoRef}
+              aria-label={`${selected.name} 축제 정보`}
+              className="scroll-mt-24 rounded-card-lg border border-brand/35 bg-brand-soft/35 p-4 shadow-sm"
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-chip bg-brand px-2.5 py-1 text-[10px] font-extrabold text-surface">
+                      축제장
+                    </span>
+                    <h2 className="truncate text-lg font-black text-ink">{selected.name}</h2>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-muted">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                      {formatFestivalPeriod(selected.start_date, selected.end_date)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                      {getRegionLabel(selected.region_code)} · {selected.venue_name ?? "장소 미정"}
+                    </span>
+                  </div>
+                </div>
+                <Link
+                  href={`/festivals/${encodeURIComponent(selected.festival_id)}`}
+                  className="inline-flex shrink-0 items-center justify-center gap-1 rounded-chip bg-brand px-4 py-2.5 text-xs font-extrabold text-surface shadow-sm"
+                >
+                  축제 상세보기
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </section>
+          ) : null}
 
           <section aria-label="주변 시설 목록" className="-mx-4 rounded-t-[28px] border-t border-line-light bg-surface px-4 pb-2 pt-3 shadow-[0_-8px_24px_rgba(52,53,54,0.08)]">
             <div className="flex items-center justify-between gap-2">
@@ -778,17 +1087,27 @@ export function FestivalMapView({
             ) : visibleFacilities.length === 0 ? (
               <p className="py-10 text-center text-xs font-semibold text-muted">선택한 종류의 주변 시설 정보가 없어요.</p>
             ) : (
-              <ul className="mt-3 space-y-2">
-                {visibleFacilities
-                  .slice()
-                  .sort((left, right) => left.distance_m - right.distance_m)
-                  .map((facility) => (
-                    <li key={facility.facility_id}>
+              <>
+                <ul className="mt-3 space-y-2">
+                  {listedFacilities.map((facility) => (
+                    <li
+                      key={facility.facility_id}
+                      ref={selectedFacilityId === facility.facility_id ? selectedFacilityRowRef : undefined}
+                      className="scroll-mt-24"
+                    >
                       <button
                         type="button"
                         aria-label={`${facility.name} 지도에서 보기`}
-                        aria-pressed={selectedFacilityId === facility.facility_id}
-                        onClick={() => setSelectedFacilityId(facility.facility_id)}
+                        aria-expanded={selectedFacilityId === facility.facility_id}
+                        onClick={() => {
+                          setFestivalMarkerSelected(false);
+                          if (selectedFacilityId === facility.facility_id) {
+                            setSelectedFacilityId(null);
+                            return;
+                          }
+                          setSelectedFacilityId(facility.facility_id);
+                          setFacilityFocus({ lat: facility.lat, lng: facility.lng });
+                        }}
                         className={`flex w-full items-center gap-3 rounded-card border px-3 py-3 text-left shadow-sm transition-colors ${
                           selectedFacilityId === facility.facility_id
                             ? "border-brand bg-brand-soft/40"
@@ -805,14 +1124,38 @@ export function FestivalMapView({
                             축제장에서 {formatDistance(facility.distance_m)} · {FACILITY_LABELS[facility.category]}
                           </span>
                         </span>
-                        {facilityGroup === "safety" ? (
+                        {selectedFacilityId === facility.facility_id ? (
+                          <span className="shrink-0 rounded-chip bg-brand px-2 py-1 text-[10px] font-extrabold text-surface">선택한 위치</span>
+                        ) : facilityGroup === "safety" ? (
                           <span className="shrink-0 rounded-chip bg-crowd-green/30 px-2 py-1 text-[10px] font-bold text-ink">운영 중</span>
                         ) : null}
-                        <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                        {selectedFacilityId === facility.facility_id ? (
+                          <ChevronDown className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                        )}
                       </button>
+                      {selectedFacilityId === facility.facility_id ? selectedFacilityDetails : null}
                     </li>
                   ))}
-              </ul>
+                </ul>
+                {remainingFacilityCount > 0 ? (
+                  <button
+                    type="button"
+                    aria-label={`주변 시설 ${Math.min(FACILITY_LIST_PAGE_SIZE, remainingFacilityCount)}개 더보기`}
+                    onClick={() =>
+                      setVisibleFacilityCount((count) => count + FACILITY_LIST_PAGE_SIZE)
+                    }
+                    className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-card border border-brand/25 bg-brand-soft/35 py-3 text-xs font-extrabold text-brand transition hover:border-brand/45 hover:bg-brand-soft/60"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    더보기
+                    <span className="font-semibold text-muted">
+                      ({remainingFacilityCount}개 남음)
+                    </span>
+                  </button>
+                ) : null}
+              </>
             )}
           </section>
         </>

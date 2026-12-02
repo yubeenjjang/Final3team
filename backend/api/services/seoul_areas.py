@@ -9,7 +9,8 @@ Point = tuple[float, float]
 Ring = list[Point]
 Polygon = list[Ring]
 
-_RADIUS_M = 1000
+_RADIUS_M = 2000
+_MAX_NEARBY_AREAS = 5
 _DISTANCE_TOLERANCE_M = 1e-6
 BOUNDARY_REVIEW_DISTANCE_M = 25.0
 
@@ -130,7 +131,7 @@ def nearby_areas(
         if distance <= _RADIUS_M + _DISTANCE_TOLERANCE_M:
             matches.append((area, min(distance, _RADIUS_M), depth))
     # 거리가 같으면(좌표가 여러 구역 안에 있으면) 경계에서 더 깊이 들어간 구역을 먼저 둔다.
-    ordered = sorted(matches, key=lambda match: (match[1], -match[2], match[0].code))[:3]
+    ordered = sorted(matches, key=lambda match: (match[1], -match[2], match[0].code))[:_MAX_NEARBY_AREAS]
     return [(area, distance) for area, distance, _ in ordered]
 
 

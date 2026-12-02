@@ -2,22 +2,50 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { Heart, House, LoaderCircle, MapPinned } from "lucide-react";
+import { ArrowDownUp, House, LoaderCircle, MapPinned } from "lucide-react";
 import { KakaoMap } from "@/components/KakaoMap";
 import { TabPageHero } from "@/components/TabPageHero";
 import { ApiError } from "@/lib/api/client";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
-import { MOCK_SCENARIOS, readRouteAccess, submitReturnRoute, type MockScenario, type ReadyRoute, type RouteAccess } from "./api";
+import { MOCK_SCENARIOS, readRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type RouteDirection, type RouteStatus } from "./api";
 import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
+import { RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
+
+const DEFAULT_RETURN_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
 
 type ViewState =
   | { kind: "input" }
   | { kind: "pending" }
   | { kind: "ready"; route: ReadyRoute; fromLink: boolean }
   | { kind: "failed"; message: string; notices?: string[]; retry?: "submit" | "input" | RouteAccess };
+
+function isFailedRoute(response: RouteStatus): response is FailedRoute {
+  return (
+    response.route_status === "unavailable" ||
+    response.route_status === "timed_out" ||
+    response.route_status === "rejected"
+  );
+}
+
+function failedRouteState(
+  response: FailedRoute,
+  retry: "submit" | "input" | RouteAccess,
+): ViewState {
+  const fallback = response.route_status === "timed_out"
+    ? "경로를 찾는 시간이 초과됐어요."
+    : response.route_status === "rejected"
+      ? "경로 요청을 처리할 수 없어요."
+      : "경로 정보를 가져오지 못했어요.";
+  return {
+    kind: "failed",
+    message: response.error?.message || fallback,
+    notices: response.notices,
+    retry,
+  };
+}
 
 function outcome(result: Awaited<ReturnType<typeof pollRoute>>, fromLink: boolean, access: RouteAccess): ViewState {
   if (result.type === "unconfirmed") {
@@ -27,12 +55,14 @@ function outcome(result: Awaited<ReturnType<typeof pollRoute>>, fromLink: boolea
   const { response } = result;
   if (response.route_status === "ready") return { kind: "ready", route: response, fromLink };
 
-  const message = response.route_status === "timed_out" ? "경로를 찾는 시간이 초과됐어요." : "경로 정보를 가져오지 못했어요.";
+  if (isFailedRoute(response)) {
+    return failedRouteState(response, fromLink ? "input" : "submit");
+  }
   return {
     kind: "failed",
-    message: ("error" in response && response.error?.message) || message,
+    message: "경로 상태를 아직 확인하지 못했어요.",
     notices: response.notices,
-    retry: fromLink ? "input" : "submit",
+    retry: access,
   };
 }
 
@@ -48,9 +78,9 @@ function requestError(error: unknown, retry: "submit" | RouteAccess): ViewState 
   return { kind: "failed", message: "경로를 불러오지 못했어요.", retry };
 }
 
-async function lookupRoute(access: RouteAccess, signal: AbortSignal, fromLink: boolean, delay?: number): Promise<ViewState> {
+async function lookupRoute(access: RouteAccess, signal: AbortSignal, fromLink: boolean, direction: RouteDirection, delay?: number): Promise<ViewState> {
   try {
-    return outcome(await pollRoute(access, signal, delay), fromLink, access);
+    return outcome(await pollRoute(access, signal, delay, direction), fromLink, access);
   } catch (error) {
     return requestError(error, access);
   }
@@ -67,18 +97,17 @@ function createRouteRequestId() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
-function ReturnRouteHero({ ready }: { ready: boolean }) {
+function ReturnRouteHero({ direction }: { direction: RouteDirection }) {
   return (
     <div className="px-4 pb-3 pt-4">
       <TabPageHero
         title={
           <span className="flex items-center gap-2">
-            {ready ? <House size={22} className="shrink-0 text-brand" aria-hidden="true" /> : null}
-            <span>집으로 <span className="text-brand">가는 길</span></span>
-            {ready ? null : <Heart size={19} className="shrink-0 fill-current text-brand" aria-hidden="true" />}
+            {direction === "return" ? <House size={22} className="shrink-0 text-brand" aria-hidden="true" /> : null}
+            <span>{direction === "visit" ? <>축제 <span className="text-brand">즐기러 가기!</span></> : <>집으로 <span className="text-brand">가는 길!</span></>}</span>
           </span>
         }
-        subtitle={ready ? "축제의 마지막, 안전하고 편리한 귀갓길을 찾아드려요." : "축제의 마지막 귀갓길까지 함께해요."}
+        subtitle={direction === "visit" ? "설레는 축제의 시작, 가는 길도 편하게 찾아보세요." : "축제의 마지막 귀갓길까지 함께해요."}
         aside={
           <div className="relative h-14 w-[104px]" aria-hidden="true">
             <Image
@@ -102,24 +131,26 @@ function FestivalMapPreview({ festival }: { festival: SelectedFestival | null })
       <KakaoMap
         center={center}
         markers={[{ ...center, title: festival.venue_name || festival.name }]}
-        className="h-32 w-full shadow-sm"
+        className="h-52 w-full shadow-sm md:h-[300px]"
       />
     );
   }
 
   return (
-    <div className="flex h-32 flex-col items-center justify-center gap-2 rounded-card border border-line-light bg-gradient-to-br from-surface-soft/75 via-surface to-surface-muted/70 px-4 text-center text-xs font-medium text-muted shadow-sm">
+    <div className="flex h-52 flex-col items-center justify-center gap-2 rounded-card border border-line-light bg-gradient-to-br from-surface-soft/75 via-surface to-surface-muted/70 px-4 text-center text-xs font-medium text-muted shadow-sm md:h-[300px]">
       <MapPinned size={24} className="text-brand" aria-hidden="true" />
       {festival ? "지도에 표시할 축제 위치가 없어요." : "축제를 선택하면 지도에서 위치를 볼 수 있어요."}
     </div>
   );
 }
 
-export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; routeId?: string }) {
+export function ReturnRouteView({ festivalId, routeId, initialDirection }: { festivalId?: string; routeId?: string; initialDirection?: RouteDirection }) {
+  const initialFestivalId = festivalId ?? (routeId ? undefined : DEFAULT_RETURN_FESTIVAL_ID);
   const [festival, setFestival] = useState<SelectedFestival | null>(null);
-  const [festivalLoading, setFestivalLoading] = useState(Boolean(festivalId));
+  const [festivalLoading, setFestivalLoading] = useState(Boolean(initialFestivalId));
   const [festivalError, setFestivalError] = useState<string | null>(null);
-  const [inputs, setInputs] = useState<RouteInputs>({ originType: "festival", originText: "", destination: "", preference: "fastest" });
+  const [inputs, setInputs] = useState<RouteInputs>({ originType: "festival", customOriginText: "", originText: "", destination: "" });
+  const [direction, setDirection] = useState<RouteDirection>(initialDirection ?? (routeId ? "return" : "visit"));
   const [scenario, setScenario] = useState<MockScenario>("");
   const [state, setState] = useState<ViewState>(routeId ? { kind: "pending" } : { kind: "input" });
   const activeRequest = useRef<AbortController | null>(null);
@@ -130,13 +161,13 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
   const [lookingUp, setLookingUp] = useState(Boolean(routeId));
 
   useEffect(() => {
-    if (!festivalId) return;
+    if (!initialFestivalId) return;
 
     const controller = new AbortController();
     festivalRequest.current = controller;
     const { signal } = controller;
 
-    getFestivalDetail(festivalId, signal)
+    getFestivalDetail(initialFestivalId, signal)
       .then((selected) => { if (!signal.aborted) setFestival(selected); })
       .catch((error: unknown) => {
         if (!signal.aborted) {
@@ -146,7 +177,7 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
       .finally(() => { if (!signal.aborted) setFestivalLoading(false); });
 
     return () => controller.abort();
-  }, [festivalId]);
+  }, [initialFestivalId]);
 
   const routeAccess = useRef<RouteAccess | undefined>(undefined);
 
@@ -159,7 +190,7 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
 
     if (routeId) {
       const result = access
-        ? lookupRoute(access, controller.signal, true, 0)
+        ? lookupRoute(access, controller.signal, true, "return", 0)
         : Promise.resolve<ViewState>({ kind: "failed", message: "경로를 불러오지 못했어요.", retry: "input" });
       void result.then((next) => { if (!controller.signal.aborted) setState(next); });
     }
@@ -173,14 +204,28 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
     activeRequest.current = controller;
     const { signal } = controller;
     setState({ kind: "pending" });
-    const next = await lookupRoute(access, signal, lookingUp, 0);
+    const next = await lookupRoute(access, signal, lookingUp, direction, 0);
     if (!signal.aborted) setState(next);
   }
 
   function showInput() {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
     setLookingUp(false);
     setState({ kind: "input" });
   }
+
+  function changeDirection(next: RouteDirection) {
+    if (next === direction) return;
+    showInput();
+    setDirection(next);
+  }
+
+  useEffect(() => {
+    const reset = () => { showInput(); setDirection("visit"); };
+    window.addEventListener(RETURN_ROUTE_RESET_EVENT, reset);
+    return () => window.removeEventListener(RETURN_ROUTE_RESET_EVENT, reset);
+  }, []);
 
   async function findRoute(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -188,8 +233,8 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
 
     const destination = inputs.destination.trim();
     const origin = inputs.originText.trim();
-    const originIsPlace = inputs.originType === "place";
-    if (!festival || !destination || (originIsPlace && !origin)) {
+    const returnOrigin = inputs.customOriginText.trim();
+    if (!festival || (direction === "return" ? !destination || (inputs.originType === "place" && !returnOrigin) : !origin)) {
       const message = !festival ? "축제를 검색해 선택해 주세요." : "출발지와 도착지를 확인해 주세요.";
       setState({ kind: "failed", message });
       return;
@@ -202,12 +247,12 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
     setState({ kind: "pending" });
 
     try {
-      const submitted = await submitReturnRoute({
+      const submitted = await submitRoute(direction, {
         request_id: createRouteRequestId(),
         festival_id: festival.festival_id,
-        origin: originIsPlace ? { type: "place", query: origin } : { type: "festival" },
-        destination: { type: "place", query: destination },
-        route_preference: inputs.preference,
+        origin: direction === "visit" ? { type: "place", query: origin } : inputs.originType === "place" ? { type: "place", query: returnOrigin } : { type: "festival" },
+        destination: direction === "visit" ? { type: "festival" } : { type: "place", query: destination },
+        route_preference: "fastest",
         travel_mode: "transit",
         departure: "now",
       }, showMockTools ? scenario : "", signal);
@@ -218,8 +263,13 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
         return;
       }
 
+      if (isFailedRoute(submitted)) {
+        setState(failedRouteState(submitted, "submit"));
+        return;
+      }
+
       const access = { id: submitted.route_request_id, token: submitted.route_access_token };
-      const next = await lookupRoute(access, signal, false, submitted.retry_after_s);
+      const next = await lookupRoute(access, signal, false, direction, submitted.retry_after_s);
       if (!signal.aborted) setState(next);
     } catch (error) {
       if (!signal.aborted) setState(requestError(error, "submit"));
@@ -228,13 +278,23 @@ export function ReturnRouteView({ festivalId, routeId }: { festivalId?: string; 
 
   return (
     <div className="pb-4">
-      <ReturnRouteHero ready={state.kind === "ready"} />
+      <ReturnRouteHero direction={direction} />
+      {state.kind === "ready" ? (
+        <div className="mx-4 mb-3 flex justify-end">
+          <button type="button" onClick={() => changeDirection(direction === "visit" ? "return" : "visit")}
+            className="inline-flex items-center gap-1 rounded-chip border border-brand/30 bg-surface px-3 py-2 text-xs font-bold text-brand">
+            <ArrowDownUp size={15} aria-hidden="true" /> 방향 바꾸기
+          </button>
+        </div>
+      ) : null}
       {state.kind === "ready" ? (
         <ReturnRouteResults key={state.route.route_request_id} route={state.route} fromLink={state.fromLink} onEdit={showInput} />
       ) : (
         <div className="space-y-3 px-4">
           {!lookingUp ? (
             <ReturnRouteForm
+              direction={direction}
+              onDirectionChange={changeDirection}
               inputs={inputs}
               onInputChange={(patch) => setInputs((previous) => ({ ...previous, ...patch }))}
               festival={festival}
