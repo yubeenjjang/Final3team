@@ -179,7 +179,7 @@ nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
 | `$'\r': command not found` | 저장소가 CRLF로 받아짐 → WSL 홈(`~/`)에 다시 `git clone` |
 | `.env 이 CRLF(Windows) 줄바꿈입니다` | `.env`를 LF로 다시 저장 (`sed -i 's/\r$//' .env`) |
 | `permission denied ... docker.sock` | docker 그룹 미적용 → 터미널 다시 열기 (그래도 안 되면 `newgrp docker`) |
-| `Bind for 127.0.0.1:5432 failed: port is already allocated` | 내 컴퓨터에 다른 PostgreSQL이 5432 사용 → `.env`에 `NOL_DB_PORT=5433` (API·화면은 `NOL_API_PORT`·`NOL_WEB_PORT`) |
+| `Bind for ...:5432 failed: port is already allocated` (주소는 `0.0.0.0` 또는 `127.0.0.1`) | 내 컴퓨터에 다른 PostgreSQL이 5432 사용 → `.env`에 `NOL_DB_PORT=5433` (API·화면은 `NOL_API_PORT`·`NOL_WEB_PORT`) |
 | `DB 볼륨 'nol-db'이 이미 있는데 .env의 POSTGRES_PASSWORD가 비어 있습니다` | `.env`를 새로 만들어 예전 비밀번호를 잃음 → 예전 `.env`의 값을 넣기. 예전 데이터가 필요 없으면 아래 "처음부터 다시" |
 | `nol-api`가 `unhealthy` | `docker logs nol-api` 확인. DB 접속 오류면 `docker logs nol-role-passwords`·`nol-migrate` 확인 |
 | 화면은 뜨는데 지도가 안 나옴 | `NEXT_PUBLIC_KAKAO_JS_KEY` 비어 있음, 또는 `localhost:3000`이 아닌 주소로 접속. 키를 넣었으면 `./docker/build.sh frontend && ./docker/restart.sh` |
