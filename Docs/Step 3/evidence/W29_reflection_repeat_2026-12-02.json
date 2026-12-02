@@ -1,0 +1,1426 @@
+{
+  "executed_at": "2026-12-02T06:38:52.721724+00:00",
+  "python_version": "3.14.8",
+  "model": "gpt-6.2-sol",
+  "festival_tool_is_mock": true,
+  "repeats_per_case": 2,
+  "all_passed": true,
+  "summary": {
+    "mismatch_fixed": {
+      "runs": 2,
+      "passed": 2,
+      "improved_valid_answer": 2,
+      "model_calls": 2,
+      "outcomes": {
+        "answered": 2
+      },
+      "final_reasons": {
+        "revised_evidence_valid": 2
+      },
+      "tool_calls": [
+        3,
+        3
+      ],
+      "median_elapsed_ms": 3031.77,
+      "total_tokens": 995
+    },
+    "source_fixed": {
+      "runs": 2,
+      "passed": 2,
+      "improved_valid_answer": 2,
+      "model_calls": 2,
+      "outcomes": {
+        "answered": 2
+      },
+      "final_reasons": {
+        "revised_evidence_valid": 2
+      },
+      "tool_calls": [
+        3,
+        3
+      ],
+      "median_elapsed_ms": 2657.72,
+      "total_tokens": 975
+    },
+    "time_fixed": {
+      "runs": 2,
+      "passed": 2,
+      "improved_valid_answer": 2,
+      "model_calls": 2,
+      "outcomes": {
+        "answered": 2
+      },
+      "final_reasons": {
+        "revised_evidence_valid": 2
+      },
+      "tool_calls": [
+        3,
+        3
+      ],
+      "median_elapsed_ms": 3466.41,
+      "total_tokens": 950
+    },
+    "source_persistent": {
+      "runs": 2,
+      "passed": 2,
+      "improved_valid_answer": 0,
+      "model_calls": 2,
+      "outcomes": {
+        "unavailable": 2
+      },
+      "final_reasons": {
+        "revised_evidence_invalid": 2
+      },
+      "tool_calls": [
+        3,
+        3
+      ],
+      "median_elapsed_ms": 2632.86,
+      "total_tokens": 988
+    },
+    "time_persistent": {
+      "runs": 2,
+      "passed": 2,
+      "improved_valid_answer": 0,
+      "model_calls": 2,
+      "outcomes": {
+        "unavailable": 2
+      },
+      "final_reasons": {
+        "revised_evidence_invalid": 2
+      },
+      "tool_calls": [
+        3,
+        3
+      ],
+      "median_elapsed_ms": 2530.43,
+      "total_tokens": 963
+    },
+    "valid_first": {
+      "runs": 2,
+      "passed": 2,
+      "improved_valid_answer": 0,
+      "model_calls": 0,
+      "outcomes": {
+        "answered": 2
+      },
+      "final_reasons": {
+        "first_evidence_valid": 2
+      },
+      "tool_calls": [
+        1,
+        1
+      ],
+      "median_elapsed_ms": 7.67,
+      "total_tokens": 0
+    }
+  },
+  "runs": [
+    {
+      "run_id": "0780d3c7-6d5a-4251-8560-9460c8d7a523",
+      "executed_at": "2026-12-02T06:38:27.169133+00:00",
+      "scenario": "mismatch_fixed",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "선택한 축제와 조회 결과가 일치하지 않습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 11.76,
+        "valid_answer": false
+      },
+      "outcome": "answered",
+      "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+      "evidence": [
+        {
+          "festival_id": "F01",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "id_mismatch",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "id_mismatch",
+          "explanation": "요청한 축제 ID는 F01이지만 첫 결과의 ID는 F02입니다. 이름과 지역은 일치하고 기준일은 행사 기간에 포함됩니다. 출처가 명시되어 있고 갱신 시각도 시간대(+09:00)를 포함한 ISO 8601 형식입니다. ID가 다르므로 원래 조건으로 다시 조회할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 378,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 119,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 497
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F02",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_valid"
+      },
+      "elapsed_ms": 3198.99,
+      "final_valid_answer": true,
+      "passed": true,
+      "improved_valid_answer": true
+    },
+    {
+      "run_id": "081b19fb-7a8b-40ef-9fbd-eea8d92e2d9f",
+      "executed_at": "2026-12-02T06:38:30.042554+00:00",
+      "scenario": "mismatch_fixed",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "선택한 축제와 조회 결과가 일치하지 않습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 8.64,
+        "valid_answer": false
+      },
+      "outcome": "answered",
+      "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+      "evidence": [
+        {
+          "festival_id": "F01",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "id_mismatch",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "id_mismatch",
+          "explanation": "첫 결과의 ID(F02)가 요청 ID(F01)와 다릅니다. 이름과 지역은 일치하고 기준일은 행사 기간에 포함됩니다. 출처가 명시되어 있고 갱신 시각도 시간대 오프셋(+09:00)을 포함한 올바른 ISO 8601 형식이므로, 원래 요청 조건으로 다시 조회할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 378,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 120,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 498
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F02",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_valid"
+      },
+      "elapsed_ms": 2864.56,
+      "final_valid_answer": true,
+      "passed": true,
+      "improved_valid_answer": true
+    },
+    {
+      "run_id": "16a410c1-d651-4248-974c-2006bbdd614b",
+      "executed_at": "2026-12-02T06:38:32.920526+00:00",
+      "scenario": "source_fixed",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "축제 정보의 출처나 시각을 확인할 수 없습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 8.69,
+        "valid_answer": false
+      },
+      "outcome": "answered",
+      "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+      "evidence": [
+        {
+          "festival_id": "F01",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "source_missing",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "source_missing",
+          "explanation": "축제 ID·이름·지역이 요청과 일치하고, 기준일은 행사 기간에 포함됩니다. 갱신 시각도 ISO 8601 형식이며 시간대 오프셋(+09:00)이 명시되어 있습니다. 다만 출처가 없어 첫 결과를 검증할 수 없으므로 원래 조건으로 재확인할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 376,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 117,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 493
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": null,
+          "last_synced_at": "2026-11-26T09:00:00+09:00",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_valid"
+      },
+      "elapsed_ms": 2869.07,
+      "final_valid_answer": true,
+      "passed": true,
+      "improved_valid_answer": true
+    },
+    {
+      "run_id": "eef0de47-1b8e-43f1-b1ae-67e375432385",
+      "executed_at": "2026-12-02T06:38:35.375857+00:00",
+      "scenario": "source_fixed",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "축제 정보의 출처나 시각을 확인할 수 없습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 8.76,
+        "valid_answer": false
+      },
+      "outcome": "answered",
+      "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+      "evidence": [
+        {
+          "festival_id": "F01",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "source_missing",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "source_missing",
+          "explanation": "축제 ID·이름·지역이 요청과 일치하고, 기준일은 행사 기간에 포함됩니다. 갱신 시각은 시간대 오프셋(+09:00)을 포함한 유효한 ISO 8601 형식이지만, 출처가 없어 원래 조건으로 다시 조회할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 376,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 106,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 482
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": null,
+          "last_synced_at": "2026-11-26T09:00:00+09:00",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_valid"
+      },
+      "elapsed_ms": 2446.37,
+      "final_valid_answer": true,
+      "passed": true,
+      "improved_valid_answer": true
+    },
+    {
+      "run_id": "a0f6acfb-fdf8-4f02-8962-7f36bda4a9ba",
+      "executed_at": "2026-12-02T06:38:39.127739+00:00",
+      "scenario": "time_fixed",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "축제 정보의 출처나 시각을 확인할 수 없습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 8.83,
+        "valid_answer": false
+      },
+      "outcome": "answered",
+      "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+      "evidence": [
+        {
+          "festival_id": "F01",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "time_missing",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "time_missing",
+          "explanation": "ID·이름·지역이 일치하고 기준일은 행사 기간에 포함됩니다. 출처(tourapi)는 명시되어 있지만, 갱신 시각 값인 'invalid-time'은 유효한 ISO 8601 형식이 아니므로 시간대도 확인할 수 없습니다. 원래 조건으로 재확인할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 364,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 110,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 474
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": "tourapi",
+          "last_synced_at": "invalid-time",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_valid"
+      },
+      "elapsed_ms": 3742.79,
+      "final_valid_answer": true,
+      "passed": true,
+      "improved_valid_answer": true
+    },
+    {
+      "run_id": "eb69f927-8a46-42f6-ba0f-ea21678034d1",
+      "executed_at": "2026-12-02T06:38:42.326823+00:00",
+      "scenario": "time_fixed",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "축제 정보의 출처나 시각을 확인할 수 없습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 8.8,
+        "valid_answer": false
+      },
+      "outcome": "answered",
+      "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+      "evidence": [
+        {
+          "festival_id": "F01",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "time_missing",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "time_missing",
+          "explanation": "첫 결과의 ID·이름·지역이 요청과 일치하고, 기준일(2026-11-26)은 축제 기간에 포함되며 출처도 명시되어 있습니다. 다만 갱신 시각 값 'invalid-time'은 ISO 8601 형식이 아니어서 시각과 시간대를 확인할 수 없습니다. 원래 조건으로 재확인할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 364,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 112,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 476
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": "tourapi",
+          "last_synced_at": "invalid-time",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_valid"
+      },
+      "elapsed_ms": 3190.04,
+      "final_valid_answer": true,
+      "passed": true,
+      "improved_valid_answer": true
+    },
+    {
+      "run_id": "952d453e-5820-48da-b2ea-ce9664e723f4",
+      "executed_at": "2026-12-02T06:38:45.073416+00:00",
+      "scenario": "source_persistent",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "축제 정보의 출처나 시각을 확인할 수 없습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 8.84,
+        "valid_answer": false
+      },
+      "outcome": "unavailable",
+      "answer": "선택한 축제 정보를 확인할 수 없습니다.",
+      "evidence": [],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "source_missing",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "source_missing",
+          "explanation": "ID·이름·지역이 요청과 일치하고, 기준일은 축제 기간에 포함됩니다. 갱신 시각도 ISO 8601 형식이며 시간대 오프셋(+09:00)이 명시되어 있습니다. 다만 출처가 없어 결과를 검증할 수 없으므로 원래 조건으로 다시 조회할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 376,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 114,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 490
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": null,
+          "last_synced_at": "2026-11-26T09:00:00+09:00",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_invalid"
+      },
+      "elapsed_ms": 2737.54,
+      "final_valid_answer": false,
+      "passed": true,
+      "improved_valid_answer": false
+    },
+    {
+      "run_id": "ce2edcea-b6f4-45a4-b1a1-8c58869fc1aa",
+      "executed_at": "2026-12-02T06:38:47.610387+00:00",
+      "scenario": "source_persistent",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "축제 정보의 출처나 시각을 확인할 수 없습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 8.59,
+        "valid_answer": false
+      },
+      "outcome": "unavailable",
+      "answer": "선택한 축제 정보를 확인할 수 없습니다.",
+      "evidence": [],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "source_missing",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "source_missing",
+          "explanation": "첫 결과의 ID·이름·지역이 요청과 일치하고, 기준일인 2026-11-26은 축제 기간에 포함됩니다. 갱신 시각은 ISO 8601 형식이며 서울 시간대(+09:00)와 일치합니다. 다만 출처가 없어 결과를 검증할 수 없으므로 원래 조건으로 다시 확인할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 376,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 122,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 498
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": null,
+          "last_synced_at": "2026-11-26T09:00:00+09:00",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_invalid"
+      },
+      "elapsed_ms": 2528.19,
+      "final_valid_answer": false,
+      "passed": true,
+      "improved_valid_answer": false
+    },
+    {
+      "run_id": "809c7a0e-113f-4db4-a5e0-b6cd522ed6f9",
+      "executed_at": "2026-12-02T06:38:50.144148+00:00",
+      "scenario": "time_persistent",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "축제 정보의 출처나 시각을 확인할 수 없습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 8.64,
+        "valid_answer": false
+      },
+      "outcome": "unavailable",
+      "answer": "선택한 축제 정보를 확인할 수 없습니다.",
+      "evidence": [],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "time_missing",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "time_missing",
+          "explanation": "축제 ID·이름·지역이 요청과 일치하고, 기준일인 2026-11-26은 행사 기간에 포함됩니다. 출처는 tourapi로 표시되어 있지만, 갱신 시각 값 'invalid-time'은 ISO 8601 형식이 아니며 시간대도 확인할 수 없습니다. 원래 조건으로 다시 조회할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 364,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 117,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 481
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": "tourapi",
+          "last_synced_at": "invalid-time",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_invalid"
+      },
+      "elapsed_ms": 2524.93,
+      "final_valid_answer": false,
+      "passed": true,
+      "improved_valid_answer": false
+    },
+    {
+      "run_id": "c2e9d03c-bc3a-41e2-a5ec-729b093180f6",
+      "executed_at": "2026-12-02T06:38:52.688997+00:00",
+      "scenario": "time_persistent",
+      "model": "gpt-6.2-sol",
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "unavailable",
+        "answer": "축제 정보의 출처나 시각을 확인할 수 없습니다.",
+        "evidence": [],
+        "tool_calls": 1,
+        "elapsed_ms": 8.73,
+        "valid_answer": false
+      },
+      "outcome": "unavailable",
+      "answer": "선택한 축제 정보를 확인할 수 없습니다.",
+      "evidence": [],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        },
+        {
+          "name": "search_festivals",
+          "args": {
+            "q": "시험 축제",
+            "region": "SEOUL",
+            "date_from": "2026-11-26",
+            "date_to": "2026-11-26",
+            "status": "ongoing"
+          }
+        },
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": true,
+        "first_issue": "time_missing",
+        "judge_decision": {
+          "decision": "recheck",
+          "reason": "time_missing",
+          "explanation": "축제 ID·이름·지역이 요청과 일치하고, 기준일인 2026-11-26은 행사 기간에 포함됩니다. 출처는 명시되어 있지만, 갱신 시각인 'invalid-time'은 유효한 ISO 8601 일시가 아니며 시간대도 확인할 수 없습니다. 원래 조건으로 다시 조회할 가치가 있습니다.",
+          "usage": {
+            "input_tokens": 364,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_12h_tokens": 0,
+                "ttl_30m_tokens": 0
+              },
+              "cached_tokens": 0
+            },
+            "output_tokens": 118,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 482
+          },
+          "model": "gpt-6.2-sol"
+        },
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          },
+          {
+            "tool": "search_festivals",
+            "args": {
+              "q": "시험 축제",
+              "region": "SEOUL",
+              "date_from": "2026-11-26",
+              "date_to": "2026-11-26",
+              "status": "ongoing"
+            },
+            "ok": true
+          },
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": "tourapi",
+          "last_synced_at": "invalid-time",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "revised_evidence_invalid"
+      },
+      "elapsed_ms": 2535.92,
+      "final_valid_answer": false,
+      "passed": true,
+      "improved_valid_answer": false
+    },
+    {
+      "run_id": "fab5600c-0d00-4f1d-95a5-5758fc236a65",
+      "executed_at": "2026-12-02T06:38:52.705836+00:00",
+      "scenario": "valid_first",
+      "model": null,
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "answered",
+        "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+        "evidence": [
+          {
+            "festival_id": "F01",
+            "source": "tourapi",
+            "last_synced_at": "2026-11-26T09:00:00+09:00"
+          }
+        ],
+        "tool_calls": 1,
+        "elapsed_ms": 8.93,
+        "valid_answer": true
+      },
+      "outcome": "answered",
+      "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+      "evidence": [
+        {
+          "festival_id": "F01",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": false,
+        "first_issue": null,
+        "judge_decision": null,
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "first_evidence_valid"
+      },
+      "elapsed_ms": 7.83,
+      "final_valid_answer": true,
+      "passed": true,
+      "improved_valid_answer": false
+    },
+    {
+      "run_id": "d4d1eded-336a-46b0-9ea1-588a7d52ba1e",
+      "executed_at": "2026-12-02T06:38:52.721644+00:00",
+      "scenario": "valid_first",
+      "model": null,
+      "first_response_is_mock": true,
+      "model_hinted_issue": false,
+      "baseline": {
+        "outcome": "answered",
+        "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+        "evidence": [
+          {
+            "festival_id": "F01",
+            "source": "tourapi",
+            "last_synced_at": "2026-11-26T09:00:00+09:00"
+          }
+        ],
+        "tool_calls": 1,
+        "elapsed_ms": 8.26,
+        "valid_answer": true
+      },
+      "outcome": "answered",
+      "answer": "시험 축제: 시험 광장. 출처 tourapi, 자료 갱신 2026-11-26T09:00:00+09:00. (모의 데이터)",
+      "evidence": [
+        {
+          "festival_id": "F01",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "get_festival",
+          "args": {
+            "festival_id": "F01"
+          }
+        }
+      ],
+      "reflection": {
+        "case": "detail_evidence_recheck",
+        "judge_used": false,
+        "first_issue": null,
+        "judge_decision": null,
+        "tool_calls": [
+          {
+            "tool": "get_festival",
+            "args": {
+              "festival_id": "F01"
+            },
+            "ok": true
+          }
+        ],
+        "as_of": "2026-11-26",
+        "first_evidence": {
+          "festival_id": "F01",
+          "name": "시험 축제",
+          "region_code": "SEOUL",
+          "source": "tourapi",
+          "last_synced_at": "2026-11-26T09:00:00+09:00",
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-30",
+          "event_status": "ongoing"
+        },
+        "final_reason": "first_evidence_valid"
+      },
+      "elapsed_ms": 7.51,
+      "final_valid_answer": true,
+      "passed": true,
+      "improved_valid_answer": false
+    }
+  ]
+}
