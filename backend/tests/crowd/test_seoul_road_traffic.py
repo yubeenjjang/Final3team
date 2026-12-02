@@ -11,7 +11,7 @@ from api.services.seoul_road_traffic import SeoulRoadService
 from api.services.seoul_areas import SeoulArea
 
 ROOT = Path(__file__).resolve().parents[3]
-SAMPLE = ROOT / "output/followup_crowd_evidence/citydata_POI033.txt"
+SAMPLE = ROOT / "backend/tests/crowd/fixtures/citydata_POI033.txt"
 AREA = SeoulArea("POI033", "서울역", [[[(37.55, 126.97), (37.55, 126.98),
                                         (37.56, 126.98), (37.55, 126.97)]]])
 
