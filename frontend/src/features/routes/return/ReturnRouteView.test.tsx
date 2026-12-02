@@ -43,6 +43,13 @@ const ROUTE = {
       },
     ],
   }],
+  route_recommendations: {
+    fastest: { status: "available", candidate_id: "c1", reason: "소요 시간이 가장 짧아요." },
+    min_walk: { status: "insufficient", candidate_id: null, reason: "도보 거리 정보가 없어요." },
+    fewest_transfers: { status: "insufficient", candidate_id: null, reason: "환승 정보가 없어요." },
+    less_crowded: { status: "insufficient", candidate_id: null, reason: "혼잡 근거가 없어요." },
+    accessible: { status: "insufficient", candidate_id: null, reason: "편의 근거가 없어요." },
+  },
   notices: [NOTICE],
   is_mock: true,
 } satisfies ReadyRoute & { is_mock: boolean };
@@ -442,5 +449,24 @@ describe("F8 return route flow", () => {
       expect(screen.getAllByText(new RegExp(label)).length).toBeGreaterThan(0);
     }
     expect(screen.getByText("경로 정보: TMAP")).toBeInTheDocument();
+  });
+
+  it("compares existing TMAP candidates when the backend has not sent recommendation IDs", async () => {
+    await openWithFestival();
+    const first = ROUTE.route_candidates[0];
+    const second = { ...first, candidate_id: "c2", summary: "짧은 도보 경로", duration_min: 46, walk_m: 200, transfers: 1 };
+    const third = { ...first, candidate_id: "c3", summary: "무환승 경로", duration_min: 50, walk_m: 500, transfers: 0 };
+    reply({ ...ROUTE, provider: "tmap", route_recommendations: undefined, route_candidates: [first, second, third] });
+
+    findRoute();
+    await flush();
+
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: /도보 최소 · 짧은 도보 경로/ }));
+    expect(screen.getByTestId("route-detail-c2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /환승 최소 · 무환승 경로/ }));
+    expect(screen.getByTestId("route-detail-c3")).toBeInTheDocument();
+    expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("준비 중");
+    expect(fetchApi).toHaveBeenCalledTimes(2);
   });
 });

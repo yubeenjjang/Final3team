@@ -8,6 +8,7 @@ import {
 } from "@/components/KakaoMap";
 import type { ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
 import type { RoutePreference } from "./api";
+import { recommendationForRoute } from "./routeComparisonFallback";
 
 const MODE_DETAILS = {
   walk: { label: "도보", Icon: Footprints },
@@ -268,13 +269,12 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
   const [selectedPreference, setSelectedPreference] = useState<RoutePreference>("fastest");
   const [expandedPreference, setExpandedPreference] = useState<RoutePreference>();
   const choices = criteria.map(({ key, label, Icon }) => {
-    const recommendation = route.route_recommendations?.[key];
-    const fallback = key === "fastest" && !recommendation ? candidates[0] : undefined;
+    const recommendation = recommendationForRoute(route, key);
     const candidate = recommendation?.status === "available"
       ? candidates.find((item) => item.candidate_id === recommendation.candidate_id)
-      : fallback;
-    const reason = recommendation?.reason || (fallback ? "제공된 경로 후보예요." : "비교 근거가 부족해 준비 중이에요.");
-    const sameAsFastest = key !== "fastest" && candidate?.candidate_id === route.route_recommendations?.fastest?.candidate_id;
+      : undefined;
+    const reason = recommendation.reason;
+    const sameAsFastest = key !== "fastest" && candidate?.candidate_id === recommendationForRoute(route, "fastest").candidate_id;
     return { key, label, Icon, candidate, reason: sameAsFastest ? `${reason} 가장 빠른 경로와 같은 후보예요.` : reason };
   });
   const selected = choices.find((choice) => choice.key === selectedPreference)?.candidate ?? candidates[0];

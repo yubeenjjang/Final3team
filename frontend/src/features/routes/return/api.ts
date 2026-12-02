@@ -76,6 +76,16 @@ export interface RouteCandidate {
   transfers: number | null;
   fare_krw?: number | null;
   legs: RouteLeg[];
+  accessible_status?: "verified" | "partially_verified" | "unverified" | "blocked";
+  accessibility_score?: number | null;
+  accessibility_reason?: string | null;
+  crowd_evidence?: { status?: string; score?: number | null; coverage?: number | null };
+}
+
+export interface RouteRecommendation {
+  status: "available" | "insufficient";
+  candidate_id: string | null;
+  reason: string;
 }
 
 interface RouteEndpoint {
@@ -101,12 +111,9 @@ export interface ReadyRoute extends RouteResponse {
   origin: RouteEndpoint;
   destination: RouteEndpoint;
   route_candidates: RouteCandidate[];
+  crowd_comparison_status?: "compared" | "insufficient";
   direction?: RouteDirection;
-  route_recommendations?: Partial<Record<RoutePreference, {
-    status: "available" | "insufficient";
-    candidate_id: string | null;
-    reason: string;
-  }>>;
+  route_recommendations?: Partial<Record<RoutePreference, RouteRecommendation>>;
 }
 
 interface PendingRoute extends RouteResponse {
