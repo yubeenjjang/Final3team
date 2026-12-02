@@ -47,3 +47,24 @@ env_value() {
   fi
   printf '%s' "${value:-$default}"
 }
+
+# 설정값: 셸 환경변수 > .env > 기본값 (docker compose와 같은 우선순위)
+setting() {
+  local key="$1" default="${2:-}"
+  if [[ -n "${!key:-}" ]]; then printf '%s' "${!key}"; else env_value "$key" "$default"; fi
+}
+
+# .env의 KEY 값을 바꾸거나(빈 줄) 없으면 끝에 추가. 값은 영문·숫자·-·_ 만 쓴다(sed에 안전).
+set_env_value() {
+  local key="$1" value="$2"
+  if grep -qE "^(export[[:space:]]+)?${key}=" "$ENV_FILE"; then
+    sed -i -E "s|^(export[[:space:]]+)?${key}=.*$|${key}=${value}|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
+  chmod 600 "$ENV_FILE"
+}
+
+random_secret() {  # 43자, URL에 안전한 문자(영문·숫자·-·_) — fill_env_secrets.py의 token_urlsafe(32)와 같은 형식
+  head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'
+}

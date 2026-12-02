@@ -1,0 +1,206 @@
+# 놀다가 로컬 실행 가이드 (Docker, Ubuntu / WSL)
+
+> 대상: 팀원 누구나 · 환경: **Ubuntu 리눅스**(Windows는 WSL2 Ubuntu) · 작성 2026-12-02 권오현
+> 결과: 내 컴퓨터에서 **화면·API·DB·Redis·에이전트 워커·정기 작업** 전체가 Docker로 뜹니다.
+> 자세한 구조는 [`docker/README.md`](../docker/README.md), 설정 변수는 [환경설정 가이드](3team/환경설정_가이드.md)를 봅니다.
+
+## 한눈에 보기
+
+```bash
+git clone https://github.com/yubeenjjang/Final3team.git ~/Final3team   # 1. 받기 (WSL 홈 아래!)
+cd ~/Final3team
+cp .env.example .env                                                   # 2. 설정 파일
+cp ~/받은파일/db-backup-YYMMDD-hhmm.sql docker/backup/                  # 3. 팀 데이터 (선택)
+./docker/start.sh                                                      # 4. 실행 — 끝
+```
+
+브라우저에서 **http://localhost:3000** 을 엽니다. 처음 한 번은 이미지를 만드느라 몇 분 걸립니다.
+
+---
+
+## 0. 준비 (처음 한 번)
+
+### 0-1. Windows라면 WSL2 Ubuntu
+
+PowerShell(관리자)에서 실행하고 재부팅합니다. 이미 Ubuntu가 있으면 넘어갑니다.
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+이후 모든 명령은 **Ubuntu 터미널**에서 실행합니다.
+
+> ⚠ 저장소는 반드시 **WSL 홈(`~/`) 아래**에 받습니다. `/mnt/c/...`(Windows 드라이브)에 Windows용 Git으로 받으면 줄바꿈이 CRLF로 바뀌어 스크립트가 `$'\r': command not found`로 실패하고, 속도도 매우 느립니다.
+
+### 0-2. Docker 설치 (Ubuntu 안)
+
+Docker 공식 저장소로 설치합니다(집 PC Ubuntu 26.04에서 이 방식으로 동작 확인).
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker $USER     # sudo 없이 docker 쓰기
+```
+
+**터미널을 닫았다가 다시 열고** 확인합니다.
+
+```bash
+docker run --rm hello-world       # "Hello from Docker!" 가 나오면 성공
+docker compose version            # Docker Compose version v2 이상
+docker buildx version             # 있어야 함 (이미지 빌드에 사용)
+```
+
+- Docker Desktop(Windows)의 **WSL 연동**을 켜서 써도 됩니다. 이 경우 위 설치는 건너뜁니다.
+- `Cannot connect to the Docker daemon` 이 나오면: `sudo service docker start` (WSL에서 systemd가 꺼져 있는 경우)
+
+### 0-3. 메모리 (Windows만)
+
+화면 이미지를 만들 때 메모리를 꽤 씁니다. WSL 메모리가 4GB 미만이면 `C:\Users\<내 계정>\.wslconfig` 에 아래를 넣고 PowerShell에서 `wsl --shutdown` 후 Ubuntu를 다시 엽니다.
+
+```ini
+[wsl2]
+memory=6GB
+```
+
+---
+
+## 1. 저장소 받기
+
+```bash
+cd ~
+git clone https://github.com/yubeenjjang/Final3team.git
+cd Final3team
+git switch main          # 팀 통합본
+```
+
+이미 받아 두었다면 `git pull` 로 최신 `main`을 받습니다.
+
+## 2. 설정 파일 `.env` 만들기
+
+```bash
+cp .env.example .env
+```
+
+- **이것만으로 실행됩니다.** DB 비밀번호 3개와 `JWT_SECRET`은 비어 있으면 처음 `start.sh` 때 무작위 값으로 자동으로 채워집니다(내 컴퓨터 DB 전용이라 사람마다 달라도 됨).
+- 설정은 **저장소 맨 위 `.env` 하나**만 씁니다. `docker/compose/.env`는 이 파일을 가리키는 링크로 스크립트가 자동으로 만듭니다.
+- `.env`는 **Git에 올라가지 않습니다.** 채널·문서·커밋에 값을 쓰지 마세요.
+- 편집기로 열어 고칠 때는 **LF 줄바꿈**으로 저장합니다(VS Code 오른쪽 아래 `CRLF` → `LF`). CRLF면 `start.sh`가 멈추고 알려 줍니다.
+
+### API 키를 넣으면 실제 데이터로 바뀌는 기능
+
+키가 비어 있으면 해당 기능만 **모의 데이터**로 동작합니다. 실제 데이터가 필요하면 키 값을 팀 비공개 경로(DM)로 받아 `.env`에 채웁니다.
+
+| 기능 | `.env` 이름 | 키 없이 |
+|---|---|---|
+| 축제 검색·상세, 회원가입·로그인, 추천(5유형), 동행·친구·채팅 | (키 불필요, DB 사용) | ✅ 실제 동작 |
+| 날씨·방문 예측·버스 혼잡 | `DATA_GO_KR_SERVICE_KEY` + 각 `*_PROVIDER=real` | 모의 |
+| 서울 인파·도로·교통 돌발 | `SEOUL_OPEN_API_KEY` + `CROWD_PROVIDER=real` 등 | 모의 |
+| 지하철 도착 | `SEOUL_SUBWAY_API_KEY` | 모의 |
+| 주변 시설·귀가 2차 | `KAKAO_REST_API_KEY` | 모의 |
+| 지도 표시 | `NEXT_PUBLIC_KAKAO_JS_KEY` | 지도 자리에 안내 문구 |
+| 귀가 경로(TMAP) | `TMAP_APP_KEY` + `ROUTE_PROVIDER=real` | 모의 (**팀 전체 하루 10회** — 로컬은 `mock` 유지) |
+| AI 챗봇 | `OPENAI_API_KEY` + `ASSISTANT_PROVIDER=openai` | 모의 답변 (비용 발생 — 필요할 때만) |
+
+- `NEXT_PUBLIC_*`(지도 키 등)를 바꾸면 화면을 다시 빌드해야 합니다: `./docker/build.sh frontend && ./docker/restart.sh`
+- 카카오 지도 키는 **카카오 콘솔에 등록된 주소**에서만 동작합니다. 로컬은 `http://localhost:3000` 으로 접속하세요.
+
+## 3. 팀 데이터 넣기 (선택)
+
+DB 백업 파일(`db-backup-YYMMDD-hhmm.sql`)을 팀 비공개 경로로 받아 `docker/backup/` 에 넣습니다.
+
+```bash
+mkdir -p docker/backup
+cp ~/받은파일/db-backup-261202-1605.sql docker/backup/
+```
+
+- 처음 실행할 때 DB가 비어 있으면 **가장 최근 백업으로 자동 복원**합니다(축제 879건·회원 등).
+- 백업이 없으면 빈 DB로 시작합니다(표는 자동으로 만들어지지만 축제·회원이 0건).
+- 백업에는 실제 회원 데이터가 들어 있습니다. **Git에 올라가지 않게 막혀 있지만, 다른 곳에 올리거나 공유하지 마세요.**
+
+## 4. 실행
+
+```bash
+./docker/start.sh
+```
+
+처음 실행 때 자동으로 하는 일:
+1. `.env`의 빈 비밀값(DB 비밀번호 3개·`JWT_SECRET`)을 무작위로 채움
+2. 이미지 3개(`nol-backend`·`nol-agents`·`nol-frontend`)가 없으면 빌드 (몇 분)
+3. DB가 비어 있으면 `docker/backup/`의 최신 백업으로 복원
+4. 서비스 시작: `db`·`redis` → `migrate` → `role-passwords` → `api` → `web`·`agent-worker`, `scheduler`
+
+마지막에 아래처럼 6개가 보이면 성공입니다(`migrate`·`role-passwords`는 준비만 하고 끝나므로 목록에 없어도 정상).
+
+```
+nol-agent-worker   Up
+nol-api            Up (healthy)    127.0.0.1:8000->8000/tcp
+nol-db             Up (healthy)    127.0.0.1:5432->5432/tcp
+nol-redis          Up (healthy)
+nol-scheduler      Up
+nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
+```
+
+## 5. 확인
+
+| 확인 | 방법 | 정상 |
+|---|---|---|
+| 화면 | 브라우저 http://localhost:3000 | 홈·축제 목록이 보임 |
+| API 상태 | `curl -s http://127.0.0.1:8000/api/v1/health` | `"status":"ok","db":"ok","redis":"ok"` |
+| API 문서 | http://localhost:8000/docs | Swagger 화면 |
+| 축제 데이터 | `curl -s "http://127.0.0.1:8000/api/v1/festivals?size=1"` | `"total": 878` 근처, `"is_mock": false` (백업을 넣은 경우) |
+
+## 6. 평소 사용
+
+| 하고 싶은 것 | 명령 |
+|---|---|
+| 내리기 (데이터 유지) | `./docker/stop.sh` |
+| 다시 올리기 | `./docker/start.sh` |
+| 최신 `main` 받아서 반영 | `git pull` → `./docker/build.sh` → `./docker/restart.sh` |
+| 내가 고친 코드 반영 | `./docker/build.sh` (또는 `./docker/build.sh backend` 처럼 일부만) → `./docker/restart.sh` |
+| 로그 보기 | `docker logs -f nol-api` (화면: `nol-web`, DB: `nol-db`, 워커: `nol-agent-worker`) |
+| 상태 보기 | `docker ps --filter name=nol-` |
+| 이전 버전으로 되돌리기 | `docker images 'nol-*'` 로 버전 확인 → `BACKEND_VERSION=261202-1550 ./docker/start.sh` |
+| DB에 직접 접속 | `docker exec -it nol-db psql -U postgres -d noldaga` |
+
+- 이미지 이름: `nol-<이름>:<빌드 시각 YYMMDD-hhmm>` + `latest`. 빌드할 때마다 새 버전이 남습니다. 디스크가 부족하면 오래된 것만 `docker rmi nol-frontend:<버전>` 으로 지웁니다.
+- 코드만 바꾸고 `build.sh` 없이 `restart.sh`만 하면 **예전 이미지 그대로** 뜹니다.
+
+## 7. 문제 해결
+
+| 증상 | 원인 → 해결 |
+|---|---|
+| `$'\r': command not found` | 저장소가 CRLF로 받아짐 → WSL 홈(`~/`)에 다시 `git clone` |
+| `.env 이 CRLF(Windows) 줄바꿈입니다` | `.env`를 LF로 다시 저장 (`sed -i 's/\r$//' .env`) |
+| `permission denied ... docker.sock` | docker 그룹 미적용 → 터미널 다시 열기 (그래도 안 되면 `newgrp docker`) |
+| `Bind for 127.0.0.1:5432 failed: port is already allocated` | 내 컴퓨터에 다른 PostgreSQL이 5432 사용 → `.env`에 `NOL_DB_PORT=5433` (API·화면은 `NOL_API_PORT`·`NOL_WEB_PORT`) |
+| `DB 볼륨 'nol-db'이 이미 있는데 .env의 POSTGRES_PASSWORD가 비어 있습니다` | `.env`를 새로 만들어 예전 비밀번호를 잃음 → 예전 `.env`의 값을 넣기. 예전 데이터가 필요 없으면 아래 "처음부터 다시" |
+| `nol-api`가 `unhealthy` | `docker logs nol-api` 확인. DB 접속 오류면 `docker logs nol-role-passwords`·`nol-migrate` 확인 |
+| 화면은 뜨는데 지도가 안 나옴 | `NEXT_PUBLIC_KAKAO_JS_KEY` 비어 있음, 또는 `localhost:3000`이 아닌 주소로 접속. 키를 넣었으면 `./docker/build.sh frontend && ./docker/restart.sh` |
+| 축제가 0건 | 백업 없이 시작함 → 아래 "처음부터 다시" 후 백업을 넣고 `start.sh` |
+| 빌드 중 멈추거나 `Killed` | WSL 메모리 부족 → 0-3 참고 |
+
+### 처음부터 다시 (내 컴퓨터 DB를 지우고 백업으로 새로 시작)
+
+> ⚠ **내 컴퓨터의 docker DB 데이터가 모두 지워집니다**(내가 가입시킨 시험 회원 등). 팀 공용 데이터는 백업 파일·공용 서버에 있으므로 영향이 없습니다.
+
+```bash
+./docker/stop.sh
+docker volume rm nol-db           # DB 데이터 삭제 (되돌릴 수 없음)
+./docker/start.sh                 # 빈 DB → docker/backup/의 최신 백업으로 자동 복원
+```
+
+`./docker/stop.sh`는 실수 방지를 위해 `-v`(볼륨 삭제)를 막아 두었습니다. `docker compose down -v`도 쓰지 마세요.
+
+## 8. 지켜 주세요
+
+- `.env`와 `docker/backup/`의 파일은 **절대 Git·채널·문서에 올리지 않습니다**(둘 다 Git 제외로 막혀 있음).
+- TMAP(`ROUTE_PROVIDER=real`)·OpenAI(`ASSISTANT_PROVIDER=openai`)를 켤 때는 **팀에 먼저 알립니다**(하루 10회 한도·비용).
+- 이 구성은 **각자 컴퓨터 전용 DB**를 씁니다. 여기서 만든 회원·채팅은 다른 사람·공용 서버에 보이지 않습니다.
+- 포트는 내 컴퓨터(`127.0.0.1`)에만 열립니다. 외부에 열지 않습니다.

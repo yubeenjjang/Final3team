@@ -1,5 +1,7 @@
 # docker/ — 놀다가 전체 서비스 Docker 구성
 
+> 팀원이 처음 실행하는 방법(Docker 설치부터 문제 해결까지)은 [`Docs/RUN-LOCAL.md`](../Docs/RUN-LOCAL.md)를 보세요.
+
 모든 이미지·컨테이너 이름은 `nol-*`로 시작합니다(Compose 프로젝트 이름 `nol`).
 설정은 **저장소 맨 위 `.env` 하나**를 씁니다([환경설정 가이드](../Docs/3team/환경설정_가이드.md)). `docker/compose/.env`는 맨 위 `.env`를 가리키는 심볼릭 링크로, `docker/*.sh`를 실행하면 자동으로 만들어집니다(Git 제외). 그래서 `cd docker/compose && docker compose ps`처럼 직접 실행해도 같은 설정을 읽습니다.
 
@@ -19,17 +21,24 @@ docker/
 
 - `VERSION` = 마지막으로 **빌드에 성공한** 시각 `YYMMDD-hhmm`(한국 시각). 이미지에는 `nol-<이름>:<VERSION>`과 `:latest`를 함께 붙입니다. 빌드할 때마다 바뀌므로 Git에는 올리지 않습니다(`docker/.gitignore`).
 
-## 사용법 (저장소 루트에서)
+## 처음 실행 (Ubuntu / WSL, 저장소 루트에서)
 
 ```bash
-cp .env.example .env            # 처음 한 번. 값은 팀 비공개 경로로 받아 채움 (LF 줄바꿈)
-# .env에 DB 관리자 비밀번호 POSTGRES_PASSWORD도 필요 (빈 값 채우기: python3 infra/deployment/fill_env_secrets.py)
-./docker/build.sh               # 이미지 3개 빌드 (화면은 .env의 NEXT_PUBLIC_* 값이 빌드 때 굳음)
-./docker/start.sh               # 올리기
-curl -s http://127.0.0.1:8000/api/v1/health   # {"status":"ok","db":"ok","redis":"ok",...}
-# 화면: http://localhost:3000
+# 준비: WSL 홈(~/)에 저장소를 받고(/mnt/c 아래 X — CRLF 문제), Docker(Engine+compose 또는 Desktop WSL 연동) 설치
+cp .env.example .env            # 설정 파일 만들기 (LF 줄바꿈). API 키는 실제 데이터가 필요할 때 DM으로 받아 채움
+cp <받은 백업>.sql docker/backup/   # 팀 데이터로 시작하려면 (비공개 경로로 받은 db-backup-YYMMDD-hhmm.sql)
+./docker/start.sh               # 끝. 처음 한 번은 몇 분 걸림
+# 화면: http://localhost:3000   상태: curl -s http://127.0.0.1:8000/api/v1/health → "db":"ok","redis":"ok"
 ./docker/stop.sh                # 내리기 (데이터 유지)
 ```
+
+`start.sh`가 처음 실행 때 알아서 하는 일:
+1. `.env`의 `POSTGRES_PASSWORD`·`DB_USER_PASSWORD`·`DB_SERVICE_PASSWORD`·`JWT_SECRET`이 비어 있으면 **무작위 값으로 채움**(값은 출력 안 함, 권한 600). 각자 컴퓨터의 docker DB용이라 사람마다 달라도 됨. 이미 값이 있으면 그대로 둠(공용 DB를 쓰는 사람은 팀 값을 넣어 두면 됨).
+   - DB 볼륨이 이미 있는데 `POSTGRES_PASSWORD`만 비어 있으면 새로 만들지 않고 멈춤(기존 DB에 접속할 수 없게 되므로).
+2. 이미지(`nol-backend`·`nol-agents`·`nol-frontend` `latest`)가 없으면 **`build.sh`로 빌드**.
+3. DB가 비어 있으면 `docker/backup/`의 **최신 백업으로 복원**(아래 절). 백업이 없으면 빈 DB로 시작(표는 migrate가 만들고 축제·회원은 0건).
+
+API 키(TMAP·카카오·서울시·공공데이터·OpenAI 등)가 비어 있으면 그 기능만 모의 데이터로 동작합니다. 축제 검색·상세·회원가입·로그인은 DB만으로 동작합니다(`.env.example` 기본 `FESTIVAL_DATA=db`·`AUTH_PROVIDER=db`).
 
 | 하고 싶은 것 | 명령 |
 |---|---|

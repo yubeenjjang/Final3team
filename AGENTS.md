@@ -15,6 +15,7 @@
 
 | 문서 | 내용 |
 |---|---|
+| [`Docs/RUN-LOCAL.md`](Docs/RUN-LOCAL.md) | **내 컴퓨터(Ubuntu/WSL)에서 전체 서비스 실행** — `cp .env.example .env` → `./docker/start.sh` |
 | [`Docs/3team/GitHub_협업_규칙_및_디렉터리.md`](Docs/3team/GitHub_협업_규칙_및_디렉터리.md) | **폴더 구조와 사람별 담당**, 브랜치·병합 규칙 (이 문서가 최우선) |
 | [`Docs/3team/시스템_아키텍처.md`](Docs/3team/시스템_아키텍처.md) | 구성요소·요청 흐름·외부 API·Agent·Auto-Healing 위치 |
 | [`Docs/3team/Docker_배포_구성.md`](Docs/3team/Docker_배포_구성.md) | Docker Compose 구성(강사님 지시 `docker/` 구조), VM 배포·CI/CD·롤백 |
