@@ -155,12 +155,16 @@ def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: R
         "route_request_id", "route_status", "direction", "festival_id", "origin",
         "destination", "travel_mode", "route_preference", "route_candidates", "provider", "provider_tier",
         "queried_at", "verification_status", "completed_valid_route", "constraint_status", "coverage",
+        "route_recommendations",
         "score_version", "notices", "is_mock",
     }
     assert ready["provider"] == "tmap"
     assert ready["provider_tier"] == "primary"
     assert ready["route_status"] == "ready"
     assert ready["completed_valid_route"] is True
+    assert set(ready["route_recommendations"]) == {
+        "fastest", "min_walk", "fewest_transfers", "less_crowded", "accessible",
+    }
     assert ready["destination"] == {"type": "place", "label": "37.5,126.9"}
     assert routes.tmap.queries == [RouteQuery((37.5759, 126.9768), (37.5, 126.9), routes.clock.now)]
     assert routes.quota.calls == ["tmap"]
@@ -453,7 +457,7 @@ def test_P23_route_key_includes_direction_departure_control_and_provider(routes:
             "direction": "return", "festival_id": "fst_000001",
             "origin_type": "festival", "destination_type": "place",
             "origin": ["37.5759", "126.9768"], "destination": ["37.5000", "126.9000"],
-            "travel_mode": "transit", "route_preference": "fastest",
+            "travel_mode": "transit",
             "user_constraints": {"with_child": False, "wheelchair": False, "max_walk_m": None},
             "departure": "now", "departure_bucket": int(routes.clock.now.timestamp()) // 300,
             "control_version": "none", "provider": "tmap",
