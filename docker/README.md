@@ -10,10 +10,11 @@ docker/
 │  ├─ agents/    Dockerfile, VERSION   → nol-agents   (에이전트 워커)
 │  └─ frontend/  Dockerfile, VERSION   → nol-frontend (Next.js 화면)
 ├─ build.sh     모든 이미지 빌드 (일부만: ./docker/build.sh backend frontend)
-├─ start.sh     docker compose up -d
+├─ start.sh     docker compose up -d (DB가 비어 있으면 backup/의 최신 백업으로 먼저 복원)
 ├─ stop.sh      docker compose down   (볼륨은 남김, -v 막아 둠)
 ├─ restart.sh   stop → start
-└─ compose/compose.yaml
+├─ compose/compose.yaml
+└─ backup/     DB 백업 db-backup-YYMMDD-hhmm.sql (Git 제외 — 실제 회원 데이터)
 ```
 
 - `VERSION` = 마지막으로 **빌드에 성공한** 시각 `YYMMDD-hhmm`(한국 시각). 이미지에는 `nol-<이름>:<VERSION>`과 `:latest`를 함께 붙입니다. 빌드할 때마다 바뀌므로 Git에는 올리지 않습니다(`docker/.gitignore`).
@@ -37,6 +38,23 @@ curl -s http://127.0.0.1:8000/api/v1/health   # {"status":"ok","db":"ok","redis"
 | 로그 보기 | `docker logs -f nol-api` |
 | 상태 보기 | `docker ps --filter name=nol-` |
 | 다른 설정 파일 쓰기 | `ENV_FILE=/경로/.env ./docker/start.sh` |
+
+## DB 백업·자동 복원
+
+`start.sh`는 DB를 먼저 올린 뒤 **DB가 비어 있으면**(DB가 없거나 표가 0개) `docker/backup/db-backup-*.sql` 중 **파일 이름 시각이 가장 늦은 것**으로 복원하고 나머지 서비스를 시작합니다. 표가 하나라도 있으면 복원하지 않습니다(기존 데이터 보호).
+
+```bash
+# 백업 만들기 (DB 전체 + 계정, 권한 600)
+mkdir -p docker/backup && (umask 077; docker exec nol-db pg_dumpall -U postgres --clean --if-exists \
+  > docker/backup/db-backup-$(TZ=Asia/Seoul date +%y%m%d-%H%M).sql)
+
+RESTORE_FILE=docker/backup/db-backup-261202-1605.sql ./docker/start.sh   # 특정 파일로 복원
+NOL_RESTORE=0 ./docker/start.sh                                         # 비어 있어도 복원 안 함(빈 DB → migrate가 표 생성)
+```
+- 복원할 때 백업 안의 관리자 계정(`postgres`) 줄은 뺍니다 → 관리자 비밀번호는 `.env`의 `POSTGRES_PASSWORD` 그대로. 앱·서비스 계정 비밀번호는 이어서 `nol-role-passwords`가 `.env` 값으로 맞춥니다.
+- 백업 안의 DB 이름이 `.env`의 `DB_NAME`(기본 `noldaga`)과 같아야 합니다.
+- 백업에는 회원·채팅 등 실제 데이터와 계정 비밀번호 해시가 들어 있습니다. **`docker/backup/`은 Git에 올리지 않고**(`docker/.gitignore`), 팀원에게는 비공개 경로로만 전달합니다.
+- 이미 데이터가 있는 DB를 백업으로 되돌리려면 자동 복원이 아니라 직접 해야 합니다(되돌릴 수 없는 작업이라 스크립트가 하지 않음).
 
 ## 컨테이너
 

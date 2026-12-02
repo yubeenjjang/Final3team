@@ -19,3 +19,17 @@ need_env() {
 compose() {
   docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
 }
+
+# .env에서 값 하나 읽기 (파일을 실행하지 않고 KEY=VALUE 줄만 읽음). 없으면 두 번째 인자(기본값)
+env_value() {
+  local key="$1" default="${2:-}" line value=""
+  if [[ -f "$ENV_FILE" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      [[ "$line" =~ ^(export[[:space:]]+)?${key}=(.*)$ ]] || continue
+      value="${BASH_REMATCH[2]}"
+      value="${value%\"}"; value="${value#\"}"; value="${value%\'}"; value="${value#\'}"
+    done < "$ENV_FILE"
+  fi
+  printf '%s' "${value:-$default}"
+}
