@@ -56,10 +56,10 @@ def main() -> None:
     from shared.config import load_db_settings
     from shared.db.connection import create_service_engine
 
-    settings = load_db_settings()
     key = os.environ.get("OPENAI_API_KEY") or getpass("OpenAI API key (hidden): ")
     if not key.strip():
         raise SystemExit("OpenAI API key is required")
+    settings = load_db_settings()
     engine = create_service_engine(settings, connect_args={
         "connect_timeout": 5,
         "options": "-c default_transaction_read_only=on",

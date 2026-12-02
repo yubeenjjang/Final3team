@@ -5,6 +5,7 @@ import {
   buildOpenStreetMapLink,
   OpenStreetMap,
 } from "./OpenStreetMap";
+import { MAP_PALETTE } from "@/lib/mapPalette";
 
 const leafletMocks = vi.hoisted(() => ({
   polygon: vi.fn(() => ({
@@ -48,8 +49,8 @@ describe("OpenStreetMap", () => {
         areas={[{
           id: "crowd-1",
           label: "혼잡도 보통",
-          fillColor: "#facc15",
-          strokeColor: "#facc15",
+          fillColor: MAP_PALETTE.crowdYellow,
+          strokeColor: MAP_PALETTE.crowdYellow,
           paths: [[
             { lat: 37.57, lng: 126.97 },
             { lat: 37.58, lng: 126.97 },

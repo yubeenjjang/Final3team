@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "preserved_prior_files": 29,
+  "prior_files_changed": 0,
+  "authenticated_calls": 7,
+  "public_spec_calls": 3,
+  "bus_calls": 4,
+  "bus_min_interval_seconds": 30,
+  "tmap_calls": 0,
+  "kakao_routing_calls": 0,
+  "crosswalk_calls": 0,
+  "parking_specific_calls": 0,
+  "database_mapping": "HELD_CONFIG_MISSING",
+  "snapshot_substituted": false,
+  "saved_secret_matches": 0,
+  "tracked_changes": "",
+  "report_sections": 10
+}

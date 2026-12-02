@@ -202,7 +202,7 @@ def _map_response(mock_kakao, documents):
     return calls
 
 
-def _places(category="food", radius=1500, limit=10, festival_id="festival-a"):
+def _places(category="accommodation", radius=1500, limit=10, festival_id="festival-a"):
     origin = _stop()
     return kakao_places.nearby_places(
         category, origin.lat, origin.lng, radius, limit, festival_id=festival_id,
@@ -224,7 +224,7 @@ def test_nearby_groups_by_coordinates_or_road_building_number(mock_kakao):
     assert items[0].address == "서울 종로구 세종대로 136 (가상몰)"
 
 
-@pytest.mark.parametrize(("category", "code"), [("food", "FD6"), ("attraction", "AT4")])
+@pytest.mark.parametrize(("category", "code"), [("accommodation", "AD5"), ("attraction", "AT4")])
 def test_nearby_distributes_ten_across_distance_bands(mock_kakao, category, code):
     documents = [
         _nearby_document(f"place-{north_m}", north_m)
@@ -301,7 +301,7 @@ def test_facilities_endpoint_reuses_both_categories_and_returns_distance_order(m
         _nearby_document("far", -1100),
     ])
     url = "/api/v1/festivals/fst_000001/facilities"
-    params = {"categories": "food,attraction", "radius_m": 1500, "limit_per_category": 10}
+    params = {"categories": "accommodation,attraction", "radius_m": 1500, "limit_per_category": 10}
 
     with TestClient(app) as client:
         first = client.get(url, params=params)
@@ -310,4 +310,4 @@ def test_facilities_endpoint_reuses_both_categories_and_returns_distance_order(m
     assert first.status_code == second.status_code == 200
     assert first.json() == second.json()
     assert [item["distance_m"] for item in first.json()["items"]] == [100, 100, 500, 500, 1100, 1100]
-    assert Counter(call["category_group_code"] for call in calls) == {"FD6": 4, "AT4": 4}
+    assert Counter(call["category_group_code"] for call in calls) == {"AD5": 4, "AT4": 4}

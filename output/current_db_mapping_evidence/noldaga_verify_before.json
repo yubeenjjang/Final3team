@@ -1,0 +1,15 @@
+{
+  "database": "noldaga_verify",
+  "festivals": {
+    "md5": "011e200763526d18f1e6eba3b686b788",
+    "count": 1
+  },
+  "facilities": {
+    "md5": "d41d8cd98f00b204e9800998ecf8427e",
+    "count": 0
+  },
+  "festival_sources": {
+    "md5": "d41d8cd98f00b204e9800998ecf8427e",
+    "count": 0
+  }
+}

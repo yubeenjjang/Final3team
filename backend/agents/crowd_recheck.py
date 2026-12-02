@@ -1,7 +1,8 @@
 """Opt-in LangGraph rehearsal for rechecking stale nearby crowd readings.
 
-This graph uses injected tool responses. It is not connected to A06 or the
-production crowd API, which currently has no cache-bypass contract.
+This graph uses injected tool responses. The production Festival graph has a
+separate authenticated cache-bypass call for live rechecks.
+This rehearsal graph is not connected to A06.
 """
 
 from __future__ import annotations

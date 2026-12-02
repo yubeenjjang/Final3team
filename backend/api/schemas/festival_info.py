@@ -23,7 +23,7 @@ class Coverage(BaseModel):
 class SourceError(BaseModel):
     code: Literal[
         "FESTIVAL_LOCATION_UNKNOWN", "REGION_UNSUPPORTED", "SOURCE_HTTP_ERROR",
-        "SOURCE_RESULT_ERROR", "SOURCE_STALE",
+        "SOURCE_RESULT_ERROR", "SOURCE_RETRY_DELAYED", "SOURCE_STALE", "SOURCE_NOT_CONFIGURED",
     ]
     message: str
     retryable: bool
@@ -244,6 +244,8 @@ class NearbyCrowdArea(BaseModel):
     status: Literal["ok", "stale", "unavailable"]
     data: CrowdArea | None = None
     is_estimate: bool | None = None
+    last_success_used: bool = False
+    latest_fetch_failed: bool = False
     error: SourceError | None = None
     center: GeoPoint | None = None
     boundary: list[list[GeoPoint]] | None = None

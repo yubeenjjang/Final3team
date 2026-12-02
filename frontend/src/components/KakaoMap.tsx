@@ -23,6 +23,7 @@ export interface KakaoMapMarker extends KakaoMapPoint {
   title?: string;
   label?: string;
   icon?: MapMarkerIcon;
+  iconUrl?: string;
   variant?: "festival" | "transport" | "food" | "safety" | "route-walk" | "route-bus" | "route-subway" | "route-transfer";
   selected?: boolean;
   caption?: string;
@@ -303,8 +304,15 @@ function createMarkerElement(
   ].filter(Boolean).join(" ");
   const symbol = document.createElement("span");
   symbol.className = "festival-map-marker__symbol";
-  const iconMarkup = getMapMarkerIconMarkup(marker.icon);
-  if (iconMarkup) symbol.innerHTML = iconMarkup;
+   const iconMarkup = getMapMarkerIconMarkup(marker.icon);
+   if (marker.iconUrl?.startsWith("/map/")) {
+     const image = document.createElement("img");
+     image.src = marker.iconUrl;
+     image.alt = "";
+     image.width = 24;
+     image.height = 28;
+     symbol.appendChild(image);
+   } else if (iconMarkup) symbol.innerHTML = iconMarkup;
   else symbol.textContent = marker.label ?? "●";
   symbol.setAttribute("aria-hidden", "true");
   button.appendChild(symbol);

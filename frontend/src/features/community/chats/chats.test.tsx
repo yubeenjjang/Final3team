@@ -85,7 +85,7 @@ describe("Chat screens", () => {
     });
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.searchParams.get("filter") === "past") {
         return Response.json(
           { error: { code: "HTTP_ERROR", message: "채팅방 오류" } },
@@ -118,7 +118,7 @@ describe("Chat screens", () => {
     });
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/chat-rooms")) {
         return Response.json({
           items: [
@@ -160,7 +160,7 @@ describe("Chat screens", () => {
 
     let ticketCount = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/chat-rooms")) {
         return Response.json({
           items: [
@@ -369,7 +369,7 @@ describe("Chat screens", () => {
     });
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/chat-rooms")) {
         return Response.json({
           items: [
@@ -453,7 +453,7 @@ describe("Chat screens", () => {
     });
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/chat-rooms")) {
         return Response.json({
           items: [

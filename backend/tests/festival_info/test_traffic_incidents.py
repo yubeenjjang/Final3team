@@ -121,6 +121,28 @@ def test_traffic_filters_merges_and_caches_national_and_seoul_feeds(upstream):
     assert sorted(calls) == ["police", "police", "topis", "topis"]
 
 
+def test_traffic_uses_topis_without_police_url(upstream, monkeypatch):
+    monkeypatch.delenv("POLICE_INCIDENT_API_URL")
+    calls, _ = upstream(topis="seoul_topis_traffic_synthetic.xml")
+    with TestClient(app) as client:
+        body = client.get(_url()).json()
+    assert body["status"] == "ok" and body["is_mock"] is False
+    assert body["coverage"] == {"scope": "seoul_only", "region_code": "SEOUL", "supported": True}
+    assert body["source"] == "seoul_topis"
+    assert calls == ["topis"]
+
+
+def test_traffic_reports_missing_sources_without_crashing(upstream, monkeypatch):
+    monkeypatch.delenv("POLICE_INCIDENT_API_URL")
+    monkeypatch.delenv("SEOUL_OPEN_API_KEY")
+    calls, _ = upstream()
+    with TestClient(app) as client:
+        body = client.get(_url()).json()
+    assert body["status"] == "unavailable" and body["is_mock"] is False
+    assert body["error"]["code"] == "SOURCE_NOT_CONFIGURED"
+    assert body["items"] == [] and calls == []
+
+
 def test_traffic_merge_requires_distance_time_and_shared_event_evidence():
     start = _NOW - timedelta(minutes=10)
     end = _NOW + timedelta(minutes=10)

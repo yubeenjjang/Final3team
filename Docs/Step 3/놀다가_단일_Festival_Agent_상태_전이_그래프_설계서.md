@@ -6,6 +6,7 @@
 
 이 문서는 11/27 M03 제출을 위한 **단일 Festival Agent의 상태 전이 그래프**를 설계한다. Step3 가이드의 9개 항목에 따라 담당 범위, 상태·노드·전이, 도구와 오류 처리, 종료 조건을 정리했다. 구현·실조회·시험 근거와 후속 계획은 각 절과 부록에서 구분한다.
 
+
 ### 목차
 
 1. 목적과 범위 — 담당 질문, 다른 Agent와의 경계, 실제·모의 자료 구분
@@ -30,6 +31,7 @@
 | 실행 기준 | 실조회 `dayoung dc35ad5` · 11/27 제출용 병합 후 시험의 **코드 기준 `main 0fda8fd`** |
 | 시험 증빙 | 개인 브랜치 시험과 병합 후 시험을 [실조회·시험 증빙](evidence/Festival_live_2026-11-26.md) 및 부록 D에 구분해 기록 |
 | 문서 정본·남은 확인 | 이 설계서와 연결된 증빙의 **`main` 최신본**을 제출 대상으로 삼는다. 제출 직전 `git rev-parse HEAD`로 문서 커밋을 고정하고, 제출 링크에서 두 파일이 열리는지와 접수 상태를 확인한다. |
+
 
 ---
 
@@ -62,6 +64,7 @@ Festival Agent는 경로를 만들거나 귀가 조회·장애 진단·복구 �
 | 조회 | 현재 확인한 범위 | 첫 시연에서의 표기 기준 |
 |---|---|---|
 | 축제 검색·상세 | TourAPI 적재 DB 응답의 수동 확인·재생에 이어 11/24 교육장 내부 네트워크에서 Agent의 직접 HTTP 검색·상세 호출이 통과했다(A-11). | 직접 연결된 실제 DB 조회로 표시할 수 있다. |
+
 | 서울 주변 혼잡 | 11/23 숭례문 응답의 직접 조회·재생과 11/24 숭례문 `unsupported` 직접 연결은 당시 기록으로 구분한다(A-8부터 A-11까지). 11/26 서울빛초롱축제는 Agent 직접 HTTP 복합 호출에서 `is_mock:false`, 공급원 `ok`, Agent `answered`, 관측 시각 `2026-11-26T09:00:00+09:00`을 확인했다(A-14). 후속 A-15 재실행의 관측 시각은 `2026-11-26T10:00:00+09:00`이었다. | 실제 연결 확인 범위는 서울빛초롱축제 1건이다. 첫 시연에서 모의 혼잡 응답을 사용하면 화면·답변·발표 자료에 **모의 데이터**라고 표시한다. |
 | 공식 공지 | 모의 API의 계약과 상태 전이만 확인했다. | 공식 원본 공급원이 연결되기 전에는 현장 공지로 제시하지 않는다. |
 
@@ -121,6 +124,7 @@ flowchart TD
 **현재 구현:** LLM 호출과 프롬프트는 없다. 호출자가 이미 분류한 `FestivalRequest`를 넘기며, `interpret` 노드는 자연어 추론 대신 `intent`의 담당 범위만 검사한다. 따라서 모델명·프롬프트 버전·JSON 파싱 성공률을 현재 실행 결과로 기재하지 않는다.
 
 **문서에 정해진 역할:** 기획서 6.1절은 Supervisor가 축제 선택·의도를 파악하고 필요한 경우 Festival을 호출하도록 정한다. API 설계서 3절은 사용자 챗봇 요청의 `message`, `context.festival_id`, `reference_date`를 정의한다. WBS W22 축제 질의·도구·상태 정의, W23 상태 전이 설계, W24 DB·혼잡 조회 구현, W25 설계서 검토·제출과 M03은 단일 Festival Agent의 상태·전이·종료·단독 실행을 11/27 범위로 두고, 5개 Agent의 상세 협업 계약은 W44(5개 에이전트 역할·도구·상태 설계) 이후로 배치한다. 따라서 **이번 단독 시험은 현재 구현된 구조화 `FestivalRequest`로 재현**하며, 아직 연결되지 않은 자연어 분류나 모델 성능을 시험 결과로 기록하지 않는다.
+
 
 **후속 연결 설계안:** 실제 협업에서는 Supervisor가 사용자 질문의 의도·선택 축제·조건을 구조화해 Festival에 전달하고, Festival이 누락값·축제 ID·출처를 재검증한다. 아래 표는 후속 자연어/LLM 연결을 위한 설계안이며, 현재 실행 계약이나 11/27 제출 선결 조건이 아니다. 모델·프롬프트와 Supervisor→Festival 세부 필드는 팀의 해당 구현 단계에서 확정한다.
 
@@ -390,6 +394,7 @@ API의 작업 상태(`queued/running/...`)와 LangGraph의 노드·State는 별�
 
 **11/23 당시 기록:** `origin/ohyun`의 축제 목록·상세 API는 `FESTIVAL_DATA=db`일 때 PostgreSQL을 조회하고, DB 응답에 `is_mock:false`를 넣었다. **이 절을 처음 작성할 때 혼잡 API는 모의 응답이었으며, 이후 W89(축제·서울 지원 장소 검증 매핑·혼잡/전망 API) 실제 모드가 추가됐다(A-7부터 A-10까지 참조).** DB 연동 시험 `backend/tests/ingestion/test_i12_catalog_db.py`는 일회용 PostgreSQL의 `TEST_DB_URL`·`TEST_DB_APP_URL`이 있어야 실행되며, 당시 작업 환경에는 해당 접속 설정과 `DB_USER_PASSWORD`가 없다. 맥북 Safari에서 실제 DB의 목록·상세 **한 건을 수동 확인**했지만, **Festival Agent의 실제 DB 단독 E2E와 서울 혼잡 연동은 검증하지 않았다.**
 
+
 전국 DB·서울 혼잡 조회 구현(W24)의 확인 순서는 다음과 같다.
 
 1. W100(축제 DB 업서트·정기 수집)에서 승인·게시된 실제 축제 데이터를 복수 지역으로 적재하고, 별도 시험 DB 접속 정보가 준비됐는지 확인한다. 접속 정보는 문서나 로그에 남기지 않는다.
@@ -470,6 +475,7 @@ uv run --with-requirements agents/requirements.txt python -m agents.check_festiv
 
 따라서 A-7의 재시험 명령을 새 ID와 `--require-crowd-answered`로 갱신했다. **다영님이 교육장 내부 네트워크에 연결된 맥북에서 `dayoung f242684`를 임시 폴더에 받아 직접 실행한 결과**, 진행 축제 검색 `total=1`, 예정 축제 검색 `total=12`, 첫 검색 결과 상세 `answered`·`source=tourapi`였다. 이어 서울빛초롱축제의 공개 상세는 `answered`, 혼잡은 `provider_status=ok`, `agent_outcome=answered`, `is_estimate=False`였다. 실행기는 검색·상세·혼잡 응답의 `is_mock:false`를 요구하며, 새 옵션은 실제 혼잡 `answered`가 아니면 오류로 종료한다. 이번 실행은 오류 없이 끝났으므로 **서울빛초롱축제 1건의 실제 DB·혼잡 API와 Festival Agent 직접 HTTP 연결을 확인**했다. 다만 터미널 출력에는 혼잡 관측 시각·구역 이름이 없어 그 값은 이번 증빙으로 확정하지 않는다. A-8부터 A-11까지의 과거 실행 기록은 당시 결과로 유지한다.
 
+
 별도 접속 환경에서의 재시도는 첫 `ongoing` 검색이 `TOOL_TIMEOUT`으로 종료되어 실자료 검증 근거로 사용하지 않는다. 앞 문단의 직접 HTTP 성공 기록은 이와 구분한다.
 
 ### A-13. Function Calling 공통 도구 실행기 연결 후 재시험 (2026-11-24)
@@ -537,6 +543,7 @@ uv run --with-requirements agents/requirements.txt python -m agents.check_festiv
 - **시간 예산 반영본:** 11/26 `dayoung 45be6ed`, 같은 환경에서 Festival 단독 시험 `Ran 36 tests in 0.080s`, `OK`; `python -m agents.check_festival_budget`은 30.1초 가상 경계·4회 호출 상한 두 사례를 모두 `partial`로 확인했다. 벽시계 경과와 부분 답변은 [증빙](evidence/Festival_live_2026-11-26.md)에 있다.
 - **늦은 성공 응답 반영본:** 11/26 `dayoung f454e7e`, Windows·Python 3.12.15에서 LangGraph 설치 후 Festival 단독 시험 `Ran 37 tests`, `OK`. 혼잡 성공 응답이 30초를 넘겨 도착하면 그 내용을 버리고 상세 근거와 혼잡 미확인 안내를 포함한 `partial`로 끝나는 신규 시험을 포함한다. `check_festival_budget`의 2회·4회 호출 사례도 모두 `partial`이었다. [환경·명령·결과](evidence/Festival_live_2026-11-26.md)를 따른다.
 - **11/27 제출 시험의 코드 기준:** `main 0fda8fd`에서 다영님이 Festival 단독 **37개 통과**, 백엔드 전체 **51개 통과·하위 시험 2개 통과**, 시간 제한·4회 호출 상한 재현 사례 **각각 `partial` 종료**를 확인했다. 태경님 최종 검토도 완료됐다. 이 결과는 실행 코드 `0fda8fd`에 귀속한다. `main c3526bc`는 설계서와 증빙을 처음 함께 기록한 문서 커밋이며, `0fda8fd..c3526bc`의 변경은 두 Markdown 파일뿐이다. 제출할 문서의 정확한 커밋은 제출 직전 `main`에서 확인한다. Windows·Python 3.12.15, `backend/`의 `uv` 단독 명령과 저장소 루트의 `PYTHONPATH=backend` 설정을 사용했다. [증빙](evidence/Festival_live_2026-11-26.md)에 정확한 명령·터미널 출력·시험 한계를 붙였다.
+
 - **환경 구분:** Windows 환경에도 LangGraph를 설치해 최신 37개를 실행했다. 기존 35개와 시간 예산 반영본 36개 기록은 macOS 실행 결과다. 시간 예산 시험은 가상 시계와 고정 응답을 사용하는 재현 시험이며 실제 HTTP 장애 지연을 측정한 결과로 쓰지 않는다.
 
 ## 참고 파일
@@ -546,4 +553,3 @@ uv run --with-requirements agents/requirements.txt python -m agents.check_festiv
 - `Docs/Step 1/놀다가_WBS.md` — W22 축제 질의·도구·상태 정의, W23 상태 전이 설계, W24 DB·혼잡 조회 구현, W25 설계서 검토·제출 및 M03(11/27)
 - `Docs/Step 2/API_설계문서.md` — 도구 목록·공통 출력·실패 규칙
 - `Docs/Step 2/handoff/에이전트_도구_인계.md` — Festival Agent 도구 계약 및 모의 API 현황
-

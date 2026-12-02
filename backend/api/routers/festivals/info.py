@@ -1,6 +1,9 @@
+import hmac
+import os
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Path, Query, Request
+from api.errors import ApiError
 
 from api.providers.traffic_incidents import DEFAULT_RADIUS_M, MAX_RADIUS_M, MIN_RADIUS_M
 from api.schemas.festival_info import (
@@ -8,7 +11,7 @@ from api.schemas.festival_info import (
     TrafficIncidentType, TransitMode, TransitResponse, VisitForecastResponse, WeatherResponse,
 )
 from api.schemas.festivals import FESTIVAL_ID_PATTERN
-from api.services import crowd_map, facilities, mock_festival_info, real_festival_info, seoul_crowd
+from api.services import crowd_map, facilities, metro_map, mock_festival_info, real_festival_info, seoul_crowd
 
 router = APIRouter(prefix="/festivals")
 FestivalId = Annotated[str, Path(pattern=FESTIVAL_ID_PATTERN)]
@@ -16,9 +19,19 @@ Scenario = Annotated[str | None, Header(alias="X-Mock-Scenario")]
 
 
 @router.get("/{festival_id}/crowd-map")
-async def get_crowd_map(request: Request, festival_id: FestivalId) -> dict[str, object]:
-    result = await crowd_map.get_crowd_map(festival_id)
+async def get_crowd_map(request: Request, festival_id: FestivalId,
+                        include_population: bool = True, include_roads: bool = True,
+                        include_metro_access: bool = True) -> dict[str, object]:
+    result = await crowd_map.get_crowd_map(festival_id, include_population=include_population,
+                                            include_roads=include_roads, include_metro_access=include_metro_access)
     request.state.result_status = result["layers"]["population"]["status"]
+    return result
+
+
+@router.get("/{festival_id}/metro-stations")
+async def get_metro_stations(request: Request, festival_id: FestivalId) -> dict[str, object]:
+    result = await metro_map.list_stations(festival_id)
+    request.state.result_status = result["status"]
     return result
 
 
@@ -110,9 +123,15 @@ async def get_visit_forecast(
 @router.get("/{festival_id}/crowd")
 async def get_crowd(
     request: Request, festival_id: FestivalId, scenario: Scenario = None,
+    recheck: bool = False,
+    recheck_token: Annotated[str | None, Header(alias="X-Crowd-Recheck-Token")] = None,
 ) -> RealCrowdResponse | CrowdResponse:
+    if recheck:
+        expected = os.environ.get("CROWD_RECHECK_TOKEN", "")
+        if not expected or not recheck_token or not hmac.compare_digest(recheck_token, expected):
+            raise ApiError(403, "CROWD_RECHECK_FORBIDDEN", "혼잡 원본 재조회 권한이 없습니다.")
     if seoul_crowd.uses_real_crowd():
-        result = await seoul_crowd.get_service().get_crowd(festival_id)
+        result = await seoul_crowd.get_service().get_crowd(festival_id, bypass_cache=recheck)
     else:
         result = await mock_festival_info.get_crowd(festival_id, scenario)
     request.state.result_status = result.status

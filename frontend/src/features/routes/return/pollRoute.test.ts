@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getReturnRoute } from "./api";
+import { getRoute } from "./api";
 import { pollRoute } from "./pollRoute";
 
-vi.mock("./api", () => ({ getReturnRoute: vi.fn() }));
+vi.mock("./api", () => ({ getRoute: vi.fn() }));
 
-const fetchStatus = vi.mocked(getReturnRoute);
+const fetchStatus = vi.mocked(getRoute);
 const access = { id: "rr_test01", token: "rrt_test" };
 const processing = { route_request_id: access.id, route_status: "processing", retry_after_s: 2 } as const;
 const ready = {
@@ -35,7 +35,7 @@ describe("F8 pollRoute", () => {
     await vi.advanceTimersByTimeAsync(1999);
     expect(fetchStatus).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(fetchStatus).toHaveBeenCalledExactlyOnceWith(access, signal);
+    expect(fetchStatus).toHaveBeenCalledExactlyOnceWith("return", access, signal);
     await vi.advanceTimersByTimeAsync(2999);
     expect(fetchStatus).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1001);
@@ -79,7 +79,7 @@ describe("F8 pollRoute", () => {
     const result = pollRoute(access, controller.signal, 0);
 
     await expect(result).rejects.toMatchObject({ name: "AbortError" });
-    expect(fetchStatus).toHaveBeenCalledExactlyOnceWith(access, controller.signal);
+    expect(fetchStatus).toHaveBeenCalledExactlyOnceWith("return", access, controller.signal);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

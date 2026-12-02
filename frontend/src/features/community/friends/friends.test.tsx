@@ -43,7 +43,7 @@ describe("Friends screen", () => {
 
     let accepted = false;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/friends")) {
         return Response.json({
           items: accepted
@@ -132,7 +132,7 @@ describe("Friends screen", () => {
     });
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/friends")) {
         return Response.json(
           { error: { code: "HTTP_ERROR", message: "친구 목록 오류" } },

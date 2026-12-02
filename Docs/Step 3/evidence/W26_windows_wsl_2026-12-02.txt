@@ -1,0 +1,17 @@
+W26 로컬 집중 시험 — 2026-12-02
+코드 커밋: dayoung 2a27e7c
+환경: 집 PC, WSL Ubuntu, Python 3.14.8
+실행 위치: backend/
+
+$ python -m pytest tests/agents/test_conversation_memory.py tests/api/test_assistant_conversation_redis_failure.py tests/api/test_assistant_worker.py -q --disable-warnings
+.....................                                                [100%]
+21 passed, 17 warnings, 4 subtests passed in 3.83s
+
+$ python -m pytest tests/agents -q --disable-warnings
+.................................................................. [ 55%]
+....................................................            [100%]
+118 passed, 17 warnings, 15 subtests passed in 2.85s
+
+Python 명령은 WSL의 Python 3.14.8 가상환경을 사용했다.
+테스트에서 공용 DB·실제 모델·챗봇 화면은 사용하지 않았다.
+두 시험 범위는 겹치므로 통과 수를 합산하지 않는다.

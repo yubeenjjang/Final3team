@@ -86,7 +86,10 @@ export function OpenStreetMap({ center, focusPoint, title, markers = [], areas =
       if (cancelled || !map) return;
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = markers.map((point) => {
-        const symbol = getMapMarkerIconMarkup(point.icon) ?? point.label;
+        const safeIconUrl = point.iconUrl?.startsWith("/map/") ? point.iconUrl : null;
+        const symbol = safeIconUrl
+          ? `<img src="${safeIconUrl}" alt="" width="24" height="28" />`
+          : getMapMarkerIconMarkup(point.icon) ?? escapeHtml(point.label ?? "●");
         const icon = leaflet.divIcon({
           className: "",
           html: `<span class="festival-map-marker festival-map-marker--${point.variant ?? "festival"}${point.centered ? " festival-map-marker--centered" : ""}${point.selected ? " festival-map-marker--selected" : ""}" aria-hidden="true"><span class="festival-map-marker__symbol">${symbol}</span>${point.caption ? `<span class="festival-map-marker__caption">${escapeHtml(point.caption)}</span>` : ""}</span>`,
