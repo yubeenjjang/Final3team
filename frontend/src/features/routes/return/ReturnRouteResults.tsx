@@ -6,7 +6,7 @@ import {
   type KakaoMapPoint,
   type KakaoMapStyledPolyline,
 } from "@/components/KakaoMap";
-import type { ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
+import type { CrowdObservationV2, ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
 import type { RoutePreference } from "./api";
 import { recommendationForRoute } from "./routeComparisonFallback";
 import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
@@ -171,15 +171,55 @@ function walkEndpoints(candidate: RouteCandidate, legIndex: number, route: Ready
   return [start, end];
 }
 
-function RouteDetail({ candidate, route }: { candidate: RouteCandidate; route: ReadyRoute }) {
+function observationText(observations: CrowdObservationV2[] | undefined): string {
+  const fresh = observations?.filter((item) => item.status === "available" && item.level) ?? [];
+  if (!fresh.length) return "확인된 관측값 없음";
+  const levels = [...new Set(fresh.map((item) => item.level))].join(" · ");
+  return `${levels} · ${fresh.length}곳 관측`;
+}
+
+function observationSources(observations: CrowdObservationV2[] | undefined): string | null {
+  const fresh = observations?.filter((item) => item.status === "available") ?? [];
+  const sources = [...new Set(fresh.map((item) => item.source).filter(Boolean))];
+  const dates = [...new Set(fresh.map((item) => item.observed_at).filter(Boolean))];
+  if (!sources.length && !dates.length) return null;
+  return `출처 ${sources.map((source) => source === "seoul_citydata" ? "서울시 실시간 도시데이터" : source).join(" · ") || "미표기"} · 관측 시각 ${dates.join(" · ") || "미표기"}`;
+}
+
+function CrowdEvidence({ candidate }: { candidate: RouteCandidate }) {
+  const evidence = candidate.crowd_evidence_v2;
+  if (!evidence || !Number.isFinite(evidence.score)) return null;
+  const percent = (rate?: number | null) => rate != null && Number.isFinite(rate) ? `${Math.round(rate * 100)}%` : "확인 불가";
+  const observations = [...(evidence.signals?.P?.areas ?? []), ...(evidence.signals?.S?.points ?? [])];
+  const sourceText = observationSources(observations);
+  return (
+    <section aria-label="혼잡 적음 비교 근거" className="mb-4 rounded-xl border border-line-light bg-surface-soft/60 p-3 text-xs text-muted">
+      <strong className="block text-sm text-ink">혼잡 비교 점수 {evidence.score?.toFixed(2)}점</strong>
+      <p className="mt-1">낮을수록 유리한 비교 점수예요. 실제 혼잡률이 아니며 확인된 구간만 반영해요.</p>
+      {evidence.coverage_scope === "provided_walk_only" ? (
+        <p className="mt-1 font-semibold text-ink">첫·끝 도보 구간은 카카오가 제공하지 않아 비교 점수에 포함하지 않았어요. 표시된 관측률은 제공된 도보 구간 기준이에요.</p>
+      ) : null}
+      <dl className="mt-2 grid gap-1">
+        <div><dt className="inline font-bold text-ink">보행 구간 주변 인구 혼잡도</dt><dd className="inline"> · {observationText(evidence.signals?.P?.areas)} · 제공된 도보 시간 관측 {percent(evidence.coverage?.P_time)}</dd></div>
+        <div><dt className="inline font-bold text-ink">지하철역 주변 인구 혼잡도</dt><dd className="inline"> · {observationText(evidence.signals?.S?.points)} · 대상 역 관측 {percent(evidence.coverage?.S)}</dd></div>
+      </dl>
+      {sourceText ? <p className="mt-2">{sourceText}</p> : null}
+      <p className="mt-1">관측되지 않은 구간과 도로 소통은 점수에 포함하지 않았어요.</p>
+    </section>
+  );
+}
+
+function RouteDetail({ candidate, route, showCrowd }: { candidate: RouteCandidate; route: ReadyRoute; showCrowd: boolean }) {
   return (
     <div className="border-t border-line-light bg-surface px-4 pb-4 pt-3" data-testid={`route-detail-${candidate.candidate_id}`}>
       <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-muted">
         <span>총 {candidate.duration_min != null ? `${candidate.duration_min}분` : "시간 정보 없음"}</span>
         {candidate.fare_krw != null ? <span>{candidate.fare_krw.toLocaleString("ko-KR")}원</span> : null}
-        {candidate.walk_m != null ? <span>도보 {candidate.walk_m.toLocaleString("ko-KR")}m</span> : null}
+        {candidate.walk_m != null ? <span>{candidate.walk_m_scope === "provided_segments_only" ? "제공된 도보" : "도보"} {candidate.walk_m.toLocaleString("ko-KR")}m</span> : null}
         {candidate.transfers != null ? <span>환승 {candidate.transfers}회</span> : null}
       </div>
+
+      {showCrowd ? <CrowdEvidence candidate={candidate} /> : null}
 
       <ol className="space-y-0" aria-label={`${candidate.summary} 상세 경로`}>
         {candidate.legs.map((leg, legIndex) => {
@@ -378,7 +418,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                           <span className="inline-flex items-center gap-1">
                             <Footprints size={13} aria-hidden="true" />
                             {candidate.walk_m != null
-                              ? `도보 ${candidate.walk_m.toLocaleString("ko-KR")}m`
+                              ? `${candidate.walk_m_scope === "provided_segments_only" ? "제공된 도보" : "도보"} ${candidate.walk_m.toLocaleString("ko-KR")}m`
                               : "도보 정보 없음"}
                           </span>
                           <span className="inline-flex items-center gap-1">
@@ -422,7 +462,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                       })}
                     </span>
                   </button>
-                  {expanded ? <RouteDetail candidate={candidate} route={route} /> : null}
+                  {expanded ? <RouteDetail candidate={candidate} route={route} showCrowd={key === "less_crowded" && route.score_version === "crowd-v2" && route.crowd_evidence_kind === "observed" && !route.is_mock} /> : null}
                 </li>
               );
             })}

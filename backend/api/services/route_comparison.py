@@ -31,7 +31,11 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
         )
 
     available("fastest", best("duration_min", "transfers", "walk_m"), "소요 시간이 가장 짧은 후보예요.")
-    available("min_walk", best("walk_m", "duration_min", "transfers"), "도보 거리가 가장 짧은 후보예요.")
+    least_walk = best("walk_m", "duration_min", "transfers")
+    walk_reason = ("제공된 도보 구간의 거리가 가장 짧아요. 첫·끝 도보는 포함되지 않을 수 있어요."
+                   if least_walk and least_walk.get("walk_m_scope") == "provided_segments_only"
+                   else "도보 거리가 가장 짧은 후보예요.")
+    available("min_walk", least_walk, walk_reason)
     available("fewest_transfers", best("transfers", "duration_min", "walk_m"), "환승 횟수가 가장 적은 후보예요.")
 
     accessible = rank_accessible_candidates(candidates)
@@ -52,7 +56,22 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
         crowded = body
     else:
         crowded = await enrich_route_response({**body, "route_preference": "less_crowded"})
-    if crowded and crowded.get("crowd_comparison_status") == "compared":
+    if crowded and crowded.get("score_version") == "crowd-v2":
+        recommended = crowded.get("recommended_candidate_id")
+        if crowded.get("crowd_comparison_status") == "compared" and isinstance(recommended, str):
+            selected = next((candidate for candidate in candidates if candidate.get("candidate_id") == recommended), {})
+            partial = (selected.get("crowd_evidence_v2") or {}).get("coverage_scope") == "provided_walk_only"
+            recommendations["less_crowded"] = {
+                "status": "available", "candidate_id": recommended,
+                "reason": ("제공된 보행·역 주변 인구 관측 구간을 비교했어요. 첫·끝 도보는 공급원이 제공하지 않아 점수에서 제외했어요."
+                           if partial else "확인된 보행·역 주변 인구 혼잡 근거를 비교했어요. 제공되지 않은 구간은 포함되지 않아요."),
+            }
+        else:
+            recommendations["less_crowded"] = {
+                "status": "insufficient", "candidate_id": None,
+                "reason": "혼잡 비교 근거가 부족해 기본 경로 순서를 유지해요.",
+            }
+    elif crowded and crowded.get("crowd_comparison_status") == "compared":
         comparable = next((candidate for candidate in crowded["route_candidates"]
                            if candidate.get("crowd_evidence", {}).get("status") == "comparable"), None)
         coverage = comparable.get("crowd_evidence", {}).get("coverage") if comparable else None

@@ -150,6 +150,23 @@ def test_P6_accepts_range_fare_and_walking_steps() -> None:
     assert [candidate["candidate_id"] for candidate in candidates] == ["c1", "c2", "c3"]
     assert candidates[2]["fare_krw"] is None
     assert candidates[2]["legs"][0]["mode"] == "walk"
+    assert candidates[2]["walk_m"] == third["steps"][0]["properties"]["distance"]
+    assert candidates[2]["walk_m_scope"] == "whole_route"
+
+
+def test_P6_partial_walk_distance_keeps_missing_access_scope() -> None:
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    route = body["routes"][0]
+    middle = deepcopy(route["steps"][0])
+    middle["properties"]["type"] = "WALKING"
+    middle["properties"]["distance"] = 320
+    route["steps"].append(middle)
+    with httpx2.Client(transport=httpx2.MockTransport(
+        lambda _: httpx2.Response(200, json=body)
+    )) as http:
+        candidate = KakaoClient(http).query(QUERY).candidates[0]
+    assert candidate["walk_m"] == 320
+    assert candidate["walk_m_scope"] == "provided_segments_only"
 
 
 def test_P6_skips_malformed_route_without_losing_valid_candidates() -> None:

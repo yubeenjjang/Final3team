@@ -45,6 +45,7 @@ class SeoulCrowdService:
         self._clock = clock
         self._cache: dict[str, tuple[float, PopulationReading]] = {}
         self._inflight: dict[str, asyncio.Task[PopulationReading | SourceError]] = {}
+        self._waiters: dict[str, int] = {}
         self._failures: dict[str, tuple[int, float]] = {}
         self._failure_day = as_kst(self._now()).date()
 
@@ -146,10 +147,13 @@ class SeoulCrowdService:
             response.notices.append(notice)
         return response
 
-    async def get_area(self, area: SeoulArea, distance: float = 0.0, *, bypass_cache: bool = False) -> NearbyCrowdArea:
+    async def get_area(self, area: SeoulArea, distance: float = 0.0, *, bypass_cache: bool = False,
+                       cancel_orphaned_on_cancel: bool = False,
+                       metrics: dict[str, object] | None = None) -> NearbyCrowdArea:
         """Return a bounded, status-bearing reading for an official Seoul area."""
         try:
-            return await self._area_result(area, distance, bypass_cache=bypass_cache)
+            return await self._area_result(area, distance, bypass_cache=bypass_cache,
+                                           cancel_orphaned_on_cancel=cancel_orphaned_on_cancel, metrics=metrics)
         except Exception:
             return NearbyCrowdArea(
                 area_code=area.code, area_name=area.name, distance_m=max(0.0, round(distance, 1)),
@@ -157,10 +161,14 @@ class SeoulCrowdService:
                 error=SourceError(code="SOURCE_RESULT_ERROR", message="서울시 혼잡 정보를 가져오지 못했어요.", retryable=True),
             )
 
-    async def _area_result(self, area: SeoulArea, distance: float, *, bypass_cache: bool = False) -> NearbyCrowdArea:
+    async def _area_result(self, area: SeoulArea, distance: float, *, bypass_cache: bool = False,
+                           cancel_orphaned_on_cancel: bool = False,
+                           metrics: dict[str, object] | None = None) -> NearbyCrowdArea:
         distance_m = max(0.1, round(distance, 1)) if distance > 0 else 0.0
         center, boundary = build_crowd_geometry(*area_geometry(area))
-        reading, fallback = await self._reading(area.code, bypass_cache=bypass_cache)
+        reading, fallback = await self._reading(area.code, bypass_cache=bypass_cache,
+                                                cancel_orphaned_on_cancel=cancel_orphaned_on_cancel,
+                                                metrics=metrics)
         if isinstance(reading, SourceError):
             return NearbyCrowdArea(
                 area_code=area.code, area_name=area.name, distance_m=distance_m,
@@ -193,7 +201,9 @@ class SeoulCrowdService:
             ),
         )
 
-    async def _reading(self, area_code: str, *, bypass_cache: bool = False) -> tuple[PopulationReading | SourceError, bool]:
+    async def _reading(self, area_code: str, *, bypass_cache: bool = False,
+                       cancel_orphaned_on_cancel: bool = False,
+                       metrics: dict[str, object] | None = None) -> tuple[PopulationReading | SourceError, bool]:
         today = as_kst(self._now()).date()
         if today != self._failure_day:
             self._failures.clear()
@@ -201,31 +211,57 @@ class SeoulCrowdService:
 
         cached = self._cache.get(area_code)
         if not bypass_cache and cached is not None and self._clock() < cached[0]:
+            if metrics is not None:
+                metrics["cache_hit_count"] = int(metrics.get("cache_hit_count", 0)) + 1
             return cached[1], False
         cooldown = self._failures.get(area_code)
         if not bypass_cache and cooldown and self._clock() < cooldown[1]:
             if cached is not None and timedelta(0) <= as_kst(self._now()) - cached[1].observed_at <= _STALE_AFTER:
+                if metrics is not None:
+                    metrics["cache_hit_count"] = int(metrics.get("cache_hit_count", 0)) + 1
                 return cached[1], True
             return SourceError(code="SOURCE_RETRY_DELAYED", message="서울시 혼잡 정보 재조회 대기 중이에요.", retryable=True), False
         task = self._inflight.get(area_code)
         if task is None:
-            task = asyncio.create_task(self._fetch(area_code))
+            task = asyncio.create_task(self._fetch(area_code, metrics=metrics))
             self._inflight[area_code] = task
-        # 한 요청이 취소되어도 병합된 다른 요청의 조회는 계속한다.
-        result = await asyncio.shield(task)
+        elif metrics is not None:
+            metrics["shared_inflight_count"] = int(metrics.get("shared_inflight_count", 0)) + 1
+            metrics["external_api_call_count"] = None
+        # v1 취소 동작은 유지한다. v2 타임아웃은 다른 대기자가 없는 경우만 공급원 작업을 중단한다.
+        self._waiters[area_code] = self._waiters.get(area_code, 0) + 1
+        try:
+            result = await asyncio.shield(task)
+        except asyncio.CancelledError:
+            if cancel_orphaned_on_cancel and self._waiters[area_code] == 1 and not task.done():
+                task.cancel()
+            raise
+        finally:
+            remaining = self._waiters[area_code] - 1
+            if remaining:
+                self._waiters[area_code] = remaining
+            else:
+                self._waiters.pop(area_code, None)
         if isinstance(result, SourceError) and not bypass_cache and cached is not None:
             age = as_kst(self._now()) - cached[1].observed_at
             if timedelta(0) <= age <= _STALE_AFTER:
                 return cached[1], True
         return result, False
 
-    async def _fetch(self, area_code: str) -> PopulationReading | SourceError:
+    async def _fetch(self, area_code: str, *, metrics: dict[str, object] | None = None) -> PopulationReading | SourceError:
         try:
             try:
                 quota = self._quota
             except ValueError:
                 raise CityDataError("서울시 혼잡 조회 한도 설정을 확인해 주세요.", retryable=False) from None
-            reading = await self._provider.fetch(area_code, quota)
+            if metrics is not None and isinstance(self._provider, SeoulCityData):
+                def count_request() -> None:
+                    count = metrics.get("external_api_call_count")
+                    if isinstance(count, int):
+                        metrics["external_api_call_count"] = count + 1
+                reading = await self._provider.fetch(area_code, quota, on_request=count_request)
+            else:
+                reading = await self._provider.fetch(area_code, quota)
             if reading.is_estimate:
                 raise CityDataError("서울시 주변 지역 혼잡 관측 자료를 가져오지 못했어요.", retryable=True)
             if reading.observed_at > as_kst(self._now()):
