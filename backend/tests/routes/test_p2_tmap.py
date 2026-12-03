@@ -46,7 +46,7 @@ def test_P2_request_config_and_key_hidden(
         expected = {
             "startX": QUERY.origin[1], "startY": QUERY.origin[0],
             "endX": QUERY.destination[1], "endY": QUERY.destination[0],
-            "count": 3, "lang": 0, "format": "json",
+            "count": 10, "lang": 0, "format": "json",
         }
         if search_dttm is not None:
             expected["searchDttm"] = search_dttm
@@ -198,7 +198,7 @@ def test_P13_all_transit_legs_are_checked(
             return
         result = client.query(QUERY)
 
-    assert [candidate["candidate_id"] for candidate in result.candidates] == ["c1", "c2", "c3"]
+    assert [candidate["candidate_id"] for candidate in result.candidates] == ["c1", "c2", "c3", "c4"]
     assert result.candidates[0]["service_running"] is running
     assert result.candidates[0]["legs"][0]["path"] == [[37.123457, 126.123457]]
     if len(legs) == 2:
@@ -223,3 +223,43 @@ def test_P13_unnamed_running_alternative_omits_line(primary_service: int | None)
     candidate, = result.candidates
     assert candidate["service_running"] is True
     assert "line" not in candidate["legs"][1]
+
+
+def _plain_itinerary(minutes: int) -> dict[str, object]:
+    return {
+        "totalTime": minutes * 60, "totalDistance": 1234, "totalWalkDistance": 12,
+        "transferCount": 0, "fare": {"regular": {"totalFare": 1500}},
+        "legs": [{
+            "mode": "SUBWAY", "sectionTime": minutes * 60, "service": 1,
+            "passShape": {"linestring": "126.12345678,37.12345678"},
+        }],
+    }
+
+
+def test_keeps_up_to_ten_candidates_from_one_request() -> None:
+    """한 번 호출로 받은 후보를 최대 10개까지 남겨 칩별 추천이 전부 비교하게 한다."""
+    calls = 0
+    body = {"metaData": {"plan": {"itineraries": [_plain_itinerary(10 + i) for i in range(12)]}}}
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return httpx2.Response(200, json=body)
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        result = TmapClient(http).query(QUERY)
+
+    assert calls == 1
+    assert [candidate["candidate_id"] for candidate in result.candidates] == [f"c{i}" for i in range(1, 11)]
+
+
+def test_skips_malformed_itinerary_without_losing_valid_candidates() -> None:
+    broken = _plain_itinerary(9)
+    del broken["totalTime"]
+    body = {"metaData": {"plan": {"itineraries": [broken, _plain_itinerary(10), _plain_itinerary(11)]}}}
+
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        result = TmapClient(http).query(QUERY)
+
+    assert [candidate["candidate_id"] for candidate in result.candidates] == ["c1", "c2"]
+    assert [candidate["duration_min"] for candidate in result.candidates] == [10, 11]

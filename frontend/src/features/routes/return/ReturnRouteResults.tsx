@@ -253,7 +253,8 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
   onEdit: () => void;
   fromLink: boolean;
 }) {
-  const candidates = route.route_candidates.slice(0, 3);
+  // 한 번 받은 후보 전부(TMAP 최대 10·카카오 최대 20)에서 칩별 추천을 찾는다. 화면은 칩 5줄만 그린다.
+  const candidates = route.route_candidates;
   const criteria = [
     { key: "fastest", label: "가장 빠른", Icon: Zap },
     { key: "min_walk", label: "도보 최소", Icon: Footprints },

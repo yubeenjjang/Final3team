@@ -27,7 +27,7 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
   const server = route.route_recommendations?.[preference];
   if (server) return server;
 
-  const candidates = route.route_candidates.slice(0, 3);
+  const candidates = route.route_candidates;
   let candidate: RouteCandidate | undefined;
   let reason = "제공된 경로 후보를 비교했어요.";
   switch (preference) {

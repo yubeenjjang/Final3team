@@ -106,7 +106,7 @@ def test_P6_normalizes_synthetic_routes(city: str, mode: str) -> None:
         multiple = client.query(QUERY)
     assert calls == ["/v2/routing/publictraffic"] * 2
     candidate, = result.candidates
-    assert [entry["candidate_id"] for entry in multiple.candidates] == ["c1", "c2", "c3"]
+    assert [entry["candidate_id"] for entry in multiple.candidates] == ["c1", "c2", "c3", "c4"]
     assert candidate["walk_m"] is None
     assert candidate["service_running"] is None
     assert result.notices == [
@@ -186,3 +186,25 @@ def test_P7_search_place_preserves_label_and_queries_every_time() -> None:
         with pytest.raises(ProviderError) as caught:
             client.search_place(label)
     assert caught.value.kind == "no_result"
+
+
+def test_keeps_all_routes_up_to_twenty_from_one_request() -> None:
+    """카카오가 준 경로(서울 예: 14개)를 버리지 않고 최대 20개까지 비교 대상으로 남긴다."""
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    calls = 0
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return httpx2.Response(200, json=body)
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        client = KakaoClient(http)
+        body["routes"] = [deepcopy(body["routes"][0]) for _ in range(14)]
+        fourteen = client.query(QUERY).candidates
+        body["routes"] = [deepcopy(body["routes"][0]) for _ in range(25)]
+        capped = client.query(QUERY).candidates
+
+    assert calls == 2
+    assert len(fourteen) == 14
+    assert [candidate["candidate_id"] for candidate in capped] == [f"c{i}" for i in range(1, 21)]

@@ -15,6 +15,9 @@ from api.providers.route_base import (
 )
 
 _BASE_URL = httpx2.URL(scheme="https", host="dapi.kakao.com")
+# 카카오는 개수 지정 없이 찾은 경로를 모두 준다(서울 시내 예: 14개). 응답 크기만 제한하고
+# 받은 후보 전부를 칩별 추천의 비교 대상으로 쓴다. 호출은 1회 그대로다.
+MAX_ROUTE_CANDIDATES = 20
 _NOTICES = (
     "2차 공급원(카카오맵) 결과예요. 이 결과는 저장하지 않아 다시 보려면 새로 조회해야 해요.",
     "첫·끝 도보 정보가 없어요",
@@ -86,7 +89,7 @@ class KakaoClient(RouteProviderClient):
             except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
                 # 한 후보의 필드가 잘못돼도 다른 정상 경로는 계속 사용한다.
                 continue
-            if len(candidates) == 3:
+            if len(candidates) == MAX_ROUTE_CANDIDATES:
                 break
         if not candidates:
             raise ProviderError("temporary", self.provider)

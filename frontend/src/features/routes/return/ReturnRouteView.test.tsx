@@ -416,6 +416,24 @@ describe("F8 return route flow", () => {
     ]);
   });
 
+  it("shows a recommended route that comes after the first three candidates", async () => {
+    const first = ROUTE.route_candidates[0];
+    const others = [2, 3, 4, 5].map((n) => ({
+      ...first,
+      candidate_id: `c${n}`,
+      summary: `후보 ${n}`,
+    })) satisfies (typeof ROUTE)["route_candidates"];
+    reply({ ...ROUTE, route_candidates: [first, ...others], route_recommendations: {
+      fastest: { status: "available", candidate_id: "c1", reason: "가장 빠름" },
+      accessible: { status: "available", candidate_id: "c5", reason: "엘리베이터 확인" },
+    } });
+    window.history.replaceState(null, "", `/routes/return?${new URLSearchParams(ACCESS)}`);
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+
+    expect(screen.getByRole("button", { name: /이동 편한 · 후보 5/ })).toBeInTheDocument();
+  });
+
   it("stops lookups when leaving the page", async () => {
     const { unmount } = await openWithFestival();
     reply(QUEUED, 202);
