@@ -5,8 +5,9 @@
 #   BACKEND_VERSION=261202-1530 ./docker/start.sh   이전 버전으로 되돌리기 (AGENTS_VERSION·FRONTEND_VERSION도 같음)
 #
 # 처음 실행이면 알아서 준비한다: .env의 DB 비밀번호 3개·JWT_SECRET이 비어 있으면 무작위로 채우고, 이미지가 없으면 빌드한다.
-# DB가 비어 있으면(DB가 없거나 표가 하나도 없으면) docker/backup/db-backup-*.sql 중 가장 최근 파일로 복원한 뒤 시작한다.
-#   - "가장 최근" = 파일 이름의 시각(db-backup-YYMMDD-hhmm.sql)이 가장 늦은 것
+# DB가 비어 있으면(DB가 없거나 표가 하나도 없으면) docker/backup/db-backup-*.sql(.gz) 중 가장 최근 파일로 복원한 뒤 시작한다.
+#   - "가장 최근" = 파일 이름의 시각(db-backup-YYMMDD-hhmm.sql / .sql.gz)이 가장 늦은 것
+#   - 저장소에는 팀 공용 백업(db-backup-*.sql.gz)이 들어 있어 받자마자 팀 데이터로 시작한다
 #   - 다른 파일로:  RESTORE_FILE=docker/backup/db-backup-261202-1605.sql ./docker/start.sh
 #   - 복원 안 함:   NOL_RESTORE=0 ./docker/start.sh   (빈 DB로 시작 → migrate가 001~부터 표를 만듦)
 #   - DB에 표가 하나라도 있으면 절대 복원하지 않는다(기존 데이터 보호).
@@ -80,16 +81,18 @@ elif [[ "${NOL_RESTORE:-1}" == 0 ]]; then
 else
   backup="${RESTORE_FILE:-}"
   if [[ -z "$backup" ]]; then
-    backup="$(ls -1 "$DOCKER_DIR"/backup/db-backup-*.sql 2>/dev/null | sort | tail -n 1 || true)"
+    backup="$(ls -1 "$DOCKER_DIR"/backup/db-backup-*.sql "$DOCKER_DIR"/backup/db-backup-*.sql.gz 2>/dev/null | sort | tail -n 1 || true)"
   fi
   if [[ -z "$backup" ]]; then
-    echo "DB가 비어 있고 docker/backup/db-backup-*.sql 이 없음 → 빈 DB로 시작 (migrate가 표를 만듦)"
+    echo "DB가 비어 있고 docker/backup/db-backup-*.sql(.gz) 이 없음 → 빈 DB로 시작 (migrate가 표를 만듦)"
   else
     [[ -f "$backup" ]] || { echo "백업 파일이 없습니다: $backup" >&2; exit 1; }
     echo "DB가 비어 있음 → 백업으로 복원: $(basename "$backup") ($(du -h "$backup" | cut -f1))"
     # 백업(pg_dumpall)의 관리자 계정(postgres) 줄은 빼고 넣는다:
     #   지금 접속한 계정은 지울 수 없고, 비밀번호를 백업 값으로 바꾸면 .env의 POSTGRES_PASSWORD와 달라져 migrate가 실패한다.
-    sed -E '/^DROP ROLE IF EXISTS postgres;$/d; /^CREATE ROLE postgres;$/d; /^ALTER ROLE postgres WITH /d' "$backup" \
+    if [[ "$backup" == *.gz ]]; then read_backup=(gzip -dc "$backup"); else read_backup=(cat "$backup"); fi
+    "${read_backup[@]}" \
+      | sed -E '/^DROP ROLE IF EXISTS postgres;$/d; /^CREATE ROLE postgres;$/d; /^ALTER ROLE postgres WITH /d' \
       | psql_admin -d postgres -v ON_ERROR_STOP=1 >/dev/null
     tables="$(db_table_count)"
     if [[ "$tables" == 0 ]]; then

@@ -1,7 +1,7 @@
-import fcntl
 import json
 import logging
 import os
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -10,6 +10,11 @@ from tempfile import NamedTemporaryFile
 from typing import Literal, cast
 
 from api.providers.route_base import KST, as_kst
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 QuotaProvider = Literal[
     "tmap", "kakao", "kakao_local", "seoul_citydata", "kma", "seoul_subway",
@@ -36,6 +41,18 @@ _INFO_LIMITS: dict[QuotaProvider, tuple[str, str]] = {
     "seoul_topis": ("SEOUL_TOPIS_DAILY_LIMIT", "2880"),
 }
 _LOGGER = logging.getLogger(__name__)
+_PROCESS_LOCKS: dict[str, threading.Lock] = {}
+_PROCESS_LOCKS_GUARD = threading.Lock()
+
+
+def _process_lock_for(path: Path) -> threading.Lock:
+    key = os.path.normcase(str(path.resolve()))
+    with _PROCESS_LOCKS_GUARD:
+        lock = _PROCESS_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _PROCESS_LOCKS[key] = lock
+        return lock
 
 
 class QuotaGuard:
@@ -88,9 +105,28 @@ class QuotaGuard:
     @contextmanager
     def _locked(self) -> Iterator[None]:
         # 데이터 파일을 교체해도 동일한 파일에 잠금을 걸도록 잠금 파일을 따로 둔다.
-        with self._lock_path.open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            yield
+        # 프로세스 안의 스레드와 여러 프로세스의 동시 갱신을 모두 직렬화한다.
+        with _process_lock_for(self._lock_path):
+            with self._lock_path.open("a+b") as lock:
+                if os.name == "nt":
+                    # msvcrt는 잠글 바이트 범위가 필요하므로 lock 파일에 1바이트를 유지한다.
+                    lock.seek(0, os.SEEK_END)
+                    if lock.tell() == 0:
+                        lock.write(b"\0")
+                        lock.flush()
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+                    try:
+                        yield
+                    finally:
+                        lock.seek(0)
+                        msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+                    try:
+                        yield
+                    finally:
+                        fcntl.flock(lock, fcntl.LOCK_UN)
 
     def _read(self, day: str) -> dict[QuotaProvider, int]:
         try:
