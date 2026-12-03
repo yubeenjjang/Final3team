@@ -68,6 +68,23 @@ export function BottomNav() {
               <Link
                 href={item.href}
                 onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) return;
+                  if (item.href === "/festivals" && active) {
+                    event.preventDefault();
+                    window.location.assign("/festivals");
+                    return;
+                  }
+                  if (item.href === "/map" && active) {
+                    event.preventDefault();
+                    window.location.assign("/map");
+                    return;
+                  }
                   if (item.href !== "/routes/return" || !active) return;
                   event.preventDefault();
                   requestReturnRouteReset();

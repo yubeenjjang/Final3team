@@ -20,6 +20,8 @@ export function SignupForm({ next, maxBirthYear }: { next?: string; maxBirthYear
   const formReady = useFormReady();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,6 +40,11 @@ export function SignupForm({ next, maxBirthYear }: { next?: string; maxBirthYear
     const invalid = validateSignup(data, String(fields.get("confirmation") ?? ""), maxBirthYear);
     if (invalid || (gender !== "female" && gender !== "male")) {
       setError(invalid ?? "성별을 선택해 주세요.");
+      return;
+    }
+
+    if (!termsAccepted || !privacyAccepted) {
+      setError("필수 약관에 모두 동의해 주세요.");
       return;
     }
 
@@ -112,13 +119,13 @@ export function SignupForm({ next, maxBirthYear }: { next?: string; maxBirthYear
       </div>
       <div className="space-y-3 rounded-card-lg border border-line-light p-4 text-sm text-ink">
         <label className="flex items-center gap-3 border-b border-line-light pb-3 font-extrabold">
-          <input type="checkbox" className="h-5 w-5 accent-brand" /> 약관 전체 동의
+          <input type="checkbox" checked={termsAccepted && privacyAccepted} onChange={(event) => { setTermsAccepted(event.target.checked); setPrivacyAccepted(event.target.checked); }} className="h-5 w-5 accent-brand" /> 약관 전체 동의
         </label>
         <label className="flex items-center gap-3">
-          <input type="checkbox" className="h-5 w-5 accent-brand" /> <span><b className="text-brand">[필수]</b> 이용약관 동의</span>
+          <input type="checkbox" name="terms_accepted" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} required className="h-5 w-5 accent-brand" /> <span><b className="text-brand">[필수]</b> 이용약관 동의</span>
         </label>
         <label className="flex items-center gap-3">
-          <input type="checkbox" className="h-5 w-5 accent-brand" /> <span><b className="text-brand">[필수]</b> 개인정보 수집 및 이용 동의</span>
+          <input type="checkbox" name="privacy_accepted" checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} required className="h-5 w-5 accent-brand" /> <span><b className="text-brand">[필수]</b> 개인정보 수집 및 이용 동의</span>
         </label>
       </div>
       {error && <p role="alert" className="text-sm font-semibold text-brand">{error}</p>}

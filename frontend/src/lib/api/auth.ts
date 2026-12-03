@@ -2,6 +2,7 @@ export interface AuthUser {
   userId: string;
   displayName: string;
   email?: string;
+  role?: "user" | "operator" | "admin";
 }
 
 export interface AuthSessionInput {
@@ -65,6 +66,7 @@ function hydrateIfNeeded(): void {
           userId: parsed.userId,
           displayName: parsed.displayName,
           email: typeof parsed.email === "string" ? parsed.email : undefined,
+          role: parsed.role === "admin" || parsed.role === "operator" ? parsed.role : "user",
         };
       }
     } catch {
@@ -148,6 +150,7 @@ export function updateAuthUser(patch: Partial<AuthUser>): void {
     userId: patch.userId ?? memoryUser?.userId ?? "",
     displayName: patch.displayName ?? memoryUser?.displayName ?? "",
     email: patch.email !== undefined ? patch.email : memoryUser?.email,
+    role: patch.role ?? memoryUser?.role,
   };
   memoryUser = nextUser;
 

@@ -1,0 +1,7 @@
+.card { display: block; width: 100%; border-width: 2px; border-style: solid; border-radius: 1rem; padding: .85rem 1rem; text-align: left; }
+.heading { display: flex; align-items: center; flex-wrap: wrap; column-gap: .65rem; row-gap: .25rem; }
+.icon { flex: 0 0 20px; align-self: center; }
+.title { font-size: .875rem; line-height: 1.4; font-weight: 900; }
+.subtitle { font-size: .625rem; line-height: 1.5; font-weight: 700; }
+.description { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin-top: .4rem; font-size: .6875rem; line-height: 1.5; }
+.status { font-size: .625rem; font-weight: 800; }

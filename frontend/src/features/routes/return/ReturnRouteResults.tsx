@@ -7,7 +7,6 @@ import {
   type KakaoMapStyledPolyline,
 } from "@/components/KakaoMap";
 import type { ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
-import type { RoutePreference } from "./api";
 import { recommendationForRoute } from "./routeComparisonFallback";
 import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
 
@@ -261,9 +260,15 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
     { key: "less_crowded", label: "혼잡 적은", Icon: UsersRound },
     { key: "accessible", label: "이동 편한", Icon: Accessibility },
   ] as const;
-  const [selectedPreference, setSelectedPreference] = useState<RoutePreference>("fastest");
-  const [expandedPreference, setExpandedPreference] = useState<RoutePreference>();
-  const choices = criteria.map(({ key, label, Icon }) => {
+  const [selectedPreference, setSelectedPreference] = useState<string>(route.travel_mode === "car" ? candidates[0]?.candidate_id ?? "fastest" : "fastest");
+  const [expandedPreference, setExpandedPreference] = useState<string>();
+  const choices = route.travel_mode === "car" ? candidates.map((candidate, index) => ({
+    key: candidate.candidate_id,
+    label: `자동차 경로 ${index + 1}`,
+    Icon: CarFront,
+    candidate,
+    reason: "카카오가 제공한 자동차 경로 후보입니다.",
+  })) : criteria.map(({ key, label, Icon }) => {
     const recommendation = recommendationForRoute(route, key);
     const candidate = recommendation?.status === "available"
       ? candidates.find((item) => item.candidate_id === recommendation.candidate_id)
@@ -314,13 +319,13 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
           <h2 id="return-results-heading" className="flex items-center gap-1.5 text-base font-black tracking-tight text-ink">
             <Sparkles size={17} className="fill-brand text-brand" aria-hidden="true" />
             <span className="rounded-chip bg-brand px-2 py-0.5 text-[11px] font-extrabold text-surface">AI</span>
-            <span>추천 경로 비교</span>
+            <span>{route.travel_mode === "car" ? "자동차 경로 비교 · 카카오" : "추천 경로 비교"}</span>
           </h2>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
             <Clock size={13} aria-hidden="true" /> 지금 출발 · {modeDetails(route.travel_mode).label}
           </span>
         </div>
-        <p className="text-xs text-muted">5가지 기준으로 나에게 맞는 경로를 비교해 보세요.</p>
+        <p className="text-xs text-muted">{route.travel_mode === "car" ? "카카오가 제공한 실제 도로 경로입니다. 도보·환승 기준은 적용되지 않습니다." : "5가지 기준으로 나에게 맞는 경로를 비교해 보세요."}</p>
 
         {candidates.length ? (
           <ol className="space-y-2.5">

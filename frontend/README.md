@@ -62,7 +62,7 @@ npm run demo
 ```
 
 귀가 화면의 모의 시나리오 선택기는 `NEXT_PUBLIC_SHOW_MOCK_TOOLS=1`일 때만 표시됩니다.
-일반 시연에서는 `.env.local` 값을 `0`으로 유지하세요.
+일반 시연에서는 저장소 루트 `.env`의 `NEXT_PUBLIC_SHOW_MOCK_TOOLS`를 `0`으로 유지하세요.
 
 ### 3. API 타입 생성·확인·빌드 명령
 
