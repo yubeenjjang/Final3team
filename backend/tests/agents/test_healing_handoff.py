@@ -60,6 +60,16 @@ class HealingHandoffTests(unittest.TestCase):
             lambda _: self.fail("judge should not run"))
         self.assertEqual("insufficient_sample", result["reason"])
 
+    def test_uncertain_cause_defers_without_recovery_model(self):
+        diagnosis = {"incident_id": "inc-1", "decision": "diagnosed",
+                     "cause": "uncertain", "facts": {"duplicate_ratio": 0.1},
+                     "evidence_refs": ["metric-1"]}
+        result = propose_route_recovery(
+            diagnosis, self.policy, lambda _: self.fail("judge should not run"))
+        self.assertEqual("defer", result["decision"])
+        self.assertEqual("cause_uncertain", result["reason"])
+        self.assertIsNone(result["action"])
+
     def test_judge_error_or_forbidden_action_defers(self):
         diagnosis = self._diagnose(0.8)
 

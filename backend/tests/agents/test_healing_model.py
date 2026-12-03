@@ -59,9 +59,9 @@ class HealingModelTests(unittest.TestCase):
 
     def test_model_defer_is_normal_outcome(self):
         diagnosis = {"incident_id": "inc-2", "decision": "diagnosed",
-                     "cause": "uncertain", "facts": {"duplicate_ratio": 0.1},
+                     "cause": "capacity", "facts": {"duplicate_ratio": 0.1},
                      "evidence_refs": ["metric-2"]}
-        policy = {"policy_version": "w48-v1", "allowed": ["singleflight_enable"],
+        policy = {"policy_version": "w48-v1", "allowed": ["bounded_queue_adjust"],
                   "remaining_attempts": 1, "independent_singleflight_toggle": True}
         reply = {"decision": "defer", "action": None, "reason": "cause unclear",
                  "stop_condition": "", "evidence_refs": ["metric-2"]}
