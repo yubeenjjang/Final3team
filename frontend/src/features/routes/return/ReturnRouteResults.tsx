@@ -171,13 +171,19 @@ function walkEndpoints(candidate: RouteCandidate, legIndex: number, route: Ready
   return [start, end];
 }
 
+/** 카카오 경로의 도보 거리는 첫·끝 도보를 직선 거리로 추정한 값이라 "약"을 붙인다. */
+function walkLabel(walkM: number, route: ReadyRoute) {
+  const estimated = route.provider?.toLowerCase() === "kakao";
+  return `도보 ${estimated ? "약 " : ""}${walkM.toLocaleString("ko-KR")}m`;
+}
+
 function RouteDetail({ candidate, route }: { candidate: RouteCandidate; route: ReadyRoute }) {
   return (
     <div className="border-t border-line-light bg-surface px-4 pb-4 pt-3" data-testid={`route-detail-${candidate.candidate_id}`}>
       <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-muted">
         <span>총 {candidate.duration_min != null ? `${candidate.duration_min}분` : "시간 정보 없음"}</span>
         {candidate.fare_krw != null ? <span>{candidate.fare_krw.toLocaleString("ko-KR")}원</span> : null}
-        {candidate.walk_m != null ? <span>도보 {candidate.walk_m.toLocaleString("ko-KR")}m</span> : null}
+        {candidate.walk_m != null ? <span>{walkLabel(candidate.walk_m, route)}</span> : null}
         {candidate.transfers != null ? <span>환승 {candidate.transfers}회</span> : null}
       </div>
 
@@ -379,7 +385,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                           <span className="inline-flex items-center gap-1">
                             <Footprints size={13} aria-hidden="true" />
                             {candidate.walk_m != null
-                              ? `도보 ${candidate.walk_m.toLocaleString("ko-KR")}m`
+                              ? walkLabel(candidate.walk_m, route)
                               : "도보 정보 없음"}
                           </span>
                           <span className="inline-flex items-center gap-1">

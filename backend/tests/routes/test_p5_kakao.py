@@ -107,11 +107,13 @@ def test_P6_normalizes_synthetic_routes(city: str, mode: str) -> None:
     assert calls == ["/v2/routing/publictraffic"] * 2
     candidate, = result.candidates
     assert [entry["candidate_id"] for entry in multiple.candidates] == ["c1", "c2", "c3", "c4"]
-    assert candidate["walk_m"] is None
+    if city == "seoul":
+        # 출발지→첫 정류장 약 246m + 마지막 정류장→도착지 약 139m, 직선 × 1.3 ≈ 500m
+        assert candidate["walk_m"] == 500
     assert candidate["service_running"] is None
     assert result.notices == [
         "2차 공급원(카카오맵) 결과예요. 이 결과는 저장하지 않아 다시 보려면 새로 조회해야 해요.",
-        "첫·끝 도보 정보가 없어요",
+        "첫·끝 도보 경로선은 없어요. 도보 거리는 출발지·도착지까지 직선 거리로 추정했어요",
         "막차 확인 불가",
     ]
     assert candidate["mode_evidence"] == {
@@ -208,3 +210,32 @@ def test_keeps_all_routes_up_to_twenty_from_one_request() -> None:
     assert calls == 2
     assert len(fourteen) == 14
     assert [candidate["candidate_id"] for candidate in capped] == [f"c{i}" for i in range(1, 21)]
+
+
+def test_estimated_walk_adds_transfer_walk_and_both_ends() -> None:
+    """중간 환승 도보는 카카오 거리, 첫·끝은 직선 × 1.3으로 더해 도보 최소·이동 편한 비교에 쓴다."""
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    route = body["routes"][0]
+    bus = route["steps"][0]
+    walk = deepcopy(bus)
+    walk["properties"] = {"type": "WALKING", "time": 120, "distance": 80, "stops": []}
+    walk["path"] = {"points": [bus["path"]["points"][-1], bus["path"]["points"][-1]]}
+    second = deepcopy(bus)
+    route["steps"] = [bus, walk, second]
+
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        candidate, = KakaoClient(http).query(QUERY).candidates
+
+    # 80m(환승 도보) + (첫 약 246m + 끝 약 139m) × 1.3 ≈ 580m
+    assert candidate["walk_m"] == 580
+    assert [leg["mode"] for leg in candidate["legs"]] == ["bus", "walk", "bus"]
+
+
+def test_estimated_walk_is_unknown_without_path_points() -> None:
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    body["routes"][0]["steps"][0]["path"] = {"points": []}
+
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        candidate, = KakaoClient(http).query(QUERY).candidates
+
+    assert candidate["walk_m"] is None

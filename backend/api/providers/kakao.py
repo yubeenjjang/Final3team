@@ -1,3 +1,4 @@
+import math
 import re
 from datetime import datetime
 from typing import Any
@@ -18,9 +19,13 @@ _BASE_URL = httpx2.URL(scheme="https", host="dapi.kakao.com")
 # 카카오는 개수 지정 없이 찾은 경로를 모두 준다(서울 시내 예: 14개). 응답 크기만 제한하고
 # 받은 후보 전부를 칩별 추천의 비교 대상으로 쓴다. 호출은 1회 그대로다.
 MAX_ROUTE_CANDIDATES = 20
+# 카카오는 중간 환승 도보 거리만 주고 출발지→첫 정류장·역, 마지막 정류장·역→도착지 도보는 빼고 준다.
+# 빠진 두 구간은 직선 거리에 보행 우회 계수를 곱해 추정한다(추가 호출 없음, 안내 문구로 추정임을 알림).
+WALK_DETOUR_FACTOR = 1.3
+_WALK_TYPES = ("WALK", "WALKING")
 _NOTICES = (
     "2차 공급원(카카오맵) 결과예요. 이 결과는 저장하지 않아 다시 보려면 새로 조회해야 해요.",
-    "첫·끝 도보 정보가 없어요",
+    "첫·끝 도보 경로선은 없어요. 도보 거리는 출발지·도착지까지 직선 거리로 추정했어요",
     "막차 확인 불가",
 )
 _METROPOLITAN_CITIES = {"서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종"}
@@ -85,7 +90,7 @@ class KakaoClient(RouteProviderClient):
         candidates = []
         for entry in routes:
             try:
-                candidates.append(_candidate(len(candidates) + 1, entry))
+                candidates.append(_candidate(len(candidates) + 1, entry, query.origin, query.destination))
             except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
                 # 한 후보의 필드가 잘못돼도 다른 정상 경로는 계속 사용한다.
                 continue
@@ -155,7 +160,51 @@ def _leg(step: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def _candidate(index: int, route: dict[str, Any]) -> dict[str, object]:
+def _distance_m(start: tuple[float, float], end: tuple[float, float]) -> float:
+    """두 (위도, 경도) 사이 대권 거리(m)."""
+    lat1, lng1, lat2, lng2 = map(math.radians, (*start, *end))
+    hav = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
+    return 2 * 6_371_000 * math.asin(math.sqrt(hav))
+
+
+def _path_length_m(points: list[list[float]]) -> float:
+    return sum(_distance_m((a[1], a[0]), (b[1], b[0])) for a, b in zip(points, points[1:]))
+
+
+def _estimated_walk_m(
+    steps: list[dict[str, Any]], origin: tuple[float, float], destination: tuple[float, float],
+) -> int | None:
+    """중간 도보(카카오 거리, 없으면 경로선 길이) + 첫·끝 도보(직선 × 우회 계수) 추정치를 10m 단위로 준다."""
+    if not steps:
+        return None
+    first_points = (steps[0].get("path") or {}).get("points") or []
+    last_points = (steps[-1].get("path") or {}).get("points") or []
+    if not first_points or not last_points:
+        return None
+    inner = 0.0
+    for step in steps:
+        properties = step["properties"]
+        if properties["type"] not in _WALK_TYPES:
+            continue
+        distance = properties.get("distance")
+        if isinstance(distance, (int, float)) and not isinstance(distance, bool) and distance >= 0:
+            inner += distance
+        else:
+            inner += _path_length_m((step.get("path") or {}).get("points") or [])
+    first_lng, first_lat = first_points[0]
+    last_lng, last_lat = last_points[-1]
+    edges = _distance_m(origin, (float(first_lat), float(first_lng))) + _distance_m(
+        (float(last_lat), float(last_lng)), destination,
+    )
+    return int(round((inner + edges * WALK_DETOUR_FACTOR) / 10) * 10)
+
+
+def _candidate(
+    index: int,
+    route: dict[str, Any],
+    origin: tuple[float, float] | None = None,
+    destination: tuple[float, float] | None = None,
+) -> dict[str, object]:
     properties = route["properties"]
     fare = properties["fare"]
     # min/max만 있는 요금은 확정 금액이 아니므로 화면에 숫자를 표시하지 않는다.
@@ -164,7 +213,8 @@ def _candidate(index: int, route: dict[str, Any]) -> dict[str, object]:
         index,
         duration_min=minutes(properties["totalTime"]),
         distance_m=properties["totalDistance"],
-        walk_m=None,
+        walk_m=(_estimated_walk_m(route["steps"], origin, destination)
+                if origin is not None and destination is not None else None),
         transfers=properties["transfers"],
         fare_krw=fare_value if type(fare_value) is int else None,
         legs=[_leg(step) for step in route["steps"]],

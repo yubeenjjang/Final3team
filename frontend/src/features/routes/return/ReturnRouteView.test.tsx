@@ -434,6 +434,18 @@ describe("F8 return route flow", () => {
     expect(screen.getByRole("button", { name: /이동 편한 · 후보 5/ })).toBeInTheDocument();
   });
 
+  it("marks Kakao walking distance as an estimate", async () => {
+    reply({ ...ROUTE, provider: "kakao", route_recommendations: {
+      fastest: { status: "available", candidate_id: "c1", reason: "가장 빠름" },
+    } });
+    window.history.replaceState(null, "", `/routes/return?${new URLSearchParams(ACCESS)}`);
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+
+    expect(screen.getAllByText("도보 약 650m").length).toBeGreaterThan(0);
+    expect(screen.queryByText("도보 650m")).not.toBeInTheDocument();
+  });
+
   it("stops lookups when leaving the page", async () => {
     const { unmount } = await openWithFestival();
     reply(QUEUED, 202);
