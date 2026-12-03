@@ -69,3 +69,9 @@ tar --exclude=node_modules --exclude=.next --exclude=playwright-report --exclude
 ## 최종 확인
 
 전체 백엔드 회귀는 1,163 통과·129 건너뜀·0 실패다. `frontend/tsconfig.json`에는 줄바꿈 차이만 남았다. 기존 미추적 산출물과 로컬 `node_modules` 링크는 Git 커밋 대상에서 제외했다.
+
+## 후속 점검: 귀갓길 결과 unavailable
+
+브라우저에서 귀갓길 3건이 HTTP 200으로 접수됐으나 결과는 모두 `unavailable`이었다. DB의 최근 3건 오류 코드는 `ROUTE_UPSTREAM_ERROR`였다. 원인은 루트 `.env`의 `ROUTE_QUOTA_FILE=/state/route_quota.json` 등 3개 사용량 경로가 Docker 전용 경로였고, WSL 직접 실행 환경에는 `/state`가 없어 잠금 파일 열기가 실패한 것이다. 경로 공급원 호출 전에 예외가 발생해 일반적인 공급원 오류로 처리됐다.
+
+기존 로컬 Docker 상태 볼륨의 복사본에는 사용량 파일이 없었다. Docker 볼륨은 변경하지 않고, 로컬 `.env`의 경로·혼잡·정보 사용량 경로를 WSL 사용자 디렉터리로 바꾼 뒤 백엔드를 재시작했다. 외부 API 호출 없이 세 경로의 잠금 접근과 사용량 0을 확인했다. 백엔드와 프론트엔드 프록시 health는 모두 200이다. 수정 후 실제 귀갓길 공급원 결과는 사용자가 다시 시도해 확인해야 한다.
