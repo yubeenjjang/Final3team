@@ -57,6 +57,19 @@ class HealingModelTests(unittest.TestCase):
             context, api_key="test-key", urlopen=_fake_reply(bad, [])))
         self.assertEqual("judge_unavailable", result["reason"])
 
+    def test_model_defer_is_normal_outcome(self):
+        diagnosis = {"incident_id": "inc-2", "decision": "diagnosed",
+                     "cause": "uncertain", "facts": {"duplicate_ratio": 0.1},
+                     "evidence_refs": ["metric-2"]}
+        policy = {"policy_version": "w48-v1", "allowed": ["singleflight_enable"],
+                  "remaining_attempts": 1, "independent_singleflight_toggle": True}
+        reply = {"decision": "defer", "action": None, "reason": "cause unclear",
+                 "stop_condition": "", "evidence_refs": ["metric-2"]}
+        result = propose_route_recovery(diagnosis, policy, lambda context: generate_recovery(
+            context, api_key="test-key", urlopen=_fake_reply(reply, [])))
+        self.assertEqual("defer", result["decision"])
+        self.assertEqual("cause unclear", result["reason"])
+
         diagnosis = {"incident_id": "inc-1", "decision": "diagnosed",
                      "cause": "duplicate_work", "facts": {"duplicate_ratio": 0.8},
                      "evidence_refs": ["metric-1"]}

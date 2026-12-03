@@ -46,6 +46,14 @@ class HealingHandoffTests(unittest.TestCase):
         self.assertEqual("defer", proposal["decision"])
         self.assertEqual("singleflight_prerequisite_missing", proposal["reason"])
 
+    def test_model_can_defer_without_a_proposal(self):
+        diagnosis = self._diagnose(0.1)
+        proposal = propose_route_recovery(diagnosis, self.policy, lambda request: {
+            "decision": "defer", "action": None, "reason": "unique keys need another action",
+            "evidence_refs": request["evidence_refs"]})
+        self.assertEqual("defer", proposal["decision"])
+        self.assertEqual("unique keys need another action", proposal["reason"])
+
     def test_insufficient_sample_does_not_call_judge(self):
         result = diagnose_route_overload(
             {"incident_id": "inc-1", "metric_id": "metric-1", "sample_count": 29},

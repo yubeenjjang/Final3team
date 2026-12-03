@@ -36,6 +36,9 @@ def propose_route_recovery(diagnosis: Mapping[str, Any], policy: Mapping[str, An
     if not isinstance(result, Mapping):
         return {**base, "reason": "invalid_judgment"}
     action = result.get("action")
+    if (result.get("decision") == "defer" and action is None and
+        result.get("evidence_refs") == refs):
+        return {**base, "reason": str(result.get("reason", ""))[:300] or "model_deferred"}
     if (result.get("decision") != "select" or action not in allowed or
         result.get("evidence_refs") != refs):
         return {**base, "reason": "invalid_or_forbidden_action"}
