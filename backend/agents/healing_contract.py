@@ -9,6 +9,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from agents.roles.recovery import propose_route_recovery
+
 
 _ACTIONS = {"singleflight_enable", "bounded_queue_adjust", "valid_cache_serve",
             "fallback_provider_switch", "safe_degrade", "rollback"}
@@ -55,3 +57,16 @@ def normalize_a18_policy(data: Mapping[str, Any], *, incident_id: str,
     return {"policy_version": version, "allowed": names,
             "remaining_attempts": remaining,
             "independent_singleflight_toggle": independent_singleflight_toggle is True}
+
+
+def propose_from_a18(diagnosis: Mapping[str, Any], a18: Mapping[str, Any],
+                     judge, *, independent_singleflight_toggle: bool = False) -> dict[str, Any]:
+    """Pass a validated A18 snapshot to Recovery; never execute its proposal."""
+    incident_id = diagnosis.get("incident_id")
+    if not isinstance(incident_id, str) or not incident_id:
+        raise ValueError("diagnosis incident_id is required")
+    policy = normalize_a18_policy(
+        a18, incident_id=incident_id,
+        independent_singleflight_toggle=independent_singleflight_toggle,
+    )
+    return propose_route_recovery(diagnosis, policy, judge)
