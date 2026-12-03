@@ -266,6 +266,7 @@ export function KakaoMap({
         center={center}
         focusPoint={focusPoint}
         title="축제 위치"
+        initialZoom={Math.max(0, Math.min(19, 18 - level))}
         markers={markers.map((marker) => ({
           ...marker,
           title: marker.title ?? "축제 위치",

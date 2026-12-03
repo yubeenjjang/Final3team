@@ -50,9 +50,9 @@ export const SCENARIO_OPTIONS: {
   {
     value: "couple_photo",
     tag: "연인과 포토존",
-    title: "연인과 남기는 포토존 가득한 축제",
-    titleLines: ["연인과 남기는", "포토존 가득한 축제"],
-    imageSrc: "/onboarding/preference-couple.png",
+    title: "연인과 남기는 포토존 가득 축제",
+    titleLines: ["연인과 남기는", "포토존 가득 축제"],
+    imageSrc: "/onboarding/preference-couple.webp",
     description: "야경과 조명이 아름답고 사진 찍기 좋은 축제",
   },
   {

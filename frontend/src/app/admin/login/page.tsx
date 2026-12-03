@@ -4,12 +4,15 @@ import { connection } from "next/server";
 
 export default async function AdminLoginPage() {
   await connection();
-  const demoEnabled = process.env.APP_ENV === "local" || process.env.NODE_ENV === "development";
+  const localEmail = process.env.APP_ENV === "local" ? process.env.ADMIN_DEV_LOGIN_EMAIL ?? "" : "";
+  const localPassword = process.env.APP_ENV === "local" ? process.env.ADMIN_DEV_LOGIN_PASSWORD ?? "" : "";
+  const hasLocalCredentials = Boolean(localEmail && localPassword);
+  const demoEnabled = !hasLocalCredentials && (process.env.APP_ENV === "local" || process.env.NODE_ENV === "development");
   return (
     <AdminLogin
       demoEnabled={demoEnabled}
-      devEmail={demoEnabled ? DEV_ADMIN_EMAIL : ""}
-      devPassword={demoEnabled ? DEV_ADMIN_PASSWORD : ""}
+      devEmail={hasLocalCredentials ? localEmail : demoEnabled ? DEV_ADMIN_EMAIL : ""}
+      devPassword={hasLocalCredentials ? localPassword : demoEnabled ? DEV_ADMIN_PASSWORD : ""}
     />
   );
 }

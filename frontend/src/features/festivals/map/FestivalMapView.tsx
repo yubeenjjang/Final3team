@@ -975,6 +975,7 @@ export function FestivalMapView({
                 styledPolylines={roadLayerEnabled ? roadStyledLines : []}
                 onMarkerClick={handleMarkerClick}
                 level={4}
+                fitBounds={false}
                 className="h-[420px] w-full sm:h-[480px]"
               />
             ) : (
@@ -982,6 +983,7 @@ export function FestivalMapView({
                 center={selected}
                 focusPoint={facilityFocus}
                 title={selectedFacility?.name ?? selected.name}
+                initialZoom={14}
                 markers={allMapMarkers.map((marker) => ({
                   ...marker,
                   title: marker.title ?? "지도 위치",
