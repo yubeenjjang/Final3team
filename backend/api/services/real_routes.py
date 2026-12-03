@@ -120,6 +120,7 @@ class _TransitProvider(Protocol):
 
 class _KakaoProvider(_TransitProvider, Protocol):
     def search_place(self, query: str) -> tuple[float, float, str]: ...
+    def query_car(self, query: RouteQuery) -> ProviderResult: ...
 
 
 class _Quota(Protocol):
@@ -163,7 +164,7 @@ _PrimaryResult = _CachedRoute | _Failure | ErrorKind
 
 
 def uses_real_routes() -> bool:
-    return os.environ.get("ROUTE_PROVIDER") == "real"
+    return os.environ.get("ROUTE_PROVIDER") in {"real", "kakao_car"}
 
 
 def _stored_route_token(secret: bytes, route_id: str) -> str:
@@ -209,6 +210,8 @@ class RealRouteService:
     async def create_route(
         self, direction: RouteDirection, request: RouteRequest, body: dict[str, object]
     ) -> tuple[int, dict[str, object]]:
+        if os.environ.get("ROUTE_PROVIDER") == "kakao_car" and request.travel_mode not in {"car", "taxi"}:
+            raise ApiError(400, "ROUTE_INVALID", "현재는 카카오 자동차 테스트 모드입니다. 이동 수단을 자동차로 선택해 주세요.")
         request_key = self._private_hash("request-id", f"{direction}:{request.request_id}")
         body_hash = self._private_hash("request-body", json.dumps(body, sort_keys=True))
         if self._store is not None:
@@ -513,6 +516,12 @@ class RealRouteService:
         return "v2:" + self._private_hash("route-key-v2", normalized)
 
     async def _find_route(self, record: _RouteRecord, query: RouteQuery) -> _RouteOutcome:
+        if record.request is not None and record.request.travel_mode in {"car", "taxi"}:
+            record.route_key = self._route_key(record, query, "kakao")
+            try:
+                return await asyncio.to_thread(self._query_car, query)
+            except ProviderError as error:
+                return _PROVIDER_FAILURES.get(error.kind, _UPSTREAM_ERROR)
         key = self._route_key(record, query, "tmap")
         record.route_key = key
         cached = self._cache.get(key)
@@ -529,6 +538,11 @@ class RealRouteService:
         if isinstance(outcome, str):
             return await self._fallback(record, query, outcome)
         return outcome
+
+    def _query_car(self, query: RouteQuery) -> ProviderResult:
+        if not self._quota.try_acquire("kakao"):
+            raise ProviderError("quota", "kakao")
+        return self._kakao().query_car(query)
 
     async def _fetch_tmap(self, key: str, query: RouteQuery) -> _PrimaryResult:
         try:

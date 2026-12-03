@@ -288,29 +288,48 @@ export function FestivalMapView({
   useEffect(() => {
     if (!selected) return;
     const controller = new AbortController();
+    let refreshing = false;
+    let lastAttempt = 0;
+    const refreshInterval = 5 * 60_000;
+    const refresh = () => {
+      if (controller.signal.aborted || document.hidden || refreshing) return;
+      refreshing = true;
+      lastAttempt = Date.now();
+      setCrowdLoading(true);
+      return getMapCrowd(selected.festival_id, controller.signal)
+        .then((value) => {
+          if (!controller.signal.aborted) setCrowd(value);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setCrowd({
+              available: false,
+              reason: "조회 지연",
+              message: "혼잡 정보를 불러오지 못했어요. 잠시 후 다시 확인해 주세요.",
+            });
+          }
+        })
+        .finally(() => {
+          refreshing = false;
+          if (!controller.signal.aborted) setCrowdLoading(false);
+        });
+    };
     queueMicrotask(() => {
       if (!controller.signal.aborted) {
-        setCrowdLoading(true);
         setCrowd(null);
+        void refresh();
       }
     });
-    getMapCrowd(selected.festival_id, controller.signal)
-      .then((value) => {
-        if (!controller.signal.aborted) setCrowd(value);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setCrowd({
-            available: false,
-            reason: "조회 지연",
-            message: "혼잡 정보를 불러오지 못했어요. 잠시 후 다시 확인해 주세요.",
-          });
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setCrowdLoading(false);
-      });
-    return () => controller.abort();
+    const timer = window.setInterval(() => void refresh(), refreshInterval);
+    const onVisible = () => {
+      if (Date.now() - lastAttempt >= refreshInterval) void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [crowdAttempt, selected]);
 
   useEffect(() => {
@@ -836,10 +855,15 @@ export function FestivalMapView({
                     {crowd.populationMin != null && crowd.populationMax != null ? (
                       <span>예상 인구 {crowd.populationMin.toLocaleString()}~{crowd.populationMax.toLocaleString()}명</span>
                     ) : null}
-                    {crowd.observedAt ? <span>관측 {formatDateTimeShort(crowd.observedAt)}</span> : null}
+                    {crowd.observedAt ? <span>서울시 관측 {formatDateTimeShort(crowd.observedAt)}</span> : null}
                     {crowd.isEstimate ? <span>추정 정보</span> : null}
                     {crowd.stale ? <span className="font-bold text-brand">업데이트 지연</span> : null}
+                    <button type="button" onClick={() => setCrowdAttempt((value) => value + 1)}
+                      className="inline-flex items-center gap-1 font-bold text-brand">
+                      <RotateCcw className="h-3 w-3" aria-hidden="true" />다시 확인
+                    </button>
                   </div>
+                  <p className="text-[10px] text-muted">5분마다 자동 확인합니다. 서울시 원본 갱신이 지연되면 관측 시각은 그대로일 수 있어요.</p>
                   {crowd.zones.length > 1 ? (
                     <div aria-label="주변 혼잡 구역" className="grid gap-1.5 pt-1 sm:grid-cols-2">
                       {crowd.zones.map((zone, index) => (

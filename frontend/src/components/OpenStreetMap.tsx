@@ -117,6 +117,7 @@ export function OpenStreetMap({ center, focusPoint, title, markers = [], areas =
         .map((ring) => leaflet.polygon(
           ring.map((point) => [point.lat, point.lng]),
           {
+            className: "festival-map-area",
             color: area.strokeColor,
             weight: area.strokeWeight ?? 2,
             opacity: area.strokeOpacity ?? 0.9,

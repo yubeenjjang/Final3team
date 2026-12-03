@@ -31,7 +31,9 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
         )
 
     available("fastest", best("duration_min", "transfers", "walk_m"), "소요 시간이 가장 짧은 후보예요.")
-    available("min_walk", best("walk_m", "duration_min", "transfers"), "도보 거리가 가장 짧은 후보예요.")
+    walk_reason = ("카카오가 제공한 도보 구간의 합계가 가장 짧아요. 첫·끝 도보는 포함되지 않아요."
+                   if body.get("provider") == "kakao" else "도보 거리가 가장 짧은 후보예요.")
+    available("min_walk", best("walk_m", "duration_min", "transfers"), walk_reason)
     available("fewest_transfers", best("transfers", "duration_min", "walk_m"), "환승 횟수가 가장 적은 후보예요.")
 
     accessible = rank_accessible_candidates(candidates)

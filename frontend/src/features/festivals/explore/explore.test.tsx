@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +24,69 @@ describe("F6 festival explore", () => {
   afterEach(() => {
     cleanup();
     globalThis.fetch = originalFetch;
+  });
+
+  it("shows festival suggestions while typing and keeps only the custom clear control", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      return Response.json({
+        items: url.searchParams.get("q") === "서울" ? [{
+          festival_id: "fst_seoul",
+          name: "서울빛초롱축제",
+          region_code: "SEOUL",
+          venue_name: "청계천",
+          event_status: "ongoing",
+        }] : [],
+        total: 1,
+        page: 1,
+      });
+    });
+    globalThis.fetch = fetchMock;
+    render(<FestivalExploreView />);
+    const input = screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" });
+    fireEvent.change(input, { target: { value: "서울" } });
+
+    const panel = screen.getByRole("region", { name: "축제 검색 추천 목록" });
+    expect(within(panel).getByRole("status")).toHaveTextContent("검색 중이에요.");
+    const result = await within(panel).findByRole("link", { name: /서울빛초롱축제/ });
+    expect(result).toHaveAttribute("href", "/festivals/fst_seoul");
+    expect(panel).toHaveTextContent("서울 · 청계천");
+    const searchCall = fetchMock.mock.calls.find(([url]) => String(url).includes("q="));
+    expect(new URL(String(searchCall?.[0]), "http://localhost").searchParams.get("status"))
+      .toBe("ongoing,upcoming,ended");
+    expect(input.className).toContain("[&::-webkit-search-cancel-button]:appearance-none");
+    expect(screen.getAllByRole("button", { name: "검색어 지우기" })).toHaveLength(1);
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("region", { name: "축제 검색 추천 목록" })).not.toBeInTheDocument();
+    fireEvent.focus(input);
+    expect(screen.getByRole("region", { name: "축제 검색 추천 목록" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "검색어 지우기" }));
+    expect(input).toHaveValue("");
+    expect(screen.queryByRole("region", { name: "축제 검색 추천 목록" })).not.toBeInTheDocument();
+  });
+
+  it("ignores stale suggestion responses and reports empty results and search failures", async () => {
+    const stale = Promise.withResolvers<Response>();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const q = new URL(String(input), "http://localhost").searchParams.get("q");
+      if (q === "서울") return stale.promise;
+      if (q === "실패") throw new Error("mock search failure");
+      return Response.json({ items: [], total: 0, page: 1 });
+    });
+    globalThis.fetch = fetchMock;
+    render(<FestivalExploreView />);
+    const input = screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" });
+    fireEvent.change(input, { target: { value: "서울" } });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("q="))).toBe(true));
+    fireEvent.change(input, { target: { value: "없는축제" } });
+    expect(await screen.findByText("검색 조건에 맞는 축제가 없어요.")).toBeInTheDocument();
+    await act(async () => {
+      stale.resolve(Response.json({ items: [{ festival_id: "stale", name: "늦은 서울 결과" }], total: 1, page: 1 }));
+    });
+    expect(screen.queryByText("늦은 서울 결과")).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "실패" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("검색 중 문제가 생겼어요.");
   });
 
   it("F6 dday returns D-n before start, 진행 중 during period, 종료 after end, and empty when missing", () => {
