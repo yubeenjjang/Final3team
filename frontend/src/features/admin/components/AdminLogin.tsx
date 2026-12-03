@@ -44,7 +44,7 @@ export function AdminLogin({ demoEnabled, devEmail = "", devPassword = "" }: { d
     <div className="grid min-h-dvh bg-[#101321] lg:grid-cols-[1.1fr_.9fr]">
       <section className="relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-20">
         <div className="absolute -left-40 -top-40 h-[560px] w-[560px] rounded-full bg-rose-500/15 blur-3xl" />
-        <Link href="/" className="relative inline-flex w-fit items-center gap-3"><span className="rounded-2xl bg-white px-5 py-3"><BrandLogo priority className="h-auto w-[180px]" /></span></Link>
+        <Link href="/" className="relative inline-flex w-fit items-center gap-3"><span className="px-5 py-3"><BrandLogo priority className="h-auto w-[180px] brightness-0 invert" /></span></Link>
         <div className="relative max-w-2xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full border border-rose-300/25 bg-rose-300/10 px-4 py-2 text-xs font-bold text-rose-200"><ShieldCheck size={15} /> 관리자 전용</div><h1 className="text-5xl font-black leading-[1.15] tracking-tight xl:text-6xl">운영을 살피고,<br /><span className="text-rose-400">문제를 복구합니다.</span></h1><p className="mt-6 max-w-lg text-base leading-7 text-slate-300">Auto-Healing 흐름과 운영 현황을 확인하는 놀다가 관리자 콘솔입니다.</p></div>
         <p className="relative text-xs font-medium text-slate-500">접근 권한은 기존 놀다가 계정 역할로 확인합니다.</p>
       </section>
