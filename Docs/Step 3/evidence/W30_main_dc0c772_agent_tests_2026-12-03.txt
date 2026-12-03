@@ -1,0 +1,12 @@
+실행: 2026-12-03, WSL Ubuntu, origin/main 분리 작업 폴더
+코드 커밋: dc0c772 (Merge yejin into main)
+실행 위치: /home/dy/Final3team-main-check/backend
+Python: 3.14.8
+명령: /home/dy/.local/share/noldaga-venv/bin/python -m pytest tests/agents -q --disable-warnings
+
+.................................................................. [ 45%]
+................................................................. [ 90%]
+.............                                                          [100%]
+144 passed, 17 warnings, 15 subtests passed in 0.94s
+
+범위: main의 Agent 단위 시험. 실제 축제 API+모델 연속 시험·DB 사용 백엔드 전체 시험은 이 실행의 범위가 아님.
