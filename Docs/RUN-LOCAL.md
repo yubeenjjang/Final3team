@@ -117,7 +117,7 @@ DB 백업 파일(`db-backup-YYMMDD-hhmm.sql`)을 팀 비공개 경로로 받아 
 
 ```bash
 mkdir -p docker/backup
-cp ~/받은파일/db-backup-261202-1605.sql docker/backup/
+cp ~/받은파일/db-backup-261202-1745.sql docker/backup/
 ```
 
 - 처음 실행할 때 DB가 비어 있으면 **가장 최근 백업으로 자동 복원**합니다(축제 879건·회원 등).
