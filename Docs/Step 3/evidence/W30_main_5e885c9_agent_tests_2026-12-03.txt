@@ -1,0 +1,9 @@
+실행: 2026-12-03, WSL Ubuntu, 저장소 main 분리 작업 폴더
+명령: cd ~/Final3team-main-check/backend && /home/dy/.local/share/noldaga-venv/bin/python -m pytest tests/agents -q --disable-warnings
+
+5e885c9
+Python 3.14.8
+.................................................................. [ 45%]
+................................................................. [ 90%]
+.............                                                          [100%]
+144 passed, 17 warnings, 15 subtests passed in 0.95s
