@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { RotateCcw, Search, X } from "lucide-react";
+import { ChevronRight, RotateCcw, Search, X } from "lucide-react";
 import Image from "next/image";
 import { TabPageHero } from "@/components/TabPageHero";
 import { ApiError } from "@/lib/api/client";
-import { listFestivals, listRecommendedFestivals, type FestivalListItem } from "./api";
+import { listFestivals, listRecommendedFestivals, type FestivalListItem, type ListFestivalsQuery } from "./api";
 import { FestivalCarousel } from "./FestivalCarousel";
 import { FestivalCard } from "./FestivalCard";
 import { PreferenceSetupCta } from "@/features/accounts/profile/PreferenceSetupCta";
@@ -17,6 +17,7 @@ import {
 } from "./sectionConfig";
 import {
   REGION_OPTIONS,
+  getRegionLabel,
   STATUS_OPTIONS,
   type RegionFilter,
   type StatusFilter,
@@ -37,6 +38,41 @@ export function FestivalExploreView({
   const [status, setStatus] = useState<StatusFilter>("");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [suggestions, setSuggestions] = useState<{
+    query: string;
+    items: FestivalListItem[];
+    failed: boolean;
+  } | null>(null);
+  const suggestionQuery = searchInput.trim().slice(0, 50);
+  const suggestionsLoading = suggestions?.query !== suggestionQuery;
+
+  useEffect(() => {
+    if (!suggestionsOpen || !suggestionQuery) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      listFestivals({
+        q: suggestionQuery,
+        status: "ongoing,upcoming,ended" as ListFestivalsQuery["status"],
+        page: 1,
+        page_size: PAGE_SIZE,
+      }, controller.signal)
+        .then((result) => {
+          if (!controller.signal.aborted) {
+            setSuggestions({ query: suggestionQuery, items: result.items, failed: false });
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setSuggestions({ query: suggestionQuery, items: [], failed: true });
+          }
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [suggestionQuery, suggestionsOpen]);
 
   const [items, setItems] = useState<FestivalListItem[]>([]);
   const [personalItems, setPersonalItems] = useState<FestivalListItem[]>([]);
@@ -169,6 +205,7 @@ export function FestivalExploreView({
   const handleSearch = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextQuery = searchInput.trim();
+    setSuggestionsOpen(false);
     cancelLoadMore();
     setSearchQuery(nextQuery);
   }, [cancelLoadMore, searchInput]);
@@ -177,6 +214,8 @@ export function FestivalExploreView({
     cancelLoadMore();
     setSearchInput("");
     setSearchQuery("");
+    setSuggestionsOpen(false);
+    setSuggestions(null);
   }, [cancelLoadMore]);
 
   const hasMore = items.length < total;
@@ -227,7 +266,13 @@ export function FestivalExploreView({
         role="search"
         aria-label="축제 검색"
         onSubmit={handleSearch}
-        className="flex items-center gap-2"
+        className="relative z-30 flex items-center gap-2"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setSuggestionsOpen(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setSuggestionsOpen(false);
+        }}
       >
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">축제명 또는 장소 검색</span>
@@ -238,10 +283,16 @@ export function FestivalExploreView({
           <input
             type="search"
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
+            onChange={(event) => {
+              setSearchInput(event.target.value);
+              setSuggestions(null);
+              setSuggestionsOpen(true);
+            }}
+            onFocus={() => setSuggestionsOpen(true)}
             placeholder="축제명·장소 검색"
             aria-label="축제명 또는 장소 검색"
-            className="h-11 w-full rounded-input border border-line-light bg-surface pl-10 pr-9 text-sm text-ink shadow-sm outline-none placeholder:text-muted focus:border-brand"
+            aria-controls={suggestionsOpen && suggestionQuery ? "festival-search-suggestions" : undefined}
+            className="h-11 w-full rounded-input border border-line-light bg-surface pl-10 pr-9 text-sm text-ink shadow-sm outline-none placeholder:text-muted focus:border-brand [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
           />
           {searchInput ? (
             <button
@@ -260,6 +311,40 @@ export function FestivalExploreView({
         >
           검색
         </button>
+        {suggestionsOpen && suggestionQuery ? (
+          <div
+            id="festival-search-suggestions"
+            role="region"
+            aria-label="축제 검색 추천 목록"
+            aria-busy={suggestionsLoading}
+            className="absolute inset-x-0 top-full z-30 mt-2 max-h-52 overflow-y-auto rounded-card-lg border border-line-light bg-surface p-2 shadow-xl"
+          >
+            {suggestionsLoading ? (
+              <p role="status" className="px-3 py-2.5 text-xs font-semibold text-muted">검색 중이에요.</p>
+            ) : suggestions?.failed ? (
+              <p role="alert" className="px-3 py-2.5 text-xs font-semibold text-muted">검색 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.</p>
+            ) : suggestions?.items.length ? (
+              suggestions.items.map((festival) => (
+                <Link
+                  key={festival.festival_id}
+                  href={`/festivals/${festival.festival_id}`}
+                  onClick={() => setSuggestionsOpen(false)}
+                  className="flex w-full items-center justify-between gap-3 rounded-card px-3 py-2.5 text-left hover:bg-surface-muted focus-visible:bg-surface-muted"
+                >
+                  <span className="min-w-0">
+                    <strong className="block truncate text-xs font-extrabold text-ink">{festival.name}</strong>
+                    <span className="mt-0.5 block truncate text-[10px] text-muted">
+                      {getRegionLabel(festival.region_code)} · {festival.venue_name ?? "장소 미정"}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                </Link>
+              ))
+            ) : (
+              <p role="status" className="px-3 py-2.5 text-xs font-semibold text-muted">검색 조건에 맞는 축제가 없어요.</p>
+            )}
+          </div>
+        ) : null}
       </form>
 
       {mode === "list" ? (

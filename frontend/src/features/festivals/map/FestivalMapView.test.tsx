@@ -392,6 +392,69 @@ describe("FestivalMapView", () => {
     expect(facilityUrl?.searchParams.get("categories")).toBe("toilet,parking,hospital,emergency");
   });
 
+  it.each(["incident", "empty", "error"] as const)("shows the incident layer state for %s", async (scenario) => {
+    const incident = {
+      type: "control",
+      title: "청계광장 차량 통제",
+      lat: 37.569,
+      lng: 126.978,
+      distance_m: 80,
+      start_at: new Date(Date.now() - 60_000).toISOString(),
+      end_at: new Date(Date.now() + 60_000).toISOString(),
+      source: "seoul_topis",
+    };
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/traffic-incidents")) {
+        if (scenario === "error") return new Response(null, { status: 503 });
+        return Response.json({ status: "ok", is_mock: false, items: scenario === "incident" ? [incident] : [] });
+      }
+      if (path.endsWith("/facilities") || path.endsWith("/crowd")) {
+        return Response.json({ status: "ok", items: [], areas: [] });
+      }
+      return Response.json({
+        items: [{
+          festival_id: "fst_map_incidents",
+          name: "청계광장 축제",
+          region_code: "SEOUL",
+          lat: 37.57,
+          lng: 126.98,
+          event_status: "ongoing",
+          start_date: "2026-12-01",
+          end_date: "2026-12-31",
+        }],
+      });
+    }) as unknown as typeof fetch;
+
+    render(<FestivalMapView />);
+    const toggle = await screen.findByRole("button", { name: "돌발" });
+    fireEvent.click(toggle);
+    if (scenario === "empty") {
+      expect(await screen.findByText(/현재 확인된 돌발상황이 없어요/)).toBeInTheDocument();
+      expect(screen.queryByText(/불러오지 못했어요/)).not.toBeInTheDocument();
+    } else if (scenario === "error") {
+      expect(await screen.findByText(/돌발상황을 불러오지 못했어요/)).toBeInTheDocument();
+      expect(screen.queryByText(/현재 확인된 돌발상황이 없어요/)).not.toBeInTheDocument();
+    } else {
+      const marker = await waitFor(() => {
+        const element = screen.getByTitle("통제 · 청계광장 차량 통제");
+        expect(element).toBeInTheDocument();
+        return element;
+      });
+      expect(screen.getByRole("heading", { name: "주변 돌발상황 (1건)" })).toBeInTheDocument();
+      expect(screen.queryByRole("article", { name: "돌발상황 상세" })).not.toBeInTheDocument();
+      fireEvent.click(marker);
+      const details = screen.getByRole("article", { name: "돌발상황 상세" });
+      expect(details).toHaveTextContent("통제 · 청계광장 차량 통제");
+      expect(details).toHaveTextContent("시작");
+      expect(details).toHaveTextContent("종료");
+      expect(details).toHaveTextContent("서울 TOPIS");
+      fireEvent.click(toggle);
+      expect(details).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByTitle("통제 · 청계광장 차량 통제")).not.toBeInTheDocument());
+    }
+  });
+
   it("ignores invalid map query values", () => {
     expect(parseMapSelection({ festival: "fst_1", group: "safety", category: "hospital" })).toEqual({
       festivalId: "fst_1", group: "safety", category: "hospital",

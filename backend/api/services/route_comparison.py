@@ -40,9 +40,12 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
 
     available("fastest", best("duration_min", "transfers", "walk_m"), "소요 시간이 가장 짧은 후보예요.")
     least_walk = best("walk_m", "duration_min", "transfers")
-    walk_reason = ("제공된 도보 구간의 거리가 가장 짧아요. 첫·끝 도보는 포함되지 않을 수 있어요."
-                   if least_walk and least_walk.get("walk_m_scope") == "provided_segments_only"
-                   else "도보 거리가 가장 짧은 후보예요.")
+    if least_walk and body.get("provider") == "kakao":
+        walk_reason = "카카오가 제공한 도보 구간의 합계가 가장 짧아요. 첫·끝 도보는 포함되지 않아요."
+    elif least_walk and least_walk.get("walk_m_scope") == "provided_segments_only":
+        walk_reason = "제공된 도보 구간의 거리가 가장 짧아요. 첫·끝 도보는 포함되지 않을 수 있어요."
+    else:
+        walk_reason = "도보 거리가 가장 짧은 후보예요."
     available("min_walk", least_walk, walk_reason)
     available("fewest_transfers", best("transfers", "duration_min", "walk_m"), "환승 횟수가 가장 적은 후보예요.")
 

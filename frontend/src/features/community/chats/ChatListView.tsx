@@ -8,6 +8,7 @@ import {
   MessageCircle,
   Plus,
   RotateCcw,
+  Search,
   Users,
   X,
 } from "lucide-react";
@@ -469,9 +470,19 @@ function ChatListContent() {
               ) : null}
 
               <div>
-                <p className="mb-1.5 text-xs font-bold text-ink">
-                  초대할 친구 선택 ({selectedFriendIds.length}명)
-                </p>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
+                  <p className="text-xs font-bold text-ink">
+                    초대할 친구 선택 ({selectedFriendIds.length}명)
+                  </p>
+                  <Link
+                    href="/friends"
+                    onNavigate={() => setCreateOpen(false)}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-chip px-2 text-xs font-extrabold text-brand hover:bg-surface-soft"
+                  >
+                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                    닉네임으로 친구 찾기
+                  </Link>
+                </div>
                 {friendsLoading ? (
                   <div className="h-20 animate-pulse rounded-card bg-surface-muted" />
                 ) : friends.length === 0 ? (

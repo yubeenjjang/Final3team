@@ -5,12 +5,11 @@ import { Users, Server, ArrowDown, ArrowRight, CheckCircle2, Search, ShieldCheck
 
 type Event = {status:string; output?:unknown};
 export function HealingFlow({trace,status,scenario,onSelect}:{trace:Event[];status?:string;scenario:string;onSelect:(index:number)=>void}) {
-  const [arrival,setArrival] = useState(0);
+  const [arrival,setArrival] = useState({running:false,step:0});
   const initialRunning = trace[0]?.status === "running";
   useEffect(() => {
     if (!initialRunning) return;
-    setArrival(0);
-    const timer = window.setInterval(() => setArrival(value => Math.min(3,value+1)),850);
+    const timer = window.setInterval(() => setArrival(value => ({running:true,step:Math.min(3,(value.running ? value.step : 0)+1)})),850);
     return () => window.clearInterval(timer);
   },[initialRunning]);
   const completed = status === "completed";
@@ -27,7 +26,7 @@ export function HealingFlow({trace,status,scenario,onSelect}:{trace:Event[];stat
     {title:"정상화 검증",sub:"Verify",icon:CheckCircle2,detail:completed ? "24개 응답 유효 · 동시 처리 기준 충족" : failed ? "정상화 확인 실패 · 상세 트레이스 확인" : "복구 후 성공률과 처리량 검증",color:"emerald"},
   ];
   const started = trace.length > 0;
-  const introStep = initialRunning ? arrival : started ? 3 : -1;
+  const introStep = initialRunning ? arrival.running ? arrival.step : 0 : started ? 3 : -1;
   const before = trace[0]?.output as {requests?:number; successes?:number} | undefined;
   const failures = before?.requests !== undefined && before.successes !== undefined ? before.requests-before.successes : undefined;
   return <div className="mt-3 space-y-2">

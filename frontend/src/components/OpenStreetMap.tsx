@@ -16,10 +16,11 @@ export function buildOpenStreetMapLink(point: KakaoMapPoint): string {
   return `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=14/${point.lat}/${point.lng}`;
 }
 
-export function OpenStreetMap({ center, focusPoint, title, markers = [], areas = [], styledPolylines = [], onMarkerClick, className = "h-80 w-full" }: {
+export function OpenStreetMap({ center, focusPoint, title, initialZoom = 14, markers = [], areas = [], styledPolylines = [], onMarkerClick, className = "h-80 w-full" }: {
   center: KakaoMapPoint;
   focusPoint?: KakaoMapPoint;
   title: string;
+  initialZoom?: number;
   markers?: Array<KakaoMapMarker & { title: string; label: string }>;
   areas?: KakaoMapArea[];
   styledPolylines?: KakaoMapStyledPolyline[];
@@ -39,7 +40,7 @@ export function OpenStreetMap({ center, focusPoint, title, markers = [], areas =
       if (cancelled || !containerRef.current || mapRef.current) return;
       const map = leaflet.map(containerRef.current, {
         center: [center.lat, center.lng],
-        zoom: 14,
+        zoom: initialZoom,
         zoomControl: true,
         attributionControl: true,
       });
@@ -117,6 +118,7 @@ export function OpenStreetMap({ center, focusPoint, title, markers = [], areas =
         .map((ring) => leaflet.polygon(
           ring.map((point) => [point.lat, point.lng]),
           {
+            className: "festival-map-area",
             color: area.strokeColor,
             weight: area.strokeWeight ?? 2,
             opacity: area.strokeOpacity ?? 0.9,

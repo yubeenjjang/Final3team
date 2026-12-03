@@ -34,10 +34,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh bg-[#f5f6fa] text-slate-900 md:flex">
-      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-[#101321] text-white md:min-h-dvh md:w-[258px] md:border-b-0 md:border-r md:border-slate-800">
+    <div className="min-h-dvh bg-admin-canvas text-slate-900 md:flex">
+      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-admin-navy text-white md:min-h-dvh md:w-[258px] md:border-b-0 md:border-r md:border-slate-800">
         <Link href="/admin" className="flex h-[76px] items-center gap-3 border-b border-white/10 px-6">
-          <span className="rounded-xl bg-white px-3 py-2"><BrandLogo className="h-auto w-[105px]" /></span>
+          <span className="px-3 py-2"><BrandLogo className="h-auto w-[105px] brightness-0 invert" /></span>
           <span><span className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">Admin Console</span></span>
         </Link>
         <div className="flex items-center gap-2 px-6 py-5 text-xs font-semibold text-emerald-300"><ShieldCheck size={15} /> 관리자 세션으로 접속</div>

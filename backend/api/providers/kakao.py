@@ -1,4 +1,5 @@
 import re
+from math import isfinite
 from datetime import datetime
 from typing import Any
 
@@ -60,6 +61,43 @@ class KakaoClient(RouteProviderClient):
     provider = "kakao"
     _key_env = "KAKAO_REST_API_KEY"
     _timeout = 3.0
+
+    def query_car(self, query: RouteQuery) -> ProviderResult:
+        start_lat, start_lng = query.origin
+        end_lat, end_lng = query.destination
+        _, body = self._request_json(
+            "GET", httpx2.URL("https://apis-navi.kakaomobility.com/v1/directions"),
+            headers={"Authorization": f"KakaoAK {self._key}"},
+            params={"origin": f"{start_lng},{start_lat}", "destination": f"{end_lng},{end_lat}",
+                    "alternatives": "true", "priority": "RECOMMEND"},
+        )
+        candidates = []
+        for route in body.get("routes", []):
+            if route.get("result_code") != 0:
+                continue
+            summary = route["summary"]
+            path = []
+            for section in route.get("sections", []):
+                for road in section.get("roads", []):
+                    vertices = road.get("vertexes", [])
+                    path.extend([[float(vertices[i + 1]), float(vertices[i])]
+                                 for i in range(0, len(vertices) - 1, 2)])
+            if len(path) < 2:
+                continue
+            duration = minutes(summary["duration"])
+            candidate = make_candidate(
+                len(candidates) + 1, duration_min=duration, distance_m=summary["distance"],
+                walk_m=None, transfers=0, fare_krw=None,
+                legs=[{"mode": "car", "duration_min": duration, "path": path}],
+                service_running=None, bus_crowding={},
+            )
+            candidate["summary"] = "자동차 · 카카오 길찾기"
+            candidates.append(candidate)
+        if not candidates:
+            raise ProviderError("no_result", self.provider)
+        return ProviderResult(self.provider, "secondary", datetime.now(KST).isoformat(), candidates[:3],
+                              ["카카오 자동차 길찾기 결과입니다. 대중교통·도보 경로가 아닙니다.",
+                               "경로는 저장하지 않으며 새로 조회하면 API가 다시 호출됩니다."])
 
     def query(self, query: RouteQuery) -> ProviderResult:
         queried_at = datetime.now(KST).isoformat()
@@ -158,10 +196,14 @@ def _candidate(index: int, route: dict[str, Any]) -> dict[str, object]:
     # min/max만 있는 요금은 확정 금액이 아니므로 화면에 숫자를 표시하지 않는다.
     fare_value = fare.get("value")
     steps = route["steps"]
-    walk_steps = [step for step in steps if step["properties"]["type"] in ("WALK", "WALKING")]
-    walk_distances = [step["properties"].get("distance") for step in walk_steps]
-    walk_m = (round(sum(walk_distances)) if walk_steps and all(
-        type(distance) in (int, float) and 0 <= distance < float("inf") for distance in walk_distances
+    walk_steps = [step["properties"] for step in steps
+                  if step["properties"]["type"] in {"WALK", "WALKING"}]
+    distances = [step.get("distance") for step in walk_steps]
+    # Kakao omits first/last walking sections. Compare only reported sections;
+    # missing walking data must not turn into an artificial zero-distance winner.
+    walk_m = (round(sum(distances)) if distances and all(
+        type(value) in (int, float) and isfinite(value) and value >= 0
+        for value in distances
     ) else None)
     candidate = make_candidate(
         index,

@@ -152,6 +152,7 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
   const [inputs, setInputs] = useState<RouteInputs>({ originType: "festival", customOriginText: "", originText: "", destination: "" });
   const [direction, setDirection] = useState<RouteDirection>(initialDirection ?? (routeId ? "return" : "visit"));
   const [scenario, setScenario] = useState<MockScenario>("");
+  const [travelMode, setTravelMode] = useState<"car" | "transit">("transit");
   const [state, setState] = useState<ViewState>(routeId ? { kind: "pending" } : { kind: "input" });
   const activeRequest = useRef<AbortController | null>(null);
   const festivalRequest = useRef<AbortController | null>(null);
@@ -253,7 +254,7 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
         origin: direction === "visit" ? { type: "place", query: origin } : inputs.originType === "place" ? { type: "place", query: returnOrigin } : { type: "festival" },
         destination: direction === "visit" ? { type: "festival" } : { type: "place", query: destination },
         route_preference: "fastest",
-        travel_mode: "transit",
+        travel_mode: travelMode,
         departure: "now",
       }, showMockTools ? scenario : "", signal);
 
@@ -292,6 +293,16 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
       ) : (
         <div className="space-y-3 px-4">
           {!lookingUp ? (
+            <>
+            <label className="flex items-center gap-3 text-sm font-bold">
+              이동 수단
+              <select aria-label="이동 수단" value={travelMode} disabled={pending}
+                onChange={(event) => setTravelMode(event.target.value as "car" | "transit")}
+                className="rounded-xl border border-line-light bg-surface px-3 py-2">
+                <option value="car">자동차 · 카카오 길찾기</option>
+                <option value="transit">대중교통</option>
+              </select>
+            </label>
             <ReturnRouteForm
               direction={direction}
               onDirectionChange={changeDirection}
@@ -309,6 +320,7 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
               pending={pending}
               onSubmit={findRoute}
             />
+            </>
           ) : null}
           {pending ? (
             <p role="status" className="flex items-center gap-2.5 rounded-card border border-brand/25 bg-surface-soft/65 px-4 py-3 text-sm font-semibold text-ink shadow-sm">

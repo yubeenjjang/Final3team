@@ -124,6 +124,7 @@ test("F10 회원가입과 로그인 후 축제 상세로 복귀한다", async ({
   await page.getByText("여성", { exact: true }).click();
   await expect(page.getByRole("radio", { name: "여성" })).toBeChecked();
   await page.getByRole("combobox", { name: "출생연도" }).selectOption("2000");
+  await page.getByRole("checkbox", { name: "약관 전체 동의" }).check();
   await page.getByRole("button", { name: "회원가입", exact: true }).click();
 
   const loginButton = page.getByRole("button", { name: "로그인", exact: true });

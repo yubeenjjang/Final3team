@@ -13,6 +13,7 @@ export function AutoHealingDashboard({historyOnly = false}:{historyOnly?:boolean
   const [runs,setRuns] = useState<Run[]>([]);
   const [sourceRun,setRun] = useState<Run|null>(null);
   const [playback,setPlayback] = useState<{id:string; step:number}|null>(null);
+  const [selected,setSelected] = useState(0);
   // Presentation timing is separate from backend execution and measured duration.
   useEffect(() => {
     if (historyOnly || !playback || sourceRun?.id !== playback.id) return;
@@ -31,7 +32,6 @@ export function AutoHealingDashboard({historyOnly = false}:{historyOnly?:boolean
     trace:sourceRun.trace.slice(0,playback.step+1).map((event,index) => index === playback.step ? {...event,status:"running",output:undefined,duration_ms:undefined} : event),
   } : sourceRun;
   const [scenario,setScenario] = useState("A1");
-  const [selected,setSelected] = useState(0);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   useEffect(() => {
@@ -70,13 +70,13 @@ export function AutoHealingDashboard({historyOnly = false}:{historyOnly?:boolean
     <div className={historyOnly ? "" : styles.workspace}>
     {!historyOnly && (<section className="min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-6 py-5"><h2 className="text-lg font-black">복구 시나리오 흐름 <span className="ml-2 rounded-full bg-rose-50 px-3 py-1 text-[10px] text-rose-600">LOCAL LAB</span></h2></div>
-        <div className="p-5 md:p-7"><p className="mb-3 text-xs text-slate-500">단계별 보기 · 실제 실행 기록을 첫 단계는 요청 유입부터 표시하고 이후 1.4초 간격으로 진행합니다. 측정 시간은 백엔드 실행 기준입니다.</p><div className="rounded-2xl bg-[#111525] p-5 text-white"><p className="text-[10px] font-bold tracking-[.16em] text-rose-300">{run?.scenario ?? scenario} · RECOVERY FLOW</p><p className="mt-2 font-bold">{run?.status === "running" ? run.trace.at(-1)?.name ?? "실행 준비 중" : run?.status === "completed" ? "복구 결과 검증 완료" : "시나리오를 실행해 주세요"}</p></div>
+        <div className="p-5 md:p-7"><p className="mb-3 text-xs text-slate-500">단계별 보기 · 실제 실행 기록을 첫 단계는 요청 유입부터 표시하고 이후 1.4초 간격으로 진행합니다. 측정 시간은 백엔드 실행 기준입니다.</p><div className="rounded-2xl bg-admin-panel p-5 text-white"><p className="text-[10px] font-bold tracking-[.16em] text-rose-300">{run?.scenario ?? scenario} · RECOVERY FLOW</p><p className="mt-2 font-bold">{run?.status === "running" ? run.trace.at(-1)?.name ?? "실행 준비 중" : run?.status === "completed" ? "복구 결과 검증 완료" : "시나리오를 실행해 주세요"}</p></div>
           <HealingFlow trace={run?.trace ?? []} status={run?.status} scenario={run?.scenario ?? scenario} onSelect={setSelected}/>
         </div>
       </section>)}
     <div className="min-w-0 space-y-4">
     {!run && <section className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="font-black">단계별 트레이스</h2><p className="mt-3 text-sm text-slate-500">시나리오를 실행하면 단계별 입력과 결과가 여기에 표시됩니다.</p></section>}
-    {run && <><div className="break-all text-xs text-slate-500">실행 ID: {run.id} · 상태: {run.status} · 프로세스 내부 시험</div><div className="grid gap-4"><section className="rounded-2xl bg-white p-5 shadow-sm"><h2 className="font-black">단계별 트레이스</h2><ol className="mt-4 space-y-2">{run.trace.map((item,index)=><li key={item.name}><button onClick={()=>setSelected(index)} className={`w-full rounded-xl border p-4 text-left ${selected === index ? "border-rose-400 bg-rose-50" : "border-slate-200"}`}><span className="text-sm font-bold">{index+1}. {item.name}</span><span className="mt-2 block text-xs text-slate-500">{item.status} · {item.duration_ms ?? "진행 중"} ms</span></button></li>)}</ol></section><section className="min-w-0 rounded-2xl bg-[#111525] p-5 text-white"><h2 className="font-bold">{trace?.name ?? "실행 대기"}</h2><p className="mt-4 text-xs text-rose-300">입력</p><pre className="mt-2 overflow-auto whitespace-pre-wrap break-words text-xs leading-6">{JSON.stringify(trace?.input,null,2)}</pre><p className="mt-5 text-xs text-emerald-300">결과 · 판단 근거</p><pre className="mt-2 overflow-auto whitespace-pre-wrap break-words text-xs leading-6">{JSON.stringify(trace?.output ?? "실행 중",null,2)}</pre></section></div>
+    {run && <><div className="break-all text-xs text-slate-500">실행 ID: {run.id} · 상태: {run.status} · 프로세스 내부 시험</div><div className="grid gap-4"><section className="rounded-2xl bg-white p-5 shadow-sm"><h2 className="font-black">단계별 트레이스</h2><ol className="mt-4 space-y-2">{run.trace.map((item,index)=><li key={item.name}><button onClick={()=>setSelected(index)} className={`w-full rounded-xl border p-4 text-left ${selected === index ? "border-rose-400 bg-rose-50" : "border-slate-200"}`}><span className="text-sm font-bold">{index+1}. {item.name}</span><span className="mt-2 block text-xs text-slate-500">{item.status} · {item.duration_ms ?? "진행 중"} ms</span></button></li>)}</ol></section><section className="min-w-0 rounded-2xl bg-admin-panel p-5 text-white"><h2 className="font-bold">{trace?.name ?? "실행 대기"}</h2><p className="mt-4 text-xs text-rose-300">입력</p><pre className="mt-2 overflow-auto whitespace-pre-wrap break-words text-xs leading-6">{JSON.stringify(trace?.input,null,2)}</pre><p className="mt-5 text-xs text-emerald-300">결과 · 판단 근거</p><pre className="mt-2 overflow-auto whitespace-pre-wrap break-words text-xs leading-6">{JSON.stringify(trace?.output ?? "실행 중",null,2)}</pre></section></div>
     {run.result && <section className="overflow-auto rounded-2xl bg-white p-5 shadow-sm"><h2 className="font-black">복구 전후 비교 · 검증 {run.result.passed ? "통과" : "실패"}</h2><table className="mt-4 w-full text-left text-sm"><thead><tr><th className="p-3">측정 지표</th><th>복구 전</th><th>복구 후</th></tr></thead><tbody>{([['success_rate','유효 응답 성공률 (%)'],['mean_ms','평균 응답 시간 (ms)'],['provider_calls','실제 공급원 처리 횟수'],['peak_concurrency','최대 동시 처리'],['merged','병합된 요청']] as const).map(([key,label])=><tr key={key} className="border-t"><td className="p-3">{label}</td><td>{run.result?.before[key]}</td><td className="font-bold text-emerald-700">{run.result?.after[key]}</td></tr>)}</tbody></table><p className="mt-3 text-xs text-slate-500">각 구간 24개 요청, 공급원 처리 용량 4. 동일 부하의 응답 결과를 검증했습니다. 동시 처리 제한은 대기 시간을 늘릴 수 있습니다.</p></section>}</>}
     </div></div>
   </div>;

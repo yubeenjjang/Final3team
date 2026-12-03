@@ -10,6 +10,7 @@ export const MAP_PALETTE = {
   roadGreen: "#169b77",
   roadAmber: "#dc9224",
   white: "#ffffff",
+  ink: "#343536",
   walk: "#64748b",
   bus: "#2563eb",
   route: "#f43f75",

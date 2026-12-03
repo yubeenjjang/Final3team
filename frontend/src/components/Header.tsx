@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, MessageCircle, User } from "lucide-react";
+import { MessageCircle, User } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { listChatRooms } from "@/features/community/chats/api";
 import {
@@ -12,7 +12,6 @@ import {
 } from "@/lib/api/auth";
 import { BrandLogo } from "./BrandLogo";
 import { requestReturnRouteReset } from "@/features/routes/return/returnRouteNavigation";
-import { logoutAuthSession } from "@/lib/api/client";
 
 const nicknameSegmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
 const UNREAD_REFRESH_INTERVAL_MS = 15_000;
@@ -20,7 +19,6 @@ const UNREAD_REFRESH_INTERVAL_MS = 15_000;
 export function Header() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
-  const [logoutBusy, setLogoutBusy] = useState(false);
   const user = useSyncExternalStore(
     subscribeAuth,
     getAuthUser,
@@ -86,17 +84,6 @@ export function Header() {
     [Symbol.iterator]()
     .next().value?.segment;
 
-  async function signOut() {
-    if (logoutBusy) return;
-    setLogoutBusy(true);
-    try {
-      await logoutAuthSession();
-    } finally {
-      setLogoutBusy(false);
-      router.replace("/");
-    }
-  }
-
   return (
     <header className="app-header sticky top-0 z-30 flex items-center justify-between bg-surface/95 backdrop-blur-md">
       <Link
@@ -123,6 +110,18 @@ export function Header() {
             key={item.href}
             href={item.href}
             onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              ) return;
+              if (item.href === "/festivals" && item.active) {
+                event.preventDefault();
+                window.location.assign("/festivals");
+                return;
+              }
               if (item.href !== "/routes/return" || !item.active) return;
               event.preventDefault();
               requestReturnRouteReset();
@@ -170,15 +169,6 @@ export function Header() {
               >
                 {initial}
             </Link>
-            <button
-              type="button"
-              aria-label="로그아웃"
-              disabled={logoutBusy}
-              onClick={() => void signOut()}
-              className="flex h-11 w-11 items-center justify-center rounded-chip text-muted transition-colors hover:bg-surface-soft hover:text-brand disabled:opacity-60"
-            >
-              <LogOut className="h-5 w-5" aria-hidden="true" />
-            </button>
           </>
         ) : (
           <Link

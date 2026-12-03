@@ -1,28 +1,27 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { getDevAdminSession } from "@/features/admin/devSession";
 import { useRouter } from "next/navigation";
 import { getAuthUser, getAuthUserServerSnapshot, subscribeAuth } from "@/lib/api/auth";
 
 export function RequireAdmin({ children, demoEnabled }: { children: React.ReactNode; demoEnabled: boolean }) {
   const router = useRouter();
-  const [demo, setDemo] = useState(false);
+  const demo = useSyncExternalStore(() => () => {}, () => getDevAdminSession(demoEnabled), () => false);
   const user = useSyncExternalStore(subscribeAuth, getAuthUser, getAuthUserServerSnapshot);
 
   useEffect(() => {
     const isDemo = getDevAdminSession(demoEnabled);
-    setDemo(isDemo);
     if (!user && !isDemo) router.replace("/admin/login");
   }, [router, user, demoEnabled]);
 
   if (demo) return children;
   if (!user) {
-    return <div className="grid min-h-dvh place-items-center bg-[#f6f7fb] text-sm font-semibold text-slate-500">관리자 세션을 확인하고 있어요…</div>;
+    return <div className="grid min-h-dvh place-items-center bg-admin-loading text-sm font-semibold text-slate-500">관리자 세션을 확인하고 있어요…</div>;
   }
   if (user.role !== "admin") {
     return (
-      <main className="grid min-h-dvh place-items-center bg-[#f6f7fb] p-6 text-center">
+      <main className="grid min-h-dvh place-items-center bg-admin-loading p-6 text-center">
         <div className="max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-500">!</div>
           <h1 className="mt-4 text-xl font-black text-slate-900">관리자 권한이 필요합니다</h1>
