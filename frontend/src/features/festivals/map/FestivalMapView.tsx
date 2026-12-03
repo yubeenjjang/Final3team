@@ -34,7 +34,6 @@ import {
   FACILITY_SYMBOLS,
   getCrowdMap,
   getMapTrafficIncidents,
-  getMetroStations,
   getMapCrowd,
   listMapFacilities,
   type FacilityGroup,
@@ -44,11 +43,9 @@ import {
   type MapFacility,
   type CrowdMapResponse,
   type TrafficIncidentResponse,
-  type MetroStation,
 } from "./api";
 import { crowdPolygons, roadLines } from "./crowdLayer";
-import { activeTrafficIncidents } from "./incidentLayer";
-import { metroMarkerIcon } from "./metroLayer";
+import { activeTrafficIncidents, INCIDENT_LABELS, INCIDENT_SOURCES } from "./incidentLayer";
 
 type LocatedFestival = FestivalListItem & { lat: number; lng: number };
 
@@ -84,21 +81,6 @@ function estimateWalkingMinutes(distance: number): number {
   return Math.max(1, Math.ceil(distance / 80));
 }
 
-function createCrowdCircle(
-  center: { lat: number; lng: number },
-  radiusM = 420,
-): Array<{ lat: number; lng: number }> {
-  const latitudeRadius = radiusM / 111_320;
-  const longitudeRadius = radiusM / (111_320 * Math.cos((center.lat * Math.PI) / 180));
-  return Array.from({ length: 32 }, (_, index) => {
-    const angle = (index / 32) * Math.PI * 2;
-    return {
-      lat: center.lat + Math.sin(angle) * latitudeRadius,
-      lng: center.lng + Math.cos(angle) * longitudeRadius,
-    };
-  });
-}
-
 function getPathCenter(
   paths: Array<Array<{ lat: number; lng: number }>>,
 ): { lat: number; lng: number } | null {
@@ -108,17 +90,6 @@ function getPathCenter(
     (center, point) => ({ lat: center.lat + point.lat / points.length, lng: center.lng + point.lng / points.length }),
     { lat: 0, lng: 0 },
   );
-}
-
-function scaleCrowdPaths(
-  paths: Array<Array<{ lat: number; lng: number }>>,
-  center: { lat: number; lng: number },
-  scale: number,
-): Array<Array<{ lat: number; lng: number }>> {
-  return paths.map((ring) => ring.map((point) => ({
-    lat: center.lat + (point.lat - center.lat) * scale,
-    lng: center.lng + (point.lng - center.lng) * scale,
-  })));
 }
 
 function getFacilitySourceLabel(source?: string | null): string | null {
@@ -176,20 +147,21 @@ export function FestivalMapView({
   const [crowdLoading, setCrowdLoading] = useState(true);
   const [crowdAttempt, setCrowdAttempt] = useState(0);
   const [crowdOpen, setCrowdOpen] = useState(false);
+  const [selectedCrowdZoneName, setSelectedCrowdZoneName] = useState<string | null>(null);
   const [crowdLayerEnabled, setCrowdLayerEnabled] = useState(true);
   const [roadLayerEnabled, setRoadLayerEnabled] = useState(false);
   const [incidentLayerEnabled, setIncidentLayerEnabled] = useState(false);
-  const [metroLayerEnabled, setMetroLayerEnabled] = useState(false);
   const [roadCrowdMap, setRoadCrowdMap] = useState<CrowdMapResponse | null>(null);
-  const [incidents, setIncidents] = useState<TrafficIncidentResponse | null>(null);
-  const [metroStations, setMetroStations] = useState<MetroStation[]>([]);
+  const [incidents, setIncidents] = useState<TrafficIncidentResponse | "error" | null>(null);
+  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [festivalMenuOpen, setFestivalMenuOpen] = useState(false);
   const [festivalMarkerSelected, setFestivalMarkerSelected] = useState(false);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
-  const [facilityFocus, setFacilityFocus] = useState<KakaoMapPoint>();
+  const [mapFocus, setMapFocus] = useState<KakaoMapPoint>();
   const [visibleFacilityCount, setVisibleFacilityCount] = useState(FACILITY_LIST_PAGE_SIZE);
   const festivalInfoRef = useRef<HTMLElement | null>(null);
+  const incidentPanelRef = useRef<HTMLElement | null>(null);
   const selectedFacilityRowRef = useRef<HTMLLIElement | null>(null);
 
   useEffect(() => {
@@ -342,22 +314,20 @@ export function FestivalMapView({
   }, [roadLayerEnabled, selected]);
 
   useEffect(() => {
-    if (!selected || !incidentLayerEnabled) return;
+    if (!selectedFestivalId || !incidentLayerEnabled) return;
     const controller = new AbortController();
-    getMapTrafficIncidents(selected.festival_id, controller.signal)
+    getMapTrafficIncidents(selectedFestivalId, controller.signal)
       .then((value) => { if (!controller.signal.aborted) setIncidents(value); })
-      .catch(() => { if (!controller.signal.aborted) setIncidents(null); });
+      .catch(() => { if (!controller.signal.aborted) setIncidents("error"); });
     return () => controller.abort();
-  }, [incidentLayerEnabled, selected]);
+  }, [incidentLayerEnabled, selectedFestivalId]);
 
-  useEffect(() => {
-    if (!selected || !metroLayerEnabled) return;
-    const controller = new AbortController();
-    getMetroStations(selected.festival_id, controller.signal)
-      .then((value) => { if (!controller.signal.aborted) setMetroStations(value.stations ?? []); })
-      .catch(() => { if (!controller.signal.aborted) setMetroStations([]); });
-    return () => controller.abort();
-  }, [metroLayerEnabled, selected]);
+  function toggleIncidentLayer() {
+    setIncidents(null);
+    setSelectedIncidentId(null);
+    if (!incidentLayerEnabled) setMapFocus(undefined);
+    setIncidentLayerEnabled(!incidentLayerEnabled);
+  }
 
   function selectFestival(festival: LocatedFestival) {
     setPicked(festival);
@@ -367,14 +337,17 @@ export function FestivalMapView({
     setCrowd(null);
     setCrowdLoading(true);
     setRoadCrowdMap(null);
-    setIncidents(null);
-    setMetroStations([]);
+    if (festival.festival_id !== selectedFestivalId) {
+      setIncidents(null);
+      setSelectedIncidentId(null);
+    }
     setCrowdOpen(false);
+    setSelectedCrowdZoneName(null);
     setFestivalMenuOpen(false);
     setFestivalMarkerSelected(false);
     setSelectedFacilityId(null);
     setSelectedClusterId(null);
-    setFacilityFocus(undefined);
+    setMapFocus(undefined);
     setVisibleFacilityCount(FACILITY_LIST_PAGE_SIZE);
   }
 
@@ -531,6 +504,11 @@ export function FestivalMapView({
   }, [facilityGroup, festivalMarkerSelected, selected, selectedClusterId, selectedFacilityId, visibleFacilities]);
 
   const handleMarkerClick = useCallback((marker: KakaoMapMarker) => {
+    if (marker.id?.startsWith("incident:")) {
+      setSelectedIncidentId(marker.id);
+      incidentPanelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+      return;
+    }
     if (marker.id?.startsWith("cluster:")) {
       setFestivalMarkerSelected(false);
       setSelectedFacilityId(null);
@@ -630,64 +608,72 @@ export function FestivalMapView({
     orange: "bg-crowd-orange text-ink",
     red: "bg-crowd-red text-ink",
   };
-  const crowdMapAreas = useMemo<KakaoMapArea[]>(() => {
-    if (!crowdLayerEnabled || !crowd?.available || !selected) return [];
-    const fallbackOffsets = [
-      { lat: 0, lng: 0 },
-      { lat: 0.0035, lng: 0.0045 },
-      { lat: -0.0035, lng: 0.0045 },
-      { lat: 0.0035, lng: -0.0045 },
-    ];
-    const layers = [
-      { scale: 1.18, opacity: 0.045 },
-      { scale: 1.1, opacity: 0.075 },
-      { scale: 1, opacity: 0.15 },
-    ];
-
-    return crowd.zones.flatMap((zone, zoneIndex) => {
-      const offset = fallbackOffsets[zoneIndex % fallbackOffsets.length];
-      const fallbackCenter = {
-        lat: selected.lat + offset.lat,
-        lng: selected.lng + offset.lng,
-      };
-      const basePaths = zone.boundary.length > 0
-        ? zone.boundary
-        : [createCrowdCircle(zone.center ?? fallbackCenter, 360)];
-      const center = zone.center ?? getPathCenter(basePaths) ?? fallbackCenter;
-      const color = CROWD_MAP_COLOR[zone.color];
-
-      return layers.map((layer, layerIndex) => ({
-        id: `crowd-${selected.festival_id}-${zoneIndex}-${layerIndex}`,
-        label: `${zone.areaName} · 혼잡도 ${zone.level}`,
-        paths: scaleCrowdPaths(basePaths, center, layer.scale),
-        fillColor: color,
-        strokeColor: color,
-        fillOpacity: layer.opacity,
-        strokeOpacity: 0,
-        strokeWeight: 0,
-      }));
+  const crowdZones = useMemo(() => {
+    if (!crowd?.available) return [];
+    return crowd.zones.map((zone) => {
+      const paths = zone.boundary.filter((ring) => ring.length >= 3);
+      return { ...zone, paths, center: zone.center ?? getPathCenter(paths) };
     });
-  }, [crowd, crowdLayerEnabled, selected]);
+  }, [crowd]);
+  const selectedCrowdZone = crowdZones.find((zone) => zone.areaName === selectedCrowdZoneName);
+  const visibleCrowdZones = selectedCrowdZone ? [selectedCrowdZone] : crowdZones;
+  const zonesWithBoundaries = visibleCrowdZones.filter((zone) => zone.paths.length > 0);
+  const crowdMapAreas: KakaoMapArea[] = crowdLayerEnabled
+    ? zonesWithBoundaries.map((zone) => ({
+        id: `crowd-${zone.areaName}`,
+        label: `${zone.areaName} · 혼잡도 ${zone.level}`,
+        paths: zone.paths,
+        fillColor: CROWD_MAP_COLOR[zone.color],
+        strokeColor: "#343536",
+        fillOpacity: selectedCrowdZone ? 0.26 : 0.18,
+        strokeOpacity: selectedCrowdZone ? 1 : 0.85,
+        strokeWeight: selectedCrowdZone ? 3 : 2,
+      }))
+    : [];
   const oldCrowdAreas: KakaoMapArea[] = crowdPolygons(roadCrowdMap).map((polygon) => ({
     id: `population-${polygon.areaCode}`, label: `${polygon.name} 혼잡도 ${polygon.level}`,
     paths: polygon.rings.map((ring) => ring.map(([lat, lng]) => ({ lat, lng }))),
     fillColor: polygon.level === "붐빔" ? MAP_PALETTE.areaRed : polygon.level === "약간 붐빔" ? MAP_PALETTE.areaOrange : polygon.level === "보통" ? MAP_PALETTE.areaYellow : MAP_PALETTE.areaGreen,
     strokeColor: MAP_PALETTE.white, fillOpacity: 0.32, strokeOpacity: 0.8, strokeWeight: 1,
   }));
-  const overlayAreas = [...crowdMapAreas, ...oldCrowdAreas];
+  const overlayAreas = selectedCrowdZone ? crowdMapAreas : [...crowdMapAreas, ...oldCrowdAreas];
+  const mapCrowdStatus = selectedCrowdZone ?? (crowd?.available ? crowd : null);
   const roadStyledLines: KakaoMapStyledPolyline[] = roadLines(roadCrowdMap).map((road) => ({
     id: road.linkId, path: road.path,
     strokeColor: road.level === "정체" ? MAP_PALETTE.areaRed : road.level === "서행" ? MAP_PALETTE.roadAmber : MAP_PALETTE.roadGreen,
     strokeWeight: road.level === "정체" ? 5 : road.level === "서행" ? 4 : 3, strokeOpacity: 0.95,
   }));
-  const incidentMarkers: KakaoMapMarker[] = activeTrafficIncidents(incidents).map((item, index) => ({
-    id: `incident-${index}`, lat: item.lat, lng: item.lng, title: item.title, label: "⚠", variant: "safety",
+  const incidentResponse = incidents === "error" ? null : incidents;
+  const incidentEntries = activeTrafficIncidents(incidentResponse).map((item, index) => ({
+    item,
+    id: `incident:${index}`,
   }));
-  const metroMapMarkers: KakaoMapMarker[] = metroStations.map((station) => ({
-    id: station.station_id, lat: station.lat, lng: station.lng, title: `${station.name} ${station.line}`,
-    label: "🚇", variant: "transport", caption: station.name, iconUrl: metroMarkerIcon(station.crowd.level),
+  const selectedIncident = incidentEntries.find(({ id }) => id === selectedIncidentId)?.item;
+  const incidentMarkers: KakaoMapMarker[] = incidentEntries.map(({ item, id }) => ({
+    id,
+    lat: item.lat,
+    lng: item.lng,
+    title: `${INCIDENT_LABELS[item.type]} · ${item.title}`,
+    label: "⚠",
+    variant: "safety",
+    selected: id === selectedIncidentId,
   }));
-  const allMapMarkers = [...mapMarkers, ...(incidentLayerEnabled ? incidentMarkers : []), ...(metroLayerEnabled ? metroMapMarkers : [])];
+  const showIncidentMarkers = incidentLayerEnabled && incidentMarkers.length > 0;
+  const allMapMarkers = showIncidentMarkers ? [...mapMarkers, ...incidentMarkers] : mapMarkers;
+  let incidentMessage = "";
+  if (incidents === null) {
+    incidentMessage = "주변 교통 돌발상황을 확인하고 있어요.";
+  } else if (incidents === "error") {
+    incidentMessage = "돌발상황을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
+  } else if (incidents.is_mock) {
+    incidentMessage = "현재 실시간 돌발상황 정보가 연결되지 않았어요.";
+  } else if (incidents.status === "stale") {
+    incidentMessage = "최근 돌발상황 정보를 확인할 수 없어요.";
+  } else if (incidents.status !== "ok") {
+    incidentMessage = "이 지역의 돌발상황 정보를 확인할 수 없어요.";
+  } else if (incidentEntries.length === 0) {
+    incidentMessage = "축제장 주변 2 km 이내에 현재 확인된 돌발상황이 없어요.";
+  }
   const crowdLabel = crowd?.available ? crowd.level : crowd?.reason ?? "정보 없음";
 
   const facilitySectionTitle: Record<FacilityGroup, string> = {
@@ -864,19 +850,37 @@ export function FestivalMapView({
                     </button>
                   </div>
                   <p className="text-[10px] text-muted">5분마다 자동 확인합니다. 서울시 원본 갱신이 지연되면 관측 시각은 그대로일 수 있어요.</p>
-                  {crowd.zones.length > 1 ? (
-                    <div aria-label="주변 혼잡 구역" className="grid gap-1.5 pt-1 sm:grid-cols-2">
-                      {crowd.zones.map((zone, index) => (
-                        <div
-                          key={`${zone.areaName}-${index}`}
-                          className="flex items-center justify-between gap-2 rounded-card bg-surface px-3 py-2"
-                        >
-                          <span className="truncate text-[11px] font-bold text-ink">{zone.areaName}</span>
-                          <span className={`shrink-0 rounded-chip px-2 py-0.5 text-[9px] font-extrabold ${crowdColorClass[zone.color]}`}>
-                            {zone.level}
-                          </span>
-                        </div>
-                      ))}
+                  {crowdZones.length > 1 ? (
+                    <div role="group" aria-label="주변 혼잡 구역" className="grid gap-1.5 pt-1 sm:grid-cols-2">
+                      {crowdZones.map((zone) => {
+                        const active = zone === selectedCrowdZone;
+                        return (
+                          <button
+                            key={zone.areaName}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => {
+                              setSelectedCrowdZoneName(active ? null : zone.areaName);
+                              setCrowdLayerEnabled(true);
+                              const center = active ? selected : zone.center;
+                              setMapFocus(center ? { lat: center.lat, lng: center.lng } : undefined);
+                            }}
+                            className={`flex min-h-9 items-center justify-between gap-2 rounded-card border px-3 py-2 text-left transition-colors ${
+                              active
+                                ? "border-brand bg-brand-soft"
+                                : "border-transparent bg-surface hover:border-brand/40"
+                            }`}
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate text-[11px] font-bold text-ink">{zone.areaName}</span>
+                              {zone.paths.length === 0 ? <span className="block text-[10px] text-muted">경계 정보 없음</span> : null}
+                            </span>
+                            <span className={`shrink-0 rounded-chip px-2 py-0.5 text-[9px] font-extrabold ${crowdColorClass[zone.color]}`}>
+                              {zone.level}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : null}
                 </div>
@@ -969,21 +973,21 @@ export function FestivalMapView({
             {kakaoKey ? (
               <KakaoMap
                 center={selected}
-                focusPoint={facilityFocus}
+                focusPoint={mapFocus}
                 markers={allMapMarkers}
                 areas={overlayAreas}
                 styledPolylines={roadLayerEnabled ? roadStyledLines : []}
                 onMarkerClick={handleMarkerClick}
                 level={4}
-                fitBounds={false}
+                fitBounds={showIncidentMarkers}
                 className="h-[420px] w-full sm:h-[480px]"
               />
             ) : (
               <OpenStreetMap
                 center={selected}
-                focusPoint={facilityFocus}
+                focusPoint={mapFocus}
                 title={selectedFacility?.name ?? selected.name}
-                initialZoom={14}
+                initialZoom={showIncidentMarkers ? 13 : 14}
                 markers={allMapMarkers.map((marker) => ({
                   ...marker,
                   title: marker.title ?? "지도 위치",
@@ -999,8 +1003,7 @@ export function FestivalMapView({
               {([
                 ["인파", crowdLayerEnabled, () => setCrowdLayerEnabled((value) => !value)],
                 ["도로", roadLayerEnabled, () => setRoadLayerEnabled((value) => !value)],
-                ["돌발", incidentLayerEnabled, () => setIncidentLayerEnabled((value) => !value)],
-                ["지하철", metroLayerEnabled, () => setMetroLayerEnabled((value) => !value)],
+                ["돌발", incidentLayerEnabled, toggleIncidentLayer],
               ] as const).map(([label, active, toggle]) => (
                 <button key={label} type="button" aria-pressed={active} onClick={toggle}
                   className={`rounded-chip px-2.5 py-1.5 text-[10px] font-extrabold shadow-card ${active ? "bg-brand text-white" : "bg-surface/95 text-ink"}`}>
@@ -1018,12 +1021,15 @@ export function FestivalMapView({
                 <span className="h-3 w-3 animate-pulse rounded-full bg-line-light" aria-hidden="true" />
                 혼잡도 확인 중
               </span>
-            ) : crowd?.available ? (
+            ) : mapCrowdStatus ? (
               <span className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-2 rounded-chip bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-ink shadow-card backdrop-blur-sm">
-                <span className={`h-3 w-3 rounded-full ${crowdColorClass[crowd.color].split(" ")[0]}`} aria-hidden="true" />
-                혼잡도 {crowd.level}
+                <span className={`h-3 w-3 rounded-full ${crowdColorClass[mapCrowdStatus.color].split(" ")[0]}`} aria-hidden="true" />
+                <span>
+                  {selectedCrowdZone ? `${selectedCrowdZone.areaName} · ` : ""}혼잡도 {mapCrowdStatus.level}
+                  {zonesWithBoundaries.length === 0 ? <span className="block text-[10px] text-muted">경계 정보 없음</span> : null}
+                </span>
               </span>
-            ) : crowd ? (
+            ) : crowd && !crowd.available ? (
               <button
                 type="button"
                 onClick={() => setCrowdOpen(true)}
@@ -1059,6 +1065,65 @@ export function FestivalMapView({
               </span>
             ))}
           </div>
+
+          {incidentLayerEnabled ? (
+            <section
+              ref={incidentPanelRef}
+              aria-labelledby="map-incident-heading"
+              className="scroll-mt-24 rounded-card-lg border border-line-light bg-surface p-4 shadow-sm"
+            >
+              <h2 id="map-incident-heading" className="text-base font-black text-ink">
+                주변 돌발상황{incidentEntries.length > 0 ? ` (${incidentEntries.length}건)` : ""}
+              </h2>
+              {incidentMessage ? (
+                <p role="status" className="mt-2 text-sm text-muted">{incidentMessage}</p>
+              ) : null}
+              {selectedIncident ? (
+                <article aria-label="돌발상황 상세" className="mt-3 rounded-card border border-brand/35 bg-brand-soft/35 p-3">
+                  <p className="text-sm font-bold text-ink">
+                    {INCIDENT_LABELS[selectedIncident.type]} · {selectedIncident.title}
+                  </p>
+                  <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                    <div className="flex gap-1.5">
+                      <dt className="font-bold">시작</dt>
+                      <dd>{formatDateTimeShort(selectedIncident.start_at)}</dd>
+                    </div>
+                    {selectedIncident.end_at ? (
+                      <div className="flex gap-1.5">
+                        <dt className="font-bold">종료</dt>
+                        <dd>{formatDateTimeShort(selectedIncident.end_at)}</dd>
+                      </div>
+                    ) : null}
+                    <div className="flex gap-1.5">
+                      <dt className="font-bold">출처</dt>
+                      <dd>{INCIDENT_SOURCES[selectedIncident.source]}</dd>
+                    </div>
+                  </dl>
+                </article>
+              ) : null}
+              {incidentEntries.length > 0 ? (
+                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {incidentEntries.map(({ item, id }) => (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        aria-pressed={id === selectedIncidentId}
+                        onClick={() => {
+                          setSelectedIncidentId(id);
+                          setMapFocus({ lat: item.lat, lng: item.lng });
+                        }}
+                        className="flex w-full items-center gap-2 rounded-card border border-line-light px-3 py-2 text-left text-sm text-ink aria-pressed:border-brand aria-pressed:bg-brand-soft"
+                      >
+                        <span className="shrink-0 font-bold">{INCIDENT_LABELS[item.type]}</span>
+                        <span className="grow">{item.title}</span>
+                        <span className="shrink-0 text-xs text-muted">{formatDistance(item.distance_m)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
 
           {festivalMarkerSelected ? (
             <section
@@ -1136,7 +1201,7 @@ export function FestivalMapView({
                             return;
                           }
                           setSelectedFacilityId(facility.facility_id);
-                          setFacilityFocus({ lat: facility.lat, lng: facility.lng });
+                          setMapFocus({ lat: facility.lat, lng: facility.lng });
                         }}
                         className={`flex w-full items-center gap-3 rounded-card border px-3 py-3 text-left shadow-sm transition-colors ${
                           selectedFacilityId === facility.facility_id

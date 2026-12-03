@@ -5,8 +5,9 @@ import { Camera, Check, Heart, PawPrint, RotateCcw, Sparkles, UsersRound, UserRo
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { BrandLogo } from "@/components/BrandLogo";
-import { handleAuthError, RequireAuth } from "@/components/RequireAuth";
+import { handleAuthError, useIsSignedIn } from "@/components/RequireAuth";
 import { ApiError } from "@/lib/api/client";
+import { authLink } from "../auth/api";
 import {
   getFestivalPreferences,
   saveFestivalPreferences,
@@ -15,13 +16,44 @@ import {
   type Scenario,
 } from "./api";
 
+const PREFERENCE_DRAFT_KEY = "noldaga.festival-preference-draft";
+
+function readPreferenceDraft(): Scenario[] | null {
+  try {
+    const stored = sessionStorage.getItem(PREFERENCE_DRAFT_KEY);
+    if (!stored) return null;
+    const draft: unknown = JSON.parse(stored);
+    if (!Array.isArray(draft)) return null;
+    return SCENARIO_OPTIONS.map(({ value }) => value).filter((value) =>
+      draft.includes(value),
+    );
+  } catch {
+    return null;
+  }
+}
+
+function storePreferenceDraft(draft: Scenario[] | null) {
+  try {
+    if (draft) {
+      sessionStorage.setItem(PREFERENCE_DRAFT_KEY, JSON.stringify(draft));
+    } else {
+      sessionStorage.removeItem(PREFERENCE_DRAFT_KEY);
+    }
+  } catch {
+    // Storage may be unavailable in private or restricted browsing contexts.
+  }
+}
+
 export function PreferencesSection({
   embedded = false,
   onSaved,
+  onSignIn,
 }: {
   embedded?: boolean;
   onSaved?: (status: OnboardingStatus) => void;
+  onSignIn?: () => void;
 }) {
+  const signedIn = useIsSignedIn();
   const [selected, setSelected] = useState<Scenario[]>([]);
   const [status, setStatus] = useState<OnboardingStatus>("pending");
   const [loading, setLoading] = useState(true);
@@ -36,6 +68,13 @@ export function PreferencesSection({
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
+    const draft = embedded ? null : readPreferenceDraft();
+    if (draft) setSelected(draft);
+    if (!signedIn && !embedded) {
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     async function load() {
       setLoading(true);
@@ -43,7 +82,7 @@ export function PreferencesSection({
       try {
         const res = await getFestivalPreferences(controller.signal);
         if (controller.signal.aborted) return;
-        setSelected(Array.isArray(res.scenarios) ? res.scenarios : []);
+        setSelected(draft ?? (Array.isArray(res.scenarios) ? res.scenarios : []));
         setStatus(
           res.onboarding_status === "completed" ||
             res.onboarding_status === "skipped"
@@ -64,7 +103,7 @@ export function PreferencesSection({
     }
     void load();
     return () => controller.abort();
-  }, [reloadTick]);
+  }, [embedded, reloadTick, signedIn]);
 
   function toggleScenario(value: Scenario) {
     setNotice(null);
@@ -109,6 +148,16 @@ export function PreferencesSection({
 
   async function submitPreferences(skip: boolean) {
     if (saving) return;
+    if (!embedded && !signedIn) {
+      if (skip) {
+        storePreferenceDraft(null);
+        onSaved?.("skipped");
+      } else {
+        storePreferenceDraft(selected);
+        onSignIn?.();
+      }
+      return;
+    }
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -117,6 +166,7 @@ export function PreferencesSection({
         scenarios: skip ? [] : selected,
         skip,
       });
+      if (!embedded) storePreferenceDraft(null);
       setSelected(updated.scenarios);
       setStatus(updated.onboarding_status);
       setNotice(
@@ -126,7 +176,14 @@ export function PreferencesSection({
       );
       onSaved?.(updated.onboarding_status);
     } catch (cause) {
-      if (handleAuthError(cause)) return;
+      if (handleAuthError(cause)) {
+        if (!embedded) {
+          storePreferenceDraft(skip ? null : selected);
+          if (skip) onSaved?.("skipped");
+          else onSignIn?.();
+        }
+        return;
+      }
       setError(
         cause instanceof ApiError
           ? cause.message
@@ -363,12 +420,11 @@ export function PreferencesSection({
 export function PreferencesView() {
   const router = useRouter();
   return (
-    <RequireAuth nextPath="/onboarding">
-      <PreferencesSection
-        onSaved={(status) =>
-          router.push(status === "completed" ? "/onboarding/complete" : "/")
-        }
-      />
-    </RequireAuth>
+    <PreferencesSection
+      onSaved={(status) =>
+        router.push(status === "completed" ? "/onboarding/complete" : "/")
+      }
+      onSignIn={() => router.push(authLink("/auth/login", { next: "/onboarding" }))}
+    />
   );
 }

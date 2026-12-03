@@ -13,7 +13,6 @@ import {
   ParkingCircle,
   Plus,
   RotateCcw,
-  Ticket,
   TrainFront,
   BedDouble,
   Users,
@@ -291,7 +290,7 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
           <h1 className="truncate text-[24px] font-black leading-tight tracking-tight text-ink sm:text-[28px]" title={festival.name}>{festival.name}</h1>
         </div>
 
-        <div aria-label="썸네일과 기본 정보" className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)] items-start gap-4 md:grid-cols-[340px_minmax(0,1fr)] md:gap-6">
+        <div aria-label="썸네일과 기본 정보" className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)] items-stretch gap-4 md:grid-cols-[340px_minmax(0,1fr)] md:gap-6">
           <div className="relative aspect-square w-full overflow-hidden rounded-card-lg border border-line-light bg-surface-soft/45 shadow-card">
           {showHeroImage && heroImage ? (
             <Image
@@ -319,20 +318,17 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
           />
           </div>
 
-          <div className="min-w-0 space-y-3 pt-1">
-            <div aria-label="기본 정보" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><CalendarDays className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="font-semibold">{periodText}</span></div>
-              <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><MapPin className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{festival.venue_name ?? festival.address ?? "장소 미정"}</span></div>
-              {festival.fee_text ? <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><Ticket className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{festival.fee_text}</span></div> : null}
-              <div className="flex items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><Compass className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{regionLabel}</span></div>
-            </div>
+          <div aria-label="기본 정보" className="grid min-w-0 grid-rows-3 gap-2">
+            <div className="flex min-h-0 items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><CalendarDays className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="font-semibold">{periodText}</span></div>
+            <div className="flex min-h-0 items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><MapPin className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{festival.venue_name ?? festival.address ?? "장소 미정"}</span></div>
+            <div className="flex min-h-0 items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><Compass className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{regionLabel}</span></div>
           </div>
         </div>
         {festival.overview ? <p className="text-sm leading-relaxed text-muted">{festival.overview}</p> : null}
       </section>
 
       {/* 축제 정보 박스 */}
-      {festival.address || festival.homepage_url ? (
+      {festival.address || festival.fee_text || festival.homepage_url ? (
         <section className="space-y-2">
           <div className="flex items-center gap-2">
             <span className="h-4 w-1 rounded-chip bg-brand" aria-hidden="true" />
@@ -343,6 +339,12 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
               <p>
                 <span className="font-bold">주소: </span>
                 <span>{festival.address}</span>
+              </p>
+            ) : null}
+            {festival.fee_text ? (
+              <p>
+                <span className="font-bold">가격: </span>
+                <span className="whitespace-pre-wrap break-words">{festival.fee_text}</span>
               </p>
             ) : null}
             {festival.homepage_url ? (
