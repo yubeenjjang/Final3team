@@ -24,6 +24,7 @@ from agents.tools import FESTIVAL_TOOLS, ToolExecutor
 DEFAULT_MODEL = "gpt-4o-mini"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 MAX_TOOL_CALLS = 4
+_CROWD_UNAVAILABLE = "현재 축제 주변 혼잡은 확인할 수 없습니다."
 _FESTIVAL_SCOPED_TOOLS = {
     "get_festival", "get_crowd", "get_weather", "get_official_notices", "get_facilities",
 }
@@ -381,14 +382,14 @@ def run(job, step):
         })
         return result
 
-    def heal_stale_crowd(result: dict[str, Any], festival_id: str) -> dict[str, Any]:
-        """Recheck a stale reading without sending its old level to the answer model."""
+    def heal_stale_crowd(result: dict[str, Any], festival_id: str) -> tuple[dict[str, Any], bool]:
+        """Pass verified evidence forward, or stop before the answer model can guess."""
         from datetime import datetime, timezone
 
         status, _ = _reading(result, festival_id, datetime.now(timezone.utc))
         data = result.get("data")
         if status != "stale" and not (isinstance(data, dict) and data.get("status") == "stale"):
-            return result
+            return result, False
 
         first = True
         recheck_mock = False
@@ -411,13 +412,13 @@ def run(job, step):
         checked = run_festival_graph(
             crowd_tool, FestivalRequest("crowd", festival_id=festival_id), crowd_judge=judge,
         )
+        if checked.outcome != "answered":
+            return result, True
         return {
             "ok": True,
-            "data": {"festival_id": festival_id,
-                     "status": "ok" if checked.outcome == "answered" else "unavailable",
-                     "answer": checked.answer},
+            "data": {"festival_id": festival_id, "status": "ok", "answer": checked.answer},
             "is_mock": result.get("is_mock") is True or recheck_mock,
-        }
+        }, False
 
     with httpx2.Client(timeout=25.0) as client:
         for _ in range(3):
@@ -462,7 +463,10 @@ def run(job, step):
                     "is_mock": contains_mock_data,
                 }
             if name == "get_crowd":
-                result = heal_stale_crowd(result, args["festival_id"])
+                result, crowd_failed = heal_stale_crowd(result, args["festival_id"])
+                if crowd_failed:
+                    return {"answer": _CROWD_UNAVAILABLE, "used_tools": used_tools,
+                            "is_mock": False}
             if name == "search_festivals":
                 result = _filter_search_result(result, args, job.query.reference_date)
                 festival_candidates = _search_candidates(result)
