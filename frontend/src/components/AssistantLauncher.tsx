@@ -9,9 +9,17 @@ export function AssistantLauncher() {
 
   if (pathname === "/assistant") return null;
 
+  const festivalId = pathname.match(
+    /^\/festivals\/(fst_[A-Za-z0-9]+)\/?$/
+  )?.[1];
+
+  const assistantHref = festivalId
+    ? `/assistant?festival_id=${encodeURIComponent(festivalId)}`
+    : "/assistant";
+
   return (
     <Link
-      href="/assistant"
+      href={assistantHref}
       aria-label="AI 챗봇 열기"
       className="assistant-launcher group fixed z-40 grid h-14 w-14 place-items-center rounded-full border-2 border-surface bg-brand text-surface shadow-[0_10px_28px_rgba(247,79,133,0.38)] transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25"
     >
