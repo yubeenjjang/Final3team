@@ -11,6 +11,7 @@ from api.providers.route_base import (
     ProviderResult,
     RouteProviderClient,
     RouteQuery,
+    as_kst,
     make_candidate,
     minutes,
 )
@@ -23,6 +24,13 @@ MAX_ROUTE_CANDIDATES = 20
 # 빠진 두 구간은 직선 거리에 보행 우회 계수를 곱해 추정한다(추가 호출 없음, 안내 문구로 추정임을 알림).
 WALK_DETOUR_FACTOR = 1.3
 _WALK_TYPES = ("WALK", "WALKING")
+# 카카오는 출발 시각을 받지 않아 낮에도 심야 전용 버스(예: "N73(심야)") 경로를 섞어 준다.
+# 심야 노선은 늦은 밤~새벽에만 다니므로, 확실한 낮 시간(06~22시 KST)에 출발하면 그 경로를 뺀다.
+# 경계 시간대(22시~다음 날 6시)는 운행 여부를 알 수 없어 그대로 둔다(TMAP의 운행 안 함 제외와 같은 취지).
+_DAYTIME_START_HOUR = 6
+_DAYTIME_END_HOUR = 22
+_NIGHT_BUS_NAME = re.compile(r"^N\d|\(심야\)")
+_NIGHT_BUS_EXCLUDED_NOTICE = "지금 운행하지 않는 심야버스 경로 {count}개는 뺐어요"
 _NOTICES = (
     "2차 공급원(카카오맵) 결과예요. 이 결과는 저장하지 않아 다시 보려면 새로 조회해야 해요.",
     "첫·끝 도보 경로선은 없어요. 도보 거리는 출발지·도착지까지 직선 거리로 추정했어요",
@@ -98,7 +106,16 @@ class KakaoClient(RouteProviderClient):
                 break
         if not candidates:
             raise ProviderError("temporary", self.provider)
-        return ProviderResult(self.provider, "secondary", queried_at, candidates, list(_NOTICES))
+        notices = list(_NOTICES)
+        depart_at = as_kst(query.depart_at) if query.depart_at is not None else datetime.now(KST)
+        if _DAYTIME_START_HOUR <= depart_at.hour < _DAYTIME_END_HOUR:
+            daytime = [candidate for candidate in candidates if not _uses_night_only_bus(candidate)]
+            excluded = len(candidates) - len(daytime)
+            # 전부 심야 노선이면 판단 근거가 부족하므로 지우지 않고 그대로 둔다.
+            if excluded and daytime:
+                candidates = daytime
+                notices.append(_NIGHT_BUS_EXCLUDED_NOTICE.format(count=excluded))
+        return ProviderResult(self.provider, "secondary", queried_at, candidates, notices)
 
     def search_place(self, query: str) -> tuple[float, float, str]:
         body = self._get("/v2/local/search/keyword.json", {"query": query, "size": 1})
@@ -158,6 +175,15 @@ def _leg(step: dict[str, Any]) -> dict[str, Any]:
     if stops is not None:
         normalized["stops"] = [{"name": stop["name"]} for stop in stops]
     return normalized
+
+
+def _uses_night_only_bus(candidate: dict[str, object]) -> bool:
+    legs = candidate.get("legs")
+    return any(
+        isinstance(leg, dict) and leg.get("mode") == "bus"
+        and isinstance(leg.get("line"), str) and _NIGHT_BUS_NAME.search(leg["line"].strip()) is not None
+        for leg in (legs if isinstance(legs, list) else [])
+    )
 
 
 def _distance_m(start: tuple[float, float], end: tuple[float, float]) -> float:

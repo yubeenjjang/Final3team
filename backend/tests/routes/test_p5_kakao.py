@@ -7,7 +7,9 @@ import httpx2
 import pytest
 
 from api.providers.kakao import KakaoClient
-from api.providers.route_base import ErrorKind, ProviderError
+from datetime import datetime
+
+from api.providers.route_base import KST, ErrorKind, ProviderError, RouteQuery
 from . import FIXTURES, QUERY, TEST_KEY
 
 
@@ -239,3 +241,58 @@ def test_estimated_walk_is_unknown_without_path_points() -> None:
         candidate, = KakaoClient(http).query(QUERY).candidates
 
     assert candidate["walk_m"] is None
+
+
+def _routes_with_bus_names(*names: str) -> dict[str, Any]:
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    template = body["routes"][0]
+    body["routes"] = []
+    for name in names:
+        route = deepcopy(template)
+        route["steps"][0]["properties"]["vehicles"] = [{"name": name, "type": "버스"}]
+        body["routes"].append(route)
+    return body
+
+
+def _query_at(hour: int, minute: int = 0) -> RouteQuery:
+    return RouteQuery(QUERY.origin, QUERY.destination, datetime(2026, 12, 3, hour, minute, tzinfo=KST))
+
+
+@pytest.mark.parametrize("night_name", ["N73(심야)", "N13", "9403(심야)"])
+def test_daytime_excludes_night_only_bus_routes_with_notice(night_name: str) -> None:
+    """카카오는 출발 시각을 몰라 낮에도 심야버스 경로를 섞어 준다. 확실한 낮(06~22시)에는 뺀다."""
+    body = _routes_with_bus_names("421", night_name, "7011")
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        result = KakaoClient(http).query(_query_at(13, 10))
+
+    assert [leg["line"] for candidate in result.candidates for leg in candidate["legs"]] == ["421", "7011"]
+    assert [candidate["candidate_id"] for candidate in result.candidates] == ["c1", "c3"]
+    assert result.notices[-1] == "지금 운행하지 않는 심야버스 경로 1개는 뺐어요"
+
+
+@pytest.mark.parametrize(("hour", "minute"), [(23, 30), (2, 0), (5, 59), (22, 0)])
+def test_night_or_boundary_time_keeps_night_bus_routes(hour: int, minute: int) -> None:
+    body = _routes_with_bus_names("421", "N73(심야)")
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        result = KakaoClient(http).query(_query_at(hour, minute))
+
+    assert len(result.candidates) == 2
+    assert not any("심야버스" in notice for notice in result.notices)
+
+
+def test_daytime_keeps_routes_when_every_route_is_night_only() -> None:
+    """전부 심야 노선이면 운행 여부 판단 근거가 부족하므로 지우지 않는다."""
+    body = _routes_with_bus_names("N73(심야)", "N13")
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        result = KakaoClient(http).query(_query_at(13))
+
+    assert len(result.candidates) == 2
+    assert not any("심야버스" in notice for notice in result.notices)
+
+
+def test_regular_bus_names_with_n_inside_are_not_night_buses() -> None:
+    body = _routes_with_bus_names("6411", "마포09", "NB1")
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        result = KakaoClient(http).query(_query_at(13))
+
+    assert len(result.candidates) == 3
