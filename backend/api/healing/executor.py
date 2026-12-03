@@ -1,11 +1,12 @@
 import asyncio
 import json
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-STORE = Path(__file__).resolve().parents[2] / '.healing-runs'
+STORE = Path(os.environ.get('HEALING_RUNS_DIR') or Path(__file__).resolve().parents[2] / '.healing-runs')
 
 def save(run):
     STORE.mkdir(exist_ok=True)

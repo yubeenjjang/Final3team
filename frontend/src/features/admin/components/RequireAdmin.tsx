@@ -5,16 +5,16 @@ import { getDevAdminSession } from "@/features/admin/devSession";
 import { useRouter } from "next/navigation";
 import { getAuthUser, getAuthUserServerSnapshot, subscribeAuth } from "@/lib/api/auth";
 
-export function RequireAdmin({ children }: { children: React.ReactNode }) {
+export function RequireAdmin({ children, demoEnabled }: { children: React.ReactNode; demoEnabled: boolean }) {
   const router = useRouter();
   const [demo, setDemo] = useState(false);
   const user = useSyncExternalStore(subscribeAuth, getAuthUser, getAuthUserServerSnapshot);
 
   useEffect(() => {
-    const isDemo = getDevAdminSession();
+    const isDemo = getDevAdminSession(demoEnabled);
     setDemo(isDemo);
     if (!user && !isDemo) router.replace("/admin/login");
-  }, [router, user]);
+  }, [router, user, demoEnabled]);
 
   if (demo) return children;
   if (!user) {

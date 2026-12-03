@@ -10,7 +10,7 @@ import { login } from "@/features/accounts/auth/api";
 import { DEV_ADMIN_EMAIL, DEV_ADMIN_PASSWORD, startDevAdminSession } from "@/features/admin/devSession";
 import { AuthInput, PasswordInput, primaryButton } from "@/features/accounts/auth/AuthFields";
 
-export function AdminLogin({ devEmail = "", devPassword = "" }: { devEmail?: string; devPassword?: string }) {
+export function AdminLogin({ demoEnabled, devEmail = "", devPassword = "" }: { demoEnabled: boolean; devEmail?: string; devPassword?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -22,9 +22,9 @@ export function AdminLogin({ devEmail = "", devPassword = "" }: { devEmail?: str
     setBusy(true);
     setError("");
     try {
-      if (process.env.NODE_ENV === "development" && String(data.get("email")).trim() === DEV_ADMIN_EMAIL && String(data.get("password")) === DEV_ADMIN_PASSWORD) {
-        startDevAdminSession();
-        router.replace("/admin/operations");
+      if (demoEnabled && String(data.get("email")).trim() === DEV_ADMIN_EMAIL && String(data.get("password")) === DEV_ADMIN_PASSWORD) {
+        startDevAdminSession(demoEnabled);
+        router.replace("/admin");
         return;
       }
       const result = await login({ email: String(data.get("email")).trim(), password: String(data.get("password")) });
@@ -32,7 +32,7 @@ export function AdminLogin({ devEmail = "", devPassword = "" }: { devEmail?: str
         setError("관리자 권한이 없는 계정입니다. 관리자 계정으로 로그인해 주세요.");
         return;
       }
-      router.replace("/admin/operations");
+      router.replace("/admin");
     } catch (cause) {
       setError(cause instanceof ApiError && cause.status === 401 ? "이메일 또는 비밀번호를 확인해 주세요." : "로그인할 수 없습니다. 서버 연결과 계정 권한을 확인해 주세요.");
     } finally {
@@ -56,7 +56,7 @@ export function AdminLogin({ devEmail = "", devPassword = "" }: { devEmail?: str
           <h2 className="mt-2 text-3xl font-black tracking-tight text-slate-900">관리자 로그인</h2>
           <p className="mt-2 text-sm leading-6 text-slate-500">일반 사용자 로그인과 분리된 관리자 진입 화면입니다.</p>
           <form onSubmit={submit} className="mt-8 space-y-4">
-            {process.env.NODE_ENV === "development" && <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900"><p className="font-bold">개발용 시연 계정</p><p>아이디: {DEV_ADMIN_EMAIL}</p><p>비밀번호: {DEV_ADMIN_PASSWORD}</p><p className="mt-1 text-xs">자동 입력된 계정으로 시연 대시보드에 접속합니다.</p></div>}
+            {demoEnabled && <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900"><p className="font-bold">로컬 시연 계정</p><p>아이디와 비밀번호가 자동 입력되어 있습니다. 아래 버튼을 누르면 시연 콘솔로 이동합니다.</p></div>}
             <AuthInput icon={Mail} name="email" type="email" autoComplete="username" defaultValue={devEmail} placeholder="관리자 이메일" aria-label="관리자 이메일" required />
             <PasswordInput name="password" autoComplete="current-password" defaultValue={devPassword} placeholder="비밀번호" aria-label="비밀번호" required />
             {error ? <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold leading-5 text-rose-700">{error}</p> : null}

@@ -3,13 +3,24 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, AlertTriangle, ArrowUpRight, LogOut, ShieldCheck } from "lucide-react";
+import { Activity, AlertTriangle, ArrowUpRight, LogOut, ShieldCheck, LayoutDashboard, Cable, History, CalendarDays, Users, MessagesSquare, Flag } from "lucide-react";
 import { logout } from "@/features/accounts/auth/api";
 import { clearDevAdminSession } from "@/features/admin/devSession";
 
-const navItems = [
-  { href: "/admin/operations", label: "Auto-Healing 운영", icon: Activity },
-  { href: "/admin/operations/incidents", label: "장애 이력", icon: AlertTriangle },
+const navGroups = [
+  { label: "", items: [{ href: "/admin", label: "운영 대시보드", icon: LayoutDashboard }] },
+  { label: "운영관리", items: [
+    { href: "/admin/operations", label: "Auto-Healing 운영", icon: Activity },
+    { href: "/admin/operations/incidents", label: "장애 이력", icon: AlertTriangle },
+    { href: "/admin/api-management", label: "외부 API 현황", icon: Cable },
+    { href: "/admin/audit-logs", label: "관리자 활동 기록", icon: History },
+  ] },
+  { label: "서비스관리", items: [
+    { href: "/admin/festival-management", label: "축제·행사 관리", icon: CalendarDays },
+    { href: "/admin/members", label: "회원 관리", icon: Users },
+    { href: "/admin/companions", label: "동행 모집글 관리", icon: MessagesSquare },
+    { href: "/admin/reports", label: "신고 관리", icon: Flag },
+  ] },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -25,16 +36,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-[#f5f6fa] text-slate-900 md:flex">
       <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-[#101321] text-white md:min-h-dvh md:w-[258px] md:border-b-0 md:border-r md:border-slate-800">
-        <Link href="/admin/operations" className="flex h-[76px] items-center gap-3 border-b border-white/10 px-6">
+        <Link href="/admin" className="flex h-[76px] items-center gap-3 border-b border-white/10 px-6">
           <span className="rounded-xl bg-white px-3 py-2"><BrandLogo className="h-auto w-[105px]" /></span>
           <span><span className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">Admin Console</span></span>
         </Link>
         <div className="flex items-center gap-2 px-6 py-5 text-xs font-semibold text-emerald-300"><ShieldCheck size={15} /> 관리자 세션으로 접속</div>
-        <nav aria-label="관리자 메뉴" className="flex gap-2 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible md:px-3">
-          {navItems.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || (href === "/admin/operations" && pathname === "/admin");
-            return <Link key={href} href={href} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${active ? "bg-rose-500 text-white shadow-lg shadow-rose-950/25" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}><Icon size={18} />{label}</Link>;
-          })}
+        <nav aria-label="관리자 메뉴" className="space-y-5 px-3 pb-5">
+          {navGroups.map(group => <div key={group.label || "overview"}>
+            {group.label && <h2 className="mb-2 px-3 text-[11px] font-extrabold tracking-wider text-slate-500">{group.label}</h2>}
+            <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-1">
+              {group.items.map(({href,label,icon:Icon}) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className={`flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-xs font-bold transition ${pathname === href ? "bg-rose-500 text-white shadow-lg shadow-rose-950/25" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}><Icon size={17} className="shrink-0"/>{label}</Link>)}
+            </div>
+          </div>)}
         </nav>
         <div className="mt-auto hidden border-t border-white/10 p-4 md:block">
           <Link href="/" className="flex items-center justify-between rounded-xl px-3 py-3 text-xs font-semibold text-slate-300 hover:bg-white/5">서비스로 돌아가기<ArrowUpRight size={15} /></Link>
