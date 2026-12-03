@@ -584,6 +584,7 @@ def _build_reason(
     elevator_status: list[dict[str, object]],
     transfers: int,
     walk_m: int | None,
+    walk_estimated: bool = False,
 ) -> str:
     if status == "blocked":
         maint_stations = list(dict.fromkeys(
@@ -609,7 +610,7 @@ def _build_reason(
 
     metrics: list[str] = [f"환승 {transfers}번"]
     if walk_m is not None:
-        metrics.append(f"도보 {walk_m}m")
+        metrics.append(f"도보 {'약 ' if walk_estimated else ''}{walk_m}m")
     metric_text = " · ".join(metrics)
 
     if not has_subway:
@@ -636,8 +637,12 @@ def evaluate_candidate_accessibility(
     candidate: dict[str, object],
     *,
     catalog: MetroElevatorCatalog | None = None,
+    walk_estimated: bool = False,
 ) -> dict[str, object]:
-    """단일 경로 후보의 이동 편의 칸 5개를 계산해 새 dict로 반환한다(원본 미변경)."""
+    """단일 경로 후보의 이동 편의 칸 5개를 계산해 새 dict로 반환한다(원본 미변경).
+
+    ``walk_estimated``가 참이면(카카오처럼 첫·끝 도보를 추정한 공급원) 이유 문장의 도보 거리에 "약"을 붙인다.
+    """
     active_catalog = catalog if catalog is not None else get_elevator_catalog()
     raw_legs = candidate.get("legs")
     legs = raw_legs if isinstance(raw_legs, list) else []
@@ -718,6 +723,7 @@ def evaluate_candidate_accessibility(
         elevator_status=elevator_status,
         transfers=transfers,
         walk_m=walk_m,
+        walk_estimated=walk_estimated,
     )
 
     return {
@@ -734,10 +740,14 @@ def attach_accessibility(
     candidates: list[dict[str, object]],
     *,
     catalog: MetroElevatorCatalog | None = None,
+    walk_estimated: bool = False,
 ) -> list[dict[str, object]]:
     """후보 목록 전체에 이동 편의 판정 칸 5개를 붙인다(저장된 예전 결과도 재계산)."""
     active_catalog = catalog if catalog is not None else get_elevator_catalog()
-    return [evaluate_candidate_accessibility(candidate, catalog=active_catalog) for candidate in candidates]
+    return [
+        evaluate_candidate_accessibility(candidate, catalog=active_catalog, walk_estimated=walk_estimated)
+        for candidate in candidates
+    ]
 
 
 _STATUS_SORT_ORDER: dict[str, int] = {
