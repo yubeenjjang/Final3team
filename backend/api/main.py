@@ -3,6 +3,12 @@ import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 
+from dotenv import find_dotenv, load_dotenv
+
+# Load project-root feature flags before importing modules that select providers.
+# The backend is commonly started from ./backend, so find_dotenv walks up to the root.
+load_dotenv(find_dotenv(usecwd=True), override=False)
+
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -194,6 +200,9 @@ def _serves_real_data(request: Request) -> bool:
         or (info_path is not None and real_festival_info.uses_real_info(info_path[1]))
     )
 
+
+from api.routers.admin import operations as admin_operations
+app.include_router(admin_operations.router, prefix="/api/v1")
 
 for module in (health, recommendations, catalog, routes, chatbot, agent_jobs, job_events, auth):
     app.include_router(module.router, prefix="/api/v1")

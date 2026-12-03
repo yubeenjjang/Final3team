@@ -8,7 +8,7 @@ type LoginRequest = components["schemas"]["LoginRequest"];
 interface TokenResponse {
   access_token: string;
   refresh_token: string;
-  user: { user_id: string; display_name: string };
+  user: { user_id: string; display_name: string; role?: "user" | "operator" | "admin" };
 }
 
 const guestRequest = { skipAuth: true };
@@ -17,7 +17,7 @@ export function signup(data: SignupRequest) {
   return apiPost("/auth/signup", data, guestRequest);
 }
 
-export async function login(data: LoginRequest): Promise<void> {
+export async function login(data: LoginRequest): Promise<{ role: "user" | "operator" | "admin" }> {
   const response = await apiPost<TokenResponse>("/auth/login", data, guestRequest);
   setAuthSession({
     accessToken: response.access_token,
@@ -26,8 +26,10 @@ export async function login(data: LoginRequest): Promise<void> {
       userId: response.user.user_id,
       displayName: response.user.display_name,
       email: data.email,
+      role: response.user.role ?? "user",
     },
   });
+  return { role: response.user.role ?? "user" };
 }
 
 export { logoutAuthSession as logout } from "@/lib/api/client";
