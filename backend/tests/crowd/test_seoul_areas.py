@@ -26,7 +26,7 @@ def test_P1_official_areas_use_latitude_longitude_order() -> None:
 
 def test_P1_polygon_interior_edge_and_inclusive_radius() -> None:
     # WGS84 적도 위도 1도의 길이로 만든 합성 구역 경계.
-    radius_lat = 1000 / 110574.275821595
+    radius_lat = 2000 / 110574.275821595
     inside = _box("inside", -0.01, 0.01)
     edge = _box("edge", 0, 0.02)
     boundary = _box("boundary", radius_lat, 0.02)
@@ -34,7 +34,7 @@ def test_P1_polygon_interior_edge_and_inclusive_radius() -> None:
     matches = nearby_areas(0, 0, (outside, inside, boundary, edge))
     # 둘 다 거리 0이면 안쪽 깊이가 깊은 inside가 경계 위의 edge보다 먼저
     assert [area.code for area, _ in matches] == ["inside", "edge", "boundary"]
-    assert [distance for _, distance in matches] == pytest.approx([0, 0, 1000])
+    assert [distance for _, distance in matches] == pytest.approx([0, 0, 2000])
 
 
 def test_P1_ties_inside_several_areas_order_by_depth_not_code() -> None:
@@ -47,16 +47,18 @@ def test_P1_ties_inside_several_areas_order_by_depth_not_code() -> None:
     assert [distance for _, distance in matches] == [0, 0, 0]
 
 
-def test_P1_sorts_by_boundary_and_selects_only_three() -> None:
+def test_P1_sorts_by_boundary_and_selects_at_most_five() -> None:
     areas = (
         _box("far", 0.008, 0.009),
         _box("mid", 0.004, 0.02),
         _box("near", 0.002, 0.05),
         _box("inside", -0.001, 0.04),
+        _box("farthest", 0.012, 0.02),
+        _box("excluded", 0.0185, 0.02),
     )
     matches = nearby_areas(0, 0, areas)
-    assert [area.code for area, _ in matches] == ["inside", "near", "mid"]
-    assert [distance for _, distance in matches] == pytest.approx([0, 221.14855, 442.2971])
+    assert [area.code for area, _ in matches] == ["inside", "near", "mid", "far", "farthest"]
+    assert [distance for _, distance in matches] == pytest.approx([0, 221.14855, 442.2971, 884.5942, 1326.8913])
 
 
 def test_P1_polygon_hole_and_disconnected_polygon() -> None:

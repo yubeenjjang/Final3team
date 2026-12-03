@@ -239,8 +239,11 @@ async def get_crowd(festival_id: str, scenario: str | None) -> CrowdResponse:
         has_location=festival.lat is not None and festival.lng is not None,
         unsupported_notice=unsupported_notice,
     ) and area is not None:
-        response.areas = [_with_catalog_geometry(area)]
-        response.observed_at = area.observed_at
+        crowd_area = _with_catalog_geometry(area)
+        if scenario == "stale":
+            crowd_area = crowd_area.model_copy(update={"observed_at": MOCK_NOW - timedelta(minutes=50)})
+        response.areas = [crowd_area]
+        response.observed_at = crowd_area.observed_at
         response.notices.extend([
             f"주변 지역 혼잡(모의 데이터) · {area.area_name}",
             "행사장 안 혼잡과 다를 수 있어요",

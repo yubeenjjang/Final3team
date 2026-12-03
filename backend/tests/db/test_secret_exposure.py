@@ -69,8 +69,10 @@ PLACEHOLDER = re.compile(r"(?i)^(<.*>|\$\{?.*|\{\{.*|\{[A-Za-z_][\w.]*(?:\[[^\]]
 
 SELF = "backend/tests/db/test_secret_exposure.py"   # 이 파일은 규칙 확인용 가짜 예시를 일부러 담고 있음
 # 과거 시험 코드의 고정 가상 비밀번호 한 줄만 예외로 둔다. 값은 저장·출력하지 않는다.
+# 처음 f0950e8에 들어간 뒤 브랜치 통합 커밋(c3bff47 등)이 같은 줄을 다시 추가하므로
+# 커밋이 아니라 (파일, 규칙, 값 지문)으로 묶는다. 같은 파일이라도 다른 값은 계속 잡는다.
 KNOWN_TEST_FIXTURE = (
-    "f0950e8", "backend/tests/api/test_my_account.py", "코드_비밀상수",
+    "backend/tests/api/test_my_account.py", "코드_비밀상수",
     "8b1251c28edf41f29b328fbecda158e4cefa2ea1ad8fc073c252a621aaa44f85",
 )
 
@@ -92,7 +94,7 @@ def find_committed_secrets(diff_text: str) -> list[str]:
                     value = m.group(m.lastindex)
                     if len(value) >= 6 and not PLACEHOLDER.search(value):
                         fingerprint = hashlib.sha256(value.encode()).hexdigest()
-                        if (commit, path, rule, fingerprint) == KNOWN_TEST_FIXTURE:
+                        if (path, rule, fingerprint) == KNOWN_TEST_FIXTURE:
                             continue
                         found.append(f"{commit} {path} [{rule}]")
     return sorted(set(found))

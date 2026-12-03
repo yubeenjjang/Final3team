@@ -32,11 +32,19 @@ class FestivalCrowdRecheckGraphTests(unittest.TestCase):
                                     crowd_judge=JUDGE, crowd_now=lambda: NOW)
         self.assertEqual(result.outcome, "answered")
         self.assertEqual(len(calls), 2)
-        self.assertTrue(all(name == "get_crowd" and args == {"festival_id": FESTIVAL}
-                            for name, args in calls))
+        self.assertEqual(calls, [("get_crowd", {"festival_id": FESTIVAL}),
+                                 ("get_crowd", {"festival_id": FESTIVAL, "recheck": True})])
+
+    def test_one_recheck_stops_if_newer_value_is_still_stale(self):
+        values = iter([crowd(70), crowd(50)])
+        result = run_festival_graph(lambda *_: next(values),
+                                    FestivalRequest("crowd", festival_id=FESTIVAL),
+                                    crowd_judge=JUDGE, crowd_now=lambda: NOW)
+        self.assertEqual(result.outcome, "unavailable")
+        self.assertEqual(len(result.used_tools), 2)
         self.assertIn("recheck_crowd", result.transitions)
-        self.assertIn("모의 데이터", result.answer)
-        self.assertIn("출처 seoul_citydata", result.answer)
+        self.assertNotIn("남산공원", result.answer)
+        self.assertNotIn("출처 seoul_citydata", result.answer)
         self.assertEqual(result.reflection["reason"], "stale")
 
     def test_composite_keeps_detail_and_four_call_ceiling(self):

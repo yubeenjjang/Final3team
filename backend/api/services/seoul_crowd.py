@@ -45,12 +45,14 @@ class SeoulCrowdService:
         self._clock = clock
         self._cache: dict[str, tuple[float, PopulationReading]] = {}
         self._inflight: dict[str, asyncio.Task[PopulationReading | SourceError]] = {}
+        self._failures: dict[str, tuple[int, float]] = {}
+        self._failure_day = as_kst(self._now()).date()
 
     @cached_property
     def _quota(self) -> QuotaGuard:
         return QuotaGuard(now=self._now, crowd=True)
 
-    async def get_crowd(self, festival_id: str) -> RealCrowdResponse:
+    async def get_crowd(self, festival_id: str, *, bypass_cache: bool = False) -> RealCrowdResponse:
         festival = await find_festival(festival_id)
         if festival is None:
             raise ApiError(404, "FESTIVAL_NOT_FOUND", "축제를 찾을 수 없습니다.")
@@ -78,10 +80,10 @@ class SeoulCrowdService:
         approved_codes = approved_area_codes(festival)
         if approved_codes:
             approved_areas = tuple(area for area in catalog.areas if area.code in approved_codes)
-            matches = nearby_areas(lat, lng, approved_areas)
-            if not matches:
+            primary_matches = nearby_areas(lat, lng, approved_areas)
+            if not primary_matches:
                 response.unsupported_reason = "no_nearby_areas"
-                response.notices.append("축제에서 1km 이내에 승인된 주변 지역 혼잡 구역이 없어요.")
+                response.notices.append("축제에서 2km 이내에 승인된 주변 지역 혼잡 구역이 없어요.")
                 return response
         elif needs_human_review(festival):
             response.unsupported_reason = "no_approved_mapping"
@@ -90,7 +92,7 @@ class SeoulCrowdService:
         else:
             classification = classify_areas(lat, lng, catalog.areas)
             if classification.auto_areas:
-                matches = [(area, 0.0) for area in classification.auto_areas]
+                primary_matches = [(area, 0.0) for area in classification.auto_areas]
             elif classification.near_boundary:
                 response.unsupported_reason = "no_approved_mapping"
                 response.notices.append("관측 구역 경계 근처 축제라 확인 후 주변 지역 혼잡을 연결할 예정이에요.")
@@ -100,8 +102,19 @@ class SeoulCrowdService:
                 response.notices.append("이 축제는 서울시 실시간 혼잡 관측 구역(121곳) 범위 밖이에요.")
                 return response
 
+        # 축제에 연결된 구역을 먼저 두고, 지도에는 가까운 공식 관측 구역도 함께 표시한다.
+        # 주변 구역은 행사장 자체의 혼잡도가 아니라 각 구역의 관측값이다.
+        matches = list(primary_matches)
+        selected_codes = {area.code for area, _ in matches}
+        for area, distance in nearby_areas(lat, lng, catalog.areas):
+            if len(matches) >= 5:
+                break
+            if area.code not in selected_codes:
+                matches.append((area, distance))
+                selected_codes.add(area.code)
+
         response.nearby_areas = await asyncio.gather(
-            *(self.get_area(area, distance) for area, distance in matches)
+            *(self.get_area(area, distance, bypass_cache=bypass_cache) for area, distance in matches)
         )
         successful = [area for area in response.nearby_areas if area.data is not None]
         if not successful:
@@ -133,10 +146,10 @@ class SeoulCrowdService:
             response.notices.append(notice)
         return response
 
-    async def get_area(self, area: SeoulArea, distance: float = 0.0) -> NearbyCrowdArea:
+    async def get_area(self, area: SeoulArea, distance: float = 0.0, *, bypass_cache: bool = False) -> NearbyCrowdArea:
         """Return a bounded, status-bearing reading for an official Seoul area."""
         try:
-            return await self._area_result(area, distance)
+            return await self._area_result(area, distance, bypass_cache=bypass_cache)
         except Exception:
             return NearbyCrowdArea(
                 area_code=area.code, area_name=area.name, distance_m=max(0.0, round(distance, 1)),
@@ -144,10 +157,10 @@ class SeoulCrowdService:
                 error=SourceError(code="SOURCE_RESULT_ERROR", message="서울시 혼잡 정보를 가져오지 못했어요.", retryable=True),
             )
 
-    async def _area_result(self, area: SeoulArea, distance: float) -> NearbyCrowdArea:
+    async def _area_result(self, area: SeoulArea, distance: float, *, bypass_cache: bool = False) -> NearbyCrowdArea:
         distance_m = max(0.1, round(distance, 1)) if distance > 0 else 0.0
         center, boundary = build_crowd_geometry(*area_geometry(area))
-        reading = await self._reading(area.code)
+        reading, fallback = await self._reading(area.code, bypass_cache=bypass_cache)
         if isinstance(reading, SourceError):
             return NearbyCrowdArea(
                 area_code=area.code, area_name=area.name, distance_m=distance_m,
@@ -159,6 +172,8 @@ class SeoulCrowdService:
             area_name=area.name,
             distance_m=distance_m,
             status="stale" if as_kst(self._now()) - reading.observed_at > _STALE_AFTER else "ok",
+            last_success_used=fallback,
+            latest_fetch_failed=fallback,
             is_estimate=reading.is_estimate,
             center=center,
             boundary=boundary,
@@ -178,17 +193,31 @@ class SeoulCrowdService:
             ),
         )
 
-    async def _reading(self, area_code: str) -> PopulationReading | SourceError:
+    async def _reading(self, area_code: str, *, bypass_cache: bool = False) -> tuple[PopulationReading | SourceError, bool]:
+        today = as_kst(self._now()).date()
+        if today != self._failure_day:
+            self._failures.clear()
+            self._failure_day = today
+
         cached = self._cache.get(area_code)
-        if cached is not None and self._clock() < cached[0]:
-            return cached[1]
-        self._cache.pop(area_code, None)
+        if not bypass_cache and cached is not None and self._clock() < cached[0]:
+            return cached[1], False
+        cooldown = self._failures.get(area_code)
+        if not bypass_cache and cooldown and self._clock() < cooldown[1]:
+            if cached is not None and timedelta(0) <= as_kst(self._now()) - cached[1].observed_at <= _STALE_AFTER:
+                return cached[1], True
+            return SourceError(code="SOURCE_RETRY_DELAYED", message="서울시 혼잡 정보 재조회 대기 중이에요.", retryable=True), False
         task = self._inflight.get(area_code)
         if task is None:
             task = asyncio.create_task(self._fetch(area_code))
             self._inflight[area_code] = task
         # 한 요청이 취소되어도 병합된 다른 요청의 조회는 계속한다.
-        return await asyncio.shield(task)
+        result = await asyncio.shield(task)
+        if isinstance(result, SourceError) and not bypass_cache and cached is not None:
+            age = as_kst(self._now()) - cached[1].observed_at
+            if timedelta(0) <= age <= _STALE_AFTER:
+                return cached[1], True
+        return result, False
 
     async def _fetch(self, area_code: str) -> PopulationReading | SourceError:
         try:
@@ -202,9 +231,16 @@ class SeoulCrowdService:
             if reading.observed_at > as_kst(self._now()):
                 raise CityDataError("서울시 혼잡 기준 시각을 확인할 수 없어요.", retryable=True)
             self._cache[area_code] = (self._clock() + _CACHE_SECONDS, reading)
+            self._failures.pop(area_code, None)
             return reading
         except CityDataError as exc:
+            failures = self._failures.get(area_code, (0, 0))[0] + 1
+            self._failures[area_code] = (failures, self._clock() + min(300 * (2 ** (failures - 1)), 1200))
             return exc.error
+        except Exception:
+            failures = self._failures.get(area_code, (0, 0))[0] + 1
+            self._failures[area_code] = (failures, self._clock() + min(300 * (2 ** (failures - 1)), 1200))
+            return SourceError(code="SOURCE_RESULT_ERROR", message="서울시 혼잡 정보를 가져오지 못했어요.", retryable=True)
         finally:
             self._inflight.pop(area_code, None)
 

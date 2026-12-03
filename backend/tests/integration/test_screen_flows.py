@@ -114,13 +114,13 @@ def test_public_festival_catalog_and_private_favorites(browser, register, festiv
     public_id = ids["public"]
     catalog = f"{API}/festivals"
     page = checked(request("GET", catalog, params={"q": key}), 200)
-    assert page["is_mock"] is False and page["total"] == 1
-    assert [item["festival_id"] for item in page["items"]] == [public_id]
+    assert page["is_mock"] is False and page["total"] == 3
+    assert [item["festival_id"] for item in page["items"]] == [public_id, ids["event"], ids["performance"]]
     details = checked(request("GET", f"{catalog}/{public_id}"), 200)
     assert details["festival_id"] == public_id and details["name"] == f"통합시험 {key}"
-    for hidden in (ids["pending"], ids["event"]):
-        checked(request("GET", f"{catalog}/{hidden}"), 404, "FESTIVAL_NOT_FOUND")
-        checked(request("PUT", f"{FAVORITES}/{hidden}", headers=member.headers), 404, "FESTIVAL_NOT_FOUND")
+    hidden = ids["pending"]
+    checked(request("GET", f"{catalog}/{hidden}"), 404, "FESTIVAL_NOT_FOUND")
+    checked(request("PUT", f"{FAVORITES}/{hidden}", headers=member.headers), 404, "FESTIVAL_NOT_FOUND")
 
     favorite = f"{FAVORITES}/{public_id}"
     saved = checked(request("PUT", favorite, headers=member.headers), 201)
@@ -135,6 +135,12 @@ def test_public_festival_catalog_and_private_favorites(browser, register, festiv
     assert rls_count(browser, other, query, owner=member.user_id, id=public_id) == 0
     checked(request("DELETE", favorite, headers=member.headers), 204)
     assert checked(request("GET", FAVORITES, headers=member.headers), 200)["items"] == []
+    for festival_id in (ids["event"], ids["performance"]):
+        checked(request("GET", f"{catalog}/{festival_id}"), 200)
+        checked(request("PUT", f"{FAVORITES}/{festival_id}", headers=member.headers), 201)
+    owned = checked(request("GET", FAVORITES, headers=member.headers), 200)
+    assert owned["total"] == 2
+    assert {item["festival_id"] for item in owned["items"]} == {ids["event"], ids["performance"]}
 
 
 def test_midterm_search_detail_return_and_result(browser, festivals, service_db):
@@ -147,7 +153,7 @@ def test_midterm_search_detail_return_and_result(browser, festivals, service_db)
              WHERE festival_id = :festival_id
         """), {"festival_id": ids["public"]})
     page = checked(browser.request("GET", f"{API}/festivals", params={"q": key}), 200)
-    assert page["total"] == 1 and page["is_mock"] is False
+    assert page["total"] == 3 and page["is_mock"] is False
     selected = page["items"][0]
     assert selected["festival_id"] == ids["public"]
 

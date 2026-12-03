@@ -56,20 +56,19 @@ class ServiceQuestionTests(unittest.TestCase):
 
     @patch("agents.rag.service_question.answer_published_festival_question")
     @patch("shared.db.connection.create_service_engine")
-    def test_cli_uses_read_only_service_connection(self, create_engine, answer):
-        engine = MagicMock()
-        create_engine.return_value = engine
-        connection = engine.raw_connection.return_value
-        answer.return_value = {"decision": "abstain", "citation_ids": []}
-        args = ["service_question", "--festival-id", "fst_123456", "--question", "언제?",
+    @patch("shared.config.load_db_settings")
+    def test_cli_closes_read_only_service_connection(self, settings, create_engine, answer):
+        args = ["service_question", "--festival-id", "fst_123456", "--question", "언제 시작해요?",
                 "--embedding-version", "v1"]
-        with patch("sys.argv", args), patch.dict("os.environ", {"OPENAI_API_KEY": "test-only"}):
+        answer.return_value = {"decision": "answer"}
+        with patch("sys.argv", args), patch.dict("os.environ", {"OPENAI_API_KEY": "test-only"}), patch("builtins.print"):
             main()
-        create_engine.assert_called_once_with()
-        connection.cursor.return_value.__enter__.return_value.execute.assert_called_once_with(
-            "SET TRANSACTION READ ONLY")
+        create_engine.assert_called_once_with(settings.return_value, connect_args={
+            "connect_timeout": 5, "options": "-c default_transaction_read_only=on",
+        })
+        engine = create_engine.return_value
+        connection = engine.raw_connection.return_value
         self.assertIs(answer.call_args.args[0], connection)
-        connection.rollback.assert_called_once_with()
         connection.close.assert_called_once_with()
         engine.dispose.assert_called_once_with()
 

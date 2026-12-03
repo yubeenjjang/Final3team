@@ -32,6 +32,7 @@ _ADMIN_FESTIVAL_DETAIL = re.compile(ADMIN_FESTIVALS_PATH + r"/[^/]+")
 REPORTS_PATH = "/api/v1/reports"
 ADMIN_REPORTS_PATH = "/api/v1/admin/reports"
 REPORT_PATHS = frozenset((REPORTS_PATH, ADMIN_REPORTS_PATH))
+RECOMMENDED_FESTIVALS_PATH = "/api/v1/festivals/recommended"
 
 request_logger = logging.getLogger("uvicorn.error.api_requests")
 
@@ -130,7 +131,7 @@ def private_endpoint(path: str) -> str | None:
     if info:
         return "/api/v1/festivals/{festival_id}/" + info[1]
     normalized = path.rstrip("/")
-    if normalized in REPORT_PATHS or normalized == ADMIN_REVIEW_PATH:
+    if normalized in REPORT_PATHS or normalized in (ADMIN_REVIEW_PATH, RECOMMENDED_FESTIVALS_PATH):
         return normalized
     return admin_festival_endpoint(path) or admin_notice_endpoint(path) or admin_rag_document_endpoint(path) or assistant_endpoint(path) or auth_endpoint(path) or me_endpoint(path) or friends_endpoint(path) or companion_endpoint(path) or chat_endpoint(path)
 

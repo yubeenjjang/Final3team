@@ -20,6 +20,9 @@ class _Result:
     def one_or_none(self):
         return self.row
 
+    def all(self):
+        return []
+
 
 class _Db:
     def __init__(self, row):

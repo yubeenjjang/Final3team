@@ -1,11 +1,13 @@
-"""맞춤 추천 5유형 점수표 v1.1 질문표 데이터.
+"""맞춤 추천 5유형 점수표 v1.2 질문표 데이터.
 
 계약 출처: 5유형_점수표_v1.1_초안.md 3절(유빈님 확인 2026-11-27).
+v1.2(2026-12-01): 사람 체크 15개 결과로 반려견 배점·PG1 인정 근거 조정(PG1 0→40, P1 25→10, P2 25→10, P3 35→30, P4 15→10),
+혼자 추천 기준 60→70(유빈님 12/1, 임시 — 검증 표본을 늘려 다시 판단).
 """
 
 from dataclasses import dataclass
 
-RULE_ID = "v1.1"
+RULE_ID = "v1.2"
 PASS_THRESHOLD = 60
 LOW_COVERAGE_THRESHOLD = 40
 
@@ -23,6 +25,15 @@ TYPE_LABELS: dict[str, str] = {
     "couple_photo": "연인 + 포토존",
     "pet": "반려견",
     "solo": "혼자",
+}
+
+# 유형별 추천 기준선. 혼자만 70점(유빈님 12/1 임시 결정), 나머지는 PASS_THRESHOLD.
+TYPE_PASS_THRESHOLDS: dict[str, int] = {
+    "family_relaxed": PASS_THRESHOLD,
+    "friends_activity": PASS_THRESHOLD,
+    "couple_photo": PASS_THRESHOLD,
+    "pet": PASS_THRESHOLD,
+    "solo": 70,
 }
 
 
@@ -97,8 +108,9 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
             'USE_TRGT "누구나"',
             '원문의 "누구나"·"전 연령"·"남녀노소"·"시민 누구나"·"누구나 참여 가능"처럼 누구나라는 뜻이 담긴 표현',
             "성인이 포함된 대상",
+            '"만 18세 이상"·"만 13세 이상"·"성인"처럼 성인이 포함되는 연령 조건 (나이 하한만 있음)',
         ),
-        rejected_examples=("어린이 전용·가족 전용 프로그램만 있음 (→ no)",),
+        rejected_examples=("어린이 전용·가족 전용 프로그램만 있음 (→ no)", '"초등학생 대상"처럼 성인이 빠지는 대상 (→ no)'),
         primary_fields=("USE_TRGT", "agelimit", "program"),
     ),
     QuestionSpec(
@@ -208,17 +220,19 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="PG1",
         text="반려견 동반 허용이 공식 근거로 명시돼 있나",
-        points=0,
+        points=40,
         required=True,
         accepted_examples=(
             "축제 공식 안내(관광공사·서울 문화행사 원문)에 동반 허용이 적힘",
             "반려동물 동반여행 API의 이 축제 항목에 동반 가능이 적힘",
+            "축제 공식 안내에 반려견(반려동물)과 보호자가 함께 참여하는 축제·프로그램이라고 적힘",
         ),
         rejected_examples=(
             "주변 공원·카페·시설 규정",
             "행사장 장소의 일반 규정",
             '"반려인 환영" 같은 모호한 홍보',
             "다른 연도 안내",
+            "반려동물 용품 판매·입양 홍보·반려식물·'펫' 글자만 있음",
         ),
         primary_fields=("overview", "program", "subevent", "pet_api"),
     ),
@@ -226,7 +240,7 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="P1",
         text="동반 허용 구역·제한 구역이 안내돼 있나",
-        points=25,
+        points=10,
         accepted_examples=("동반 가능 구역과 출입 제한 구역이 구체적으로 적힘",),
         rejected_examples=("구역 언급 없음",),
         primary_fields=("overview", "program", "subevent", "pet_api"),
@@ -235,7 +249,7 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="P2",
         text="목줄·이동장·크기 등 동반 조건이 안내돼 있나",
-        points=25,
+        points=10,
         accepted_examples=("목줄 필수, 이동장 필수, 크기 제한 등",),
         rejected_examples=("조건 언급 없음",),
         primary_fields=("overview", "program", "subevent", "pet_api"),
@@ -244,7 +258,7 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="P3",
         text="반려견과 함께하는 프로그램이 있나",
-        points=35,
+        points=30,
         accepted_examples=("반려견 동반 참여 프로그램이 적힘",),
         rejected_examples=("반려견 용품 판매 부스만 있음",),
         primary_fields=("overview", "program", "subevent", "pet_api"),
@@ -253,7 +267,7 @@ QUESTIONS: tuple[QuestionSpec, ...] = (
         type_code="pet",
         qid="P4",
         text="반려견 편의시설(급수·휴식 공간 등)이 안내돼 있나",
-        points=15,
+        points=10,
         accepted_examples=("급수대·휴식 공간·배변 시설",),
         rejected_examples=("일반 편의시설",),
         primary_fields=("overview", "program", "subevent", "pet_api"),

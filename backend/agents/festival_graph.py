@@ -130,22 +130,24 @@ def build_festival_graph(call_tool: ToolCall, *, timeout_s: float = 30.0,
     def validate(state: FestivalGraphState) -> dict[str, Any]:
         request = state["request"]
         stage = state["stage"]
-        if crowd_judge is not None and stage == "crowd":
+        if stage == "crowd":
             selected_id = state.get("selected_festival_id") or request.festival_id
             checked_at = crowd_now()
             status, _ = _reading(state["response"], selected_id, checked_at)
             if status == "stale" or (isinstance(state["response"].get("data"), dict)
                                      and state["response"]["data"].get("status") == "stale"):
+                if crowd_judge is None:
+                    return crowd_unavailable(state, "stale_detected")
                 return {"crowd_first": state["response"], "crowd_as_of": checked_at,
                         "crowd_pending": True, "trace": state["trace"] + ["stale_detected"]}
         if request.intent != "search_detail_crowd":
-            result = agent.validate(request, state["response"], list(state["trace"]), state["used_tools"])
+            result = agent.validate(request, state["response"], list(state["trace"]), state["used_tools"], now=crowd_now() if stage == "crowd" else None)
             return {"result": result, "trace": result.transitions}
         phase_request = FestivalRequest(stage, festival_id=state.get("selected_festival_id"),
                                         region=request.region, date_from=request.date_from,
                                         date_to=request.date_to, q=request.q, status=request.status,
                                         page_size=request.page_size)
-        result = agent.validate(phase_request, state["response"], list(state["trace"]), state["used_tools"])
+        result = agent.validate(phase_request, state["response"], list(state["trace"]), state["used_tools"], now=crowd_now() if stage == "crowd" else None)
         if stage == "search" and result.outcome == "answered" and result.evidence:
             selected = result.evidence[0]["festival_id"]
             return {"selected_festival_id": selected, "stage": "detail", "parts": [result.answer],
@@ -191,7 +193,8 @@ def build_festival_graph(call_tool: ToolCall, *, timeout_s: float = 30.0,
             result = _budget_result(state, state["trace"] + ["recheck_crowd"])
             return {"result": result, "trace": result.transitions, "crowd_pending": False}
         try:
-            response = dict(call_tool("get_crowd", state["args"]))
+            response = dict(call_tool("get_crowd", {"festival_id": state.get("selected_festival_id") or state["request"].festival_id,
+                                                   "recheck": True}))
         except (OSError, TimeoutError):
             response = {"ok": False, "error": {"code": "TOOL_TIMEOUT"}}
         error = response.get("error") or {}
@@ -209,11 +212,15 @@ def build_festival_graph(call_tool: ToolCall, *, timeout_s: float = 30.0,
         selected_id = state.get("selected_festival_id") or state["request"].festival_id
         first_status, old = _reading(state["crowd_first"], selected_id, state["crowd_as_of"])
         second_status, new = _reading(state["response"], selected_id, crowd_now())
-        if (first_status != "stale" or old is None or second_status != "fresh" or new is None
+        if (first_status != "stale" or old is None or new is None
                 or old["area_code"] != new["area_code"] or new["observed"] <= old["observed"]):
             return crowd_unavailable(state, "recheck_unavailable")
+        if second_status == "stale":
+            return crowd_unavailable(state, "still_stale")
+        if second_status != "fresh":
+            return crowd_unavailable(state, "recheck_unavailable")
         phase_request = FestivalRequest("crowd", festival_id=selected_id)
-        phase = agent.validate(phase_request, state["response"], list(state["trace"]), state["used_tools"])
+        phase = agent.validate(phase_request, state["response"], list(state["trace"]), state["used_tools"], now=crowd_now())
         if state["request"].intent == "search_detail_crowd":
             return {**_finish_composite(state, phase), "crowd_pending": False}
         return {"result": phase, "trace": phase.transitions, "crowd_pending": False}

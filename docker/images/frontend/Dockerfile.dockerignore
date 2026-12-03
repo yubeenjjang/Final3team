@@ -1,0 +1,14 @@
+# docker/images/frontend/Dockerfile 전용 제외 목록
+*
+!frontend/
+
+frontend/node_modules/
+frontend/.next/
+frontend/.env*
+frontend/e2e/
+frontend/e2e-screenshots/
+frontend/test-results/
+frontend/playwright-report/
+frontend/tsconfig.tsbuildinfo
+frontend/**/*.test.ts
+frontend/**/*.test.tsx

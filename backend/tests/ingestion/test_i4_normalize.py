@@ -182,7 +182,7 @@ def test_I18_classification_uses_listing_codes(
         "EV", level2 or None, level3 or None,
     )
     assert record.category == category
-    assert record.publishable is (category == "festival")
+    assert record.publishable is (category != "unknown")
     assert record.review_status == ("approved" if record.publishable else "pending")
     expected_issue = "not_festival_class" if level2 else "class_unverified"
     assert record.issues == ([] if record.publishable else [expected_issue])

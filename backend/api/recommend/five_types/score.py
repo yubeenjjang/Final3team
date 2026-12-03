@@ -7,7 +7,7 @@ from typing import Any
 from api.recommend.five_types.questions import (
     FIVE_TYPES,
     LOW_COVERAGE_THRESHOLD,
-    PASS_THRESHOLD,
+    TYPE_PASS_THRESHOLDS,
     QUESTIONS_BY_TYPE,
     RULE_ID,
     QuestionSpec,
@@ -31,6 +31,7 @@ ALLOWED_EVIDENCE_FIELDS = frozenset({
     "pet_api",
 })
 
+# 030_five_types.sql의 festival_tags_check2에 따른 반려견 대표 근거 필드.
 PET_ALLOWED_EVIDENCE_FIELDS = frozenset({
     "overview",
     "program",
@@ -102,6 +103,40 @@ def _select_representative_evidence(
     return None, None
 
 
+def determine_status(
+    tag: str,
+    verdicts: Mapping[str, str],
+    *,
+    score: int,
+    coverage: int,
+    has_conditions: bool,
+    evidence_field: str | None,
+    pass_threshold: int | None = None,
+) -> tuple[str, str | None, str | None]:
+    """확정된 답에서 상태, 보류 이유, 별도 결정 사유를 순서대로 계산한다.
+
+    pass_threshold를 주지 않으면 유형별 기준선(TYPE_PASS_THRESHOLDS)을 쓴다.
+    """
+    if pass_threshold is None:
+        pass_threshold = TYPE_PASS_THRESHOLDS[tag]
+    questions = QUESTIONS_BY_TYPE[tag]
+    if any(
+        (q.required and verdicts[q.qid] == "no") or (q.exclude_on_yes and verdicts[q.qid] == "yes")
+        for q in questions
+    ):
+        return "excluded", None, None
+    if any(q.required and verdicts[q.qid] == "unknown" for q in questions):
+        return "pending", "required_unknown", None
+    if score >= pass_threshold:
+        if tag == "pet" and evidence_field is None:
+            # 추천에 필수인 대표 근거를 저장할 수 없으므로 보류한다.
+            return "pending", "required_unknown", "pet_no_storable_evidence"
+        return ("conditional" if has_conditions else "recommended"), None, None
+    if coverage < LOW_COVERAGE_THRESHOLD:
+        return "pending", "low_coverage", None
+    return "below", None, None
+
+
 def evaluate_type(
     tag: str,
     bundle: FestivalSourceBundle,
@@ -131,39 +166,13 @@ def evaluate_type(
     unknown_items = tuple(
         q.qid for q in questions if verified_answers[q.qid].verdict == "unknown"
     )
-
-    # 4-1 상태 결정 순서 (위에서부터 처음 맞는 것으로 결정)
-    has_required_no = any(
-        (q.required and verified_answers[q.qid].verdict == "no")
-        or (q.exclude_on_yes and verified_answers[q.qid].verdict == "yes")
-        for q in questions
-    )
-    has_required_unknown = any(
-        q.required and verified_answers[q.qid].verdict == "unknown"
-        for q in questions
-    )
-
-    if has_required_no:
-        decision = "excluded"
-        pending_reason = None
-    elif has_required_unknown:
-        decision = "pending"
-        pending_reason = "required_unknown"
-    elif score >= PASS_THRESHOLD and type_conditions:
-        decision = "conditional"
-        pending_reason = None
-    elif score >= PASS_THRESHOLD:
-        decision = "recommended"
-        pending_reason = None
-    elif coverage < LOW_COVERAGE_THRESHOLD:
-        decision = "pending"
-        pending_reason = "low_coverage"
-    else:
-        decision = "below"
-        pending_reason = None
-
     evidence_field, evidence_quote = _select_representative_evidence(
         tag, questions, verified_answers,
+    )
+
+    decision, pending_reason, decision_reason = determine_status(
+        tag, {q.qid: verified_answers[q.qid].verdict for q in questions},
+        score=score, coverage=coverage, has_conditions=bool(type_conditions), evidence_field=evidence_field,
     )
 
     items_payload = []
@@ -189,6 +198,8 @@ def evaluate_type(
         "missing_fields": list(bundle.missing_fields),
         "conditions": list(type_conditions),
     }
+    if decision_reason is not None:
+        answers_json["decision_reason"] = decision_reason
 
     return TypeDecision(
         festival_id=bundle.festival_id,

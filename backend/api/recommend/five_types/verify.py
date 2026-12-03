@@ -1,12 +1,12 @@
-"""LLM 판정 결과의 형식·인용 검증기(점수표 v1.1 2-2절)."""
+"""LLM 응답 형식·인용·반려견 출처 검증기(점수표 v1.1 2-2절, 3-4절)."""
 
 import logging
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from api.recommend.five_types.questions import QUESTIONS, QUESTION_BY_ID
+from api.recommend.five_types.questions import QUESTIONS, QUESTION_BY_ID, QUESTIONS_BY_TYPE
 from api.recommend.five_types.sources import FestivalSourceBundle
 
 logger = logging.getLogger(__name__)
@@ -72,6 +72,29 @@ def _verify_single_evidence(
     return VerifiedEvidence(source_id, field, quote, True, None)
 
 
+def _normalized_sources(bundle: FestivalSourceBundle) -> dict[tuple[str, str], str]:
+    return {key: normalize_whitespace(value) for key, value in bundle.text_map().items()}
+
+
+def count_submitted_evidence(raw_response: Mapping[str, Any], bundle: FestivalSourceBundle) -> dict[str, int]:
+    """중복·미등록 질문을 포함해 모델이 제출한 인용과 인용이 빠진 yes/no를 센다."""
+    counts = {"submitted": 0, "passed": 0, "missing_yes_no": 0}
+    normalized_sources = _normalized_sources(bundle)
+    entries = raw_response.get("answers")
+    if not isinstance(entries, list):
+        return counts
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            continue
+        evidence = entry.get("evidence")
+        if isinstance(evidence, list) and evidence:
+            counts["submitted"] += len(evidence)
+            counts["passed"] += sum(_verify_single_evidence(item, normalized_sources).verified for item in evidence)
+        elif str(entry.get("verdict") or "").strip().lower() in ("yes", "no"):
+            counts["missing_yes_no"] += 1
+    return counts
+
+
 def _clean_conditions(raw_conditions: Any) -> tuple[str, ...]:
     if not isinstance(raw_conditions, list):
         return ()
@@ -85,14 +108,32 @@ def _clean_conditions(raw_conditions: Any) -> tuple[str, ...]:
     return tuple(cleaned)
 
 
+def _verify_pet_sources(answers: dict[str, VerifiedAnswer], festival_id: str) -> None:
+    """P1~P4의 모든 인용은 검증을 통과한 PG1 허용 인용과 출처를 공유해야 한다."""
+    gate = answers["PG1"]
+    allowed_sources = {ev.source_id for ev in gate.evidence} if gate.verdict == "yes" else set()
+
+    for question in QUESTIONS_BY_TYPE["pet"]:
+        answer = answers[question.qid]
+        if answer.qid == "PG1" or answer.verdict == "unknown":
+            continue
+        if all(ev.source_id in allowed_sources for ev in answer.evidence):
+            continue
+
+        reason = "pet_source_mismatch" if allowed_sources else "pet_permission_unverified"
+        logger.warning(
+            "반려견 출처 규칙으로 %s 판정을 unknown으로 변경: festival_id=%s qid=%s reason=%s",
+            answer.verdict, festival_id, answer.qid, reason,
+        )
+        answers[answer.qid] = replace(answer, verdict="unknown", conditions=(), downgrade_reason=reason)
+
+
 def verify_answers(
     raw_response: Mapping[str, Any],
     bundle: FestivalSourceBundle,
 ) -> dict[str, VerifiedAnswer]:
-    """LLM 응답을 검증하고, 인용 실패·형식 위반 답을 unknown으로 낮춘다."""
-    normalized_sources = {
-        key: normalize_whitespace(value) for key, value in bundle.text_map().items()
-    }
+    """LLM 응답을 검증하고, 인용 실패·형식 또는 출처 규칙 위반 답을 unknown으로 낮춘다."""
+    normalized_sources = _normalized_sources(bundle)
     raw_answers = raw_response.get("answers")
     if not isinstance(raw_answers, list):
         logger.warning("5유형 LLM 응답에 answers 목록이 없어 전체 unknown 처리: festival_id=%s", bundle.festival_id)
@@ -210,4 +251,5 @@ def verify_answers(
                 downgrade_reason="missing_qid",
             )
 
+    _verify_pet_sources(verified, bundle.festival_id)
     return verified

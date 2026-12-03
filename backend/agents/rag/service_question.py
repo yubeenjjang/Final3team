@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from contextlib import closing
 from datetime import datetime, timezone
 
 from agents.rag.answer_question import answer_festival_question
+from api.festival_visibility import PUBLIC_FESTIVAL_SQL
 
 
 def answer_published_festival_question(
@@ -19,8 +21,8 @@ def answer_published_festival_question(
         raise ValueError("festival_id is required")
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT title FROM public.festivals "
-            "WHERE festival_id = %s AND published_at IS NOT NULL",
+            "SELECT f.title FROM public.festivals f "
+            f"WHERE f.festival_id = %s AND {PUBLIC_FESTIVAL_SQL}",
             (festival_id,),
         )
         festival = cursor.fetchone()
@@ -49,29 +51,27 @@ def main() -> None:
     from getpass import getpass
 
     import psycopg
-
     from sqlalchemy.exc import SQLAlchemyError
 
+    from shared.config import load_db_settings
     from shared.db.connection import create_service_engine
 
     key = os.environ.get("OPENAI_API_KEY") or getpass("OpenAI API key (hidden): ")
     if not key.strip():
         raise SystemExit("OpenAI API key is required")
-    engine = create_service_engine()
+    settings = load_db_settings()
+    engine = create_service_engine(settings, connect_args={
+        "connect_timeout": 5,
+        "options": "-c default_transaction_read_only=on",
+    })
     try:
-        connection = engine.raw_connection()
-        try:
-            with connection.cursor() as cursor:
-                cursor.execute("SET TRANSACTION READ ONLY")
+        with closing(engine.raw_connection()) as connection:
             result = answer_published_festival_question(
                 connection, festival_id=args.festival_id, question=args.question,
                 as_of=datetime.now(timezone.utc), embedding_version=args.embedding_version,
                 api_key=key,
             )
-        finally:
-            connection.rollback()
-            connection.close()
-    except (SQLAlchemyError, psycopg.Error):
+    except (psycopg.Error, SQLAlchemyError):
         raise SystemExit("RAG service database check failed; inspect DB connection and approved documents") from None
     finally:
         engine.dispose()

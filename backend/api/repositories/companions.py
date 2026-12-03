@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from ulid import ULID
 
 from api.auth.tokens import unauthorized
+from api.festival_visibility import PUBLIC_FESTIVAL_SQL
 from api.repositories.friends import is_blocked, lock_users
 from api.repositories.notifications import add as add_notifications
 from api.schemas import companions as schema
@@ -14,10 +15,9 @@ from api.services import companion_rules as rules
 from api.services.friends import blocked
 from api.services.companion_chat import ChatRooms, append_system_message
 
-_PUBLIC_FESTIVAL = """
-    SELECT start_date, end_date FROM public.festivals
-    WHERE festival_id = :festival_id AND category = 'festival'
-      AND source_class_level2 = 'EV01' AND review_status = 'approved' AND published_at IS NOT NULL
+_PUBLIC_FESTIVAL = f"""
+    SELECT f.start_date, f.end_date FROM public.festivals f
+    WHERE f.festival_id = :festival_id AND {PUBLIC_FESTIVAL_SQL}
 """
 _POST_FIELDS = """
     p.post_id, public.app_public_display_name(p.author_id) AS author_display_name,
@@ -76,8 +76,7 @@ class CompanionReads:
                    p.created_at
             FROM public.companion_posts p
             JOIN public.festivals f ON f.festival_id = p.festival_id
-            WHERE f.category = 'festival' AND f.source_class_level2 = 'EV01'
-              AND f.review_status = 'approved' AND f.published_at IS NOT NULL
+            WHERE {PUBLIC_FESTIVAL_SQL}
               AND p.hidden_at IS NULL
               AND (CAST(:festival_id AS text) IS NULL OR p.festival_id = :festival_id)
         """

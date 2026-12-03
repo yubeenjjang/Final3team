@@ -110,6 +110,7 @@ def test_R11_sync_ready_payload_is_complete(client: TestClient) -> None:
     route_id = ready["route_request_id"]
     queried_at = ready["queried_at"]
     candidates = ready.pop("route_candidates")
+    recommendations = ready.pop("route_recommendations")
     assert datetime.fromisoformat(queried_at).utcoffset() == timedelta(hours=9)
     assert ready == {
         "route_request_id": route_id,
@@ -140,6 +141,12 @@ def test_R11_sync_ready_payload_is_complete(client: TestClient) -> None:
         ],
         "is_mock": True,
     }
+    assert set(recommendations) == {
+        "fastest", "min_walk", "fewest_transfers", "less_crowded", "accessible",
+    }
+    assert recommendations["fastest"]["candidate_id"] == "c1"
+    assert recommendations["min_walk"]["candidate_id"] == "c2"
+    assert recommendations["less_crowded"]["status"] == "insufficient"
     assert len(candidates) == 2
     candidate, blocked_candidate = candidates
     assert blocked_candidate["candidate_id"] == "c2"

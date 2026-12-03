@@ -58,6 +58,7 @@ class AgentResult(BaseModel):
 class RunInput:
     run_id: str
     query: AssistantRequest = field(repr=False)
+    history: tuple[tuple[str, str], ...] = field(default=(), repr=False)
 
 
 class AgentRunner(Protocol):
