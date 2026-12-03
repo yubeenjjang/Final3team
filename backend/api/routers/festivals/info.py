@@ -126,6 +126,23 @@ async def get_crowd(
     recheck: bool = False,
     recheck_token: Annotated[str | None, Header(alias="X-Crowd-Recheck-Token")] = None,
 ) -> RealCrowdResponse | CrowdResponse:
+    if scenario is not None and scenario.startswith("demo_"):
+        expected_token = os.environ.get("CROWD_RECHECK_TOKEN", "")
+        expected_request = os.environ.get("ASSISTANT_CROWD_DEMO_REQUEST_ID", "")
+        received_request = request.headers.get("X-Crowd-Demo-Request-ID", "")
+        if not (
+            os.environ.get("ASSISTANT_CROWD_DEMO_ENABLED") == "true"
+            and os.environ.get("APP_ENV") == "local"
+            and not seoul_crowd.uses_real_crowd()
+            and expected_token and recheck_token
+            and hmac.compare_digest(recheck_token, expected_token)
+            and expected_request and received_request
+            and hmac.compare_digest(received_request, expected_request)
+            and festival_id == os.environ.get("ASSISTANT_CROWD_DEMO_FESTIVAL_ID")
+            and scenario in {"demo_stale", "demo_fresh", "demo_source_error"}
+            and (recheck or scenario == "demo_stale")
+        ):
+            raise ApiError(403, "CROWD_DEMO_FORBIDDEN", "혼잡 시연 요청이 허용되지 않습니다.")
     if recheck:
         expected = os.environ.get("CROWD_RECHECK_TOKEN", "")
         if not expected or not recheck_token or not hmac.compare_digest(recheck_token, expected):
