@@ -1,6 +1,8 @@
 # 빌드할 때마다 바뀌는 시각 기록이라 Git에 올리지 않는다(서버 git pull 충돌 방지).
 images/*/VERSION
 
-# DB 백업: 회원·채팅 등 실제 데이터가 들어 있어 Git에 올리지 않는다(12/3 결정 변경).
-# 팀원은 비공개 경로(DM)로 받아 docker/backup/에 넣으면 start.sh가 자동 복원한다.
-backup/
+# DB 백업: 실제 회원·채팅이 든 백업(db-backup-YYMMDD-hhmm.sql)은 Git에 올리지 않는다(12/3).
+# 개인정보를 지운 시험용 백업(db-backup-YYMMDD-hhmm-test.sql)만 올린다
+#   → main만 받아도 팀 데이터(축제·시설·5유형)와 시험 계정으로 시작.
+backup/*
+!backup/db-backup-*-test.sql
