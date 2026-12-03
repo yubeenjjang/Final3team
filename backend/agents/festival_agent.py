@@ -14,6 +14,10 @@ from typing import Any, Callable
 
 import httpx2
 
+from agents.crowd_recheck import _reading
+from agents.crowd_reflection_model import generate_crowd_reflection
+from agents.festival_graph import run_festival_graph
+from agents.roles.festival import FestivalRequest
 from agents.tools import FESTIVAL_TOOLS, ToolExecutor
 
 
@@ -377,6 +381,44 @@ def run(job, step):
         })
         return result
 
+    def heal_stale_crowd(result: dict[str, Any], festival_id: str) -> dict[str, Any]:
+        """Recheck a stale reading without sending its old level to the answer model."""
+        from datetime import datetime, timezone
+
+        status, _ = _reading(result, festival_id, datetime.now(timezone.utc))
+        data = result.get("data")
+        if status != "stale" and not (isinstance(data, dict) and data.get("status") == "stale"):
+            return result
+
+        first = True
+        recheck_mock = False
+
+        def crowd_tool(name: str, tool_args: dict[str, Any]) -> dict[str, Any]:
+            nonlocal first, recheck_mock
+            if first:
+                first = False
+                return result
+            try:
+                response = execute_recorded(name, tool_args)
+            except _ToolBudgetExceeded:
+                return {"ok": False, "error": {"code": "TOOL_BUDGET_EXCEEDED", "retryable": False}}
+            recheck_mock |= response.get("is_mock") is True
+            return response
+
+        judge = (
+            lambda context: generate_crowd_reflection(context, api_key=api_key)
+        ) if os.environ.get("CROWD_RECHECK_TOKEN") else None
+        checked = run_festival_graph(
+            crowd_tool, FestivalRequest("crowd", festival_id=festival_id), crowd_judge=judge,
+        )
+        return {
+            "ok": True,
+            "data": {"festival_id": festival_id,
+                     "status": "ok" if checked.outcome == "answered" else "unavailable",
+                     "answer": checked.answer},
+            "is_mock": result.get("is_mock") is True or recheck_mock,
+        }
+
     with httpx2.Client(timeout=25.0) as client:
         for _ in range(3):
             message = _completion(client, f"{base_url}/chat/completions", headers, model, messages)
@@ -419,6 +461,8 @@ def run(job, step):
                     "used_tools": used_tools,
                     "is_mock": contains_mock_data,
                 }
+            if name == "get_crowd":
+                result = heal_stale_crowd(result, args["festival_id"])
             if name == "search_festivals":
                 result = _filter_search_result(result, args, job.query.reference_date)
                 festival_candidates = _search_candidates(result)
