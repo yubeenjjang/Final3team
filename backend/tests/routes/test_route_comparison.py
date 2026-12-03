@@ -28,3 +28,19 @@ def test_five_criteria_use_only_existing_candidates(monkeypatch):
     assert recommendations["less_crowded"]["status"] == "insufficient"
     assert recommendations["accessible"]["status"] == "insufficient"
     assert result["route_candidates"] == candidates
+
+
+def test_v2_coverage_gap_keeps_observed_evidence_and_null_recommendation(monkeypatch):
+    monkeypatch.setattr(route_comparison, "rank_accessible_candidates", lambda rows: rows)
+    evidence = {"status": "insufficient", "score": None,
+                "signals": {"P": {"status": "available", "areas": [{"level": "여유", "status": "available"}]}}}
+    candidate = {"candidate_id": "c1", "duration_min": 20, "walk_m": 100,
+                 "transfers": 0, "crowd_evidence_v2": evidence}
+    result = asyncio.run(route_comparison.attach_recommendations({
+        "route_status": "ready", "is_mock": False, "score_version": "crowd-v2",
+        "crowd_comparison_status": "insufficient", "crowd_comparison_reason": "coverage_gap",
+        "recommended_candidate_id": None, "route_candidates": [candidate],
+    }))
+    assert result["route_recommendations"]["less_crowded"]["candidate_id"] is None
+    assert "관측 범위" in result["route_recommendations"]["less_crowded"]["reason"]
+    assert result["route_candidates"][0]["crowd_evidence_v2"] == evidence

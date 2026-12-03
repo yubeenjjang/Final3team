@@ -157,14 +157,25 @@ def _candidate(index: int, route: dict[str, Any]) -> dict[str, object]:
     fare = properties["fare"]
     # min/max만 있는 요금은 확정 금액이 아니므로 화면에 숫자를 표시하지 않는다.
     fare_value = fare.get("value")
-    return make_candidate(
+    steps = route["steps"]
+    walk_steps = [step for step in steps if step["properties"]["type"] in ("WALK", "WALKING")]
+    walk_distances = [step["properties"].get("distance") for step in walk_steps]
+    walk_m = (round(sum(walk_distances)) if walk_steps and all(
+        type(distance) in (int, float) and 0 <= distance < float("inf") for distance in walk_distances
+    ) else None)
+    candidate = make_candidate(
         index,
         duration_min=minutes(properties["totalTime"]),
         distance_m=properties["totalDistance"],
-        walk_m=None,
+        walk_m=walk_m,
         transfers=properties["transfers"],
         fare_krw=fare_value if type(fare_value) is int else None,
-        legs=[_leg(step) for step in route["steps"]],
+        legs=[_leg(step) for step in steps],
         service_running=None,
         bus_crowding={"status": "unsupported", "reason": "2차 공급원은 버스 혼잡 근거를 주지 않아요"},
     )
+    candidate["walk_m_scope"] = ("provided_segments_only" if steps and (
+        steps[0]["properties"]["type"] not in ("WALK", "WALKING") or
+        steps[-1]["properties"]["type"] not in ("WALK", "WALKING")
+    ) else "whole_route")
+    return candidate

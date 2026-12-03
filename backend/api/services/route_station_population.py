@@ -1,0 +1,241 @@
+"""Private STEP 06 station-surroundings population evidence for normalized routes."""
+
+import asyncio
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from datetime import datetime, timezone
+from math import isfinite
+from time import monotonic
+from typing import Any
+
+from api.services.metro_station_access import match_station
+from api.services.route_walk_population import SOURCE, _reading, evaluate_walk_population, map_walk_leg
+from api.services.seoul_areas import SeoulArea, SeoulAreaCatalog, classify_areas, load_catalog
+
+DEFAULT_AREA_LOOKUP_BUDGET = 8  # provisional; STEP 10 sets the operating budget
+DEFAULT_COLLECTION_TIMEOUT_S = 2.0  # provisional within A04's synchronous window
+
+
+class PopulationCollectionBudgetExceeded(Exception):
+    """The combined P/S area target set exceeds the request budget."""
+
+
+def _target_area_codes(candidates, provider, catalog, stations):
+    walk_codes = set()
+    station_codes = set()
+    for candidate in candidates:
+        for leg in candidate.get("legs") or []:
+            if isinstance(leg, Mapping) and leg.get("mode") == "walk":
+                walk_codes.update(map_walk_leg(leg, catalog)["area_distance_m"])
+        for point in _station_points(candidate, provider, stations):
+            if point.get("status") != "available":
+                continue
+            matched = classify_areas(point["lat"], point["lng"], catalog.areas).auto_areas
+            if len(matched) == 1:
+                station_codes.add(matched[0].code)
+    return walk_codes, station_codes
+
+
+def _endpoint(value: object) -> tuple[float, float] | None:
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return None
+    lat, lng = value
+    if (isinstance(lat, bool) or isinstance(lng, bool)
+            or not isinstance(lat, (int, float)) or not isinstance(lng, (int, float))
+            or not isfinite(lat) or not isfinite(lng)):
+        return None
+    return float(lat), float(lng)
+
+
+def _station_points(candidate: Mapping[str, Any], provider: str, stations: tuple[dict[str, Any], ...] | None):
+    points = []
+    for index, leg in enumerate(candidate.get("legs") or []):
+        if not isinstance(leg, Mapping) or leg.get("mode") != "subway":
+            continue
+        stops = leg.get("stops")
+        if not isinstance(stops, list) or len(stops) < 2:
+            points.extend({"leg_index": index, "role": role, "status": "unknown", "reason": "missing_stop_sequence"}
+                          for role in ("board", "alight"))
+            continue
+        path = leg.get("path")
+        for role, stop, side in (("board", stops[0], 0), ("alight", stops[-1], -1)):
+            point = {"leg_index": index, "role": role}
+            if not isinstance(stop, Mapping):
+                point.update(status="unknown", reason="missing_station_name")
+                points.append(point)
+                continue
+            target = dict(stop)
+            method = "provided_stop_coordinates"
+            if provider == "kakao":
+                endpoint = _endpoint(path[side]) if isinstance(path, list) and path else None
+                if endpoint is None:
+                    point.update(status="unknown", reason="missing_path_endpoint", match_method="path_endpoint")
+                    points.append(point)
+                    continue
+                target["lat"], target["lng"] = endpoint
+                method = "path_endpoint"
+            point["match_method"] = method
+            point["coordinate_is_proxy"] = method == "path_endpoint"
+            matched = match_station(target, leg.get("line"), stations)
+            point.update(matched)
+            if matched["status"] == "matched":
+                point["status"] = "available"
+            else:
+                point["status"] = "unknown"
+            points.append(point)
+    return points
+
+
+async def evaluate_station_population(
+    candidates: Sequence[Mapping[str, Any]],
+    get_area: Callable[[SeoulArea], Awaitable[Any]],
+    *,
+    provider: str,
+    walk_evidence: Sequence[Mapping[str, Any]] = (),
+    catalog: SeoulAreaCatalog | None = None,
+    stations: tuple[dict[str, Any], ...] | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Equal-weight fresh station observations; no route score or response mutation."""
+    catalog = catalog or load_catalog()
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware")
+    planned = []
+    needed: dict[str, SeoulArea] = {}
+    for candidate in candidates:
+        points = _station_points(candidate, provider, stations)
+        for point in points:
+            if point["status"] != "available":
+                continue
+            classification = classify_areas(point["lat"], point["lng"], catalog.areas)
+            if len(classification.auto_areas) != 1:
+                point.update(status="unknown" if classification.near_boundary or classification.auto_areas else "unsupported",
+                             reason="ambiguous_area" if classification.near_boundary or classification.auto_areas else "outside_observation_areas")
+                continue
+            area = classification.auto_areas[0]
+            point["area_id"] = area.code
+            needed[area.code] = area
+        planned.append((candidate.get("candidate_id"), points))
+
+    async def fetch(code: str, area: SeoulArea):
+        try:
+            return code, await get_area(area)
+        except Exception:
+            return code, None
+
+    readings = dict(await asyncio.gather(*(fetch(code, area) for code, area in needed.items())))
+    walk_by_candidate = {item.get("candidate_id"): item for item in walk_evidence}
+    results = []
+    for candidate_id, points in planned:
+        walk = walk_by_candidate.get(candidate_id, {})
+        counted_walk = {(item.get("area_id"), item.get("observed_at")) for item in walk.get("areas", [])
+                        if item.get("status") == "available" and item.get("estimated_minutes", 0) > 0}
+        seen: set[tuple[Any, ...]] = set()
+        fresh_count = deduplicated_count = 0
+        scores = []
+        for point in points:
+            if "area_id" not in point:
+                continue
+            status, level, stamp, score = _reading(readings.get(point["area_id"]), now)
+            point.update(status=status, level=level, observed_at=stamp, source=SOURCE)
+            if score is None:
+                point["reason"] = "stale_observation" if status == "stale" else "observation_unavailable"
+                continue
+            fresh_count += 1
+            key = (point["station_id"], point["line"], point["area_id"], stamp)
+            if key in seen or (point["area_id"], stamp) in counted_walk:
+                point.update(status="deduplicated", reason="repeated_station_observation" if key in seen else "counted_in_walk")
+                deduplicated_count += 1
+            else:
+                scores.append(score)
+            seen.add(key)
+        total = len(points)
+        station_matches = sum(1 for point in points if point.get("station_id"))
+        failures = total - station_matches
+        status = ("available" if scores else "deduplicated" if deduplicated_count else
+                  "stale" if any(point["status"] == "stale" for point in points) else
+                  "unknown" if any(point["status"] == "unknown" for point in points) else
+                  "unsupported" if points else "not_applicable")
+        results.append({"candidate_id": candidate_id, "status": status,
+                        "target_point_count": total, "station_match_count": station_matches,
+                        "station_match_failure_count": failures,
+                        "station_match_rate": round(station_matches / total, 4) if total else None,
+                        "fresh_observation_count": fresh_count,
+                        "population_observation_rate": round(fresh_count / total, 4) if total else None,
+                        "deduplicated_count": deduplicated_count, "scored_point_count": len(scores),
+                        "s_partial_score": round(sum(scores) / len(scores), 2) if scores else None,
+                        "points": points})
+    return results
+
+
+async def evaluate_walk_and_station_population(
+    candidates: Sequence[Mapping[str, Any]],
+    get_area: Callable[[SeoulArea], Awaitable[Any]],
+    *,
+    provider: str,
+    catalog: SeoulAreaCatalog | None = None,
+    stations: tuple[dict[str, Any], ...] | None = None,
+    now: datetime | None = None,
+    max_area_lookups: int = DEFAULT_AREA_LOOKUP_BUDGET,
+    timeout_s: float = DEFAULT_COLLECTION_TIMEOUT_S,
+    diagnostics: dict[str, Any] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Bound and share P/S service lookups; cancel unfinished tasks on timeout.
+
+    A service lookup may hit its 60-second cache. ``area_lookup_count`` counts
+    get_area invocations, not actual external supplier calls.
+    """
+    if isinstance(max_area_lookups, bool) or not isinstance(max_area_lookups, int) or max_area_lookups < 0:
+        raise ValueError("max_area_lookups must be nonnegative")
+    if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or not isfinite(timeout_s) or timeout_s <= 0:
+        raise ValueError("timeout_s must be positive and finite")
+    started = monotonic()
+    catalog = catalog or load_catalog()
+    walk_codes, station_codes = _target_area_codes(candidates, provider, catalog, stations)
+    targets = walk_codes | station_codes
+    if diagnostics is not None:
+        diagnostics.update(target_area_count=len(targets), area_lookup_count=0,
+                           max_area_lookups=max_area_lookups, timeout_s=timeout_s,
+                           status="planned")
+        diagnostics.setdefault("external_api_call_count", None)
+        diagnostics.setdefault("cache_hit_count", 0)
+        diagnostics.setdefault("shared_inflight_count", 0)
+    if len(targets) > max_area_lookups:
+        if diagnostics is not None:
+            diagnostics["status"] = "budget_exceeded"
+        raise PopulationCollectionBudgetExceeded("combined walk/station area budget exceeded")
+    remaining = timeout_s - (monotonic() - started)
+    if remaining <= 0:
+        if diagnostics is not None:
+            diagnostics["status"] = "timeout"
+        raise TimeoutError("walk/station planning exceeded collection timeout")
+    tasks: dict[str, asyncio.Task[Any]] = {}
+
+    async def shared_get(area: SeoulArea):
+        if area.code not in targets:
+            raise PopulationCollectionBudgetExceeded("unplanned area lookup")
+        if area.code not in tasks:
+            tasks[area.code] = asyncio.create_task(get_area(area))
+            if diagnostics is not None:
+                diagnostics["area_lookup_count"] += 1
+        return await asyncio.shield(tasks[area.code])
+
+    try:
+        async with asyncio.timeout(remaining):
+            walk = await evaluate_walk_population(candidates, shared_get, provider=provider, catalog=catalog, now=now)
+            station = await evaluate_station_population(candidates, shared_get, provider=provider,
+                                                        walk_evidence=walk, catalog=catalog,
+                                                        stations=stations, now=now)
+        if diagnostics is not None:
+            diagnostics["status"] = "complete"
+        return walk, station
+    except TimeoutError:
+        if diagnostics is not None:
+            diagnostics["status"] = "timeout"
+        raise
+    finally:
+        pending = [task for task in tasks.values() if not task.done()]
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)

@@ -115,7 +115,8 @@ def routes(monkeypatch: pytest.MonkeyPatch) -> Iterator[Routes]:
     monkeypatch.setenv("ROUTE_STORE", "memory")
     monkeypatch.setenv("ROUTE_KEY_SECRET", "TEST_KEY_DO_NOT_USE")
     monkeypatch.delenv("ROUTE_DEMO_SCENARIOS", raising=False)
-    monkeypatch.delenv("FESTIVAL_DATA", raising=False)
+    # Keep the in-memory fixture when local .env enables the real festival DB.
+    monkeypatch.setenv("FESTIVAL_DATA", "mock")
     clock = Clock()
     tmap, kakao = FakeProvider("tmap", clock), FakeProvider("kakao", clock)
     quota = FakeQuota()
@@ -157,11 +158,17 @@ def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: R
         "queried_at", "verification_status", "completed_valid_route", "constraint_status", "coverage",
         "route_recommendations",
         "score_version", "notices", "is_mock",
+        "crowd_comparison_status", "recommended_candidate_id",
+        "ranked_comparable_candidate_ids", "crowd_comparison_reason",
+        "crowd_evidence_kind", "crowd_collection_diagnostics",
     }
     assert ready["provider"] == "tmap"
     assert ready["provider_tier"] == "primary"
     assert ready["route_status"] == "ready"
     assert ready["completed_valid_route"] is True
+    assert ready["score_version"] == "crowd-v2"
+    assert ready["crowd_comparison_status"] == "insufficient"
+    assert ready["recommended_candidate_id"] is None
     assert set(ready["route_recommendations"]) == {
         "fastest", "min_walk", "fewest_transfers", "less_crowded", "accessible",
     }
