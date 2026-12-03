@@ -14,8 +14,13 @@ export function crowdUnavailableReason(reason?: string | null): string {
       return "출발·도착 도보 구간 정보가 없어 혼잡이 적은 경로를 비교하기 어려워요.";
     case "insufficient_walk_observation":
     case "insufficient_station_observation":
+      return "현재 신선한 보행·역 주변 혼잡 관측 정보가 부족해 추천하기 어려워요.";
     case "coverage_gap":
-      return "관측된 보행·역 주변 정보가 부족해 혼잡이 적은 경로를 비교하기 어려워요.";
+      return "경로별 혼잡 관측 범위가 달라 추천하기 어려워요. 확인된 구간의 정보는 경로별로 볼 수 있어요.";
+    case "fewer_than_two_comparable_candidates":
+      return "비교 가능한 경로가 2개 미만이에요. 확인된 구간의 정보는 경로별로 볼 수 있어요.";
+    case "different_access_walk_coverage":
+      return "경로마다 첫·끝 도보 정보의 범위가 달라 혼잡 비교를 보류했어요.";
     case "insufficient_sync_time":
     case "population_collection_timeout":
       return "혼잡 정보 조회 시간이 부족해 기본 경로를 보여드려요.";

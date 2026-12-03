@@ -171,40 +171,62 @@ function walkEndpoints(candidate: RouteCandidate, legIndex: number, route: Ready
   return [start, end];
 }
 
-function observationText(observations: CrowdObservationV2[] | undefined): string {
+function hasObservation(candidate: RouteCandidate): boolean {
+  const signals = candidate.crowd_evidence_v2?.signals;
+  return [...(signals?.P?.areas ?? []), ...(signals?.S?.points ?? [])]
+    .some((item) => item.status === "available" && Boolean(item.level));
+}
+
+function ObservationGrades({ observations }: { observations?: CrowdObservationV2[] }) {
   const fresh = observations?.filter((item) => item.status === "available" && item.level) ?? [];
-  if (!fresh.length) return "확인된 관측값 없음";
-  const levels = [...new Set(fresh.map((item) => item.level))].join(" · ");
-  return `${levels} · ${fresh.length}곳 관측`;
+  if (!fresh.length) return <span>관측 정보 없음</span>;
+  const colors: Record<string, string> = {
+    "여유": "bg-crowd-green", "보통": "bg-crowd-yellow",
+    "약간 붐빔": "bg-crowd-orange", "붐빔": "bg-crowd-red",
+  };
+  return <span className="inline-flex flex-wrap items-center gap-1">
+    {[...new Set(fresh.map((item) => item.level))].map((level) => (
+      <span key={level} className={`rounded-chip px-1.5 py-0.5 font-bold text-ink ${colors[level ?? ""] ?? "bg-surface-muted"}`}>{level}</span>
+    ))}
+    <span>{fresh.length}곳 관측</span>
+  </span>;
+}
+
+function observationTime(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "시각 확인 불가" : new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
+  }).format(parsed);
 }
 
 function observationSources(observations: CrowdObservationV2[] | undefined): string | null {
   const fresh = observations?.filter((item) => item.status === "available") ?? [];
   const sources = [...new Set(fresh.map((item) => item.source).filter(Boolean))];
-  const dates = [...new Set(fresh.map((item) => item.observed_at).filter(Boolean))];
+  const dates = [...new Set(fresh.map((item) => item.observed_at).filter((value): value is string => Boolean(value)))];
   if (!sources.length && !dates.length) return null;
-  return `출처 ${sources.map((source) => source === "seoul_citydata" ? "서울시 실시간 도시데이터" : source).join(" · ") || "미표기"} · 관측 시각 ${dates.join(" · ") || "미표기"}`;
+  return `출처 ${sources.map((source) => source === "seoul_citydata" ? "서울시 실시간 도시데이터" : source).join(" · ") || "미표기"} · 관측 시각 ${dates.map(observationTime).join(" · ") || "미표기"}`;
 }
 
-function CrowdEvidence({ candidate }: { candidate: RouteCandidate }) {
+function CrowdEvidence({ candidate, showScore = true }: { candidate: RouteCandidate; showScore?: boolean }) {
   const evidence = candidate.crowd_evidence_v2;
-  if (!evidence || !Number.isFinite(evidence.score)) return null;
+  if (!evidence) return null;
   const percent = (rate?: number | null) => rate != null && Number.isFinite(rate) ? `${Math.round(rate * 100)}%` : "확인 불가";
   const observations = [...(evidence.signals?.P?.areas ?? []), ...(evidence.signals?.S?.points ?? [])];
+  if (!hasObservation(candidate)) return null;
   const sourceText = observationSources(observations);
   return (
-    <section aria-label="혼잡 적음 비교 근거" className="mb-4 rounded-xl border border-line-light bg-surface-soft/60 p-3 text-xs text-muted">
-      <strong className="block text-sm text-ink">혼잡 비교 점수 {evidence.score?.toFixed(2)}점</strong>
-      <p className="mt-1">낮을수록 유리한 비교 점수예요. 실제 혼잡률이 아니며 확인된 구간만 반영해요.</p>
+    <section aria-label="실제 관측 혼잡 정보" className="mb-4 rounded-xl border border-line-light bg-surface-soft/60 p-3 text-xs text-muted">
+      <strong className="block text-sm text-ink">{showScore && Number.isFinite(evidence.score) ? `혼잡 비교 점수 ${evidence.score?.toFixed(2)}점` : "확인된 구간의 혼잡 정보"}</strong>
+      {showScore ? <p className="mt-1">{Number.isFinite(evidence.score) ? "낮을수록 유리한 비교 점수예요. " : "경로 전체의 혼잡 추천 점수는 산정하지 않았어요. "}확인된 구간 기준이며 전체 경로의 혼잡도는 아니에요.</p> : null}
       {evidence.coverage_scope === "provided_walk_only" ? (
-        <p className="mt-1 font-semibold text-ink">첫·끝 도보 구간은 카카오가 제공하지 않아 비교 점수에 포함하지 않았어요. 표시된 관측률은 제공된 도보 구간 기준이에요.</p>
+        <p className="mt-1 font-semibold text-ink">첫·끝 도보가 제공되지 않아 관측률은 제공된 도보 구간 기준이에요.</p>
       ) : null}
       <dl className="mt-2 grid gap-1">
-        <div><dt className="inline font-bold text-ink">보행 구간 주변 인구 혼잡도</dt><dd className="inline"> · {observationText(evidence.signals?.P?.areas)} · 제공된 도보 시간 관측 {percent(evidence.coverage?.P_time)}</dd></div>
-        <div><dt className="inline font-bold text-ink">지하철역 주변 인구 혼잡도</dt><dd className="inline"> · {observationText(evidence.signals?.S?.points)} · 대상 역 관측 {percent(evidence.coverage?.S)}</dd></div>
+        <div><dt className="inline font-bold text-ink">보행 구간 주변 인구 혼잡도</dt><dd className="inline"> · <ObservationGrades observations={evidence.signals?.P?.areas} /> · 제공된 도보 시간 관측 {percent(evidence.coverage?.P_time)} · 거리 관측 {percent(evidence.coverage?.P_distance)}</dd></div>
+        <div><dt className="inline font-bold text-ink">지하철역 주변 인구 혼잡도</dt><dd className="inline"> · <ObservationGrades observations={evidence.signals?.S?.points} /> · 대상 역 관측 {percent(evidence.coverage?.S)}</dd></div>
       </dl>
       {sourceText ? <p className="mt-2">{sourceText}</p> : null}
-      <p className="mt-1">관측되지 않은 구간과 도로 소통은 점수에 포함하지 않았어요.</p>
+      {showScore ? <p className="mt-1">관측되지 않은 구간은 평가에 포함하지 않았고, 역 주변 인구 혼잡은 객차 내부 혼잡이 아니에요.</p> : null}
     </section>
   );
 }
@@ -470,6 +492,19 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
         ) : (
           <p role="status" className="rounded-card border border-line-light bg-surface p-3.5 text-sm text-muted">표시할 경로가 없어요.</p>
         )}
+
+        {route.score_version === "crowd-v2" && route.crowd_evidence_kind === "observed" && !route.is_mock && candidates.some(hasObservation) ? (
+          <section aria-label="경로별 실제 혼잡 관측" className="space-y-2 rounded-card border border-line-light bg-surface px-3.5 py-3">
+            <h3 className="text-sm font-extrabold text-ink">경로별 실제 혼잡 관측</h3>
+            <p className="text-xs text-muted">추천이 보류되어도 확인된 보행 구간과 역 주변 인구 혼잡을 볼 수 있어요. 전체 경로 혼잡이나 객차 내부 혼잡을 뜻하지 않아요.</p>
+            {candidates.map((candidate, index) => (
+              <details key={candidate.candidate_id} className="rounded-lg border border-line-light px-2.5 py-2">
+                <summary className="cursor-pointer text-xs font-bold text-ink">경로 {index + 1} · {candidate.summary}</summary>
+                <div className="mt-2">{hasObservation(candidate) ? <CrowdEvidence candidate={candidate} showScore={false} /> : <p className="text-xs text-muted">관측 정보 없음</p>}</div>
+              </details>
+            ))}
+          </section>
+        ) : null}
 
         <RouteNotices notices={route.notices} />
 

@@ -501,11 +501,13 @@ describe("F8 return route flow", () => {
     expect(map.mock.lastCall?.[0].styledPolylines).toEqual([
       expect.objectContaining({ id: "walk-0", path: third.legs[0].path }),
     ]);
-    expect(screen.getByRole("region", { name: "혼잡 적음 비교 근거" })).toHaveTextContent("혼잡 비교 점수 21.40점");
-    expect(screen.getByRole("region", { name: "혼잡 적음 비교 근거" })).toHaveTextContent("지하철역 주변 인구 혼잡도");
-    expect(screen.getByRole("region", { name: "혼잡 적음 비교 근거" })).toHaveTextContent("서울시 실시간 도시데이터");
+    expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("혼잡 비교 점수 21.40점");
+    expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("지하철역 주변 인구 혼잡도");
+    expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("서울시 실시간 도시데이터");
+    expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("12월 2일 오후 6:00");
     fireEvent.click(screen.getByRole("button", { name: /도보 최소 · 두 번째 경로/ }));
     expect(screen.getByTestId("route-detail-c2")).toBeInTheDocument();
+    expect(screen.getByTestId("route-detail-c2")).not.toHaveTextContent("보행 구간 주변 인구 혼잡도");
     expect(fetchApi).toHaveBeenCalledTimes(2);
   });
 
@@ -521,6 +523,37 @@ describe("F8 return route flow", () => {
     expect(fetchApi).toHaveBeenCalledTimes(2);
   });
 
+  it("shows observed partial evidence after a coverage gap without inventing a recommendation", async () => {
+    await openWithFestival();
+    const first = { ...ROUTE.route_candidates[0], crowd_evidence_v2: {
+      status: "insufficient", score: null, coverage_scope: "provided_walk_only" as const,
+      coverage: { P_time: 1, P_distance: 1, S: 0.75 },
+      signals: { P: { status: "available", areas: [{ status: "available", level: "여유", source: "seoul_citydata", observed_at: "2026-12-03T11:05:00+09:00" }] },
+        S: { status: "available", points: [{ status: "available", level: "붐빔", source: "seoul_citydata", observed_at: "2026-12-03T11:05:00+09:00" }] } } } };
+    const second = { ...ROUTE.route_candidates[0], candidate_id: "c2", summary: "관측 없는 경로", duration_min: 42 };
+    reply({ ...ROUTE, is_mock: false, score_version: "crowd-v2", crowd_evidence_kind: "observed",
+      crowd_comparison_status: "insufficient", crowd_comparison_reason: "coverage_gap", recommended_candidate_id: null,
+      route_candidates: [first, second], route_recommendations: { ...ROUTE.route_recommendations,
+        less_crowded: { status: "insufficient", candidate_id: null, reason: "coverage gap" } } });
+    findRoute();
+    await flush();
+    expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("관측 범위가 달라");
+    expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("준비 중");
+    fireEvent.click(screen.getByText(/경로 1 ·/));
+    const evidence = screen.getByRole("region", { name: "실제 관측 혼잡 정보" });
+    expect(evidence).toHaveTextContent("제공된 도보 시간 관측 100% · 거리 관측 100%");
+    expect(evidence).toHaveTextContent("대상 역 관측 75%");
+    expect(evidence).toHaveTextContent("확인된 구간의 혼잡 정보");
+    expect(evidence).not.toHaveTextContent("혼잡 비교 점수");
+    expect(evidence).toHaveTextContent("12월 3일 오전 11:05");
+    expect(screen.getByText("여유")).toHaveClass("bg-crowd-green");
+    expect(screen.getByText("붐빔")).toHaveClass("bg-crowd-red");
+    fireEvent.click(screen.getByText(/경로 2 · 관측 없는 경로/));
+    expect(screen.getByText("관측 정보 없음")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /가장 빠른/ }));
+    expect(screen.getByTestId("route-detail-c1")).not.toHaveTextContent("보행 구간 주변 인구 혼잡도");
+  });
+
   it("does not present synthetic v2 evidence as observed crowd information", async () => {
     await openWithFestival();
     const candidate = { ...ROUTE.route_candidates[0], crowd_evidence_v2: { status: "comparable", score: 15 } };
@@ -531,7 +564,7 @@ describe("F8 return route flow", () => {
     findRoute();
     await flush();
     expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("준비 중");
-    expect(screen.queryByRole("region", { name: "혼잡 적음 비교 근거" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "실제 관측 혼잡 정보" })).not.toBeInTheDocument();
   });
 
   it("uses the same v2 recommendation after A04 acceptance and A05 completion", async () => {
@@ -555,7 +588,7 @@ describe("F8 return route flow", () => {
 describe("v2 crowd recommendation guards", () => {
   it.each([
     ["missing_access_walk", "출발·도착 도보 구간"],
-    ["insufficient_walk_observation", "관측된 보행·역 주변 정보"],
+    ["insufficient_walk_observation", "신선한 보행·역 주변"],
     ["population_area_budget_exceeded", "확인할 구역이 많아"],
   ])("explains %s without guessing a route", (reason, message) => {
     expect(crowdUnavailableReason(reason)).toContain(message);

@@ -115,7 +115,8 @@ def routes(monkeypatch: pytest.MonkeyPatch) -> Iterator[Routes]:
     monkeypatch.setenv("ROUTE_STORE", "memory")
     monkeypatch.setenv("ROUTE_KEY_SECRET", "TEST_KEY_DO_NOT_USE")
     monkeypatch.delenv("ROUTE_DEMO_SCENARIOS", raising=False)
-    monkeypatch.delenv("FESTIVAL_DATA", raising=False)
+    # Keep the in-memory fixture when local .env enables the real festival DB.
+    monkeypatch.setenv("FESTIVAL_DATA", "mock")
     clock = Clock()
     tmap, kakao = FakeProvider("tmap", clock), FakeProvider("kakao", clock)
     quota = FakeQuota()

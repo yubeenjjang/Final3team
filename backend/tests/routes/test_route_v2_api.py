@@ -65,7 +65,7 @@ def _setup(routes, monkeypatch):
 def test_a04_sync_success_has_separate_recommendation_and_default_order(routes, monkeypatch):
     route_calls, crowd_calls = _setup(routes, monkeypatch)
     response = routes.client.post(_RETURN, json={**_BODY, "request_id": "v2-sync-01"})
-    assert response.status_code == 200
+    assert response.status_code == 200, response.json()
     body = response.json()
     assert body["score_version"] == "crowd-v2"
     assert body["crowd_comparison_status"] == "compared"
