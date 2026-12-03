@@ -1,0 +1,4 @@
+.frame { position: absolute; inset: 0; background: #292a2d; }
+.image { width: 100% !important; height: 100% !important; }
+.landscape { object-fit: cover; object-position: center; }
+.portrait { object-fit: cover; object-position: 50% 8%; }

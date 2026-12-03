@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { RecommendationImage } from "./RecommendationImage";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Home, MapPin, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -119,7 +119,7 @@ export function RecommendationsView() {
           {items.map((item) => (
             <article key={item.festival_id} className="relative h-[500px] w-[310px] shrink-0 snap-center overflow-hidden rounded-[28px] border-[3px] border-surface bg-screen-dark shadow-xl">
               <div className="absolute inset-0">
-                {item.thumbnail_url ? <Image src={item.thumbnail_url} alt="" fill unoptimized className="object-cover" /> : <FestivalImagePlaceholder />}
+                {item.thumbnail_url ? <RecommendationImage key={item.thumbnail_url} src={item.thumbnail_url} /> : <FestivalImagePlaceholder />}
               </div>
               <div className="absolute inset-0 bg-gradient-to-t from-screen-dark via-transparent to-transparent" />
               <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-chip bg-brand px-4 py-2 text-sm font-extrabold"><UsersRound className="h-5 w-5" aria-hidden="true" /> 취향 맞춤 추천</span>
