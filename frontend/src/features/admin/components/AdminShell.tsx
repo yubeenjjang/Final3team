@@ -10,8 +10,8 @@ import { clearDevAdminSession } from "@/features/admin/devSession";
 const navGroups = [
   { label: "", items: [{ href: "/admin", label: "운영 대시보드", icon: LayoutDashboard }] },
   { label: "운영관리", items: [
-    { href: "/admin/operations", label: "Auto-Healing 운영", icon: Activity },
-    { href: "/admin/operations/incidents", label: "장애 이력", icon: AlertTriangle },
+    { href: "/admin/operations", label: "Auto-Healing 모의 시험", icon: Activity },
+    { href: "/admin/operations/incidents", label: "로컬 시험 기록", icon: AlertTriangle },
     { href: "/admin/api-management", label: "외부 API 현황", icon: Cable },
     { href: "/admin/audit-logs", label: "관리자 활동 기록", icon: History },
   ] },
