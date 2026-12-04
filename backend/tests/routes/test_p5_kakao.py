@@ -7,7 +7,9 @@ import httpx2
 import pytest
 
 from api.providers.kakao import KakaoClient
-from api.providers.route_base import ErrorKind, ProviderError
+from datetime import datetime
+
+from api.providers.route_base import KST, ErrorKind, ProviderError, RouteQuery
 from . import FIXTURES, QUERY, TEST_KEY
 
 
@@ -106,12 +108,14 @@ def test_P6_normalizes_synthetic_routes(city: str, mode: str) -> None:
         multiple = client.query(QUERY)
     assert calls == ["/v2/routing/publictraffic"] * 2
     candidate, = result.candidates
-    assert [entry["candidate_id"] for entry in multiple.candidates] == ["c1", "c2", "c3"]
-    assert candidate["walk_m"] is None
+    assert [entry["candidate_id"] for entry in multiple.candidates] == ["c1", "c2", "c3", "c4"]
+    if city == "seoul":
+        # 출발지→첫 정류장 약 246m + 마지막 정류장→도착지 약 139m, 직선 × 1.3 ≈ 500m
+        assert candidate["walk_m"] == 500
     assert candidate["service_running"] is None
     assert result.notices == [
         "2차 공급원(카카오맵) 결과예요. 이 결과는 저장하지 않아 다시 보려면 새로 조회해야 해요.",
-        "첫·끝 도보 정보가 없어요",
+        "첫·끝 도보 경로선은 없어요. 도보 거리는 출발지·도착지까지 직선 거리로 추정했어요",
         "막차 확인 불가",
     ]
     assert candidate["mode_evidence"] == {
@@ -150,6 +154,23 @@ def test_P6_accepts_range_fare_and_walking_steps() -> None:
     assert [candidate["candidate_id"] for candidate in candidates] == ["c1", "c2", "c3"]
     assert candidates[2]["fare_krw"] is None
     assert candidates[2]["legs"][0]["mode"] == "walk"
+    assert candidates[2]["walk_m"] >= third["steps"][0]["properties"]["distance"]
+    assert candidates[2]["walk_m_scope"] == "whole_route"
+
+
+def test_P6_partial_walk_distance_keeps_missing_access_scope() -> None:
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    route = body["routes"][0]
+    middle = deepcopy(route["steps"][0])
+    middle["properties"]["type"] = "WALKING"
+    middle["properties"]["distance"] = 320
+    route["steps"].append(middle)
+    with httpx2.Client(transport=httpx2.MockTransport(
+        lambda _: httpx2.Response(200, json=body)
+    )) as http:
+        candidate = KakaoClient(http).query(QUERY).candidates[0]
+    assert candidate["walk_m"] > 320
+    assert candidate["walk_m_scope"] == "whole_route"
 
 
 def test_P6_skips_malformed_route_without_losing_valid_candidates() -> None:
@@ -186,3 +207,109 @@ def test_P7_search_place_preserves_label_and_queries_every_time() -> None:
         with pytest.raises(ProviderError) as caught:
             client.search_place(label)
     assert caught.value.kind == "no_result"
+
+
+def test_keeps_all_routes_up_to_twenty_from_one_request() -> None:
+    """카카오가 준 경로(서울 예: 14개)를 버리지 않고 최대 20개까지 비교 대상으로 남긴다."""
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    calls = 0
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return httpx2.Response(200, json=body)
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        client = KakaoClient(http)
+        body["routes"] = [deepcopy(body["routes"][0]) for _ in range(14)]
+        fourteen = client.query(QUERY).candidates
+        body["routes"] = [deepcopy(body["routes"][0]) for _ in range(25)]
+        capped = client.query(QUERY).candidates
+
+    assert calls == 2
+    assert len(fourteen) == 14
+    assert [candidate["candidate_id"] for candidate in capped] == [f"c{i}" for i in range(1, 21)]
+
+
+def test_estimated_walk_adds_transfer_walk_and_both_ends() -> None:
+    """중간 환승 도보는 카카오 거리, 첫·끝은 직선 × 1.3으로 더해 도보 최소·이동 편한 비교에 쓴다."""
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    route = body["routes"][0]
+    bus = route["steps"][0]
+    walk = deepcopy(bus)
+    walk["properties"] = {"type": "WALKING", "time": 120, "distance": 80, "stops": []}
+    walk["path"] = {"points": [bus["path"]["points"][-1], bus["path"]["points"][-1]]}
+    second = deepcopy(bus)
+    route["steps"] = [bus, walk, second]
+
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        candidate, = KakaoClient(http).query(QUERY).candidates
+
+    # 80m(환승 도보) + (첫 약 246m + 끝 약 139m) × 1.3 ≈ 580m
+    assert candidate["walk_m"] == 580
+    assert [leg["mode"] for leg in candidate["legs"]] == ["bus", "walk", "bus"]
+
+
+def test_estimated_walk_is_unknown_without_path_points() -> None:
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    body["routes"][0]["steps"][0]["path"] = {"points": []}
+
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        candidate, = KakaoClient(http).query(QUERY).candidates
+
+    assert candidate["walk_m"] is None
+
+
+def _routes_with_bus_names(*names: str) -> dict[str, Any]:
+    body = json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+    template = body["routes"][0]
+    body["routes"] = []
+    for name in names:
+        route = deepcopy(template)
+        route["steps"][0]["properties"]["vehicles"] = [{"name": name, "type": "버스"}]
+        body["routes"].append(route)
+    return body
+
+
+def _query_at(hour: int, minute: int = 0) -> RouteQuery:
+    return RouteQuery(QUERY.origin, QUERY.destination, datetime(2026, 12, 3, hour, minute, tzinfo=KST))
+
+
+@pytest.mark.parametrize("night_name", ["N73(심야)", "N13", "9403(심야)"])
+def test_daytime_excludes_night_only_bus_routes_with_notice(night_name: str) -> None:
+    """카카오는 출발 시각을 몰라 낮에도 심야버스 경로를 섞어 준다. 확실한 낮(06~22시)에는 뺀다."""
+    body = _routes_with_bus_names("421", night_name, "7011")
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        result = KakaoClient(http).query(_query_at(13, 10))
+
+    assert [leg["line"] for candidate in result.candidates for leg in candidate["legs"]] == ["421", "7011"]
+    assert [candidate["candidate_id"] for candidate in result.candidates] == ["c1", "c3"]
+    assert result.notices[-1] == "지금 운행하지 않는 심야버스 경로 1개는 뺐어요"
+
+
+@pytest.mark.parametrize(("hour", "minute"), [(23, 30), (2, 0), (5, 59), (22, 0)])
+def test_night_or_boundary_time_keeps_night_bus_routes(hour: int, minute: int) -> None:
+    body = _routes_with_bus_names("421", "N73(심야)")
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        result = KakaoClient(http).query(_query_at(hour, minute))
+
+    assert len(result.candidates) == 2
+    assert not any("심야버스" in notice for notice in result.notices)
+
+
+def test_daytime_keeps_routes_when_every_route_is_night_only() -> None:
+    """전부 심야 노선이면 운행 여부 판단 근거가 부족하므로 지우지 않는다."""
+    body = _routes_with_bus_names("N73(심야)", "N13")
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        result = KakaoClient(http).query(_query_at(13))
+
+    assert len(result.candidates) == 2
+    assert not any("심야버스" in notice for notice in result.notices)
+
+
+def test_regular_bus_names_with_n_inside_are_not_night_buses() -> None:
+    body = _routes_with_bus_names("6411", "마포09", "NB1")
+    with httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))) as http:
+        result = KakaoClient(http).query(_query_at(13))
+
+    assert len(result.candidates) == 3

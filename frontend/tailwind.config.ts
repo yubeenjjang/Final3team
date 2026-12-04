@@ -26,6 +26,10 @@ const config: Config = {
         "crowd-yellow": "#F5D778",
         "crowd-orange": "#F6B978",
         "crowd-red": "#F19AA1",
+        "admin-navy": "#101321",
+        "admin-canvas": "#f5f6fa",
+        "admin-panel": "#111525",
+        "admin-loading": "#f6f7fb",
       },
       fontFamily: {
         sans: [

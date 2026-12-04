@@ -7,6 +7,13 @@ from typing import Any
 from api.services.route_crowding_score import SCORE_VERSION, ObservationKey, evaluate_candidates
 from api.services.metro_station_access import access_points_for_candidate
 from api.services.seoul_areas import SeoulArea, classify_areas, load_catalog, point_distance_m
+from api.services.route_walk_population import evaluate_walk_population
+from api.services.route_station_population import (
+    DEFAULT_AREA_LOOKUP_BUDGET, DEFAULT_COLLECTION_TIMEOUT_S,
+    PopulationCollectionBudgetExceeded, evaluate_walk_and_station_population,
+)
+from api.services.route_road_mapping import evaluate_bus_road_mapping
+from api.services.route_crowding_v2 import evaluate_crowd_v2
 
 COMPARISON_NOTICE = "확인된 구간의 혼잡 정보를 비교했어요. 확인되지 않은 구간도 있어요."
 UNAVAILABLE_NOTICE = "혼잡 비교 근거가 부족해 빠른 경로 순서로 안내해요."
@@ -15,6 +22,169 @@ MAX_EXTRA_MINUTES = 15
 MAX_EXTRA_RATIO = 0.3
 MAX_SAMPLES_PER_WALK = 80
 MAX_AREA_LOOKUPS = 8
+
+
+async def collect_walk_population_evidence(
+    candidates: list[dict[str, Any]], *, provider: str,
+) -> list[dict[str, Any]]:
+    """Prepare STEP 05 evidence without changing the v1 route response or ranking.
+
+    The existing Seoul service supplies its 60-second cache. This entry point is
+    opt-in until the v2 response contract is implemented in a later step.
+    """
+    from api.services import seoul_crowd
+
+    try:
+        if not seoul_crowd.uses_real_crowd():
+            return []
+        return await evaluate_walk_population(
+            candidates, seoul_crowd.get_service().get_area, provider=provider,
+        )
+    except Exception:
+        return []
+
+
+async def collect_walk_and_station_population_evidence(
+    candidates: list[dict[str, Any]], *, provider: str,
+    max_area_lookups: int = DEFAULT_AREA_LOOKUP_BUDGET,
+    timeout_s: float = DEFAULT_COLLECTION_TIMEOUT_S,
+    diagnostics: dict[str, Any] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Opt-in private v2 evidence; keep current v1 ranking and response intact."""
+    from api.services import seoul_crowd
+
+    try:
+        if not seoul_crowd.uses_real_crowd():
+            return [], []
+        service = seoul_crowd.get_service()
+        if diagnostics is not None and isinstance(getattr(service, "_provider", None), seoul_crowd.SeoulCityData):
+            diagnostics["external_api_call_count"] = 0
+        return await evaluate_walk_and_station_population(
+            candidates, lambda area: service.get_area(
+                area, cancel_orphaned_on_cancel=True, metrics=diagnostics,
+            ), provider=provider,
+            max_area_lookups=max_area_lookups, timeout_s=timeout_s, diagnostics=diagnostics,
+        )
+    except (PopulationCollectionBudgetExceeded, TimeoutError):
+        raise
+    except Exception:
+        return [], []
+
+
+async def collect_bus_road_mapping_evidence(
+    candidates: list[dict[str, Any]], *, related_area_ids: tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """Opt-in diagnostic road geometry; never feeds v1 or v2 route scores."""
+    from api.services import seoul_road_traffic
+
+    try:
+        if not seoul_road_traffic.uses_real_roads():
+            return []
+        return await evaluate_bus_road_mapping(
+            candidates, seoul_road_traffic.get_service().get_area,
+            related_area_ids=related_area_ids,
+        )
+    except Exception:
+        return []
+
+
+async def collect_v2_comparison(
+    candidates: list[dict[str, Any]], *, provider: str,
+    max_area_lookups: int = DEFAULT_AREA_LOOKUP_BUDGET,
+    timeout_s: float = DEFAULT_COLLECTION_TIMEOUT_S,
+    include_road_diagnostics: bool = False,
+) -> dict[str, Any]:
+    """Opt-in internal comparison only; does not alter A04/A05 or v1 ranking."""
+    from api.services import seoul_crowd
+
+    diagnostics: dict[str, Any] = {}
+    try:
+        if not seoul_crowd.uses_real_crowd():
+            return evaluate_crowd_v2(candidates, [], [], evidence_kind="unknown")
+        walk, station = await collect_walk_and_station_population_evidence(
+            candidates, provider=provider, max_area_lookups=max_area_lookups,
+            timeout_s=timeout_s, diagnostics=diagnostics,
+        )
+        road = []
+        if include_road_diagnostics:
+            related = tuple(dict.fromkeys(
+                area.get("area_id") for item in (*walk, *station)
+                for area in (*item.get("areas", []), *item.get("points", []))
+                if isinstance(area.get("area_id"), str)
+            ))
+            road = await collect_bus_road_mapping_evidence(candidates, related_area_ids=related)
+        result = evaluate_crowd_v2(candidates, walk, station, road, evidence_kind="observed")
+        source_evidence = {}
+        by_walk = {item["candidate_id"]: item for item in walk}
+        by_station = {item["candidate_id"]: item for item in station}
+        for candidate in candidates:
+            code = candidate["candidate_id"]
+            p = by_walk.get(code, {})
+            s = by_station.get(code, {})
+            source_evidence[code] = {
+                "P": {"status": p.get("status", "unknown"), "areas": [
+                    {key: area.get(key) for key in ("area_id", "source", "status", "level", "observed_at")}
+                    for area in p.get("areas", [])]},
+                "S": {"status": s.get("status", "unknown"), "deduplicated_count": s.get("deduplicated_count", 0),
+                      "points": [{key: point.get(key) for key in (
+                          "station_id", "line", "area_id", "source", "status", "level", "observed_at",
+                          "match_method", "role")}
+                          for point in s.get("points", [])]},
+            }
+        return {**result, "collection_diagnostics": diagnostics, "source_evidence": source_evidence}
+    except PopulationCollectionBudgetExceeded:
+        reason = "population_area_budget_exceeded"
+    except TimeoutError:
+        reason = "population_collection_timeout"
+    except Exception:
+        reason = "population_collection_failed"
+    result = evaluate_crowd_v2(candidates, [], [], evidence_kind="unknown")
+    return {**result, "reason": reason, "collection_diagnostics": diagnostics}
+
+
+def v2_response_summary(comparison: Mapping[str, Any]) -> dict[str, Any]:
+    """Project private v2 evidence into a geometry-free, persistable API summary."""
+    evaluations = []
+    for item in comparison.get("evaluations", []):
+        candidate = next((candidate for candidate in comparison.get("candidates", [])
+                          if candidate.get("candidate_id") == item["candidate_id"]), {})
+        has_bus = any(leg.get("mode") == "bus" for leg in candidate.get("legs", []) if isinstance(leg, dict))
+        evaluations.append({
+            "candidate_id": item["candidate_id"],
+            "status": "comparable" if comparison.get("crowd_comparison_status") == "compared" and item["eligible"] else "insufficient",
+            "score": item["score"] if comparison.get("crowd_comparison_status") == "compared" else None,
+            "components": item["components"], "coverage": item["coverage"],
+            "reasons": item["reasons"],
+            "coverage_scope": item.get("coverage_scope"),
+            "first_access_walk_missing": item.get("first_access_walk_missing", False),
+            "last_access_walk_missing": item.get("last_access_walk_missing", False),
+            "signals": {**comparison.get("source_evidence", {}).get(item["candidate_id"], {}),
+                        "R": {"status": "unknown" if has_bus else "not_applicable",
+                              "score": None, "included_in_score": False}},
+        })
+    return {
+        "score_version": "crowd-v2",
+        "crowd_comparison_status": comparison.get("crowd_comparison_status", "insufficient"),
+        "recommended_candidate_id": comparison.get("recommended_candidate_id"),
+        "ranked_comparable_candidate_ids": comparison.get("ranked_comparable_candidate_ids", []),
+        "crowd_comparison_reason": comparison.get("reason"),
+        "crowd_evidence_kind": comparison.get("evidence_kind", "unknown"),
+        "crowd_collection_diagnostics": comparison.get("collection_diagnostics", {}),
+        "candidate_evaluations": evaluations,
+    }
+
+
+def attach_v2_response(body: dict[str, Any], summary: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Keep default candidate order and attach only bounded per-candidate evidence."""
+    if body.get("route_status") != "ready":
+        return body
+    summary = summary or v2_response_summary(evaluate_crowd_v2(body.get("route_candidates", []), [], []))
+    by_id = {item["candidate_id"]: item for item in summary.get("candidate_evaluations", [])}
+    candidates = [{**candidate, "crowd_evidence_v2": by_id.get(candidate.get("candidate_id"), {
+        "status": "insufficient", "score": None, "R": None, "included_in_score": False,
+    })} for candidate in body.get("route_candidates", [])]
+    public = {key: value for key, value in summary.items() if key != "candidate_evaluations"}
+    return {**body, **public, "route_candidates": candidates}
 
 
 def _walk_area(leg: Mapping[str, Any], areas: tuple[SeoulArea, ...]) -> SeoulArea | None:

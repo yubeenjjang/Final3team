@@ -220,6 +220,10 @@ def _with_catalog_geometry(area: CrowdArea) -> CrowdArea:
 
 async def get_crowd(festival_id: str, scenario: str | None) -> CrowdResponse:
     festival = await _find_festival(festival_id)
+    demo = scenario in {"demo_stale", "demo_fresh", "demo_source_error"}
+    effective_scenario = {
+        "demo_stale": "stale", "demo_fresh": "ok", "demo_source_error": "source_error",
+    }.get(scenario, scenario)
     is_seoul = festival.region_code == "SEOUL"
     response = CrowdResponse(
         festival_id=festival_id,
@@ -227,6 +231,8 @@ async def get_crowd(festival_id: str, scenario: str | None) -> CrowdResponse:
         source="seoul_citydata",
     )
     area = _CROWD_AREAS.get(festival_id) if is_seoul else None
+    if demo and is_seoul and area is None:
+        area = _CROWD_AREAS["fst_000001"]
     unsupported_notice = None
     if not is_seoul:
         unsupported_notice = "이 지역은 아직 지원하지 않아요"
@@ -235,12 +241,17 @@ async def get_crowd(festival_id: str, scenario: str | None) -> CrowdResponse:
 
     if _can_supply_data(
         response,
-        scenario,
+        effective_scenario,
         has_location=festival.lat is not None and festival.lng is not None,
         unsupported_notice=unsupported_notice,
     ) and area is not None:
         crowd_area = _with_catalog_geometry(area)
-        if scenario == "stale":
+        if demo:
+            observed = datetime.now(MOCK_NOW.tzinfo) - timedelta(
+                minutes=3 if scenario == "demo_fresh" else 50
+            )
+            crowd_area = crowd_area.model_copy(update={"observed_at": observed, "forecast": []})
+        elif scenario == "stale":
             crowd_area = crowd_area.model_copy(update={"observed_at": MOCK_NOW - timedelta(minutes=50)})
         response.areas = [crowd_area]
         response.observed_at = crowd_area.observed_at
@@ -248,6 +259,8 @@ async def get_crowd(festival_id: str, scenario: str | None) -> CrowdResponse:
             f"주변 지역 혼잡(모의 데이터) · {area.area_name}",
             "행사장 안 혼잡과 다를 수 있어요",
         ])
+    if demo:
+        response.notices.append("시연용 모의 데이터입니다.")
     return response
 
 

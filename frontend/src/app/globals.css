@@ -219,6 +219,11 @@ select {
   object-position: 50% 8% !important;
 }
 
+.leaflet-container .festival-map-area:focus {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 .festival-map-marker-wrap {
   position: relative;
   display: grid;

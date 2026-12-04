@@ -1,0 +1,160 @@
+"""STEP 06 synthetic station surroundings checks; no network or provider calls."""
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+from api.services.route_station_population import (
+    evaluate_station_population, evaluate_walk_and_station_population,
+)
+from api.services.seoul_areas import SeoulArea, SeoulAreaCatalog
+
+NOW = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)
+
+
+def area(code, west, east):
+    ring = [[37.49, west], [37.49, east], [37.51, east], [37.51, west], [37.49, west]]
+    return SeoulArea(code, code, [[ring]])
+
+
+CATALOG = SeoulAreaCatalog((area("A", 126.98, 127.00), area("B", 127.00, 127.02)), "synthetic")
+STATIONS = (
+    {"station_id": "s1", "name": "가역", "line": "1호선", "lat": 37.5, "lng": 126.99},
+    {"station_id": "s2", "name": "나역", "line": "1호선", "lat": 37.5, "lng": 127.01},
+    {"station_id": "s3", "name": "나역", "line": "2호선", "lat": 37.5, "lng": 127.01},
+    {"station_id": "s4", "name": "다역", "line": "2호선", "lat": 37.5, "lng": 126.992},
+)
+
+
+def leg(start, end, line="1호선", *, coordinates=True):
+    stops = []
+    for station in (start, end):
+        stop = {"name": station["name"]}
+        if coordinates:
+            stop.update(lat=station["lat"], lng=station["lng"])
+        stops.append(stop)
+    return {"mode": "subway", "line": line, "stops": stops,
+            "path": [[start["lat"], start["lng"]], [end["lat"], end["lng"]]]}
+
+
+def reading(level="보통", age=0, status="ok"):
+    return SimpleNamespace(status=status, data=SimpleNamespace(congest_level=level, observed_at=NOW - timedelta(minutes=age)))
+
+
+def run(candidates, *, provider="tmap", observations=None, walk=()):
+    calls = []
+
+    async def fetch(target):
+        calls.append(target.code)
+        value = (observations or {}).get(target.code, reading())
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    result = asyncio.run(evaluate_station_population(candidates, fetch, provider=provider,
+                                                     walk_evidence=walk, catalog=CATALOG,
+                                                     stations=STATIONS, now=NOW))
+    return result, calls
+
+
+def test_tmap_board_alight_counts_rates_and_equal_weight_score():
+    route = {"candidate_id": "c", "legs": [leg(STATIONS[0], STATIONS[1])]}
+    item, calls = run([route], observations={"A": reading("여유"), "B": reading("붐빔")})
+    item = item[0]
+    assert sorted(calls) == ["A", "B"]
+    assert (item["target_point_count"], item["station_match_count"], item["fresh_observation_count"]) == (2, 2, 2)
+    assert item["station_match_rate"] == item["population_observation_rate"] == 1
+    assert item["s_partial_score"] == 50
+    assert all(point["match_method"] == "provided_stop_coordinates" for point in item["points"])
+
+
+def test_kakao_path_endpoints_are_explicit_proxies():
+    route = {"candidate_id": "c", "legs": [leg(STATIONS[0], STATIONS[1], coordinates=False)]}
+    item = run([route], provider="kakao")[0][0]
+    assert item["station_match_count"] == 2
+    assert all(point["match_method"] == "path_endpoint" and point["coordinate_is_proxy"] for point in item["points"])
+    route["legs"][0]["path"] = []
+    missing = run([route], provider="kakao")[0][0]
+    assert missing["station_match_count"] == 0
+    assert all(point["reason"] == "missing_path_endpoint" for point in missing["points"])
+
+
+def test_transfer_board_alight_and_same_station_observation_dedup():
+    route = {"candidate_id": "c", "legs": [leg(STATIONS[0], STATIONS[1]), leg(STATIONS[2], STATIONS[3], "2호선")]}
+    item = run([route], observations={"A": reading("여유"), "B": reading("붐빔")})[0][0]
+    assert item["target_point_count"] == item["station_match_count"] == 4
+    assert item["fresh_observation_count"] == 4
+    assert item["deduplicated_count"] == 0  # transfer lines identify distinct observations
+    assert item["scored_point_count"] == 4
+    duplicate = {"candidate_id": "d", "legs": [leg(STATIONS[0], STATIONS[1]), leg(STATIONS[0], STATIONS[1])]}
+    second = run([duplicate])[0][0]
+    assert second["deduplicated_count"] == 2 and second["scored_point_count"] == 2
+    assert [p["status"] for p in second["points"]].count("deduplicated") == 2
+
+
+def test_ambiguous_name_line_mismatch_and_missing_coordinates():
+    duplicate_name = STATIONS + ({**STATIONS[0], "station_id": "s1b"},)
+    candidate = {"candidate_id": "c", "legs": [leg(STATIONS[0], STATIONS[1])]}
+    async def fake(_):
+        return reading()
+    ambiguous = asyncio.run(evaluate_station_population([candidate], fake, provider="tmap",
+                                                         catalog=CATALOG, stations=duplicate_name, now=NOW))[0]
+    assert ambiguous["station_match_count"] == 1
+    assert ambiguous["points"][0]["reason"] == "multiple_station_matches"
+    candidate["legs"][0]["line"] = "3호선"
+    mismatch = run([candidate])[0][0]
+    assert mismatch["station_match_count"] == 0 and mismatch["s_partial_score"] is None
+    candidate["legs"][0]["line"] = "1호선"
+    del candidate["legs"][0]["stops"][0]["lat"]
+    missing = run([candidate])[0][0]
+    assert missing["points"][0]["reason"] == "missing_station_coordinates"
+
+
+def test_outside_and_overlapping_areas_are_not_observed():
+    outside = {"station_id": "outside", "name": "밖역", "line": "1호선", "lat": 37.5, "lng": 127.04}
+    overlap = area("C", 126.985, 126.995)
+    route = {"candidate_id": "c", "legs": [leg(STATIONS[0], outside)]}
+    async def fake(_):
+        return reading()
+    item = asyncio.run(evaluate_station_population([route], fake, provider="tmap",
+                                                    catalog=SeoulAreaCatalog(CATALOG.areas + (overlap,), "synthetic"),
+                                                    stations=STATIONS + (outside,), now=NOW))[0]
+    assert item["points"][0]["status"] == "unknown"
+    assert item["points"][1]["status"] == "unsupported"
+    assert item["fresh_observation_count"] == 0
+
+
+def test_stale_future_failure_and_dedup_state_are_distinct():
+    route = {"candidate_id": "c", "legs": [leg(STATIONS[0], STATIONS[1])]}
+    item = run([route], observations={"A": reading(age=46), "B": RuntimeError("offline")})[0][0]
+    assert [p["status"] for p in item["points"]] == ["stale", "unknown"]
+    assert item["s_partial_score"] is None and item["population_observation_rate"] == 0
+    future = run([route], observations={"A": reading(age=-1), "B": reading(age=45)})[0][0]
+    assert [p["status"] for p in future["points"]] == ["stale", "available"]
+    assert future["fresh_observation_count"] == 1
+
+
+def test_walk_station_shared_reading_and_actual_walk_dedup():
+    route = {"candidate_id": "c", "legs": [
+        {"mode": "walk", "duration_min": 4, "path": [[37.5, 126.988], [37.5, 126.991]]},
+        leg(STATIONS[0], STATIONS[1]),
+    ]}
+    calls = []
+    async def fetch(target):
+        calls.append(target.code)
+        return reading("붐빔" if target.code == "A" else "여유")
+    walk, station = asyncio.run(evaluate_walk_and_station_population([route], fetch, provider="tmap",
+                                                                     catalog=CATALOG, stations=STATIONS, now=NOW))
+    assert sorted(calls) == ["A", "B"]
+    assert walk[0]["p_partial_score"] == 100
+    assert station[0]["fresh_observation_count"] == 2
+    assert station[0]["deduplicated_count"] == 1
+    assert station[0]["scored_point_count"] == 1
+    assert station[0]["s_partial_score"] == 0
+    assert station[0]["points"][0]["reason"] == "counted_in_walk"
+
+
+def test_not_applicable_when_no_subway():
+    item = run([{"candidate_id": "c", "legs": [{"mode": "walk"}]}])[0][0]
+    assert item["status"] == "not_applicable" and item["target_point_count"] == 0
+    assert item["station_match_rate"] is None and item["s_partial_score"] is None

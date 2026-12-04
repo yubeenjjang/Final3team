@@ -5,15 +5,20 @@ from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock
+from urllib.parse import urlsplit
 
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
+from agents import festival_agent
+from agents.tools import FESTIVAL_TOOLS, ToolExecutor
+from api.jobs.assistant_runner import RunInput, get_runner
 from api.main import app
 from api.mocks.store import festivals
 from api.providers import seoul_citydata
 from api.providers.seoul_citydata import SeoulCityData
+from api.schemas.assistant import AssistantContext, AssistantRequest
 from api.schemas.festivals import FestivalDetail
 from api.services import mock_festival_info, seoul_crowd, seoul_crowd_mapping
 from api.services.seoul_areas import SeoulArea, SeoulAreaCatalog, load_catalog
@@ -523,6 +528,72 @@ def test_recheck_endpoint_requires_server_token(monkeypatch: pytest.MonkeyPatch)
     assert forbidden.status_code == wrong.status_code == 403
     assert allowed.status_code == 200
     assert calls == 1
+
+
+@pytest.mark.parametrize("fresh_after_recheck", [True, False])
+def test_assistant_worker_rechecks_through_authenticated_api(
+    monkeypatch: pytest.MonkeyPatch, fresh_after_recheck: bool,
+) -> None:
+    """Worker → tool → API → origin, with no live LLM or CityData calls."""
+    now = datetime.now(seoul_crowd.KST)
+    origin_calls = []
+
+    def origin(request: httpx2.Request) -> httpx2.Response:
+        origin_calls.append(_request_area(request))
+        age = 50 if len(origin_calls) == 1 or not fresh_after_recheck else 5
+        body = _reading_for(_request_area(request))
+        body["SeoulRtd.citydata_ppltn"][0]["PPLTN_TIME"] = (
+            now - timedelta(minutes=age)
+        ).strftime("%Y-%m-%d %H:%M")
+        body["SeoulRtd.citydata_ppltn"][0]["AREA_CONGEST_LVL"] = "붐빔" if age == 50 else "여유"
+        return httpx2.Response(200, json=body)
+
+    service = _service(origin, now=lambda: now)
+    monkeypatch.setattr(seoul_crowd, "get_service", lambda: service)
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    monkeypatch.setenv("CROWD_RECHECK_TOKEN", "test-only-recheck-secret")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.delenv("ASSISTANT_FESTIVAL_RUNNER", raising=False)
+    monkeypatch.setattr(festival_agent, "generate_crowd_reflection",
+                        lambda *_args, **_kwargs: {"decision": "recheck", "reason": "stale"})
+    prompts = []
+
+    def complete(_client, _url, _headers, _model, messages, *, tools=True):
+        prompts.append(messages)
+        if len(prompts) == 1:
+            return {"tool_calls": [{"id": "call_crowd", "type": "function", "function": {
+                "name": "get_crowd", "arguments": json.dumps({"festival_id": _FESTIVAL}),
+            }}]}
+        return {"content": "검증된 혼잡 안내"}
+
+    monkeypatch.setattr(festival_agent, "_completion", complete)
+    with TestClient(app) as client:
+        def transport(request, timeout_s):
+            target = urlsplit(request.full_url)
+            response = client.get(target.path + (f"?{target.query}" if target.query else ""),
+                                  headers=dict(request.header_items()))
+            return response.status_code, response.headers, response.json()
+
+        monkeypatch.setattr(festival_agent, "ToolExecutor",
+                            lambda base_url, allowed: ToolExecutor(base_url, FESTIVAL_TOOLS, transport=transport))
+        job = RunInput("run_123456", AssistantRequest(
+            request_id="crowd-integration-001", message="지금 축제 주변 혼잡 어때?",
+            context=AssistantContext(festival_id=_FESTIVAL),
+        ))
+        result = get_runner().run(job, lambda _: None)
+
+    assert origin_calls == ["POI009", "POI009"]
+    assert len(result.used_tools) == 2
+    if fresh_after_recheck:
+        assert len(prompts) == 2
+        tool_message = next(item for item in prompts[-1] if item["role"] == "tool")
+        data = json.loads(tool_message["content"])["data"]
+        assert data["status"] == "ok"
+        assert "여유" in data["answer"] and "붐빔" not in data["answer"]
+        assert result.answer == "검증된 혼잡 안내"
+    else:
+        assert len(prompts) == 1
+        assert result.answer == "현재 축제 주변 혼잡은 확인할 수 없습니다."
 
 
 @pytest.mark.parametrize("available", [True, False])

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FestivalMapView } from "./FestivalMapView";
 import { parseMapSelection } from "./selection";
@@ -211,12 +211,11 @@ describe("FestivalMapView", () => {
     expect(screen.getByLabelText("지도 마커 범례")).toHaveTextContent("약간 붐빔");
     expect(screen.getByLabelText("지도 마커 범례")).toHaveTextContent("축제장");
     expect(screen.getByLabelText("지도 마커 범례")).toHaveTextContent("지하철역");
-    const festivalMarker = document.querySelector<HTMLElement>(
-      '[title="청계천의 빛 축제장"]',
-    );
-    expect(festivalMarker).not.toBeNull();
-    fireEvent.click(festivalMarker!);
-    expect(await screen.findByLabelText("청계천의 빛 축제 정보")).toHaveTextContent(
+    await waitFor(() => {
+      fireEvent.click(screen.getByTitle("청계천의 빛 축제장"));
+      expect(screen.getByLabelText("청계천의 빛 축제 정보")).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText("청계천의 빛 축제 정보")).toHaveTextContent(
       "2026.12.11 ~ 2026.12.31",
     );
     expect(screen.getByRole("link", { name: "축제 상세보기" })).toHaveAttribute(
@@ -303,6 +302,12 @@ describe("FestivalMapView", () => {
       target: { value: "등불" },
     });
     expect(await screen.findByRole("application", { name: "지난 겨울 등불축제 지도" })).toBeInTheDocument();
+    expect(await screen.findByText("지하철역 등 0곳")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "현재 혼잡도 정보 없음" })).not.toHaveTextContent("확인 중"));
+    fireEvent.click(within(screen.getByRole("region", { name: "지도 검색" })).getByRole("button", { name: /지난 겨울 등불축제/ }));
+    expect(screen.getByText("지하철역 등 0곳")).toBeInTheDocument();
+    expect(screen.queryByText("주변 시설 확인 중")).not.toBeInTheDocument();
+    expect(screen.queryByText("혼잡도 확인 중")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" }), {
       target: { value: "없는축제" },
@@ -390,6 +395,69 @@ describe("FestivalMapView", () => {
       .map(([input]) => new URL(String(input), "http://localhost"))
       .find((url) => url.pathname.endsWith("/festivals/fst_map_ended/facilities"));
     expect(facilityUrl?.searchParams.get("categories")).toBe("toilet,parking,hospital,emergency");
+  });
+
+  it.each(["incident", "empty", "error"] as const)("shows the incident layer state for %s", async (scenario) => {
+    const incident = {
+      type: "control",
+      title: "청계광장 차량 통제",
+      lat: 37.569,
+      lng: 126.978,
+      distance_m: 80,
+      start_at: new Date(Date.now() - 60_000).toISOString(),
+      end_at: new Date(Date.now() + 60_000).toISOString(),
+      source: "seoul_topis",
+    };
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/traffic-incidents")) {
+        if (scenario === "error") return new Response(null, { status: 503 });
+        return Response.json({ status: "ok", is_mock: false, items: scenario === "incident" ? [incident] : [] });
+      }
+      if (path.endsWith("/facilities") || path.endsWith("/crowd")) {
+        return Response.json({ status: "ok", items: [], areas: [] });
+      }
+      return Response.json({
+        items: [{
+          festival_id: "fst_map_incidents",
+          name: "청계광장 축제",
+          region_code: "SEOUL",
+          lat: 37.57,
+          lng: 126.98,
+          event_status: "ongoing",
+          start_date: "2026-12-01",
+          end_date: "2026-12-31",
+        }],
+      });
+    }) as unknown as typeof fetch;
+
+    render(<FestivalMapView />);
+    const toggle = await screen.findByRole("button", { name: "돌발" });
+    fireEvent.click(toggle);
+    if (scenario === "empty") {
+      expect(await screen.findByText(/현재 확인된 돌발상황이 없어요/)).toBeInTheDocument();
+      expect(screen.queryByText(/불러오지 못했어요/)).not.toBeInTheDocument();
+    } else if (scenario === "error") {
+      expect(await screen.findByText(/돌발상황을 불러오지 못했어요/)).toBeInTheDocument();
+      expect(screen.queryByText(/현재 확인된 돌발상황이 없어요/)).not.toBeInTheDocument();
+    } else {
+      const marker = await waitFor(() => {
+        const element = screen.getByTitle("통제 · 청계광장 차량 통제");
+        expect(element).toBeInTheDocument();
+        return element;
+      });
+      expect(screen.getByRole("heading", { name: "주변 돌발상황 (1건)" })).toBeInTheDocument();
+      expect(screen.queryByRole("article", { name: "돌발상황 상세" })).not.toBeInTheDocument();
+      fireEvent.click(marker);
+      const details = screen.getByRole("article", { name: "돌발상황 상세" });
+      expect(details).toHaveTextContent("통제 · 청계광장 차량 통제");
+      expect(details).toHaveTextContent("시작");
+      expect(details).toHaveTextContent("종료");
+      expect(details).toHaveTextContent("서울 TOPIS");
+      fireEvent.click(toggle);
+      expect(details).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByTitle("통제 · 청계광장 차량 통제")).not.toBeInTheDocument());
+    }
   });
 
   it("ignores invalid map query values", () => {

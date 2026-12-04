@@ -7,7 +7,7 @@
 # 처음 실행이면 알아서 준비한다: .env의 DB 비밀번호 3개·JWT_SECRET이 비어 있으면 무작위로 채우고, 이미지가 없으면 빌드한다.
 # DB가 비어 있으면(DB가 없거나 표가 하나도 없으면) docker/backup/db-backup-*.sql(.gz) 중 가장 최근 파일로 복원한 뒤 시작한다.
 #   - "가장 최근" = 파일 이름의 시각(db-backup-YYMMDD-hhmm.sql / .sql.gz)이 가장 늦은 것
-#   - 저장소에는 팀 공용 백업(db-backup-*.sql.gz)이 들어 있어 받자마자 팀 데이터로 시작한다
+#   - 저장소에는 개인정보를 지운 시험용 백업(db-backup-*-test.sql)이 들어 있다. 실제 회원 데이터 백업은 Git에 없다
 #   - 다른 파일로:  RESTORE_FILE=docker/backup/db-backup-261202-1605.sql ./docker/start.sh
 #   - 복원 안 함:   NOL_RESTORE=0 ./docker/start.sh   (빈 DB로 시작 → migrate가 001~부터 표를 만듦)
 #   - DB에 표가 하나라도 있으면 절대 복원하지 않는다(기존 데이터 보호).

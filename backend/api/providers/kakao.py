@@ -1,4 +1,6 @@
+import math
 import re
+from math import isfinite
 from datetime import datetime
 from typing import Any
 
@@ -10,14 +12,29 @@ from api.providers.route_base import (
     ProviderResult,
     RouteProviderClient,
     RouteQuery,
+    as_kst,
     make_candidate,
     minutes,
 )
 
 _BASE_URL = httpx2.URL(scheme="https", host="dapi.kakao.com")
+# 카카오는 개수 지정 없이 찾은 경로를 모두 준다(서울 시내 예: 14개). 응답 크기만 제한하고
+# 받은 후보 전부를 칩별 추천의 비교 대상으로 쓴다. 호출은 1회 그대로다.
+MAX_ROUTE_CANDIDATES = 20
+# 카카오는 중간 환승 도보 거리만 주고 출발지→첫 정류장·역, 마지막 정류장·역→도착지 도보는 빼고 준다.
+# 빠진 두 구간은 직선 거리에 보행 우회 계수를 곱해 추정한다(추가 호출 없음, 안내 문구로 추정임을 알림).
+WALK_DETOUR_FACTOR = 1.3
+_WALK_TYPES = ("WALK", "WALKING")
+# 카카오는 출발 시각을 받지 않아 낮에도 심야 전용 버스(예: "N73(심야)") 경로를 섞어 준다.
+# 심야 노선은 늦은 밤~새벽에만 다니므로, 확실한 낮 시간(06~22시 KST)에 출발하면 그 경로를 뺀다.
+# 경계 시간대(22시~다음 날 6시)는 운행 여부를 알 수 없어 그대로 둔다(TMAP의 운행 안 함 제외와 같은 취지).
+_DAYTIME_START_HOUR = 6
+_DAYTIME_END_HOUR = 22
+_NIGHT_BUS_NAME = re.compile(r"^N\d|\(심야\)")
+_NIGHT_BUS_EXCLUDED_NOTICE = "지금 운행하지 않는 심야버스 경로 {count}개는 뺐어요"
 _NOTICES = (
     "2차 공급원(카카오맵) 결과예요. 이 결과는 저장하지 않아 다시 보려면 새로 조회해야 해요.",
-    "첫·끝 도보 정보가 없어요",
+    "첫·끝 도보 경로선은 없어요. 도보 거리는 출발지·도착지까지 직선 거리로 추정했어요",
     "막차 확인 불가",
 )
 _METROPOLITAN_CITIES = {"서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종"}
@@ -61,6 +78,43 @@ class KakaoClient(RouteProviderClient):
     _key_env = "KAKAO_REST_API_KEY"
     _timeout = 3.0
 
+    def query_car(self, query: RouteQuery) -> ProviderResult:
+        start_lat, start_lng = query.origin
+        end_lat, end_lng = query.destination
+        _, body = self._request_json(
+            "GET", httpx2.URL("https://apis-navi.kakaomobility.com/v1/directions"),
+            headers={"Authorization": f"KakaoAK {self._key}"},
+            params={"origin": f"{start_lng},{start_lat}", "destination": f"{end_lng},{end_lat}",
+                    "alternatives": "true", "priority": "RECOMMEND"},
+        )
+        candidates = []
+        for route in body.get("routes", []):
+            if route.get("result_code") != 0:
+                continue
+            summary = route["summary"]
+            path = []
+            for section in route.get("sections", []):
+                for road in section.get("roads", []):
+                    vertices = road.get("vertexes", [])
+                    path.extend([[float(vertices[i + 1]), float(vertices[i])]
+                                 for i in range(0, len(vertices) - 1, 2)])
+            if len(path) < 2:
+                continue
+            duration = minutes(summary["duration"])
+            candidate = make_candidate(
+                len(candidates) + 1, duration_min=duration, distance_m=summary["distance"],
+                walk_m=None, transfers=0, fare_krw=None,
+                legs=[{"mode": "car", "duration_min": duration, "path": path}],
+                service_running=None, bus_crowding={},
+            )
+            candidate["summary"] = "자동차 · 카카오 길찾기"
+            candidates.append(candidate)
+        if not candidates:
+            raise ProviderError("no_result", self.provider)
+        return ProviderResult(self.provider, "secondary", datetime.now(KST).isoformat(), candidates[:3],
+                              ["카카오 자동차 길찾기 결과입니다. 대중교통·도보 경로가 아닙니다.",
+                               "경로는 저장하지 않으며 새로 조회하면 API가 다시 호출됩니다."])
+
     def query(self, query: RouteQuery) -> ProviderResult:
         queried_at = datetime.now(KST).isoformat()
         start_lat, start_lng = query.origin
@@ -82,15 +136,24 @@ class KakaoClient(RouteProviderClient):
         candidates = []
         for entry in routes:
             try:
-                candidates.append(_candidate(len(candidates) + 1, entry))
+                candidates.append(_candidate(len(candidates) + 1, entry, query.origin, query.destination))
             except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
                 # 한 후보의 필드가 잘못돼도 다른 정상 경로는 계속 사용한다.
                 continue
-            if len(candidates) == 3:
+            if len(candidates) == MAX_ROUTE_CANDIDATES:
                 break
         if not candidates:
             raise ProviderError("temporary", self.provider)
-        return ProviderResult(self.provider, "secondary", queried_at, candidates, list(_NOTICES))
+        notices = list(_NOTICES)
+        depart_at = as_kst(query.depart_at) if query.depart_at is not None else datetime.now(KST)
+        if _DAYTIME_START_HOUR <= depart_at.hour < _DAYTIME_END_HOUR:
+            daytime = [candidate for candidate in candidates if not _uses_night_only_bus(candidate)]
+            excluded = len(candidates) - len(daytime)
+            # 전부 심야 노선이면 판단 근거가 부족하므로 지우지 않고 그대로 둔다.
+            if excluded and daytime:
+                candidates = daytime
+                notices.append(_NIGHT_BUS_EXCLUDED_NOTICE.format(count=excluded))
+        return ProviderResult(self.provider, "secondary", queried_at, candidates, notices)
 
     def search_place(self, query: str) -> tuple[float, float, str]:
         body = self._get("/v2/local/search/keyword.json", {"query": query, "size": 1})
@@ -152,19 +215,89 @@ def _leg(step: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def _candidate(index: int, route: dict[str, Any]) -> dict[str, object]:
+def _uses_night_only_bus(candidate: dict[str, object]) -> bool:
+    legs = candidate.get("legs")
+    return any(
+        isinstance(leg, dict) and leg.get("mode") == "bus"
+        and isinstance(leg.get("line"), str) and _NIGHT_BUS_NAME.search(leg["line"].strip()) is not None
+        for leg in (legs if isinstance(legs, list) else [])
+    )
+
+
+def _distance_m(start: tuple[float, float], end: tuple[float, float]) -> float:
+    """두 (위도, 경도) 사이 대권 거리(m)."""
+    lat1, lng1, lat2, lng2 = map(math.radians, (*start, *end))
+    hav = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
+    return 2 * 6_371_000 * math.asin(math.sqrt(hav))
+
+
+def _path_length_m(points: list[list[float]]) -> float:
+    return sum(_distance_m((a[1], a[0]), (b[1], b[0])) for a, b in zip(points, points[1:]))
+
+
+def _estimated_walk_m(
+    steps: list[dict[str, Any]], origin: tuple[float, float], destination: tuple[float, float],
+) -> int | None:
+    """중간 도보(카카오 거리, 없으면 경로선 길이) + 첫·끝 도보(직선 × 우회 계수) 추정치를 10m 단위로 준다."""
+    if not steps:
+        return None
+    first_points = (steps[0].get("path") or {}).get("points") or []
+    last_points = (steps[-1].get("path") or {}).get("points") or []
+    if not first_points or not last_points:
+        return None
+    inner = 0.0
+    for step in steps:
+        properties = step["properties"]
+        if properties["type"] not in _WALK_TYPES:
+            continue
+        distance = properties.get("distance")
+        if isinstance(distance, (int, float)) and not isinstance(distance, bool) and distance >= 0:
+            inner += distance
+        else:
+            inner += _path_length_m((step.get("path") or {}).get("points") or [])
+    first_lng, first_lat = first_points[0]
+    last_lng, last_lat = last_points[-1]
+    edges = _distance_m(origin, (float(first_lat), float(first_lng))) + _distance_m(
+        (float(last_lat), float(last_lng)), destination,
+    )
+    return int(round((inner + edges * WALK_DETOUR_FACTOR) / 10) * 10)
+
+
+def _candidate(
+    index: int,
+    route: dict[str, Any],
+    origin: tuple[float, float] | None = None,
+    destination: tuple[float, float] | None = None,
+) -> dict[str, object]:
     properties = route["properties"]
     fare = properties["fare"]
     # min/max만 있는 요금은 확정 금액이 아니므로 화면에 숫자를 표시하지 않는다.
     fare_value = fare.get("value")
-    return make_candidate(
+    steps = route["steps"]
+    walk_steps = [step["properties"] for step in steps
+                  if step["properties"]["type"] in {"WALK", "WALKING"}]
+    distances = [step.get("distance") for step in walk_steps]
+    # Kakao omits first/last walking sections. Compare only reported sections;
+    # missing walking data must not turn into an artificial zero-distance winner.
+    walk_m = (round(sum(distances)) if distances and all(
+        type(value) in (int, float) and isfinite(value) and value >= 0
+        for value in distances
+    ) else None)
+    estimated_walk_m = (_estimated_walk_m(steps, origin, destination)
+                        if origin is not None and destination is not None else None)
+    candidate = make_candidate(
         index,
         duration_min=minutes(properties["totalTime"]),
         distance_m=properties["totalDistance"],
-        walk_m=None,
+        walk_m=estimated_walk_m if origin is not None and destination is not None else walk_m,
         transfers=properties["transfers"],
         fare_krw=fare_value if type(fare_value) is int else None,
-        legs=[_leg(step) for step in route["steps"]],
+        legs=[_leg(step) for step in steps],
         service_running=None,
         bus_crowding={"status": "unsupported", "reason": "2차 공급원은 버스 혼잡 근거를 주지 않아요"},
     )
+    candidate["walk_m_scope"] = ("whole_route" if estimated_walk_m is not None else "provided_segments_only" if steps and (
+        steps[0]["properties"]["type"] not in ("WALK", "WALKING") or
+        steps[-1]["properties"]["type"] not in ("WALK", "WALKING")
+    ) else "whole_route")
+    return candidate

@@ -1,8 +1,8 @@
 # 빌드할 때마다 바뀌는 시각 기록이라 Git에 올리지 않는다(서버 git pull 충돌 방지).
 images/*/VERSION
 
-# DB 백업: 팀 공용 백업(db-backup-*.sql)은 저장소에 올린다(사용자 결정 12/2) → main만 받아도 start.sh가 팀 데이터로 복원.
-# 올리기 전에 DB 계정 비밀번호 검증값(ALTER ROLE ... PASSWORD)과 로그인 토큰(refresh_tokens)은 뺀다.
+# DB 백업: 실제 회원·채팅이 든 백업(db-backup-YYMMDD-hhmm.sql)은 Git에 올리지 않는다(12/3).
+# 개인정보를 지운 시험용 백업(db-backup-YYMMDD-hhmm-test.sql)만 올린다
+#   → main만 받아도 팀 데이터(축제·시설·5유형)와 시험 계정으로 시작.
 backup/*
-!backup/db-backup-*.sql
-!backup/db-backup-*.sql.gz
+!backup/db-backup-*-test.sql

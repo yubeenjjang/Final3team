@@ -46,6 +46,7 @@ function fillSignup() {
   change("닉네임", fixture.display_name);
   change("출생연도", String(fixture.birth_year));
   fireEvent.click(screen.getByRole("radio", { name: "여성" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "약관 전체 동의" }));
 }
 
 function apiError(status: number, code: string) {

@@ -43,7 +43,7 @@ class SeoulCityData:
     def __init__(self, *, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         self._transport = transport
 
-    async def fetch(self, area_code: str, quota: QuotaGuard) -> PopulationReading:
+    async def fetch(self, area_code: str, quota: QuotaGuard, *, on_request=None) -> PopulationReading:
         key = os.environ.get("SEOUL_OPEN_API_KEY")
         if not key:
             raise CityDataError("서울시 혼잡 조회 키 설정을 확인해 주세요.", retryable=False)
@@ -64,6 +64,8 @@ class SeoulCityData:
                     async with httpx2.AsyncClient(
                         transport=self._transport, trust_env=False, timeout=_TIMEOUT_SECONDS
                     ) as client:
+                        if on_request is not None:
+                            on_request()
                         response = await client.get(url, follow_redirects=False)
             except (TimeoutError, httpx2.TimeoutException):
                 raise CityDataError("서울시 혼잡 조회 시간이 초과됐어요.", retryable=True) from None
