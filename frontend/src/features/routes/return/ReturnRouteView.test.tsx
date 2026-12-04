@@ -4,7 +4,7 @@ import { resetMockDataDetected } from "@/lib/api/client";
 import { MockBadge } from "@/components/MockBadge";
 import { KakaoMap } from "@/components/KakaoMap";
 import { ReturnRouteView } from "./ReturnRouteView";
-import { storeRouteAccess, type ReadyRoute, type ReturnRouteRequest } from "./api";
+import { storeRouteAccess, type ReadyRoute, type ReturnRouteRequest, type RouteCandidate } from "./api";
 import { RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
 import { crowdUnavailableReason, recommendationForRoute } from "./routeComparisonFallback";
@@ -80,6 +80,25 @@ function findRoute() {
 
 function submittedRequest(callIndex: number) {
   return JSON.parse(String(fetchApi.mock.calls[callIndex]?.[1]?.body)) as ReturnRouteRequest;
+}
+
+async function openAccessibleRecommendation(candidate: RouteCandidate) {
+  storeRouteAccess(ACCESS);
+  reply({
+    ...ROUTE,
+    route_candidates: [candidate],
+    route_recommendations: {
+      ...ROUTE.route_recommendations,
+      accessible: {
+        status: "available",
+        candidate_id: candidate.candidate_id,
+        reason: candidate.accessibility_reason ?? "이동 편의 정보를 비교했어요.",
+      },
+    },
+  });
+  render(<ReturnRouteView routeId={ACCESS.id} />);
+  await flush();
+  return screen.getByRole("button", { name: /이동 편한/ });
 }
 
 describe("F8 return route flow", () => {
@@ -415,6 +434,141 @@ describe("F8 return route flow", () => {
     expect(map.mock.lastCall?.[0].styledPolylines).toEqual([
       expect.objectContaining({ id: "bus-0", path: second.legs[0].path, strokeColor: MAP_PALETTE.bus }),
     ]);
+  });
+
+  it("shows a recommended route that comes after the first three candidates", async () => {
+    const first = ROUTE.route_candidates[0];
+    const others = [2, 3, 4, 5].map((n) => ({
+      ...first,
+      candidate_id: `c${n}`,
+      summary: `후보 ${n}`,
+    })) satisfies (typeof ROUTE)["route_candidates"];
+    reply({ ...ROUTE, route_candidates: [first, ...others], route_recommendations: {
+      fastest: { status: "available", candidate_id: "c1", reason: "가장 빠름" },
+      accessible: { status: "available", candidate_id: "c5", reason: "엘리베이터 확인" },
+    } });
+    window.history.replaceState(null, "", `/routes/return?${new URLSearchParams(ACCESS)}`);
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+
+    expect(screen.getByRole("button", { name: /이동 편한 · 후보 5/ })).toBeInTheDocument();
+  });
+
+  it("shows elevator exits at the matching stations and lines in the accessible route", async () => {
+    const unverifiedWalk = "도보 구간의 계단·경사 정보는 확인되지 않았어요.";
+    const source = "지하철 승강기 정보 출처: 서울교통공사 승강기 가동현황(공공누리)";
+    const card = await openAccessibleRecommendation({
+      ...ROUTE.route_candidates[0],
+      summary: "충무로에서 잠실까지",
+      walk_m: 340,
+      accessible_status: "verified",
+      accessibility_score: 69,
+      accessibility_reason: "이동 편의 정보가 확인된 경로예요 · 환승 1번 · 도보 약 340m · 잠실역 1번 출입구",
+      legs: [
+        { mode: "subway", duration_min: 4, line: "지하철 4호선", stops: [
+          { name: "충무로역" }, { name: "동대문 역사문화공원(DDP)" },
+        ] },
+        { mode: "subway", duration_min: 22, line: "수도권 2호선", stops: [
+          { name: "동대문역사문화공원역" }, { name: "잠실(송파구청)" },
+        ] },
+      ],
+      elevator_status: [
+        { station: "충무로", line: "4호선", role: "board", status: "available", exits: ["7번 출입구"] },
+        { station: "동대문역사문화공원", line: "4호선", role: "transfer", status: "available", exits: ["4번 출입구"] },
+        { station: "동대문역사문화공원", line: "2호선", role: "transfer", status: "available", exits: ["1번 출입구"] },
+        { station: "잠실", line: "2호선", role: "alight", status: "available", exits: ["1번 출입구", "6번 출입구"] },
+      ],
+      unverified_segments: [{ type: "walk_slope_stairs", reason: unverifiedWalk }],
+    });
+
+    expect(within(card).getByText("엘리베이터 정보 확인")).toBeInTheDocument();
+    expect(screen.getAllByText("엘리베이터 정보 확인")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /^가장 빠른/ }));
+    expect(screen.getByText("엘리베이터 7번 출입구")).toBeInTheDocument();
+    expect(screen.queryByText(unverifiedWalk)).not.toBeInTheDocument();
+    expect(screen.queryByText(source)).not.toBeInTheDocument();
+
+    fireEvent.click(card);
+    const detail = within(screen.getByTestId("route-detail-c1"));
+    for (const [label, stop] of [
+      ["엘리베이터 7번 출입구", "승차충무로역"],
+      ["엘리베이터 4번 출입구", "하차동대문 역사문화공원(DDP)"],
+      ["엘리베이터 1번 출입구", "승차동대문역사문화공원역"],
+      ["엘리베이터 1번 출입구 외 1곳", "하차잠실(송파구청)"],
+    ]) {
+      expect(detail.getByText(label).closest("p")).toHaveTextContent(stop);
+    }
+    expect(detail.getByText("확인하지 못한 정보")).toBeInTheDocument();
+    expect(detail.getByText(unverifiedWalk)).toBeInTheDocument();
+    expect(detail.getByText(source)).toBeInTheDocument();
+  });
+
+  it("shows a blocked elevator at the matching subway stop even when its line label differs", async () => {
+    const card = await openAccessibleRecommendation({
+      ...ROUTE.route_candidates[0],
+      accessible_status: "blocked",
+      accessibility_reason: "신당역 엘리베이터 점검 중이에요",
+      legs: [
+        { mode: "bus", duration_min: 5, stops: [{ name: "신당역" }, { name: "신당역 앞" }] },
+        { mode: "subway", duration_min: 12, line: "6호선", stops: [{ name: "신당역" }, { name: "응암역" }] },
+      ],
+      elevator_status: [
+        { station: "신당", line: "2호선", role: "alight", status: "available", exits: ["1번 출입구"] },
+        { station: "신당", line: "2호선", role: "board", status: "maintenance", exits: [], maintenance_exits: ["2번 출입구"] },
+      ],
+    });
+
+    expect(within(card).getByText("점검·없음 역 포함")).toBeInTheDocument();
+    fireEvent.click(card);
+    const detail = within(screen.getByTestId("route-detail-c1"));
+    expect(detail.getByText("엘리베이터 점검 중(2번 출입구)").closest("p")).toHaveTextContent("승차신당역");
+    expect(detail.queryByText("엘리베이터 1번 출입구")).not.toBeInTheDocument();
+  });
+
+  it("keeps a legacy accessible route detail without elevator information", async () => {
+    const card = await openAccessibleRecommendation(ROUTE.route_candidates[0]);
+    fireEvent.click(card);
+
+    expect(screen.queryByText(/엘리베이터|승강기|일부 역 확인|점검·없음 역 포함/)).not.toBeInTheDocument();
+    const detail = screen.getByTestId("route-detail-c1");
+    expect(detail).toHaveTextContent("승차시청역");
+    expect(detail).toHaveTextContent("하차서울역");
+    expect(within(detail).queryByText("확인하지 못한 정보")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { status: "partially_verified", elevator: undefined, badge: "승강기 확인 대상 없음", detailLabel: undefined },
+    { status: "partially_verified", elevator: "available", badge: "일부 역 확인", detailLabel: "엘리베이터 이용 가능" },
+    { status: "unverified", elevator: "unknown", badge: "승강기 정보 미확인", detailLabel: "승강기 정보 없음" },
+    { status: "blocked", elevator: "none", badge: "점검·없음 역 포함", detailLabel: "지상 엘리베이터 없음" },
+    { status: "blocked", elevator: "maintenance", badge: "점검·없음 역 포함", detailLabel: "엘리베이터 점검 중" },
+  ] as const)("shows the accessible route badge for elevator status $elevator", async ({ status, elevator, badge, detailLabel }) => {
+    const card = await openAccessibleRecommendation({
+      ...ROUTE.route_candidates[0],
+      legs: elevator ? ROUTE.route_candidates[0].legs : [{ mode: "walk", duration_min: 6 }],
+      accessible_status: status,
+      elevator_status: elevator ? [{ station: "시청", status: elevator }] : [],
+    });
+
+    expect(within(card).getByText(badge)).toBeInTheDocument();
+    fireEvent.click(card);
+    if (detailLabel) {
+      expect(screen.getByText(detailLabel).closest("p")).toHaveTextContent("승차시청역");
+    } else {
+      expect(screen.queryByText(/지하철 승강기 정보 출처/)).not.toBeInTheDocument();
+    }
+  });
+
+  it("marks Kakao walking distance as an estimate", async () => {
+    reply({ ...ROUTE, provider: "kakao", route_recommendations: {
+      fastest: { status: "available", candidate_id: "c1", reason: "가장 빠름" },
+    } });
+    window.history.replaceState(null, "", `/routes/return?${new URLSearchParams(ACCESS)}`);
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+
+    expect(screen.getAllByText("도보 약 650m").length).toBeGreaterThan(0);
+    expect(screen.queryByText("도보 650m")).not.toBeInTheDocument();
   });
 
   it("stops lookups when leaving the page", async () => {

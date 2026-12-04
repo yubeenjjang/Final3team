@@ -62,9 +62,10 @@ _PREFERENCE_FIELDS = {
 
 
 def _rank_candidates(
-    candidates: list[dict[str, object]], preference: RoutePreference,
+    candidates: list[dict[str, object]], preference: RoutePreference, *, walk_estimated: bool = False,
 ) -> list[dict[str, object]]:
-    enriched = attach_accessibility(candidates)
+    # 카카오는 첫·끝 도보를 직선 거리로 추정하므로 이유 문장의 도보 거리에 "약"을 붙인다.
+    enriched = attach_accessibility(candidates, walk_estimated=walk_estimated)
     if preference == "accessible":
         return rank_accessible_candidates(enriched)
 
@@ -828,7 +829,9 @@ class RealRouteService:
     ) -> dict[str, object]:
         festival = record.festival
         assert festival is not None
-        ranked = _rank_candidates(result.candidates, request.route_preference)
+        ranked = _rank_candidates(
+            result.candidates, request.route_preference, walk_estimated=result.provider == "kakao",
+        )
         notices = [
             _CONTROL_NOTICE,
             *result.notices,

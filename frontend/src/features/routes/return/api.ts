@@ -68,6 +68,15 @@ export interface RouteLeg {
   stops?: RouteStop[] | null;
 }
 
+export interface ElevatorStatus {
+  station?: string | null;
+  line?: string | null;
+  role?: "board" | "transfer" | "alight";
+  status?: "available" | "maintenance" | "none" | "unknown";
+  exits?: string[] | null;
+  maintenance_exits?: string[] | null;
+}
+
 export interface RouteCandidate {
   candidate_id: string;
   summary: string;
@@ -80,6 +89,8 @@ export interface RouteCandidate {
   accessible_status?: "verified" | "partially_verified" | "unverified" | "blocked";
   accessibility_score?: number | null;
   accessibility_reason?: string | null;
+  elevator_status?: ElevatorStatus[] | null;
+  unverified_segments?: { type: string; reason: string }[] | null;
   crowd_evidence?: { status?: string; score?: number | null; coverage?: number | null };
   crowd_evidence_v2?: CrowdEvidenceV2 | null;
 }

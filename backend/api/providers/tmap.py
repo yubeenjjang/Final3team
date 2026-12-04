@@ -17,6 +17,9 @@ from api.providers.route_base import (
 
 _URL = httpx2.URL(scheme="https", host="apis.openapi.sk.com", path="/transit/routes")
 SERVICE_ENDED_NOTICE = "운행이 끝난 구간이 있어요"
+# 대중교통 API의 count 최대값(문서 기준 1~10). 개수와 관계없이 호출 1회로 센다.
+# 받은 후보 전부를 칩별 추천(빠른·도보·환승·혼잡·이동 편한)의 비교 대상으로 쓴다.
+MAX_ROUTE_CANDIDATES = 10
 _EXCLUDED_ROUTES_NOTICE = "지금 운행하지 않는 노선이 있는 경로 {count}개는 뺐어요"
 _SERVICE_STATUS = {"0": False, "1": True}
 _logger = logging.getLogger(__name__)
@@ -36,7 +39,7 @@ class TmapClient(RouteProviderClient):
             "startY": start_lat,
             "endX": end_lng,
             "endY": end_lat,
-            "count": 3,
+            "count": MAX_ROUTE_CANDIDATES,
             "lang": 0,
             "format": "json",
         }
@@ -53,12 +56,13 @@ class TmapClient(RouteProviderClient):
             },
         )
         itineraries = _itineraries(status, body)
-        try:
-            candidates = [
-                _candidate(index, entry) for index, entry in enumerate(itineraries[:3], start=1)
-            ]
-        except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
-            candidates = []
+        candidates = []
+        for entry in itineraries[:MAX_ROUTE_CANDIDATES]:
+            try:
+                candidates.append(_candidate(len(candidates) + 1, entry))
+            except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
+                # 한 후보의 필드가 잘못돼도 다른 정상 경로는 계속 사용한다.
+                continue
         if not candidates:
             raise ProviderError("temporary", self.provider)
         available = [candidate for candidate, _ in candidates if candidate["service_running"] is not False]

@@ -6,7 +6,7 @@ import {
   type KakaoMapPoint,
   type KakaoMapStyledPolyline,
 } from "@/components/KakaoMap";
-import type { CrowdObservationV2, ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
+import type { CrowdObservationV2, ElevatorStatus, ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
 import { recommendationForRoute } from "./routeComparisonFallback";
 import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
 
@@ -158,6 +158,75 @@ function stopName(stop?: RouteStop, fallback = "이동 지점"): string {
   return stop?.name?.trim() || fallback;
 }
 
+function normalizeStationName(name?: string | null) {
+  return name?.replace(/\([^)]*\)|（[^）]*）/g, "").replace(/\s/g, "").replace(/역$/, "");
+}
+
+function subwayLineNumber(line?: string | null) {
+  return line?.match(/(\d+)\s*호선/)?.[1] ?? line?.trim().match(/^\d+$/)?.[0];
+}
+
+function findStopElevator(
+  elevators: RouteCandidate["elevator_status"],
+  stop: RouteStop | undefined,
+  line: RouteLeg["line"],
+  role: "board" | "alight",
+) {
+  const station = normalizeStationName(stop?.name);
+  if (!station || !elevators?.length) return undefined;
+
+  const stationMatches = elevators.filter((entry) => entry.status && normalizeStationName(entry.station) === station);
+  const lineNumber = subwayLineNumber(line);
+  const lineMatches = lineNumber
+    ? stationMatches.filter((entry) => subwayLineNumber(entry.line) === lineNumber)
+    : [];
+  const matches = lineMatches.length ? lineMatches : stationMatches;
+  return matches.find((entry) => entry.role === role)
+    ?? matches.find((entry) => entry.role === "transfer")
+    ?? matches[0];
+}
+
+function elevatorLabel({ status, exits, maintenance_exits: maintenanceExits }: ElevatorStatus) {
+  switch (status) {
+    case "available": {
+      if (!exits?.length) return "엘리베이터 이용 가능";
+      const otherExits = exits.length > 1 ? ` 외 ${exits.length - 1}곳` : "";
+      return `엘리베이터 ${exits[0]}${otherExits}`;
+    }
+    case "maintenance":
+      return maintenanceExits?.length
+        ? `엘리베이터 점검 중(${maintenanceExits.join("·")})`
+        : "엘리베이터 점검 중";
+    case "none":
+      return "지상 엘리베이터 없음";
+    case "unknown":
+      return "승강기 정보 없음";
+  }
+}
+
+function StopElevatorInfo({ elevator }: { elevator?: ElevatorStatus }) {
+  if (!elevator) return null;
+  const needsAttention = elevator.status === "maintenance" || elevator.status === "none";
+  return (
+    <span className={`block text-[11px] ${needsAttention ? "font-bold text-ink" : "text-muted"}`}>
+      {elevatorLabel(elevator)}
+    </span>
+  );
+}
+
+function accessibilityBadgeLabel(candidate: RouteCandidate) {
+  switch (candidate.accessible_status) {
+    case "verified":
+      return "엘리베이터 정보 확인";
+    case "partially_verified":
+      return candidate.elevator_status?.length ? "일부 역 확인" : "승강기 확인 대상 없음";
+    case "unverified":
+      return "승강기 정보 미확인";
+    case "blocked":
+      return "점검·없음 역 포함";
+  }
+}
+
 function walkEndpoints(candidate: RouteCandidate, legIndex: number, route: ReadyRoute): [string, string] {
   const previous = candidate.legs[legIndex - 1];
   const next = candidate.legs[legIndex + 1];
@@ -230,13 +299,25 @@ function CrowdEvidence({ candidate, showScore = true }: { candidate: RouteCandid
   );
 }
 
-function RouteDetail({ candidate, route, showCrowd }: { candidate: RouteCandidate; route: ReadyRoute; showCrowd: boolean }) {
+/** 카카오 경로의 도보 거리는 첫·끝 도보를 직선 거리로 추정한 값이라 "약"을 붙인다. */
+function walkLabel(walkM: number, route: ReadyRoute, scope?: RouteCandidate["walk_m_scope"]) {
+  if (scope === "provided_segments_only") return `제공된 도보 ${walkM.toLocaleString("ko-KR")}m`;
+  const estimated = route.provider?.toLowerCase() === "kakao";
+  return `도보 ${estimated ? "약 " : ""}${walkM.toLocaleString("ko-KR")}m`;
+}
+
+function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: {
+  candidate: RouteCandidate;
+  route: ReadyRoute;
+  showCrowd: boolean;
+  showAccessibilityDetails: boolean;
+}) {
   return (
     <div className="border-t border-line-light bg-surface px-4 pb-4 pt-3" data-testid={`route-detail-${candidate.candidate_id}`}>
       <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-muted">
         <span>총 {candidate.duration_min != null ? `${candidate.duration_min}분` : "시간 정보 없음"}</span>
         {candidate.fare_krw != null ? <span>{candidate.fare_krw.toLocaleString("ko-KR")}원</span> : null}
-        {candidate.walk_m != null ? <span>{candidate.walk_m_scope === "provided_segments_only" ? "제공된 도보" : "도보"} {candidate.walk_m.toLocaleString("ko-KR")}m</span> : null}
+        {candidate.walk_m != null ? <span>{walkLabel(candidate.walk_m, route, candidate.walk_m_scope)}</span> : null}
         {candidate.transfers != null ? <span>환승 {candidate.transfers}회</span> : null}
       </div>
 
@@ -249,6 +330,9 @@ function RouteDetail({ candidate, route, showCrowd }: { candidate: RouteCandidat
           const stops = leg.stops ?? [];
           const firstStop = stops[0];
           const lastStop = stops.at(-1);
+          const elevators = leg.mode === "subway" ? candidate.elevator_status : undefined;
+          const boardElevator = findStopElevator(elevators, firstStop, leg.line, "board");
+          const alightElevator = findStopElevator(elevators, lastStop, leg.line, "alight");
           const [walkStart, walkEnd] = walkEndpoints(candidate, legIndex, route);
           const tone = leg.mode === "walk"
             ? "border-slate-400 bg-slate-500"
@@ -282,7 +366,10 @@ function RouteDetail({ candidate, route, showCrowd }: { candidate: RouteCandidat
                   <div className="mt-2 space-y-2 text-xs">
                     <p className="flex items-start gap-2">
                       <span className="mt-0.5 shrink-0 rounded bg-brand px-1.5 py-0.5 text-[10px] font-extrabold text-white">승차</span>
-                      <b className="leading-5 text-ink">{stopName(firstStop, `${leg.line || label} 승차 지점`)}</b>
+                      <span className="min-w-0">
+                        <b className="leading-5 text-ink">{stopName(firstStop, `${leg.line || label} 승차 지점`)}</b>
+                        <StopElevatorInfo elevator={boardElevator} />
+                      </span>
                     </p>
                     {stops.length > 2 ? (
                       <details className="ml-1 rounded-lg border border-line-light bg-surface px-2.5 py-2 text-muted">
@@ -296,7 +383,10 @@ function RouteDetail({ candidate, route, showCrowd }: { candidate: RouteCandidat
                     ) : null}
                     <p className="flex items-start gap-2">
                       <span className="mt-0.5 shrink-0 rounded bg-banner-dark px-1.5 py-0.5 text-[10px] font-extrabold text-white">하차</span>
-                      <b className="leading-5 text-ink">{stopName(lastStop, `${leg.line || label} 하차 지점`)}</b>
+                      <span className="min-w-0">
+                        <b className="leading-5 text-ink">{stopName(lastStop, `${leg.line || label} 하차 지점`)}</b>
+                        <StopElevatorInfo elevator={alightElevator} />
+                      </span>
                     </p>
                   </div>
                 )}
@@ -305,6 +395,21 @@ function RouteDetail({ candidate, route, showCrowd }: { candidate: RouteCandidat
           );
         })}
       </ol>
+      {showAccessibilityDetails && candidate.unverified_segments?.length ? (
+        <div className="mt-3 text-[11px] leading-relaxed text-muted">
+          <p className="font-bold text-ink">확인하지 못한 정보</p>
+          <ul className="mt-1 list-disc space-y-1 pl-3">
+            {candidate.unverified_segments.map(({ type, reason }, index) => (
+              <li key={`${type}-${index}`}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {showAccessibilityDetails && candidate.elevator_status?.length ? (
+        <p className="mt-3 text-[11px] text-muted">
+          지하철 승강기 정보 출처: 서울교통공사 승강기 가동현황(공공누리)
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -314,7 +419,8 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
   onEdit: () => void;
   fromLink: boolean;
 }) {
-  const candidates = route.route_candidates.slice(0, 3);
+  // 한 번 받은 후보 전부(TMAP 최대 10·카카오 최대 20)에서 칩별 추천을 찾는다. 화면은 칩 5줄만 그린다.
+  const candidates = route.route_candidates;
   const criteria = [
     { key: "fastest", label: "가장 빠른", Icon: Zap },
     { key: "min_walk", label: "도보 최소", Icon: Footprints },
@@ -405,6 +511,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                 </li>
               );
 
+              const accessibilityBadge = key === "accessible" ? accessibilityBadgeLabel(candidate) : undefined;
               return (
                 <li
                   key={key}
@@ -439,13 +546,20 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                               <Crown size={11} aria-hidden="true" /> 추천
                             </span>
                           ) : null}
+                          {accessibilityBadge ? (
+                            <span className={`rounded-chip px-2 py-0.5 text-[11px] font-bold ${
+                              candidate.accessible_status === "verified" ? "bg-brand text-surface" : "bg-surface text-muted"
+                            }`}>
+                              {accessibilityBadge}
+                            </span>
+                          ) : null}
                         </span>
                         <span className="mt-1 block text-[11px] text-muted">{reason}</span>
                         <span className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-muted">
                           <span className="inline-flex items-center gap-1">
                             <Footprints size={13} aria-hidden="true" />
                             {candidate.walk_m != null
-                              ? `${candidate.walk_m_scope === "provided_segments_only" ? "제공된 도보" : "도보"} ${candidate.walk_m.toLocaleString("ko-KR")}m`
+                              ? walkLabel(candidate.walk_m, route, candidate.walk_m_scope)
                               : "도보 정보 없음"}
                           </span>
                           <span className="inline-flex items-center gap-1">
@@ -489,7 +603,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                       })}
                     </span>
                   </button>
-                  {expanded ? <RouteDetail candidate={candidate} route={route} showCrowd={key === "less_crowded" && route.score_version === "crowd-v2" && route.crowd_evidence_kind === "observed" && !route.is_mock} /> : null}
+                  {expanded ? <RouteDetail candidate={candidate} route={route} showCrowd={key === "less_crowded" && route.score_version === "crowd-v2" && route.crowd_evidence_kind === "observed" && !route.is_mock} showAccessibilityDetails={key === "accessible"} /> : null}
                 </li>
               );
             })}
