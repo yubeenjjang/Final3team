@@ -330,6 +330,10 @@ export function FestivalMapView({
   }
 
   function selectFestival(festival: LocatedFestival) {
+    if (festival.festival_id === selectedFestivalId) {
+      setFestivalMenuOpen(false);
+      return;
+    }
     setPicked(festival);
     setSelectedId(festival.festival_id);
     setFacilities([]);
@@ -624,7 +628,7 @@ export function FestivalMapView({
         label: `${zone.areaName} · 혼잡도 ${zone.level}`,
         paths: zone.paths,
         fillColor: CROWD_MAP_COLOR[zone.color],
-        strokeColor: "#343536",
+        strokeColor: CROWD_MAP_COLOR[zone.color],
         fillOpacity: selectedCrowdZone ? 0.26 : 0.18,
         strokeOpacity: selectedCrowdZone ? 1 : 0.85,
         strokeWeight: selectedCrowdZone ? 3 : 2,
