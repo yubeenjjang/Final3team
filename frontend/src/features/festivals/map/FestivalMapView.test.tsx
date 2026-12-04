@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FestivalMapView } from "./FestivalMapView";
 import { parseMapSelection } from "./selection";
@@ -303,6 +303,12 @@ describe("FestivalMapView", () => {
       target: { value: "등불" },
     });
     expect(await screen.findByRole("application", { name: "지난 겨울 등불축제 지도" })).toBeInTheDocument();
+    expect(await screen.findByText("지하철역 등 0곳")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "현재 혼잡도 정보 없음" })).not.toHaveTextContent("확인 중"));
+    fireEvent.click(within(screen.getByRole("region", { name: "지도 검색" })).getByRole("button", { name: /지난 겨울 등불축제/ }));
+    expect(screen.getByText("지하철역 등 0곳")).toBeInTheDocument();
+    expect(screen.queryByText("주변 시설 확인 중")).not.toBeInTheDocument();
+    expect(screen.queryByText("혼잡도 확인 중")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("searchbox", { name: "축제명 또는 장소 검색" }), {
       target: { value: "없는축제" },
