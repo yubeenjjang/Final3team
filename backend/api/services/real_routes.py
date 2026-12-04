@@ -62,9 +62,10 @@ _PREFERENCE_FIELDS = {
 
 
 def _rank_candidates(
-    candidates: list[dict[str, object]], preference: RoutePreference,
+    candidates: list[dict[str, object]], preference: RoutePreference, *, walk_estimated: bool = False,
 ) -> list[dict[str, object]]:
-    enriched = attach_accessibility(candidates)
+    # 카카오는 첫·끝 도보를 직선 거리로 추정하므로 이유 문장의 도보 거리에 "약"을 붙인다.
+    enriched = attach_accessibility(candidates, walk_estimated=walk_estimated)
     if preference == "accessible":
         return rank_accessible_candidates(enriched)
 
@@ -120,6 +121,7 @@ class _TransitProvider(Protocol):
 
 class _KakaoProvider(_TransitProvider, Protocol):
     def search_place(self, query: str) -> tuple[float, float, str]: ...
+    def query_car(self, query: RouteQuery) -> ProviderResult: ...
 
 
 class _Quota(Protocol):
@@ -156,6 +158,7 @@ class _RouteRecord:
     route_key: str | None = None
     source_type: str = "fresh"
     control: ControlSnapshot = field(default_factory=ControlSnapshot)
+    crowd_v2: dict[str, object] | None = field(default=None, repr=False)
 
 
 _RouteOutcome = _CachedRoute | ProviderResult | _Failure
@@ -163,7 +166,7 @@ _PrimaryResult = _CachedRoute | _Failure | ErrorKind
 
 
 def uses_real_routes() -> bool:
-    return os.environ.get("ROUTE_PROVIDER") == "real"
+    return os.environ.get("ROUTE_PROVIDER") in {"real", "kakao_car"}
 
 
 def _stored_route_token(secret: bytes, route_id: str) -> str:
@@ -209,6 +212,8 @@ class RealRouteService:
     async def create_route(
         self, direction: RouteDirection, request: RouteRequest, body: dict[str, object]
     ) -> tuple[int, dict[str, object]]:
+        if os.environ.get("ROUTE_PROVIDER") == "kakao_car" and request.travel_mode not in {"car", "taxi"}:
+            raise ApiError(400, "ROUTE_INVALID", "현재는 카카오 자동차 테스트 모드입니다. 이동 수단을 자동차로 선택해 주세요.")
         request_key = self._private_hash("request-id", f"{direction}:{request.request_id}")
         body_hash = self._private_hash("request-body", json.dumps(body, sort_keys=True))
         if self._store is not None:
@@ -411,6 +416,19 @@ class RealRouteService:
         except Exception:
             result = _UPSTREAM_ERROR
 
+        if record.direction == "return":
+            source = result.result if isinstance(result, _CachedRoute) else result if isinstance(result, ProviderResult) else None
+            if source is not None:
+                try:
+                    record.crowd_v2 = await self._collect_crowd_v2(record, source)
+                except Exception:
+                    from api.services import route_crowding
+                    from api.services.route_crowding_v2 import evaluate_crowd_v2
+                    record.crowd_v2 = route_crowding.v2_response_summary({
+                        **evaluate_crowd_v2(source.candidates, [], []),
+                        "reason": "population_collection_failed",
+                    })
+
         if self._store is not None:
             if record.direction == "return" and isinstance(result, _CachedRoute) and self._live_result(result) is not None:
                 result.db_route_ids.add(record.route_id)
@@ -445,6 +463,36 @@ class RealRouteService:
                 del self._records[record.route_id]
                 del self._request_keys[record.request_key]
         return None
+
+    async def _collect_crowd_v2(self, record: _RouteRecord, source: ProviderResult) -> dict[str, object]:
+        from api.services import route_crowding
+        from api.services.route_crowding_v2 import evaluate_crowd_v2
+
+        loop = asyncio.get_running_loop()
+        began = loop.time()
+        deadline = record.sync_deadline if began < record.sync_deadline and not record.accepted else record.deadline
+        remaining = max(0.0, deadline - began - 0.15)  # leave response/persistence headroom
+        budget = min(2.0, remaining)
+        comparison: dict[str, object]
+        if record.festival is None or record.festival.region_code != "SEOUL":
+            comparison = {**evaluate_crowd_v2(source.candidates, [], []), "reason": "unsupported_region"}
+        elif budget <= 0:
+            comparison = {**evaluate_crowd_v2(source.candidates, [], []), "reason": "insufficient_sync_time"}
+        else:
+            try:
+                comparison = await route_crowding.collect_v2_comparison(
+                    source.candidates, provider=source.provider, timeout_s=budget,
+                )
+            except Exception:
+                comparison = {**evaluate_crowd_v2(source.candidates, [], []), "reason": "population_collection_failed"}
+        summary = route_crowding.v2_response_summary(comparison)
+        diagnostics = dict(summary.get("crowd_collection_diagnostics", {}))
+        diagnostics.update(route_lookup_elapsed_ms=round((began - (record.sync_deadline - _SYNC_WAIT_S)) * 1000, 1),
+                           crowd_elapsed_ms=round((loop.time() - began) * 1000, 1),
+                           crowd_time_budget_ms=round(budget * 1000, 1),
+                           response_reserve_ms=150.0)
+        summary["crowd_collection_diagnostics"] = diagnostics
+        return summary
 
     async def _resolve_query(self, record: _RouteRecord) -> RouteQuery:
         request = record.request
@@ -513,6 +561,12 @@ class RealRouteService:
         return "v2:" + self._private_hash("route-key-v2", normalized)
 
     async def _find_route(self, record: _RouteRecord, query: RouteQuery) -> _RouteOutcome:
+        if record.request is not None and record.request.travel_mode in {"car", "taxi"}:
+            record.route_key = self._route_key(record, query, "kakao")
+            try:
+                return await asyncio.to_thread(self._query_car, query)
+            except ProviderError as error:
+                return _PROVIDER_FAILURES.get(error.kind, _UPSTREAM_ERROR)
         key = self._route_key(record, query, "tmap")
         record.route_key = key
         cached = self._cache.get(key)
@@ -529,6 +583,11 @@ class RealRouteService:
         if isinstance(outcome, str):
             return await self._fallback(record, query, outcome)
         return outcome
+
+    def _query_car(self, query: RouteQuery) -> ProviderResult:
+        if not self._quota.try_acquire("kakao"):
+            raise ProviderError("quota", "kakao")
+        return self._kakao().query_car(query)
 
     async def _fetch_tmap(self, key: str, query: RouteQuery) -> _PrimaryResult:
         try:
@@ -630,6 +689,7 @@ class RealRouteService:
                     "candidates": candidates,
                     "evidence": json.dumps({
                         "notices": result.notices, "control_version": record.control.version,
+                        "crowd_v2": record.crowd_v2,
                     }, ensure_ascii=False),
                     "route_hash": self._private_hash("result", candidates),
                     "source_type": record.source_type,
@@ -713,6 +773,9 @@ class RealRouteService:
                 "score_version": None,
                 "notices": control.apply_to(notices, request["festival_id"]),
             })
+            if direction == "return" and isinstance(evidence.get("crowd_v2"), dict):
+                from api.services.route_crowding import attach_v2_response
+                payload = attach_v2_response(payload, evidence["crowd_v2"])
         return failure, payload
 
     @staticmethod
@@ -766,13 +829,15 @@ class RealRouteService:
     ) -> dict[str, object]:
         festival = record.festival
         assert festival is not None
-        ranked = _rank_candidates(result.candidates, request.route_preference)
+        ranked = _rank_candidates(
+            result.candidates, request.route_preference, walk_estimated=result.provider == "kakao",
+        )
         notices = [
             _CONTROL_NOTICE,
             *result.notices,
             *accessibility_notices(ranked, request.route_preference),
         ]
-        return {
+        payload = {
             "route_request_id": record.route_id,
             "route_status": "ready",
             "direction": record.direction,
@@ -793,6 +858,10 @@ class RealRouteService:
             "notices": record.control.apply_to(notices, festival.festival_id),
             "is_mock": False,
         }
+        if record.direction == "return":
+            from api.services.route_crowding import attach_v2_response
+            payload = attach_v2_response(payload, record.crowd_v2)
+        return payload
 
     @staticmethod
     def _constraint_status(constraints: dict[str, object]) -> dict[str, str]:

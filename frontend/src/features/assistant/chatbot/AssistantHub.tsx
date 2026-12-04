@@ -78,7 +78,8 @@ export function AssistantHub() {
     try {
       const answer = await askAssistant(
         message,
-        undefined,
+        new URLSearchParams(window.location.search)
+          .get("festival_id") || undefined,
         controller.signal,
         conversationAccess.current,
       );

@@ -14,12 +14,17 @@ from typing import Any, Callable
 
 import httpx2
 
+from agents.crowd_recheck import _reading
+from agents.crowd_reflection_model import generate_crowd_reflection
+from agents.festival_graph import run_festival_graph
+from agents.roles.festival import FestivalRequest
 from agents.tools import FESTIVAL_TOOLS, ToolExecutor
 
 
 DEFAULT_MODEL = "gpt-4o-mini"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 MAX_TOOL_CALLS = 4
+_CROWD_UNAVAILABLE = "현재 축제 주변 혼잡은 확인할 수 없습니다."
 _FESTIVAL_SCOPED_TOOLS = {
     "get_festival", "get_crowd", "get_weather", "get_official_notices", "get_facilities",
 }
@@ -360,7 +365,19 @@ def run(job, step):
     tool_executor = ToolExecutor(
         os.environ.get("ASSISTANT_INTERNAL_API_BASE", "http://127.0.0.1:8000/api/v1"),
         FESTIVAL_TOOLS,
+        **({"crowd_demo_scenario": os.environ["ASSISTANT_CROWD_DEMO_SCENARIO"]}
+           if os.environ.get("ASSISTANT_CROWD_DEMO_ENABLED") == "true"
+           and os.environ.get("APP_ENV") == "local"
+           and os.environ.get("CROWD_PROVIDER", "mock") == "mock"
+           and os.environ.get("ASSISTANT_PROVIDER") == "openai"
+           and os.environ.get("ASSISTANT_INTERNAL_API_BASE", "").startswith("http://127.0.0.1:8001/")
+           and os.environ.get("ASSISTANT_CROWD_DEMO_REQUEST_ID") == job.query.request_id
+           and job.query.context.festival_id == os.environ.get("ASSISTANT_CROWD_DEMO_FESTIVAL_ID")
+           and re.search(r"혼잡|crowd", job.query.message, re.IGNORECASE)
+           and os.environ.get("ASSISTANT_CROWD_DEMO_SCENARIO") in {"recovered", "failed", "repeated"}
+           else {}),
     )
+    demo_run = getattr(tool_executor, "crowd_demo_scenario", None) is not None
     used_tools: list[dict[str, Any]] = []
     contains_mock_data = False
     selected_festival_id = context.festival_id
@@ -376,6 +393,44 @@ def run(job, step):
             "error_code": error.get("code"),
         })
         return result
+
+    def heal_stale_crowd(result: dict[str, Any], festival_id: str) -> tuple[dict[str, Any], bool]:
+        """Pass verified evidence forward, or stop before the answer model can guess."""
+        from datetime import datetime, timezone
+
+        status, _ = _reading(result, festival_id, datetime.now(timezone.utc))
+        data = result.get("data")
+        if status != "stale" and not (isinstance(data, dict) and data.get("status") == "stale"):
+            return result, False
+
+        first = True
+        recheck_mock = False
+
+        def crowd_tool(name: str, tool_args: dict[str, Any]) -> dict[str, Any]:
+            nonlocal first, recheck_mock
+            if first:
+                first = False
+                return result
+            try:
+                response = execute_recorded(name, tool_args)
+            except _ToolBudgetExceeded:
+                return {"ok": False, "error": {"code": "TOOL_BUDGET_EXCEEDED", "retryable": False}}
+            recheck_mock |= response.get("is_mock") is True
+            return response
+
+        judge = (
+            lambda context: generate_crowd_reflection(context, api_key=api_key)
+        ) if os.environ.get("CROWD_RECHECK_TOKEN") else None
+        checked = run_festival_graph(
+            crowd_tool, FestivalRequest("crowd", festival_id=festival_id), crowd_judge=judge,
+        )
+        if checked.outcome != "answered":
+            return result, True
+        return {
+            "ok": True,
+            "data": {"festival_id": festival_id, "status": "ok", "answer": checked.answer},
+            "is_mock": result.get("is_mock") is True or recheck_mock,
+        }, False
 
     with httpx2.Client(timeout=25.0) as client:
         for _ in range(3):
@@ -419,13 +474,21 @@ def run(job, step):
                     "used_tools": used_tools,
                     "is_mock": contains_mock_data,
                 }
+            if name == "get_crowd":
+                result, crowd_failed = heal_stale_crowd(result, args["festival_id"])
+                if crowd_failed:
+                    return {"answer": _CROWD_UNAVAILABLE + (" 시연용 모의 데이터입니다." if demo_run else ""),
+                            "used_tools": used_tools, "is_mock": demo_run}
+                if demo_run and result.get("is_mock") is True and result.get("data", {}).get("status") == "ok":
+                    return {"answer": result["data"]["answer"] + " 시연용 모의 데이터입니다.",
+                            "used_tools": used_tools, "is_mock": True}
             if name == "search_festivals":
                 result = _filter_search_result(result, args, job.query.reference_date)
                 festival_candidates = _search_candidates(result)
                 if selected_festival_id is None:
                     selected_festival_id = _exact_search_selection(args, festival_candidates)
             contains_mock_data = contains_mock_data or result.get("is_mock") is True
-            if result.get("is_mock") is True and os.environ.get(
+            if result.get("is_mock") is True and not (demo_run and name == "get_crowd") and os.environ.get(
                 "ASSISTANT_ALLOW_MOCK_DATA", "0"
             ).strip().lower() not in {"1", "true", "yes"}:
                 return {

@@ -10,8 +10,8 @@ import { clearDevAdminSession } from "@/features/admin/devSession";
 const navGroups = [
   { label: "", items: [{ href: "/admin", label: "운영 대시보드", icon: LayoutDashboard }] },
   { label: "운영관리", items: [
-    { href: "/admin/operations", label: "Auto-Healing 운영", icon: Activity },
-    { href: "/admin/operations/incidents", label: "장애 이력", icon: AlertTriangle },
+    { href: "/admin/operations", label: "Auto-Healing 모의 시험", icon: Activity },
+    { href: "/admin/operations/incidents", label: "로컬 시험 기록", icon: AlertTriangle },
     { href: "/admin/api-management", label: "외부 API 현황", icon: Cable },
     { href: "/admin/audit-logs", label: "관리자 활동 기록", icon: History },
   ] },
@@ -34,8 +34,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh bg-[#f5f6fa] text-slate-900 md:flex">
-      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-[#101321] text-white md:min-h-dvh md:w-[258px] md:border-b-0 md:border-r md:border-slate-800">
+    <div className="min-h-dvh bg-admin-canvas text-slate-900 md:flex">
+      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-admin-navy text-white md:min-h-dvh md:w-[258px] md:border-b-0 md:border-r md:border-slate-800">
         <Link href="/admin" className="flex h-[76px] items-center gap-3 border-b border-white/10 px-6">
           <span className="px-3 py-2"><BrandLogo className="h-auto w-[105px] brightness-0 invert" /></span>
           <span><span className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">Admin Console</span></span>

@@ -106,7 +106,9 @@ services:
       # 데이터 모드 (비우면 모의)
       FESTIVAL_DATA: ${FESTIVAL_DATA:-}
       ROUTE_PROVIDER: ${ROUTE_PROVIDER:-}
+      ROUTE_TMAP_DAILY_LIMIT: ${ROUTE_TMAP_DAILY_LIMIT:-10}
       ROUTE_STORE: ${ROUTE_STORE:-}
+      METRO_ELEVATOR_LIVE: ${METRO_ELEVATOR_LIVE:-false}
       CROWD_PROVIDER: ${CROWD_PROVIDER:-}
       ROAD_TRAFFIC_PROVIDER: ${ROAD_TRAFFIC_PROVIDER:-}
       FACILITIES_PROVIDER: ${FACILITIES_PROVIDER:-}
@@ -137,6 +139,8 @@ services:
       ASSISTANT_FESTIVAL_RUNNER: ${ASSISTANT_FESTIVAL_RUNNER:-}
       ASSISTANT_ALLOW_MOCK_DATA: ${ASSISTANT_ALLOW_MOCK_DATA:-}
       ASSISTANT_INTERNAL_API_BASE: http://127.0.0.1:8000/api/v1
+      HEALING_LAB_ENABLED: ${HEALING_LAB_ENABLED:-false}
+      HEALING_RUNS_DIR: /var/lib/noldaga/healing-runs
       CROWD_RECHECK_TOKEN: ${CROWD_RECHECK_TOKEN:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
@@ -162,6 +166,10 @@ services:
     pull_policy: never
     container_name: nol-web
     # NEXT_PUBLIC_* 와 /api/v1 프록시 주소(http://api:8000)는 이미지를 빌드할 때 굳는다(build.sh가 .env에서 넘김).
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      ADMIN_DEV_LOGIN_EMAIL: ${ADMIN_DEV_LOGIN_EMAIL:-}
+      ADMIN_DEV_LOGIN_PASSWORD: ${ADMIN_DEV_LOGIN_PASSWORD:-}
     ports:
       - "127.0.0.1:${NOL_WEB_PORT:-3000}:3000"
     depends_on:

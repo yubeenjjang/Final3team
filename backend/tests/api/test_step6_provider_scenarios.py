@@ -72,8 +72,16 @@ def test_R23_secondary_result_is_only_available_on_submit(
             "status": "unsupported",
             "reason": "2차 공급원은 버스 혼잡 근거를 주지 않아요(모의)",
         }
+    expected_recommendations = {
+        **mock["route_recommendations"],
+        "min_walk": {
+            **mock["route_recommendations"]["min_walk"],
+            "reason": "카카오가 제공한 도보 구간의 합계가 가장 짧아요. 첫·끝 도보는 포함되지 않아요.",
+        },
+    }
     assert ready == {
         **mock,
+        "route_recommendations": expected_recommendations,
         "route_request_id": ready["route_request_id"],
         "queried_at": ready["queried_at"],
         "provider": "kakao",

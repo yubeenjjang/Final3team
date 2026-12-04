@@ -16,7 +16,7 @@ docker/
 ├─ stop.sh      docker compose down   (볼륨은 남김, -v 막아 둠)
 ├─ restart.sh   stop → start
 ├─ compose/compose.yaml
-└─ backup/     DB 백업 db-backup-YYMMDD-hhmm.sql (Git 제외 — 실제 회원 데이터)
+└─ backup/     DB 백업. 시험용 db-backup-YYMMDD-hhmm-test.sql만 Git에 있음(개인정보 제거) · 실제 데이터 백업은 Git 제외
 ```
 
 - `VERSION` = 마지막으로 **빌드에 성공한** 시각 `YYMMDD-hhmm`(한국 시각). 이미지에는 `nol-<이름>:<VERSION>`과 `:latest`를 함께 붙입니다. 빌드할 때마다 바뀌므로 Git에는 올리지 않습니다(`docker/.gitignore`).
@@ -26,7 +26,7 @@ docker/
 ```bash
 # 준비: WSL 홈(~/)에 저장소를 받고(/mnt/c 아래 X — CRLF 문제), Docker(Engine+compose 또는 Desktop WSL 연동) 설치
 cp .env.example .env            # 설정 파일 만들기 (LF 줄바꿈). API 키는 실제 데이터가 필요할 때 DM으로 받아 채움
-cp <받은 백업>.sql docker/backup/   # 팀 데이터로 시작하려면 (비공개 경로로 받은 db-backup-YYMMDD-hhmm.sql)
+# 팀 데이터: 저장소의 시험용 백업(docker/backup/*-test.sql)으로 자동 복원 — 따로 할 일 없음
 ./docker/start.sh               # 끝. 처음 한 번은 몇 분 걸림
 # 화면: http://localhost:3000   상태: curl -s http://127.0.0.1:8000/api/v1/health → "db":"ok","redis":"ok"
 ./docker/stop.sh                # 내리기 (데이터 유지)
@@ -62,7 +62,8 @@ NOL_RESTORE=0 ./docker/start.sh                                         # 비어
 ```
 - 복원할 때 백업 안의 관리자 계정(`postgres`) 줄은 뺍니다 → 관리자 비밀번호는 `.env`의 `POSTGRES_PASSWORD` 그대로. 앱·서비스 계정 비밀번호는 이어서 `nol-role-passwords`가 `.env` 값으로 맞춥니다.
 - 백업 안의 DB 이름이 `.env`의 `DB_NAME`(기본 `noldaga`)과 같아야 합니다.
-- 백업에는 회원·채팅 등 실제 데이터와 계정 비밀번호 해시가 들어 있습니다. **`docker/backup/`은 Git에 올리지 않고**(`docker/.gitignore`), 팀원에게는 비공개 경로로만 전달합니다.
+- 실제 데이터 백업에는 회원·채팅과 계정 비밀번호 해시가 들어 있습니다. **Git에 올리지 않고**(`docker/.gitignore`), 팀원에게는 비공개 경로로만 전달합니다.
+- Git에 올리는 것은 **시험용 백업 `db-backup-YYMMDD-hhmm-test.sql`**(이름 끝 `-test`)뿐입니다. 만드는 법: 실제 백업을 따로 띄운 DB에 복원 → 회원 관련 표(users·profiles·chat_*·companion_*·friend*·favorites·notifications·reports·route_requests·route_results 등)를 비움 → API로 시험 계정(`test1~3@example.com`)과 친구·채팅·동행을 만듦 → `refresh_tokens` 삭제 → `pg_dumpall`에서 `ALTER ROLE ... PASSWORD` 값 제거 → 원래 이메일·닉네임·채팅 문장이 남지 않았는지 검사 → 새 DB에 복원해 로그인 확인.
 - 이미 데이터가 있는 DB를 백업으로 되돌리려면 자동 복원이 아니라 직접 해야 합니다(되돌릴 수 없는 작업이라 스크립트가 하지 않음).
 
 ## 컨테이너

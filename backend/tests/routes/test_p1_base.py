@@ -40,7 +40,11 @@ def test_P1_candidate_keys_match_mock(
         festival_id=festival.festival_id,
         destination=PlaceEndpoint(query="예시 장소"),
     )
-    assert set(result.candidates[0]) == set(_candidate(request, festival, secondary=tier == "secondary"))
+    expected_keys = set(_candidate(request, festival, secondary=tier == "secondary"))
+    if provider == "kakao":
+        expected_keys.add("walk_m_scope")
+        assert result.candidates[0]["walk_m_scope"] in {"whole_route", "provided_segments_only"}
+    assert set(result.candidates[0]) == expected_keys
     assert result.provider == provider
     assert result.provider_tier == tier
     assert datetime.fromisoformat(result.queried_at).utcoffset() == timedelta(hours=9)

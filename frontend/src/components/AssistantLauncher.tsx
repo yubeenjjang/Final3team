@@ -7,17 +7,27 @@ import { Bot, Sparkles } from "lucide-react";
 export function AssistantLauncher() {
   const pathname = usePathname() ?? "/";
 
-  if (pathname === "/assistant") return null;
+  if (pathname === "/assistant" || pathname === "/auth/login" || pathname === "/auth/signup") {
+    return null;
+  }
+
+  const festivalId = pathname.match(
+    /^\/festivals\/(fst_[A-Za-z0-9]+)\/?$/
+  )?.[1];
+
+  const assistantHref = festivalId
+    ? `/assistant?festival_id=${encodeURIComponent(festivalId)}`
+    : "/assistant";
 
   return (
     <Link
-      href="/assistant"
+      href={assistantHref}
       aria-label="AI 챗봇 열기"
-      className="assistant-launcher group fixed z-40 grid h-14 w-14 place-items-center rounded-full border-2 border-surface bg-brand text-surface shadow-[0_10px_28px_rgba(247,79,133,0.38)] transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25"
+      className="assistant-launcher group fixed z-40 grid h-14 w-14 place-items-center rounded-full border-2 border-surface bg-ink text-surface shadow-[0_10px_28px_rgba(52,53,54,0.32)] transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/35"
     >
       <Bot className="h-7 w-7" strokeWidth={2.2} aria-hidden="true" />
       <Sparkles
-        className="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-surface p-0.5 text-brand"
+        className="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-ink p-0.5 text-surface ring-2 ring-surface"
         strokeWidth={2.4}
         aria-hidden="true"
       />

@@ -68,18 +68,57 @@ export interface RouteLeg {
   stops?: RouteStop[] | null;
 }
 
+export interface ElevatorStatus {
+  station?: string | null;
+  line?: string | null;
+  role?: "board" | "transfer" | "alight";
+  status?: "available" | "maintenance" | "none" | "unknown";
+  exits?: string[] | null;
+  maintenance_exits?: string[] | null;
+}
+
 export interface RouteCandidate {
   candidate_id: string;
   summary: string;
   duration_min: number | null;
   walk_m: number | null;
+  walk_m_scope?: "whole_route" | "provided_segments_only" | null;
   transfers: number | null;
   fare_krw?: number | null;
   legs: RouteLeg[];
   accessible_status?: "verified" | "partially_verified" | "unverified" | "blocked";
   accessibility_score?: number | null;
   accessibility_reason?: string | null;
+  elevator_status?: ElevatorStatus[] | null;
+  unverified_segments?: { type: string; reason: string }[] | null;
   crowd_evidence?: { status?: string; score?: number | null; coverage?: number | null };
+  crowd_evidence_v2?: CrowdEvidenceV2 | null;
+}
+
+export interface CrowdObservationV2 {
+  area_id?: string | null;
+  station_id?: string | null;
+  role?: string | null;
+  level?: string | null;
+  source?: string | null;
+  observed_at?: string | null;
+  status?: string | null;
+}
+
+export interface CrowdEvidenceV2 {
+  status?: string;
+  score?: number | null;
+  coverage_scope?: "whole_route" | "provided_walk_only" | null;
+  first_access_walk_missing?: boolean;
+  last_access_walk_missing?: boolean;
+  components?: { P?: number | null; S?: number | null; R?: number | null; T?: number | null; F?: number | null };
+  coverage?: { P_time?: number | null; P_distance?: number | null; S?: number | null };
+  reasons?: string[];
+  signals?: {
+    P?: { status?: string; areas?: CrowdObservationV2[] };
+    S?: { status?: string; points?: CrowdObservationV2[]; deduplicated_count?: number };
+    R?: { status?: string; score?: number | null; included_in_score?: boolean };
+  };
 }
 
 export interface RouteRecommendation {
@@ -111,7 +150,13 @@ export interface ReadyRoute extends RouteResponse {
   origin: RouteEndpoint;
   destination: RouteEndpoint;
   route_candidates: RouteCandidate[];
+  is_mock?: boolean;
+  score_version?: string | null;
   crowd_comparison_status?: "compared" | "insufficient";
+  crowd_comparison_reason?: string | null;
+  crowd_evidence_kind?: "observed" | "synthetic" | "unknown" | string | null;
+  recommended_candidate_id?: string | null;
+  ranked_comparable_candidate_ids?: string[];
   direction?: RouteDirection;
   route_recommendations?: Partial<Record<RoutePreference, RouteRecommendation>>;
 }

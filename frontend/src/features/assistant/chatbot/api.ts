@@ -54,8 +54,16 @@ export async function askAssistant(
   signal: AbortSignal,
   conversation?: AssistantConversation,
 ): Promise<AssistantAnswer> {
+  const crowdDemoRequestId =
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_CROWD_DEMO_ENABLED === "true" &&
+    festivalId === "fst_01M835B57450M888RBNEFVRWWA" &&
+    message.trim() === "서울빛초롱축제 주변 혼잡도를 알려줘" &&
+    !conversation
+      ? process.env.NEXT_PUBLIC_CROWD_DEMO_REQUEST_ID
+      : undefined;
   const request: AssistantRequest = {
-    request_id: createRequestId(),
+    request_id: crowdDemoRequestId ?? createRequestId(),
     message,
     conversation_id: conversation?.id,
     context: festivalId ? { festival_id: festivalId } : undefined,
@@ -77,7 +85,7 @@ export async function askAssistant(
     const run = await apiGet<AssistantRun>(`/assistant/runs/${encodeURIComponent(run_id)}`, {
       headers: { "X-Run-Access-Token": run_access_token },
       signal,
-      timeoutMs: 10_000,
+      timeoutMs: crowdDemoRequestId ? 60_000 : 10_000,
       skipAuthRefresh: true,
     });
     const status = run.run_status ?? run.status;

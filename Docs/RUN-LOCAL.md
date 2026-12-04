@@ -10,8 +10,7 @@
 git clone https://github.com/yubeenjjang/Final3team.git ~/Final3team   # 1. 받기 (WSL 홈 아래!)
 cd ~/Final3team
 cp .env.example .env                                                   # 2. 설정 파일
-cp ~/받은파일/db-backup-YYMMDD-hhmm.sql docker/backup/                  # 3. 팀 데이터 (선택)
-./docker/start.sh                                                      # 4. 실행 — 끝
+./docker/start.sh                                                      # 3. 실행 — 끝 (시험용 팀 데이터 자동 복원)
 ```
 
 브라우저에서 **http://localhost:3000** 을 엽니다. 처음 한 번은 이미지를 만드느라 몇 분 걸립니다.
@@ -111,18 +110,19 @@ cp .env.example .env
 - `NEXT_PUBLIC_*`(지도 키 등)를 바꾸면 화면을 다시 빌드해야 합니다: `./docker/build.sh frontend && ./docker/restart.sh`
 - 카카오 지도 키는 **카카오 콘솔에 등록된 주소**에서만 동작합니다. 로컬은 `http://localhost:3000` 으로 접속하세요.
 
-## 3. 팀 데이터 넣기 (선택)
+## 3. 팀 데이터 (시험용 백업 — 따로 할 일 없음)
 
-DB 백업 파일(`db-backup-YYMMDD-hhmm.sql`)을 팀 비공개 경로로 받아 `docker/backup/` 에 넣습니다.
+저장소에 **개인정보를 지운 시험용 백업** `docker/backup/db-backup-YYMMDD-hhmm-test.sql`이 들어 있습니다. 처음 실행할 때 DB가 비어 있으면 이 파일로 **자동 복원**합니다.
 
-```bash
-mkdir -p docker/backup
-cp ~/받은파일/db-backup-261202-1605.sql docker/backup/
-```
+| 들어 있는 것 | 내용 |
+|---|---|
+| 공공 데이터 | 축제 879건(화면 878건), 주변 시설 20,313건, 5유형 판정 305건, 축제 원문·출처·변경 기록 |
+| 시험 계정 3개 | `test1@example.com`·`test2@example.com`·`test3@example.com` / 비밀번호 `Noldaga2026!` / 닉네임 시험사용자1~3 |
+| 시험 활동 | 친구(1↔2, 1↔3), 1:1 채팅(1↔2), 서울빛초롱축제 동행 글(1이 작성, 3이 참여)과 단체 채팅, 찜 2개 |
+| 빠진 것 | 실제 회원·프로필·채팅·동행·친구·알림·신고·귀가 요청과 TMAP 경로 응답 |
 
-- 처음 실행할 때 DB가 비어 있으면 **가장 최근 백업으로 자동 복원**합니다(축제 879건·회원 등).
-- 백업이 없으면 빈 DB로 시작합니다(표는 자동으로 만들어지지만 축제·회원이 0건).
-- 백업에는 실제 회원 데이터가 들어 있습니다. **Git에 올라가지 않게 막혀 있지만, 다른 곳에 올리거나 공유하지 마세요.**
+- 실제 회원 데이터가 든 백업(`db-backup-YYMMDD-hhmm.sql`, `-test` 없음)은 **Git에 올리지 않습니다**. 꼭 필요하면 오현에게 비공개로 받아 `docker/backup/`에 넣고 `RESTORE_FILE=docker/backup/<파일> ./docker/start.sh`로 지정합니다. 이 파일은 다른 곳에 올리거나 공유하지 마세요.
+- 자동 복원은 파일 이름의 시각이 가장 늦은 백업을 고릅니다. 시험용 백업이 더 새것이면 시험용으로 복원됩니다.
 
 ## 4. 실행
 
@@ -183,7 +183,7 @@ nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
 | `DB 볼륨 'nol-db'이 이미 있는데 .env의 POSTGRES_PASSWORD가 비어 있습니다` | `.env`를 새로 만들어 예전 비밀번호를 잃음 → 예전 `.env`의 값을 넣기. 예전 데이터가 필요 없으면 아래 "처음부터 다시" |
 | `nol-api`가 `unhealthy` | `docker logs nol-api` 확인. DB 접속 오류면 `docker logs nol-role-passwords`·`nol-migrate` 확인 |
 | 화면은 뜨는데 지도가 안 나옴 | `NEXT_PUBLIC_KAKAO_JS_KEY` 비어 있음, 또는 `localhost:3000`이 아닌 주소로 접속. 키를 넣었으면 `./docker/build.sh frontend && ./docker/restart.sh` |
-| 축제가 0건 | 백업 없이 시작함 → 아래 "처음부터 다시" 후 백업을 넣고 `start.sh` |
+| 축제가 0건 | 백업 없이 시작함(`docker/backup/`의 `-test.sql`이 없음) → `git pull`로 받은 뒤 아래 "처음부터 다시" |
 | 빌드 중 멈추거나 `Killed` | WSL 메모리 부족 → 0-3 참고 |
 
 ### 처음부터 다시 (내 컴퓨터 DB를 지우고 백업으로 새로 시작)
@@ -200,7 +200,7 @@ docker volume rm nol-db           # DB 데이터 삭제 (되돌릴 수 없음)
 
 ## 8. 지켜 주세요
 
-- `.env`와 `docker/backup/`의 파일은 **절대 Git·채널·문서에 올리지 않습니다**(둘 다 Git 제외로 막혀 있음).
+- `.env`와 실제 회원 데이터 백업(`docker/backup/`의 `-test`가 아닌 파일)은 **절대 Git·채널·문서에 올리지 않습니다**(둘 다 Git 제외로 막혀 있음). Git에는 개인정보를 지운 `-test.sql`만 올라갑니다.
 - TMAP(`ROUTE_PROVIDER=real`)·OpenAI(`ASSISTANT_PROVIDER=openai`)를 켤 때는 **팀에 먼저 알립니다**(하루 10회 한도·비용).
 - 이 구성은 **각자 컴퓨터 전용 DB**를 씁니다. 여기서 만든 회원·채팅은 다른 사람·공용 서버에 보이지 않습니다.
 - 포트는 내 컴퓨터(`127.0.0.1`)에만 열립니다. 외부에 열지 않습니다.

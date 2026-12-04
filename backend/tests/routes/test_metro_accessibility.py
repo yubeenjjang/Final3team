@@ -286,6 +286,26 @@ def test_evaluate_candidate_four_statuses_and_no_subway() -> None:
 # 4. 정렬 규칙: accessible일 때만 blocked 맨 뒤 + 점수 내림차순, 다른 preference 불변
 # ---------------------------------------------------------------------------
 
+def test_reason_marks_estimated_walk_only_when_requested() -> None:
+    """카카오처럼 첫·끝 도보를 추정한 공급원이면 이유 문장의 도보 거리에 '약'을 붙인다."""
+    legs = [
+        {"mode": "subway", "line": "수도권1호선", "stops": [{"name": "시청"}, {"name": "서울역"}]},
+    ]
+    exact = ma.evaluate_candidate_accessibility(_subway_candidate(1, legs, walk_m=420))
+    estimated = ma.evaluate_candidate_accessibility(_subway_candidate(1, legs, walk_m=420), walk_estimated=True)
+    bus_only = ma.evaluate_candidate_accessibility(
+        _subway_candidate(2, [{"mode": "bus", "line": "421"}], walk_m=340), walk_estimated=True,
+    )
+
+    assert "도보 420m" in str(exact["accessibility_reason"])
+    assert "약" not in str(exact["accessibility_reason"])
+    assert "도보 약 420m" in str(estimated["accessibility_reason"])
+    assert "도보 약 340m" in str(bus_only["accessibility_reason"])
+    assert [c["accessibility_reason"] for c in ma.attach_accessibility(
+        [_subway_candidate(1, legs, walk_m=420)], walk_estimated=True,
+    )] == [estimated["accessibility_reason"]]
+
+
 def test_accessible_ranking_puts_blocked_last_and_keeps_other_preferences_unchanged() -> None:
     # c1: 가장 빠르지만 망원역 보수중(blocked)
     c1 = _subway_candidate(

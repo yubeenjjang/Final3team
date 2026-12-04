@@ -4,9 +4,10 @@ import { resetMockDataDetected } from "@/lib/api/client";
 import { MockBadge } from "@/components/MockBadge";
 import { KakaoMap } from "@/components/KakaoMap";
 import { ReturnRouteView } from "./ReturnRouteView";
-import { storeRouteAccess, type ReadyRoute, type ReturnRouteRequest } from "./api";
+import { storeRouteAccess, type ReadyRoute, type ReturnRouteRequest, type RouteCandidate } from "./api";
 import { RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
+import { crowdUnavailableReason, recommendationForRoute } from "./routeComparisonFallback";
 
 vi.mock("@/components/KakaoMap", () => ({ KakaoMap: vi.fn(() => null) }));
 
@@ -79,6 +80,25 @@ function findRoute() {
 
 function submittedRequest(callIndex: number) {
   return JSON.parse(String(fetchApi.mock.calls[callIndex]?.[1]?.body)) as ReturnRouteRequest;
+}
+
+async function openAccessibleRecommendation(candidate: RouteCandidate) {
+  storeRouteAccess(ACCESS);
+  reply({
+    ...ROUTE,
+    route_candidates: [candidate],
+    route_recommendations: {
+      ...ROUTE.route_recommendations,
+      accessible: {
+        status: "available",
+        candidate_id: candidate.candidate_id,
+        reason: candidate.accessibility_reason ?? "이동 편의 정보를 비교했어요.",
+      },
+    },
+  });
+  render(<ReturnRouteView routeId={ACCESS.id} />);
+  await flush();
+  return screen.getByRole("button", { name: /이동 편한/ });
 }
 
 describe("F8 return route flow", () => {
@@ -416,6 +436,141 @@ describe("F8 return route flow", () => {
     ]);
   });
 
+  it("shows a recommended route that comes after the first three candidates", async () => {
+    const first = ROUTE.route_candidates[0];
+    const others = [2, 3, 4, 5].map((n) => ({
+      ...first,
+      candidate_id: `c${n}`,
+      summary: `후보 ${n}`,
+    })) satisfies (typeof ROUTE)["route_candidates"];
+    reply({ ...ROUTE, route_candidates: [first, ...others], route_recommendations: {
+      fastest: { status: "available", candidate_id: "c1", reason: "가장 빠름" },
+      accessible: { status: "available", candidate_id: "c5", reason: "엘리베이터 확인" },
+    } });
+    window.history.replaceState(null, "", `/routes/return?${new URLSearchParams(ACCESS)}`);
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+
+    expect(screen.getByRole("button", { name: /이동 편한 · 후보 5/ })).toBeInTheDocument();
+  });
+
+  it("shows elevator exits at the matching stations and lines in the accessible route", async () => {
+    const unverifiedWalk = "도보 구간의 계단·경사 정보는 확인되지 않았어요.";
+    const source = "지하철 승강기 정보 출처: 서울교통공사 승강기 가동현황(공공누리)";
+    const card = await openAccessibleRecommendation({
+      ...ROUTE.route_candidates[0],
+      summary: "충무로에서 잠실까지",
+      walk_m: 340,
+      accessible_status: "verified",
+      accessibility_score: 69,
+      accessibility_reason: "이동 편의 정보가 확인된 경로예요 · 환승 1번 · 도보 약 340m · 잠실역 1번 출입구",
+      legs: [
+        { mode: "subway", duration_min: 4, line: "지하철 4호선", stops: [
+          { name: "충무로역" }, { name: "동대문 역사문화공원(DDP)" },
+        ] },
+        { mode: "subway", duration_min: 22, line: "수도권 2호선", stops: [
+          { name: "동대문역사문화공원역" }, { name: "잠실(송파구청)" },
+        ] },
+      ],
+      elevator_status: [
+        { station: "충무로", line: "4호선", role: "board", status: "available", exits: ["7번 출입구"] },
+        { station: "동대문역사문화공원", line: "4호선", role: "transfer", status: "available", exits: ["4번 출입구"] },
+        { station: "동대문역사문화공원", line: "2호선", role: "transfer", status: "available", exits: ["1번 출입구"] },
+        { station: "잠실", line: "2호선", role: "alight", status: "available", exits: ["1번 출입구", "6번 출입구"] },
+      ],
+      unverified_segments: [{ type: "walk_slope_stairs", reason: unverifiedWalk }],
+    });
+
+    expect(within(card).getByText("엘리베이터 정보 확인")).toBeInTheDocument();
+    expect(screen.getAllByText("엘리베이터 정보 확인")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /^가장 빠른/ }));
+    expect(screen.getByText("엘리베이터 7번 출입구")).toBeInTheDocument();
+    expect(screen.queryByText(unverifiedWalk)).not.toBeInTheDocument();
+    expect(screen.queryByText(source)).not.toBeInTheDocument();
+
+    fireEvent.click(card);
+    const detail = within(screen.getByTestId("route-detail-c1"));
+    for (const [label, stop] of [
+      ["엘리베이터 7번 출입구", "승차충무로역"],
+      ["엘리베이터 4번 출입구", "하차동대문 역사문화공원(DDP)"],
+      ["엘리베이터 1번 출입구", "승차동대문역사문화공원역"],
+      ["엘리베이터 1번 출입구 외 1곳", "하차잠실(송파구청)"],
+    ]) {
+      expect(detail.getByText(label).closest("p")).toHaveTextContent(stop);
+    }
+    expect(detail.getByText("확인하지 못한 정보")).toBeInTheDocument();
+    expect(detail.getByText(unverifiedWalk)).toBeInTheDocument();
+    expect(detail.getByText(source)).toBeInTheDocument();
+  });
+
+  it("shows a blocked elevator at the matching subway stop even when its line label differs", async () => {
+    const card = await openAccessibleRecommendation({
+      ...ROUTE.route_candidates[0],
+      accessible_status: "blocked",
+      accessibility_reason: "신당역 엘리베이터 점검 중이에요",
+      legs: [
+        { mode: "bus", duration_min: 5, stops: [{ name: "신당역" }, { name: "신당역 앞" }] },
+        { mode: "subway", duration_min: 12, line: "6호선", stops: [{ name: "신당역" }, { name: "응암역" }] },
+      ],
+      elevator_status: [
+        { station: "신당", line: "2호선", role: "alight", status: "available", exits: ["1번 출입구"] },
+        { station: "신당", line: "2호선", role: "board", status: "maintenance", exits: [], maintenance_exits: ["2번 출입구"] },
+      ],
+    });
+
+    expect(within(card).getByText("점검·없음 역 포함")).toBeInTheDocument();
+    fireEvent.click(card);
+    const detail = within(screen.getByTestId("route-detail-c1"));
+    expect(detail.getByText("엘리베이터 점검 중(2번 출입구)").closest("p")).toHaveTextContent("승차신당역");
+    expect(detail.queryByText("엘리베이터 1번 출입구")).not.toBeInTheDocument();
+  });
+
+  it("keeps a legacy accessible route detail without elevator information", async () => {
+    const card = await openAccessibleRecommendation(ROUTE.route_candidates[0]);
+    fireEvent.click(card);
+
+    expect(screen.queryByText(/엘리베이터|승강기|일부 역 확인|점검·없음 역 포함/)).not.toBeInTheDocument();
+    const detail = screen.getByTestId("route-detail-c1");
+    expect(detail).toHaveTextContent("승차시청역");
+    expect(detail).toHaveTextContent("하차서울역");
+    expect(within(detail).queryByText("확인하지 못한 정보")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { status: "partially_verified", elevator: undefined, badge: "승강기 확인 대상 없음", detailLabel: undefined },
+    { status: "partially_verified", elevator: "available", badge: "일부 역 확인", detailLabel: "엘리베이터 이용 가능" },
+    { status: "unverified", elevator: "unknown", badge: "승강기 정보 미확인", detailLabel: "승강기 정보 없음" },
+    { status: "blocked", elevator: "none", badge: "점검·없음 역 포함", detailLabel: "지상 엘리베이터 없음" },
+    { status: "blocked", elevator: "maintenance", badge: "점검·없음 역 포함", detailLabel: "엘리베이터 점검 중" },
+  ] as const)("shows the accessible route badge for elevator status $elevator", async ({ status, elevator, badge, detailLabel }) => {
+    const card = await openAccessibleRecommendation({
+      ...ROUTE.route_candidates[0],
+      legs: elevator ? ROUTE.route_candidates[0].legs : [{ mode: "walk", duration_min: 6 }],
+      accessible_status: status,
+      elevator_status: elevator ? [{ station: "시청", status: elevator }] : [],
+    });
+
+    expect(within(card).getByText(badge)).toBeInTheDocument();
+    fireEvent.click(card);
+    if (detailLabel) {
+      expect(screen.getByText(detailLabel).closest("p")).toHaveTextContent("승차시청역");
+    } else {
+      expect(screen.queryByText(/지하철 승강기 정보 출처/)).not.toBeInTheDocument();
+    }
+  });
+
+  it("marks Kakao walking distance as an estimate", async () => {
+    reply({ ...ROUTE, provider: "kakao", route_recommendations: {
+      fastest: { status: "available", candidate_id: "c1", reason: "가장 빠름" },
+    } });
+    window.history.replaceState(null, "", `/routes/return?${new URLSearchParams(ACCESS)}`);
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+
+    expect(screen.getAllByText("도보 약 650m").length).toBeGreaterThan(0);
+    expect(screen.queryByText("도보 650m")).not.toBeInTheDocument();
+  });
+
   it("stops lookups when leaving the page", async () => {
     const { unmount } = await openWithFestival();
     reply(QUEUED, 202);
@@ -469,5 +624,134 @@ describe("F8 return route flow", () => {
     expect(screen.getByTestId("route-detail-c3")).toBeInTheDocument();
     expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("준비 중");
     expect(fetchApi).toHaveBeenCalledTimes(2);
+  });
+
+  it("selects the v2 recommendation among three candidates and keeps the map, card, and other buttons aligned", async () => {
+    await openWithFestival();
+    const first = ROUTE.route_candidates[0];
+    const second = { ...first, candidate_id: "c2", summary: "두 번째 경로", duration_min: 42 };
+    const third = { ...first, candidate_id: "c3", summary: "혼잡 비교 경로", duration_min: 44,
+      legs: [{ mode: "walk", duration_min: 7, path: [[37.5759, 126.9768], [37.58, 126.99]] }] };
+    const evidence = { status: "comparable", score: 21.4,
+      components: { P: 20, S: 30, R: null, T: 10, F: 0 },
+      coverage: { P_time: 0.8, P_distance: 0.7, S: 0.9 },
+      signals: { P: { status: "available", areas: [{ status: "available", level: "보통", source: "seoul_citydata", observed_at: "2026-12-02T18:00:00+09:00" }] },
+        S: { status: "available", points: [{ status: "available", level: "여유", source: "seoul_citydata", observed_at: "2026-12-02T18:00:00+09:00" }] },
+        R: { status: "not_applicable", score: null, included_in_score: false } } };
+    reply({ ...ROUTE, is_mock: false, score_version: "crowd-v2", crowd_comparison_status: "compared",
+      crowd_evidence_kind: "observed", recommended_candidate_id: "c3",
+      ranked_comparable_candidate_ids: ["c3", "c1"],
+      route_candidates: [first, second, { ...third, crowd_evidence_v2: evidence }],
+      route_recommendations: { ...ROUTE.route_recommendations,
+        less_crowded: { status: "available", candidate_id: "c3", reason: "관측된 구간을 비교했어요." },
+        min_walk: { status: "available", candidate_id: "c2", reason: "도보 최소" } } });
+
+    findRoute();
+    await flush();
+    const crowdCard = screen.getByRole("button", { name: /혼잡 적은 · 혼잡 비교 경로/ });
+    fireEvent.click(crowdCard);
+    expect(crowdCard).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("route-detail-c3")).toBeInTheDocument();
+    expect(map.mock.lastCall?.[0].styledPolylines).toEqual([
+      expect.objectContaining({ id: "walk-0", path: third.legs[0].path }),
+    ]);
+    expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("혼잡 비교 점수 21.40점");
+    expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("지하철역 주변 인구 혼잡도");
+    expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("서울시 실시간 도시데이터");
+    expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("12월 2일 오후 6:00");
+    fireEvent.click(screen.getByRole("button", { name: /도보 최소 · 두 번째 경로/ }));
+    expect(screen.getByTestId("route-detail-c2")).toBeInTheDocument();
+    expect(screen.getByTestId("route-detail-c2")).not.toHaveTextContent("보행 구간 주변 인구 혼잡도");
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps v2 insufficient and legacy responses on the default route without a crowd fallback", async () => {
+    await openWithFestival();
+    reply({ ...ROUTE, is_mock: false, score_version: "crowd-v2", crowd_comparison_status: "insufficient",
+      crowd_comparison_reason: "population_collection_timeout", recommended_candidate_id: null,
+      route_recommendations: { ...ROUTE.route_recommendations, less_crowded: { status: "insufficient", candidate_id: null, reason: "internal" } } });
+    findRoute();
+    await flush();
+    expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("혼잡 정보 조회 시간이 부족해 기본 경로를 보여드려요.");
+    expect(screen.getByRole("button", { name: /가장 빠른/ })).toHaveAttribute("aria-pressed", "true");
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows observed partial evidence after a coverage gap without inventing a recommendation", async () => {
+    await openWithFestival();
+    const first = { ...ROUTE.route_candidates[0], crowd_evidence_v2: {
+      status: "insufficient", score: null, coverage_scope: "provided_walk_only" as const,
+      coverage: { P_time: 1, P_distance: 1, S: 0.75 },
+      signals: { P: { status: "available", areas: [{ status: "available", level: "여유", source: "seoul_citydata", observed_at: "2026-12-03T11:05:00+09:00" }] },
+        S: { status: "available", points: [{ status: "available", level: "붐빔", source: "seoul_citydata", observed_at: "2026-12-03T11:05:00+09:00" }] } } } };
+    const second = { ...ROUTE.route_candidates[0], candidate_id: "c2", summary: "관측 없는 경로", duration_min: 42 };
+    reply({ ...ROUTE, is_mock: false, score_version: "crowd-v2", crowd_evidence_kind: "observed",
+      crowd_comparison_status: "insufficient", crowd_comparison_reason: "coverage_gap", recommended_candidate_id: null,
+      route_candidates: [first, second], route_recommendations: { ...ROUTE.route_recommendations,
+        less_crowded: { status: "insufficient", candidate_id: null, reason: "coverage gap" } } });
+    findRoute();
+    await flush();
+    expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("관측 범위가 달라");
+    expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("준비 중");
+    fireEvent.click(screen.getByText(/경로 1 ·/));
+    const evidence = screen.getByRole("region", { name: "실제 관측 혼잡 정보" });
+    expect(evidence).toHaveTextContent("제공된 도보 시간 관측 100% · 거리 관측 100%");
+    expect(evidence).toHaveTextContent("대상 역 관측 75%");
+    expect(evidence).toHaveTextContent("확인된 구간의 혼잡 정보");
+    expect(evidence).not.toHaveTextContent("혼잡 비교 점수");
+    expect(evidence).toHaveTextContent("12월 3일 오전 11:05");
+    expect(screen.getByText("여유")).toHaveClass("bg-crowd-green");
+    expect(screen.getByText("붐빔")).toHaveClass("bg-crowd-red");
+    fireEvent.click(screen.getByText(/경로 2 · 관측 없는 경로/));
+    expect(screen.getByText("관측 정보 없음")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /가장 빠른/ }));
+    expect(screen.getByTestId("route-detail-c1")).not.toHaveTextContent("보행 구간 주변 인구 혼잡도");
+  });
+
+  it("does not present synthetic v2 evidence as observed crowd information", async () => {
+    await openWithFestival();
+    const candidate = { ...ROUTE.route_candidates[0], crowd_evidence_v2: { status: "comparable", score: 15 } };
+    reply({ ...ROUTE, is_mock: true, score_version: "crowd-v2", crowd_comparison_status: "compared",
+      crowd_evidence_kind: "synthetic", recommended_candidate_id: "c1", route_candidates: [candidate],
+      route_recommendations: { ...ROUTE.route_recommendations,
+        less_crowded: { status: "available", candidate_id: "c1", reason: "synthetic" } } });
+    findRoute();
+    await flush();
+    expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("준비 중");
+    expect(screen.queryByRole("region", { name: "실제 관측 혼잡 정보" })).not.toBeInTheDocument();
+  });
+
+  it("uses the same v2 recommendation after A04 acceptance and A05 completion", async () => {
+    await openWithFestival();
+    const first = ROUTE.route_candidates[0];
+    const second = { ...first, candidate_id: "c2", summary: "관측 경로", crowd_evidence_v2: { status: "comparable", score: 30 } };
+    reply(QUEUED, 202);
+    reply({ ...ROUTE, is_mock: false, score_version: "crowd-v2", crowd_comparison_status: "compared",
+      crowd_evidence_kind: "observed", recommended_candidate_id: "c2", route_candidates: [first, second],
+      route_recommendations: { ...ROUTE.route_recommendations,
+        less_crowded: { status: "available", candidate_id: "c2", reason: "관측된 구간을 비교했어요." } } });
+    findRoute();
+    await flush(2000);
+    fireEvent.click(screen.getByRole("button", { name: /혼잡 적은 · 관측 경로/ }));
+    expect(screen.getByTestId("route-detail-c2")).toBeInTheDocument();
+    expect(fetchApi).toHaveBeenCalledTimes(3);
+    expect(fetchApi.mock.calls[2][1]?.method).toBe("GET");
+  });
+});
+
+describe("v2 crowd recommendation guards", () => {
+  it.each([
+    ["missing_access_walk", "출발·도착 도보 구간"],
+    ["insufficient_walk_observation", "신선한 보행·역 주변"],
+    ["population_area_budget_exceeded", "확인할 구역이 많아"],
+  ])("explains %s without guessing a route", (reason, message) => {
+    expect(crowdUnavailableReason(reason)).toContain(message);
+  });
+
+  it("does not use a legacy crowd score when v2 fields are absent", () => {
+    const route: ReadyRoute = { ...ROUTE, is_mock: false, crowd_comparison_status: "compared",
+      route_recommendations: { ...ROUTE.route_recommendations, less_crowded: undefined },
+      route_candidates: [{ ...ROUTE.route_candidates[0], crowd_evidence: { status: "comparable", score: 95 } }] };
+    expect(recommendationForRoute(route, "less_crowded")).toMatchObject({ status: "insufficient", candidate_id: null });
   });
 });

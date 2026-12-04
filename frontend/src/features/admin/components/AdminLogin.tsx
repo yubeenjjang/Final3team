@@ -41,7 +41,7 @@ export function AdminLogin({ demoEnabled, devEmail = "", devPassword = "" }: { d
   }
 
   return (
-    <div className="grid min-h-dvh bg-[#101321] lg:grid-cols-[1.1fr_.9fr]">
+    <div className="grid min-h-dvh bg-admin-navy lg:grid-cols-[1.1fr_.9fr]">
       <section className="relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-20">
         <div className="absolute -left-40 -top-40 h-[560px] w-[560px] rounded-full bg-rose-500/15 blur-3xl" />
         <Link href="/" className="relative inline-flex w-fit items-center gap-3"><span className="px-5 py-3"><BrandLogo priority className="h-auto w-[180px] brightness-0 invert" /></span></Link>

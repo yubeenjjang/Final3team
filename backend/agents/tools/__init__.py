@@ -49,6 +49,7 @@ class ToolExecutor:
         *,
         timeout_s: float = 5.0,
         transport: Transport = _http_transport,
+        crowd_demo_scenario: str | None = None,
     ) -> None:
         if allowed_tools not in (FESTIVAL_TOOLS, ROUTE_TOOLS):
             raise ValueError("알 수 없는 에이전트 도구 권한입니다")
@@ -58,6 +59,7 @@ class ToolExecutor:
         self.allowed_tools = allowed_tools
         self.timeout_s = timeout_s
         self.transport = transport
+        self.crowd_demo_scenario = crowd_demo_scenario
         self._route_tokens: dict[str, str] = {}
         self._operation_keys: dict[str, str] = {}
         self._operation_bodies: dict[str, str] = {}
@@ -126,6 +128,19 @@ class ToolExecutor:
             path = "/festivals/" + quote(festival_id, safe="")
             if name == "get_crowd":
                 path += "/crowd"
+                if self.crowd_demo_scenario is not None:
+                    if self.crowd_demo_scenario not in {"recovered", "failed", "repeated"}:
+                        return self._failure("VALIDATION_ERROR", "혼잡 시연 설정이 올바르지 않습니다")
+                    token = os.environ.get("CROWD_RECHECK_TOKEN", "")
+                    if not token:
+                        return self._failure("CROWD_RECHECK_NOT_CONFIGURED", "혼잡 재조회 설정이 없습니다")
+                    headers["X-Crowd-Recheck-Token"] = token
+                    headers["X-Crowd-Demo-Request-ID"] = os.environ.get("ASSISTANT_CROWD_DEMO_REQUEST_ID", "")
+                    if args.get("recheck") is True:
+                        scenario = {"recovered": "demo_fresh", "failed": "demo_source_error", "repeated": "demo_stale"}[self.crowd_demo_scenario]
+                    else:
+                        scenario = "demo_stale"
+                    headers["X-Mock-Scenario"] = scenario
                 if args.get("recheck") is True:
                     token = os.environ.get("CROWD_RECHECK_TOKEN", "")
                     if not token:
