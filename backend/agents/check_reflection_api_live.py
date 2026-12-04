@@ -21,11 +21,14 @@ from agents.tools import FESTIVAL_TOOLS, ToolExecutor
 
 
 def run_api_scenario(executor: ToolExecutor, judge: Callable[[dict], dict], *,
-                     as_of: date, model: str = DEFAULT_MODEL) -> dict:
+                     as_of: date, model: str = DEFAULT_MODEL,
+                     festival_name: str | None = None) -> dict:
     """Choose one ongoing Seoul festival and isolate the injected ID error."""
     trace_id = "req_" + uuid4().hex[:16]
     setup_args = {"region": "SEOUL", "date_from": as_of.isoformat(),
                   "date_to": as_of.isoformat(), "status": "ongoing", "page_size": 10}
+    if festival_name:
+        setup_args["q"] = festival_name
     listing = executor.execute("search_festivals", setup_args, trace_id=trace_id)
     if listing.get("ok") is not True or listing.get("is_mock") is True:
         raise ValueError("real festival search is unavailable")
@@ -34,7 +37,8 @@ def run_api_scenario(executor: ToolExecutor, judge: Callable[[dict], dict], *,
         raise ValueError("festival list is malformed")
     chosen = next((item for item in items if isinstance(item, dict) and
         item.get("festival_id") and item.get("name") and
-        item.get("region_code") == "SEOUL" and item.get("event_status") == "ongoing"), None)
+        item.get("region_code") == "SEOUL" and item.get("event_status") == "ongoing" and
+        (festival_name is None or item.get("name") == festival_name)), None)
     if chosen is None:
         raise ValueError("no ongoing Seoul festival with a usable ID")
     festival_id = chosen["festival_id"]
@@ -85,6 +89,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", required=True, help="Festival API base URL ending in /api/v1")
     parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--festival-name", help="Select an exact ongoing Seoul festival name")
     parser.add_argument("--as-of", type=date.fromisoformat,
                         default=datetime.now(timezone(timedelta(hours=9))).date())
     parser.add_argument("--output", help="Optional result JSON path; API key is never saved")
@@ -102,7 +107,7 @@ def main() -> None:
 
     report = run_api_scenario(executor,
         judge,
-        as_of=args.as_of, model=args.model)
+        as_of=args.as_of, model=args.model, festival_name=args.festival_name)
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     print(rendered)
     if args.output:
