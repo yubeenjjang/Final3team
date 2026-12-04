@@ -1,0 +1,122 @@
+{
+  "run_id": "e386cf2f-f92e-49d7-8f84-a1121fb0aa23",
+  "executed_at": "2026-12-04T00:12:42.661430+00:00",
+  "model": "gpt-6.2-sol",
+  "as_of": "2026-12-04",
+  "festival_id": "fst_01M835AHM3N2YMD7KV93T2KV86",
+  "festival_name": "강남아이즈 미디어 윈터페스타",
+  "setup_real_api": true,
+  "first_detail_id_fault_injected": true,
+  "real_http_calls_after_setup": [
+    {
+      "tool": "get_festival",
+      "args": {
+        "festival_id": "fst_01M835AHM3N2YMD7KV93T2KV86"
+      },
+      "ok": true,
+      "is_mock": false
+    },
+    {
+      "tool": "search_festivals",
+      "args": {
+        "q": "강남아이즈 미디어 윈터페스타",
+        "region": "SEOUL",
+        "date_from": "2026-12-04",
+        "date_to": "2026-12-04",
+        "status": "ongoing"
+      },
+      "ok": true,
+      "is_mock": false
+    },
+    {
+      "tool": "get_festival",
+      "args": {
+        "festival_id": "fst_01M835AHM3N2YMD7KV93T2KV86"
+      },
+      "ok": true,
+      "is_mock": false
+    }
+  ],
+  "baseline": {
+    "outcome": "unavailable",
+    "evidence": [],
+    "tool_calls": 1
+  },
+  "outcome": "answered",
+  "answer": "강남아이즈 미디어 윈터페스타: 삼성역 5번 출구 무역센터 디지털 미디어 일대 광장. 출처 tourapi, 자료 갱신 2026-12-04T06:20:52.508976+09:00.",
+  "evidence": [
+    {
+      "festival_id": "fst_01M835AHM3N2YMD7KV93T2KV86",
+      "source": "tourapi",
+      "last_synced_at": "2026-12-04T06:20:52.508976+09:00"
+    }
+  ],
+  "reflection": {
+    "case": "detail_evidence_recheck",
+    "judge_used": true,
+    "first_issue": "id_mismatch",
+    "judge_decision": {
+      "decision": "recheck",
+      "reason": "id_mismatch",
+      "explanation": "첫 결과의 축제 ID(F02_INJECTED)가 요청 ID(fst_01M835AHM3N2YMD7KV93T2KV86)와 다릅니다. 이름과 지역은 일치하고 기준일(2026-12-04)은 행사 기간에 포함됩니다. 출처(tourapi)가 명시되어 있으며 갱신 시각은 ISO 8601 형식이고 시간대 오프셋(+09:00)도 명시되어 있습니다. ID 불일치를 확인하기 위해 원래 조건으로 다시 조회할 가치가 있습니다.",
+      "usage": {
+        "input_tokens": 417,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 158,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 575
+      },
+      "model": "gpt-6.2-sol"
+    },
+    "tool_calls": [
+      {
+        "tool": "get_festival",
+        "args": {
+          "festival_id": "fst_01M835AHM3N2YMD7KV93T2KV86"
+        },
+        "ok": true
+      },
+      {
+        "tool": "search_festivals",
+        "args": {
+          "q": "강남아이즈 미디어 윈터페스타",
+          "region": "SEOUL",
+          "date_from": "2026-12-04",
+          "date_to": "2026-12-04",
+          "status": "ongoing"
+        },
+        "ok": true
+      },
+      {
+        "tool": "get_festival",
+        "args": {
+          "festival_id": "fst_01M835AHM3N2YMD7KV93T2KV86"
+        },
+        "ok": true
+      }
+    ],
+    "as_of": "2026-12-04",
+    "first_evidence": {
+      "festival_id": "F02_INJECTED",
+      "name": "강남아이즈 미디어 윈터페스타",
+      "region_code": "SEOUL",
+      "source": "tourapi",
+      "last_synced_at": "2026-12-04T06:20:52.508976+09:00",
+      "start_date": "2026-12-03",
+      "end_date": "2026-12-27",
+      "event_status": "ongoing"
+    },
+    "final_reason": "revised_evidence_valid"
+  },
+  "elapsed_ms": 4612.86,
+  "passed": true
+}

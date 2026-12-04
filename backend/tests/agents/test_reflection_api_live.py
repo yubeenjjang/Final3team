@@ -3,6 +3,7 @@
 import unittest
 from unittest.mock import patch
 from datetime import date
+from urllib.parse import parse_qs, urlsplit
 
 from agents.check_reflection_api_live import main, run_api_scenario
 from agents.tools import FESTIVAL_TOOLS, ToolExecutor
@@ -16,6 +17,25 @@ DETAIL = {"is_mock": False, "festival_id": "fst_test_01", "name": "시험 축제
 
 
 class ReflectionApiLiveTests(unittest.TestCase):
+    def test_named_candidate_uses_exact_name_and_original_filters(self):
+        other = {**DETAIL, "festival_id": "fst_other_02", "name": "다른 축제"}
+        requests = []
+        def transport(request, _timeout):
+            requests.append(request)
+            if "/festivals?" in request.full_url:
+                return 200, {}, {"is_mock": False, "items": [other, DETAIL], "total": 2}
+            return 200, {}, DETAIL
+        executor = ToolExecutor("http://example.test/api/v1", FESTIVAL_TOOLS, transport=transport)
+        report = run_api_scenario(executor,
+            lambda context: {"decision": "recheck", "reason": context["first_issue"]},
+            as_of=date(2026, 11, 26), festival_name="시험 축제")
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["festival_id"], DETAIL["festival_id"])
+        query = parse_qs(urlsplit(requests[0].full_url).query)
+        self.assertEqual(query["q"], ["시험 축제"])
+        self.assertEqual(query["region"], ["SEOUL"])
+        self.assertEqual(query["status"], ["ongoing"])
+
     def test_only_first_detail_id_is_injected(self):
         requests = []
         def transport(request, _timeout):
