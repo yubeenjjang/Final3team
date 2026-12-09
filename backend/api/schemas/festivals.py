@@ -71,6 +71,13 @@ class RecentFestivalQuery(BaseModel):
     page_size: int = Field(default=20, ge=1, le=50)
 
 
+class DiscoverFestivalQuery(BaseModel):
+    region: RegionCode | Literal["ALL"] = "ALL"
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=20, ge=1, le=50)
+    seed: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 class ImageCopyright(BaseModel):
     type: CopyrightType
     credit: str
@@ -123,6 +130,10 @@ class RecentFestivalPage(MockResponse):
     total: int
     page: int
     page_size: int
+
+
+class DiscoverFestivalPage(FestivalPage):
+    seed: str
 
 
 class RecommendedFestivalItem(FestivalListItem):
