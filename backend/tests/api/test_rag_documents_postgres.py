@@ -4,6 +4,7 @@ W27 계약 4절 수용 시험: 승인 전 비노출·승인 후 노출·반려·
 개정본 승인 시 이전 승인본 effective_to 닫힘. 검색 조건은 dayoung `agents/rag/search.py`의 SEARCH_SQL과 같다.
 """
 
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -211,3 +212,162 @@ def test_postgres_rag_document_review_contract(client, monkeypatch):
         client.portal.call(user_engine.dispose)
         app_engine.dispose()
         service_engine.dispose()
+
+
+@pytest.fixture
+def provenance_db(client, monkeypatch, use_user_db):
+    service_engine = create_ingestion_engine(make_url(os.environ["TEST_DB_URL"]))
+    user_engine = use_user_db(make_url(os.environ["TEST_DB_APP_URL"]))
+
+    @event.listens_for(service_engine, "begin")
+    def set_service_role(connection):
+        connection.exec_driver_sql("SET LOCAL ROLE noldaga_service")
+
+    monkeypatch.setattr(sessions, "_service_engine", lambda: service_engine)
+    monkeypatch.setenv("AUTH_PROVIDER", "db")
+    monkeypatch.setenv("FESTIVAL_DATA", "db")
+    monkeypatch.setenv("JWT_SECRET", "rag-provenance-db-fixture-signing-value-for-tests")
+    actor = uuid4()
+    festival = "fst_" + uuid4().hex[:20]
+    try:
+        with service_engine.begin() as db:
+            db.execute(text("INSERT INTO public.users (user_id, email, password_hash) VALUES (:id, :email, '!')"),
+                       {"id": actor, "email": f"{actor}@example.test"})
+            db.execute(text("INSERT INTO public.profiles (user_id, role) VALUES (:id, 'operator')"), {"id": actor})
+            db.execute(text("""
+                INSERT INTO public.festivals
+                  (festival_id, title, region_code, category, source_class_level2, review_status, published_at)
+                VALUES (:id, '합성 축제', 'SEOUL', 'festival', 'EV01', 'approved', now())
+            """), {"id": festival})
+        token = issue_access_token(actor, "operator", datetime.now(KST), 300)
+        yield service_engine, festival, {"Authorization": f"Bearer {token}"}
+    finally:
+        client.portal.call(user_engine.dispose)
+        service_engine.dispose()
+
+
+def _insert_document(db, festival, source_url, doc_key, effective_from=None, *, basis_sources=None, recheck_at=None):
+    document_id = uuid4()
+    db.execute(text("""
+        INSERT INTO public.rag_documents
+          (document_id, festival_id, title, category, source_url, doc_key, effective_from, collected_at, checksum,
+           basis_sources, recheck_at)
+        VALUES (:id, :festival, '공식 안내', 'faq', :source_url, :doc_key, :effective_from, now(), :checksum,
+                CAST(:basis_sources AS jsonb), :recheck_at)
+    """), {"id": document_id, "festival": festival, "source_url": source_url, "doc_key": doc_key,
+           "effective_from": effective_from, "checksum": document_id.hex,
+           "basis_sources": None if basis_sources is None else json.dumps(basis_sources), "recheck_at": recheck_at})
+    db.execute(text("""
+        INSERT INTO public.rag_chunks (chunk_id, document_id, chunk_index, content, embedding,
+                                      embedding_model, embedding_version)
+        VALUES (:chunk, :id, 0, '시험 본문', array_fill(0.01::real, ARRAY[1024])::vector, :model, :version)
+    """), {"chunk": uuid4(), "id": document_id, "model": MODEL, "version": VERSION})
+    return document_id
+
+
+def _approve(client, headers, document_id):
+    return client.post(f"{ADMIN}/{document_id}/review", headers=headers, json={
+        "decision": "approve", "checksum": document_id.hex,
+    })
+
+
+@pytest.mark.parametrize(("old_key", "new_key", "same_url", "superseded"), [
+    ("official-guide", "official-guide", False, True),
+    (None, "official-guide", True, True),
+    ("safety-guide", "official-guide", False, False),
+    ("safety-guide", "official-guide", True, False),
+    ("official-guide", None, True, True),
+])
+def test_postgres_revision_matches_doc_key(client, provenance_db, old_key, new_key, same_url, superseded):
+    engine, festival, headers = provenance_db
+    starts = datetime.now(KST) + timedelta(days=1)
+    old_url = "https://example.test/old"
+    new_url = old_url if same_url else "https://example.test/new"
+    with engine.begin() as db:
+        old = _insert_document(db, festival, old_url, old_key)
+        new = _insert_document(db, festival, new_url, new_key, starts)
+
+    assert _approve(client, headers, old).status_code == 200
+    response = _approve(client, headers, new)
+    assert response.status_code == 200
+    assert response.json()["superseded_document_ids"] == ([str(old)] if superseded else [])
+    with engine.connect() as db:
+        closed = db.scalar(text("SELECT effective_to FROM public.rag_documents WHERE document_id = :id"), {"id": old})
+    assert closed == (starts if superseded else None)
+
+
+@pytest.mark.parametrize(("second_key", "second_url"), [
+    ("official-guide", "https://example.test/second"),
+    (None, "https://example.test/first"),
+], ids=["same-key-different-urls", "same-url-missing-key"])
+def test_postgres_concurrent_revisions(client, provenance_db, second_key, second_url):
+    engine, festival, headers = provenance_db
+    starts = datetime.now(KST) + timedelta(days=1)
+    with engine.begin() as db:
+        documents = [
+            _insert_document(db, festival, "https://example.test/first", "official-guide", starts),
+            _insert_document(db, festival, second_url, second_key, starts),
+        ]
+    barrier = Barrier(2, timeout=5)
+
+    def approve(document_id):
+        barrier.wait()
+        return _approve(client, headers, document_id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(approve, documents))
+    assert [response.status_code for response in responses] == [200, 200]
+    results = [response.json() for response in responses]
+    first = next(result for result in results if not result["superseded_document_ids"])
+    last = next(result for result in results if result["superseded_document_ids"])
+    assert last["superseded_document_ids"] == [first["document_id"]]
+
+    with engine.connect() as db:
+        rows = db.execute(text("""
+            SELECT document_id, effective_from, effective_to FROM public.rag_documents
+            WHERE document_id = ANY(:ids) AND approval_status = 'approved'
+        """), {"ids": documents}).all()
+        periods = {str(row.document_id): (row.effective_from, row.effective_to) for row in rows}
+        assert periods == {first["document_id"]: (starts, starts), last["document_id"]: (starts, None)}
+        searchable = db.execute(_SEARCHABLE, {
+            "festival_id": festival, "as_of": starts, "model": MODEL, "version": VERSION,
+        }).scalars().all()
+    assert [str(document) for document in searchable] == [last["document_id"]]
+
+
+def test_postgres_rag_document_provenance_in_list_and_detail(client, provenance_db):
+    engine, festival, headers = provenance_db
+    now = datetime.now(KST)
+    past = now - timedelta(days=1)
+    future = now + timedelta(days=1)
+    basis = [{
+        "title": "운영 공지", "publisher": "축제 사무국", "url": "https://example.test/basis",
+        "checked_at": (past - timedelta(days=5)).isoformat(), "recheck_at": past.isoformat(),
+    }, {"title": "서면 안내", "checked_at": "날짜 미상"}]
+    with engine.begin() as db:
+        overdue = _insert_document(db, festival, "https://example.test/past", "official-guide",
+                                   basis_sources=basis, recheck_at=past)
+        upcoming = _insert_document(db, festival, "https://example.test/future", "safety-guide", recheck_at=future)
+        legacy = _insert_document(db, festival, "https://example.test/legacy", None)
+
+    assert _approve(client, headers, overdue).status_code == 200
+    listed = client.get(ADMIN, params={"festival_id": festival}, headers=headers)
+    assert listed.status_code == 200
+    items = {item["document_id"]: item for item in listed.json()["items"]}
+    assert all("basis_sources" not in item for item in items.values())
+    assert items[str(overdue)]["doc_key"] == "official-guide"
+    assert items[str(overdue)]["recheck_overdue"] is True
+    assert items[str(upcoming)]["recheck_overdue"] is False
+    assert items[str(legacy)]["recheck_at"] is None and items[str(legacy)]["recheck_overdue"] is False
+
+    response = client.get(f"{ADMIN}/{overdue}", headers=headers)
+    assert response.status_code == 200
+    detail = response.json()
+    assert detail["basis_sources"] == basis
+    assert datetime.fromisoformat(detail["recheck_at"]) == past
+    assert detail["recheck_overdue"] is True and detail["effective_to"] is None
+    with engine.connect() as db:
+        searchable = db.execute(_SEARCHABLE, {
+            "festival_id": festival, "as_of": now, "model": MODEL, "version": VERSION,
+        }).scalars().all()
+    assert searchable == [overdue]
