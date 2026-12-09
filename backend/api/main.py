@@ -169,7 +169,7 @@ async def add_response_headers(
     return response
 
 
-_REAL_FESTIVAL_PATHS = re.compile(r"^/api/v1/festivals(/fst_[0-9A-Za-z]{6,26})?/?$")
+_REAL_FESTIVAL_PATHS = re.compile(r"^/api/v1/festivals(/(?:recent|fst_[0-9A-Za-z]{6,26}))?/?$")
 _HEALTH_PATH = re.compile(r"^/api/v1/health/?$")
 _REAL_ROUTE_PATHS = re.compile(r"^/api/v1/routes/(return|visit)(/[^/]+)?/?$")
 _REAL_CROWD_PATH = re.compile(r"^/api/v1/festivals/[^/]+/crowd/?$")
