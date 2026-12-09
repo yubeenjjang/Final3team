@@ -35,6 +35,15 @@ class HealingContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_a18_policy(self.a18, incident_id="inc_123456")
 
+    def test_rejects_conflicting_or_malformed_denied_actions(self):
+        self.a18["not_allowed"] = [{"action": "singleflight_enable",
+                                    "reason": "missing toggle"}]
+        with self.assertRaises(ValueError):
+            normalize_a18_policy(self.a18, incident_id="inc_123456")
+        self.a18["not_allowed"] = [{"action": {"bad": "shape"}, "reason": "x"}]
+        with self.assertRaises(ValueError):
+            normalize_a18_policy(self.a18, incident_id="inc_123456")
+
     def test_a18_handoff_distinguishes_duplicate_and_unique_requests(self):
         def diagnosis_for(ratio):
             return diagnose_route_overload(
@@ -66,6 +75,23 @@ class HealingContractTests(unittest.TestCase):
         no_toggle = propose_from_a18(duplicate, self.a18, judge)
         self.assertEqual("defer", no_toggle["decision"])
         self.assertEqual("invalid_or_forbidden_action", no_toggle["reason"])
+
+    def test_denied_actions_reach_recovery_judge_and_proposal(self):
+        self.a18["not_allowed"] = [{"action": "fallback_provider_switch",
+                                    "reason": "upstream is healthy"}]
+        diagnosis = {"incident_id": "inc_123456", "decision": "diagnosed",
+                     "cause": "capacity", "facts": {"queue_depth": 40},
+                     "evidence_refs": ["metric_1"]}
+
+        def judge(request):
+            self.assertEqual(self.a18["not_allowed"], request["not_allowed"])
+            return {"decision": "select", "action": "safe_degrade",
+                    "reason": "valid route unavailable",
+                    "evidence_refs": request["evidence_refs"]}
+
+        result = propose_from_a18(diagnosis, self.a18, judge)
+        self.assertEqual("select", result["decision"])
+        self.assertEqual(self.a18["not_allowed"], result["rejected_actions"])
 
     def test_a18_handoff_never_calls_judge_on_exhausted_or_mismatched_policy(self):
         diagnosis = {"incident_id": "inc_123456", "decision": "diagnosed",

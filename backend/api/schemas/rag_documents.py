@@ -1,7 +1,7 @@
 """A83~A85 운영자 RAG 공식 문서 검토 요청·응답."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypedDict
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -42,6 +42,9 @@ class RagDocumentItem(BaseModel):
     checksum: str
     chunk_count: int
     created_at: datetime
+    doc_key: str | None = None
+    recheck_at: datetime | None = None
+    recheck_overdue: bool = False
 
 
 class RagDocumentPage(BaseModel):
@@ -65,9 +68,18 @@ class RagDocumentEvent(BaseModel):
     created_at: datetime
 
 
+class RagBasisSource(TypedDict, total=False):
+    title: str | None
+    publisher: str | None
+    url: str | None
+    checked_at: str | None
+    recheck_at: str | None
+
+
 class RagDocumentDetail(RagDocumentItem):
     chunks: list[RagChunkPreview]
     events: list[RagDocumentEvent]
+    basis_sources: list[RagBasisSource] | None = None
 
 
 class RagDocumentReview(BaseModel):
