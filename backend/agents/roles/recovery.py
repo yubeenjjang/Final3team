@@ -28,13 +28,24 @@ def propose_route_recovery(diagnosis: Mapping[str, Any], policy: Mapping[str, An
     allowed = policy.get("allowed")
     if not isinstance(allowed, list) or not all(isinstance(x, str) for x in allowed):
         return {**base, "reason": "invalid_policy"}
+    not_allowed = policy.get("not_allowed", [])
+    if (not isinstance(not_allowed, list) or
+        any(not isinstance(item, Mapping) or
+            not isinstance(item.get("action"), str) or
+            not isinstance(item.get("reason"), str)
+            for item in not_allowed)):
+        return {**base, "reason": "invalid_policy"}
+    base["rejected_actions"] = [
+        {"action": item["action"], "reason": item["reason"]}
+        for item in not_allowed]
     attempts = policy.get("remaining_attempts")
     if not isinstance(attempts, int) or isinstance(attempts, bool) or attempts <= 0:
         return {**base, "reason": "budget_exhausted"}
     try:
         result = judge({"incident_id": incident_id, "cause": diagnosis.get("cause"),
                         "facts": diagnosis.get("facts", {}), "evidence_refs": refs,
-                        "policy_version": version, "allowed": allowed})
+                        "policy_version": version, "allowed": allowed,
+                        "not_allowed": base["rejected_actions"]})
     except Exception:
         return {**base, "reason": "judge_unavailable"}
     if not isinstance(result, Mapping):
@@ -56,7 +67,9 @@ def propose_route_recovery(diagnosis: Mapping[str, Any], policy: Mapping[str, An
         policy.get("independent_singleflight_toggle") is not True
     ):
         return {**base, "reason": "singleflight_prerequisite_missing",
-                "rejected_actions": [action]}
+                "rejected_actions": [
+                    *base["rejected_actions"],
+                    {"action": action, "reason": "singleflight_prerequisite_missing"}]}
     return {**base, "decision": "select", "action": action,
             "reason": str(result.get("reason", ""))[:300],
             "stop_condition": str(result.get("stop_condition", ""))[:300]}

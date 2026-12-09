@@ -176,7 +176,7 @@ python -m agents.check_reflection_api_live --base-url <API 주소>/api/v1
 
 ### 11/30 출처 오류 최신 코드 재실행
 
-다영님이 `dayoung 6c8a355`에서 `--live --scenario source_fixed --output "$test_dir/W30_source_fixed.json"`을 실행했다. `run_id=89b2c488-3bc1-4727-a5db-239b5a5934e7`, 실행 시각 `2026-11-30T02:34:16.072770+00:00`(11:34:16 KST), 모델 `gpt-6.2-sol`, 첫 응답은 모의 데이터이며 오류명 힌트는 주지 않았다. B0는 출처 누락을 답변 근거로 쓰지 않고 `unavailable`·도구 1회·24.2ms였다. A1은 모델이 `recheck/source_missing`을 선택해 원조건 검색→F01 상세 재조회 후 출처 `tourapi`·유효 시각을 근거로 `answered`·도구 3회·3744.44ms였다. 입력 376·출력 104·합계 480토큰, `passed=true`, `improved_valid_answer=true`다. 앞선 `420a2d2`의 출처 수정 실행은 역사 기록으로 유지하고, W30 측정 집계에는 이 최신 결과를 사용한다. [원출력 JSON](evidence/W30_source_fixed.json)은 `dayoung 398b398`에 보관했다.
+다영님이 `dayoung 6c8a355`에서 `--live --scenario source_fixed --output "$test_dir/W30_source_fixed.json"`을 실행했다. `run_id=89b2c488-3bc1-4727-a5db-239b5a5934e7`, 실행 시각 `2026-11-30T02:34:16.072770+00:00`(11:34:16 KST), 모델 `gpt-6.2-sol`, 첫 응답은 모의 데이터이며 오류명 힌트는 주지 않았다. B0는 출처 누락을 답변 근거로 쓰지 않고 `unavailable`·도구 1회·24.2ms였다. A1은 모델이 `recheck/source_missing`을 선택해 원조건 검색→F01 상세 재조회 후 출처 `tourapi`·유효 시각을 근거로 `answered`·도구 3회·3744.44ms였다. 입력 376·출력 104·합계 480토큰, `passed=true`, `improved_valid_answer=true`다. 앞선 `420a2d2`의 출처 수정 실행은 역사 기록으로 유지하고, W30 측정 집계에는 이 최신 결과를 사용한다. [원출력 JSON](W30_source_fixed.json)은 `dayoung 398b398`에 보관했다.
 
 ### 11/30 ID 재실행에서 모델 판단 실패
 
@@ -184,4 +184,4 @@ python -m agents.check_reflection_api_live --base-url <API 주소>/api/v1
 
 ### 11/30 ID 수정 재실행 성공
 
-다영님 맥북의 `dayoung 79ee407`에서 `tests.agents.test_self_reflection` **14개 통과**(Python 3.14.7, 시험용 HTTPError의 `ResourceWarning` 한 줄)를 확인한 뒤 `mismatch_fixed`를 재실행했다. `run_id=d6d8a8e8-5e16-475d-97c4-eb8684613a7c`, 11:46:08 KST. B0는 F02를 기각해 `unavailable`·도구 1회·23.06ms였고, A1은 모델 `recheck/id_mismatch` 후 원조건 검색→F01 상세 재조회로 `answered`·도구 3회·4279.66ms였다. 모델 입력 378·출력 125·합계 503토큰, `passed=true`, `improved_valid_answer=true`다. 앞선 `judge_unavailable`은 이번에 재현되지 않았지만 원인은 확인되지 않았다. [재실행 원출력](evidence/W30_mismatch_fixed_retry.json)과 [실패 원출력](evidence/W30_mismatch_fixed.json)은 `dayoung 398b398`에 보관했다. 모델을 호출하지 않은 정상 사례도 [원출력](evidence/W30_valid_first.json)에 남겼다.
+다영님 맥북의 `dayoung 79ee407`에서 `tests.agents.test_self_reflection` **14개 통과**(Python 3.14.7, 시험용 HTTPError의 `ResourceWarning` 한 줄)를 확인한 뒤 `mismatch_fixed`를 재실행했다. `run_id=d6d8a8e8-5e16-475d-97c4-eb8684613a7c`, 11:46:08 KST. B0는 F02를 기각해 `unavailable`·도구 1회·23.06ms였고, A1은 모델 `recheck/id_mismatch` 후 원조건 검색→F01 상세 재조회로 `answered`·도구 3회·4279.66ms였다. 모델 입력 378·출력 125·합계 503토큰, `passed=true`, `improved_valid_answer=true`다. 앞선 `judge_unavailable`은 이번에 재현되지 않았지만 원인은 확인되지 않았다. [재실행 원출력](W30_mismatch_fixed_retry.json)과 [실패 원출력](W30_mismatch_fixed.json)은 `dayoung 398b398`에 보관했다. 모델을 호출하지 않은 정상 사례도 [원출력](W30_valid_first.json)에 남겼다.
