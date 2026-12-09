@@ -1,0 +1,168 @@
+"""Synthetic-only STEP 02-2 tests; MockTransport prevents external calls."""
+
+import json
+from copy import deepcopy
+from types import SimpleNamespace
+
+import httpx2
+import pytest
+
+from api.providers.kakao import KakaoClient
+from api.providers.kakao_walk import _cache, _walk_leg, enrich_access_walks
+from api.providers.quota import QuotaGuard
+from api.services.seoul_areas import point_distance_m
+from . import FIXTURES, QUERY, TEST_KEY
+
+
+@pytest.fixture(autouse=True)
+def settings(monkeypatch, tmp_path):
+    monkeypatch.setenv("KAKAO_REST_API_KEY", TEST_KEY)
+    monkeypatch.setenv("ROUTE_QUOTA_FILE", str(tmp_path / "quota.json"))
+    monkeypatch.setenv("ROUTE_KAKAO_WALK_DAILY_LIMIT", "10")
+    monkeypatch.setenv("KAKAO_ACCESS_WALK_ENABLED", "true")
+    _cache.clear()
+    yield
+    _cache.clear()
+
+
+def _body():
+    return json.loads((FIXTURES / "kakao_transit_seoul.json").read_text())
+
+
+def _walk(request, *, bad_end=False, missing=False):
+    p = request.url.params
+    a = [float(p["start_y"]), float(p["start_x"])]
+    b = [float(p["end_y"]), float(p["end_x"])]
+    if bad_end:
+        b[0] += 0.01
+    distance = round(point_distance_m(*a, *b) * 1.1)
+    return {"status": "OK", "route": {"properties": {"totalDistance": distance, "totalTime": 180},
+                      "legs": [{"steps": [{"path": {"points": [] if missing else
+                                  [[a[1], a[0]], [b[1], b[0]]]}}]}]}}
+
+
+def test_access_walk_normalizes_and_keeps_transit_totals():
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        return httpx2.Response(200, json=_body() if request.url.path.endswith("publictraffic") else _walk(request))
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        result = KakaoClient(http).query(QUERY)
+    candidate = result.candidates[0]
+    assert calls == ["/v2/routing/publictraffic", "/v2/routing/walk", "/v2/routing/walk"]
+    assert [leg["mode"] for leg in candidate["legs"]] == ["walk", "bus", "walk"]
+    assert candidate["walk_m_scope"] == "whole_route"
+    assert candidate["walk_m"] == sum(leg["distance_m"] for leg in candidate["legs"] if leg["mode"] == "walk")
+    assert candidate["duration_min"] == 18
+    assert candidate["distance_m"] == 2636
+
+
+@pytest.mark.parametrize("failure", ["missing", "error", "timeout", "mismatch"])
+def test_failed_or_invalid_walk_does_not_change_route(failure):
+    count = 0
+
+    def handler(request):
+        nonlocal count
+        if request.url.path.endswith("publictraffic"):
+            return httpx2.Response(200, json=_body())
+        count += 1
+        if count == 1:
+            if failure == "timeout":
+                raise httpx2.ReadTimeout("synthetic timeout", request=request)
+            return httpx2.Response(503 if failure == "error" else 200,
+                                   json={} if failure == "error" else _walk(request, bad_end=failure == "mismatch",
+                                                                            missing=failure == "missing"))
+        return httpx2.Response(200, json=_walk(request))
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        candidate = KakaoClient(http).query(QUERY).candidates[0]
+    assert [leg["mode"] for leg in candidate["legs"]] == ["bus", "walk"]
+    assert candidate["walk_m_scope"] == "provided_segments_only"
+
+
+def test_duplicate_pairs_use_one_walk_lookup_and_short_cache():
+    body = _body()
+    body["routes"] = [deepcopy(body["routes"][0]) for _ in range(3)]
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        return httpx2.Response(200, json=body if request.url.path.endswith("publictraffic") else _walk(request))
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        KakaoClient(http).query(QUERY)
+        KakaoClient(http).query(QUERY)
+    assert calls.count("/v2/routing/walk") == 2
+
+
+def test_default_off_and_daily_limit(monkeypatch):
+    monkeypatch.delenv("KAKAO_ACCESS_WALK_ENABLED")
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        return httpx2.Response(200, json=_body() if request.url.path.endswith("publictraffic") else _walk(request))
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        assert KakaoClient(http).query(QUERY).candidates[0]["legs"][0]["mode"] == "bus"
+        monkeypatch.setenv("KAKAO_ACCESS_WALK_ENABLED", "true")
+        monkeypatch.setenv("ROUTE_KAKAO_WALK_DAILY_LIMIT", "1")
+        candidate = KakaoClient(http).query(QUERY).candidates[0]
+    assert calls.count("/v2/routing/walk") == 1
+    assert candidate["walk_m_scope"] == "provided_segments_only"
+
+
+def test_subway_access_requires_station_name_line_and_location_match(monkeypatch):
+    candidate = {"candidate_id": "c1", "walk_m": None, "legs": [{
+        "mode": "subway", "line": "4호선", "stops": [{"name": "승차역"}, {"name": "하차역"}],
+        "path": [[37.5, 127.0], [37.51, 127.01]],
+    }]}
+    origin, destination = (37.49, 126.99), (37.52, 127.02)
+    calls = []
+
+    def get(_path, params):
+        calls.append(params)
+        return _walk(SimpleNamespace(url=SimpleNamespace(params=params)))
+
+    monkeypatch.setattr("api.providers.kakao_walk.match_station", lambda *_args, **_kwargs: {"status": "unknown"})
+    enrich_access_walks([candidate], origin, destination, get, QuotaGuard())
+    assert calls == []
+    assert candidate["legs"][0]["mode"] == "subway"
+    assert candidate["walk_m_scope"] == "provided_segments_only"
+
+    def missing_master(*_args, **_kwargs):
+        raise OSError("synthetic station master unavailable")
+
+    monkeypatch.setattr("api.providers.kakao_walk.match_station", missing_master)
+    enrich_access_walks([candidate], origin, destination, get, QuotaGuard())
+    assert calls == []
+
+    monkeypatch.setattr("api.providers.kakao_walk.match_station", lambda *_args, **_kwargs: {"status": "matched"})
+    enrich_access_walks([candidate], origin, destination, get, QuotaGuard())
+    assert len(calls) == 2
+    assert [leg["mode"] for leg in candidate["legs"]] == ["walk", "subway", "walk"]
+    assert candidate["walk_m_scope"] == "whole_route"
+
+
+def test_walk_geometry_must_cover_reported_distance():
+    start, end = (37.5, 127.0), (37.5001, 127.0001)
+    body = {"status": "OK", "route": {
+        "properties": {"totalDistance": 1000, "totalTime": 180},
+        "legs": [{"steps": [{"path": {"points": [[start[1], start[0]], [end[1], end[0]]]}}]}],
+    }}
+    assert _walk_leg(body, start, end) is None
+
+
+def test_walk_transport_failure_preserves_transit_route():
+    candidate = {"candidate_id": "c1", "walk_m": None, "legs": [{
+        "mode": "bus", "path": [[37.5, 127.0], [37.51, 127.01]],
+    }]}
+
+    def unavailable(_path, _params):
+        raise OSError("synthetic connection failure")
+
+    enrich_access_walks([candidate], (37.49, 126.99), (37.52, 127.02), unavailable, QuotaGuard())
+    assert [leg["mode"] for leg in candidate["legs"]] == ["bus"]
+    assert candidate["walk_m_scope"] == "provided_segments_only"

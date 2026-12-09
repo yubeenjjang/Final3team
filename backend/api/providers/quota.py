@@ -17,7 +17,7 @@ else:
     import fcntl
 
 QuotaProvider = Literal[
-    "tmap", "kakao", "kakao_local", "seoul_citydata", "kma", "seoul_subway",
+    "tmap", "kakao", "kakao_walk", "kakao_local", "seoul_citydata", "kma", "seoul_subway",
     "seoul_bus_arrival", "seoul_bus_station", "tago_stop", "tago_bus", "visit_forecast", "region_demand",
     "police_incident", "police_utic", "seoul_topis",
 ]
@@ -25,6 +25,7 @@ QuotaProvider = Literal[
 _LIMITS: dict[QuotaProvider, tuple[str, str]] = {
     "tmap": ("ROUTE_TMAP_DAILY_LIMIT", "10"),
     "kakao": ("ROUTE_KAKAO_DAILY_LIMIT", "1000"),
+    "kakao_walk": ("ROUTE_KAKAO_WALK_DAILY_LIMIT", "100"),
     "kakao_local": ("ROUTE_KAKAO_LOCAL_DAILY_LIMIT", "1000"),
 }
 _INFO_LIMITS: dict[QuotaProvider, tuple[str, str]] = {

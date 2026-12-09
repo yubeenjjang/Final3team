@@ -897,8 +897,10 @@ def test_P14_kakao_last_service_unknown_in_sync_response(
     candidate, = ready["route_candidates"]
     assert candidate["service_running"] is None
     assert "막차 확인 불가" in ready["notices"]
-    # 카카오 도보 거리는 첫·끝을 추정한 값이라 이유 문장에도 '약'이 붙는다
-    assert f"도보 약 {candidate['walk_m']}m" in candidate["accessibility_reason"]
+    # 제공되지 않은 첫·끝 도보를 직선 거리로 만들어 표시하지 않는다.
+    assert candidate["walk_m"] is None
+    assert candidate["walk_m_scope"] == "provided_segments_only"
+    assert "도보 약" not in candidate["accessibility_reason"]
     assert replay["error"]["code"] == "ROUTE_SECONDARY_SYNC_ONLY"
     assert "route_candidates" not in replay
     assert not routes.service._cache
