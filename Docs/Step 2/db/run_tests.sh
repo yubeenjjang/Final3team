@@ -327,6 +327,31 @@ echo "T030p PASS: 옛 tag 값이 있으면 030 적용 차단"
 "${PSQL_TX[@]}" -q < 030_five_types.sql
 "${PSQL[@]}" -q -v applied=true -f - < tests_030_five_types.sql
 
+echo "## 5-18. 033_rag_document_provenance RAG 근거·재확인 기한 적용·되돌리기 중단·되돌리기·재적용"
+"${PSQL_TX[@]}" -q < 033_rag_document_provenance.sql
+"${PSQL[@]}" -q -v applied=true -f - < tests_033_rag_document_provenance.sql
+# 근거·재확인 값이 든 문서가 있으면 되돌리기가 중단되고 값이 남는지 확인한다.
+"${PSQL[@]}" -q -c "INSERT INTO public.rag_documents (document_id, title, category, source_url, collected_at, checksum, doc_key)
+  VALUES ('00000000-0000-0000-0000-00000000e033', '되돌리기 시험', 'faq', 'https://example.test/p033', now(), 'p033', 'p033-guide');"
+if provenance_down=$("${PSQL_TX[@]}" -q < 033_rag_document_provenance_down.sql 2>&1); then
+  echo "T033p FAIL: 근거 값이 있는데 033 되돌리기가 성공했습니다"
+  exit 1
+fi
+if ! grep -Fq '033_rag_document_provenance: 보존해야 하는 RAG 문서 정보가 있습니다' <<< "$provenance_down"; then
+  printf 'T033p FAIL: 예상과 다른 되돌리기 오류\n%s\n' "$provenance_down"
+  exit 1
+fi
+if [ "$("${PSQL[@]}" -tAc "SELECT count(*) FROM public.rag_documents WHERE doc_key = 'p033-guide'")" != "1" ]; then
+  echo "T033p FAIL: 되돌리기 중단 뒤 근거 값이 남지 않았습니다"
+  exit 1
+fi
+echo "T033p PASS: 근거 값이 있으면 033 되돌리기 중단, 값 유지"
+"${PSQL[@]}" -q -c "DELETE FROM public.rag_documents WHERE document_id = '00000000-0000-0000-0000-00000000e033';"
+"${PSQL_TX[@]}" -q < 033_rag_document_provenance_down.sql
+"${PSQL[@]}" -q -v applied=false -f - < tests_033_rag_document_provenance.sql
+"${PSQL_TX[@]}" -q < 033_rag_document_provenance.sql
+"${PSQL[@]}" -q -v applied=true -f - < tests_033_rag_document_provenance.sql
+
 archive=/tmp/noldaga_long_term.dump
 restore_db=noldaga_backup_restore
 tr -d '\r' < backup_long_term.sh | docker exec -i "$NAME" bash -s -- -U postgres -d noldaga --file="$archive"
