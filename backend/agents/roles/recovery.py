@@ -23,7 +23,7 @@ def propose_route_recovery(diagnosis: Mapping[str, Any], policy: Mapping[str, An
         return {**base, "reason": "invalid_handoff"}
     if diagnosis.get("cause") == "uncertain":
         return {**base, "reason": "cause_uncertain"}
-    if diagnosis.get("cause") not in {"duplicate_work", "capacity", "route_upstream"}:
+    if not isinstance(diagnosis.get("cause"), str) or diagnosis.get("cause") not in {"duplicate_work", "capacity", "route_upstream"}:
         return {**base, "reason": "invalid_handoff"}
     allowed = policy.get("allowed")
     if not isinstance(allowed, list) or not all(isinstance(x, str) for x in allowed):

@@ -35,7 +35,7 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
                 "reason": "invalid_judgment", "evidence_refs": [metric_id]}
     cause = result.get("cause")
     refs = result.get("evidence_refs")
-    if cause not in {"duplicate_work", "capacity", "route_upstream", "uncertain"} or (
+    if not isinstance(cause, str) or cause not in {"duplicate_work", "capacity", "route_upstream", "uncertain"} or (
         not isinstance(refs, list) or metric_id not in refs or
         any(ref != metric_id for ref in refs)
     ):
