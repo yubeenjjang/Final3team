@@ -59,6 +59,9 @@ def test_shared_area_budget_counts_unique_service_lookups_not_external_calls():
     assert metrics["target_area_count"] == metrics["area_lookup_count"] == 2
     assert metrics["external_api_call_count"] is None
     assert metrics["status"] == "complete"
+    assert metrics["excluded_area_count"] == 0
+    assert metrics["walk_observation"][0]["distance_coverage"] == 1
+    assert sum(metrics["walk_observation"][0]["loss_distance_m"].values()) == 0
     assert walk[0]["status"] == "available"
     assert station[0]["deduplicated_count"] == 2
 
@@ -76,6 +79,10 @@ def test_budget_excess_fails_before_any_lookup():
         ))
     assert calls == []
     assert metrics["status"] == "budget_exceeded"
+    assert metrics["walk_observation"][0]["status"] == "budget_exceeded"
+    assert metrics["walk_observation"][0]["budget_blocked_distance_m"] > 0
+    assert metrics["walk_observation"][0]["budget_blocked_minutes"] > 0
+    assert metrics["area_lookup_count"] == 0
 
 
 def test_timeout_cancels_owned_background_tasks():

@@ -35,6 +35,26 @@ def _target_area_codes(candidates, provider, catalog, stations):
     return walk_codes, station_codes
 
 
+def _budget_walk_observation(candidates, catalog):
+    """Record supplied geometry blocked before any lookup; never count it as observed."""
+    summaries = []
+    for candidate in candidates:
+        distance = minutes = 0.0
+        for leg in candidate.get("legs") or []:
+            if not isinstance(leg, Mapping) or leg.get("mode") != "walk":
+                continue
+            mapped = map_walk_leg(leg, catalog)
+            if not mapped["distance_m"] or not mapped["duration_min"]:
+                continue
+            covered = sum(mapped["area_distance_m"].values())
+            distance += covered
+            minutes += mapped["duration_min"] * covered / mapped["distance_m"]
+        summaries.append({"candidate_id": candidate.get("candidate_id"), "status": "budget_exceeded",
+                          "budget_blocked_distance_m": round(distance, 2),
+                          "budget_blocked_minutes": round(minutes, 2)})
+    return summaries
+
+
 def _endpoint(value: object) -> tuple[float, float] | None:
     if not isinstance(value, (list, tuple)) or len(value) != 2:
         return None
@@ -195,6 +215,7 @@ async def evaluate_walk_and_station_population(
     targets = walk_codes | station_codes
     if diagnostics is not None:
         diagnostics.update(target_area_count=len(targets), area_lookup_count=0,
+                           selected_area_count=len(targets), excluded_area_count=0,
                            max_area_lookups=max_area_lookups, timeout_s=timeout_s,
                            status="planned")
         diagnostics.setdefault("external_api_call_count", None)
@@ -203,6 +224,7 @@ async def evaluate_walk_and_station_population(
     if len(targets) > max_area_lookups:
         if diagnostics is not None:
             diagnostics["status"] = "budget_exceeded"
+            diagnostics["walk_observation"] = _budget_walk_observation(candidates, catalog)
         raise PopulationCollectionBudgetExceeded("combined walk/station area budget exceeded")
     remaining = timeout_s - (monotonic() - started)
     if remaining <= 0:
@@ -222,12 +244,18 @@ async def evaluate_walk_and_station_population(
 
     try:
         async with asyncio.timeout(remaining):
-            walk = await evaluate_walk_population(candidates, shared_get, provider=provider, catalog=catalog, now=now)
+            walk = await evaluate_walk_population(candidates, shared_get, provider=provider, catalog=catalog,
+                                                  now=now, selected_area_codes=targets)
             station = await evaluate_station_population(candidates, shared_get, provider=provider,
                                                         walk_evidence=walk, catalog=catalog,
                                                         stations=stations, now=now)
         if diagnostics is not None:
             diagnostics["status"] = "complete"
+            diagnostics["walk_observation"] = [
+                {key: item[key] for key in ("candidate_id", "distance_coverage", "time_coverage",
+                                             "loss_distance_m", "loss_minutes", "mapping_balance_error_m",
+                                             "unquantified_missing_walk_count")}
+                for item in walk]
         return walk, station
     except TimeoutError:
         if diagnostics is not None:

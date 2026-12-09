@@ -188,3 +188,29 @@ def test_step03_1_invalid_reading_is_not_counted_as_a_fetch_failure():
     assert item["loss_minutes"]["invalid_observation"] == 4
     assert item["loss_minutes"]["observation_failed"] == 0
     assert item["p_partial_score"] is None
+
+
+def test_step03_2_narrow_area_and_multiple_crossings_match_known_fractions():
+    coverage = catalog(area("A", square(0, 0.01)), area("N", square(0.01, 0.0101)),
+                       area("B", square(0.0101, 0.02)))
+    item = evaluate([{"candidate_id": "fixed", "legs": [walk(0, 0.03, 30)]}], coverage)[0][0]
+    assert abs(item["distance_coverage"] - 2 / 3) < 0.0001
+    assert abs(item["time_coverage"] - 2 / 3) < 0.0001
+    assert abs(item["areas"][1]["distance_m"] / item["provided_walk_distance_m"] - 1 / 300) < 0.0001
+    assert abs(item["observed_walk_minutes"] + sum(item["loss_minutes"].values()) - 30) < 0.01
+    assert item["mapping_balance_error_m"] < 0.000001
+
+
+def test_step03_2_boundary_overlap_and_coordinate_offset_are_not_inferred():
+    adjacent = catalog(area("A", square(0, 0.01)), area("B", square(0.01, 0.02)))
+    on_boundary = map_walk_leg({"mode": "walk", "duration_min": 4,
+                                "path": [[0, 0.01], [0.005, 0.01]]}, adjacent)
+    assert abs(on_boundary["unmapped_by_reason_m"]["boundary"] - on_boundary["distance_m"]) < 0.001
+    shifted = map_walk_leg(walk(0.002, 0.008, 4, lat=0.01001),
+                           catalog(area("A", square(0, 0.01, south=-0.01, north=0.01))))
+    assert shifted["area_distance_m"] == {}
+    assert abs(shifted["unmapped_by_reason_m"]["outside_observation_areas"]
+               - shifted["distance_m"]) < 0.001
+    overlap = map_walk_leg(walk(0, 0.03, 30),
+                           catalog(area("A", square(0, 0.02)), area("B", square(0.01, 0.03))))
+    assert abs(overlap["unmapped_by_reason_m"]["overlap"] / overlap["distance_m"] - 1 / 3) < 0.0001
