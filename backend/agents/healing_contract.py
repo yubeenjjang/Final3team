@@ -23,10 +23,12 @@ def normalize_a18_policy(data: Mapping[str, Any], *, incident_id: str,
         raise ValueError("A18 incident mismatch")
     version = data.get("policy_version")
     allowed = data.get("allowed")
+    not_allowed = data.get("not_allowed", [])
     limits = data.get("limits")
     active = data.get("active_actions")
     if (not isinstance(version, str) or not version or
-        not isinstance(allowed, list) or not isinstance(limits, Mapping) or
+        not isinstance(allowed, list) or not isinstance(not_allowed, list) or
+        not isinstance(limits, Mapping) or
         not isinstance(active, list)):
         raise ValueError("invalid A18 policy shape")
     max_attempts = limits.get("max_attempts_per_incident")
@@ -39,12 +41,27 @@ def normalize_a18_policy(data: Mapping[str, Any], *, incident_id: str,
         raise ValueError("invalid A18 limits")
     names = []
     for item in allowed:
-        if not isinstance(item, Mapping) or item.get("action") not in _ACTIONS:
+        if (not isinstance(item, Mapping) or
+            not isinstance(item.get("action"), str) or
+            item["action"] not in _ACTIONS):
             raise ValueError("invalid A18 allowed action")
         if item["action"] in names:
             raise ValueError("duplicate A18 allowed action")
         names.append(item["action"])
-    if not all(isinstance(item, Mapping) and item.get("action") in _ACTIONS
+    denied = []
+    for item in not_allowed:
+        if (not isinstance(item, Mapping) or
+            not isinstance(item.get("action"), str) or
+            item["action"] not in _ACTIONS or
+            not isinstance(item.get("reason"), str) or not item["reason"].strip() or
+            len(item["reason"]) > 300 or
+            item["action"] in names or
+            any(previous["action"] == item["action"] for previous in denied)):
+            raise ValueError("invalid A18 not_allowed action")
+        denied.append({"action": item["action"], "reason": item["reason"]})
+    if not all(isinstance(item, Mapping) and
+               isinstance(item.get("action"), str) and
+               item["action"] in _ACTIONS
                for item in active):
         raise ValueError("invalid A18 active action")
     # A18 does not currently prove that R1 is a new toggle rather than baseline
@@ -55,6 +72,7 @@ def normalize_a18_policy(data: Mapping[str, Any], *, incident_id: str,
     if len(active) >= max_active:
         remaining = 0
     return {"policy_version": version, "allowed": names,
+            "not_allowed": denied,
             "remaining_attempts": remaining,
             "independent_singleflight_toggle": independent_singleflight_toggle is True}
 
