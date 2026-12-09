@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from agents.rag.embedding import embed_texts
 from agents.rag.retrieve_question import retrieve_festival_question
-from agents.rag.search import search_festival_evidence
+from agents.rag.search import search_app_guide_evidence, search_festival_evidence
 from agents.rag.answer_question import answer_from_retrieval
 
 
@@ -122,6 +122,42 @@ class RagQuestionRetrievalTests(unittest.TestCase):
             question="언제 시작해요?", generate=lambda *_: {"decision": "answer",
                 "answer": "공식 안내에 따릅니다.", "citation_ids": [str(document_id)]})
         self.assertEqual(result["source_urls"], [ROW["source_url"]])
+
+    def test_app_guide_search_requires_approved_current_matching_version(self):
+        class Cursor:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def execute(self, sql, params):
+                self.sql, self.params = sql, params
+
+            def fetchall(self):
+                return [(uuid4(), uuid4(), None, "https://example.org/guide", "놀다가",
+                         None, AS_OF, None, "앱 사용법", 0.2, "1.0")]
+
+        cursor = Cursor()
+        connection = type("Connection", (), {"cursor": lambda self: cursor})()
+        rows = search_app_guide_evidence(connection, app_version="1.0",
+            query_vector=VECTOR, as_of=AS_OF, embedding_model="text-embedding-3-small",
+            embedding_version="official-v1")
+        self.assertEqual(rows[0]["app_version"], "1.0")
+        self.assertIsNone(rows[0]["festival_id"])
+        self.assertIn("d.approval_status = 'approved'", cursor.sql)
+        self.assertIn("d.festival_id IS NULL", cursor.sql)
+        self.assertIn("d.category = 'app_guide'", cursor.sql)
+        self.assertIn("d.app_version = %s", cursor.sql)
+        self.assertIn("d.effective_from <= %s::timestamptz", cursor.sql)
+        self.assertIn("d.effective_to IS NULL OR", cursor.sql)
+        self.assertEqual(cursor.params[1:4], ("1.0", AS_OF, AS_OF))
+
+    def test_app_guide_search_rejects_missing_server_version(self):
+        with self.assertRaisesRegex(ValueError, "app_version"):
+            search_app_guide_evidence(object(), app_version=" ", query_vector=VECTOR,
+                as_of=AS_OF, embedding_model="text-embedding-3-small",
+                embedding_version="official-v1")
 
 
 if __name__ == "__main__":
