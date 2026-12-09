@@ -12,6 +12,8 @@ $$;
 
 DROP INDEX public.idx_rag_documents_approved_doc_key;
 ALTER TABLE public.rag_documents
+  DROP CONSTRAINT rag_documents_basis_sources_array_check,
+  DROP CONSTRAINT rag_documents_doc_key_format_check,
   DROP COLUMN recheck_at,
   DROP COLUMN basis_sources,
   DROP COLUMN doc_key;
