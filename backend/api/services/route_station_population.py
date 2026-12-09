@@ -92,6 +92,7 @@ def _station_points(candidate: Mapping[str, Any], provider: str, stations: tuple
                     points.append(point)
                     continue
                 target["lat"], target["lng"] = endpoint
+                point["proxy_lat"], point["proxy_lng"] = endpoint
                 method = "path_endpoint"
             point["match_method"] = method
             point["coordinate_is_proxy"] = method == "path_endpoint"
@@ -105,6 +106,15 @@ def _station_points(candidate: Mapping[str, Any], provider: str, stations: tuple
     return points
 
 
+def _area_decision(lat: float, lng: float, catalog: SeoulAreaCatalog) -> str:
+    classification = classify_areas(lat, lng, catalog.areas)
+    if len(classification.auto_areas) == 1:
+        return classification.auto_areas[0].code
+    if classification.auto_areas:
+        return "overlap"
+    return "boundary" if classification.near_boundary else "outside_observation_areas"
+
+
 async def evaluate_station_population(
     candidates: Sequence[Mapping[str, Any]],
     get_area: Callable[[SeoulArea], Awaitable[Any]],
@@ -114,6 +124,7 @@ async def evaluate_station_population(
     catalog: SeoulAreaCatalog | None = None,
     stations: tuple[dict[str, Any], ...] | None = None,
     now: datetime | None = None,
+    selected_area_codes: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Equal-weight fresh station observations; no route score or response mutation."""
     catalog = catalog or load_catalog()
@@ -126,22 +137,40 @@ async def evaluate_station_population(
         points = _station_points(candidate, provider, stations)
         for point in points:
             if point["status"] != "available":
+                point.pop("proxy_lat", None)
+                point.pop("proxy_lng", None)
+                point["loss_reason"] = "station_match_failed"
                 continue
+            if point.get("coordinate_is_proxy"):
+                proxy_area = _area_decision(point.pop("proxy_lat"), point.pop("proxy_lng"), catalog)
+                point["proxy_area_decision"] = proxy_area
+            else:
+                proxy_area = None
+            master_area = _area_decision(point["lat"], point["lng"], catalog)
+            point["master_area_decision"] = master_area
+            if proxy_area is not None:
+                point["proxy_master_area_differs"] = proxy_area != master_area
             classification = classify_areas(point["lat"], point["lng"], catalog.areas)
             if len(classification.auto_areas) != 1:
-                point.update(status="unknown" if classification.near_boundary or classification.auto_areas else "unsupported",
-                             reason="ambiguous_area" if classification.near_boundary or classification.auto_areas else "outside_observation_areas")
+                point.update(status="unknown" if master_area != "outside_observation_areas" else "unsupported",
+                             reason="ambiguous_area" if master_area != "outside_observation_areas" else master_area,
+                             loss_reason=master_area)
                 continue
             area = classification.auto_areas[0]
             point["area_id"] = area.code
-            needed[area.code] = area
+            if selected_area_codes is not None and area.code not in selected_area_codes:
+                point.update(status="unknown", reason="area_not_selected", loss_reason="area_not_selected")
+            else:
+                needed[area.code] = area
         planned.append((candidate.get("candidate_id"), points))
+
+    fetch_failed = object()
 
     async def fetch(code: str, area: SeoulArea):
         try:
             return code, await get_area(area)
         except Exception:
-            return code, None
+            return code, fetch_failed
 
     readings = dict(await asyncio.gather(*(fetch(code, area) for code, area in needed.items())))
     walk_by_candidate = {item.get("candidate_id"): item for item in walk_evidence}
@@ -154,12 +183,15 @@ async def evaluate_station_population(
         fresh_count = deduplicated_count = 0
         scores = []
         for point in points:
-            if "area_id" not in point:
+            if "area_id" not in point or point.get("loss_reason") == "area_not_selected":
                 continue
-            status, level, stamp, score = _reading(readings.get(point["area_id"]), now)
+            raw = readings.get(point["area_id"])
+            status, level, stamp, score = _reading(raw, now)
             point.update(status=status, level=level, observed_at=stamp, source=SOURCE)
             if score is None:
-                point["reason"] = "stale_observation" if status == "stale" else "observation_unavailable"
+                loss_reason = ("api_failure" if raw is fetch_failed else
+                               "stale_observation" if status == "stale" else "invalid_observation")
+                point.update(reason=loss_reason, loss_reason=loss_reason)
                 continue
             fresh_count += 1
             key = (point["station_id"], point["line"], point["area_id"], stamp)
@@ -172,6 +204,10 @@ async def evaluate_station_population(
         total = len(points)
         station_matches = sum(1 for point in points if point.get("station_id"))
         failures = total - station_matches
+        loss_counts = {reason: sum(point.get("loss_reason") == reason for point in points)
+                       for reason in ("station_match_failed", "outside_observation_areas", "boundary",
+                                      "overlap", "area_not_selected", "api_failure",
+                                      "stale_observation", "invalid_observation")}
         status = ("available" if scores else "deduplicated" if deduplicated_count else
                   "stale" if any(point["status"] == "stale" for point in points) else
                   "unknown" if any(point["status"] == "unknown" for point in points) else
@@ -182,6 +218,9 @@ async def evaluate_station_population(
                         "station_match_rate": round(station_matches / total, 4) if total else None,
                         "fresh_observation_count": fresh_count,
                         "population_observation_rate": round(fresh_count / total, 4) if total else None,
+                        "observation_loss_point_count": loss_counts,
+                        "proxy_master_area_difference_count": sum(
+                            point.get("proxy_master_area_differs", False) for point in points),
                         "deduplicated_count": deduplicated_count, "scored_point_count": len(scores),
                         "s_partial_score": round(sum(scores) / len(scores), 2) if scores else None,
                         "points": points})
@@ -248,7 +287,8 @@ async def evaluate_walk_and_station_population(
                                                   now=now, selected_area_codes=targets)
             station = await evaluate_station_population(candidates, shared_get, provider=provider,
                                                         walk_evidence=walk, catalog=catalog,
-                                                        stations=stations, now=now)
+                                                        stations=stations, now=now,
+                                                        selected_area_codes=targets)
         if diagnostics is not None:
             diagnostics["status"] = "complete"
             diagnostics["walk_observation"] = [
@@ -256,6 +296,11 @@ async def evaluate_walk_and_station_population(
                                              "loss_distance_m", "loss_minutes", "mapping_balance_error_m",
                                              "unquantified_missing_walk_count")}
                 for item in walk]
+            diagnostics["station_observation"] = [
+                {key: item[key] for key in ("candidate_id", "target_point_count", "station_match_rate",
+                                             "population_observation_rate", "observation_loss_point_count",
+                                             "proxy_master_area_difference_count")}
+                for item in station]
         return walk, station
     except TimeoutError:
         if diagnostics is not None:

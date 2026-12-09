@@ -62,6 +62,9 @@ def test_shared_area_budget_counts_unique_service_lookups_not_external_calls():
     assert metrics["excluded_area_count"] == 0
     assert metrics["walk_observation"][0]["distance_coverage"] == 1
     assert sum(metrics["walk_observation"][0]["loss_distance_m"].values()) == 0
+    assert metrics["station_observation"][0]["station_match_rate"] == 1
+    assert metrics["station_observation"][0]["population_observation_rate"] == 1
+    assert sum(metrics["station_observation"][0]["observation_loss_point_count"].values()) == 0
     assert walk[0]["status"] == "available"
     assert station[0]["deduplicated_count"] == 2
 

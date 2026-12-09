@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from api.services.route_station_population import (
     evaluate_station_population, evaluate_walk_and_station_population,
 )
+from api.services.metro_station_access import match_station
 from api.services.seoul_areas import SeoulArea, SeoulAreaCatalog
 
 NOW = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)
@@ -158,3 +159,62 @@ def test_not_applicable_when_no_subway():
     item = run([{"candidate_id": "c", "legs": [{"mode": "walk"}]}])[0][0]
     assert item["status"] == "not_applicable" and item["target_point_count"] == 0
     assert item["station_match_rate"] is None and item["s_partial_score"] is None
+
+
+def test_step04_proxy_and_master_can_land_in_different_areas_without_changing_match():
+    route = {"candidate_id": "c", "legs": [leg(STATIONS[0], STATIONS[1], coordinates=False)]}
+    route["legs"][0]["path"][0] = [37.5, 126.9908]
+    shifted_catalog = SeoulAreaCatalog((area("A", 126.985, 126.9904),
+                                        area("B", 126.9904, 126.995),
+                                        area("C", 127.005, 127.015)), "synthetic")
+
+    async def fetch(_):
+        return reading()
+
+    item = asyncio.run(evaluate_station_population([route], fetch, provider="kakao",
+                                                   catalog=shifted_catalog, stations=STATIONS, now=NOW))[0]
+    assert item["station_match_count"] == 2
+    assert item["population_observation_rate"] == 1
+    assert item["proxy_master_area_difference_count"] == 1
+    assert item["points"][0]["proxy_area_decision"] == "B"
+    assert item["points"][0]["master_area_decision"] == "A"
+
+
+def test_step04_loss_reasons_and_candidate_coverage_gap_are_counted():
+    routes = [{"candidate_id": "fresh", "legs": [leg(STATIONS[0], STATIONS[1])]},
+              {"candidate_id": "mixed", "legs": [leg(STATIONS[0], STATIONS[1])]}]
+    routes[1]["legs"][0]["stops"][1]["name"] = "없는역"
+    fresh = run(routes)[0]
+    assert [item["population_observation_rate"] for item in fresh] == [1, 0.5]
+    assert fresh[0]["population_observation_rate"] - fresh[1]["population_observation_rate"] == 0.5
+    stale = run(routes, observations={"B": reading(age=46)})[0]
+    assert [item["population_observation_rate"] for item in stale] == [0.5, 0.5]
+    assert stale[0]["observation_loss_point_count"]["stale_observation"] == 1
+    failed = run(routes, observations={"B": RuntimeError("mock failure")})[0]
+    assert failed[0]["observation_loss_point_count"]["api_failure"] == 1
+    assert failed[0]["observation_loss_point_count"]["stale_observation"] == 0
+
+
+def test_step04_excluded_area_is_not_api_failure():
+    route = {"candidate_id": "c", "legs": [leg(STATIONS[0], STATIONS[1])]}
+    calls = []
+
+    async def fetch(target):
+        calls.append(target.code)
+        return reading()
+
+    item = asyncio.run(evaluate_station_population([route], fetch, provider="tmap",
+                                                    catalog=CATALOG, stations=STATIONS, now=NOW,
+                                                    selected_area_codes={"A"}))[0]
+    assert calls == ["A"]
+    assert item["population_observation_rate"] == 0.5
+    assert item["observation_loss_point_count"]["area_not_selected"] == 1
+    assert item["observation_loss_point_count"]["api_failure"] == 0
+
+
+def test_step04_name_line_and_500m_limit_reject_wrong_station():
+    station = (STATIONS[0],)
+    assert match_station({"name": "가역", "lat": 37.5, "lng": 126.9945}, "1호선", station)["status"] == "matched"
+    assert match_station({"name": "가역", "lat": 37.5, "lng": 126.996}, "1호선", station)["status"] == "unknown"
+    assert match_station({"name": "나역", "lat": 37.5, "lng": 126.99}, "1호선", station)["status"] == "unknown"
+    assert match_station({"name": "가역", "lat": 37.5, "lng": 126.99}, "2호선", station)["status"] == "unknown"
