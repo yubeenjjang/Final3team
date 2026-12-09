@@ -7,7 +7,7 @@ from threading import Lock
 from uuid import UUID
 
 from api.schemas.rag_documents import (
-    RagChunkPreview, RagDocumentDetail, RagDocumentEvent, RagDocumentItem, RagDocumentPage,
+    RagBasisSource, RagChunkPreview, RagDocumentDetail, RagDocumentEvent, RagDocumentItem, RagDocumentPage,
     RagDocumentQuery, RagDocumentReview, RagDocumentReviewResult,
 )
 from api.services.notices import now_kst
@@ -22,6 +22,7 @@ class MemoryDocument:
     item: RagDocumentItem
     chunks: list[RagChunkPreview] = field(default_factory=list)
     events: list[RagDocumentEvent] = field(default_factory=list)
+    basis_sources: list[RagBasisSource] | None = None
 
 
 class MemoryRagDocumentStore:
@@ -30,7 +31,10 @@ class MemoryRagDocumentStore:
         self._lock = Lock()
         self._documents: dict[UUID, MemoryDocument] = {}
 
-    def add(self, item: RagDocumentItem, chunk_texts: list[str] | None = None) -> None:
+    def add(
+        self, item: RagDocumentItem, chunk_texts: list[str] | None = None, *,
+        basis_sources: list[RagBasisSource] | None = None,
+    ) -> None:
         chunks = [
             RagChunkPreview(chunk_index=index, preview=text[:PREVIEW_CHARS],
                             embedding_model="mock", embedding_version="mock")
@@ -38,11 +42,12 @@ class MemoryRagDocumentStore:
         ]
         with self._lock:
             self._documents[item.document_id] = MemoryDocument(
-                replace_item(item, chunk_count=len(chunks)), chunks,
+                replace_item(item, chunk_count=len(chunks)), chunks, basis_sources=basis_sources,
             )
 
     def list(self, query: RagDocumentQuery) -> RagDocumentPage:
         with self._lock:
+            now = self._clock()
             rows = [
                 doc.item for doc in self._documents.values()
                 if (query.approval_status is None or doc.item.approval_status == query.approval_status)
@@ -51,7 +56,8 @@ class MemoryRagDocumentStore:
         rows.sort(key=lambda item: (item.created_at, str(item.document_id)), reverse=True)
         start = (query.page - 1) * query.page_size
         return RagDocumentPage(
-            items=rows[start:start + query.page_size], page=query.page, page_size=query.page_size, total=len(rows),
+            items=[_with_recheck_status(item, now) for item in rows[start:start + query.page_size]],
+            page=query.page, page_size=query.page_size, total=len(rows),
         )
 
     def get(self, document_id: UUID) -> RagDocumentDetail:
@@ -60,7 +66,8 @@ class MemoryRagDocumentStore:
             if doc is None:
                 raise document_not_found()
             return RagDocumentDetail(
-                **doc.item.model_dump(), chunks=doc.chunks[:MAX_PREVIEW_CHUNKS], events=list(doc.events),
+                **_with_recheck_status(doc.item, self._clock()).model_dump(),
+                chunks=doc.chunks[:MAX_PREVIEW_CHUNKS], events=list(doc.events), basis_sources=doc.basis_sources,
             )
 
     def review(self, document_id: UUID, payload: RagDocumentReview, actor: UUID) -> RagDocumentReviewResult:
@@ -84,8 +91,12 @@ class MemoryRagDocumentStore:
                 cutoff = supersede_cutoff(item.effective_from, now)
                 for other in self._documents.values():
                     old = other.item
+                    same_key = item.doc_key is not None and old.doc_key == item.doc_key
+                    same_url_with_missing_key = (
+                        (item.doc_key is None or old.doc_key is None) and old.source_url == item.source_url
+                    )
                     if (old.document_id != item.document_id and old.approval_status == "approved"
-                            and old.festival_id == item.festival_id and old.source_url == item.source_url
+                            and old.festival_id == item.festival_id and (same_key or same_url_with_missing_key)
                             and (old.effective_to is None or old.effective_to > cutoff)):
                         other.item = replace_item(old, effective_to=cutoff)
                         other.events.append(RagDocumentEvent(
@@ -104,6 +115,10 @@ class MemoryRagDocumentStore:
 
 def replace_item(item: RagDocumentItem, **changes: object) -> RagDocumentItem:
     return item.model_copy(update=changes)
+
+
+def _with_recheck_status(item: RagDocumentItem, now: datetime) -> RagDocumentItem:
+    return replace_item(item, recheck_overdue=item.recheck_at is not None and item.recheck_at <= now)
 
 
 memory_store = MemoryRagDocumentStore()

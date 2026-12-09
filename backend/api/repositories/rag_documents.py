@@ -25,7 +25,8 @@ from shared.db.session import service_db_session
 _ITEM = """
     d.document_id, d.festival_id, d.title, d.category, d.authored_by, d.source_url, d.publisher,
     d.published_at, d.effective_from, d.effective_to, d.collected_at, d.approval_status,
-    d.approved_by, d.approved_at, d.checksum, d.created_at,
+    d.approved_by, d.approved_at, d.checksum, d.created_at, d.doc_key, d.recheck_at,
+    (d.recheck_at IS NOT NULL AND d.recheck_at <= statement_timestamp()) AS recheck_overdue,
     (SELECT count(*) FROM public.rag_chunks c WHERE c.document_id = d.document_id) AS chunk_count
 """
 _FILTER = """
@@ -65,8 +66,9 @@ class PostgresRagDocumentStore:
 
     def get(self, document_id: UUID) -> RagDocumentDetail:
         with self._transaction() as session:
-            row = session.execute(text(f"SELECT {_ITEM} FROM public.rag_documents d WHERE d.document_id = :id"),
-                                  {"id": document_id}).mappings().one_or_none()
+            row = session.execute(text(f"""
+                SELECT {_ITEM}, d.basis_sources FROM public.rag_documents d WHERE d.document_id = :id
+            """), {"id": document_id}).mappings().one_or_none()
             if row is None:
                 raise document_not_found()
             # 임베딩 벡터는 내보내지 않는다.
@@ -86,7 +88,7 @@ class PostgresRagDocumentStore:
     def review(self, document_id: UUID, payload: RagDocumentReview, actor: UUID) -> RagDocumentReviewResult:
         with self._transaction() as session:
             row = session.execute(text("""
-                SELECT document_id, festival_id, source_url, approval_status, checksum,
+                SELECT document_id, festival_id, doc_key, source_url, approval_status, checksum,
                        effective_from, effective_to, approved_by, approved_at
                 FROM public.rag_documents WHERE document_id = :id FOR UPDATE
             """), {"id": document_id}).mappings().one_or_none()
@@ -107,7 +109,12 @@ class PostgresRagDocumentStore:
                 status, approved_by, approved_at, effective_to = "rejected", None, None, row["effective_to"]
             else:
                 self._check_approvable(session, document_id, row["festival_id"])
-                # 같은 축제·원문 URL의 개정본 승인을 직렬화해 두 승인본의 효력이 겹치지 않게 한다.
+                # 문서 키를 먼저 잠그고, 키 없는 승인과도 직렬화되도록 원문 URL을 잠근다.
+                if row["doc_key"] is not None:
+                    session.execute(text("""
+                        SELECT pg_advisory_xact_lock(hashtextextended(
+                            'noldaga.rag.key:' || coalesce(CAST(:festival_id AS text), '') || '|' || :doc_key, 0))
+                    """), {"festival_id": row["festival_id"], "doc_key": row["doc_key"]})
                 session.execute(text("""
                     SELECT pg_advisory_xact_lock(hashtextextended(
                         'noldaga.rag:' || coalesce(CAST(:festival_id AS text), '') || '|' || :source_url, 0))
@@ -119,13 +126,16 @@ class PostgresRagDocumentStore:
                     FROM (SELECT document_id, effective_to FROM public.rag_documents
                           WHERE approval_status = 'approved' AND document_id <> :id
                             AND festival_id IS NOT DISTINCT FROM CAST(:festival_id AS text)
-                            AND source_url = :source_url
+                            AND (doc_key = :doc_key
+                                 OR ((CAST(:doc_key AS text) IS NULL OR doc_key IS NULL)
+                                     AND source_url = :source_url))
                             AND (effective_to IS NULL OR effective_to > :cutoff)
+                          ORDER BY document_id
                           FOR UPDATE) prev
                     WHERE old.document_id = prev.document_id
                     RETURNING old.document_id, prev.effective_to AS before_effective_to
                 """), {"id": document_id, "festival_id": row["festival_id"], "source_url": row["source_url"],
-                       "cutoff": cutoff}).mappings().all()
+                       "doc_key": row["doc_key"], "cutoff": cutoff}).mappings().all()
                 for old in closed:
                     superseded.append(old["document_id"])
                     self._event(session, old["document_id"], "supersede", actor, None, f"개정본 {document_id} 승인",

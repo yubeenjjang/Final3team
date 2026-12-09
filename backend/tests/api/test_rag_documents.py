@@ -136,3 +136,63 @@ def test_revision_approval_closes_previous_approved_document(client, setup):
     assert datetime.fromisoformat(old_detail["effective_to"]) == starts
     assert [e["action"] for e in old_detail["events"]] == ["approve", "supersede"]
     assert client.get(f"{ADMIN}/{other_url.document_id}", headers=operator).json()["effective_to"] is None
+
+
+def test_recheck_status_and_basis_sources(client, setup):
+    store, now, operator = setup
+    due = now[0] + timedelta(days=1)
+    document = _item(now[0], status="approved").model_copy(update={"doc_key": "official-guide", "recheck_at": due})
+    legacy = _item(now[0])
+    basis = [{
+        "title": "운영 안내", "publisher": "축제 사무국", "url": "https://example.test/basis",
+        "checked_at": now[0].isoformat(), "recheck_at": due.isoformat(),
+    }, {"title": "기존 서면 안내", "checked_at": "날짜 미상"}]
+    store.add(document, ["본문"], basis_sources=basis)
+    store.add(legacy)
+
+    before = client.get(f"{ADMIN}/{document.document_id}", headers=operator).json()
+    assert before["recheck_overdue"] is False
+    assert before["basis_sources"] == basis
+
+    now[0] = due
+    page = client.get(ADMIN, headers=operator).json()
+    items = {item["document_id"]: item for item in page["items"]}
+    item = items[str(document.document_id)]
+    assert item["doc_key"] == "official-guide" and datetime.fromisoformat(item["recheck_at"]) == due
+    assert item["recheck_overdue"] is True and "basis_sources" not in item
+    assert item["approval_status"] == "approved" and item["effective_to"] is None
+    legacy_item = items[str(legacy.document_id)]
+    assert legacy_item["doc_key"] is None and legacy_item["recheck_at"] is None
+    assert legacy_item["recheck_overdue"] is False
+    detail = client.get(f"{ADMIN}/{document.document_id}", headers=operator).json()
+    assert detail["recheck_overdue"] is True and detail["basis_sources"] == basis
+    assert client.get(f"{ADMIN}/{legacy.document_id}", headers=operator).json()["basis_sources"] is None
+
+
+@pytest.mark.parametrize(("old_key", "new_key", "same_url", "superseded"), [
+    ("official-guide", "official-guide", False, True),
+    (None, "official-guide", True, True),
+    (None, "official-guide", False, False),
+    ("safety-guide", "official-guide", True, False),
+    ("safety-guide", "official-guide", False, False),
+    ("official-guide", None, True, True),
+])
+def test_revision_matches_doc_key_with_legacy_url_fallback(client, setup, old_key, new_key, same_url, superseded):
+    store, now, operator = setup
+    old = _item(now[0], status="approved").model_copy(update={"doc_key": old_key})
+    source_url = old.source_url if same_url else "https://example.test/revision"
+    new = _item(now[0], source_url=source_url).model_copy(update={"doc_key": new_key})
+    store.add(old, ["기존 본문"])
+    store.add(new, ["개정 본문"])
+
+    response = client.post(f"{ADMIN}/{new.document_id}/review", headers=operator, json={
+        "decision": "approve", "checksum": new.checksum,
+    })
+    assert response.status_code == 200
+    assert response.json()["superseded_document_ids"] == ([str(old.document_id)] if superseded else [])
+    old_detail = client.get(f"{ADMIN}/{old.document_id}", headers=operator).json()
+    if superseded:
+        assert datetime.fromisoformat(old_detail["effective_to"]) == now[0]
+        assert [event["action"] for event in old_detail["events"]] == ["supersede"]
+    else:
+        assert old_detail["effective_to"] is None and old_detail["events"] == []
