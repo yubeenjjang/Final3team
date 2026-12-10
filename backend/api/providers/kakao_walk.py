@@ -36,7 +36,7 @@ def _near(a: tuple[float, float], b: tuple[float, float]) -> bool:
 
 def _walk_leg(body: dict[str, Any], start: tuple[float, float], end: tuple[float]) -> dict[str, Any] | None:
     """Accept only measured geometry and matching endpoints; never synthesize a segment."""
-    if body.get("status") != "OK":
+    if not isinstance(body, dict) or body.get("status") != "OK":
         return None
     route = body.get("route")
     if not isinstance(route, dict):
@@ -113,7 +113,7 @@ def enrich_access_walks(
                     )
                 except (OSError, ValueError, KeyError):
                     continue
-                if station_match.get("status") != "matched":
+                if not isinstance(station_match, dict) or station_match.get("status") != "matched":
                     # A path endpoint is a proxy for a station, not proof of an entrance.
                     continue
             start, end = (origin, endpoint) if first else (endpoint, destination)
@@ -141,7 +141,7 @@ def enrich_access_walks(
                         body = get("/v2/routing/walk", {"start_x": start[1], "start_y": start[0],
                                                        "end_x": end[1], "end_y": end[0]})
                         walk = _walk_leg(body, start, end)
-                    except (ProviderError, OSError, ValueError, TypeError, KeyError, OverflowError):
+                    except (ProviderError, OSError, ValueError, TypeError, KeyError, OverflowError, AttributeError):
                         walk = None
                     if walk is not None:
                         _cache[key] = (monotonic() + _CACHE_SECONDS, walk)

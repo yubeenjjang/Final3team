@@ -155,6 +155,23 @@ def test_walk_geometry_must_cover_reported_distance():
     assert _walk_leg(body, start, end) is None
 
 
+def test_malformed_walk_response_does_not_replace_missing_access():
+    candidate = {"candidate_id": "c1", "walk_m": None, "legs": [{
+        "mode": "bus", "path": [[37.5, 127.0], [37.51, 127.01]],
+    }]}
+    calls = 0
+
+    def malformed(_path, _params):
+        nonlocal calls
+        calls += 1
+        return [] if calls == 1 else {"status": "OK", "route": {"legs": "invalid"}}
+
+    enrich_access_walks([candidate], (37.49, 126.99), (37.52, 127.02), malformed, QuotaGuard())
+    assert calls == 2
+    assert [leg["mode"] for leg in candidate["legs"]] == ["bus"]
+    assert candidate["walk_m_scope"] == "provided_segments_only"
+
+
 def test_walk_transport_failure_preserves_transit_route():
     candidate = {"candidate_id": "c1", "walk_m": None, "legs": [{
         "mode": "bus", "path": [[37.5, 127.0], [37.51, 127.01]],
