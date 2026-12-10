@@ -1,0 +1,16 @@
+{
+  "source": "T-DATA public CSVs and saved synthetic TMAP fixture",
+  "api_calls": 0,
+  "catalog_links": 2509,
+  "bus_segments": 41,
+  "verified_distance_coverage": 0.0,
+  "verified_time_coverage": 0.0,
+  "geometry_only_segment_matches_by_assumed_grade": {
+    "일반도로": 0,
+    "교량": 0,
+    "지하차도": 0,
+    "터널": 0,
+    "고가차도": 0
+  },
+  "note": "Saved TMAP coordinates are synthetic; assumed grades are not evidence and never count as observed."
+}

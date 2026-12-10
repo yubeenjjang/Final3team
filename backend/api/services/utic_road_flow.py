@@ -54,6 +54,14 @@ def normalize_records(records: Sequence[Mapping[str, Any]], *, now: datetime | N
         if key in conflicted:
             continue
         value = {"standard_link_id": key, "speed_kmh": float(speed), "observed_at": instant.isoformat()}
+        if record.get("time_basis") == "response_received_at":
+            value["time_basis"] = "response_received_at"
+            value["source_observed_at"] = None
+        if isinstance(record.get("service_link_id"), str):
+            value["service_link_id"] = record["service_link_id"]
+        travel = record.get("travel_time_s")
+        if isinstance(travel, (int, float)) and not isinstance(travel, bool) and isfinite(travel) and travel >= 0:
+            value["travel_time_s"] = float(travel)
         previous = result.get(key)
         if previous and previous["observed_at"] == value["observed_at"] and previous["speed_kmh"] != value["speed_kmh"]:
             result.pop(key, None)
@@ -198,6 +206,9 @@ def map_bus_candidates(candidates: Sequence[Mapping[str, Any]], observations: Ma
                 observed_min += minutes
                 observed.append({"standard_link_id": record["standard_link_id"],
                                  "speed_kmh": record["speed_kmh"], "observed_at": record["observed_at"],
+                                 "time_basis": record.get("time_basis", "source_observed_at"),
+                                 "source_observed_at": record.get("source_observed_at", record["observed_at"]),
+                                 "service_link_id": record.get("service_link_id"),
                                  "length_m": round(length, 2), "duration_min": round(minutes, 3)})
         output.append({"candidate_id": candidate.get("candidate_id"),
                        "status": "observed" if observed_m > 0 else "unobserved",
