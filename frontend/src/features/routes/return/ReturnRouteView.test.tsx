@@ -767,7 +767,12 @@ describe("F8 return route flow", () => {
         status: "available", source: "seoul_bus_15000314", legs: [{ leg_index: 1, status: "available",
           fetched_at: "2026-12-10T12:00:00+09:00", arrivals: [{ arrival_order: 1, crowding: "보통" }] }] } } }],
       traffic_incidents_reference: { status: "available", source: "police_utic", observed_at: "2026-12-10T12:00:00+09:00",
-        items: [{ type: "construction", title: "주변 공사", distance_m: 80, impact: "nearby_unverified" }] } };
+        items: [{ type: "construction", title: "주변 공사", distance_m: 80, impact: "nearby_unverified" }] },
+      road_traffic_observation: { status: "available", source: "seoul_topis", external_api_calls: 0,
+        candidate_road_observations: [{ candidate_id: "c1", status: "observed", bus_distance_m: 400,
+          observed_distance_m: 200, distance_coverage: 0.5, bus_duration_min: 5,
+          observed_duration_min: null, time_coverage: null, legs: [{ status: "mapped", interior_link_count: 1,
+            links: [{ speed_kmh: 21.6, road_level: "서행", received_at: "2026-12-10T12:00:00+09:00" }] }] }] } };
     reply(selected);
     fireEvent.click(screen.getByRole("button", { name: "추가 교통 정보 확인" }));
     await flush();
@@ -775,6 +780,9 @@ describe("F8 return route flow", () => {
     expect(section).toHaveTextContent("1번째 도착 예정 보통");
     expect(section).toHaveTextContent("주변 공사");
     expect(section).toHaveTextContent("직접 영향 미확인");
+    expect(section).toHaveTextContent("거리 관측률 50%");
+    expect(section).toHaveTextContent("시간 관측률 미확인");
+    expect(section).toHaveTextContent("서행 21.6km/h");
     expect(screen.getByRole("button", { name: /가장 빠른/ })).toHaveAttribute("aria-pressed", "true");
     expect(fetchApi).toHaveBeenCalledTimes(2);
     expect(String(fetchApi.mock.calls[1][0])).toContain("candidate_id=c1");

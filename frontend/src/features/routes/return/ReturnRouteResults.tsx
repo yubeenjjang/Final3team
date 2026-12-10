@@ -670,12 +670,28 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
             {selectedTraffic ? (() => {
               const bus = selectedTraffic.route_candidates.find((candidate) => candidate.candidate_id === selected.candidate_id)?.mode_evidence?.bus_crowding;
               const incidents = selectedTraffic.traffic_incidents_reference;
+              const road = selectedTraffic.road_traffic_observation;
+              const roadCandidate = road?.candidate_road_observations?.find((item) => item.candidate_id === selected.candidate_id);
               return <div className="space-y-2">
                 <div>
                   <strong className="text-ink">탑승 예정 버스 혼잡</strong>
                   {route.travel_mode === "car" ? <p>버스 구간 없음</p> : bus?.legs?.some((leg) => leg.arrivals?.length) ? bus.legs.map((leg) =>
                     <p key={leg.leg_index}>버스 구간 {leg.leg_index + 1}: {leg.arrivals?.map((item) => `${item.arrival_order}번째 도착 예정 ${item.crowding}`).join(" · ") || "미관측"} · 조회 {observedTime(leg.fetched_at)} (원천 갱신 시각 미확인)</p>)
                     : <p>{bus?.status === "timeout" ? "조회 시간 초과" : bus?.status === "failed" ? "조회 실패" : bus?.status === "unsupported" ? "지원 범위 밖" : "탑승 예정 버스 혼잡 미관측"}</p>}
+                </div>
+                <div>
+                  <strong className="text-ink">탑승 구간 도로 소통 참고</strong>
+                  {road?.status === "disabled" ? <p>도로 소통 조회 비활성</p>
+                    : road?.status === "unavailable" ? <p>도로 소통 자료 또는 이용 권한 없음</p>
+                    : road?.status === "timeout" ? <p>도로 소통 조회 시간 초과</p>
+                    : road?.status === "failed" ? <p>도로 소통 조회 실패</p>
+                    : roadCandidate ? <>
+                      <p>버스 거리 {roadCandidate.bus_distance_m === null ? "미확인" : `${roadCandidate.bus_distance_m}m`} 중 관측 {roadCandidate.observed_distance_m}m · 거리 관측률 {roadCandidate.distance_coverage === null ? "산출 불가" : `${Math.round(roadCandidate.distance_coverage * 100)}%`}</p>
+                      <p>버스 시간 {roadCandidate.bus_duration_min === null ? "미확인" : `${roadCandidate.bus_duration_min}분`} · 시간 관측률 미확인(링크별 버스 실측 시간 없음)</p>
+                      {roadCandidate.legs.map((leg, index) => <p key={index}>버스 구간 {index + 1}: {leg.status === "mapped" ? `검증 링크 ${leg.interior_link_count}개` : `미관측 (${leg.reason ?? "매핑 근거 부족"})`}{leg.links.filter((link) => link.road_level).map((link) => ` · ${link.road_level} ${link.speed_kmh}km/h, 조회 ${observedTime(link.received_at)}`).join("")}</p>)}
+                      {road?.link_budget_exceeded ? <p>조회당 8개 링크 제한으로 일부 구간은 미관측입니다.</p> : null}
+                    </> : <p>도로 소통 미관측</p>}
+                  <p>도로 정보는 추천 점수나 경로 제외에 반영하지 않아요. 조회 시각은 원천 측정 시각과 다를 수 있어요.</p>
                 </div>
                 <div>
                   <strong className="text-ink">경로 주변 사고·공사·통제</strong>

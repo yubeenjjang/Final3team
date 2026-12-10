@@ -112,6 +112,25 @@ export interface TrafficIncidentReference {
     end_at?: string | null; impact: "nearby_unverified" }[];
 }
 
+export interface RoadTrafficObservation {
+  status: string;
+  source: string;
+  link_budget_exceeded?: boolean;
+  external_api_calls?: number;
+  candidate_road_observations: {
+    candidate_id: string;
+    status: string;
+    bus_distance_m: number | null;
+    observed_distance_m: number;
+    distance_coverage: number | null;
+    bus_duration_min: number | null;
+    observed_duration_min: number | null;
+    time_coverage: number | null;
+    legs: { status: string; reason?: string | null; interior_link_count: number;
+      links: { speed_kmh: number | null; road_level: string | null; received_at: string | null }[] }[];
+  }[];
+}
+
 export interface CrowdObservationV2 {
   area_id?: string | null;
   station_id?: string | null;
@@ -219,6 +238,7 @@ export interface ReadyRoute extends RouteResponse {
   excluded_candidates?: { candidate_id: string; reasons: string[] }[];
   crowd_collection_diagnostics?: CrowdCollectionDiagnostics;
   traffic_incidents_reference?: TrafficIncidentReference;
+  road_traffic_observation?: RoadTrafficObservation;
   direction?: RouteDirection;
   route_recommendations?: Partial<Record<RoutePreference, RouteRecommendation>>;
 }

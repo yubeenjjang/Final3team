@@ -1,0 +1,60 @@
+{
+  "sample": "public BIS full interior links only, not a saved A04 journey",
+  "route_id": "100100224",
+  "stop_ids": [
+    "124000176",
+    "124000178",
+    "124000040"
+  ],
+  "mapping_status": "mapped",
+  "mapping_reason": null,
+  "interior_link_ids": [
+    "1240021400",
+    "1240021600"
+  ],
+  "synthetic_callback_count": 2,
+  "live_api_calls": 0,
+  "observation": {
+    "candidate_id": "public_3412_subsection",
+    "status": "observed",
+    "bus_distance_m": 389.83,
+    "observed_distance_m": 281.81,
+    "distance_coverage": 0.7229,
+    "bus_duration_min": null,
+    "observed_duration_min": null,
+    "time_coverage": null,
+    "time_unobserved_reason": "no_measured_bus_link_times",
+    "road_congestion_score": null,
+    "included_in_score": false,
+    "legs": [
+      {
+        "status": "mapped",
+        "reason": null,
+        "board_stop_id": "124000176",
+        "alight_stop_id": "124000040",
+        "interior_link_count": 2,
+        "observed_distance_m": 281.81,
+        "links": [
+          {
+            "standard_link_id": "1240021400",
+            "service_link_id": "1240021400",
+            "distance_m": 108.01,
+            "speed_kmh": null,
+            "road_level": null,
+            "received_at": null,
+            "source_observed_at": null
+          },
+          {
+            "standard_link_id": "1240021600",
+            "service_link_id": "1240021600",
+            "distance_m": 281.81,
+            "speed_kmh": 21.6,
+            "road_level": "서행",
+            "received_at": "2026-12-10T03:18:43.812339+00:00",
+            "source_observed_at": null
+          }
+        ]
+      }
+    ]
+  }
+}

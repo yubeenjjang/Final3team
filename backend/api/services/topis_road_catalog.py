@@ -52,7 +52,8 @@ def load_topis_links(service_csv: Path, standard_csv: Path, vertex_csv: Path) ->
             continue
         links.append({"standard_link_id": base["표준링크ID"], "service_link_id": code,
                       "start_node_id": base["시작노드ID"], "end_node_id": base["종료노드ID"],
-                      "road_grade": grade, "road_name": row.get("도로명", ""), "path": path})
+                      "road_grade": grade, "traffic_class": row.get("소통등급구분코드명", ""),
+                      "road_name": row.get("도로명", ""), "path": path})
     return links
 
 

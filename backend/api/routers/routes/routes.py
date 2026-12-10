@@ -11,7 +11,7 @@ from api.schemas.routes import (
     ReturnRouteRequest,
     VisitRouteRequest,
 )
-from api.services import bus_crowding, mock_routes, real_routes, route_crowding, route_rate_limit, route_traffic_context
+from api.services import bus_crowding, mock_routes, real_routes, route_crowding, route_rate_limit, route_traffic_context, route_road_context
 from api.services.route_comparison import attach_recommendations
 from api.services.mock_routes import create_route, get_route
 
@@ -87,6 +87,9 @@ async def get_return_route(
                 selected = next(item for item in body["route_candidates"] if item["candidate_id"] == candidate_id)
             body["traffic_incidents_reference"] = await route_traffic_context.route_reference_incidents(
                 selected, getattr(request.state, "utic_store", None),
+            )
+            body["road_traffic_observation"] = await route_road_context.route_road_observations(
+                live_candidates or body["route_candidates"],
             )
         response.headers["Cache-Control"] = "private, no-store"
     request.state.result_status = body["route_status"]

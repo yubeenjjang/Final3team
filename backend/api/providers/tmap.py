@@ -128,6 +128,10 @@ def _leg(leg: dict[str, Any]) -> tuple[dict[str, Any], bool | None]:
         "duration_min": minutes(leg["sectionTime"]),
         "path": _path(leg),
     }
+    if leg["mode"] == "BUS" and isinstance(leg.get("routeId"), (str, int)):
+        normalized["route_id"] = str(leg["routeId"])
+    if leg["mode"] == "BUS" and isinstance(leg.get("distance"), (int, float)) and leg["distance"] > 0:
+        normalized["distance_m"] = leg["distance"]
     running, line = _leg_service(leg)
     if line:
         normalized["line"] = line
