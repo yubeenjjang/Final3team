@@ -15,7 +15,7 @@ MAX_WALK_LOOKUPS = 4
 _CACHE_SECONDS = 60
 _MAX_CACHE_ENTRIES = 128
 _ENDPOINT_TOLERANCE_M = 40
-_cache: OrderedDict[tuple[float, ...], tuple[float, dict[str, Any]]] = OrderedDict()
+_cache: OrderedDict[tuple[float, ...], tuple[float, dict[str, Any] | None, str | None]] = OrderedDict()
 _lock = threading.Lock()
 
 
@@ -34,47 +34,62 @@ def _near(a: tuple[float, float], b: tuple[float, float]) -> bool:
     return point_distance_m(*a, *b) <= _ENDPOINT_TOLERANCE_M
 
 
-def _walk_leg(body: dict[str, Any], start: tuple[float, float], end: tuple[float]) -> dict[str, Any] | None:
-    """Accept only measured geometry and matching endpoints; never synthesize a segment."""
-    if not isinstance(body, dict) or body.get("status") != "OK":
-        return None
+def _walk_leg_result(body: object, start: tuple[float, float], end: tuple[float, float]
+                     ) -> tuple[dict[str, Any] | None, str | None]:
+    """Accept measured geometry or return a coordinate-free rejection reason."""
+    if not isinstance(body, dict):
+        return None, "invalid_response"
+    if body.get("status") != "OK":
+        return None, f"api_{body['status'].lower()}" if body.get("status") in {
+            "SAME_POINT", "START_LINK_NOT_FOUND", "END_LINK_NOT_FOUND", "TOO_MANY_SEARCH_LINK",
+            "TOO_FAR_AWAY", "ROUTE_RESULT_NOT_FOUND",
+        } else "api_status_error"
     route = body.get("route")
     if not isinstance(route, dict):
-        return None
+        return None, "invalid_response"
     props = route.get("properties")
     legs = route.get("legs")
     if not isinstance(props, dict) or not isinstance(legs, list) or not legs:
-        return None
+        return None, "invalid_response"
     distance, seconds = props.get("totalDistance"), props.get("totalTime")
     if (type(distance) not in (int, float) or type(seconds) not in (int, float)
             or not isfinite(distance) or not isfinite(seconds) or distance <= 0 or seconds <= 0):
-        return None
+        return None, "invalid_distance_or_time"
     path: list[list[float]] = []
     for leg in legs:
         if not isinstance(leg, dict) or not isinstance(leg.get("steps"), list) or not leg["steps"]:
-            return None
+            return None, "invalid_response"
         for step in leg["steps"]:
             if not isinstance(step, dict):
-                return None
+                return None, "invalid_response"
             raw = step.get("path")
             points = raw.get("points") if isinstance(raw, dict) else None
             if not isinstance(points, list) or len(points) < 2:
-                return None
+                return None, "missing_step_geometry"
             normalized = [_point([item[1], item[0]]) if isinstance(item, (list, tuple)) and len(item) == 2
                           else None for item in points]
             if any(point is None for point in normalized):
-                return None
+                return None, "invalid_step_coordinates"
             if path and point_distance_m(*path[-1], *normalized[0]) > 5:
-                return None
+                return None, "disconnected_steps"
             path.extend([list(point) for point in normalized])
-    if len(path) < 2 or not _near(start, tuple(path[0])) or not _near(end, tuple(path[-1])):
-        return None
+    if len(path) < 2:
+        return None, "missing_step_geometry"
+    if not _near(start, tuple(path[0])):
+        return None, "start_mismatch"
+    if not _near(end, tuple(path[-1])):
+        return None, "end_mismatch"
     geometry_m = sum(point_distance_m(*a, *b) for a, b in zip(path, path[1:]))
     if (geometry_m <= 0 or geometry_m > distance * 1.25 or geometry_m < distance * 0.8
             or distance < point_distance_m(*start, *end) * 0.9):
-        return None
+        return None, "distance_mismatch"
     return {"mode": "walk", "duration_min": minutes(seconds), "path": path,
-            "distance_m": round(distance), "source": "kakao_walk"}
+            "distance_m": round(distance), "source": "kakao_walk"}, None
+
+
+def _walk_leg(body: dict[str, Any], start: tuple[float, float], end: tuple[float, float]) -> dict[str, Any] | None:
+    """Keep the existing parser contract for callers needing only geometry."""
+    return _walk_leg_result(body, start, end)[0]
 
 
 def enrich_access_walks(
@@ -87,37 +102,58 @@ def enrich_access_walks(
         legs = candidate.get("legs")
         if not isinstance(legs, list) or not legs:
             continue
+        diagnostics = candidate.get("access_walk_diagnostics")
+        if not isinstance(diagnostics, dict):
+            diagnostics = {}
+            candidate["access_walk_diagnostics"] = diagnostics
+
+        def record(side: str, status: str, reason: str | None = None, **details: object) -> None:
+            diagnostics[side] = {"status": status, "reason": reason, **details}
+
         had_unmeasured_walk = candidate.get("walk_m") is None and any(
             isinstance(leg, dict) and leg.get("mode") == "walk" for leg in legs
         )
         for first in (True, False):
+            side = "first" if first else "last"
             if (first and legs[0].get("mode") == "walk") or (not first and legs[-1].get("mode") == "walk"):
+                if side not in diagnostics:
+                    record(side, "provided")
                 continue
             transit = legs[0] if first else legs[-1]
             transit_path = transit.get("path")
             if not isinstance(transit_path, list) or not transit_path:
+                record(side, "unobserved", "transit_path_missing")
                 continue
             endpoint = _point(transit_path[0] if first else transit_path[-1])
             if endpoint is None:
+                record(side, "unobserved", "transit_endpoint_invalid")
                 continue
             if transit.get("mode") == "subway":
                 stops = transit.get("stops")
                 if not isinstance(stops, list) or not stops:
+                    record(side, "unobserved", "station_stop_missing")
                     continue
                 stop = stops[0] if first else stops[-1]
                 if not isinstance(stop, dict):
+                    record(side, "unobserved", "station_stop_missing")
                     continue
                 try:
                     station_match = match_station(
                         {"name": stop.get("name"), "lat": endpoint[0], "lng": endpoint[1]}, transit.get("line"),
                     )
                 except (OSError, ValueError, KeyError):
+                    record(side, "unobserved", "station_catalog_unavailable")
                     continue
                 if not isinstance(station_match, dict) or station_match.get("status") != "matched":
                     # A path endpoint is a proxy for a station, not proof of an entrance.
+                    record(side, "unobserved", "station_match_failed")
                     continue
             start, end = (origin, endpoint) if first else (endpoint, destination)
+            if _point(start) is None or _point(end) is None:
+                record(side, "unobserved", "request_endpoint_invalid")
+                continue
             if _near(start, end):
+                record(side, "unobserved", "same_point")
                 continue
             key = (*start, *end)
             with _lock:
@@ -127,27 +163,37 @@ def enrich_access_walks(
                     cached = None
                 if cached is not None:
                     _cache.move_to_end(key)
-                    walk = cached[1]
+                    walk, reason = cached[1], cached[2]
+                    source = "cache"
                 else:
                     if remaining <= 0:
+                        record(side, "unobserved", "request_budget_exceeded")
                         continue
                     try:
                         if not quota.try_acquire("kakao_walk"):
+                            record(side, "unobserved", "quota_exceeded")
                             continue
                     except (OSError, ValueError, KeyError):
+                        record(side, "unobserved", "quota_unavailable")
                         continue
                     remaining -= 1
+                    source = "api"
                     try:
                         body = get("/v2/routing/walk", {"start_x": start[1], "start_y": start[0],
                                                        "end_x": end[1], "end_y": end[0]})
-                        walk = _walk_leg(body, start, end)
-                    except (ProviderError, OSError, ValueError, TypeError, KeyError, OverflowError, AttributeError):
+                        walk, reason = _walk_leg_result(body, start, end)
+                    except ProviderError as error:
+                        walk, reason = None, f"api_{error.kind}"
+                    except (OSError, ValueError, TypeError, KeyError, OverflowError, AttributeError):
                         walk = None
-                    if walk is not None:
-                        _cache[key] = (monotonic() + _CACHE_SECONDS, walk)
-                        while len(_cache) > _MAX_CACHE_ENTRIES:
-                            _cache.popitem(last=False)
+                        reason = "api_request_failed"
+                    # Keep failures briefly too: another candidate must not
+                    # repeat the same failed upstream request in this search.
+                    _cache[key] = (monotonic() + _CACHE_SECONDS, walk, reason)
+                    while len(_cache) > _MAX_CACHE_ENTRIES:
+                        _cache.popitem(last=False)
             if walk is None:
+                record(side, "unobserved", reason)
                 continue
             if first:
                 legs.insert(0, dict(walk))
@@ -158,6 +204,8 @@ def enrich_access_walks(
                 candidate["walk_m"] = prior + walk["distance_m"]
             elif not had_unmeasured_walk:
                 candidate["walk_m"] = walk["distance_m"]
+            record(side, "added", source=source, distance_m=walk["distance_m"],
+                   duration_min=walk["duration_min"])
         candidate["walk_m_scope"] = "whole_route" if (
             legs[0].get("mode") == "walk" and legs[-1].get("mode") == "walk"
         ) else "provided_segments_only"

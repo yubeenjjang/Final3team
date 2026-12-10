@@ -1,0 +1,12 @@
+{
+  "calls": {
+    "kakao_publictraffic": 1,
+    "kakao_walk": 1
+  },
+  "candidate_id": "c4",
+  "first_access_status": "unobserved",
+  "first_access_reason": "start_mismatch",
+  "distance_m": null,
+  "duration_min": null,
+  "request_endpoint_distance_m": 93.85
+}

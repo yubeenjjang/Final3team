@@ -8,7 +8,7 @@ import httpx2
 import pytest
 
 from api.providers.kakao import KakaoClient
-from api.providers.kakao_walk import _cache, _walk_leg, enrich_access_walks
+from api.providers.kakao_walk import _cache, _walk_leg, _walk_leg_result, enrich_access_walks
 from api.providers.quota import QuotaGuard
 from api.services.seoul_areas import point_distance_m
 from . import FIXTURES, QUERY, TEST_KEY
@@ -55,8 +55,15 @@ def test_access_walk_normalizes_and_keeps_transit_totals():
     assert [leg["mode"] for leg in candidate["legs"]] == ["walk", "bus", "walk"]
     assert candidate["walk_m_scope"] == "whole_route"
     assert candidate["walk_m"] == sum(leg["distance_m"] for leg in candidate["legs"] if leg["mode"] == "walk")
+    assert candidate["access_walk_diagnostics"]["first"]["status"] == "added"
+    assert candidate["access_walk_diagnostics"]["last"]["status"] == "added"
     assert candidate["duration_min"] == 18
     assert candidate["distance_m"] == 2636
+    before = (candidate["walk_m"], candidate["duration_min"],
+              [leg["duration_min"] for leg in candidate["legs"]])
+    enrich_access_walks([candidate], QUERY.origin, QUERY.destination, lambda *_: pytest.fail("duplicate API call"), QuotaGuard())
+    assert before == (candidate["walk_m"], candidate["duration_min"],
+                      [leg["duration_min"] for leg in candidate["legs"]])
 
 
 @pytest.mark.parametrize("failure", ["missing", "error", "timeout", "mismatch"])
@@ -80,6 +87,11 @@ def test_failed_or_invalid_walk_does_not_change_route(failure):
         candidate = KakaoClient(http).query(QUERY).candidates[0]
     assert [leg["mode"] for leg in candidate["legs"]] == ["bus", "walk"]
     assert candidate["walk_m_scope"] == "provided_segments_only"
+    assert candidate["access_walk_diagnostics"]["first"]["reason"] == {
+        "missing": "missing_step_geometry", "error": "api_temporary",
+        "timeout": "api_timeout", "mismatch": "end_mismatch",
+    }[failure]
+    assert candidate["access_walk_diagnostics"]["last"]["status"] == "added"
 
 
 def test_duplicate_pairs_use_one_walk_lookup_and_short_cache():
@@ -97,6 +109,28 @@ def test_duplicate_pairs_use_one_walk_lookup_and_short_cache():
     assert calls.count("/v2/routing/walk") == 2
 
 
+def test_failed_pair_is_shared_across_candidates_without_retry():
+    body = _body()
+    body["routes"] = [deepcopy(body["routes"][0]) for _ in range(3)]
+    walk_calls = 0
+
+    def handler(request):
+        nonlocal walk_calls
+        if request.url.path.endswith("publictraffic"):
+            return httpx2.Response(200, json=body)
+        walk_calls += 1
+        return httpx2.Response(200, json={"status": "START_LINK_NOT_FOUND"}
+                               if walk_calls == 1 else _walk(request))
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        result = KakaoClient(http).query(QUERY)
+    assert walk_calls == 2
+    assert all(candidate["access_walk_diagnostics"]["first"]["reason"] == "api_start_link_not_found"
+               for candidate in result.candidates)
+    assert all(candidate["access_walk_diagnostics"]["last"]["status"] == "added"
+               for candidate in result.candidates)
+
+
 def test_default_off_and_daily_limit(monkeypatch):
     monkeypatch.delenv("KAKAO_ACCESS_WALK_ENABLED")
     calls = []
@@ -112,6 +146,7 @@ def test_default_off_and_daily_limit(monkeypatch):
         candidate = KakaoClient(http).query(QUERY).candidates[0]
     assert calls.count("/v2/routing/walk") == 1
     assert candidate["walk_m_scope"] == "provided_segments_only"
+    assert candidate["access_walk_diagnostics"]["last"]["reason"] == "quota_exceeded"
 
 
 def test_subway_access_requires_station_name_line_and_location_match(monkeypatch):
@@ -131,6 +166,7 @@ def test_subway_access_requires_station_name_line_and_location_match(monkeypatch
     assert calls == []
     assert candidate["legs"][0]["mode"] == "subway"
     assert candidate["walk_m_scope"] == "provided_segments_only"
+    assert candidate["access_walk_diagnostics"]["first"]["reason"] == "station_match_failed"
 
     def missing_master(*_args, **_kwargs):
         raise OSError("synthetic station master unavailable")
@@ -153,6 +189,41 @@ def test_walk_geometry_must_cover_reported_distance():
         "legs": [{"steps": [{"path": {"points": [[start[1], start[0]], [end[1], end[0]]]}}]}],
     }}
     assert _walk_leg(body, start, end) is None
+    assert _walk_leg_result(body, start, end)[1] == "distance_mismatch"
+
+
+def test_walk_rejection_reasons_are_coordinate_free():
+    start, end = (37.5, 127.0), (37.5001, 127.0001)
+    distance = round(point_distance_m(*start, *end) * 1.1)
+    valid = {"status": "OK", "route": {"properties": {"totalDistance": distance, "totalTime": 180},
+             "legs": [{"steps": [{"path": {"points": [[start[1], start[0]], [end[1], end[0]]]}}]}]}}
+    cases = [({"status": "START_LINK_NOT_FOUND"}, "api_start_link_not_found"),
+             ({**valid, "route": {**valid["route"], "properties": {"totalDistance": None, "totalTime": 180}}},
+              "invalid_distance_or_time")]
+    bad_start = deepcopy(valid)
+    bad_start["route"]["legs"][0]["steps"][0]["path"]["points"][0][1] += 0.01
+    cases.append((bad_start, "start_mismatch"))
+    bad_end = deepcopy(valid)
+    bad_end["route"]["legs"][0]["steps"][0]["path"]["points"][-1][1] += 0.01
+    cases.append((bad_end, "end_mismatch"))
+    disconnected = deepcopy(valid)
+    disconnected["route"]["legs"][0]["steps"].append({"path": {"points":
+        [[end[1] + 0.01, end[0]], [end[1] + 0.011, end[0]]]}})
+    cases.append((disconnected, "disconnected_steps"))
+    for body, reason in cases:
+        walk, found = _walk_leg_result(body, start, end)
+        assert walk is None and found == reason
+        assert "37." not in found and "127." not in found
+
+
+def test_invalid_request_coordinates_do_not_call_api():
+    candidate = {"candidate_id": "c1", "walk_m": None, "legs": [{
+        "mode": "bus", "path": [[37.5, 127.0], [37.51, 127.01]],
+    }]}
+    enrich_access_walks([candidate], (float("nan"), 126.99), (float("nan"), 127.02),
+                        lambda *_: pytest.fail("invalid coordinates must not call API"), QuotaGuard())
+    assert candidate["access_walk_diagnostics"]["first"]["reason"] == "request_endpoint_invalid"
+    assert candidate["access_walk_diagnostics"]["last"]["reason"] == "request_endpoint_invalid"
 
 
 def test_malformed_walk_response_does_not_replace_missing_access():
