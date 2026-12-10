@@ -1,0 +1,302 @@
+{
+  "sample": "Kakao public-landmark pair, independent from 2026-12-03 saved cases",
+  "calls": {
+    "kakao_publictraffic": 1,
+    "kakao_walk": 2
+  },
+  "status": "ready",
+  "candidates": [
+    {
+      "candidate_id": "c1",
+      "modes": [
+        "subway"
+      ],
+      "bus_segments": 0,
+      "subway_segments": 1,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 0,
+      "bus_paths_available": 0,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 0.0,
+        "potential_area_m": 0.0,
+        "potential_area_rate": null
+      }
+    },
+    {
+      "candidate_id": "c2",
+      "modes": [
+        "subway",
+        "walk",
+        "subway",
+        "walk",
+        "subway"
+      ],
+      "bus_segments": 0,
+      "subway_segments": 3,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 0,
+      "bus_paths_available": 0,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 210.2,
+        "potential_area_m": 90.08,
+        "potential_area_rate": 0.4285
+      }
+    },
+    {
+      "candidate_id": "c3",
+      "modes": [
+        "subway",
+        "walk",
+        "subway",
+        "walk",
+        "subway"
+      ],
+      "bus_segments": 0,
+      "subway_segments": 3,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 0,
+      "bus_paths_available": 0,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 232.3,
+        "potential_area_m": 14.52,
+        "potential_area_rate": 0.0625
+      }
+    },
+    {
+      "candidate_id": "c4",
+      "modes": [
+        "bus"
+      ],
+      "bus_segments": 1,
+      "subway_segments": 0,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 17,
+      "bus_paths_available": 1,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 0.0,
+        "potential_area_m": 0.0,
+        "potential_area_rate": null
+      }
+    },
+    {
+      "candidate_id": "c5",
+      "modes": [
+        "bus"
+      ],
+      "bus_segments": 1,
+      "subway_segments": 0,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 10,
+      "bus_paths_available": 1,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 0.0,
+        "potential_area_m": 0.0,
+        "potential_area_rate": null
+      }
+    },
+    {
+      "candidate_id": "c7",
+      "modes": [
+        "bus",
+        "bus"
+      ],
+      "bus_segments": 2,
+      "subway_segments": 0,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 9,
+      "bus_paths_available": 2,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 0.0,
+        "potential_area_m": 0.0,
+        "potential_area_rate": null
+      }
+    },
+    {
+      "candidate_id": "c8",
+      "modes": [
+        "bus",
+        "walk",
+        "subway",
+        "walk",
+        "subway"
+      ],
+      "bus_segments": 1,
+      "subway_segments": 2,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 3,
+      "bus_paths_available": 1,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 306.91,
+        "potential_area_m": 144.73,
+        "potential_area_rate": 0.4716
+      }
+    },
+    {
+      "candidate_id": "c9",
+      "modes": [
+        "bus",
+        "walk",
+        "subway",
+        "walk",
+        "subway"
+      ],
+      "bus_segments": 1,
+      "subway_segments": 2,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 3,
+      "bus_paths_available": 1,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 225.12,
+        "potential_area_m": 14.52,
+        "potential_area_rate": 0.0645
+      }
+    },
+    {
+      "candidate_id": "c10",
+      "modes": [
+        "bus",
+        "bus",
+        "walk",
+        "subway"
+      ],
+      "bus_segments": 2,
+      "subway_segments": 1,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 7,
+      "bus_paths_available": 2,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 150.43,
+        "potential_area_m": 2.11,
+        "potential_area_rate": 0.0141
+      }
+    },
+    {
+      "candidate_id": "c11",
+      "modes": [
+        "bus",
+        "walk",
+        "subway",
+        "walk",
+        "subway"
+      ],
+      "bus_segments": 1,
+      "subway_segments": 2,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 3,
+      "bus_paths_available": 1,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 392.63,
+        "potential_area_m": 127.11,
+        "potential_area_rate": 0.3237
+      }
+    },
+    {
+      "candidate_id": "c13",
+      "modes": [
+        "bus"
+      ],
+      "bus_segments": 1,
+      "subway_segments": 0,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 5,
+      "bus_paths_available": 1,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 0.0,
+        "potential_area_m": 0.0,
+        "potential_area_rate": null
+      }
+    },
+    {
+      "candidate_id": "c14",
+      "modes": [
+        "bus"
+      ],
+      "bus_segments": 1,
+      "subway_segments": 0,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 18,
+      "bus_paths_available": 1,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 0.0,
+        "potential_area_m": 0.0,
+        "potential_area_rate": null
+      }
+    },
+    {
+      "candidate_id": "c15",
+      "modes": [
+        "bus"
+      ],
+      "bus_segments": 1,
+      "subway_segments": 0,
+      "bus_route_ids_available": 0,
+      "bus_stop_ids_available": 0,
+      "bus_stop_count": 6,
+      "bus_paths_available": 1,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "walk_geometry": {
+        "provided_geometry_m": 0.0,
+        "potential_area_m": 0.0,
+        "potential_area_rate": null
+      }
+    }
+  ],
+  "walk_enrichment": {
+    "candidate_id": "c4",
+    "before": {
+      "provided_geometry_m": 0.0,
+      "potential_area_m": 0.0,
+      "potential_area_rate": null
+    },
+    "after": {
+      "provided_geometry_m": 507.27,
+      "potential_area_m": 507.27,
+      "potential_area_rate": 1.0
+    },
+    "first_access_added": false,
+    "last_access_added": true,
+    "whole_route_walk_scope": false
+  },
+  "tmap_calls": 0,
+  "topis_calls": 0,
+  "citydata_calls": 0,
+  "shared_remaining_unverified_user_waived": true,
+  "returned_candidates": 13
+}
