@@ -105,6 +105,47 @@ export interface CrowdObservationV2 {
   status?: string | null;
 }
 
+export interface CrowdAreaDiagnostic {
+  area_id: string;
+  walk_distance_m: number;
+  walk_minutes: number;
+  observed_walk_distance_m: number;
+  observed_walk_minutes: number;
+  station_target_points: number;
+  station_fresh_points: number;
+  station_scored_points: number;
+  walk_status?: string | null;
+  walk_loss_reason?: string | null;
+  station_loss_points?: Record<string, number>;
+}
+
+export interface CrowdCandidateDiagnostic {
+  candidate_id: string;
+  provided_walk_distance_m?: number | null;
+  provided_walk_minutes?: number | null;
+  observed_walk_distance_m?: number | null;
+  observed_walk_minutes?: number | null;
+  P_distance_rate?: number | null;
+  P_time_rate?: number | null;
+  station_target_points?: number | null;
+  station_fresh_points?: number | null;
+  station_scored_points?: number | null;
+  S_rate?: number | null;
+  common_observed_area_codes?: string[];
+  individual_observed_area_codes?: string[];
+  areas?: CrowdAreaDiagnostic[];
+  walk_loss_distance_m?: Record<string, number>;
+  walk_loss_minutes?: Record<string, number>;
+  station_loss_points?: Record<string, number>;
+}
+
+export interface CrowdCollectionDiagnostics {
+  status?: string;
+  common_observed_area_codes?: string[];
+  candidate_area_observation?: CrowdCandidateDiagnostic[];
+  coverage_gap?: { P_time_rate?: number | null; P_distance_rate?: number | null; S_rate?: number | null };
+}
+
 export interface CrowdEvidenceV2 {
   status?: string;
   score?: number | null;
@@ -157,6 +198,9 @@ export interface ReadyRoute extends RouteResponse {
   crowd_evidence_kind?: "observed" | "synthetic" | "unknown" | string | null;
   recommended_candidate_id?: string | null;
   ranked_comparable_candidate_ids?: string[];
+  comparison_scope?: "all_candidates" | "comparable_subset" | "none";
+  excluded_candidates?: { candidate_id: string; reasons: string[] }[];
+  crowd_collection_diagnostics?: CrowdCollectionDiagnostics;
   direction?: RouteDirection;
   route_recommendations?: Partial<Record<RoutePreference, RouteRecommendation>>;
 }

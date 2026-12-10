@@ -1,7 +1,7 @@
 """STEP 09 follow-up: bounded P/S collection and explicit recommendation contract."""
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -67,6 +67,59 @@ def test_shared_area_budget_counts_unique_service_lookups_not_external_calls():
     assert sum(metrics["station_observation"][0]["observation_loss_point_count"].values()) == 0
     assert walk[0]["status"] == "available"
     assert station[0]["deduplicated_count"] == 2
+
+
+def test_candidate_area_diagnostics_separate_shared_and_unique_observation():
+    first = _route("first")
+    second = _route("second")
+    second["legs"] = second["legs"][:-1]
+    second["legs"][1]["stops"][-1]["name"] = "없는역"
+    async def fetch(area):
+        return _reading(area)
+    metrics = {}
+    asyncio.run(evaluate_walk_and_station_population(
+        [first, second], fetch, provider="tmap", catalog=_catalog(), stations=STATIONS,
+        now=NOW, diagnostics=metrics,
+    ))
+    by_id = {item["candidate_id"]: item for item in metrics["candidate_area_observation"]}
+    assert metrics["common_observed_area_codes"] == ["A"]
+    assert by_id["first"]["individual_observed_area_codes"] == ["B"]
+    assert by_id["second"]["individual_observed_area_codes"] == []
+    assert by_id["first"]["station_target_points"] == 2
+    assert by_id["second"]["station_fresh_points"] == 1
+    assert by_id["first"]["areas"][1]["walk_distance_m"] > 0
+    assert by_id["first"]["areas"][1]["observed_walk_minutes"] > 0
+    assert metrics["coverage_gap"]["S_rate"] == 0.5
+
+
+def test_area_diagnostics_keep_failure_and_stale_distinct():
+    async def failed_fetch(area):
+        if area.code == "B":
+            raise RuntimeError("mock lookup failure")
+        return _reading(area)
+    failed = {}
+    asyncio.run(evaluate_walk_and_station_population(
+        [_route()], failed_fetch, provider="tmap", catalog=_catalog(), stations=STATIONS,
+        now=NOW, diagnostics=failed,
+    ))
+    area = failed["candidate_area_observation"][0]["areas"][1]
+    assert area["area_id"] == "B"
+    assert area["walk_loss_reason"] == "observation_failed"
+    assert area["station_loss_points"] == {"api_failure": 1}
+
+    async def stale_fetch(area):
+        if area.code == "B":
+            return SimpleNamespace(status="ok", data=SimpleNamespace(
+                congest_level="보통", observed_at=NOW - timedelta(minutes=46)))
+        return _reading(area)
+    stale = {}
+    asyncio.run(evaluate_walk_and_station_population(
+        [_route()], stale_fetch, provider="tmap", catalog=_catalog(), stations=STATIONS,
+        now=NOW, diagnostics=stale,
+    ))
+    area = stale["candidate_area_observation"][0]["areas"][1]
+    assert area["walk_loss_reason"] == "stale_observation"
+    assert area["station_loss_points"] == {"stale_observation": 1}
 
 
 def test_budget_excess_fails_before_any_lookup():
@@ -150,6 +203,14 @@ def test_three_candidates_keep_default_order_separate_from_recommendation():
     assert result["candidate_order"] == ["x", "a", "b"]
     assert result["recommended_candidate_id"] == "b"
     assert result["ranked_comparable_candidate_ids"] == ["b", "a"]
+    summary = route_crowding.v2_response_summary(result)
+    assert summary["comparison_scope"] == "comparable_subset"
+    assert summary["excluded_candidates"] == [{"candidate_id": "x", "reasons": ["insufficient_walk_observation"]}]
+    walks[0]["time_coverage"] = walks[0]["distance_coverage"] = 0.8
+    complete = route_crowding.v2_response_summary(
+        evaluate_crowd_v2(candidates, walks, stations, evidence_kind="synthetic"))
+    assert complete["comparison_scope"] == "all_candidates"
+    assert complete["excluded_candidates"] == []
 
 
 def test_invalid_range_nan_and_unrounded_ranking():

@@ -641,6 +641,17 @@ describe("F8 return route flow", () => {
     reply({ ...ROUTE, is_mock: false, score_version: "crowd-v2", crowd_comparison_status: "compared",
       crowd_evidence_kind: "observed", recommended_candidate_id: "c3",
       ranked_comparable_candidate_ids: ["c3", "c1"],
+      comparison_scope: "comparable_subset",
+      excluded_candidates: [{ candidate_id: "c2", reasons: ["insufficient_walk_observation"] }],
+      crowd_collection_diagnostics: { status: "complete", common_observed_area_codes: ["A"],
+        coverage_gap: { P_time_rate: 0.2, P_distance_rate: 0.1, S_rate: 0.2 },
+        candidate_area_observation: [{ candidate_id: "c3", provided_walk_distance_m: 200,
+          provided_walk_minutes: 4, observed_walk_distance_m: 160, observed_walk_minutes: 3.2,
+          station_target_points: 2, station_fresh_points: 2, station_scored_points: 1,
+          common_observed_area_codes: ["A"], individual_observed_area_codes: ["B"],
+          areas: [{ area_id: "B", walk_distance_m: 100, walk_minutes: 2,
+            observed_walk_distance_m: 60, observed_walk_minutes: 1.2,
+            station_target_points: 1, station_fresh_points: 1, station_scored_points: 1 }] }] },
       route_candidates: [first, second, { ...third, crowd_evidence_v2: evidence }],
       route_recommendations: { ...ROUTE.route_recommendations,
         less_crowded: { status: "available", candidate_id: "c3", reason: "관측된 구간을 비교했어요." },
@@ -649,6 +660,7 @@ describe("F8 return route flow", () => {
     findRoute();
     await flush();
     const crowdCard = screen.getByRole("button", { name: /혼잡 적은 · 혼잡 비교 경로/ });
+    expect(crowdCard).toHaveTextContent("전체 3개 중 비교 가능한 2개 후보에서만 추천했어요.");
     fireEvent.click(crowdCard);
     expect(crowdCard).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("route-detail-c3")).toBeInTheDocument();
@@ -659,6 +671,13 @@ describe("F8 return route flow", () => {
     expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("지하철역 주변 인구 혼잡도");
     expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("서울시 실시간 도시데이터");
     expect(screen.getAllByRole("region", { name: "실제 관측 혼잡 정보" })[0]).toHaveTextContent("12월 2일 오후 6:00");
+    const diagnostics = screen.getByRole("region", { name: "경로별 혼잡 관측 진단" });
+    expect(diagnostics).toHaveTextContent("후보 간 관측률 격차: 보행 시간 20%");
+    fireEvent.click(screen.getByText(/경로 2 · 두 번째 경로/));
+    expect(diagnostics).toHaveTextContent("비교 제외·보류 사유: 보행 관측 부족");
+    fireEvent.click(screen.getByText(/경로 3 · 혼잡 비교 경로/));
+    expect(diagnostics).toHaveTextContent("공통 구역: A · 일부 후보만 관측한 구역: B");
+    expect(diagnostics).toHaveTextContent("B: 도보 60/100m, 1.2/2분 · 역 1/1점");
     fireEvent.click(screen.getByRole("button", { name: /도보 최소 · 두 번째 경로/ }));
     expect(screen.getByTestId("route-detail-c2")).toBeInTheDocument();
     expect(screen.getByTestId("route-detail-c2")).not.toHaveTextContent("보행 구간 주변 인구 혼잡도");

@@ -138,12 +138,25 @@ async def collect_v2_comparison(
         reason = "population_collection_timeout"
     except Exception:
         reason = "population_collection_failed"
+        diagnostics["status"] = "failed"
     result = evaluate_crowd_v2(candidates, [], [], evidence_kind="unknown")
     return {**result, "reason": reason, "collection_diagnostics": diagnostics}
 
 
 def v2_response_summary(comparison: Mapping[str, Any]) -> dict[str, Any]:
     """Project private v2 evidence into a geometry-free, persistable API summary."""
+    candidates = comparison.get("candidates", [])
+    ranked = comparison.get("ranked_comparable_candidate_ids", [])
+    compared = comparison.get("crowd_comparison_status") == "compared"
+    comparison_scope = ("all_candidates" if len(ranked) == len(candidates) else "comparable_subset") if compared else "none"
+    assessed = {item["candidate_id"]: item for item in comparison.get("evaluations", [])}
+    excluded_candidates = []
+    for candidate in candidates:
+        candidate_id = candidate.get("candidate_id")
+        if not isinstance(candidate_id, str) or (compared and candidate_id in ranked):
+            continue
+        reasons = assessed.get(candidate_id, {}).get("reasons") or [comparison.get("reason", "observation_unavailable")]
+        excluded_candidates.append({"candidate_id": candidate_id, "reasons": reasons})
     evaluations = []
     for item in comparison.get("evaluations", []):
         candidate = next((candidate for candidate in comparison.get("candidates", [])
@@ -167,6 +180,8 @@ def v2_response_summary(comparison: Mapping[str, Any]) -> dict[str, Any]:
         "crowd_comparison_status": comparison.get("crowd_comparison_status", "insufficient"),
         "recommended_candidate_id": comparison.get("recommended_candidate_id"),
         "ranked_comparable_candidate_ids": comparison.get("ranked_comparable_candidate_ids", []),
+        "comparison_scope": comparison_scope,
+        "excluded_candidates": excluded_candidates,
         "crowd_comparison_reason": comparison.get("reason"),
         "crowd_evidence_kind": comparison.get("evidence_kind", "unknown"),
         "crowd_collection_diagnostics": comparison.get("collection_diagnostics", {}),

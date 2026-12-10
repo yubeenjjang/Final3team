@@ -31,6 +31,23 @@ export function crowdUnavailableReason(reason?: string | null): string {
   }
 }
 
+export function crowdExclusionReason(reason: string): string {
+  switch (reason) {
+    case "insufficient_walk_observation": return "보행 관측 부족";
+    case "insufficient_station_observation": return "역 주변 관측 부족";
+    case "excessive_detour": return "우회 제한 초과";
+    case "unsupported_mode_composition": return "비교 대상 교통수단 구성 아님";
+    case "road_score_unverified": return "도로 혼잡 근거 미확인";
+    case "unknown_walk_coverage": return "전체 보행 범위 불명";
+    case "population_collection_timeout": return "혼잡 조회 시간 초과";
+    case "population_collection_failed": return "혼잡 조회 실패";
+    case "population_area_budget_exceeded": return "관측 구역 예산 초과";
+    case "coverage_gap": return "후보 간 관측률 차이 초과";
+    case "different_access_walk_coverage": return "접근 도보 범위 불일치";
+    default: return "비교 근거 부족";
+  }
+}
+
 function value(candidate: RouteCandidate, field: "duration_min" | "walk_m" | "transfers"): number {
   return candidate[field] ?? Number.POSITIVE_INFINITY;
 }
@@ -60,7 +77,12 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
           || !Number.isFinite(candidate.crowd_evidence_v2.score)) {
         return { status: "insufficient", candidate_id: null, reason };
       }
-      return { status: "available", candidate_id: id!, reason: server.reason };
+      const comparedCount = route.ranked_comparable_candidate_ids?.length ?? route.route_candidates.length;
+      const scope = route.comparison_scope ?? (comparedCount < route.route_candidates.length ? "comparable_subset" : "all_candidates");
+      const scopeText = scope === "comparable_subset"
+        ? `전체 ${route.route_candidates.length}개 중 비교 가능한 ${comparedCount}개 후보에서만 추천했어요.`
+        : `전체 ${route.route_candidates.length}개 후보를 비교한 추천이에요.`;
+      return { status: "available", candidate_id: id!, reason: `${server.reason} ${scopeText}` };
     }
     return { status: "insufficient", candidate_id: null, reason };
   }

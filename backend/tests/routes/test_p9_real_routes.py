@@ -159,7 +159,7 @@ def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: R
         "route_recommendations",
         "score_version", "notices", "is_mock",
         "crowd_comparison_status", "recommended_candidate_id",
-        "ranked_comparable_candidate_ids", "crowd_comparison_reason",
+        "ranked_comparable_candidate_ids", "comparison_scope", "excluded_candidates", "crowd_comparison_reason",
         "crowd_evidence_kind", "crowd_collection_diagnostics",
     }
     assert ready["provider"] == "tmap"

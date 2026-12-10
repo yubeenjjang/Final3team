@@ -7,7 +7,7 @@ import {
   type KakaoMapStyledPolyline,
 } from "@/components/KakaoMap";
 import type { CrowdObservationV2, ElevatorStatus, ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
-import { recommendationForRoute } from "./routeComparisonFallback";
+import { crowdExclusionReason, crowdUnavailableReason, recommendationForRoute } from "./routeComparisonFallback";
 import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
 
 const MODE_DETAILS = {
@@ -243,6 +243,22 @@ function hasObservation(candidate: RouteCandidate): boolean {
   const signals = candidate.crowd_evidence_v2?.signals;
   return [...(signals?.P?.areas ?? []), ...(signals?.S?.points ?? [])]
     .some((item) => item.status === "available" && Boolean(item.level));
+}
+
+const LOSS_LABELS: Record<string, string> = {
+  outside_observation_areas: "관측 구역 밖", boundary: "구역 경계", overlap: "구역 중첩",
+  area_not_selected: "조회 대상 제외", observation_failed: "조회 실패", api_failure: "조회 실패",
+  stale_observation: "오래된 관측", invalid_observation: "관측값 없음",
+  station_match_failed: "역 매칭 실패",
+};
+
+function lossText(losses?: Record<string, number>, unit = "m"): string {
+  return Object.entries(losses ?? {}).filter(([, value]) => value > 0)
+    .map(([reason, value]) => `${LOSS_LABELS[reason] ?? "기타 미관측"} ${value}${unit}`).join(" · ");
+}
+
+function coveragePercent(rate?: number | null): string {
+  return rate != null && Number.isFinite(rate) ? `${Math.round(rate * 100)}%` : "확인 불가";
 }
 
 function ObservationGrades({ observations }: { observations?: CrowdObservationV2[] }) {
@@ -612,14 +628,52 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
           <p role="status" className="rounded-card border border-line-light bg-surface p-3.5 text-sm text-muted">표시할 경로가 없어요.</p>
         )}
 
-        {route.score_version === "crowd-v2" && route.crowd_evidence_kind === "observed" && !route.is_mock && candidates.some(hasObservation) ? (
-          <section aria-label="경로별 실제 혼잡 관측" className="space-y-2 rounded-card border border-line-light bg-surface px-3.5 py-3">
-            <h3 className="text-sm font-extrabold text-ink">경로별 실제 혼잡 관측</h3>
+        {route.score_version === "crowd-v2" && !route.is_mock &&
+          (route.crowd_evidence_kind === "observed" ||
+            ["timeout", "failed", "budget_exceeded"].includes(route.crowd_collection_diagnostics?.status ?? "")) &&
+          (candidates.some(hasObservation) || route.crowd_collection_diagnostics?.status || route.excluded_candidates?.length) ? (
+          <section aria-label="경로별 혼잡 관측 진단" className="space-y-2 rounded-card border border-line-light bg-surface px-3.5 py-3">
+            <h3 className="text-sm font-extrabold text-ink">경로별 혼잡 관측 진단</h3>
             <p className="text-xs text-muted">추천이 보류되어도 확인된 보행 구간과 역 주변 인구 혼잡을 볼 수 있어요. 전체 경로 혼잡이나 객차 내부 혼잡을 뜻하지 않아요.</p>
+            {route.crowd_comparison_status === "compared" ? (
+              <p className="text-xs font-semibold text-ink">
+                {route.comparison_scope === "comparable_subset" ||
+                  (route.ranked_comparable_candidate_ids?.length ?? candidates.length) < candidates.length
+                  ? `전체 ${candidates.length}개 중 ${route.ranked_comparable_candidate_ids?.length ?? 0}개 후보만 비교한 추천이에요.`
+                  : `전체 ${candidates.length}개 후보를 비교한 추천이에요.`}
+              </p>
+            ) : <p className="text-xs text-muted">{crowdUnavailableReason(route.crowd_comparison_reason)}</p>}
+            {route.crowd_collection_diagnostics?.status === "timeout" ? <p className="text-xs text-muted">혼잡 조회가 시간 안에 끝나지 않아 관측률을 확정하지 않았어요.</p> : null}
+            {route.crowd_collection_diagnostics?.status === "failed" ? <p className="text-xs text-muted">혼잡 조회에 실패해 관측률을 확정하지 않았어요.</p> : null}
+            {route.crowd_collection_diagnostics?.coverage_gap ? (
+              <p className="text-xs text-muted">후보 간 관측률 격차: 보행 시간 {coveragePercent(route.crowd_collection_diagnostics.coverage_gap.P_time_rate)}, 거리 {coveragePercent(route.crowd_collection_diagnostics.coverage_gap.P_distance_rate)}, 역 주변 {coveragePercent(route.crowd_collection_diagnostics.coverage_gap.S_rate)}</p>
+            ) : null}
+            {route.crowd_collection_diagnostics?.common_observed_area_codes?.length ? (
+              <p className="text-xs text-muted">모든 후보의 공통 관측 구역: {route.crowd_collection_diagnostics.common_observed_area_codes.join(", ")}</p>
+            ) : null}
             {candidates.map((candidate, index) => (
               <details key={candidate.candidate_id} className="rounded-lg border border-line-light px-2.5 py-2">
-                <summary className="cursor-pointer text-xs font-bold text-ink">경로 {index + 1} · {candidate.summary}</summary>
-                <div className="mt-2">{hasObservation(candidate) ? <CrowdEvidence candidate={candidate} showScore={false} /> : <p className="text-xs text-muted">관측 정보 없음</p>}</div>
+                <summary className="cursor-pointer text-xs font-bold text-ink">경로 {index + 1} · {candidate.summary} · {route.ranked_comparable_candidate_ids?.includes(candidate.candidate_id) ? "비교 대상" : "비교 제외·보류"}</summary>
+                <div className="mt-2 space-y-2">
+                  {hasObservation(candidate) ? <CrowdEvidence candidate={candidate} showScore={false} /> : <p className="text-xs text-muted">관측 정보 없음</p>}
+                  {route.excluded_candidates?.find((item) => item.candidate_id === candidate.candidate_id)?.reasons?.length ? (
+                    <p className="text-xs text-muted">비교 제외·보류 사유: {route.excluded_candidates.find((item) => item.candidate_id === candidate.candidate_id)!.reasons.map(crowdExclusionReason).join(" · ")}</p>
+                  ) : null}
+                  {(() => {
+                    const diagnostic = route.crowd_collection_diagnostics?.candidate_area_observation?.find((item) => item.candidate_id === candidate.candidate_id);
+                    if (!diagnostic) return null;
+                    return <div className="space-y-1 text-xs text-muted">
+                      <p>제공 도보 {diagnostic.provided_walk_distance_m ?? "?"}m / {diagnostic.provided_walk_minutes ?? "?"}분 중 관측 {diagnostic.observed_walk_distance_m ?? "?"}m / {diagnostic.observed_walk_minutes ?? "?"}분</p>
+                      <p>역 주변 관측 {diagnostic.station_fresh_points ?? "?"}/{diagnostic.station_target_points ?? "?"}점 · 점수 반영 {diagnostic.station_scored_points ?? "?"}점</p>
+                      <p>공통 구역: {diagnostic.common_observed_area_codes?.join(", ") || "없음"} · 일부 후보만 관측한 구역: {diagnostic.individual_observed_area_codes?.join(", ") || "없음"}</p>
+                      {lossText(diagnostic.walk_loss_distance_m) ? <p>도보 미관측: {lossText(diagnostic.walk_loss_distance_m)}</p> : null}
+                      {lossText(diagnostic.station_loss_points, "점") ? <p>역 미관측: {lossText(diagnostic.station_loss_points, "점")}</p> : null}
+                      {diagnostic.areas?.length ? <ul className="space-y-0.5" aria-label="구역별 관측 범위">
+                        {diagnostic.areas.map((area) => <li key={area.area_id}>{area.area_id}: 도보 {area.observed_walk_distance_m}/{area.walk_distance_m}m, {area.observed_walk_minutes}/{area.walk_minutes}분 · 역 {area.station_fresh_points}/{area.station_target_points}점{area.walk_loss_reason ? ` · 도보 ${LOSS_LABELS[area.walk_loss_reason] ?? "미관측"}` : ""}{lossText(area.station_loss_points, "점") ? ` · 역 ${lossText(area.station_loss_points, "점")}` : ""}</li>)}
+                      </ul> : null}
+                    </div>;
+                  })()}
+                </div>
               </details>
             ))}
           </section>

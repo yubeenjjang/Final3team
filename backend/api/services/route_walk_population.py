@@ -188,6 +188,7 @@ async def evaluate_walk_population(
                 duration = walk["duration_min"] * distance / length
                 item = area_evidence.setdefault(code, {"area_id": code, "source": SOURCE, "status": status,
                                                        "level": level, "observed_at": stamp,
+                                                       "loss_reason": loss_reason if points is None else None,
                                                        "distance_m": 0.0, "estimated_minutes": 0.0})
                 item["distance_m"] += distance
                 item["estimated_minutes"] += duration

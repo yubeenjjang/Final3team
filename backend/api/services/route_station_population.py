@@ -1,6 +1,7 @@
 """Private STEP 06 station-surroundings population evidence for normalized routes."""
 
 import asyncio
+from collections import defaultdict
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from math import isfinite
@@ -301,6 +302,79 @@ async def evaluate_walk_and_station_population(
                                              "population_observation_rate", "observation_loss_point_count",
                                              "proxy_master_area_difference_count")}
                 for item in station]
+            by_station = {item["candidate_id"]: item for item in station}
+            candidate_areas = []
+            observed_sets = []
+            for item in walk:
+                candidate_id = item["candidate_id"]
+                station_item = by_station.get(candidate_id, {})
+                areas: dict[str, dict[str, Any]] = defaultdict(lambda: {
+                    "walk_distance_m": 0.0, "walk_minutes": 0.0,
+                    "observed_walk_distance_m": 0.0, "observed_walk_minutes": 0.0,
+                    "station_target_points": 0, "station_fresh_points": 0,
+                    "station_scored_points": 0, "station_loss_points": {},
+                    "walk_status": None, "walk_loss_reason": None,
+                })
+                observed = set()
+                for area in item.get("areas", []):
+                    code = area.get("area_id")
+                    if not isinstance(code, str):
+                        continue
+                    target = areas[code]
+                    target["walk_status"] = area.get("status")
+                    target["walk_loss_reason"] = area.get("loss_reason")
+                    target["walk_distance_m"] += area.get("distance_m", 0.0)
+                    target["walk_minutes"] += area.get("estimated_minutes", 0.0)
+                    if area.get("status") == "available":
+                        target["observed_walk_distance_m"] += area.get("distance_m", 0.0)
+                        target["observed_walk_minutes"] += area.get("estimated_minutes", 0.0)
+                        observed.add(code)
+                for point in station_item.get("points", []):
+                    code = point.get("area_id")
+                    if not isinstance(code, str):
+                        continue
+                    target = areas[code]
+                    target["station_target_points"] += 1
+                    if point.get("loss_reason"):
+                        reason = point["loss_reason"]
+                        target["station_loss_points"][reason] = target["station_loss_points"].get(reason, 0) + 1
+                    if point.get("status") in ("available", "deduplicated"):
+                        target["station_fresh_points"] += 1
+                        observed.add(code)
+                    if point.get("status") == "available":
+                        target["station_scored_points"] += 1
+                candidate_areas.append({
+                    "candidate_id": candidate_id,
+                    "provided_walk_distance_m": item.get("provided_walk_distance_m"),
+                    "provided_walk_minutes": item.get("provided_walk_minutes"),
+                    "observed_walk_distance_m": item.get("observed_walk_distance_m"),
+                    "observed_walk_minutes": item.get("observed_walk_minutes"),
+                    "P_distance_rate": item.get("distance_coverage"),
+                    "P_time_rate": item.get("time_coverage"),
+                    "station_target_points": station_item.get("target_point_count"),
+                    "station_fresh_points": station_item.get("fresh_observation_count"),
+                    "station_scored_points": station_item.get("scored_point_count"),
+                    "S_rate": station_item.get("population_observation_rate"),
+                    "walk_loss_distance_m": item.get("loss_distance_m"),
+                    "walk_loss_minutes": item.get("loss_minutes"),
+                    "station_loss_points": station_item.get("observation_loss_point_count"),
+                    "areas": [{"area_id": code, **{key: round(value, 2) if isinstance(value, float) else value
+                                                    for key, value in values.items()}}
+                              for code, values in sorted(areas.items())],
+                })
+                observed_sets.append(observed)
+            common = set.intersection(*observed_sets) if observed_sets else set()
+            for item, observed in zip(candidate_areas, observed_sets, strict=True):
+                item["common_observed_area_codes"] = sorted(observed & common)
+                item["individual_observed_area_codes"] = sorted(observed - common)
+            diagnostics["candidate_area_observation"] = candidate_areas
+            diagnostics["common_observed_area_codes"] = sorted(common)
+            gaps = {}
+            for key in ("P_time_rate", "P_distance_rate", "S_rate"):
+                values = [item[key] for item in candidate_areas if isinstance(item[key], (int, float))]
+                gaps[key] = (round(max(values) - min(values), 4)
+                             if values and len(values) == len(candidate_areas) else None)
+            diagnostics["coverage_gap"] = gaps
         return walk, station
     except TimeoutError:
         if diagnostics is not None:
