@@ -36,3 +36,14 @@ OK
 | 결과 연결 | A06 `finish()`는 경로 행의 `run_id`가 현재 A06 실행과 같거나, 사전 승인된 `execution_context.route_request_id`와 같을 때만 `route_request_id`를 결과에 저장한다. | A04가 새로 만든 경로를 A06 실행에 안전하게 연결하는 서버 계약을 정한다. 검증되지 않은 ID를 Agent 결과만으로 노출하지 않는다. |
 
 API 담당과 계약을 맞춘 뒤 MA-01 통합 시험에서 **축제 선택 → 같은 ID의 A04 요청 → 202 처리 중 → 동일 ID의 A05 유효 완료/실패**를 한 대화로 확인한다. 잘못된 축제 ID·목적지 누락·A05 권한 없음·유효 경로 없는 `ready`에서는 완료 경로를 표시하지 않는다.
+
+## 12/10 사용자 질문 인계 준비
+
+`agents/user_handoff.py`에서 명확한 축제 검색·상세·혼잡·공지, 귀가 요청, 경로 상태 확인 질문을 구조화된 Supervisor 요청으로 준비한다. 목적지와 경로 요청 ID는 질문에서 추측하지 않고 권한 확인을 마친 호출자가 별도 전달해야 한다. 목적지가 없거나 형식이 틀리면 A04를 호출하지 않고 되묻는다. 서로 섞인 질문이나 현재 분류 범위 밖의 질문도 도구를 임의 호출하지 않고 되묻는다. Route의 A05 결과 ID가 요청 ID와 다르면 완료로 처리하지 않는다.
+
+```text
+PYTHONPATH=backend uv run --python 3.14 --with-requirements backend/api/requirements.txt --with-requirements backend/requirements-dev.txt python -m pytest backend/tests/agents/test_user_handoff.py backend/tests/agents/test_supervisor_handoff.py backend/tests/agents/test_route_agent.py -q
+24 passed, 5 subtests passed
+```
+
+이 코드는 **오프라인 Agent 준비 단계**다. 현재 A06 기본 진입점으로 설정하지 않았으며, 기존 챗봇의 날씨·시설 등 질문 처리를 대체하지 않는다. A06 API의 목적지·경로 권한·실행 연결 계약을 맞춘 뒤 기존 Festival 실행 경로와 함께 통합 시험해야 한다.

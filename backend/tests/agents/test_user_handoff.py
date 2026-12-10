@@ -1,0 +1,109 @@
+"""Offline preparation and dispatch of explicit user questions."""
+
+import pytest
+
+from agents.conversation_memory import ConversationMemory
+from agents.roles.festival import FestivalAgent
+from agents.roles.route import RouteAgent
+from agents.roles.supervisor import SupervisorAgent
+from agents.user_handoff import prepare_user_handoff, run_user_handoff
+
+
+FESTIVAL = "fst_123456"
+STAMP = "2026-12-09T10:00:00+09:00"
+
+
+def test_route_requires_trusted_destination_and_selected_festival():
+    calls = []
+
+    def call(name, args):
+        calls.append((name, args))
+        return {"ok": True, "data": {"route_request_id": "rr_123456", "route_status": "queued"}}
+
+    agent = SupervisorAgent(FestivalAgent(call), RouteAgent(call))
+    no_festival = run_user_handoff(agent, "집에 가는 길 알려줘", ConversationMemory(),
+                                   destination={"query": "서울역"})
+    no_destination = run_user_handoff(agent, "집에 가는 길 알려줘", ConversationMemory(festival_id=FESTIVAL))
+    malformed_destination = run_user_handoff(agent, "집에 가는 길 알려줘", ConversationMemory(festival_id=FESTIVAL),
+                                             destination={"station": "서울역"})
+    assert no_festival.outcome == no_destination.outcome == malformed_destination.outcome == "clarification_needed"
+    assert calls == []
+
+    queued = run_user_handoff(agent, "집에 가는 길 알려줘", ConversationMemory(festival_id=FESTIVAL),
+                              destination={"query": "서울역"})
+    assert queued.outcome == "pending"
+    assert queued.route_request_id == "rr_123456"
+    assert calls == [("request_return_route", {
+        "festival_id": FESTIVAL, "destination": {"type": "place", "query": "서울역"},
+        "travel_mode": "transit", "route_preference": "fastest",
+    })]
+
+
+def test_route_status_only_uses_authorized_context_id():
+    calls = []
+
+    def call(name, args):
+        calls.append((name, args))
+        return {"ok": True, "data": {"route_request_id": args["route_request_id"],
+                                      "route_status": "ready", "completed_valid_route": True}}
+
+    agent = SupervisorAgent(FestivalAgent(call), RouteAgent(call))
+    missing = run_user_handoff(agent, "귀가 경로 상태 다시 확인해줘", ConversationMemory())
+    assert missing.outcome == "clarification_needed"
+    assert calls == []
+    ready = run_user_handoff(agent, "귀가 경로 상태 다시 확인해줘", ConversationMemory(),
+                             route_request_id="rr_123456")
+    assert ready.outcome == "answered"
+    assert calls == [("get_route_request_status", {"route_request_id": "rr_123456"})]
+
+
+def test_route_status_rejects_mismatched_response_id():
+    def call(name, args):
+        assert name == "get_route_request_status"
+        return {"ok": True, "data": {"route_request_id": "rr_654321",
+                                      "route_status": "ready", "completed_valid_route": True}}
+
+    agent = SupervisorAgent(FestivalAgent(call), RouteAgent(call))
+    result = run_user_handoff(agent, "귀가 경로 결과 확인해줘", ConversationMemory(),
+                              route_request_id="rr_123456")
+    assert result.outcome == "unavailable"
+    assert result.route_request_id is None
+
+
+def test_selected_festival_detail_and_search_go_to_festival():
+    calls = []
+
+    def call(name, args):
+        calls.append((name, args))
+        if name == "get_festival":
+            return {"ok": True, "data": {"festival_id": FESTIVAL,
+                                         "name": "축제", "source": "official", "last_synced_at": STAMP}}
+        return {"ok": True, "data": {"items": [{"festival_id": FESTIVAL,
+                                                 "name": "축제", "source": "official", "last_synced_at": STAMP}]}}
+
+    agent = SupervisorAgent(FestivalAgent(call), RouteAgent(call))
+    memory = ConversationMemory(festival_id=FESTIVAL)
+    detail = run_user_handoff(agent, "이 축제 상세 정보 알려줘", memory)
+    searched = run_user_handoff(agent, "서울 축제 찾아줘", memory, festival_query="서울빛초롱축제")
+    assert detail.outcome == searched.outcome == "answered"
+    assert calls == [("get_festival", {"festival_id": FESTIVAL}),
+                     ("search_festivals", {"q": "서울빛초롱축제"})]
+
+
+@pytest.mark.parametrize("message", [
+    "날씨 알려줘", "귀가 길 혼잡도 알려줘", "동행 신고해줘", "예약해줘",
+])
+def test_unsupported_or_mixed_intent_never_calls_tools(message):
+    calls = []
+    agent = SupervisorAgent(FestivalAgent(lambda *args: calls.append(args)),
+                            RouteAgent(lambda *args: calls.append(args)))
+    result = run_user_handoff(agent, message, ConversationMemory(festival_id=FESTIVAL))
+    assert result.outcome == "clarification_needed"
+    assert calls == []
+
+
+def test_prepared_handoff_never_extracts_id_or_destination_from_text():
+    request = prepare_user_handoff("fst_654321 축제에서 서울역으로 귀가", ConversationMemory(festival_id=FESTIVAL))
+    assert request.intent == "route"
+    assert request.festival_id is None
+    assert request.destination is None

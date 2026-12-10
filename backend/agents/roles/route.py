@@ -52,6 +52,11 @@ class RouteAgent:
         if not isinstance(route_request_id, str) or not route_request_id.strip():
             return RouteResult("clarification_needed", "조회할 경로 요청 ID가 필요합니다.")
         response = self.call_tool("get_route_request_status", {"route_request_id": route_request_id})
+        if response.get("ok") is True:
+            data = response.get("data")
+            if isinstance(data, Mapping) and data.get("route_request_id") != route_request_id:
+                return RouteResult("unavailable", "요청한 경로와 조회 결과가 일치하지 않습니다.",
+                                   used_tools=["get_route_request_status"])
         return self._interpret(response, "get_route_request_status")
 
     @staticmethod
