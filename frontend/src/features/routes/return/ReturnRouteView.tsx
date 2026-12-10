@@ -7,7 +7,7 @@ import { KakaoMap } from "@/components/KakaoMap";
 import { TabPageHero } from "@/components/TabPageHero";
 import { ApiError } from "@/lib/api/client";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
-import { MOCK_SCENARIOS, readRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type RouteDirection, type RouteStatus } from "./api";
+import { MOCK_SCENARIOS, readRouteAccess, storeRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type RouteDirection, type RouteStatus } from "./api";
 import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
@@ -270,6 +270,9 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
       }
 
       const access = { id: submitted.route_request_id, token: submitted.route_access_token };
+      if (direction === "return") {
+        try { storeRouteAccess(access); } catch { /* Route lookup still works for this request. */ }
+      }
       const next = await lookupRoute(access, signal, false, direction, submitted.retry_after_s);
       if (!signal.aborted) setState(next);
     } catch (error) {

@@ -4,6 +4,7 @@ import asyncio
 import re
 import unicodedata
 from dataclasses import dataclass
+from datetime import datetime
 from hashlib import sha256
 from typing import Any
 
@@ -42,6 +43,12 @@ class BoardingStop:
 class SeoulStation:
     ars_id: str
     node_id: str
+
+
+@dataclass(frozen=True)
+class BusCrowdingReading:
+    levels: tuple[str | None, ...]
+    fetched_at: datetime
 
 
 def _text(value: Any) -> str:
@@ -104,8 +111,8 @@ def _direction_matches(
     return matches
 
 
-async def read_crowding(client: FestivalSource, stop: BoardingStop) -> tuple[str | None, ...]:
-    async def load() -> tuple[str | None, ...]:
+async def read_crowding(client: FestivalSource, stop: BoardingStop) -> BusCrowdingReading:
+    async def load() -> BusCrowdingReading:
         nearby = await client.request(
             "seoul_bus_station", _NEARBY,
             lambda body: _nearby_stations(seoul_items(body), stop),
@@ -141,13 +148,12 @@ async def read_crowding(client: FestivalSource, stop: BoardingStop) -> tuple[str
             if isinstance(rows, BaseException):
                 raise rows
             matches.extend(rows)
-        if len(matches) != 1:
-            return ()
-        return tuple(seoul_bus_crowding(matches[0], order) for order in (1, 2))
+        levels = tuple(seoul_bus_crowding(matches[0], order) for order in (1, 2)) if len(matches) == 1 else ()
+        return BusCrowdingReading(levels, client.now())
 
     key = sha256(repr(stop).encode()).hexdigest()
 
-    async def bounded_load() -> tuple[str | None, ...]:
+    async def bounded_load() -> BusCrowdingReading:
         async with asyncio.timeout(LOOKUP_TIMEOUT_S):
             return await load()
 

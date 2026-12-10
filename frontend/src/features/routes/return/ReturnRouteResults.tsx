@@ -6,7 +6,7 @@ import {
   type KakaoMapPoint,
   type KakaoMapStyledPolyline,
 } from "@/components/KakaoMap";
-import type { CrowdObservationV2, ElevatorStatus, ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
+import { getSelectedReturnRoute, readRouteAccess, type CrowdObservationV2, type ElevatorStatus, type ReadyRoute, type RouteCandidate, type RouteLeg, type RoutePoint, type RouteStop } from "./api";
 import { crowdExclusionReason, crowdUnavailableReason, recommendationForRoute } from "./routeComparisonFallback";
 import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
 
@@ -261,6 +261,12 @@ function coveragePercent(rate?: number | null): string {
   return rate != null && Number.isFinite(rate) ? `${Math.round(rate * 100)}%` : "확인 불가";
 }
 
+function observedTime(value?: string | null): string {
+  if (!value) return "관측 시각 미확인";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "관측 시각 미확인" : `${date.toLocaleString("ko-KR")} 기준`;
+}
+
 function ObservationGrades({ observations }: { observations?: CrowdObservationV2[] }) {
   const fresh = observations?.filter((item) => item.status === "available" && item.level) ?? [];
   if (!fresh.length) return <span>관측 정보 없음</span>;
@@ -446,6 +452,9 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
   ] as const;
   const [selectedPreference, setSelectedPreference] = useState<string>(route.travel_mode === "car" ? candidates[0]?.candidate_id ?? "fastest" : "fastest");
   const [expandedPreference, setExpandedPreference] = useState<string>();
+  const [trafficReadings, setTrafficReadings] = useState<Record<string, ReadyRoute>>({});
+  const [trafficLoading, setTrafficLoading] = useState<string | null>(null);
+  const [trafficError, setTrafficError] = useState<string | null>(null);
   const choices = route.travel_mode === "car" ? candidates.map((candidate, index) => ({
     key: candidate.candidate_id,
     label: `자동차 경로 ${index + 1}`,
@@ -462,6 +471,26 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
     return { key, label, Icon, candidate, reason: sameAsFastest ? `${reason} 가장 빠른 경로와 같은 후보예요.` : reason };
   });
   const selected = choices.find((choice) => choice.key === selectedPreference)?.candidate ?? candidates[0];
+  const selectedTraffic = selected ? trafficReadings[selected.candidate_id] : undefined;
+
+  async function loadTraffic(candidateId: string) {
+    if (trafficReadings[candidateId] || trafficLoading) return;
+    const access = readRouteAccess(route.route_request_id);
+    if (!access) {
+      setTrafficError("이 경로의 추가 교통 정보를 조회할 수 없어요. 경로를 다시 찾아 주세요.");
+      return;
+    }
+    setTrafficError(null);
+    setTrafficLoading(candidateId);
+    try {
+      const result = await getSelectedReturnRoute(access, candidateId, new AbortController().signal);
+      setTrafficReadings((current) => ({ ...current, [candidateId]: result }));
+    } catch {
+      setTrafficError("추가 교통 정보 조회에 실패했거나 시간이 초과됐어요.");
+    } finally {
+      setTrafficLoading(null);
+    }
+  }
   const origin = route.origin.name || route.origin.label;
   const destination = route.destination.name || route.destination.label;
   const isTmapRoute = route.provider?.toLowerCase() === "tmap";
@@ -627,6 +656,38 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
         ) : (
           <p role="status" className="rounded-card border border-line-light bg-surface p-3.5 text-sm text-muted">표시할 경로가 없어요.</p>
         )}
+
+        {route.direction === "return" && route.provider !== "kakao" && selected ? (
+          <section aria-label="선택 경로 추가 교통 정보" className="space-y-2 rounded-card border border-line-light bg-surface px-3.5 py-3 text-xs text-muted">
+            <h3 className="text-sm font-extrabold text-ink">선택 경로 추가 교통 정보</h3>
+            <p>버스 차내 혼잡과 주변 돌발정보는 혼잡 추천 점수나 경로 제외에 반영하지 않아요.</p>
+            <button type="button" disabled={trafficLoading !== null || Boolean(selectedTraffic)}
+              onClick={() => void loadTraffic(selected.candidate_id)}
+              className="rounded-chip border border-brand/35 px-3 py-1.5 font-bold text-brand disabled:opacity-60">
+              {selectedTraffic ? "조회 완료" : trafficLoading ? "조회 중" : "추가 교통 정보 확인"}
+            </button>
+            {trafficError ? <p role="status">{trafficError}</p> : null}
+            {selectedTraffic ? (() => {
+              const bus = selectedTraffic.route_candidates.find((candidate) => candidate.candidate_id === selected.candidate_id)?.mode_evidence?.bus_crowding;
+              const incidents = selectedTraffic.traffic_incidents_reference;
+              return <div className="space-y-2">
+                <div>
+                  <strong className="text-ink">탑승 예정 버스 혼잡</strong>
+                  {route.travel_mode === "car" ? <p>버스 구간 없음</p> : bus?.legs?.some((leg) => leg.arrivals?.length) ? bus.legs.map((leg) =>
+                    <p key={leg.leg_index}>버스 구간 {leg.leg_index + 1}: {leg.arrivals?.map((item) => `${item.arrival_order}번째 도착 예정 ${item.crowding}`).join(" · ") || "미관측"} · 조회 {observedTime(leg.fetched_at)} (원천 갱신 시각 미확인)</p>)
+                    : <p>{bus?.status === "timeout" ? "조회 시간 초과" : bus?.status === "failed" ? "조회 실패" : bus?.status === "unsupported" ? "지원 범위 밖" : "탑승 예정 버스 혼잡 미관측"}</p>}
+                </div>
+                <div>
+                  <strong className="text-ink">경로 주변 사고·공사·통제</strong>
+                  <p>{incidents?.status === "available" ? observedTime(incidents.observed_at) : incidents?.status === "stale" ? "오래된 정보라 표시하지 않아요." : incidents?.status === "timeout" ? "조회 시간 초과" : incidents?.status === "failed" ? "조회 실패" : incidents?.status === "unsupported" ? "비교할 도로 경로선 없음" : "관측 정보 없음"}</p>
+                  {incidents?.items?.length ? <ul>{incidents.items.map((item, index) =>
+                    <li key={`${item.type}-${index}`}>{item.title} · 경로에서 약 {item.distance_m}m · 주변 참고 정보(직접 영향 미확인)</li>)}</ul>
+                    : incidents?.status === "available" ? <p>가까운 돌발정보가 확인되지 않았어요.</p> : null}
+                </div>
+              </div>;
+            })() : null}
+          </section>
+        ) : null}
 
         {route.score_version === "crowd-v2" && !route.is_mock &&
           (route.crowd_evidence_kind === "observed" ||

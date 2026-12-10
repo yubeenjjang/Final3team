@@ -15,6 +15,7 @@ from api.providers import bus_crowding as seoul_bus
 from api.providers.festival_source import FestivalSource
 from api.providers.transit_arrivals import seoul_bus_crowding
 from api.services import bus_crowding
+from api.services import real_festival_info
 from tests.routes.test_p9_real_routes import FakeProvider, routes  # noqa: F401
 
 _FIXTURES = Path(__file__).resolve().parents[3] / "Docs" / "Step 2" / "evidence" / "responses"
@@ -120,6 +121,10 @@ def test_only_valid_crowding_code_is_returned_per_arrival():
     assert seoul_bus_crowding({**reading, "reride_Num1": "0"}, 1) is None
 
 
+def test_selected_route_uses_shared_festival_source_cache():
+    assert bus_crowding.get_client() is real_festival_info.get_service().source
+
+
 @pytest.mark.parametrize(("case", "expected_calls"), [
     ("direction", 3), ("distance", 1), ("duplicate", 4), ("line", 2), ("key_error", 3),
 ])
@@ -140,7 +145,7 @@ def test_selection_with_no_unique_crowding_keeps_route(routes, monkeypatch, sour
         )
     body = response.json()
     assert response.status_code == 200 and body["route_status"] == "ready"
-    assert evidence(body)["status"] == "unknown"
+    assert evidence(body)["status"] == ("failed" if case == "key_error" else "unknown")
     assert len(calls) == expected_calls
     assert _KEY not in caplog.text and "serviceKey=" not in caplog.text
     assert "정상적으로 처리되었습니다." not in caplog.text
@@ -170,9 +175,12 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
     assert concurrent.json() == selected.json()
     assert selected.status_code == 200 and "no-store" in selected.headers["Cache-Control"]
     body = selected.json()
+    assert body["traffic_incidents_reference"]["status"] == "unsupported"
+    fetched_at = evidence(body)["legs"][0]["fetched_at"]
+    assert fetched_at is not None
     assert evidence(body) == {
         "status": "available", "source": _UPSTREAM, "is_mock": False,
-        "legs": [{"leg_index": 1, "status": "available", "arrivals": [
+        "legs": [{"leg_index": 1, "status": "available", "fetched_at": fetched_at, "arrivals": [
             {"arrival_order": 1, "crowding": "보통"}, {"arrival_order": 2, "crowding": "여유"},
         ]}],
     }
@@ -183,7 +191,9 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
     assert evidence(routes.client.get(url, headers=headers, params=params).json()) == evidence(body)
     assert len(calls) == 3
     clock[0] = 60
-    assert evidence(routes.client.get(url, headers=headers, params=params).json()) == evidence(body)
+    refreshed = evidence(routes.client.get(url, headers=headers, params=params).json())
+    assert refreshed["legs"][0]["arrivals"] == evidence(body)["legs"][0]["arrivals"]
+    assert refreshed["legs"][0]["fetched_at"] != fetched_at
     assert len(calls) == 6
 
 
@@ -196,7 +206,7 @@ def test_timeout_preserves_route_and_next_read_can_recover(routes, monkeypatch, 
     headers = {TOKEN: ready.headers[TOKEN]}
     params = {"candidate_id": "c1"}
     failed = routes.client.get(url, headers=headers, params=params).json()
-    assert failed["completed_valid_route"] and evidence(failed)["status"] == "unknown"
+    assert failed["completed_valid_route"] and evidence(failed)["status"] == "timeout"
     assert calls == ["getStationByPos"]
     monkeypatch.setattr(seoul_bus, "LOOKUP_TIMEOUT_S", 1)
     assert evidence(routes.client.get(url, headers=headers, params=params).json())["status"] == "available"

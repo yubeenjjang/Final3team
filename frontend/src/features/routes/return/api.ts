@@ -93,6 +93,23 @@ export interface RouteCandidate {
   unverified_segments?: { type: string; reason: string }[] | null;
   crowd_evidence?: { status?: string; score?: number | null; coverage?: number | null };
   crowd_evidence_v2?: CrowdEvidenceV2 | null;
+  mode_evidence?: { bus_crowding?: BusCrowdingEvidence };
+}
+
+export interface BusCrowdingEvidence {
+  status: string;
+  source?: string;
+  is_mock?: boolean;
+  legs?: { leg_index: number; status: string; fetched_at?: string | null;
+    arrivals?: { arrival_order: number; crowding: string }[] }[];
+}
+
+export interface TrafficIncidentReference {
+  status: string;
+  source: string;
+  observed_at: string | null;
+  items: { type: string; title: string; distance_m: number; start_at?: string | null;
+    end_at?: string | null; impact: "nearby_unverified" }[];
 }
 
 export interface CrowdObservationV2 {
@@ -201,6 +218,7 @@ export interface ReadyRoute extends RouteResponse {
   comparison_scope?: "all_candidates" | "comparable_subset" | "none";
   excluded_candidates?: { candidate_id: string; reasons: string[] }[];
   crowd_collection_diagnostics?: CrowdCollectionDiagnostics;
+  traffic_incidents_reference?: TrafficIncidentReference;
   direction?: RouteDirection;
   route_recommendations?: Partial<Record<RoutePreference, RouteRecommendation>>;
 }
@@ -232,10 +250,17 @@ export function submitRoute(
   scenario: MockScenario,
   signal: AbortSignal,
 ): Promise<RouteSubmission> {
+  let selectionToken: string | null = null;
   return apiPost<RouteSubmission>(`/routes/${direction}`, body, {
     headers: scenario ? { "X-Mock-Scenario": scenario } : undefined,
     signal,
     timeoutMs: 10_000,
+    onResponse: (response) => { selectionToken = response.headers.get("X-Route-Access-Token"); },
+  }).then((route) => {
+    if (direction === "return" && route.route_status === "ready" && selectionToken) {
+      try { storeRouteAccess({ id: route.route_request_id, token: selectionToken }); } catch { /* Storage is optional. */ }
+    }
+    return route;
   });
 }
 
@@ -246,6 +271,16 @@ export function getReturnRoute(access: RouteAccess, signal: AbortSignal): Promis
 export function getRoute(direction: RouteDirection, access: RouteAccess, signal: AbortSignal): Promise<RouteStatus> {
   return apiGet<RouteStatus>(`/routes/${direction}/${encodeURIComponent(access.id)}`, {
     headers: { "X-Route-Access-Token": access.token },
+    signal,
+    timeoutMs: 10_000,
+    skipAuthRefresh: true,
+  });
+}
+
+export function getSelectedReturnRoute(access: RouteAccess, candidateId: string, signal: AbortSignal): Promise<ReadyRoute> {
+  return apiGet<ReadyRoute>(`/routes/return/${encodeURIComponent(access.id)}`, {
+    headers: { "X-Route-Access-Token": access.token },
+    query: { candidate_id: candidateId },
     signal,
     timeoutMs: 10_000,
     skipAuthRefresh: true,

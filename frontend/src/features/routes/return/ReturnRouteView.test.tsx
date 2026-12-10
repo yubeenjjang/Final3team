@@ -756,6 +756,29 @@ describe("F8 return route flow", () => {
     expect(fetchApi).toHaveBeenCalledTimes(3);
     expect(fetchApi.mock.calls[2][1]?.method).toBe("GET");
   });
+
+  it("loads selected bus and nearby UTIC reference once without changing the recommendation", async () => {
+    storeRouteAccess(ACCESS);
+    reply({ ...ROUTE, direction: "return", provider: "tmap" });
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+    const selected = { ...ROUTE, direction: "return", provider: "tmap",
+      route_candidates: [{ ...ROUTE.route_candidates[0], mode_evidence: { bus_crowding: {
+        status: "available", source: "seoul_bus_15000314", legs: [{ leg_index: 1, status: "available",
+          fetched_at: "2026-12-10T12:00:00+09:00", arrivals: [{ arrival_order: 1, crowding: "보통" }] }] } } }],
+      traffic_incidents_reference: { status: "available", source: "police_utic", observed_at: "2026-12-10T12:00:00+09:00",
+        items: [{ type: "construction", title: "주변 공사", distance_m: 80, impact: "nearby_unverified" }] } };
+    reply(selected);
+    fireEvent.click(screen.getByRole("button", { name: "추가 교통 정보 확인" }));
+    await flush();
+    const section = screen.getByRole("region", { name: "선택 경로 추가 교통 정보" });
+    expect(section).toHaveTextContent("1번째 도착 예정 보통");
+    expect(section).toHaveTextContent("주변 공사");
+    expect(section).toHaveTextContent("직접 영향 미확인");
+    expect(screen.getByRole("button", { name: /가장 빠른/ })).toHaveAttribute("aria-pressed", "true");
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+    expect(String(fetchApi.mock.calls[1][0])).toContain("candidate_id=c1");
+  });
 });
 
 describe("v2 crowd recommendation guards", () => {

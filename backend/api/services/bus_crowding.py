@@ -2,17 +2,17 @@
 
 import asyncio
 import os
-from functools import lru_cache
 from typing import Any
 
 from api.errors import ApiError
 from api.providers.bus_crowding import BoardingStop, read_crowding, route_number, stop_name
 from api.providers.festival_source import FestivalSource, FestivalSourceError
+from api.services import real_festival_info
 
 
-@lru_cache(maxsize=1)
 def get_client() -> FestivalSource:
-    return FestivalSource()
+    # The festival map and selected route use one source cache and quota guard per API process.
+    return real_festival_info.get_service().source
 
 
 def _boarding_stop(leg: dict[str, Any]) -> BoardingStop | None:
@@ -41,10 +41,18 @@ async def _leg_crowding(leg_index: int, leg: dict[str, Any], mock: bool) -> dict
     # 서울 정류장 공급원 범위 밖의 좌표는 조회하지 않는다.
     if not (37.4 <= stop.lat <= 37.75 and 126.7 <= stop.lng <= 127.3):
         return {"leg_index": leg_index, "status": "unsupported"}
+    fetched_at = None
     try:
-        levels = ("보통", None) if mock else await read_crowding(get_client(), stop)
-    except (TimeoutError, FestivalSourceError):
-        levels = ()
+        if mock:
+            levels = ("보통", None)
+        else:
+            reading = await read_crowding(get_client(), stop)
+            levels = reading.levels
+            fetched_at = reading.fetched_at.isoformat()
+    except TimeoutError:
+        return {"leg_index": leg_index, "status": "timeout", "arrivals": []}
+    except FestivalSourceError:
+        return {"leg_index": leg_index, "status": "failed", "arrivals": []}
     arrivals = [
         {"arrival_order": order, "crowding": level}
         for order, level in enumerate(levels, start=1) if level is not None
@@ -53,6 +61,7 @@ async def _leg_crowding(leg_index: int, leg: dict[str, Any], mock: bool) -> dict
         "leg_index": leg_index,
         "status": "available" if arrivals else "unknown",
         "arrivals": arrivals,
+        "fetched_at": fetched_at,
     }
 
 
@@ -66,7 +75,8 @@ async def _evidence(provider: str, candidate: dict[str, Any]) -> dict[str, Any]:
     mock = mode == "mock"
     legs = await asyncio.gather(*(_leg_crowding(index, leg, mock) for index, leg in bus_legs))
     statuses = {leg["status"] for leg in legs}
-    status = "available" if "available" in statuses else "unknown" if "unknown" in statuses else "unsupported"
+    status = next((name for name in ("available", "timeout", "failed", "unknown", "unsupported")
+                   if name in statuses), "unknown")
     return {"status": status, "source": "mock" if mock else "seoul_bus_15000314", "is_mock": mock, "legs": legs}
 
 
