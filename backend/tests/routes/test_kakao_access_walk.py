@@ -91,6 +91,10 @@ def test_failed_or_invalid_walk_does_not_change_route(failure):
         "missing": "missing_step_geometry", "error": "api_temporary",
         "timeout": "api_timeout", "mismatch": "end_mismatch",
     }[failure]
+    if failure == "mismatch":
+        assert candidate["access_walk_diagnostics"]["first"]["connection_gap_m"] > 40
+    else:
+        assert "connection_gap_m" not in candidate["access_walk_diagnostics"]["first"]
     assert candidate["access_walk_diagnostics"]["last"]["status"] == "added"
 
 
@@ -129,6 +133,34 @@ def test_failed_pair_is_shared_across_candidates_without_retry():
                for candidate in result.candidates)
     assert all(candidate["access_walk_diagnostics"]["last"]["status"] == "added"
                for candidate in result.candidates)
+
+
+def test_start_mismatch_records_gap_without_counting_unobserved_walk():
+    body = _body()
+    body["routes"] = [deepcopy(body["routes"][0]) for _ in range(2)]
+    calls = 0
+
+    def handler(request):
+        nonlocal calls
+        if request.url.path.endswith("publictraffic"):
+            return httpx2.Response(200, json=body)
+        calls += 1
+        response = _walk(request)
+        if calls == 1:
+            response["route"]["legs"][0]["steps"][0]["path"]["points"][0][1] += 0.001
+        return httpx2.Response(200, json=response)
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        result = KakaoClient(http).query(QUERY)
+    assert calls == 2  # One rejected first walk and one accepted last walk.
+    for candidate in result.candidates:
+        diag = candidate["access_walk_diagnostics"]["first"]
+        assert diag["status"] == "unobserved"
+        assert diag["reason"] == "start_mismatch"
+        assert diag["connection_gap_m"] > 40
+        assert [leg["mode"] for leg in candidate["legs"]] == ["bus", "walk"]
+        assert candidate["walk_m_scope"] == "provided_segments_only"
+        assert candidate["walk_m"] == candidate["legs"][-1]["distance_m"]
 
 
 def test_default_off_and_daily_limit(monkeypatch):

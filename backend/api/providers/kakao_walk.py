@@ -15,7 +15,7 @@ MAX_WALK_LOOKUPS = 4
 _CACHE_SECONDS = 60
 _MAX_CACHE_ENTRIES = 128
 _ENDPOINT_TOLERANCE_M = 40
-_cache: OrderedDict[tuple[float, ...], tuple[float, dict[str, Any] | None, str | None]] = OrderedDict()
+_cache: OrderedDict[tuple[float, ...], tuple[float, dict[str, Any] | None, str | None, float | None]] = OrderedDict()
 _lock = threading.Lock()
 
 
@@ -92,6 +92,27 @@ def _walk_leg(body: dict[str, Any], start: tuple[float, float], end: tuple[float
     return _walk_leg_result(body, start, end)[0]
 
 
+def _rejected_endpoint_gap_m(body: object, target: tuple[float, float], *, first: bool) -> float | None:
+    """Return only the measured endpoint gap; never expose or fill missing geometry."""
+    if not isinstance(body, dict) or not isinstance(body.get("route"), dict):
+        return None
+    legs = body["route"].get("legs")
+    if not isinstance(legs, list) or not legs:
+        return None
+    leg = legs[0] if first else legs[-1]
+    steps = leg.get("steps") if isinstance(leg, dict) else None
+    if not isinstance(steps, list) or not steps:
+        return None
+    step = steps[0] if first else steps[-1]
+    path = step.get("path") if isinstance(step, dict) else None
+    points = path.get("points") if isinstance(path, dict) else None
+    if not isinstance(points, list) or not points:
+        return None
+    raw = points[0] if first else points[-1]
+    point = _point([raw[1], raw[0]]) if isinstance(raw, (list, tuple)) and len(raw) == 2 else None
+    return round(point_distance_m(*target, *point), 2) if point is not None else None
+
+
 def enrich_access_walks(
     candidates: list[dict[str, object]], origin: tuple[float, float], destination: tuple[float, float],
     get: Callable[[str, dict[str, float]], dict[str, Any]], quota: QuotaGuard,
@@ -163,7 +184,7 @@ def enrich_access_walks(
                     cached = None
                 if cached is not None:
                     _cache.move_to_end(key)
-                    walk, reason = cached[1], cached[2]
+                    walk, reason, gap_m = cached[1], cached[2], cached[3]
                     source = "cache"
                 else:
                     if remaining <= 0:
@@ -178,10 +199,15 @@ def enrich_access_walks(
                         continue
                     remaining -= 1
                     source = "api"
+                    gap_m = None
                     try:
                         body = get("/v2/routing/walk", {"start_x": start[1], "start_y": start[0],
                                                        "end_x": end[1], "end_y": end[0]})
                         walk, reason = _walk_leg_result(body, start, end)
+                        if reason == "start_mismatch":
+                            gap_m = _rejected_endpoint_gap_m(body, start, first=True)
+                        elif reason == "end_mismatch":
+                            gap_m = _rejected_endpoint_gap_m(body, end, first=False)
                     except ProviderError as error:
                         walk, reason = None, f"api_{error.kind}"
                     except (OSError, ValueError, TypeError, KeyError, OverflowError, AttributeError):
@@ -189,11 +215,11 @@ def enrich_access_walks(
                         reason = "api_request_failed"
                     # Keep failures briefly too: another candidate must not
                     # repeat the same failed upstream request in this search.
-                    _cache[key] = (monotonic() + _CACHE_SECONDS, walk, reason)
+                    _cache[key] = (monotonic() + _CACHE_SECONDS, walk, reason, gap_m)
                     while len(_cache) > _MAX_CACHE_ENTRIES:
                         _cache.popitem(last=False)
             if walk is None:
-                record(side, "unobserved", reason)
+                record(side, "unobserved", reason, **({"connection_gap_m": gap_m} if gap_m is not None else {}))
                 continue
             if first:
                 legs.insert(0, dict(walk))

@@ -1,0 +1,15 @@
+{
+  "calls": {
+    "kakao_publictraffic": 1,
+    "kakao_walk": 1
+  },
+  "candidate_id": "c4",
+  "walk_status": "OK",
+  "walk_rejection_reason": "start_mismatch",
+  "request_to_transit_start_m": 93.85,
+  "request_to_walk_path_start_m": 78.2,
+  "walk_step_start_to_path_start_m": 0.0,
+  "walk_end_to_transit_start_m": 0.0,
+  "bis_exact_name_matches": 0,
+  "bis_nearest_to_transit_start_m": null
+}
