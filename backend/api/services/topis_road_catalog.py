@@ -71,9 +71,10 @@ def topis_traffic_records(body: bytes, *, received_at: str,
         raise ValueError("invalid TOPIS TrafficInfo response")
     records = []
     for row in root.findall("row"):
-        link_id = row.findtext("LINK_ID")
-        speed_text = row.findtext("PRCS_SPD")
-        travel_text = row.findtext("PRCS_TRV_TIME")
+        fields = {child.tag.lower(): child.text for child in row}
+        link_id = fields.get("link_id")
+        speed_text = fields.get("prcs_spd")
+        travel_text = fields.get("prcs_trv_time")
         try:
             speed = float(speed_text)
             travel = float(travel_text)

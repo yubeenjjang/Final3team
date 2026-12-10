@@ -1,0 +1,40 @@
+{
+  "source": "public Seoul bus route-link and TOPIS road-link files",
+  "route_kind": "published bus line subsections, not user journey itineraries",
+  "snapshot_time_basis": "response_received_at; source measurement time absent",
+  "api_calls_this_analysis": 0,
+  "public_route_link_identity_matches": 7,
+  "public_route_link_total": 7,
+  "node_continuity": {
+    "100100224": true,
+    "100100591": true
+  },
+  "unique_road_links_for_two_routes": 4,
+  "candidates": [
+    {
+      "candidate_id": "100100224",
+      "status": "observed",
+      "road_congestion_score": null,
+      "included_in_score": false,
+      "bus_distance_m": 862.44,
+      "bus_duration_min": 0.0,
+      "observed_distance_m": 281.81,
+      "observed_duration_min": 0.0,
+      "distance_coverage": 0.3268,
+      "time_coverage": null
+    },
+    {
+      "candidate_id": "100100591",
+      "status": "observed",
+      "road_congestion_score": null,
+      "included_in_score": false,
+      "bus_distance_m": 679.85,
+      "bus_duration_min": 0.0,
+      "observed_distance_m": 281.81,
+      "observed_duration_min": 0.0,
+      "distance_coverage": 0.4145,
+      "time_coverage": null
+    }
+  ],
+  "note": "Distance coverage uses one saved TOPIS response; bus time coverage is unavailable without measured leg time."
+}

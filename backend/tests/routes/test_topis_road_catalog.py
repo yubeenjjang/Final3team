@@ -1,7 +1,10 @@
 """TOPIS catalog joins and documented TrafficInfo XML, with no live requests."""
 
 import csv
+import json
 from datetime import datetime, timezone
+from pathlib import Path
+from xml.etree import ElementTree
 
 from api.services.topis_road_catalog import load_topis_links, topis_traffic_records
 from api.services.utic_road_flow import map_bus_candidates, normalize_records, resolve_standard_link_segments
@@ -52,3 +55,22 @@ def test_nonunique_or_reversed_link_remains_unmapped(tmp_path):
                     {"링크ID": "101", "Vertex사용구분코드명": "상세", "Vertex순서": "2",
                      "X좌표": "127.0", "Y좌표": "37.5"}])
     assert load_topis_links(service, standard, vertices) == []
+
+
+def test_sanitized_real_response_lowercase_fields():
+    path = Path(__file__).parent / "fixtures/topis_traffic_real_sanitized.json"
+    saved = json.loads(path.read_text(encoding="utf-8-sig"))
+    assert saved["http_status"] == 200 and saved["result_code"] == "INFO-000"
+    assert saved["sanitized_fields_only"] is True
+    root = ElementTree.Element("TrafficInfo")
+    result = ElementTree.SubElement(root, "RESULT")
+    ElementTree.SubElement(result, "CODE").text = saved["result_code"]
+    for item in saved["rows"]:
+        row = ElementTree.SubElement(root, "row")
+        for name, value in item["fields"].items():
+            ElementTree.SubElement(row, name).text = value
+    records = topis_traffic_records(ElementTree.tostring(root), received_at=saved["received_at"],
+                                    service_to_standard={"1240021600": "1240021600"})
+    assert records[0]["standard_link_id"] == "1240021600"
+    assert records[0]["speed_kmh"] == 21.6
+    assert records[0]["travel_time_s"] == 47
