@@ -381,6 +381,7 @@ def run(job, step):
     used_tools: list[dict[str, Any]] = []
     contains_mock_data = False
     selected_festival_id = context.festival_id
+    verified_search_id: str | None = None
     festival_candidates: list[dict[str, Any]] = []
 
     def execute_recorded(name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -437,10 +438,13 @@ def run(job, step):
             message = _completion(client, f"{base_url}/chat/completions", headers, model, messages)
             tool_calls = message.get("tool_calls")
             if not isinstance(tool_calls, list) or not tool_calls:
-                return {
+                answer = {
                     "answer": _answer(message), "used_tools": used_tools,
                     "is_mock": contains_mock_data,
                 }
+                if verified_search_id and not contains_mock_data:
+                    answer["selected_festival_id"] = verified_search_id
+                return answer
             call = tool_calls[0]
             function = call.get("function") if isinstance(call, dict) else None
             name = function.get("name") if isinstance(function, dict) else None
@@ -485,8 +489,11 @@ def run(job, step):
             if name == "search_festivals":
                 result = _filter_search_result(result, args, job.query.reference_date)
                 festival_candidates = _search_candidates(result)
-                if selected_festival_id is None:
-                    selected_festival_id = _exact_search_selection(args, festival_candidates)
+                exact_id = (_exact_search_selection(args, festival_candidates)
+                            if result.get("ok") is True else None)
+                if exact_id and (selected_festival_id is None or selected_festival_id == exact_id):
+                    selected_festival_id = exact_id
+                    verified_search_id = exact_id
             contains_mock_data = contains_mock_data or result.get("is_mock") is True
             if result.get("is_mock") is True and not (demo_run and name == "get_crowd") and os.environ.get(
                 "ASSISTANT_ALLOW_MOCK_DATA", "0"
@@ -515,4 +522,7 @@ def run(job, step):
         message = _completion(
             client, f"{base_url}/chat/completions", headers, model, messages, tools=False,
         )
-    return {"answer": _answer(message), "used_tools": used_tools, "is_mock": contains_mock_data}
+    answer = {"answer": _answer(message), "used_tools": used_tools, "is_mock": contains_mock_data}
+    if verified_search_id and not contains_mock_data:
+        answer["selected_festival_id"] = verified_search_id
+    return answer

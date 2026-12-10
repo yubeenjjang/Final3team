@@ -33,6 +33,10 @@ class SupervisorHandoffTests(unittest.TestCase):
         if tool == "request_return_route":
             return {"ok": True, "data": {"route_status": self.route_status,
                     "route_request_id": "rr_123", "completed_valid_route": False}}
+        if tool == "get_route_request_status":
+            return {"ok": True, "data": {"route_status": self.route_status,
+                    "route_request_id": args["route_request_id"],
+                    "completed_valid_route": self.route_status == "ready"}}
         raise AssertionError(f"unexpected tool: {tool}")
 
     def test_search_requires_selection_and_explicit_id_is_verified(self):
@@ -81,6 +85,16 @@ class SupervisorHandoffTests(unittest.TestCase):
         result = self.agent.run(SupervisorRequest("route", destination={"station": "home"}),
                                 ConversationMemory(festival_id=FIRST))
         self.assertEqual("unavailable", result.outcome)
+
+    def test_pending_route_can_be_checked_without_repeating_request(self):
+        memory = ConversationMemory(festival_id=FIRST)
+        queued = self.agent.run(SupervisorRequest("route", destination={"station": "home"}), memory)
+        self.route_status = "ready"
+        ready = self.agent.run(SupervisorRequest("route_status", route_request_id=queued.route_request_id), memory)
+        self.assertEqual("answered", ready.outcome)
+        self.assertEqual("rr_123", ready.route_request_id)
+        self.assertEqual(["request_return_route", "get_route_request_status"],
+                         [tool for tool, _ in self.calls])
 
 
 if __name__ == "__main__":

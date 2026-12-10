@@ -22,6 +22,7 @@ class SupervisorRequest:
     travel_mode: str = "transit"
     route_preference: str = "fastest"
     query: str | None = None
+    route_request_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,12 @@ class SupervisorAgent:
 
     def run(self, request: SupervisorRequest,
             memory: ConversationMemory) -> SupervisorResult:
+        if request.intent == "route_status":
+            if not request.route_request_id:
+                return SupervisorResult("clarification_needed", "조회할 경로 요청 ID가 필요합니다.", memory)
+            result = self.route.check_status(request.route_request_id)
+            return SupervisorResult(result.outcome, result.answer, memory,
+                                    "Route", result.route_request_id)
         if request.intent == "search":
             result = self.festival.run(FestivalRequest(intent="search", q=request.query))
             return self._festival_result(result, memory)
