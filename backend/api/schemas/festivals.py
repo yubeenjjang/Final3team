@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal, get_args
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field
@@ -65,6 +65,19 @@ class FestivalQuery(BaseModel):
         return tuple(self.status.split(",")) if self.status is not None else ()
 
 
+class RecentFestivalQuery(BaseModel):
+    region: RegionCode | Literal["ALL"] = "ALL"
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=20, ge=1, le=50)
+
+
+class DiscoverFestivalQuery(BaseModel):
+    region: RegionCode | Literal["ALL"] = "ALL"
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=20, ge=1, le=50)
+    seed: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 class ImageCopyright(BaseModel):
     type: CopyrightType
     credit: str
@@ -105,6 +118,22 @@ class FestivalPage(MockResponse):
     total: int
     page: int
     page_size: int
+
+
+class RecentFestivalItem(FestivalListItem):
+    published_at: datetime
+
+
+class RecentFestivalPage(MockResponse):
+    is_mock: bool = True
+    items: list[RecentFestivalItem]
+    total: int
+    page: int
+    page_size: int
+
+
+class DiscoverFestivalPage(FestivalPage):
+    seed: str
 
 
 class RecommendedFestivalItem(FestivalListItem):

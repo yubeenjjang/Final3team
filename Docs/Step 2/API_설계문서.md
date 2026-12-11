@@ -2353,12 +2353,12 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | **A37** `PUT /api/v1/me/festival-preferences` | `{scenarios: [5개 중 0–5개], skip: bool}` — 반려견은 `scenarios`에 `pet`으로 | 200 A36과 같은 모양 | user. `skip=true` 또는 빈 배열 → `skipped`(FR-REC04), 1개 이상 → `completed`. 바꾸면 다음 A38부터 다시 계산(FR-REC05) | 401 / 422(모르는 값 — DB도 거부, T29a) |
 | **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. `recommendation_reason`은 **검증된 태그의 근거 문장으로 만든 고정 문구**(요청 때 LLM 안 씀). 예: "공식 안내에 '야간 포토존 운영'이 있어요". 일치 축제가 없으면 `items:[]`, `fallback:"all_festivals"`(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
 | **A39** `GET /api/v1/festivals/popular` | `region` · `page` | `{items[] {…카드 필드, views_7d, favorites_7d}, window:"7d", fallback}` | 공개. 최근 7일 `festival_engagement_daily` 합. **사람 1명 하루 1회**만 셈(Redis `eng:{festival_id}:{day}`에 세션 HMAC 집합 → 하루 끝에 숫자만 DB로, 테스트·봇 User-Agent 제외). 지표가 20건 미만이면 `fallback:"recent"`로 A41 목록 | 422 |
-| **A40** `GET /api/v1/festivals/discover` | `region` · `page` · `seed`(선택) | `{items[], seed, page}` | 공개. 섞는 순서 = `hash(seed, festival_id)`. `seed` 없으면 서버가 `날짜+세션`으로 만들어 돌려줌 → 같은 seed면 페이지를 넘겨도 순서 고정(FR-REC11) | 422 |
-| **A41** `GET /api/v1/festivals/recent` | `region` · `page` | `{items[] {…, published_at}}` | 공개. `festivals.published_at` 최신순. 재수집해도 최초 공개일 유지(FR-REC13) | 422 |
+| **A40** `GET /api/v1/festivals/discover` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) · `seed`(선택) | `{items[] {…A02 카드 필드}, seed, total, page, page_size, is_mock}` | 공개. A41과 같은 공개 조건으로 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `md5(seed \|\| ':' \|\| festival_id)` 오름차순, 동률이면 `festival_id` 오름차순. 다음 페이지에 응답의 `seed`를 보내 같은 순서를 유지한다(FR-REC11). 범위를 넘으면 `items: []` | 422 `VALIDATION_ERROR` |
+| **A41** `GET /api/v1/festivals/recent` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) | `{items[] {…A02 카드 필드, published_at}, total, page, page_size, is_mock}` | 공개. 승인·게시된 축제 중 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `festivals.published_at` 최신순(KST로 응답), 같은 시각이면 `festival_id` 오름차순. 재수집해도 최초 공개일 유지(FR-REC13) | 422 |
 
 - A36·A37은 `AUTH_PROVIDER=db`에서 본인의 `user_festival_preferences` 행을 읽고 저장하며, 기본은 모의 모드이다. 미저장 상태는 빈 배열과 `updated_at:null`로 응답한다. 건너뛰면 빈 배열을 저장하고, 중복 취향은 첫 선택 순서를 유지해 하나로 저장한다.
 
-- A38–A41의 축제 목록은 승인·게시된 예정/진행 축제만(종료·취소·비공개 제외), 없는 축제를 만들지 않음. A36–A41 고정 경로는 `/festivals/{festival_id}`보다 먼저 등록(3절 라우터 규칙).
+- A38–A41의 축제 목록은 종료·취소·비공개 축제를 제외하며, 없는 축제를 만들지 않는다. A38·A39는 승인·게시된 예정/진행 축제가 대상이며, A40·A41은 승인·게시된 날짜 미정 축제도 포함한다. A36–A41 고정 경로는 `/festivals/{festival_id}`보다 먼저 등록(3절 라우터 규칙).
 
 **A36 조회·A37 저장 필드**
 
@@ -2374,39 +2374,40 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 | 필드 | 위치 | 타입 | 필수 | 제약·설명 |
 |---|---|---|---|---|
-| `region` | query | string | 아니요 | 시·도 코드, 2-1절 |
-| `page` | query | int | 아니요 | 조회할 페이지 번호 |
+| `region` | query | string | 아니요 | 시·도 코드, 2-1절. A40은 `ALL`도 허용하며 기본 `ALL` |
+| `page` | query | int | 아니요 | 조회할 페이지 번호. A40은 1 이상, 기본 1 |
 | `scenarios` | query | string | A38 선택 | 비로그인일 때 쉼표로 구분한 취향 코드, 로그인 시 저장 취향이 기본 |
 | `date_from` | query | string(date) | A38 선택 | 축제 기간 필터 시작일 |
 | `date_to` | query | string(date) | A38 선택 | 축제 기간 필터 종료일 |
-| `page_size` | query | int | A38 선택 | 페이지당 최대 50건 |
-| `seed` | query | string | A40 선택 | 정렬 시드, 생략 시 서버가 날짜와 세션으로 생성 |
+| `page_size` | query | int | A38·A40·A41 선택 | 페이지당 최대 50건. A40은 1~50건, A40·A41 기본 20건 |
+| `seed` | query | string | A40 선택 | 영문·숫자·`-`·`_`로 1~64자. 생략 시 서버가 KST 날짜와 `secrets`로 뽑은 16진수 8자를 이어 `YYYYMMDD-xxxxxxxx` 형식으로 생성 |
 
 **A38·A39·A40·A41 공통 축제 카드와 각 목록 응답**
 
 | 필드 | 위치 | 타입 | 필수 | 제약·설명 |
 |---|---|---|---|---|
-| `items` | 응답 | array<object> | 예 | 승인·게시된 예정/진행 축제 카드 목록 |
+| `items` | 응답 | array<object> | 예 | 승인·게시된 예정/진행 축제 카드 목록. A40·A41은 날짜 미정 포함. A40은 A02 카드 필드를 반환 |
 | `items[].festival_id` | 응답 | string | 예 | 축제 ID |
 | `items[].name` | 응답 | string | 예 | 축제명 |
 | `items[].region_code` | 응답 | string | 예 | 시·도 코드 |
 | `items[].start_date` | 응답 | string(date) 또는 null | 예 | 시작일 |
 | `items[].end_date` | 응답 | string(date) 또는 null | 예 | 종료일 |
-| `items[].event_status` | 응답 | string | 예 | `upcoming`·`ongoing` |
+| `items[].event_status` | 응답 | string | 예 | `upcoming`·`ongoing`. A40·A41은 `needs_review` 포함 |
 | `items[].thumbnail_url` | 응답 | string 또는 null | 예 | 카드 이미지 URL |
 | `items[].image_credit` | 응답 | string 또는 null | 예 | 이미지 출처(4-2절) |
 | `items[].score` | 응답 | number | A38 예 | 추천 규칙으로 계산한 점수 |
 | `items[].applied_tags` | 응답 | array<string> | A38 예 | 적용한 검증 태그(`festival_tags.tag`, 7-2-1절) |
 | `items[].recommendation_reason` | 응답 | array<string> | A38 예 | 검증된 근거 문장으로 만든 고정 추천 문구 |
 | `score_version` | 응답 | string | A38 예 | 추천 점수 규칙 버전 |
-| `total` | 응답 | int | A38 예 | 추천 필터 적용 후 전체 건수 |
-| `page` | 응답 | int | A38·A40 예 | 응답 페이지 번호 |
-| `page_size` | 응답 | int | A38 예 | 적용한 페이지 크기 |
+| `total` | 응답 | int | A38·A40·A41 예 | 필터 적용 후 전체 건수 |
+| `page` | 응답 | int | A38·A40·A41 예 | 응답 페이지 번호 |
+| `page_size` | 응답 | int | A38·A40·A41 예 | 적용한 페이지 크기 |
 | `fallback` | 응답 | string | 조건부 | A38 일치 축제가 없으면 `all_festivals`, A39 지표가 20건 미만이면 `recent` |
 | `window` | 응답 | string | A39 예 | `7d`, 인기 지표 집계 기간 |
 | `items[].views_7d` | 응답 | int | A39 인기 항목 | 최근 7일 상세 조회 합계(`detail_views`) |
 | `items[].favorites_7d` | 응답 | int | A39 인기 항목 | 최근 7일 관심 추가 합계(`favorites_added`) |
-| `seed` | 응답 | string | A40 예 | 실제 정렬에 사용한 시드 |
+| `seed` | 응답 | string | A40 예 | 실제 정렬에 사용한 시드. 요청 값이 있으면 그대로 반환 |
+| `is_mock` | 응답 | boolean | A40·A41 예 | 모의 모드면 `true`, DB 모드면 `false` |
 | `items[].published_at` | 응답 | string(date-time) | A41 최신 항목 | 최초 공개 시각, 최신순 정렬 기준 |
 
 #### 7-2-3. 친구 API (A43–A50)

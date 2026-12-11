@@ -38,7 +38,7 @@ from api.routers.accounts import auth, favorites, users
 from api.routers.admin import festival_review, festivals as admin_festivals, notices, rag_documents as admin_rag_documents, reports as admin_reports
 from api.routers.assistant import agent_jobs, chatbot
 from api.routers.community import chat, companions, friends, notifications, reports
-from api.routers.festivals import catalog, info, recommendations
+from api.routers.festivals import catalog, info, onsite, recommendations
 from api.routers.festivals.catalog import uses_festival_db
 from api.routers.routes import routes
 from api.services.assistant import uses_assistant_db
@@ -169,7 +169,7 @@ async def add_response_headers(
     return response
 
 
-_REAL_FESTIVAL_PATHS = re.compile(r"^/api/v1/festivals(/fst_[0-9A-Za-z]{6,26})?/?$")
+_REAL_FESTIVAL_PATHS = re.compile(r"^/api/v1/festivals(/(?:recent|discover|fst_[0-9A-Za-z]{6,26}))?/?$")
 _HEALTH_PATH = re.compile(r"^/api/v1/health/?$")
 _REAL_ROUTE_PATHS = re.compile(r"^/api/v1/routes/(return|visit)(/[^/]+)?/?$")
 _REAL_CROWD_PATH = re.compile(r"^/api/v1/festivals/[^/]+/crowd/?$")
@@ -207,7 +207,7 @@ app.include_router(admin_operations.router, prefix="/api/v1")
 for module in (health, recommendations, catalog, routes, chatbot, agent_jobs, job_events, auth):
     app.include_router(module.router, prefix="/api/v1")
 for module in (
-    info, favorites, users, friends, companions, chat, notifications, chat_socket, festival_review, reports,
+    info, onsite, favorites, users, friends, companions, chat, notifications, chat_socket, festival_review, reports,
     admin_reports, notices, admin_festivals, admin_rag_documents,
 ):
     app.include_router(module.router, prefix="/api/v1")

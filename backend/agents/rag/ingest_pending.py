@@ -109,6 +109,7 @@ def store_pending_document(
     basis_sources: list[Mapping[str, str]] | None = None,
     authored_by: str = "source",
     app_version: str | None = None,
+    chunk_metadata: list[Mapping] | None = None,
 ) -> tuple[str, bool]:
     """Insert pending metadata and vectors atomically; return (ID, inserted)."""
     parsed = urlparse(source_url)
@@ -124,7 +125,7 @@ def store_pending_document(
         raise ValueError("source_url must not point to a private address")
     if not title.strip() or category not in CATEGORIES:
         raise ValueError("title and supported category are required")
-    if not festival_id and category not in {"safety", "app_guide"}:
+    if not festival_id and category not in {"safety", "app_guide", "transport_guide"}:
         raise ValueError("festival ID is required for this category")
     if category == "app_guide" and (festival_id is not None or not app_version or
                                      effective_from is None):
@@ -134,6 +135,10 @@ def store_pending_document(
     doc_key, basis_sources, recheck_at = prepare_provenance(doc_key, basis_sources)
     if not chunks or len(chunks) != len(embeddings) or any(not part.strip() for part in chunks):
         raise ValueError("each chunk requires one embedding")
+    if chunk_metadata is not None and (
+        len(chunk_metadata) != len(chunks) or any(not isinstance(item, Mapping) for item in chunk_metadata)
+    ):
+        raise ValueError("each chunk requires a metadata object")
     if not embedding_model or not embedding_version:
         raise ValueError("embedding model and version are required")
     for timestamp in (published_at, effective_from, effective_to, collected_at):
@@ -155,6 +160,8 @@ def store_pending_document(
         "basis_sources": basis_sources,
         "app_version": app_version,
     }
+    if chunk_metadata is not None:
+        checksum_source["chunk_metadata"] = list(chunk_metadata)
     checksum = hashlib.sha256(json.dumps(checksum_source, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
     document_id = str(uuid.uuid4())
     with connection.transaction():
@@ -203,10 +210,11 @@ def store_pending_document(
                 cur.execute("""
                     INSERT INTO rag_chunks (
                         chunk_id, document_id, chunk_index, content, embedding,
-                        embedding_model, embedding_version
-                    ) VALUES (%s, %s, %s, %s, %s::vector, %s, %s)
+                        embedding_model, embedding_version, metadata
+                    ) VALUES (%s, %s, %s, %s, %s::vector, %s, %s, %s::jsonb)
                 """, (
                     str(uuid.uuid4()), document_id, index, content,
                     json.dumps(vector, separators=(",", ":")), embedding_model, embedding_version,
+                    json.dumps(dict(chunk_metadata[index])) if chunk_metadata is not None else None,
                 ))
     return document_id, True
