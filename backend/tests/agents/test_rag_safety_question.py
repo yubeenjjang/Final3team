@@ -1,12 +1,15 @@
 """Common safety RAG must keep approval, scope, and provenance boundaries."""
 
+import io
+import json
 from datetime import datetime
 from unittest.mock import patch
 
 import pytest
 
 from agents.rag.safety_question import (
-    answer_from_safety_retrieval, retrieve_common_safety_question,
+    answer_common_safety_question, answer_from_safety_retrieval,
+    generate_openai_safety_answer, retrieve_common_safety_question,
 )
 from agents.rag.search import search_common_safety_evidence
 
@@ -108,3 +111,60 @@ def test_no_evidence_never_calls_generator_and_invalid_citation_fails():
             {"status": "candidates", "candidates": [TEAM]}, question="안전 수칙?",
             generate=lambda *_: {"decision": "answer", "answer": "추측", "citation_ids": ["D9"]},
         )
+
+
+def test_emergency_skips_embedding_search_and_model():
+    with patch("agents.rag.safety_question.retrieve_common_safety_question",
+               side_effect=AssertionError("retrieval must not run")):
+        result = answer_common_safety_question(
+            None, question="모르는 사람이 저를 따라와요", as_of=AS_OF,
+            embedding_version="v1", api_key="test-key",
+            generate=lambda *_: pytest.fail("model must not run"),
+        )
+    assert result["decision"] == "emergency"
+    assert "112" in result["answer"]
+    assert result["sources"] == []
+
+
+def test_normal_safety_question_checks_citations_after_generation():
+    retrieval = {"status": "candidates", "candidates": [TEAM],
+                 "embedding_model": "text-embedding-3-small", "embedding_version": "v1"}
+    with patch("agents.rag.safety_question.retrieve_common_safety_question",
+               return_value=retrieval):
+        result = answer_common_safety_question(
+            None, question="동행 안전 수칙?", as_of=AS_OF,
+            embedding_version="v1", api_key="test-key",
+            generate=lambda *_: {"decision": "answer", "answer": "안전한 곳으로 이동하세요.",
+                                 "citation_ids": ["D1"]},
+        )
+    assert result["decision"] == "answer"
+    assert result["sources"][0]["basis_sources"] == [BASE]
+
+
+def test_generator_sends_only_checked_safety_evidence_and_disables_storage():
+    seen = {}
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            self.close()
+
+    def fake_open(request, timeout):
+        seen["payload"] = json.loads(request.data)
+        seen["timeout"] = timeout
+        body = {"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": json.dumps({"decision": "answer",
+                "answer": "안전 안내", "citation_ids": ["D1"], "reason": "source"})}]}]}
+        return Response(json.dumps(body).encode())
+
+    result = generate_openai_safety_answer(
+        "안전 수칙?", [TEAM], api_key="test-key", urlopen=fake_open,
+    )
+    assert result["citation_ids"] == ["D1"]
+    assert seen["payload"]["store"] is False
+    assert seen["payload"]["text"]["format"]["strict"] is True
+    evidence = json.loads(seen["payload"]["input"][1]["content"])["evidence"]
+    assert evidence[0]["source_label"] == "놀다가 운영 수칙"
+    assert evidence[0]["basis_sources"] == [BASE]

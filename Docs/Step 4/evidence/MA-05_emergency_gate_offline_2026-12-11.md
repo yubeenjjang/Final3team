@@ -30,3 +30,16 @@ uv run --python 3.14 --with-requirements backend/api/requirements.txt --with-req
 ```
 
 결과: 25 passed, 5 subtests passed, 1 warning (외부 FastAPI telemetry deprecation warning).
+
+## 안전 답변 생성 경계 추가 검증
+
+- 일반 안전 질문은 공통 안전 문서를 검색한 뒤 승인 근거의 문서 ID로만 답변을 인용한다. 모델 요청에는 검색된 문서의 내용·출처·공식 근거 주소만 넣고 저장 옵션을 끈다.
+- 즉시 위협 표현은 임베딩·검색·모델 호출 전에 고정 안내를 반환한다. 검색 서비스가 없거나 실패해도 이 경로는 독립적이다.
+- 실제 모델과 DB를 호출한 결과가 아니다. 모의 응답으로 모델 요청 형식과 인용 검사를 확인했다. A06 요청 입구·Festival 인계·화면 링크는 아직 연결 전이다.
+
+```powershell
+$env:PYTHONPATH='backend'
+uv run --python 3.14 --with-requirements backend/api/requirements.txt --with-requirements backend/requirements-dev.txt python -m pytest backend/tests/agents/test_rag_safety_question.py backend/tests/agents/test_safety_gate.py backend/tests/agents/test_rag_app_guide_answer.py backend/tests/agents/test_rag_retrieve_question.py -q --basetemp .pytest-ma05-answer
+```
+
+결과: 28 passed, 5 subtests passed, 1 warning (외부 FastAPI telemetry deprecation warning).
