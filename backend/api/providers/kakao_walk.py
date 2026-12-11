@@ -92,6 +92,42 @@ def _walk_leg(body: dict[str, Any], start: tuple[float, float], end: tuple[float
     return _walk_leg_result(body, start, end)[0]
 
 
+def affiliate_walk_leg_result(body: object, start: tuple[float, float], end: tuple[float, float]
+                              ) -> tuple[dict[str, Any] | None, str | None]:
+    """Parse the documented affiliate walking shape through the existing safety checks.
+
+    This is an offline adapter only. The affiliate endpoint needs a separate
+    contract and is not called by the current route service.
+    """
+    if not isinstance(body, dict) or not isinstance(body.get("routes"), list) or len(body["routes"]) != 1:
+        return None, "invalid_affiliate_response"
+    route = body["routes"][0]
+    if not isinstance(route, dict) or route.get("result_code") != 0:
+        return None, "affiliate_route_unavailable"
+    summary, sections = route.get("summary"), route.get("sections")
+    if not isinstance(summary, dict) or not isinstance(sections, list) or not sections:
+        return None, "invalid_affiliate_response"
+    steps = []
+    for section in sections:
+        roads = section.get("roads") if isinstance(section, dict) else None
+        if not isinstance(roads, list) or not roads:
+            return None, "missing_step_geometry"
+        for road in roads:
+            vertices = road.get("vertexes") if isinstance(road, dict) else None
+            if not isinstance(vertices, list) or len(vertices) < 4 or len(vertices) % 2:
+                return None, "missing_step_geometry"
+            steps.append({"path": {"points": [vertices[index:index + 2]
+                                               for index in range(0, len(vertices), 2)]}})
+    legacy_shape = {"status": "OK", "route": {
+        "properties": {"totalDistance": summary.get("distance"), "totalTime": summary.get("duration")},
+        "legs": [{"steps": steps}],
+    }}
+    walk, reason = _walk_leg_result(legacy_shape, start, end)
+    if walk is not None:
+        walk["source"] = "kakao_affiliate_walk"
+    return walk, reason
+
+
 def _rejected_endpoint_gap_m(body: object, target: tuple[float, float], *, first: bool) -> float | None:
     """Return only the measured endpoint gap; never expose or fill missing geometry."""
     if not isinstance(body, dict) or not isinstance(body.get("route"), dict):
