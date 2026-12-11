@@ -274,6 +274,30 @@ def test_metrics_filters_empty_missing_ids_and_aggregation(client, healing_db, m
     assert result["evidence_refs"] == refs_for(iid)[:1]
 
 
+@pytest.mark.parametrize("id_param", ["incident_id", "simulation_id"])
+def test_metrics_caps_long_default_period(client, healing_db, make_incident, monkeypatch, id_param):
+    _, headers, _ = healing_db
+    iid, sid, start = make_incident()
+    end = start + timedelta(hours=30)
+    monkeypatch.setattr(healing, "now", lambda: end)
+    url = ADMIN + "/route-metrics"
+    params = {id_param: iid if id_param == "incident_id" else sid}
+    cutoff = end - timedelta(hours=24)
+    with healing.store.transaction() as db:
+        recent = healing.store.add_metric(db, metric(cutoff), sid, iid)
+
+    response = client.get(url, params=params, headers=headers())
+    assert response.status_code == 200
+    result = response.json()
+    assert datetime.fromisoformat(result["from"]) == cutoff
+    assert datetime.fromisoformat(result["to"]) == end
+    assert result["evidence_refs"] == [f"rqm_{recent}"]
+
+    for bounds in ({"from": start.isoformat()}, {"to": end.isoformat()},
+                   {"from": start.isoformat(), "to": end.isoformat()}):
+        assert_error(client.get(url, params={**params, **bounds}, headers=headers()), 422, "VALIDATION_ERROR")
+
+
 def test_http_auth_and_reservation_rls(client, healing_db, make_incident):
     engine, headers, actors = healing_db
     iid, _, _ = make_incident()
@@ -328,6 +352,61 @@ def test_rejections_and_decisions_without_execution(client, healing_db, make_inc
     assert_error(request_plan(client, headers, urls("inc_Missing")[2], plan_body(refs)), 404, "INCIDENT_NOT_FOUND")
 
 
+@pytest.mark.parametrize("phase", ["baseline", "after_action"])
+def test_a16_returns_comparison_metric_refs_but_a19_rejects_them(client, healing_db, make_incident, phase):
+    engine, headers, _ = healing_db
+    iid, sid, start = make_incident()
+    with healing.store.transaction() as db:
+        metric_id = healing.store.add_metric(db, metric(start + timedelta(seconds=20), phase), sid, iid)
+    ref = f"rqm_{metric_id}"
+    metrics = client.get(ADMIN + "/route-metrics", params={"incident_id": iid, "phase": phase}, headers=headers())
+    assert metrics.status_code == 200
+    assert ref in metrics.json()["evidence_refs"]
+    diagnosis = healing.build_diagnosis_input(iid)
+    assert diagnosis["metric_id"] == refs_for(iid)[-1] and diagnosis["phase"] == "fault"
+    assert_error(request_plan(client, headers, urls(iid)[2], plan_body([diagnosis["metric_id"], ref])),
+                 400, "EVIDENCE_REQUIRED")
+    assert counts(engine, iid) == (0, 0, 0)
+
+
+def test_a19_rejects_real_diagnosis_from_another_incident(client, healing_db, make_incident):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    other, _, _ = make_incident()
+    diagnostic_id = healing.record_diagnosis(
+        other, verified_facts={"queue_depth": 13}, hypotheses=[], unknowns=[], evidence_refs=refs_for(other),
+    )
+    assert healing.incident_detail(other).diagnosis["diagnostic_id"] == diagnostic_id
+
+    body = plan_body([*refs_for(iid), diagnostic_id])
+    assert_error(request_plan(client, headers, urls(iid)[2], body), 400, "EVIDENCE_REQUIRED")
+    assert counts(engine, iid) == (0, 0, 0)
+
+
+def test_a19_rejection_audit_identifies_submitter(client, healing_db, make_incident):
+    engine, headers, actors = healing_db
+    iid, _, _ = make_incident()
+    agent_id = f"ar_{uuid4().hex[:20]}"
+    with engine.begin() as db:
+        db.execute(text("""
+            INSERT INTO public.agent_runs(agent_run_id,incident_id,agent_name,status,started_at,ended_at)
+            VALUES (:run,:iid,'recovery','ok',now(),now())
+        """), dict(run=agent_id, iid=iid))
+    body = plan_body(refs_for(iid), action=R1, rejected_actions=[])
+    assert_error(request_plan(client, headers, urls(iid)[2], body, trace="req_operator"), 403, "ACTION_NOT_ALLOWED")
+    with pytest.raises(ApiError) as error:
+        healing.healing_service.submit_plan(
+            iid, healing.RecoveryPlanInput.model_validate(body), idempotency_key=uuid4(),
+            submitted_by=actors["operator"], request_id="req_agent", agent_run_id=agent_id,
+        )
+    assert (error.value.status, error.value.code) == (403, "ACTION_NOT_ALLOWED")
+    history = healing.incident_detail(iid).status_history
+    assert [(event["ref_id"], event["actor"]) for event in history if event["note"] == "ACTION_NOT_ALLOWED"] == [
+        ("req_operator", "operator"), ("req_agent", "recovery_agent"),
+    ]
+    assert counts(engine, iid) == (0, 0, 0)
+
+
 @pytest.mark.parametrize("same_key", (True, False))
 def test_concurrent_submissions(healing_db, make_incident, same_key):
     engine, headers, _ = healing_db
@@ -358,7 +437,38 @@ def test_concurrent_submissions(healing_db, make_incident, same_key):
     assert counts(engine, iid) == (1, 1, 0)
 
 
-def test_attempt_budget_and_policy_recheck(client, healing_db, make_incident, monkeypatch):
+def test_concurrent_claims_assign_reservation_to_one_executor(client, healing_db, make_incident):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    response = request_plan(client, headers, urls(iid)[2], plan_body(refs_for(iid)))
+    assert response.status_code == 202
+    attempt_id = response.json()["attempt_id"]
+    gate = Barrier(2)
+
+    def claim():
+        executor = healing.HealingService(healing.MockA2Policy())
+        gate.wait(timeout=10)
+        return executor.claim_reservation(attempt_id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(claim) for _ in range(2)]
+        results = [future.result(timeout=10) for future in futures]
+
+    assert results.count(None) == 1
+    winner = next(result for result in results if result is not None)
+    assert winner["attempt_id"] == attempt_id and winner["status"] == "claimed"
+    assert healing.get_reservation(attempt_id)["status"] == "claimed"
+    events = healing.incident_detail(iid).status_history
+    assert [event["note"] for event in events if event["ref_id"] == attempt_id] == ["reserved", "claimed"]
+    assert counts(engine, iid) == (1, 1, 0)
+
+
+class NewPolicy(healing.MockA2Policy):
+    def evaluate(self, *args, **kwargs):
+        return super().evaluate(*args, **kwargs).model_copy(update={"policy_version": "w48-v2"})
+
+
+def test_attempt_budget_and_policy_recheck(client, healing_db, make_incident):
     engine, headers, _ = healing_db
     iid, _, _ = make_incident()
     _, allowed_url, url = urls(iid)
@@ -366,10 +476,6 @@ def test_attempt_budget_and_policy_recheck(client, healing_db, make_incident, mo
     reservation = request_plan(client, headers, url, body)
     assert reservation.status_code == 202
     cancelled = reservation.json()["attempt_id"]
-
-    class NewPolicy(healing.MockA2Policy):
-        def evaluate(self, *args, **kwargs):
-            return super().evaluate(*args, **kwargs).model_copy(update={"policy_version": "w48-v2"})
 
     assert healing.HealingService(NewPolicy()).claim_reservation(cancelled) is None
     assert healing.get_reservation(cancelled)["status"] == "cancelled"
@@ -382,6 +488,59 @@ def test_attempt_budget_and_policy_recheck(client, healing_db, make_incident, mo
     assert client.get(allowed_url, headers=headers()).json()["limits"]["attempts_used"] == 3
     assert_error(request_plan(client, headers, url, body), 409, "POLICY_LIMIT_EXCEEDED")
     assert counts(engine, iid) == (4, 4, 0)
+
+
+@pytest.mark.parametrize(("status", "note"), [("cancelled", "POLICY_CHANGED"), ("failed", "application_failed")])
+def test_can_close_after_unapplied_retry(client, healing_db, make_incident, status, note):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    url = urls(iid)[2]
+    body = plan_body(refs_for(iid))
+    response = request_plan(client, headers, url, body)
+    assert response.status_code == 202
+    first_id = response.json()["attempt_id"]
+    enabled = healing.healing_service.claim_reservation(first_id)["claimed_at"]
+    healing.record_application(first_id, enabled_at=enabled)
+    healing.record_rollback(first_id, disabled_at=enabled, reason="재검증 후 효과 없음")
+    healing.record_validation(first_id, validated_at=enabled, result="no_effect", stop_reason="no_effect",
+                              after_metrics={"p95_ms": 4375})
+    assert healing.incident_detail(iid).status == "validating"
+
+    response = request_plan(client, headers, url, body)
+    assert response.status_code == 202
+    second_id = response.json()["attempt_id"]
+    assert healing.incident_detail(iid).status == "recovering"
+    if status == "cancelled":
+        assert healing.HealingService(NewPolicy()).claim_reservation(second_id) is None
+    else:
+        claim = healing.healing_service.claim_reservation(second_id)
+        healing.record_application_failure(second_id, failed_at=claim["claimed_at"])
+
+    reservation = healing.get_reservation(second_id)
+    assert reservation["status"] == status
+    detail = healing.incident_detail(iid)
+    assert detail.status == "validating"
+    event = detail.status_history[-1]
+    assert (event["from"], event["to"], event["note"], event["ref_id"]) == ("recovering", "validating", note, second_id)
+    healing.close_incident(iid, attempt_id=first_id, closed_at=reservation["completed_at"], final_mode="unresolved",
+                           offered_requests=60, verified_route_count=54, ui_data_mode="degraded")
+    detail = healing.incident_detail(iid)
+    assert detail.status == "closed" and detail.final_mode == "unresolved"
+    assert detail.status_history[-1]["ref_id"] == first_id
+    assert counts(engine, iid) == (2, 2, 1)
+
+
+def test_invalid_application_time_is_not_a_store_error(client, healing_db, make_incident):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    response = request_plan(client, headers, urls(iid)[2], plan_body(refs_for(iid)))
+    assert response.status_code == 202
+    attempt_id = response.json()["attempt_id"]
+    claim = healing.healing_service.claim_reservation(attempt_id)
+    with pytest.raises(ValueError, match="예약 선점 전"):
+        healing.record_application(attempt_id, enabled_at=claim["claimed_at"] - timedelta(seconds=1))
+    assert healing.get_reservation(attempt_id)["status"] == "claimed"
+    assert counts(engine, iid) == (1, 1, 0)
 
 
 def test_rollback_handoff_and_trusted_agent_source(healing_db, make_incident):

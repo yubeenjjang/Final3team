@@ -1,14 +1,19 @@
 """DB 없이 A15~A19 권한, 입력 검증과 HTTP 계약을 확인합니다."""
 
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError, TimeoutError as DBPoolTimeout
 
 from api.auth.tokens import AccessClaims
 from api.deps import CurrentUser, get_current_user
+from api.errors import ApiError
 from api.main import app
-from api.schemas.healing import MetricSummary, MetricsResult
+from api.repositories import healing as store
+from api.schemas.healing import MetricSummary, MetricsResult, StopCondition
 from api.services import healing
 
 ADMIN = "/api/v1/admin"
@@ -120,3 +125,36 @@ def test_metrics_rejects_invalid_query(client, actor, params):
     actor("admin")
     response = client.get(METRICS, params=params)
     assert (response.status_code, response.json()["error"]["code"]) == (422, "VALIDATION_ERROR")
+
+
+@pytest.mark.parametrize("error_type", [ValueError, SQLAlchemyError])
+def test_transaction_reports_session_start_failure(monkeypatch, error_type):
+    @contextmanager
+    def unavailable_session():
+        raise error_type("test session unavailable")
+        yield
+
+    monkeypatch.setattr(store, "service_db_session", unavailable_session)
+    with pytest.raises(ApiError) as error, store.transaction():
+        pytest.fail("세션 생성에 실패하면 서비스 코드를 실행할 수 없습니다.")
+    assert (error.value.status, error.value.code, error.value.retryable) == (503, "HEALING_STORE_UNAVAILABLE", True)
+
+
+def test_transaction_preserves_pydantic_validation_error(monkeypatch):
+    @contextmanager
+    def session():
+        yield object()
+
+    monkeypatch.setattr(store, "service_db_session", session)
+    with pytest.raises(ValidationError), store.transaction():
+        StopCondition(max_minutes=0, rollback_if="중단")
+
+
+def test_transaction_preserves_pool_timeout_handler(monkeypatch):
+    @contextmanager
+    def session():
+        yield object()
+
+    monkeypatch.setattr(store, "service_db_session", session)
+    with pytest.raises(DBPoolTimeout), store.transaction():
+        raise DBPoolTimeout("test pool exhausted")

@@ -136,7 +136,7 @@ def record_detection(
         for metric in sorted(metrics, key=lambda item: item.window_at):
             metric_id = store.add_metric(db, metric, simulation_id)
             ids.append(metric_id)
-            if (metric.phase != "baseline" and metric.window_at >= detection.from_at
+            if (metric.phase in store.DETECTION_PHASES and metric.window_at >= detection.from_at
                     and metric.window_at + timedelta(seconds=10) <= detection.to_at):
                 evidence.append(f"rqm_{metric_id}")
         snapshot = {
@@ -207,8 +207,11 @@ def route_metrics(query: MetricsQuery) -> MetricsResult:
         else:
             end = query.to_at or at
             start = end - timedelta(minutes=15)
+        max_period = timedelta(hours=24)
+        if query.from_at is None and query.to_at is None:
+            start = max(start, end - max_period)
         start, end = query.from_at or start, query.to_at or end
-        if end < start or end - start > timedelta(hours=24):
+        if end < start or end - start > max_period:
             raise ApiError(422, "VALIDATION_ERROR", "지표 조회 구간은 시간 순서대로 24시간 이내로 지정해 주세요.")
         filters = dict(incident_id=query.incident_id, simulation_id=query.simulation_id, phase=query.phase)
         rows = store.metrics(db, start, end, **filters)
@@ -227,7 +230,8 @@ def build_diagnosis_input(incident_id: str) -> dict | None:
             return None
         refs = set(detection["evidence_refs"])
         rows = store.metrics(db, start, end, incident_id=incident_id)
-        metric = next((row for row in reversed(rows) if _metric_id(row) in refs), None)
+        metric = next((row for row in reversed(rows)
+                       if row["phase"] in store.DETECTION_PHASES and _metric_id(row) in refs), None)
         if metric is None:
             return None
     point = _series([metric], "10s")[0].model_dump(mode="json")
@@ -339,6 +343,15 @@ def _require_reservation(db: Session, attempt_id: str, *, lock: bool = False) ->
     return incident, reservation
 
 
+def _finish_unapplied_reservation(db: Session, incident: dict, attempt_id: str,
+                                  status: Literal["cancelled", "failed"], at: datetime, note: str) -> None:
+    store.set_reservation_status(db, attempt_id, status, at)
+    incident_status = incident["status"]
+    if incident_status == "recovering" and store.latest_validation(db, incident["incident_id"]) is not None:
+        incident_status = "validating"
+    _event(db, incident, incident_status, at, note, attempt_id)
+
+
 class HealingService:
     """A18 판정과 A19 제출·선점 시 재판정의 정책 주입 지점."""
 
@@ -387,7 +400,8 @@ class HealingService:
                 else:
                     stop = body["stop_condition"]
             except ApiError as rejected:
-                _event(db, incident, incident["status"], now(), rejected.code, request_id, actor="operator")
+                actor = "recovery_agent" if agent_run_id is not None else "operator"
+                _event(db, incident, incident["status"], now(), rejected.code, request_id, actor=actor)
                 error = rejected
             else:
                 plan_id = _id("rp")
@@ -427,9 +441,7 @@ class HealingService:
                     raise ApiError(409, "POLICY_CHANGED", "예약 시점과 정책 버전이 달라졌어요.")
                 _check_evidence(db, incident, reservation["evidence_refs"])
             except ApiError as error:
-                at = now()
-                store.set_reservation_status(db, attempt_id, "cancelled", at)
-                _event(db, incident, incident["status"], at, error.code, attempt_id)
+                _finish_unapplied_reservation(db, incident, attempt_id, "cancelled", now(), error.code)
                 return None
             at = now()
             store.set_reservation_status(db, attempt_id, "claimed", at)
@@ -472,8 +484,7 @@ def record_application_failure(attempt_id: str, *, failed_at: datetime) -> None:
             return
         if reservation["status"] != "claimed" or failed_at < reservation["claimed_at"]:
             raise ApiError(409, "ATTEMPT_NOT_CLAIMED", "선점 상태와 실패 시각을 확인해 주세요.")
-        store.set_reservation_status(db, attempt_id, "failed", failed_at)
-        _event(db, incident, "recovering", failed_at, "application_failed", attempt_id)
+        _finish_unapplied_reservation(db, incident, attempt_id, "failed", failed_at, "application_failed")
 
 
 def _lock_attempt(db: Session, attempt_id: str) -> tuple[dict, dict]:

@@ -767,6 +767,8 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `window` | `5m` | `10s`·`1m`·`5m`·`15m` |
 | `from`·`to` | ID에 따른 기본 구간, ID를 생략하면 최근 15분 | 시간대가 있는 ISO 8601. 각 끝점을 명시하면 기본값보다 우선한다. 지정 구간에 완전히 포함된 10초 창을 반환한다. 최대 24시간. |
 
+사건·시험 ID로 조회하면서 `from`·`to`를 모두 생략하면 24시간을 넘는 기본 구간은 종료 시각(진행 중이면 현재) 기준 최근 24시간으로 줄인다.
+
 정상 응답(200)은 `window`, `from`, `to`, `filter`, `summary`, `series`, `evidence_refs`, `p95_aggregation`을 반환한다. `summary`는 전체 요청 수, 유효 완료 수, 유효 완료율, p95를 반환한다. 데이터가 없으면 `series: []`, `evidence_refs: []`와 요약 필드별 `null`을 반환한다.
 
 10초보다 큰 창은 UTC 경계 기준으로 묶으며 시험·구간(`phase`)·모의 여부별로 행을 나눈다. 건수는 합계, 큐·동시 처리량·p95 계열 값은 최댓값이며 `p95_aggregation: "max_of_windows"`를 표시한다. `summary.p95_ms`도 조회한 10초 p95의 최댓값이다. 여러 10초 행을 묶을 때 정확히 계산할 수 없는 `p50_ms`·`unique_route_keys`·`duplicate_ratio`는 `null`이다. 묶은 지표의 `metric_id`는 `null`이고 `evidence_refs`에 원본 `rqm_…` ID를 담는다. 유효 완료율은 유효한 경로를 10초 안에 받은 요청 수를 보낸 전체 요청 수로 나눈 값이다. 오류율은 거절·시간 초과·오류 건수를 전체 요청 수로 나눈 값이다. 분모가 0이면 비율은 `null`이다.
@@ -944,13 +946,15 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 운영자·관리자 인증, `Content-Type: application/json`, UUID `Idempotency-Key` 헤더가 필요하다. `X-Request-ID`는 추적에 사용한다. 경로의 사건 ID 형식은 A15와 같다. 인증된 같은 프로세스 호출은 `healing_service.submit_plan(incident_id, plan, idempotency_key=…, submitted_by=…, request_id=…, agent_run_id=…)`를 사용한다. 연결 가능한 Agent 실행 ID는 같은 사건의 정상 종료한 Recovery 실행이다. 해당 실행 ID가 확인되면 `decided_by: "recovery_agent"`, 규칙·운영자 제출에는 `"rule_policy"`를 기록한다.
 
+거절 감사 이벤트의 `actor`는 `agent_run_id`가 있는 내부 제출이면 `recovery_agent`, 운영자·관리자의 HTTP 제출이면 `operator`로 기록한다.
+
 | 본문 | 계약 |
 |---|---|
 | `decision` | 필수. `select`·`defer`·`reject`. 수동 원복 제출은 후속 범위다. |
 | `action` | `select`에 필수. 조치 ID는 5-5를 따른다. |
 | `reasons` | 필수. 공백을 제외한 1~300자 문자열 한 개 이상. |
 | `rejected_actions` | 선택. 기본값 `[]`. 항목은 `{action, reason}`. 조치 중복과 선택 조치 포함을 거부한다. |
-| `evidence_refs` | 실제 근거 1개 이상. 같은 사건의 `diag_…` 또는 같은 사건·감지 구간의 `rqm_…`인지 DB에서 확인한다. |
+| `evidence_refs` | 실제 근거 1개 이상. 같은 사건의 `diag_…` 또는 같은 사건의 감지 구간에 완전히 포함된 `fault`·`live` 10초 지표의 `rqm_…`인지 DB에서 확인한다. |
 | `stop_condition` | 선택. `{max_minutes, rollback_if}`. 기본값은 현재 정책(모의 R2는 5분과 A18 원복 조건). 제출한 시간은 정책 상한 이내여야 한다. 실행기는 정책의 원복 조건을 적용한다. |
 
 ```json
@@ -999,6 +1003,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 - `healing_service.claim_reservation(attempt_id)`가 최신 정책·근거를 다시 검사한다. 예약을 선점한 호출만 실행할 수 있다. `get_reservation(attempt_id)`로 재시작 후 적용 기록을 조회한다. 선점 뒤 적용 여부가 불확실하면 `claimed` 상태에서 확인을 기다린다.
 - 실제 설정 변경을 확인하면 `record_application(attempt_id, enabled_at=…)`을 호출한다. 같은 ID의 적용 행이 있으면 그 행을 반환한다. 조치를 켠 적 없음을 확인한 실패는 `record_application_failure(attempt_id, failed_at=…)`로 기록한다.
+- 후속 예약이 취소되거나 적용에 실패했을 때 앞선 재검증을 마친 시도가 있으면 사건은 `validating`으로 돌아간다. 같은 이력에 후속 시도의 ID와 취소·실패 사유를 남긴다.
 - `record_validation(attempt_id, validated_at=…, result=…, stop_reason=…, after_metrics=…, metrics=…)`는 동등 부하에서 얻은 재검증 판정과 선택적인 `after_action` 10초 행을 저장한다. 실제 해제는 `record_rollback(attempt_id, disabled_at=…, reason=…)`으로 기록한다. `no_effect`·`worse` 판정을 확정하기 전에 해제를 기록하고, `improved` 후에는 해제 사실을 한 번 추가할 수 있다.
 - `close_incident(incident_id, attempt_id=…, closed_at=…, final_mode=…, offered_requests=…, verified_route_count=…, ui_data_mode=…)`는 재검증한 모의 A-2의 종료 결과(`normal_recovered`·`unresolved`)를 저장한다. 예약·적용·재검증·종료는 A15에서 같은 `attempt_id`로 조회한다.
 

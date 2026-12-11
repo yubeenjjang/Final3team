@@ -14,17 +14,23 @@ from api.errors import ApiError
 from api.schemas.healing import RouteMetricInput
 from shared.db.session import service_db_session
 
+DETECTION_PHASES = ("fault", "live")
+
 
 @contextmanager
 def transaction(*, read_only: bool = False):
+    session_started = False
     try:
         with service_db_session() as db:
+            session_started = True
             if read_only:
                 db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
             yield db
     except DBPoolTimeout:
         raise
-    except (SQLAlchemyError, ValueError):
+    except (SQLAlchemyError, ValueError) as error:
+        if session_started and isinstance(error, ValueError):
+            raise
         raise ApiError(503, "HEALING_STORE_UNAVAILABLE", "복구 기록 저장소에 연결할 수 없어요.", True) from None
 
 
@@ -121,8 +127,10 @@ def evidence_matches(db: Session, incident_id: str, refs: set[str],
         metric_count = db.scalar(text("""
             SELECT count(*) FROM public.route_query_metrics
             WHERE incident_id = :iid AND metric_id = ANY(:ids)
+              AND phase = ANY(:phases)
               AND window_at >= :start AND window_at <= :last_completed_start
-        """), dict(iid=incident_id, ids=ids, start=start, last_completed_start=end - timedelta(seconds=10)))
+        """), dict(iid=incident_id, ids=ids, phases=list(DETECTION_PHASES),
+                   start=start, last_completed_start=end - timedelta(seconds=10)))
     diag_count = db.scalar(text("""
         SELECT count(*) FROM public.incident_diagnostics
         WHERE incident_id = :iid AND diagnostic_id = ANY(:ids)
