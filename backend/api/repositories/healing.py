@@ -1,0 +1,280 @@
+"""PostgreSQL 저장소. 호출 서비스가 사건 단위 트랜잭션을 관리합니다."""
+
+import json
+import re
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError, TimeoutError as DBPoolTimeout
+from sqlalchemy.orm import Session
+
+from api.errors import ApiError
+from api.schemas.healing import RouteMetricInput
+from shared.db.session import service_db_session
+
+
+@contextmanager
+def transaction(*, read_only: bool = False):
+    try:
+        with service_db_session() as db:
+            if read_only:
+                db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+            yield db
+    except DBPoolTimeout:
+        raise
+    except (SQLAlchemyError, ValueError):
+        raise ApiError(503, "HEALING_STORE_UNAVAILABLE", "복구 기록 저장소에 연결할 수 없어요.", True) from None
+
+
+def row(db: Session, query: str, **params: Any) -> dict[str, Any] | None:
+    found = db.execute(text(query), params).mappings().one_or_none()
+    return dict(found) if found is not None else None
+
+
+def rows(db: Session, query: str, **params: Any) -> list[dict[str, Any]]:
+    return [dict(item) for item in db.execute(text(query), params).mappings()]
+
+
+def incident(db: Session, incident_id: str, *, lock: bool = False) -> dict[str, Any] | None:
+    clause = " FOR UPDATE" if lock else ""
+    return row(db, "SELECT * FROM public.incident_logs WHERE incident_id = :iid" + clause, iid=incident_id)
+
+
+def simulation(db: Session, simulation_id: str | None) -> dict[str, Any] | None:
+    if simulation_id is None:
+        return None
+    return row(db, "SELECT * FROM public.load_simulations WHERE simulation_id = :sid", sid=simulation_id)
+
+
+def add_incident(db: Session, incident_id: str, failure_domain: str, simulation_id: str | None,
+                 test_mode: bool, rule: str, at: datetime, snapshot: dict[str, Any]) -> None:
+    db.execute(text("""
+        INSERT INTO public.incident_logs
+            (incident_id, failure_domain, detected_at, detection_rule, simulation_id, injected_test, before_metrics)
+        VALUES (:iid, :domain, :at, :rule, :sid, :test_mode, CAST(:snapshot AS jsonb))
+    """), dict(iid=incident_id, domain=failure_domain, at=at, rule=rule, sid=simulation_id,
+               test_mode=test_mode, snapshot=json.dumps(snapshot)))
+
+
+def append_event(db: Session, incident_id: str, previous: str | None, status: str, at: datetime,
+                 actor: str, ref_id: str | None, note: str) -> None:
+    db.execute(text("""
+        INSERT INTO public.incident_events (incident_id, from_status, to_status, actor, ref_id, note, occurred_at)
+        VALUES (:iid, :previous, :status, :actor, :ref, :note, :at)
+    """), dict(iid=incident_id, previous=previous, status=status, actor=actor, ref=ref_id, note=note, at=at))
+
+
+def set_status(db: Session, incident_id: str, status: str, at: datetime) -> None:
+    db.execute(text("""
+        UPDATE public.incident_logs SET status = :status, closed_at = :closed_at WHERE incident_id = :iid
+    """), dict(iid=incident_id, status=status, closed_at=at if status == "closed" else None))
+
+
+def add_metric(db: Session, metric: RouteMetricInput, simulation_id: str | None,
+               incident_id: str | None = None) -> int:
+    return db.execute(text("""
+        INSERT INTO public.route_query_metrics
+            (incident_id, simulation_id, phase, window_at, offered_requests, accepted_count, valid_completed_count,
+             rejections, timeouts, errors, unique_route_keys, backend_execution_count, shared_request_count,
+             cache_hits, duplicate_ratio, queue_depth_max, inflight_max, p50_ms, p95_ms, internal_p95_ms,
+             upstream_p95_ms, is_mock)
+        VALUES (:iid, :sid, :phase, :window_at, :offered_requests, :accepted_count, :valid_completed_count,
+                :rejections, :timeouts, :errors, :unique_route_keys, :backend_execution_count, :shared_request_count,
+                :cache_hits, :duplicate_ratio, :queue_depth_max, :inflight_max, :p50_ms, :p95_ms, :internal_p95_ms,
+                :upstream_p95_ms, :is_mock)
+        RETURNING metric_id
+    """), {**metric.model_dump(), "iid": incident_id, "sid": simulation_id}).scalar_one()
+
+
+def link_metrics(db: Session, incident_id: str, metric_ids: list[int]) -> None:
+    db.execute(text("""
+        UPDATE public.route_query_metrics SET incident_id = :iid WHERE metric_id = ANY(:ids)
+    """), dict(iid=incident_id, ids=metric_ids))
+
+
+def metrics(db: Session, start: datetime, end: datetime, *, incident_id: str | None = None,
+            simulation_id: str | None = None, phase: str | None = None) -> list[dict[str, Any]]:
+    filters = ["window_at >= :start", "window_at <= :last_completed_start"]
+    params = dict(start=start, last_completed_start=end - timedelta(seconds=10))
+    for name, value in (("incident_id", incident_id), ("simulation_id", simulation_id), ("phase", phase)):
+        if value is not None:
+            filters.append(f"{name} = :{name}")
+            params[name] = value
+    query = "SELECT * FROM public.route_query_metrics WHERE " + " AND ".join(filters)
+    return rows(db, query + " ORDER BY window_at, metric_id", **params)
+
+
+def evidence_matches(db: Session, incident_id: str, refs: set[str],
+                     start: datetime | None, end: datetime | None) -> bool:
+    # Compare textual IDs to avoid accepting alternate spellings or overflowing BIGINT.
+    metric_ids = [ref[4:] for ref in refs if ref.startswith("rqm_")]
+    diag_ids = [ref for ref in refs if re.fullmatch(r"diag_[0-9A-Za-z]{6,26}", ref)]
+    if not refs or len(refs) != len(metric_ids) + len(diag_ids):
+        return False
+    metric_count = 0
+    if metric_ids and start is not None and end is not None:
+        # The bigint PK keeps this check bounded by the number of supplied references.
+        ids = [int(value) for value in metric_ids if value.isascii() and value.isdecimal()
+               and not value.startswith("0") and len(value) <= 19 and int(value) <= 2**63 - 1]
+        metric_count = db.scalar(text("""
+            SELECT count(*) FROM public.route_query_metrics
+            WHERE incident_id = :iid AND metric_id = ANY(:ids)
+              AND window_at >= :start AND window_at <= :last_completed_start
+        """), dict(iid=incident_id, ids=ids, start=start, last_completed_start=end - timedelta(seconds=10)))
+    diag_count = db.scalar(text("""
+        SELECT count(*) FROM public.incident_diagnostics
+        WHERE incident_id = :iid AND diagnostic_id = ANY(:ids)
+    """), dict(iid=incident_id, ids=diag_ids)) if diag_ids else 0
+    return metric_count + diag_count == len(refs)
+
+
+def lock_key(db: Session, key: str) -> None:
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 6019))"), {"key": key})
+
+
+def plan_for_key(db: Session, key: str) -> dict[str, Any] | None:
+    return row(db, """
+        SELECT p.*, r.attempt_id
+        FROM public.recovery_plans p LEFT JOIN public.recovery_reservations r USING (plan_id)
+        WHERE p.idempotency_key = :key
+    """, key=key)
+
+
+def add_plan(db: Session, params: dict[str, Any]) -> None:
+    db.execute(text("""
+        INSERT INTO public.recovery_plans
+            (plan_id, incident_id, agent_run_id, idempotency_key, decided_by, decision, action,
+             rejected_actions, reasons, evidence_refs, stop_condition, policy_verdict,
+             request_body_hash, submitted_by, request_id, policy_version)
+        VALUES
+            (:plan_id, :incident_id, :agent_run_id, :key, :decided_by, :decision, :action,
+             CAST(:rejected_actions AS jsonb), CAST(:reasons AS jsonb), :evidence_refs,
+             CAST(:stop_condition AS jsonb), 'allowed', :body_hash, :submitted_by, :request_id, :policy_version)
+    """), params)
+
+
+def add_reservation(db: Session, attempt_id: str, plan_id: str, incident_id: str, at: datetime) -> None:
+    db.execute(text("""
+        INSERT INTO public.recovery_reservations (attempt_id, plan_id, incident_id, reserved_at)
+        VALUES (:aid, :pid, :iid, :at)
+    """), dict(aid=attempt_id, pid=plan_id, iid=incident_id, at=at))
+
+
+def reservation(db: Session, attempt_id: str) -> dict[str, Any] | None:
+    return row(db, """
+        SELECT r.*, p.action, p.stop_condition, p.policy_version, p.decided_by, p.evidence_refs, a.action_enabled_at
+        FROM public.recovery_reservations r
+        JOIN public.recovery_plans p USING (plan_id)
+        LEFT JOIN public.recovery_attempts a USING (attempt_id)
+        WHERE r.attempt_id = :aid
+    """, aid=attempt_id)
+
+
+def set_reservation_status(db: Session, attempt_id: str, status: str, at: datetime) -> None:
+    db.execute(text("""
+        UPDATE public.recovery_reservations
+        SET status = :status,
+            claimed_at = CASE WHEN :status = 'claimed' THEN :at ELSE claimed_at END,
+            completed_at = CASE WHEN :status = 'claimed' THEN NULL ELSE :at END
+        WHERE attempt_id = :aid
+    """), dict(aid=attempt_id, status=status, at=at))
+
+
+def policy_state(db: Session, incident_id: str, *, exclude: str = "") -> tuple:
+    active = rows(db, """
+        SELECT a.action, a.attempt_id, a.action_enabled_at AS enabled_at,
+               CASE WHEN p.stop_condition->>'max_minutes' ~ '^[0-9]{1,4}$'
+                    THEN a.action_enabled_at + (p.stop_condition->>'max_minutes')::int * interval '1 minute'
+               END AS expires_at
+        FROM public.recovery_attempts a JOIN public.recovery_plans p USING (plan_id)
+        WHERE a.incident_id = :iid AND a.action_enabled_at IS NOT NULL AND a.action_disabled_at IS NULL
+        ORDER BY a.action_enabled_at, a.attempt_id
+    """, iid=incident_id)
+    pending, used = db.execute(text("""
+        SELECT count(*) FILTER (WHERE status IN ('reserved','claimed') AND attempt_id <> :exclude) +
+                   (SELECT count(*) FROM public.recovery_attempts a WHERE a.incident_id = :iid
+                    AND a.action_enabled_at IS NOT NULL AND a.action_disabled_at IS NOT NULL
+                    AND a.validation_result = 'pending'),
+               count(*) FILTER (WHERE status <> 'cancelled' AND attempt_id <> :exclude) +
+                   (SELECT count(*) FROM public.recovery_attempts a
+                    WHERE a.incident_id = :iid AND NOT EXISTS (
+                        SELECT 1 FROM public.recovery_reservations r WHERE r.attempt_id = a.attempt_id))
+        FROM public.recovery_reservations WHERE incident_id = :iid
+    """), dict(iid=incident_id, exclude=exclude)).one()
+    return active, pending, used
+
+
+def add_attempt(db: Session, reserved: dict[str, Any], at: datetime) -> None:
+    db.execute(text("""
+        INSERT INTO public.recovery_attempts (attempt_id, plan_id, incident_id, action, action_enabled_at)
+        VALUES (:attempt_id, :plan_id, :incident_id, :action, :at)
+    """), {**reserved, "at": at})
+
+
+def attempt(db: Session, attempt_id: str) -> dict[str, Any] | None:
+    return row(db, "SELECT * FROM public.recovery_attempts WHERE attempt_id = :aid", aid=attempt_id)
+
+
+def add_validation(db: Session, attempt_id: str, result: str, stop_reason: str, metrics: dict[str, Any],
+                   at: datetime, disabled_at: datetime | None, rollback_reason: str | None) -> None:
+    db.execute(text("""
+        UPDATE public.recovery_attempts
+        SET after_metrics = CAST(:metrics AS jsonb), validation_result = :result, stop_reason = :stop_reason,
+            validated_at = :at, action_disabled_at = :disabled_at, rollback_reason = :rollback_reason
+        WHERE attempt_id = :aid
+    """), dict(aid=attempt_id, metrics=json.dumps(metrics), result=result, stop_reason=stop_reason, at=at,
+               disabled_at=disabled_at, rollback_reason=rollback_reason))
+
+
+def disable_attempt(db: Session, attempt_id: str, at: datetime, reason: str) -> None:
+    db.execute(text("""
+        UPDATE public.recovery_attempts SET action_disabled_at = :at, rollback_reason = :reason
+        WHERE attempt_id = :aid
+    """), dict(aid=attempt_id, at=at, reason=reason))
+
+
+def add_outcome(db: Session, params: dict[str, Any]) -> None:
+    db.execute(text("""
+        INSERT INTO public.incident_outcomes
+            (incident_id, final_mode, responder_type, ui_data_mode, verified_route_count, offered_requests,
+             mttr_s, evidence_refs, closed_at)
+        VALUES (:iid, :mode, :responder, :ui_mode, :verified, :offered, :mttr, :refs, :at)
+    """), params)
+
+
+def plans(db: Session, incident_id: str) -> list[dict[str, Any]]:
+    return rows(db, """
+        SELECT p.plan_id, p.agent_run_id, p.decided_by, p.decision, p.action, p.rejected_actions,
+               p.reasons, p.evidence_refs, p.stop_condition, p.policy_verdict, p.denied_reason,
+               p.created_at, p.request_id, p.policy_version, r.attempt_id,
+               r.status AS reservation_status, r.reserved_at, r.claimed_at, r.completed_at
+        FROM public.recovery_plans p LEFT JOIN public.recovery_reservations r USING (plan_id)
+        WHERE p.incident_id = :iid ORDER BY p.created_at, p.plan_id
+    """, iid=incident_id)
+
+
+def add_diagnosis(db: Session, params: dict[str, Any]) -> None:
+    db.execute(text("""
+        INSERT INTO public.incident_diagnostics
+            (diagnostic_id, incident_id, agent_run_id, verified_facts, hypotheses, unknowns,
+             affected_features, evidence_refs)
+        VALUES (:did, :iid, :run, CAST(:facts AS jsonb), CAST(:hypotheses AS jsonb),
+                CAST(:unknowns AS jsonb), :affected, :refs)
+    """), params)
+
+
+def agent_run_matches(db: Session, incident_id: str, run_id: str, agent_name: str) -> bool:
+    return db.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM public.agent_runs WHERE agent_run_id = :run AND incident_id = :iid
+          AND agent_name = :name AND status = 'ok' AND ended_at IS NOT NULL)
+    """), dict(run=run_id, iid=incident_id, name=agent_name))
+
+
+def latest_validation(db: Session, incident_id: str) -> str | None:
+    return db.scalar(text("""
+        SELECT ref_id FROM public.incident_events
+        WHERE incident_id = :iid AND to_status = 'validating' AND note = 'validated'
+        ORDER BY event_id DESC LIMIT 1
+    """), {"iid": incident_id})

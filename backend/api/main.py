@@ -201,13 +201,13 @@ def _serves_real_data(request: Request) -> bool:
     )
 
 
-from api.routers.admin import operations as admin_operations
+from api.routers.admin import healing as admin_healing, operations as admin_operations
 app.include_router(admin_operations.router, prefix="/api/v1")
 
 for module in (health, recommendations, catalog, routes, chatbot, agent_jobs, job_events, auth):
     app.include_router(module.router, prefix="/api/v1")
 for module in (
     info, onsite, favorites, users, friends, companions, chat, notifications, chat_socket, festival_review, reports,
-    admin_reports, notices, admin_festivals, admin_rag_documents,
+    admin_reports, notices, admin_festivals, admin_rag_documents, admin_healing,
 ):
     app.include_router(module.router, prefix="/api/v1")

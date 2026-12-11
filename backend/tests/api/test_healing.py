@@ -1,0 +1,122 @@
+"""DB 없이 A15~A19 권한, 입력 검증과 HTTP 계약을 확인합니다."""
+
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
+import pytest
+
+from api.auth.tokens import AccessClaims
+from api.deps import CurrentUser, get_current_user
+from api.main import app
+from api.schemas.healing import MetricSummary, MetricsResult
+from api.services import healing
+
+ADMIN = "/api/v1/admin"
+INCIDENT = f"{ADMIN}/incidents/inc_Test01"
+METRICS = f"{ADMIN}/route-metrics"
+ALLOWED = f"{INCIDENT}/allowed-actions"
+PLANS = f"{INCIDENT}/recovery-plans"
+BODY = {
+    "decision": "select", "action": "bounded_queue_adjust", "reasons": ["내부 큐 포화"],
+    "rejected_actions": [{"action": "singleflight_enable", "reason": "독립 토글 준비 전"}],
+    "evidence_refs": ["rqm_101"],
+}
+
+
+@pytest.fixture
+def actor():
+    user_id = uuid4()
+
+    def override(role):
+        async def current():
+            return CurrentUser(AccessClaims(user_id, "test", 0), role, True)
+
+        app.dependency_overrides[get_current_user] = current if role else lambda: None
+        return user_id
+
+    yield override
+    app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.mark.parametrize("method,url", [("GET", INCIDENT), ("GET", METRICS), ("GET", ALLOWED), ("POST", PLANS)])
+@pytest.mark.parametrize(("role", "status", "code"), [(None, 401, "UNAUTHORIZED"), ("user", 403, "FORBIDDEN")])
+def test_requires_operator_or_admin(client, actor, method, url, role, status, code):
+    actor(role)
+    args = {"json": BODY, "headers": {"Idempotency-Key": str(uuid4())}} if method == "POST" else {}
+    response = client.request(method, url, **args)
+    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+
+
+@pytest.mark.parametrize("bad_key", [None, "not-a-uuid"])
+def test_a19_requires_uuid(client, actor, bad_key):
+    actor("operator")
+    headers = {} if bad_key is None else {"Idempotency-Key": bad_key}
+    response = client.post(PLANS, json=BODY, headers=headers)
+    assert (response.status_code, response.json()["error"]["code"]) == (422, "VALIDATION_ERROR")
+
+
+@pytest.mark.parametrize("patch", [
+    {"reasons": [" "]}, {"action": None}, {"decision": "rollback"},
+    {"rejected_actions": [{"action": "bounded_queue_adjust", "reason": "기각"}]},
+    {"agent_run_id": "ar_Test0001"}, {"stop_condition": {"max_minutes": 0, "rollback_if": "정지"}},
+])
+def test_a19_rejects_invalid_body(client, actor, patch):
+    actor("admin")
+    response = client.post(PLANS, json={**BODY, **patch}, headers={"Idempotency-Key": str(uuid4())})
+    assert (response.status_code, response.json()["error"]["code"]) == (422, "VALIDATION_ERROR")
+
+
+@pytest.mark.parametrize(("decision", "status"), [("select", 202), ("defer", 201), ("reject", 201)])
+def test_a19_forwards_authorized_subject_and_trace(client, actor, monkeypatch, decision, status):
+    user_id = actor("operator")
+    key = uuid4()
+
+    def submit(incident_id, payload, **kwargs):
+        assert incident_id == "inc_Test01"
+        assert payload.decision == decision and payload.stop_condition is None
+        assert payload.evidence_refs == ["rqm_101"]
+        assert kwargs == {"idempotency_key": key, "submitted_by": user_id, "request_id": "req_first"}
+        return dict(
+            plan_id="rp_Test01", incident_id=incident_id, decided_by="rule_policy", policy_verdict="allowed",
+            execution="scheduled_by_policy_gate" if status == 202 else "not_scheduled",
+            attempt_id="ra_Test01" if status == 202 else None,
+        )
+
+    monkeypatch.setattr(healing.healing_service, "submit_plan", submit)
+    response = client.post(PLANS, json={**BODY, "decision": decision}, headers={
+        "Idempotency-Key": str(key), "X-Request-ID": "req_first",
+    })
+    assert response.status_code == status
+    assert response.headers["X-Request-ID"] == "req_first"
+    assert response.json()["attempt_id"] == ("ra_Test01" if status == 202 else None)
+
+
+def test_metrics_query_aliases_and_empty_json(client, actor, monkeypatch):
+    actor("admin")
+    end = datetime(2026, 12, 11, tzinfo=timezone.utc)
+    start = end - timedelta(minutes=1)
+
+    def list_metrics(query):
+        assert (query.from_at, query.to_at, query.incident_id, query.window) == (start, end, "inc_Test01", "1m")
+        return MetricsResult(
+            window=query.window, from_at=query.from_at, to_at=query.to_at, series=[], evidence_refs=[],
+            filter={"incident_id": query.incident_id, "simulation_id": None, "phase": None},
+            summary=MetricSummary(), p95_aggregation="max_of_windows",
+        )
+
+    monkeypatch.setattr(healing, "route_metrics", list_metrics)
+    response = client.get(METRICS, params={"from": start.isoformat(), "to": end.isoformat(),
+                                          "incident_id": "inc_Test01", "window": "1m"})
+    assert response.status_code == 200
+    result = response.json()
+    assert datetime.fromisoformat(result["from"]) == start and datetime.fromisoformat(result["to"]) == end
+    assert result["series"] == result["evidence_refs"] == []
+    assert all(value is None for value in result["summary"].values())
+
+
+@pytest.mark.parametrize("params", [{"window": "30s"}, {"incident_id": "wrong"}, {"simulation_id": "wrong"},
+                                    {"phase": "other"}, {"from": "2026-12-11T09:00:00"}])
+def test_metrics_rejects_invalid_query(client, actor, params):
+    actor("admin")
+    response = client.get(METRICS, params=params)
+    assert (response.status_code, response.json()["error"]["code"]) == (422, "VALIDATION_ERROR")
