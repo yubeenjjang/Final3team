@@ -87,6 +87,40 @@ class HealingFlowTests(unittest.TestCase):
                 self.assertEqual("a18_recheck_rejected", result["reason"])
                 self.assertIsNone(result["a19_body"])
 
+    def test_action_removed_between_judgment_and_recheck_blocks_body(self):
+        current = {**self.policy, "allowed": [],
+                   "not_allowed": [{"action": "bounded_queue_adjust",
+                                    "reason": "operator disabled this action"}]}
+        result = self.run_flow(current=current)
+        self.assertEqual("defer", result["decision"])
+        self.assertEqual("a18_recheck_rejected", result["reason"])
+        self.assertEqual("select", result["proposal"]["decision"])
+        self.assertIsNone(result["a19_body"])
+
+    def test_new_active_action_blocks_body_even_when_policy_version_is_unchanged(self):
+        current = {**self.policy, "active_actions": [{"action": "valid_cache_serve"}]}
+        result = self.run_flow(current=current)
+        self.assertEqual("defer", result["decision"])
+        self.assertEqual("a18_recheck_rejected", result["reason"])
+        self.assertIsNone(result["a19_body"])
+
+    def test_recovery_evidence_mismatch_never_builds_body(self):
+        result = self.run_flow(recovery_judge=lambda _: {
+            "decision": "select", "action": "bounded_queue_adjust",
+            "reason": "queue is saturated", "evidence_refs": ["metric-other"]})
+        self.assertEqual("defer", result["decision"])
+        self.assertEqual("invalid_or_forbidden_action", result["reason"])
+        self.assertIsNone(result["a19_body"])
+
+    def test_exhausted_initial_budget_skips_recovery_judge(self):
+        exhausted = {**self.policy, "limits": {**self.policy["limits"],
+                                                "attempts_used": 2}}
+        result = self.run_flow(first=exhausted,
+                               recovery_judge=lambda _: self.fail("recovery judge called"))
+        self.assertEqual("defer", result["decision"])
+        self.assertEqual("budget_exhausted", result["reason"])
+        self.assertIsNone(result["a19_body"])
+
     def test_unhashable_diagnosis_cause_defers(self):
         diagnosis = {"incident_id": "inc-1", "decision": "diagnosed",
                      "cause": [], "evidence_refs": ["metric-1"]}
