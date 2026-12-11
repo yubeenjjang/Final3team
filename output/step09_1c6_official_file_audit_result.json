@@ -1,0 +1,89 @@
+{
+  "checked_at_utc": "2026-12-11T02:40:48.763876+00:00",
+  "public_file_downloads": 7,
+  "service_api_calls": 0,
+  "automatic_retries": 0,
+  "files": [
+    {
+      "data_id": 57,
+      "local_file": "bus_route_links.csv",
+      "status": "compared",
+      "official_file_name": "노선링크.csv",
+      "official_file_id": "10250",
+      "official_bytes": 5568413,
+      "official_sha256": "7518a17c65ccf7c39c1d8c250250a84cda829c1bdd1dd2e810eea11e0ca25d58",
+      "local_bytes": 5568413,
+      "local_sha256": "7518a17c65ccf7c39c1d8c250250a84cda829c1bdd1dd2e810eea11e0ca25d58",
+      "byte_identical": true
+    },
+    {
+      "data_id": 58,
+      "local_file": "bus_route_nodes.csv",
+      "status": "compared",
+      "official_file_name": "노선별 경유노드.csv",
+      "official_file_id": "10251",
+      "official_bytes": 35223357,
+      "official_sha256": "9560f790cf37011d442a24511cba72e1a219c01f0609a029487fcbfe3f8e3c8a",
+      "local_bytes": 35223357,
+      "local_sha256": "9560f790cf37011d442a24511cba72e1a219c01f0609a029487fcbfe3f8e3c8a",
+      "byte_identical": true
+    },
+    {
+      "data_id": 64,
+      "local_file": "bus_stops.csv",
+      "status": "compared",
+      "official_file_name": "정류장 정보.csv",
+      "official_file_id": "10257",
+      "official_bytes": 14187970,
+      "official_sha256": "f2018bc1655410e23fa1b1fc2d6a206c1c0f97a74f91bbae001ca46d418a55f3",
+      "local_bytes": 14187970,
+      "local_sha256": "f2018bc1655410e23fa1b1fc2d6a206c1c0f97a74f91bbae001ca46d418a55f3",
+      "byte_identical": true
+    },
+    {
+      "data_id": 62,
+      "local_file": null,
+      "status": "compared",
+      "official_file_name": "구간링크.csv",
+      "official_file_id": "10255",
+      "official_bytes": 61158871,
+      "official_sha256": "c16952660396556123f807c53128a8e448e3d7e4b33a75751ba259dd848ba3c3"
+    },
+    {
+      "data_id": 7,
+      "local_file": "standard_links.csv",
+      "status": "compared",
+      "official_file_name": "서울시 표준링크 정보.csv",
+      "official_file_id": "10200",
+      "official_bytes": 4632509,
+      "official_sha256": "76ea091ae789e381c1b10b2c7ee1d77f2cd74401540410379c3ef84f55976972",
+      "local_bytes": 4632509,
+      "local_sha256": "76ea091ae789e381c1b10b2c7ee1d77f2cd74401540410379c3ef84f55976972",
+      "byte_identical": true
+    },
+    {
+      "data_id": 1,
+      "local_file": "service_links.csv",
+      "status": "compared",
+      "official_file_name": "서울시 서비스링크.csv",
+      "official_file_id": "10194",
+      "official_bytes": 769174,
+      "official_sha256": "56f0b65638e4e47211a41b332b48d722ad224f5d076ab779de23c06a22f6e5c9",
+      "local_bytes": 769174,
+      "local_sha256": "56f0b65638e4e47211a41b332b48d722ad224f5d076ab779de23c06a22f6e5c9",
+      "byte_identical": true
+    },
+    {
+      "data_id": 2,
+      "local_file": "service_link_vertices.csv",
+      "status": "compared",
+      "official_file_name": "서울시 서비스링크 보간점 (공간정보).csv",
+      "official_file_id": "10195",
+      "official_bytes": 12144794,
+      "official_sha256": "f01cb9c20bade3ff69793e84abe0d9aedb5fb372c6e6723b36c4ca2dc29ab15a",
+      "local_bytes": 12144794,
+      "local_sha256": "f01cb9c20bade3ff69793e84abe0d9aedb5fb372c6e6723b36c4ca2dc29ab15a",
+      "byte_identical": true
+    }
+  ]
+}

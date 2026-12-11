@@ -1,0 +1,578 @@
+{
+  "basis": "existing public BIS/TOPIS CSV; no provider path validation",
+  "source_sha256": {
+    "bus_routes.csv": "b7915c9076a921e1739563230c191c6f9d081aec7740530b009e74c941c3d329",
+    "bus_stops.csv": "f2018bc1655410e23fa1b1fc2d6a206c1c0f97a74f91bbae001ca46d418a55f3",
+    "bus_route_nodes.csv": "9560f790cf37011d442a24511cba72e1a219c01f0609a029487fcbfe3f8e3c8a",
+    "bus_route_links.csv": "7518a17c65ccf7c39c1d8c250250a84cda829c1bdd1dd2e810eea11e0ca25d58",
+    "service_links.csv": "56f0b65638e4e47211a41b332b48d722ad224f5d076ab779de23c06a22f6e5c9",
+    "standard_links.csv": "76ea091ae789e381c1b10b2c7ee1d77f2cd74401540410379c3ef84f55976972",
+    "service_link_vertices.csv": "f01cb9c20bade3ff69793e84abe0d9aedb5fb372c6e6723b36c4ca2dc29ab15a"
+  },
+  "eligible_one_to_one": 2509,
+  "eligible_one_to_many": 2806,
+  "candidate_count": 3484,
+  "top_candidates": [
+    {
+      "route_id": "100100030",
+      "route_name": "151",
+      "board_stop_name": "삼각지역.전쟁기념관",
+      "alight_stop_name": "도봉세무서.성암국제무역고",
+      "straight_line_m": 10502,
+      "board_latlng": [
+        37.5351801399,
+        126.973685831
+      ],
+      "alight_latlng": [
+        37.6188372063,
+        127.029248089
+      ],
+      "complete_group_occurrences": 15,
+      "complete_group_unique_services": 15,
+      "interior_link_count": 66,
+      "group_positions": [
+        0,
+        2,
+        4,
+        9,
+        12,
+        16,
+        18,
+        23
+      ]
+    },
+    {
+      "route_id": "100100046",
+      "route_name": "270",
+      "board_stop_name": "웨딩타운",
+      "alight_stop_name": "청량리역환승센터",
+      "straight_line_m": 8740,
+      "board_latlng": [
+        37.557092,
+        126.951517
+      ],
+      "alight_latlng": [
+        37.5802508767,
+        127.046077139
+      ],
+      "complete_group_occurrences": 15,
+      "complete_group_unique_services": 15,
+      "interior_link_count": 66,
+      "group_positions": [
+        3,
+        5,
+        7,
+        12,
+        17,
+        20,
+        23,
+        26
+      ]
+    },
+    {
+      "route_id": "100100073",
+      "route_name": "470",
+      "board_stop_name": "래미안아파트.파이낸셜뉴스",
+      "alight_stop_name": "서대문독립공원·극동아파트",
+      "straight_line_m": 10976,
+      "board_latlng": [
+        37.491087,
+        127.030987
+      ],
+      "alight_latlng": [
+        37.5718528892,
+        126.959319098
+      ],
+      "complete_group_occurrences": 15,
+      "complete_group_unique_services": 15,
+      "interior_link_count": 66,
+      "group_positions": [
+        0,
+        5,
+        7,
+        10,
+        15,
+        24,
+        32,
+        34
+      ]
+    },
+    {
+      "route_id": "100100112",
+      "route_name": "721",
+      "board_stop_name": "군자역6번출구",
+      "alight_stop_name": "서울역사박물관.경희궁앞",
+      "straight_line_m": 9663,
+      "board_latlng": [
+        37.5551766839,
+        127.078634675
+      ],
+      "alight_latlng": [
+        37.5695119837,
+        126.970758996
+      ],
+      "complete_group_occurrences": 15,
+      "complete_group_unique_services": 15,
+      "interior_link_count": 69,
+      "group_positions": [
+        2,
+        4,
+        10,
+        27,
+        30,
+        36,
+        40,
+        44
+      ]
+    },
+    {
+      "route_id": "100100029",
+      "route_name": "150",
+      "board_stop_name": "미아리고개.미아리예술극장",
+      "alight_stop_name": "용산우체국",
+      "straight_line_m": 8679,
+      "board_latlng": [
+        37.5988112954,
+        127.021709064
+      ],
+      "alight_latlng": [
+        37.5320503694,
+        126.970564062
+      ],
+      "complete_group_occurrences": 15,
+      "complete_group_unique_services": 15,
+      "interior_link_count": 70,
+      "group_positions": [
+        3,
+        6,
+        15,
+        26,
+        28,
+        31,
+        34,
+        37
+      ]
+    },
+    {
+      "route_id": "100100042",
+      "route_name": "260",
+      "board_stop_name": "공덕역",
+      "alight_stop_name": "종로2가",
+      "straight_line_m": 4117,
+      "board_latlng": [
+        37.5445016819,
+        126.951354443
+      ],
+      "alight_latlng": [
+        37.5701723774,
+        126.984990259
+      ],
+      "complete_group_occurrences": 15,
+      "complete_group_unique_services": 15,
+      "interior_link_count": 74,
+      "group_positions": [
+        0,
+        2,
+        5,
+        18,
+        20,
+        33,
+        36,
+        39
+      ]
+    },
+    {
+      "route_id": "100100037",
+      "route_name": "172",
+      "board_stop_name": "아현역",
+      "alight_stop_name": "창문여고",
+      "straight_line_m": 9365,
+      "board_latlng": [
+        37.5572940008,
+        126.954941746
+      ],
+      "alight_latlng": [
+        37.6118505947,
+        127.035819966
+      ],
+      "complete_group_occurrences": 15,
+      "complete_group_unique_services": 15,
+      "interior_link_count": 80,
+      "group_positions": [
+        2,
+        4,
+        19,
+        22,
+        31,
+        34,
+        39,
+        44
+      ]
+    },
+    {
+      "route_id": "100100049",
+      "route_name": "273",
+      "board_stop_name": "서대문역사거리",
+      "alight_stop_name": "안암동주민센터",
+      "straight_line_m": 5393,
+      "board_latlng": [
+        37.565579,
+        126.966565
+      ],
+      "alight_latlng": [
+        37.5860464325,
+        127.021938613
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 47,
+      "group_positions": [
+        0,
+        5,
+        8,
+        11,
+        14,
+        17,
+        20,
+        22
+      ]
+    },
+    {
+      "route_id": "100100047",
+      "route_name": "271",
+      "board_stop_name": "마포한강푸르지오",
+      "alight_stop_name": "종로4가.종묘",
+      "straight_line_m": 7579,
+      "board_latlng": [
+        37.550787,
+        126.912592
+      ],
+      "alight_latlng": [
+        37.5705069968,
+        126.99472189
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 54,
+      "group_positions": [
+        1,
+        4,
+        6,
+        10,
+        22,
+        24,
+        26,
+        31
+      ]
+    },
+    {
+      "route_id": "100100033",
+      "route_name": "160",
+      "board_stop_name": "충정로역",
+      "alight_stop_name": "길음2동주민센터",
+      "straight_line_m": 7572,
+      "board_latlng": [
+        37.5608580892,
+        126.963312204
+      ],
+      "alight_latlng": [
+        37.6061107314,
+        127.027468805
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 55,
+      "group_positions": [
+        3,
+        8,
+        11,
+        14,
+        17,
+        20,
+        23,
+        25
+      ]
+    },
+    {
+      "route_id": "100100042",
+      "route_name": "260",
+      "board_stop_name": "청량리청과물도매시장",
+      "alight_stop_name": "마포경찰서",
+      "straight_line_m": 8153,
+      "board_latlng": [
+        37.5787911202,
+        127.040605123
+      ],
+      "alight_latlng": [
+        37.5507703612,
+        126.955304813
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 59,
+      "group_positions": [
+        0,
+        3,
+        14,
+        18,
+        21,
+        26,
+        28,
+        31
+      ]
+    },
+    {
+      "route_id": "100100042",
+      "route_name": "260",
+      "board_stop_name": "아현동가구단지",
+      "alight_stop_name": "서울성심병원",
+      "straight_line_m": 8502,
+      "board_latlng": [
+        37.5579672892,
+        126.960665275
+      ],
+      "alight_latlng": [
+        37.5846074691,
+        127.050897733
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 61,
+      "group_positions": [
+        0,
+        5,
+        10,
+        13,
+        16,
+        19,
+        22,
+        25
+      ]
+    },
+    {
+      "route_id": "100100046",
+      "route_name": "270",
+      "board_stop_name": "청량리역환승센터",
+      "alight_stop_name": "웨딩타운",
+      "straight_line_m": 8598,
+      "board_latlng": [
+        37.5804025104,
+        127.045430729
+      ],
+      "alight_latlng": [
+        37.5572390055,
+        126.952553764
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 61,
+      "group_positions": [
+        2,
+        4,
+        7,
+        18,
+        22,
+        25,
+        30,
+        32
+      ]
+    },
+    {
+      "route_id": "100100047",
+      "route_name": "271",
+      "board_stop_name": "청량리역환승센터",
+      "alight_stop_name": "웨딩타운",
+      "straight_line_m": 8598,
+      "board_latlng": [
+        37.5804025104,
+        127.045430729
+      ],
+      "alight_latlng": [
+        37.5572390055,
+        126.952553764
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 61,
+      "group_positions": [
+        2,
+        4,
+        7,
+        18,
+        22,
+        25,
+        30,
+        32
+      ]
+    },
+    {
+      "route_id": "100100038",
+      "route_name": "201",
+      "board_stop_name": "청량리청과물도매시장",
+      "alight_stop_name": "우리은행종로지점",
+      "straight_line_m": 5243,
+      "board_latlng": [
+        37.5787911202,
+        127.040605123
+      ],
+      "alight_latlng": [
+        37.5678390393,
+        126.982865863
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 62,
+      "group_positions": [
+        0,
+        3,
+        14,
+        18,
+        21,
+        26,
+        28,
+        34
+      ]
+    },
+    {
+      "route_id": "100100042",
+      "route_name": "260",
+      "board_stop_name": "동묘앞.서울혜화경찰서",
+      "alight_stop_name": "여의도환승센터",
+      "straight_line_m": 9980,
+      "board_latlng": [
+        37.5742464626,
+        127.019552781
+      ],
+      "alight_latlng": [
+        37.526058119,
+        126.924206614
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 62,
+      "group_positions": [
+        2,
+        5,
+        10,
+        12,
+        15,
+        18,
+        21,
+        24
+      ]
+    },
+    {
+      "route_id": "100100112",
+      "route_name": "721",
+      "board_stop_name": "답십리역사거리",
+      "alight_stop_name": "웨딩타운",
+      "straight_line_m": 9100,
+      "board_latlng": [
+        37.5651870868,
+        127.055060463
+      ],
+      "alight_latlng": [
+        37.5572390055,
+        126.952553764
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 62,
+      "group_positions": [
+        6,
+        9,
+        15,
+        19,
+        23,
+        26,
+        31,
+        33
+      ]
+    },
+    {
+      "route_id": "100100042",
+      "route_name": "260",
+      "board_stop_name": "종로4가.종묘",
+      "alight_stop_name": "파크원타워.LG트윈타워",
+      "straight_line_m": 7724,
+      "board_latlng": [
+        37.570635002,
+        126.995395739
+      ],
+      "alight_latlng": [
+        37.5270921709,
+        126.92720618
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 67,
+      "group_positions": [
+        2,
+        4,
+        7,
+        10,
+        13,
+        16,
+        20,
+        29
+      ]
+    },
+    {
+      "route_id": "100100047",
+      "route_name": "271",
+      "board_stop_name": "이대역",
+      "alight_stop_name": "청량리수산시장",
+      "straight_line_m": 8954,
+      "board_latlng": [
+        37.5566543493,
+        126.944496062
+      ],
+      "alight_latlng": [
+        37.5789521614,
+        127.041895094
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 67,
+      "group_positions": [
+        6,
+        8,
+        10,
+        15,
+        20,
+        23,
+        26,
+        29
+      ]
+    },
+    {
+      "route_id": "100100112",
+      "route_name": "721",
+      "board_stop_name": "아현역",
+      "alight_stop_name": "답십리역사거리",
+      "straight_line_m": 8834,
+      "board_latlng": [
+        37.5572940008,
+        126.954941746
+      ],
+      "alight_latlng": [
+        37.5654496127,
+        127.05439617
+      ],
+      "complete_group_occurrences": 14,
+      "complete_group_unique_services": 14,
+      "interior_link_count": 67,
+      "group_positions": [
+        2,
+        4,
+        6,
+        11,
+        16,
+        19,
+        22,
+        25
+      ]
+    }
+  ],
+  "api_calls": 0
+}

@@ -1,0 +1,475 @@
+{
+  "attempted_at": "2026-12-11T02:32:46.223755+00:00",
+  "shared_remaining_unverified_user_waived": true,
+  "automatic_retries": 0,
+  "status": "complete",
+  "samples": [
+    {
+      "sample": "Gongdeok to Jongno 2-ga, 260 static candidate",
+      "sample_index": 1,
+      "status": "compared",
+      "candidate_count": 15,
+      "bus_leg_count": 12,
+      "identified_legs": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "identity_reasons": {
+        "stop_sequence_unmatched": 9,
+        "route_name_unmatched": 2,
+        "identified": 1
+      },
+      "unidentified_diagnostics": {
+        "stop_names_or_version_unresolved": 6,
+        "intermediate_names_or_version_unresolved": 3
+      },
+      "old_mapping_reasons": {
+        "stop_sequence_unmatched": 9,
+        "route_name_unmatched": 2,
+        "link_absent_from_topis_source": 1
+      },
+      "new_mapping_reasons": {
+        "stop_sequence_unmatched": 9,
+        "route_name_unmatched": 2,
+        "service_standard_sequence_mismatch": 1
+      },
+      "candidates": [
+        {
+          "candidate_id": "s1_c1",
+          "bus_leg_count": 1,
+          "bus_distance_m": 4806,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c2",
+          "bus_leg_count": 1,
+          "bus_distance_m": 4821,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "intermediate_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c4",
+          "bus_leg_count": 1,
+          "bus_distance_m": 2475,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c5",
+          "bus_leg_count": 1,
+          "bus_distance_m": 1735,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c6",
+          "bus_leg_count": 1,
+          "bus_distance_m": 1922,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c7",
+          "bus_leg_count": 1,
+          "bus_distance_m": 400,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c8",
+          "bus_leg_count": 2,
+          "bus_distance_m": 4761,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "route_name_unmatched",
+              "diagnostic": null,
+              "old": "route_name_unmatched",
+              "new": "route_name_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            },
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c12",
+          "bus_leg_count": 1,
+          "bus_distance_m": 3986,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "identified",
+              "diagnostic": null,
+              "old": "link_absent_from_topis_source",
+              "new": "service_standard_sequence_mismatch",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c13",
+          "bus_leg_count": 1,
+          "bus_distance_m": 5679,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "intermediate_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c14",
+          "bus_leg_count": 1,
+          "bus_distance_m": 5134,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "intermediate_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s1_c15",
+          "bus_leg_count": 1,
+          "bus_distance_m": 5596,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "route_name_unmatched",
+              "diagnostic": null,
+              "old": "route_name_unmatched",
+              "new": "route_name_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sample": "Wedding Town to Cheongnyangni Transfer Center, 270 static candidate",
+      "sample_index": 2,
+      "status": "compared",
+      "candidate_count": 13,
+      "bus_leg_count": 13,
+      "identified_legs": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "identity_reasons": {
+        "stop_sequence_unmatched": 11,
+        "opposite_direction": 1,
+        "identified": 1
+      },
+      "unidentified_diagnostics": {
+        "stop_names_or_version_unresolved": 7,
+        "intermediate_names_or_version_unresolved": 4
+      },
+      "old_mapping_reasons": {
+        "stop_sequence_unmatched": 11,
+        "opposite_direction": 1,
+        "link_absent_from_topis_source": 1
+      },
+      "new_mapping_reasons": {
+        "stop_sequence_unmatched": 11,
+        "opposite_direction": 1,
+        "link_absent_from_topis_source": 1
+      },
+      "candidates": [
+        {
+          "candidate_id": "s2_c1",
+          "bus_leg_count": 1,
+          "bus_distance_m": 9491,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c2",
+          "bus_leg_count": 1,
+          "bus_distance_m": 9477,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c5",
+          "bus_leg_count": 1,
+          "bus_distance_m": 3413,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c6",
+          "bus_leg_count": 1,
+          "bus_distance_m": 299,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c7",
+          "bus_leg_count": 2,
+          "bus_distance_m": 9491,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            },
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "intermediate_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c9",
+          "bus_leg_count": 1,
+          "bus_distance_m": 434,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "opposite_direction",
+              "diagnostic": null,
+              "old": "opposite_direction",
+              "new": "opposite_direction",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c10",
+          "bus_leg_count": 2,
+          "bus_distance_m": 9506,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "identified",
+              "diagnostic": null,
+              "old": "link_absent_from_topis_source",
+              "new": "link_absent_from_topis_source",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            },
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "intermediate_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c11",
+          "bus_leg_count": 1,
+          "bus_distance_m": 9160,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "intermediate_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c12",
+          "bus_leg_count": 1,
+          "bus_distance_m": 8898,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "intermediate_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c13",
+          "bus_leg_count": 1,
+          "bus_distance_m": 12395,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        },
+        {
+          "candidate_id": "s2_c14",
+          "bus_leg_count": 1,
+          "bus_distance_m": 10233,
+          "old_mapped_legs": 0,
+          "new_mapped_legs": 0,
+          "leg_reasons": [
+            {
+              "identity": "stop_sequence_unmatched",
+              "diagnostic": "stop_names_or_version_unresolved",
+              "old": "stop_sequence_unmatched",
+              "new": "stop_sequence_unmatched",
+              "verified_service_links": 0,
+              "verified_one_to_many_links": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "api_calls": {
+    "kakao_publictraffic": 2
+  },
+  "topis": {
+    "status": "no_verified_service_links",
+    "attempted_service_links": 0
+  }
+}
