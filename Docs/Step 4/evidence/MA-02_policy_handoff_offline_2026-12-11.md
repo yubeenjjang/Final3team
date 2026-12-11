@@ -21,3 +21,9 @@ PYTHONPATH=backend uv run --python 3.14 --with-requirements backend/api/requirem
 ```
 
 이 결과의 `A19 본문 없음`은 **Agent가 조치 제출을 준비하지 않았다는 뜻**이다. 실제 서버에서 A19 실행 기록이 0건인지 확인하는 MA-02 통합 시험은 A15/A16/A18/A19 연결 후 별도로 수행해야 한다.
+
+## A18 허용 조치 전제조건 추가 점검
+
+오현님 A18 초안의 `allowed[].preconditions`를 Agent에서 확인했다. `upstream_p95_normal=true`인 조치는 기존 허용 목록에 남고, `false`·문자열 `"true"`·`null`은 정책 입력 오류로 거부됐다. 잘못된 전제조건을 Recovery가 허용된 조치로 해석하지 않는다. 이 검사는 고정 입력의 순수 코드 시험이며 실제 A18 응답을 호출한 결과는 아니다.
+
+관련 회귀 시험(`test_healing_contract.py`, `test_a19_plan.py`, `test_healing_flow.py`, `test_a1_a2_recovery_flow.py`)은 Python 3.14에서 29개, 하위 시험 9개 통과했다. A19 서버 정책 게이트의 재검사는 별도 필수 단계다.

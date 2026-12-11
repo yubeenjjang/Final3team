@@ -45,6 +45,13 @@ def normalize_a18_policy(data: Mapping[str, Any], *, incident_id: str,
             not isinstance(item.get("action"), str) or
             item["action"] not in _ACTIONS):
             raise ValueError("invalid A18 allowed action")
+        preconditions = item.get("preconditions")
+        if preconditions is not None and (
+            not isinstance(preconditions, Mapping) or
+            any(not isinstance(value, bool) for value in preconditions.values()) or
+            not all(preconditions.values())
+        ):
+            raise ValueError("unmet or invalid A18 action precondition")
         if item["action"] in names:
             raise ValueError("duplicate A18 allowed action")
         names.append(item["action"])
