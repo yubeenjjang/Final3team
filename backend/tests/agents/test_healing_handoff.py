@@ -42,12 +42,14 @@ class HealingHandoffTests(unittest.TestCase):
 
     def test_unique_keys_reject_singleflight(self):
         diagnosis = self._diagnose(0.1)
-        proposal = propose_route_recovery(diagnosis, self.policy, self._select)
-        self.assertEqual("defer", proposal["decision"])
-        self.assertEqual("singleflight_prerequisite_missing", proposal["reason"])
+        self.assertEqual("defer", diagnosis["decision"])
+        self.assertEqual("unsupported_cause", diagnosis["reason"])
+        proposal = propose_route_recovery(
+            diagnosis, self.policy, lambda _: self.fail("recovery should not run"))
+        self.assertEqual("invalid_handoff", proposal["reason"])
 
     def test_model_can_defer_without_a_proposal(self):
-        diagnosis = self._diagnose(0.1)
+        diagnosis = self._diagnose(0.8)
         proposal = propose_route_recovery(diagnosis, self.policy, lambda request: {
             "decision": "defer", "action": None, "reason": "unique keys need another action",
             "evidence_refs": request["evidence_refs"]})

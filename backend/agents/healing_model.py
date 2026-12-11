@@ -7,6 +7,8 @@ must independently validate evidence, permissions, budgets, and execution.
 from __future__ import annotations
 
 import json
+import time
+from urllib.error import HTTPError, URLError
 from urllib import request as urllib_request
 
 from agents.reflection_model import DEFAULT_MODEL
@@ -63,8 +65,23 @@ def _ask(context: dict, *, schema: dict, name: str, instructions: str,
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         method="POST",
     )
-    with urlopen(req, timeout=10) as response:
-        body = json.load(response)
+    deadline = time.monotonic() + 17
+    for attempt in range(2):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("model judgment deadline exceeded")
+        try:
+            with urlopen(req, timeout=min(8, remaining)) as response:
+                body = json.load(response)
+            if time.monotonic() > deadline:
+                raise TimeoutError("model judgment deadline exceeded")
+            break
+        except (TimeoutError, ConnectionError, URLError) as exc:
+            if isinstance(exc, HTTPError) and exc.code not in {429, 500, 502, 503, 504}:
+                raise
+            if attempt or deadline - time.monotonic() <= 1:
+                raise
+            time.sleep(1)
     if body.get("status") != "completed":
         raise ValueError("judgment did not complete")
     texts = [part.get("text") for item in body.get("output", []) if item.get("type") == "message"

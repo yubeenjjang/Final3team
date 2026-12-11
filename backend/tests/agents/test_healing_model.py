@@ -3,6 +3,8 @@
 import io
 import json
 import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
 
 from agents.healing_model import generate_diagnosis, generate_recovery
 from agents.roles.diagnosis import diagnose_route_overload
@@ -45,7 +47,7 @@ class HealingModelTests(unittest.TestCase):
             context, api_key="test-key", urlopen=_fake_reply(recovery_reply, seen)))
         self.assertEqual("select", proposal["decision"])
         self.assertEqual(2, len(seen))
-        self.assertTrue(all(payload["store"] is False and timeout == 10
+        self.assertTrue(all(payload["store"] is False and 0 < timeout <= 8
                             and payload["text"]["format"]["strict"]
                             for payload, timeout in seen))
         self.assertNotIn("route_body", json.dumps([payload for payload, _ in seen]))
@@ -56,6 +58,56 @@ class HealingModelTests(unittest.TestCase):
         result = diagnose_route_overload(incident, lambda context: generate_diagnosis(
             context, api_key="test-key", urlopen=_fake_reply(bad, [])))
         self.assertEqual("judge_unavailable", result["reason"])
+
+    def test_transient_model_failure_retries_once(self):
+        seen = []
+        reply = {"cause": "capacity", "reason": "queue grew",
+                 "evidence_refs": ["metric-1"]}
+        success = _fake_reply(reply, seen)
+        calls = []
+
+        def temporary_failure(req, timeout):
+            calls.append(timeout)
+            if len(calls) == 1:
+                raise TimeoutError("temporary outage")
+            return success(req, timeout)
+
+        context = {"incident_id": "inc-1", "metric_id": "metric-1", "facts": {}}
+        with patch("agents.healing_model.time.sleep") as sleep:
+            self.assertEqual("capacity", generate_diagnosis(
+                context, api_key="test-key", urlopen=temporary_failure)["cause"])
+        self.assertEqual(2, len(calls))
+        self.assertTrue(all(0 < timeout <= 8 for timeout in calls))
+        sleep.assert_called_once_with(1)
+
+    def test_repeated_failure_stops_after_two_calls(self):
+        calls = []
+
+        def unavailable(_req, timeout):
+            calls.append(timeout)
+            raise TimeoutError("temporary outage")
+
+        context = {"incident_id": "inc-1", "metric_id": "metric-1", "facts": {}}
+        with patch("agents.healing_model.time.sleep") as sleep:
+            with self.assertRaises(TimeoutError):
+                generate_diagnosis(context, api_key="test-key", urlopen=unavailable)
+        self.assertEqual(2, len(calls))
+        sleep.assert_called_once_with(1)
+
+    def test_bad_request_is_not_retried(self):
+        calls = []
+
+        def rejected(_req, timeout):
+            calls.append(timeout)
+            raise HTTPError("https://api.openai.com/v1/responses", 400,
+                            "bad request", {}, None)
+
+        context = {"incident_id": "inc-1", "metric_id": "metric-1", "facts": {}}
+        with patch("agents.healing_model.time.sleep") as sleep:
+            with self.assertRaises(HTTPError):
+                generate_diagnosis(context, api_key="test-key", urlopen=rejected)
+        self.assertEqual(1, len(calls))
+        sleep.assert_not_called()
 
     def test_model_defer_is_normal_outcome(self):
         diagnosis = {"incident_id": "inc-2", "decision": "diagnosed",
