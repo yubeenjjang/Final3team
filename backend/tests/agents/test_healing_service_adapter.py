@@ -2,6 +2,7 @@
 
 from agents.healing_service_adapter import prepare_a2_from_service
 from test_healing_input import snapshot
+from unittest.mock import Mock
 
 
 def test_a2_reloads_policy_after_judgment_and_preserves_evidence():
@@ -35,3 +36,33 @@ def test_a2_reloads_policy_after_judgment_and_preserves_evidence():
     assert calls == ["observation", "policy", "diagnosis", "recovery", "policy"]
     assert result["a19_body"]["evidence_refs"] == ["rqm_3"]
     assert result["diagnosis"]["impact"]["status"] == "unconfirmed"
+
+
+def test_policy_revoked_during_model_call_prevents_body():
+    initial = {"incident_id": "inc_case", "policy_version": "v1",
+               "allowed": [{"action": "bounded_queue_adjust"}], "not_allowed": [],
+               "active_actions": [], "limits": {"max_active_actions": 1,
+               "max_attempts_per_incident": 3, "attempts_used": 0}}
+    revoked = {**initial, "allowed": [], "not_allowed": [
+        {"action": "bounded_queue_adjust", "reason": "policy changed"}]}
+    load_policy = Mock(side_effect=[initial, revoked])
+    result = prepare_a2_from_service(
+        "inc_case", load_observation=lambda _: snapshot(), load_policy=load_policy,
+        diagnosis_judge=lambda ctx: {"cause": "capacity", "evidence_refs": [ctx["metric_id"]]},
+        recovery_judge=lambda ctx: {"decision": "select", "action": "bounded_queue_adjust",
+                                   "reason": "capacity", "evidence_refs": ctx["evidence_refs"]},
+    )
+    assert load_policy.call_count == 2
+    assert result["reason"] == "a18_recheck_rejected"
+    assert result["a19_body"] is None
+
+
+def test_observation_read_failure_never_calls_policy_or_models():
+    observation = Mock(side_effect=TimeoutError("service unavailable"))
+    policy, diagnosis, recovery = Mock(), Mock(), Mock()
+    result = prepare_a2_from_service("inc_case", load_observation=observation,
+        load_policy=policy, diagnosis_judge=diagnosis, recovery_judge=recovery)
+    assert result["reason"] == "service_unavailable"
+    assert result["a19_body"] is None
+    for dependency in (policy, diagnosis, recovery):
+        dependency.assert_not_called()
