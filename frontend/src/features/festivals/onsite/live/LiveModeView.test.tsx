@@ -41,11 +41,11 @@ describe("현장 모드", () => {
         { room_id: "crm_000000000001", my_status: "joined", status: "active", festival_name: NAME, unread_count: 3 },
       ],
     } as unknown as Awaited<ReturnType<typeof listChatRooms>>);
-    vi.mocked(getFestivalCrowd).mockResolvedValue({ areas: [{ congest_level: "보통" }] } as never);
+    vi.mocked(getFestivalCrowd).mockResolvedValue({ areas: [{ congest_level: "보통", congest_color: "yellow" }] } as never);
     vi.mocked(getFestivalWeather).mockResolvedValue({ data: { temperature_c: 3.4, precipitation_type: "none" } } as never);
   });
 
-  it("빙고 이어하기·응원봉·프레임·동행방·현장 정보·귀가를 한 화면에 모은다", async () => {
+  it("빙고 이어하기·응원봉·프레임·동행방·현장 정보·안심 귀가를 한 화면에 모은다", async () => {
     render(<LiveModeView festivalId={FESTIVAL} />);
     const bingo = await screen.findByRole("link", { name: /축제 빙고 이어하기/ });
     expect(bingo).toHaveTextContent("1줄 완성 · 5/9칸 · 동행과 같은 판");
@@ -57,8 +57,8 @@ describe("현장 모드", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: /주변 혼잡/ })).toHaveTextContent("보통"));
     expect(screen.getByRole("link", { name: /날씨/ })).toHaveTextContent("3°");
     expect(screen.getByRole("link", { name: /화장실/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}#nearby`);
-    expect(screen.getByRole("link", { name: /집으로 가는 길/ }))
-      .toHaveAttribute("href", `/routes/return?festivalId=${FESTIVAL}&direction=return`);
+    expect(screen.getByRole("link", { name: /귀가 경로 보기/ }))
+      .toHaveAttribute("href", `/routes/return?direction=return&festivalId=${FESTIVAL}`);
   });
 
   it("판이 없으면 시작, 로그인 전이면 로그인 안내", async () => {
@@ -86,6 +86,6 @@ describe("현장 모드", () => {
     render(<LiveModeView festivalId={FESTIVAL} />);
     expect(await screen.findByText("현장 모드는 축제가 진행 중일 때만 열려요.")).toBeInTheDocument();
     expect(getMyBingo).not.toHaveBeenCalled();
-    expect(screen.queryByRole("link", { name: /집으로 가는 길/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /귀가 경로 보기/ })).toBeNull();
   });
 });
