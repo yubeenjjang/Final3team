@@ -11,6 +11,7 @@ import {
   subscribeAuth,
 } from "@/lib/api/auth";
 import { BrandLogo } from "./BrandLogo";
+import { OnsitePill } from "@/features/festivals/onsite/OnsitePill";
 import { requestReturnRouteReset } from "@/features/routes/return/returnRouteNavigation";
 
 const nicknameSegmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
@@ -143,6 +144,7 @@ export function Header() {
       <div className="flex items-center gap-1.5">
         {initial ? (
           <>
+            {user ? <OnsitePill userId={user.userId} /> : null}
             <Link
               href="/chats"
               aria-label={

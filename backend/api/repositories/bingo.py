@@ -21,6 +21,7 @@ UserId = UUID | str
 
 
 MINE_LIMIT = 5   # A91 한 번에 돌려줄 판 수
+CANDIDATE_LIMIT = 30   # A92 종류마다 살펴볼 후보 수
 
 
 @dataclass
@@ -290,3 +291,64 @@ class MockBingo:
 
 def kst_date(moment: datetime) -> str:
     return (moment.astimezone(timezone(timedelta(hours=9)))).strftime("%Y.%m.%d")
+
+
+# ---------------------------------------------------------------- A92 진행 중인 내 축제 후보
+@dataclass
+class OnsiteCandidate:
+    festival_id: str
+    reasons: list[str] = field(default_factory=list)
+    bingo_done: int | None = None
+    meet_at: datetime | None = None
+
+
+def _add(found: dict[str, OnsiteCandidate], festival_id: str, reason: str) -> OnsiteCandidate:
+    candidate = found.setdefault(festival_id, OnsiteCandidate(festival_id))
+    if reason not in candidate.reasons:
+        candidate.reasons.append(reason)
+    return candidate
+
+
+def sql_onsite_candidates(db: Session, user_id: UUID) -> list[OnsiteCandidate]:
+    """빙고 진행 중 → 오늘(KST) 동행 약속 → 찜 순서. 진행 중인지는 호출한 쪽이 축제 정보로 거른다."""
+    found: dict[str, OnsiteCandidate] = {}
+    for row in db.execute(text("""
+        SELECT b.festival_id, (SELECT count(*) FROM public.bingo_marks k WHERE k.board_id = b.board_id) AS done
+        FROM public.bingo_boards b
+        WHERE b.status = 'active' AND (b.owner_id = :uid OR (b.room_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM public.chat_members m
+          WHERE m.room_id = b.room_id AND m.user_id = :uid AND m.status = 'joined')))
+        ORDER BY b.created_at DESC LIMIT :limit
+    """), {"uid": user_id, "limit": CANDIDATE_LIMIT}).mappings():
+        candidate = _add(found, row["festival_id"], "bingo")
+        candidate.bingo_done = max(candidate.bingo_done or 0, int(row["done"]))
+    for row in db.execute(text("""
+        SELECT p.festival_id, p.meet_at
+        FROM public.companion_posts p
+        JOIN public.chat_members m ON m.room_id = p.room_id AND m.user_id = :uid AND m.status = 'joined'
+        WHERE p.status IN ('open', 'full')
+          AND p.meet_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')
+          AND p.meet_at < (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul') + interval '1 day'
+        ORDER BY p.meet_at LIMIT :limit
+    """), {"uid": user_id, "limit": CANDIDATE_LIMIT}).mappings():
+        candidate = _add(found, row["festival_id"], "companion")
+        candidate.meet_at = candidate.meet_at or row["meet_at"]
+    for festival_id in db.scalars(text("""
+        SELECT festival_id FROM public.favorites WHERE user_id = :uid ORDER BY created_at DESC LIMIT :limit
+    """), {"uid": user_id, "limit": CANDIDATE_LIMIT}):
+        _add(found, festival_id, "favorite")
+    return list(found.values())
+
+
+def mock_onsite_candidates(memory: MemoryBingo, user_id: str, favorite_ids: list[str]) -> list[OnsiteCandidate]:
+    """mock 모드: 빙고(메모리)와 찜만. 동행 방은 DB 모드에만 있다."""
+    found: dict[str, OnsiteCandidate] = {}
+    with memory.lock:
+        boards = sorted((b for b in memory.boards.values() if b.owner_id == user_id and b.status == "active"),
+                        key=lambda b: b.created_at, reverse=True)
+        for board in boards:
+            candidate = _add(found, board.festival_id, "bingo")
+            candidate.bingo_done = max(candidate.bingo_done or 0, len(board.marks))
+    for festival_id in favorite_ids[:CANDIDATE_LIMIT]:
+        _add(found, festival_id, "favorite")
+    return list(found.values())
