@@ -4,11 +4,14 @@ import asyncio
 import re
 import unicodedata
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
+from math import isfinite
 from typing import Any
+from xml.etree import ElementTree
 
 from api.providers.festival_source import FestivalSource
+from api.providers.route_base import KST, as_kst
 from api.providers.transit_arrivals import distance_m, seoul_bus_crowding, seoul_items
 
 MATCH_DISTANCE_M = 30
@@ -18,6 +21,9 @@ _BASE = "http://ws.bus.go.kr/api/rest/"
 _NEARBY = _BASE + "stationinfo/getStationByPos"
 _STATION = _BASE + "stationinfo/getStationByUid"
 _ROUTE = _BASE + "arrive/getArrInfoByRouteAll"
+_POSITION = _BASE + "buspos/getBusPosByRtid"
+LOCATION_MAX_AGE_S = 120  # 표시용 보수적 기준. 공식 측정 주기를 뜻하지 않는다.
+_POSITION_CODES = {"3": "여유", "4": "보통", "5": "혼잡", "6": "매우혼잡"}
 _LINE_PREFIX = re.compile(r"^(?:간선|지선|광역|순환|마을|심야|공항|일반|급행|좌석|직행좌석|버스)\s*:\s*")
 
 
@@ -49,6 +55,84 @@ class SeoulStation:
 class BusCrowdingReading:
     levels: tuple[str | None, ...]
     fetched_at: datetime
+    route_id: str | None = None
+    board_order: int | None = None
+    vehicle_ids: tuple[str | None, ...] = ()
+
+
+@dataclass(frozen=True)
+class BusVehicle:
+    vehicle_id: str
+    route_id: str
+    section_order: int
+    next_stop_id: str | None
+    lat: float
+    lng: float
+    observed_at: datetime
+    crowding: str | None
+
+
+@dataclass(frozen=True)
+class BusPositionSnapshot:
+    route_id: str
+    vehicles: tuple[BusVehicle, ...]
+    fetched_at: datetime
+
+
+def _source_time(value: str) -> datetime:
+    raw = value.strip().removesuffix(".0")
+    for pattern in ("%Y-%m-%d %H:%M:%S", "%Y%m%d%H%M%S"):
+        try:
+            return datetime.strptime(raw, pattern).replace(tzinfo=KST)
+        except ValueError:
+            pass
+    raise ValueError("차량 원천 시각 형식 오류")
+
+
+def _position_rows(root: ElementTree.Element, route_id: str, fetched_at: datetime) -> BusPositionSnapshot:
+    if root.tag != "ServiceResult":
+        raise ValueError("차량 응답 형식 오류")
+    code = root.findtext(".//headerCd")
+    if code not in (None, "0"):
+        raise ValueError("차량 응답 실패")
+    vehicles = []
+    for row in root.findall(".//itemList"):
+        vehicle_id = (row.findtext("vehId") or "").strip()
+        try:
+            order = int(row.findtext("sectOrd") or "")
+            lat, lng = float(row.findtext("gpsY") or ""), float(row.findtext("gpsX") or "")
+            observed_at = _source_time(row.findtext("dataTm") or "")
+        except (ValueError, OverflowError):
+            continue
+        if not vehicle_id or order < 1 or not (isfinite(lat) and isfinite(lng)) or not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            continue
+        vehicles.append(BusVehicle(
+            vehicle_id, route_id, order, (row.findtext("nextStId") or "").strip() or None,
+            lat, lng, observed_at, _POSITION_CODES.get((row.findtext("congetion") or "").strip()),
+        ))
+    if len({vehicle.vehicle_id for vehicle in vehicles}) != len(vehicles):
+        raise ValueError("차량 ID 중복")
+    return BusPositionSnapshot(route_id, tuple(vehicles), fetched_at)
+
+
+async def read_bus_positions(client: FestivalSource, route_id: str) -> BusPositionSnapshot:
+    if not re.fullmatch(r"[0-9]{9}", route_id):
+        raise ValueError("노선 ID 형식 오류")
+
+    async def load() -> BusPositionSnapshot:
+        async with asyncio.timeout(LOOKUP_TIMEOUT_S):
+            return await client.request(
+                "seoul_bus_location", _POSITION, parse_xml=lambda root: _position_rows(root, route_id, client.now()),
+                params={"busRouteId": route_id}, key_env="SEOUL_BUS_LOCATION_API_KEY", retry=False,
+            )
+
+    return await client.cached("route_bus_positions", route_id, CACHE_TTL_S, load)
+
+
+def fresh_vehicles(snapshot: BusPositionSnapshot, now: datetime) -> tuple[BusVehicle, ...]:
+    age = as_kst(now)
+    return tuple(vehicle for vehicle in snapshot.vehicles
+                 if timedelta(0) <= age - vehicle.observed_at <= timedelta(seconds=LOCATION_MAX_AGE_S))
 
 
 def _text(value: Any) -> str:
@@ -149,7 +233,10 @@ async def read_crowding(client: FestivalSource, stop: BoardingStop) -> BusCrowdi
                 raise rows
             matches.extend(rows)
         levels = tuple(seoul_bus_crowding(matches[0], order) for order in (1, 2)) if len(matches) == 1 else ()
-        return BusCrowdingReading(levels, client.now())
+        row = matches[0] if len(matches) == 1 else None
+        vehicle_ids = tuple(_text(row.get(f"vehId{order}")) or None for order in (1, 2)) if row else ()
+        return BusCrowdingReading(levels, client.now(), _text(row.get("busRouteId")) or None if row else None,
+                                  int(row["staOrd"]) if row else None, vehicle_ids)
 
     key = sha256(repr(stop).encode()).hexdigest()
 

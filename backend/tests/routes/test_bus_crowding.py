@@ -62,6 +62,7 @@ class BusRouteProvider(FakeProvider):
 @pytest.fixture
 def source(monkeypatch, tmp_path):
     monkeypatch.setenv("BUS_CROWD_PROVIDER", "real")
+    monkeypatch.delenv("SEOUL_BUS_LOCATION_API_KEY", raising=False)
     monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", _KEY)
     monkeypatch.setenv("FESTIVAL_INFO_QUOTA_FILE", str(tmp_path / "quota.json"))
     calls = []

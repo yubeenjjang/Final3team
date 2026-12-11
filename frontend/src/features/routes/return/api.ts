@@ -101,6 +101,12 @@ export interface BusCrowdingEvidence {
   source?: string;
   is_mock?: boolean;
   legs?: { leg_index: number; status: string; fetched_at?: string | null;
+    reason?: string; vehicle_reference?: {
+      status: string; scope?: "arrival_vehicle" | "route_running_vehicles";
+      observed_vehicle_count?: number; crowding_vehicle_count?: number;
+      distribution?: Record<string, number>; latest_observed_at?: string | null;
+      matched_arrivals?: { arrival_order: number; crowding: string; observed_at: string }[];
+    };
     arrivals?: { arrival_order: number; crowding: string }[] }[];
 }
 

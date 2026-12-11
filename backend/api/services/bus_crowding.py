@@ -2,10 +2,13 @@
 
 import asyncio
 import os
+from collections import Counter
 from typing import Any
 
 from api.errors import ApiError
-from api.providers.bus_crowding import BoardingStop, read_crowding, route_number, stop_name
+from api.providers.bus_crowding import (
+    BoardingStop, BusCrowdingReading, fresh_vehicles, read_bus_positions, read_crowding, route_number, stop_name,
+)
 from api.providers.festival_source import FestivalSource, FestivalSourceError
 from api.services import real_festival_info
 
@@ -34,6 +37,45 @@ def _boarding_stop(leg: dict[str, Any]) -> BoardingStop | None:
     return None
 
 
+async def _vehicle_reference(route_id: str, reading: BusCrowdingReading | None = None) -> dict[str, Any]:
+    # 별도 승인을 받은 위치 API 키가 없으면 공통 키로 추측 조회하지 않는다.
+    if not os.environ.get("SEOUL_BUS_LOCATION_API_KEY", "").strip():
+        return {"status": "unavailable", "reason": "location_key_missing"}
+    try:
+        client = get_client()
+        snapshot = await read_bus_positions(client, route_id)
+        fresh = fresh_vehicles(snapshot, client.now())
+    except (TimeoutError,):
+        return {"status": "timeout"}
+    except FestivalSourceError as exc:
+        return {"status": "timeout" if exc.timed_out else "failed"}
+    except OSError:
+        return {"status": "failed"}
+    counts = Counter(vehicle.crowding for vehicle in fresh if vehicle.crowding is not None)
+    distribution = {level: counts[level] for level in ("여유", "보통", "혼잡", "매우혼잡") if counts[level]}
+    reference: dict[str, Any] = {
+        "source": "seoul_bus_location_15000332",
+        "status": "distribution" if distribution else "unobserved",
+        "scope": "route_running_vehicles", "route_id_basis": "verified_arrival" if reading else "inferred_bis",
+        "observed_vehicle_count": len(fresh), "crowding_vehicle_count": sum(counts.values()),
+        "distribution": distribution, "fetched_at": snapshot.fetched_at.isoformat(),
+        "latest_observed_at": max((vehicle.observed_at for vehicle in fresh), default=None),
+    }
+    if reference["latest_observed_at"] is not None:
+        reference["latest_observed_at"] = reference["latest_observed_at"].isoformat()
+    if reading is not None and reading.board_order is not None:
+        by_id = {vehicle.vehicle_id: vehicle for vehicle in fresh}
+        matched = []
+        for order, vehicle_id in enumerate(reading.vehicle_ids, start=1):
+            vehicle = by_id.get(vehicle_id or "")
+            if vehicle is not None and vehicle.section_order <= reading.board_order and vehicle.crowding:
+                matched.append({"arrival_order": order, "crowding": vehicle.crowding,
+                                "observed_at": vehicle.observed_at.isoformat()})
+        if matched:
+            reference.update(status="vehicle_matched", scope="arrival_vehicle", matched_arrivals=matched)
+    return reference
+
+
 async def _leg_crowding(leg_index: int, leg: dict[str, Any], mock: bool) -> dict[str, Any]:
     stop = _boarding_stop(leg)
     if stop is None:
@@ -57,12 +99,17 @@ async def _leg_crowding(leg_index: int, leg: dict[str, Any], mock: bool) -> dict
         {"arrival_order": order, "crowding": level}
         for order, level in enumerate(levels, start=1) if level is not None
     ]
-    return {
+    result = {
         "leg_index": leg_index,
         "status": "available" if arrivals else "unknown",
         "arrivals": arrivals,
         "fetched_at": fetched_at,
     }
+    if not mock and reading.route_id and os.environ.get("SEOUL_BUS_LOCATION_API_KEY", "").strip():
+        result["vehicle_reference"] = await _vehicle_reference(reading.route_id, reading)
+        if result["vehicle_reference"]["status"] in ("vehicle_matched", "distribution"):
+            result["status"] = "available"
+    return result
 
 
 async def _evidence(provider: str, candidate: dict[str, Any]) -> dict[str, Any]:

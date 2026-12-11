@@ -686,9 +686,18 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                 </div>
                 <div>
                   <strong className="text-ink">탑승 예정 버스 혼잡</strong>
-                  {route.travel_mode === "car" ? <p>버스 구간 없음</p> : bus?.legs?.some((leg) => leg.arrivals?.length) ? bus.legs.map((leg) =>
-                    <p key={leg.leg_index}>버스 구간 {leg.leg_index + 1}: {leg.arrivals?.map((item) => `${item.arrival_order}번째 도착 예정 ${item.crowding}`).join(" · ") || "미관측"} · 조회 {observedTime(leg.fetched_at)} (원천 갱신 시각 미확인)</p>)
-                    : <p>{bus?.status === "timeout" ? "조회 시간 초과" : bus?.status === "failed" ? "조회 실패" : bus?.status === "unsupported" ? "지원 범위 밖" : "탑승 예정 버스 혼잡 미관측"}</p>}
+                  {route.travel_mode === "car" ? <p>버스 구간 없음</p> : bus?.legs?.length ? bus.legs.map((leg) => {
+                    const vehicle = leg.vehicle_reference;
+                    const matched = vehicle?.matched_arrivals ?? [];
+                    const distribution = Object.entries(vehicle?.distribution ?? {}).map(([level, count]) => `${level} ${count}대`).join(" · ");
+                    return <div key={leg.leg_index}>
+                      <p>버스 구간 {leg.leg_index + 1}: {leg.arrivals?.map((item) => `${item.arrival_order}번째 도착 예정 ${item.crowding}`).join(" · ") || "도착 정보 미관측"} · 조회 {observedTime(leg.fetched_at)}</p>
+                      {matched.length ? <p>차량 ID 직접 일치: {matched.map((item) => `${item.arrival_order}번째 도착 차량 ${item.crowding} (측정 ${observedTime(item.observed_at)})`).join(" · ")}</p>
+                        : distribution ? <p>탑승 차량 미확인 · 해당 노선 운행 차량 분포 {distribution} (혼잡 측정 {observedTime(vehicle?.latest_observed_at)}, 관측 {vehicle?.crowding_vehicle_count}/{vehicle?.observed_vehicle_count}대)</p>
+                        : <p>{vehicle?.status === "timeout" ? "차량 위치 조회 시간 초과" : vehicle?.status === "failed" ? "차량 위치 조회 실패" : vehicle?.status === "unavailable" ? "차량 위치 조회 설정 없음" : "신선한 차량 혼잡 미관측"}</p>}
+                    </div>;
+                  }) : <p>{bus?.status === "timeout" ? "조회 시간 초과" : bus?.status === "failed" ? "조회 실패" : bus?.status === "unsupported" ? "지원 범위 밖" : "탑승 예정 버스 혼잡 미관측"}</p>}
+                  <p>버스 차내 혼잡 참고 정보입니다. 도로 소통과 다르며 실제 탑승 시점은 보장하지 않아요.</p>
                 </div>
                 <div>
                   <strong className="text-ink">탑승 구간 도로 소통 참고</strong>
