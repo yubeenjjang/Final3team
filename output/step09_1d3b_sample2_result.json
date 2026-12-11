@@ -1,0 +1,1092 @@
+{
+  "sample": 2,
+  "public_place_pair": "Gwanghwamun Square to Hongik University Station",
+  "status": "complete",
+  "candidate_selection": "all_provider_candidates_before_citydata",
+  "api_calls": {
+    "kakao_publictraffic": 1,
+    "seoul_citydata": 0
+  },
+  "candidates": [
+    {
+      "id": "c1",
+      "duration_min": 20,
+      "transfers": 1,
+      "modes": [
+        "bus",
+        "walk",
+        "subway"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "available",
+        "provided_walk_distance_m": 205.18,
+        "provided_walk_minutes": 5.0,
+        "observed_walk_distance_m": 120.49,
+        "observed_walk_minutes": 2.94,
+        "distance_coverage": 0.5872,
+        "time_coverage": 0.5872,
+        "p_partial_score": 33.33,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 54.24,
+          "outside_observation_areas": 30.45,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 1.32,
+          "outside_observation_areas": 0.74,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0.0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "available",
+        "target_point_count": 2,
+        "station_match_count": 2,
+        "station_match_failure_count": 0,
+        "population_observation_rate": 0.5,
+        "fresh_observation_count": 1,
+        "scored_point_count": 1,
+        "s_partial_score": 33.33,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 1,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 1
+      },
+      "area_codes": [
+        "POI009",
+        "POI055"
+      ],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c2",
+      "duration_min": 23,
+      "transfers": 1,
+      "modes": [
+        "subway",
+        "walk",
+        "subway"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "available",
+        "provided_walk_distance_m": 218.55,
+        "provided_walk_minutes": 5.0,
+        "observed_walk_distance_m": 218.55,
+        "observed_walk_minutes": 5.0,
+        "distance_coverage": 1.0,
+        "time_coverage": 1.0,
+        "p_partial_score": 33.33,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0.0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "available",
+        "target_point_count": 4,
+        "station_match_count": 4,
+        "station_match_failure_count": 0,
+        "population_observation_rate": 0.75,
+        "fresh_observation_count": 3,
+        "scored_point_count": 1,
+        "s_partial_score": 33.33,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 0,
+          "overlap": 1,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [
+        "POI052",
+        "POI055"
+      ],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c3",
+      "duration_min": 21,
+      "transfers": 1,
+      "modes": [
+        "bus",
+        "walk",
+        "subway"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "available",
+        "provided_walk_distance_m": 380.27,
+        "provided_walk_minutes": 7.0,
+        "observed_walk_distance_m": 41.71,
+        "observed_walk_minutes": 0.77,
+        "distance_coverage": 0.1097,
+        "time_coverage": 0.1097,
+        "p_partial_score": 33.33,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 338.56,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 6.23,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0.0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "available",
+        "target_point_count": 2,
+        "station_match_count": 2,
+        "station_match_failure_count": 0,
+        "population_observation_rate": 0.5,
+        "fresh_observation_count": 1,
+        "scored_point_count": 1,
+        "s_partial_score": 33.33,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 1,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 1
+      },
+      "area_codes": [
+        "POI009",
+        "POI055"
+      ],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c4",
+      "duration_min": 22,
+      "transfers": 1,
+      "modes": [
+        "bus",
+        "walk",
+        "subway"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "available",
+        "provided_walk_distance_m": 380.27,
+        "provided_walk_minutes": 7.0,
+        "observed_walk_distance_m": 41.71,
+        "observed_walk_minutes": 0.77,
+        "distance_coverage": 0.1097,
+        "time_coverage": 0.1097,
+        "p_partial_score": 33.33,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 338.56,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 6.23,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0.0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "available",
+        "target_point_count": 2,
+        "station_match_count": 2,
+        "station_match_failure_count": 0,
+        "population_observation_rate": 0.5,
+        "fresh_observation_count": 1,
+        "scored_point_count": 1,
+        "s_partial_score": 33.33,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 1,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 1
+      },
+      "area_codes": [
+        "POI009",
+        "POI055"
+      ],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c5",
+      "duration_min": 33,
+      "transfers": 0,
+      "modes": [
+        "bus"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "unknown",
+        "provided_walk_distance_m": 0,
+        "provided_walk_minutes": 0,
+        "observed_walk_distance_m": 0.0,
+        "observed_walk_minutes": 0.0,
+        "distance_coverage": null,
+        "time_coverage": null,
+        "p_partial_score": null,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "not_applicable",
+        "target_point_count": 0,
+        "station_match_count": 0,
+        "station_match_failure_count": 0,
+        "population_observation_rate": null,
+        "fresh_observation_count": 0,
+        "scored_point_count": 0,
+        "s_partial_score": null,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 0,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c6",
+      "duration_min": 28,
+      "transfers": 1,
+      "modes": [
+        "subway",
+        "walk",
+        "subway"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "unsupported",
+        "provided_walk_distance_m": 143.76,
+        "provided_walk_minutes": 3.0,
+        "observed_walk_distance_m": 0.0,
+        "observed_walk_minutes": 0.0,
+        "distance_coverage": 0.0,
+        "time_coverage": 0.0,
+        "p_partial_score": null,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 143.76,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 3.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0.0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "available",
+        "target_point_count": 4,
+        "station_match_count": 4,
+        "station_match_failure_count": 0,
+        "population_observation_rate": 0.25,
+        "fresh_observation_count": 1,
+        "scored_point_count": 1,
+        "s_partial_score": 33.33,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 2,
+          "boundary": 0,
+          "overlap": 1,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [
+        "POI055"
+      ],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c7",
+      "duration_min": 22,
+      "transfers": 1,
+      "modes": [
+        "bus",
+        "walk",
+        "subway"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "available",
+        "provided_walk_distance_m": 296.64,
+        "provided_walk_minutes": 6.0,
+        "observed_walk_distance_m": 207.27,
+        "observed_walk_minutes": 4.19,
+        "distance_coverage": 0.6987,
+        "time_coverage": 0.6987,
+        "p_partial_score": 33.33,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 54.24,
+          "outside_observation_areas": 35.13,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 1.1,
+          "outside_observation_areas": 0.71,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0.0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "available",
+        "target_point_count": 2,
+        "station_match_count": 2,
+        "station_match_failure_count": 0,
+        "population_observation_rate": 0.5,
+        "fresh_observation_count": 1,
+        "scored_point_count": 1,
+        "s_partial_score": 33.33,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 1,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 1
+      },
+      "area_codes": [
+        "POI009",
+        "POI055",
+        "POI131"
+      ],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c8",
+      "duration_min": 39,
+      "transfers": 0,
+      "modes": [
+        "bus"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "unknown",
+        "provided_walk_distance_m": 0,
+        "provided_walk_minutes": 0,
+        "observed_walk_distance_m": 0.0,
+        "observed_walk_minutes": 0.0,
+        "distance_coverage": null,
+        "time_coverage": null,
+        "p_partial_score": null,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "not_applicable",
+        "target_point_count": 0,
+        "station_match_count": 0,
+        "station_match_failure_count": 0,
+        "population_observation_rate": null,
+        "fresh_observation_count": 0,
+        "scored_point_count": 0,
+        "s_partial_score": null,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 0,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c9",
+      "duration_min": 32,
+      "transfers": 0,
+      "modes": [
+        "bus"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "unknown",
+        "provided_walk_distance_m": 0,
+        "provided_walk_minutes": 0,
+        "observed_walk_distance_m": 0.0,
+        "observed_walk_minutes": 0.0,
+        "distance_coverage": null,
+        "time_coverage": null,
+        "p_partial_score": null,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "not_applicable",
+        "target_point_count": 0,
+        "station_match_count": 0,
+        "station_match_failure_count": 0,
+        "population_observation_rate": null,
+        "fresh_observation_count": 0,
+        "scored_point_count": 0,
+        "s_partial_score": null,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 0,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c11",
+      "duration_min": 29,
+      "transfers": 1,
+      "modes": [
+        "subway",
+        "walk",
+        "subway"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "unsupported",
+        "provided_walk_distance_m": 374.29,
+        "provided_walk_minutes": 6.0,
+        "observed_walk_distance_m": 0.0,
+        "observed_walk_minutes": 0.0,
+        "distance_coverage": 0.0,
+        "time_coverage": 0.0,
+        "p_partial_score": null,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 374.29,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 6.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0.0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "unknown",
+        "target_point_count": 4,
+        "station_match_count": 2,
+        "station_match_failure_count": 2,
+        "population_observation_rate": 0.0,
+        "fresh_observation_count": 0,
+        "scored_point_count": 0,
+        "s_partial_score": null,
+        "observation_loss_point_count": {
+          "station_match_failed": 2,
+          "outside_observation_areas": 1,
+          "boundary": 0,
+          "overlap": 1,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c12",
+      "duration_min": 29,
+      "transfers": 0,
+      "modes": [
+        "bus"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "unknown",
+        "provided_walk_distance_m": 0,
+        "provided_walk_minutes": 0,
+        "observed_walk_distance_m": 0.0,
+        "observed_walk_minutes": 0.0,
+        "distance_coverage": null,
+        "time_coverage": null,
+        "p_partial_score": null,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "not_applicable",
+        "target_point_count": 0,
+        "station_match_count": 0,
+        "station_match_failure_count": 0,
+        "population_observation_rate": null,
+        "fresh_observation_count": 0,
+        "scored_point_count": 0,
+        "s_partial_score": null,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 0,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c13",
+      "duration_min": 42,
+      "transfers": 0,
+      "modes": [
+        "bus"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "unknown",
+        "provided_walk_distance_m": 0,
+        "provided_walk_minutes": 0,
+        "observed_walk_distance_m": 0.0,
+        "observed_walk_minutes": 0.0,
+        "distance_coverage": null,
+        "time_coverage": null,
+        "p_partial_score": null,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "not_applicable",
+        "target_point_count": 0,
+        "station_match_count": 0,
+        "station_match_failure_count": 0,
+        "population_observation_rate": null,
+        "fresh_observation_count": 0,
+        "scored_point_count": 0,
+        "s_partial_score": null,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 0,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c14",
+      "duration_min": 38,
+      "transfers": 0,
+      "modes": [
+        "bus"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "unknown",
+        "provided_walk_distance_m": 0,
+        "provided_walk_minutes": 0,
+        "observed_walk_distance_m": 0.0,
+        "observed_walk_minutes": 0.0,
+        "distance_coverage": null,
+        "time_coverage": null,
+        "p_partial_score": null,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "not_applicable",
+        "target_point_count": 0,
+        "station_match_count": 0,
+        "station_match_failure_count": 0,
+        "population_observation_rate": null,
+        "fresh_observation_count": 0,
+        "scored_point_count": 0,
+        "s_partial_score": null,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 0,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [],
+      "fresh_P": null,
+      "fresh_S": null
+    },
+    {
+      "id": "c15",
+      "duration_min": 44,
+      "transfers": 0,
+      "modes": [
+        "bus"
+      ],
+      "walk_scope": "provided_segments_only",
+      "geometric_upper_P": {
+        "status": "unknown",
+        "provided_walk_distance_m": 0,
+        "provided_walk_minutes": 0,
+        "observed_walk_distance_m": 0.0,
+        "observed_walk_minutes": 0.0,
+        "distance_coverage": null,
+        "time_coverage": null,
+        "p_partial_score": null,
+        "first_access_walk_missing": true,
+        "last_access_walk_missing": true,
+        "whole_route_coverage_known": false,
+        "loss_distance_m": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "loss_minutes": {
+          "boundary": 0.0,
+          "overlap": 0.0,
+          "outside_observation_areas": 0.0,
+          "area_not_selected": 0.0,
+          "observation_failed": 0.0,
+          "stale_observation": 0.0,
+          "invalid_observation": 0.0
+        },
+        "mapping_balance_error_m": 0,
+        "unquantified_missing_walk_count": 2
+      },
+      "geometric_upper_S": {
+        "status": "not_applicable",
+        "target_point_count": 0,
+        "station_match_count": 0,
+        "station_match_failure_count": 0,
+        "population_observation_rate": null,
+        "fresh_observation_count": 0,
+        "scored_point_count": 0,
+        "s_partial_score": null,
+        "observation_loss_point_count": {
+          "station_match_failed": 0,
+          "outside_observation_areas": 0,
+          "boundary": 0,
+          "overlap": 0,
+          "area_not_selected": 0,
+          "api_failure": 0,
+          "stale_observation": 0,
+          "invalid_observation": 0
+        },
+        "proxy_master_area_difference_count": 0
+      },
+      "area_codes": [],
+      "fresh_P": null,
+      "fresh_S": null
+    }
+  ],
+  "external_response_saved": false,
+  "candidate_count": 14,
+  "area_diagnostics": {
+    "target_area_count": 4,
+    "target_area_codes": [
+      "POI009",
+      "POI052",
+      "POI055",
+      "POI131"
+    ],
+    "common_candidate_area_codes": [],
+    "unique_candidate_area_codes": {
+      "c1": [],
+      "c2": [
+        "POI052"
+      ],
+      "c3": [],
+      "c4": [],
+      "c5": [],
+      "c6": [],
+      "c7": [
+        "POI131"
+      ],
+      "c8": [],
+      "c9": [],
+      "c11": [],
+      "c12": [],
+      "c13": [],
+      "c14": [],
+      "c15": []
+    }
+  },
+  "all_fresh_upper_comparison": {
+    "status": "insufficient",
+    "reason": "fewer_than_two_comparable_candidates",
+    "eligible_count": 1,
+    "candidate_reasons": {
+      "c1": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation"
+      ],
+      "c2": [],
+      "c3": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation"
+      ],
+      "c4": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation"
+      ],
+      "c5": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation",
+        "excessive_detour"
+      ],
+      "c6": [
+        "insufficient_walk_observation",
+        "insufficient_station_observation",
+        "excessive_detour"
+      ],
+      "c7": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_station_observation"
+      ],
+      "c8": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation",
+        "excessive_detour"
+      ],
+      "c9": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation",
+        "excessive_detour"
+      ],
+      "c11": [
+        "insufficient_walk_observation",
+        "insufficient_station_observation",
+        "excessive_detour"
+      ],
+      "c12": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation",
+        "excessive_detour"
+      ],
+      "c13": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation",
+        "excessive_detour"
+      ],
+      "c14": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation",
+        "excessive_detour"
+      ],
+      "c15": [
+        "unsupported_mode_composition",
+        "road_score_unverified",
+        "insufficient_walk_observation",
+        "insufficient_station_observation",
+        "excessive_detour"
+      ]
+    }
+  },
+  "citydata_decision": "skip_geometrically_impossible",
+  "actual_fresh_status": "not_queried"
+}
