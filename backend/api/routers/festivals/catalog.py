@@ -1,17 +1,27 @@
+import hashlib
 import os
 import re
-from datetime import date
+import secrets
+from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query
 
 from api.errors import ApiError
+from api.ingestion.festivals.normalize import KST, _event_status
+from api.mocks.admin_festivals import mock_festival_store
 from api.mocks.store import get_public_mock_festival, public_mock_festivals
 from api.schemas.festivals import (
     FESTIVAL_ID_PATTERN,
+    DiscoverFestivalPage,
+    DiscoverFestivalQuery,
     FestivalDetail,
+    FestivalListItem,
     FestivalPage,
     FestivalQuery,
+    RecentFestivalItem,
+    RecentFestivalPage,
+    RecentFestivalQuery,
 )
 from api.services import festival_store
 
@@ -84,6 +94,62 @@ async def list_festivals(query: Annotated[FestivalQuery, Query()]) -> FestivalPa
     offset = (query.page - 1) * query.page_size
     return FestivalPage(
         items=matches[offset : offset + query.page_size],
+        total=len(matches),
+        page=query.page,
+        page_size=query.page_size,
+    )
+
+
+@router.get("/festivals/recent")
+async def list_recent_festivals(query: Annotated[RecentFestivalQuery, Query()]) -> RecentFestivalPage:
+    if uses_festival_db():
+        return await festival_store.list_recent_festivals(query.region, query.page, query.page_size)
+
+    today = datetime.now(KST).date()
+    matches: list[RecentFestivalItem] = []
+    for festival, published_at in mock_festival_store.public_festivals_with_publication():
+        if festival.event_status == "cancelled" or (query.region != "ALL" and festival.region_code != query.region):
+            continue
+        status = _event_status(festival.start_date, festival.end_date, today)
+        if status != "ended":
+            matches.append(RecentFestivalItem.model_validate({
+                **festival.model_dump(), "event_status": status, "published_at": published_at.astimezone(KST),
+            }))
+
+    matches.sort(key=lambda festival: festival.festival_id)
+    matches.sort(key=lambda festival: festival.published_at, reverse=True)
+    offset = (query.page - 1) * query.page_size
+    return RecentFestivalPage(
+        items=matches[offset : offset + query.page_size],
+        total=len(matches),
+        page=query.page,
+        page_size=query.page_size,
+    )
+
+
+@router.get("/festivals/discover")
+async def list_discover_festivals(query: Annotated[DiscoverFestivalQuery, Query()]) -> DiscoverFestivalPage:
+    today = datetime.now(KST).date()
+    seed = query.seed if query.seed is not None else f"{today:%Y%m%d}-{secrets.token_hex(4)}"
+    if uses_festival_db():
+        return await festival_store.list_discover_festivals(query.region, query.page, query.page_size, seed)
+
+    matches: list[FestivalListItem] = []
+    for festival, _ in mock_festival_store.public_festivals_with_publication():
+        if festival.event_status == "cancelled" or (query.region != "ALL" and festival.region_code != query.region):
+            continue
+        status = _event_status(festival.start_date, festival.end_date, today)
+        if status != "ended":
+            matches.append(FestivalListItem.model_validate({**festival.model_dump(), "event_status": status}))
+
+    matches.sort(key=lambda festival: (
+        hashlib.md5(f"{seed}:{festival.festival_id}".encode("utf-8"), usedforsecurity=False).hexdigest(),
+        festival.festival_id,
+    ))
+    offset = (query.page - 1) * query.page_size
+    return DiscoverFestivalPage(
+        items=matches[offset : offset + query.page_size],
+        seed=seed,
         total=len(matches),
         page=query.page,
         page_size=query.page_size,
