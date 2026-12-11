@@ -224,7 +224,7 @@ WHERE d.approval_status = 'approved'
   AND c.embedding_model = %(model)s AND c.embedding_version = %(version)s
   AND c.embedding <=> %(vector)s::vector <= %(max_distance)s
 ORDER BY distance, c.chunk_id
-LIMIT 1
+LIMIT %(limit)s
 """
 
 CHAT_CATEGORIES = {
@@ -301,9 +301,20 @@ def resolve_chat_edition(connection, *, question: str, as_of: datetime,
 def search_chat_evidence(connection, *, category, query_vector, as_of, embedding_model,
                          embedding_version, festival_id=None, app_version=None, max_distance=0.35):
     """Return the strongest publishable chunk for a classified A06 intent."""
+    candidates = search_chat_candidates(
+        connection, category=category, query_vector=query_vector, as_of=as_of,
+        embedding_model=embedding_model, embedding_version=embedding_version,
+        festival_id=festival_id, app_version=app_version, max_distance=max_distance, limit=1,
+    )
+    return candidates[0] if candidates else None
+
+
+def search_chat_candidates(connection, *, category, query_vector, as_of, embedding_model,
+                           embedding_version, festival_id=None, app_version=None, max_distance=0.35, limit=5):
+    """Shortlist publishable chunks for a single approved scope."""
     if len(query_vector) != 1024 or not all(math.isfinite(value) for value in query_vector):
         raise ValueError("query_vector must contain 1024 finite values")
-    if not 0 < max_distance <= 1 or not embedding_version:
+    if not 0 < max_distance <= 1 or not embedding_version or not 1 <= limit <= 10:
         raise ValueError("invalid A06 RAG retrieval configuration")
     vector = "[" + ",".join(str(value) for value in query_vector) + "]"
     with connection.cursor() as cur:
@@ -311,13 +322,12 @@ def search_chat_evidence(connection, *, category, query_vector, as_of, embedding
             "vector": vector, "now": as_of, "category": category,
             "stored_category": CHAT_CATEGORIES[category], "festival_id": festival_id,
             "app_version": app_version, "model": embedding_model, "version": embedding_version,
-            "max_distance": max_distance,
+            "max_distance": max_distance, "limit": limit,
         })
-        row = cur.fetchone()
-    if row is None:
-        return None
-    return dict(zip((
+        rows = cur.fetchall()
+    columns = (
         "document_id", "title", "source_url", "publisher", "authored_by", "basis_sources",
         "festival_id", "chunk_id", "content", "cosine_distance",
         "chunk_source_urls", "festival_title", "edition_start", "edition_end",
-    ), row, strict=True))
+    )
+    return [dict(zip(columns, row, strict=True)) for row in rows]

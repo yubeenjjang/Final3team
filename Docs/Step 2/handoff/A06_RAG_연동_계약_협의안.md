@@ -18,9 +18,9 @@ K01은 A06 질문의 축제 이름과 개최 연도를 공개 축제 목록에�
 | source_checked_on | 확인 가능한 근거 확인일. 알 수 없으면 생략 |
 
 | festival_edition (K01) | 공개 축제 제목과 DB의 시작·종료일. 원문 회차 기간과 DB 기간이 일치할 때 회차 번호도 표시 |
-| references (K01) | 선택한 청크의 출처 URL 중 문서의 승인된 근거 목록에도 있는 링크와 제목·발행 기관·확인일 |
+| references | 선택한 청크의 출처 URL 중 승인된 근거 목록에도 있는 링크와 제목·발행 기관·확인일 |
 
-K01에서 일치하는 승인 출처가 없으면 해당 청크로 답하지 않는다. 기존 소비자를 위해 source_url에는 첫 번째 승인 참고 출처를 넣는다. 개최 기간은 DB에 저장된 해당 회차의 기간을 쓰며, 연말을 넘기는 회차의 종료일에는 다음 연도를 그대로 표시한다.
+선택한 청크에 출처 목록이 있으면 그 안에서 승인 근거와 일치하는 출처만 사용한다. 기존 소비자를 위해 source_url에는 첫 번째 승인 참고 출처를 넣는다. 개최 기간은 DB에 저장된 해당 회차의 기간을 쓰며, 연말을 넘기는 회차의 종료일에는 다음 연도를 그대로 표시한다.
 
 응답에는 실제 사용한 문서만 싣는다. 처리 중·실패·근거 부족·긴급 고정 안내에 RAG 출처를 추가하지 않는다. 승인된 실제 답변과 기존 날씨·혼잡도 결과를 함께 제공할 수 있다. 경로 도구가 실행된 턴은 기존 귀가 응답과 토큰 처리 경로로 보내고, RAG 본문·출처의 결합은 귀가 계약 확정 후 다룬다. 키·로그인 정보·경로 토큰 등은 evidence에 넣지 않는다.
 
@@ -39,11 +39,11 @@ PYTHONPATH=backend python -m agents.rag.ingest_chat_pack /tmp/noldaga-rag-pendin
 
 ## 워커와 실패 처리
 
-로컬에서 기존 A06 PostgreSQL 워커에 ASSISTANT_RAG_ENABLED=true, ASSISTANT_RAG_EMBEDDING_VERSION, OPENAI_API_KEY를 설정한다. K05에는 APP_GUIDE_VERSION을 사용한다. 유사도 상한 ASSISTANT_RAG_MAX_DISTANCE의 초기값은 코사인 거리 0.35이며, 실제 임베딩 평가 후 조정한다. 직접 실행은 기존 python -m api.jobs.assistant_worker 명령을 사용한다.
+로컬에서 기존 A06 PostgreSQL 워커에 ASSISTANT_RAG_ENABLED=true, ASSISTANT_RAG_EMBEDDING_VERSION, OPENAI_API_KEY를 설정한다. K05에는 APP_GUIDE_VERSION을 사용한다. 코사인 거리 0.35를 기본 강한 일치 기준으로 사용한다. 강한 후보가 없거나 순위 차이가 작으면 최대 거리 0.75 안의 승인 근거 최대 다섯 개를 모델이 비교한다. 질문에 답하는 근거를 고르지 못하면 확인 불가로 응답한다. 직접 실행은 기존 python -m api.jobs.assistant_worker 명령을 사용한다.
 
 Docker 워커는 환경변수를 선별 전달한다. 이 변경 범위의 Compose에는 환경변수를 추가하지 않았으므로, 로컬 전용 스택에서 에이전트 이미지를 다시 빌드하고 임시 워커 실행에 필요한 설정을 전달한다. 팀 배포에서 활성화할 때는 인프라 담당과 환경변수 주입을 맞춘다.
 
-즉각적인 신체 위협·화재·응급 상황을 감지하면 검색보다 고정 안내를 먼저 실행한다. RAG 검색 실패는 used_tools의 search_knowledge와 RAG_NOT_CONFIGURED, RAG_EMBEDDING_UNAVAILABLE, RAG_SEARCH_UNAVAILABLE 코드로 구분한다. 검색 결과가 없으면 출처 없는 확인 불가 안내를 제공한다. 답변은 승인 문서의 사용자용 문장을 발췌하므로 외부 생성 모델에 검색 문서나 근거를 넘기지 않는다.
+즉각적인 신체 위협·화재·응급 상황을 감지하면 검색보다 고정 안내를 먼저 실행한다. RAG 검색 실패는 used_tools의 search_knowledge와 RAG_NOT_CONFIGURED, RAG_EMBEDDING_UNAVAILABLE, RAG_SEARCH_UNAVAILABLE 코드로 구분한다. 관련도 확인 요청이 실패하면 RAG_RELEVANCE_UNAVAILABLE을 기록한다. 검색 결과가 없으면 출처 없는 확인 불가 안내를 제공한다. 답변은 승인 문서의 사용자용 문장을 발췌한다. 순위 재확인이 필요한 경우 개인정보를 마스킹한 질문과 승인 후보 발췌문을 OpenAI에 전달하며, 모델이 반환한 후보 번호만 사용한다.
 
 ## 오현님과 확정할 항목
 
