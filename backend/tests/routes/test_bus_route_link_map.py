@@ -51,6 +51,49 @@ def test_unique_boarding_interval_and_rejections():
     assert match_bus_leg(leg(), BUS, wrong_grade)["reason"] == "road_grade_ambiguous"
 
 
+def test_published_service_to_standard_alias_requires_unique_id_and_original_path():
+    alias_bus = BusRouteLinkCatalog(BUS.names,
+                                    {"100": [(1, "boundary-a"), (2, "901"), (3, "202"), (4, "boundary-b")]},
+                                    BUS.stops, BUS.stop_locations, BUS.stop_names)
+    alias_road = {"201": {**ROAD["201"], "service_link_id": "901"}, "202": ROAD["202"]}
+    mapped = match_bus_leg(leg(), alias_bus, alias_road)
+    assert mapped["status"] == "mapped"
+    assert [link["standard_link_id"] for link in mapped["links"]] == ["201", "202"]
+    assert mapped["links"][0]["id_match_basis"] == "service_link_id"
+    reversed_path = {**leg(), "path": list(reversed(leg()["path"]))}
+    assert match_bus_leg(reversed_path, alias_bus, alias_road)["reason"] == "route_geometry_or_grade_unverified"
+    conflicting = {**alias_road, "901": {**ROAD["201"], "standard_link_id": "901",
+                                         "service_link_id": "different"}}
+    assert match_bus_leg(leg(), alias_bus, conflicting)["reason"] == "link_identifier_ambiguous"
+
+
+def test_service_alias_collects_by_service_id_without_road_score():
+    alias_bus = BusRouteLinkCatalog(BUS.names,
+                                    {"100": [(1, "boundary-a"), (2, "901"), (3, "202"), (4, "boundary-b")]},
+                                    BUS.stops, BUS.stop_locations, BUS.stop_names)
+    roads = [{**ROAD["201"], "service_link_id": "901"}, ROAD["202"]]
+    calls = []
+
+    async def fetch(service_id):
+        calls.append(service_id)
+        return ("<TrafficInfo><RESULT><CODE>INFO-000</CODE></RESULT><row>"
+                f"<link_id>{service_id}</link_id><prcs_spd>21.6</prcs_spd><prcs_trv_time>47</prcs_trv_time>"
+                "</row></TrafficInfo>").encode()
+
+    async def check():
+        result = await TopisRoadCollector(roads, fetch, lambda: True).collect_boarded(
+            [{"candidate_id": "a", "legs": [leg()]}], alias_bus,
+            now=datetime(2026, 12, 10, tzinfo=timezone.utc))
+        item = result["candidate_road_observations"][0]
+        assert calls == ["901", "102"]
+        assert item["legs"][0]["links"][0]["standard_link_id"] == "201"
+        assert item["legs"][0]["links"][0]["id_match_basis"] == "service_link_id"
+        assert item["distance_coverage"] is not None and item["time_coverage"] is None
+        assert item["road_congestion_score"] is None and item["included_in_score"] is False
+
+    asyncio.run(check())
+
+
 def test_boarded_collector_deduplicates_and_never_estimates_time():
     calls = []
     async def fetch(service_id):

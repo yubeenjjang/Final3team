@@ -122,6 +122,7 @@ class TopisRoadCollector:
                         observed_distance += length
                     link_details.append({"standard_link_id": link["standard_link_id"],
                                          "service_link_id": link["service_link_id"],
+                                         "id_match_basis": link.get("id_match_basis"),
                                          "distance_m": round(length, 2), "speed_kmh": record["speed_kmh"] if record else None,
                                          "road_level": _road_level(record["speed_kmh"], link.get("traffic_class")) if record else None,
                                          "received_at": record["observed_at"] if record else None,

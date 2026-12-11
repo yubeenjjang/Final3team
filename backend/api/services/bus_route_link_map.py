@@ -157,10 +157,27 @@ def match_bus_leg(leg: Mapping[str, Any], bus: BusRouteLinkCatalog,
     path = leg.get("path")
     if not isinstance(path, list) or len(path) < 2:
         return unobserved("missing_bus_geometry")
+    # TOPIS publishes an explicit service-link -> standard-link relation.
+    # A BIS link may use either published ID. Resolve only a unique relation;
+    # all geometry, direction and road-grade checks below still apply.
+    by_service: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for item in road_links.values():
+        service_id = item.get("service_link_id")
+        if isinstance(service_id, str):
+            by_service[service_id].append(item)
     matched = []
     for seq, code in route_links:
-        link = road_links.get(code)
-        if link is None or link.get("standard_link_id") != code:
+        direct = road_links.get(code)
+        aliases = by_service.get(code, [])
+        if len(aliases) > 1:
+            return unobserved("link_identifier_ambiguous")
+        choices = {item.get("standard_link_id"): item for item in aliases}
+        if direct is not None and direct.get("standard_link_id") == code:
+            choices[code] = direct
+        if len(choices) > 1:
+            return unobserved("link_identifier_ambiguous")
+        link = next(iter(choices.values()), None)
+        if link is None:
             return unobserved("standard_link_unmatched")
         if matched and matched[-1]["end_node_id"] != link["start_node_id"]:
             return unobserved("link_direction_disconnected")
@@ -168,7 +185,8 @@ def match_bus_leg(leg: Mapping[str, Any], bus: BusRouteLinkCatalog,
             return unobserved("road_grade_ambiguous")
         if not _near_route(link["path"], path):
             return unobserved("route_geometry_or_grade_unverified")
-        matched.append({"sequence": seq, **link})
+        matched.append({"sequence": seq, "id_match_basis":
+                        "standard_link_id" if code == link["standard_link_id"] else "service_link_id", **link})
     return {"status": "mapped", "reason": None, "links": matched,
             "boundary_links_excluded": 2, "board_stop_id": stop_ids[0], "alight_stop_id": stop_ids[-1],
             "identity_source": "bis_inferred" if inferred else "provider_direct"}

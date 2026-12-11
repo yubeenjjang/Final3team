@@ -1,0 +1,66 @@
+{
+  "basis": "public CSV identity audit; full bus routes, not the four saved boarding intervals",
+  "external_api_calls": 0,
+  "files": {
+    "bus_route_links.csv": {
+      "sha256": "7518a17c65ccf7c39c1d8c250250a84cda829c1bdd1dd2e810eea11e0ca25d58",
+      "local_file_mtime_utc": "2026-12-10T03:20:03.033004+00:00"
+    },
+    "service_links.csv": {
+      "sha256": "56f0b65638e4e47211a41b332b48d722ad224f5d076ab779de23c06a22f6e5c9",
+      "local_file_mtime_utc": "2026-12-10T03:04:49.124779+00:00"
+    },
+    "standard_links.csv": {
+      "sha256": "76ea091ae789e381c1b10b2c7ee1d77f2cd74401540410379c3ef84f55976972",
+      "local_file_mtime_utc": "2026-12-10T03:04:48.940403+00:00"
+    },
+    "service_link_vertices.csv": {
+      "sha256": "f01cb9c20bade3ff69793e84abe0d9aedb5fb372c6e6723b36c4ca2dc29ab15a",
+      "local_file_mtime_utc": "2026-12-10T03:06:12.786218+00:00"
+    }
+  },
+  "global": {
+    "unique_bus_link_ids": 73602,
+    "bus_ids_in_raw_service": 1774,
+    "bus_ids_in_raw_standard": 11745,
+    "bus_ids_in_eligible_standard": 1638,
+    "bus_ids_in_eligible_service_alias_only": 23,
+    "eligible_topis_links": 2509
+  },
+  "identified_route_catalog_counts": {
+    "100100075": {
+      "unique_bus_link_ids": 222,
+      "eligible_standard_ids": 16,
+      "eligible_service_alias_only": 0,
+      "raw_standard_but_not_eligible": 175,
+      "absent_from_raw_standard_and_service": 29,
+      "excluded_standard_reasons": {
+        "service_contains_multiple_standards": 170,
+        "no_service_relation": 5
+      }
+    },
+    "100900003": {
+      "unique_bus_link_ids": 47,
+      "eligible_standard_ids": 10,
+      "eligible_service_alias_only": 0,
+      "raw_standard_but_not_eligible": 24,
+      "absent_from_raw_standard_and_service": 13,
+      "excluded_standard_reasons": {
+        "no_service_relation": 8,
+        "service_contains_multiple_standards": 16
+      }
+    },
+    "100100021": {
+      "unique_bus_link_ids": 268,
+      "eligible_standard_ids": 31,
+      "eligible_service_alias_only": 0,
+      "raw_standard_but_not_eligible": 182,
+      "absent_from_raw_standard_and_service": 52,
+      "excluded_standard_reasons": {
+        "service_contains_multiple_standards": 171,
+        "no_service_relation": 5,
+        "traffic_not_provided": 6
+      }
+    }
+  }
+}
