@@ -3,6 +3,24 @@
 from agents.healing_flow import prepare_route_recovery_from_snapshot
 
 
+def prepare_a2_with_internal_service(incident_id, *, service,
+                                     diagnosis_judge, recovery_judge):
+    """Bind the agreed backend service module without importing API/DB at startup.
+
+    service is api.services.healing, supplied by the trusted server caller.
+    A19 submission remains the caller's responsibility with an explicit actor.
+    """
+    def policy(iid):
+        value = service.healing_service.allowed_actions(iid)
+        return value.model_dump(mode="json")
+
+    return prepare_a2_from_service(
+        incident_id, load_observation=service.build_diagnosis_input,
+        load_policy=policy, diagnosis_judge=diagnosis_judge,
+        recovery_judge=recovery_judge,
+    )
+
+
 def prepare_a2_from_service(incident_id, *, load_observation, load_policy,
                             diagnosis_judge, recovery_judge):
     """Caller owns authenticated service reads; no credentials enter model input.

@@ -1,6 +1,7 @@
 """Service wiring sequence before actual authenticated deployment."""
 
 from agents.healing_service_adapter import prepare_a2_from_service
+from agents.healing_service_adapter import prepare_a2_with_internal_service
 from test_healing_input import snapshot
 from unittest.mock import Mock
 
@@ -66,3 +67,29 @@ def test_observation_read_failure_never_calls_policy_or_models():
     assert result["a19_body"] is None
     for dependency in (policy, diagnosis, recovery):
         dependency.assert_not_called()
+
+
+def test_internal_service_models_are_converted_without_submitting_plan():
+    from types import SimpleNamespace
+
+    policy = {"incident_id": "inc_case", "policy_version": "v1",
+              "allowed": [{"action": "bounded_queue_adjust"}], "not_allowed": [],
+              "active_actions": [], "limits": {"max_active_actions": 1,
+              "max_attempts_per_incident": 3, "attempts_used": 0}}
+    response = Mock()
+    response.model_dump.return_value = policy
+    backend = Mock()
+    backend.allowed_actions.return_value = response
+    service = SimpleNamespace(build_diagnosis_input=Mock(return_value=snapshot()),
+                              healing_service=backend)
+    result = prepare_a2_with_internal_service(
+        "inc_case", service=service,
+        diagnosis_judge=lambda ctx: {"cause": "capacity", "evidence_refs": [ctx["metric_id"]]},
+        recovery_judge=lambda ctx: {"decision": "select", "action": "bounded_queue_adjust",
+                                   "reason": "capacity", "evidence_refs": ctx["evidence_refs"]},
+    )
+    service.build_diagnosis_input.assert_called_once_with("inc_case")
+    assert backend.allowed_actions.call_count == 2
+    response.model_dump.assert_called_with(mode="json")
+    assert result["decision"] == "candidate"
+    backend.submit_plan.assert_not_called()
