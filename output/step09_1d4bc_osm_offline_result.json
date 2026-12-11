@@ -1,0 +1,116 @@
+{
+  "source": "OpenStreetMap Korea community Seoul non-military extract",
+  "pbf_bytes": 22705008,
+  "pbf_sha256": "6586e12284bc57e3eb111fea3414642dbdd23271d19ecee59d1e7a8e9a466767",
+  "graph": {
+    "strict_nodes": 26729,
+    "strict_edges": 27136,
+    "extended_nodes": 41226,
+    "extended_edges": 44059,
+    "way_counts": {
+      "strict": 44945,
+      "extended_only": 63891,
+      "rejected": 2737
+    },
+    "crossing_way_count": 7256,
+    "tunnel_way_count": 1025
+  },
+  "fixed_public_points": {
+    "nearest_bus_stop_m": [
+      128.67,
+      100.21
+    ]
+  },
+  "strict": {
+    "public_origin_to_nearest_public_bus_stop": {
+      "nearest_snap_m": [
+        2.91,
+        31.85
+      ],
+      "status": "disconnected"
+    },
+    "nearest_public_bus_stop_to_station_center": {
+      "nearest_snap_m": [
+        35.28,
+        8.43
+      ],
+      "status": "disconnected"
+    },
+    "independent_public_stop_pair_feasibility": {
+      "status": "self_computed_only",
+      "stop_pair_indices": [
+        0,
+        6
+      ],
+      "straight_line_m": 164.18,
+      "nearest_snap_m": [
+        10.93,
+        32.34
+      ],
+      "chosen_snap_m": [
+        10.93,
+        32.34
+      ],
+      "nodes": 5,
+      "length_m": 154.19,
+      "citydata_geometry_m": 0.0,
+      "citydata_geometry_rate": 0.0,
+      "loss_m": {
+        "outside": 0.0,
+        "overlap": 154.19,
+        "boundary": 0.0
+      },
+      "area_codes": [],
+      "fresh_rate": null,
+      "duration_min": null
+    }
+  },
+  "extended": {
+    "public_origin_to_nearest_public_bus_stop": {
+      "nearest_snap_m": [
+        2.91,
+        31.85
+      ],
+      "status": "disconnected"
+    },
+    "nearest_public_bus_stop_to_station_center": {
+      "nearest_snap_m": [
+        35.28,
+        8.43
+      ],
+      "status": "disconnected"
+    },
+    "independent_public_stop_pair_feasibility": {
+      "status": "self_computed_only",
+      "stop_pair_indices": [
+        0,
+        6
+      ],
+      "straight_line_m": 164.18,
+      "nearest_snap_m": [
+        10.93,
+        32.34
+      ],
+      "chosen_snap_m": [
+        10.93,
+        32.34
+      ],
+      "nodes": 5,
+      "length_m": 154.19,
+      "citydata_geometry_m": 0.0,
+      "citydata_geometry_rate": 0.0,
+      "loss_m": {
+        "outside": 0.0,
+        "overlap": 154.19,
+        "boundary": 0.0
+      },
+      "area_codes": [],
+      "fresh_rate": null,
+      "duration_min": null
+    }
+  },
+  "elapsed_s": 22.22,
+  "actual_kakao_access_walk_restored": 0,
+  "actual_candidate_denominator": 41,
+  "service_api_calls": 0
+}

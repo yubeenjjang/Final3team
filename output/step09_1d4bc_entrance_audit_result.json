@@ -1,0 +1,45 @@
+{
+  "entrance_near_stop_rows": 8895,
+  "station_stop_rows": 18461,
+  "entrance_rows_with_numeric_id_collision_to_bis_ars": 4945,
+  "station_id_overlap": 450,
+  "station_id_unique_a": 624,
+  "station_id_unique_b": 450,
+  "candidate_crs_join_diagnostics": {
+    "5181": {
+      "usable_pairs": 4945,
+      "median_exit_to_stop_m": 24781.61,
+      "within_300m": 0,
+      "spatial_nearest_stop_pairs": 4945,
+      "spatial_nearest_stop_median_m": 7.1,
+      "spatial_nearest_stop_within_100m": 4845
+    },
+    "5174": {
+      "usable_pairs": 4945,
+      "median_exit_to_stop_m": 24877.8,
+      "within_300m": 0,
+      "spatial_nearest_stop_pairs": 4945,
+      "spatial_nearest_stop_median_m": 105.62,
+      "spatial_nearest_stop_within_100m": 2331
+    },
+    "2097": {
+      "usable_pairs": 4945,
+      "median_exit_to_stop_m": 24655.21,
+      "within_300m": 0,
+      "spatial_nearest_stop_pairs": 4945,
+      "spatial_nearest_stop_median_m": 112.8,
+      "spatial_nearest_stop_within_100m": 2181
+    },
+    "5186": {
+      "usable_pairs": 4945,
+      "median_exit_to_stop_m": 94439.9,
+      "within_300m": 0,
+      "spatial_nearest_stop_pairs": 94,
+      "spatial_nearest_stop_median_m": 449.61,
+      "spatial_nearest_stop_within_100m": 1
+    }
+  },
+  "crs_officially_confirmed": false,
+  "actual_kakao_access_walk_restored": 0,
+  "service_api_calls": 0
+}

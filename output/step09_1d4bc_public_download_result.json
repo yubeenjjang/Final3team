@@ -1,0 +1,28 @@
+[
+  {
+    "data_id": 10045,
+    "public_page": "https://t-data.seoul.go.kr/dataprovide/trafficdataviewfile.do?data_id=10045",
+    "service_api_calls": 0,
+    "page_http": 200,
+    "option_count": 1,
+    "official_file_name": "tnSubwayEntrc.csv",
+    "file_http": 200,
+    "status": "downloaded",
+    "local_file": "open_data\\metro_entrances_and_stops.csv",
+    "bytes": 2788890,
+    "sha256": "91f757e6e5e6d572d0727b278557d617b15a62bf4d4c039c13c7590b0f34cab8"
+  },
+  {
+    "data_id": 10046,
+    "public_page": "https://t-data.seoul.go.kr/dataprovide/trafficdataviewfile.do?data_id=10046",
+    "service_api_calls": 0,
+    "page_http": 200,
+    "option_count": 1,
+    "official_file_name": "tnSubwayExitNearstn.csv",
+    "file_http": 200,
+    "status": "downloaded",
+    "local_file": "open_data\\metro_nearby_stop_exits.csv",
+    "bytes": 1401274,
+    "sha256": "9e0cbcf07549de6ee7a6a74795b2490179c9ec2e5eb0345cbbd8c63e2f470499"
+  }
+]
