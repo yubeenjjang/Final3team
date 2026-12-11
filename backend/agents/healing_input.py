@@ -15,6 +15,40 @@ from typing import Any
 _TEN_SECOND_MEASURES = ("internal_p95_ms", "upstream_p95_ms", "queue_depth")
 
 
+def _impact(data, refs):
+    if data is None or isinstance(data, Mapping) and data.get("complete") is False:
+        return {}
+    if not isinstance(data, Mapping) or data.get("complete") is not True:
+        raise ValueError("invalid impact completeness")
+    if len(refs) != 3 or data.get("metric_ids") != refs:
+        raise ValueError("impact evidence mismatch")
+    counts = ("offered_requests", "accepted_count", "valid_completed_count",
+              "rejections", "timeouts", "errors")
+    if any(type(data.get(key)) is not int or data[key] < 0 for key in counts):
+        raise ValueError("invalid impact counts")
+    offered = data["offered_requests"]
+    if offered <= 0 or any(data[key] > offered for key in counts[1:]):
+        raise ValueError("invalid impact totals")
+    expected = {"valid_completed_rate": data["valid_completed_count"] / offered,
+                "error_rate": (data["rejections"] + data["timeouts"] + data["errors"]) / offered}
+    for key, ratio in expected.items():
+        value = data.get(key)
+        if (type(value) not in (int, float) or not isfinite(value) or
+                not 0 <= value <= 1 or abs(value - ratio) > 1e-6):
+            raise ValueError("inconsistent impact rate")
+    result = {key: data[key] for key in counts}
+    lower = data.get("duplicate_ratio_lower_bound")
+    if lower is not None:
+        if type(lower) not in (int, float) or not isfinite(lower) or not 0 <= lower <= 1:
+            raise ValueError("invalid duplicate ratio lower bound")
+        result["duplicate_ratio_lower_bound"] = lower
+        # Existing Diagnosis requires a threshold witness, not an exact ratio.
+        # Below-threshold bounds cannot establish that actual duplication is low.
+        if lower >= 0.5:
+            result["duplicate_ratio"] = lower
+    return result
+
+
 def _aware_time(value: object) -> datetime:
     if not isinstance(value, str):
         raise ValueError("missing observation time")
@@ -62,6 +96,7 @@ def normalize_diagnosis_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     # Leave impact unconfirmed until the API supplies a checked full-window
     # aggregate; this also prevents R1 from using a single-slice ratio.
     facts = {key: snapshot[key] for key in _TEN_SECOND_MEASURES if key in snapshot}
+    facts.update(_impact(snapshot.get("impact_30s"), refs))
     return {"incident_id": incident_id, "metric_id": metric_id,
             "sample_count": samples, "p95_ms": p95,
             "upstream_status": detection.get("upstream_status"), **facts}

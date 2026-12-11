@@ -44,7 +44,7 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
                 "reason": "insufficient_sample", "evidence_refs": [metric_id]}
 
     # Route bodies, addresses, tokens, and upstream text stay out of the judge.
-    allowed = ("duplicate_ratio", "internal_p95_ms", "upstream_p95_ms",
+    allowed = ("duplicate_ratio", "duplicate_ratio_lower_bound", "internal_p95_ms", "upstream_p95_ms",
                "queue_depth", "upstream_status", "sample_count", *_IMPACT_COUNTS)
     facts = {key: incident[key] for key in allowed if key in incident}
     try:
