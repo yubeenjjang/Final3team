@@ -4,6 +4,7 @@ import asyncio
 import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from importlib import import_module
 from inspect import iscoroutine
 from typing import Annotated, Literal, Protocol
@@ -23,9 +24,23 @@ Name = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{1,63}$")]
 
 class UsedTool(BaseModel):
     tool: Literal["search_festivals", "get_festival", "get_crowd", "get_weather", "get_facilities",
-                  "get_official_notices", "request_return_route", "get_route_request_status"]
+                  "get_official_notices", "request_return_route", "get_route_request_status", "search_knowledge"]
     ok: bool
     error_code: Code | None = None
+
+
+class EvidenceReference(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    publisher: str | None = Field(default=None, max_length=300)
+    url: str = Field(max_length=2048)
+    checked_on: date | None = None
+
+
+class FestivalEditionEvidence(BaseModel):
+    festival_title: str = Field(min_length=1, max_length=300)
+    edition_number: int | None = Field(default=None, ge=1, le=999)
+    starts_on: date
+    ends_on: date | None = None
 
 
 class Evidence(BaseModel):
@@ -33,6 +48,13 @@ class Evidence(BaseModel):
     ref: Ref
     provider: Name
     queried_at: AwareDatetime
+    title: str | None = Field(default=None, max_length=300)
+    publisher: str | None = Field(default=None, max_length=300)
+    authored_by: Literal["team", "source"] | None = None
+    source_url: str | None = Field(default=None, max_length=2048)
+    source_checked_on: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    references: list[EvidenceReference] | None = Field(default=None, max_length=10)
+    festival_edition: FestivalEditionEvidence | None = None
 
 
 class AgentResult(BaseModel):
@@ -99,7 +121,17 @@ class FestivalAgentRunner:
         return AgentResult.model_validate(value)
 
 
-def get_runner() -> AgentRunner:
+class AssistantRunner:
+    def __init__(self, festival: AgentRunner) -> None:
+        self._festival = festival
+
+    def run(self, job: RunInput, step: Callable[[str], None]) -> AgentResult:
+        from agents.rag.assistant_chat import run_with_knowledge
+
+        return run_with_knowledge(job, step, self._festival)
+
+
+def _festival_runner() -> AgentRunner:
     configured = os.environ.get("ASSISTANT_FESTIVAL_RUNNER")
     module_name, _, function = (configured or "agents.festival_agent:run").partition(":")
     if not module_name.startswith("agents.") or not function.isidentifier():
@@ -116,3 +148,7 @@ def get_runner() -> AgentRunner:
     if configured:
         raise ValueError("Festival Agent 실행 경로를 확인해 주세요.")
     return MockFestivalRunner()
+
+
+def get_runner() -> AgentRunner:
+    return AssistantRunner(_festival_runner())

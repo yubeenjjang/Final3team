@@ -17,12 +17,111 @@ interface AssistantRun {
   message?: string;
   route_request_id?: string | null;
   route_access_token?: string | null;
+  evidence?: unknown;
   error?: { message?: string } | null;
+}
+
+interface FestivalEdition {
+  title: string;
+  number?: number;
+  startsOn: string;
+  endsOn?: string;
+}
+
+interface AssistantReference {
+  title: string;
+  publisher?: string;
+  url: string;
+  checkedAt?: string;
+}
+
+export interface AssistantSource {
+  id: string;
+  title: string;
+  publisher?: string;
+  author?: "team" | "source";
+  url?: string;
+  checkedAt?: string;
+  edition?: FestivalEdition;
+  references?: AssistantReference[];
+}
+
+function citationText(value: unknown): string | undefined {
+  return typeof value === "string" ? value.trim() || undefined : undefined;
+}
+
+function citationUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function citationDate(value: unknown): string | undefined {
+  const date = citationText(value);
+  return date && /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(date) ? date.slice(0, 10) : undefined;
+}
+
+function readEdition(value: unknown): FestivalEdition | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const fields = value as Record<string, unknown>;
+  const title = citationText(fields.festival_title);
+  const startsOn = citationDate(fields.starts_on);
+  if (!title || !startsOn) return undefined;
+  const number = fields.edition_number;
+  return {
+    title,
+    startsOn,
+    endsOn: citationDate(fields.ends_on),
+    number: typeof number === "number" && Number.isInteger(number) && number > 0 ? number : undefined,
+  };
+}
+
+function readReferences(value: unknown): AssistantReference[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const references = new Map<string, AssistantReference>();
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const title = citationText(item.title);
+    const url = citationUrl(item.url);
+    if (title && url && !references.has(url)) {
+      references.set(url, {
+        title, url, publisher: citationText(item.publisher), checkedAt: citationDate(item.checked_on),
+      });
+    }
+  }
+  return [...references.values()];
+}
+
+function readSources(evidence: unknown): AssistantSource[] {
+  if (!Array.isArray(evidence)) return [];
+  const sources = new Map<string, AssistantSource>();
+  for (const item of evidence) {
+    if (!item || typeof item !== "object") continue;
+    const id = citationText(item.ref);
+    const title = citationText(item.title);
+    if (!id || !title || sources.has(id)) continue;
+    sources.set(id, {
+      id,
+      title,
+      publisher: citationText(item.publisher),
+      author: item.authored_by === "team" || item.authored_by === "source" ? item.authored_by : undefined,
+      url: citationUrl(item.source_url),
+      checkedAt: citationDate(item.source_checked_on) ?? citationDate(item.verified_at),
+      edition: readEdition(item.festival_edition),
+      references: readReferences(item.references),
+    });
+  }
+  return [...sources.values()];
 }
 
 export interface AssistantAnswer {
   text: string;
   route?: RouteAccess;
+  sources?: AssistantSource[];
   conversation: AssistantConversation;
 }
 
@@ -98,6 +197,7 @@ export async function askAssistant(
         route: run.route_request_id && run.route_access_token
           ? { id: run.route_request_id, token: run.route_access_token }
           : undefined,
+        sources: readSources(run.evidence),
         conversation: { id: conversation_id, accessToken: run_access_token },
       };
     }
