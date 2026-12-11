@@ -66,10 +66,10 @@ def metric(at, phase="fault", *, p95=4200, queue=12):
 
 
 @pytest.fixture
-def make_incident(healing_db):
+def make_simulation(healing_db):
     engine, _, _ = healing_db
 
-    def create(*, empty=False, normal=True):
+    def create():
         sid = f"sim_{uuid4().hex[:20]}"
         start = datetime.now(timezone.utc).replace(second=0, microsecond=0) - timedelta(minutes=15)
         with engine.begin() as db:
@@ -79,10 +79,23 @@ def make_incident(healing_db):
                      offered_requests, duration_s, unique_route_keys, cache_state, code_version, started_at)
                 VALUES (:sid, :sid, 'A1', 'unique_keys', 20, 60, 600, 54, 'cold', 'test', :started)
             """), dict(sid=sid, started=start - timedelta(minutes=1)))
-        detection = DetectionInput(
-            from_at=start, to_at=start + timedelta(seconds=30), sample_count=54, p95_ms=4375,
-            threshold_exceeded_for_s=30, sample_status="valid", upstream_status="normal" if normal else "degraded",
-        )
+        return sid, start
+
+    return create
+
+
+def detection_window(start, *, normal=True):
+    return DetectionInput(
+        from_at=start, to_at=start + timedelta(seconds=30), sample_count=54, p95_ms=4375,
+        threshold_exceeded_for_s=30, sample_status="valid", upstream_status="normal" if normal else "degraded",
+    )
+
+
+@pytest.fixture
+def make_incident(make_simulation):
+    def create(*, empty=False, normal=True):
+        sid, start = make_simulation()
+        detection = detection_window(start, normal=normal)
         iid = healing.record_detection(
             detection=detection, detection_rule="p95_ms > 3000 for 30s", simulation_id=sid, test_mode=True,
             detected_at=detection.to_at, metrics=[] if empty else [
@@ -109,6 +122,16 @@ def plan_body(refs, **patch):
 
 def refs_for(iid):
     return healing.incident_detail(iid).detection["evidence_refs"]
+
+
+def add_diagnosis_case(db, sid, start, metric_ids, evidence_ids):
+    iid = f"inc_{uuid4().hex[:20]}"
+    detection = detection_window(start)
+    snapshot = {"detection": {**detection.model_dump(mode="json", by_alias=True),
+                              "evidence_refs": [f"rqm_{mid}" for mid in evidence_ids]}}
+    healing.store.add_incident(db, iid, "internal_route", sid, True, "test", detection.to_at, snapshot)
+    healing.store.link_metrics(db, iid, metric_ids)
+    return iid
 
 
 def counts(engine, iid):
@@ -143,6 +166,8 @@ def test_a2_end_to_end(client, healing_db, make_incident, monkeypatch):
                                             "phase": "fault", "window": "10s"}, headers=auth).json()
     assert [p["p95_ms"] for p in fault["series"]] == [3800, 4900, 4250]
     assert fault["evidence_refs"] == first["detection"]["evidence_refs"]
+    assert "impact_30s" not in first and "impact_30s" not in first["detection"]
+    assert "impact_30s" not in fault and "impact_30s" not in fault["series"][-1]
     inputs = healing.build_diagnosis_input(iid)
     assert inputs["metric_id"] == fault["series"][-1]["metric_id"] != fault["series"][1]["metric_id"]
     assert inputs["evidence_refs"] == [inputs["metric_id"]]
@@ -367,6 +392,118 @@ def test_a16_returns_comparison_metric_refs_but_a19_rejects_them(client, healing
     assert_error(request_plan(client, headers, urls(iid)[2], plan_body([diagnosis["metric_id"], ref])),
                  400, "EVIDENCE_REQUIRED")
     assert counts(engine, iid) == (0, 0, 0)
+
+
+def test_diagnosis_impact_aggregates_three_windows(healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, start = make_incident()
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.route_query_metrics
+            SET offered_requests = 40, accepted_count = 36, valid_completed_count = 30,
+                rejections = 4, timeouts = 5, errors = 1, unique_route_keys = 4, duplicate_ratio = 0.9
+            WHERE incident_id = :iid AND window_at = :start
+        """), dict(iid=iid, start=start))
+    refs = refs_for(iid)
+    inputs = healing.build_diagnosis_input(iid)
+    detection = inputs["detection"]
+    assert inputs["metric_id"] == refs[-1] and inputs["evidence_refs"] == [refs[-1]]
+    assert (inputs["offered_requests"], inputs["valid_completed_count"], inputs["rejections"],
+            inputs["timeouts"], inputs["duplicate_ratio"]) == (20, 18, 1, 1, 0.1)
+    assert inputs["impact_30s"] == {
+        "from": detection["from"], "to": detection["to"], "complete": True, "metric_ids": refs,
+        "offered_requests": 80, "accepted_count": 74, "valid_completed_count": 66,
+        "rejections": 6, "timeouts": 7, "errors": 1,
+        "valid_completed_rate": 0.825, "error_rate": 0.175,
+        "duplicate_ratio_lower_bound": 0.5,
+        "duplicate_ratio_rule": "1 - sum(unique_route_keys)/sum(offered_requests)",
+    }
+
+
+def test_diagnosis_impact_filters_phase_evidence_incident_and_window(make_simulation, make_incident):
+    sid, start = make_simulation()
+    other, other_sid, _ = make_incident(empty=True)
+    last_window = start + timedelta(seconds=20)
+    with healing.store.transaction() as db:
+        last = healing.store.add_metric(db, metric(last_window), sid)
+        first = healing.store.add_metric(db, metric(start), sid)
+        middle = healing.store.add_metric(db, metric(start + timedelta(seconds=10)), sid)
+        baseline = healing.store.add_metric(db, metric(last_window, "baseline"), sid)
+        after = healing.store.add_metric(db, metric(last_window, "after_action"), sid)
+        foreign = healing.store.add_metric(db, metric(last_window), other_sid, other)
+        outside = healing.store.add_metric(db, metric(start + timedelta(seconds=30)), sid)
+        unreferenced = healing.store.add_metric(db, metric(last_window, "live"), sid)
+        iid = add_diagnosis_case(
+            db, sid, start, [first, middle, last, baseline, after, outside, unreferenced],
+            [baseline, after, foreign, outside, last, middle, first],
+        )
+
+    refs = [f"rqm_{mid}" for mid in (first, middle, last)]
+    inputs = healing.build_diagnosis_input(iid)
+    assert inputs["metric_id"] == refs[-1] and inputs["evidence_refs"] == [refs[-1]]
+    impact = inputs["impact_30s"]
+    assert impact["complete"] is True and impact["metric_ids"] == refs
+    assert impact["offered_requests"] == 60
+
+
+def test_diagnosis_impact_reports_partial_totals_for_missing_window(make_simulation):
+    sid, start = make_simulation()
+    with healing.store.transaction() as db:
+        ids = [healing.store.add_metric(db, metric(start + timedelta(seconds=offset)), sid) for offset in (0, 20)]
+        iid = add_diagnosis_case(db, sid, start, ids, ids)
+
+    impact = healing.build_diagnosis_input(iid)["impact_30s"]
+    assert impact["complete"] is False and impact["metric_ids"] == [f"rqm_{mid}" for mid in ids]
+    assert (impact["offered_requests"], impact["accepted_count"], impact["valid_completed_count"],
+            impact["rejections"], impact["timeouts"], impact["errors"]) == (40, 38, 36, 2, 2, 0)
+    assert impact["valid_completed_rate"] == 0.9 and impact["error_rate"] == 0.1
+    assert impact["duplicate_ratio_lower_bound"] == pytest.approx(0.1)
+
+
+def test_diagnosis_impact_counts_both_rows_in_a_duplicate_window(make_simulation):
+    sid, start = make_simulation()
+    with healing.store.transaction() as db:
+        ids = [healing.store.add_metric(db, metric(start + timedelta(seconds=offset)), sid) for offset in (0, 20)]
+        duplicate = healing.store.add_metric(db, metric(start + timedelta(seconds=20), "live"), sid)
+        iid = add_diagnosis_case(db, sid, start, [*ids, duplicate], [duplicate, *ids])
+    duplicate_ref = f"rqm_{duplicate}"
+
+    inputs = healing.build_diagnosis_input(iid)
+    assert inputs["metric_id"] == duplicate_ref and inputs["evidence_refs"] == [duplicate_ref]
+    impact = inputs["impact_30s"]
+    assert impact["complete"] is False and impact["metric_ids"] == [f"rqm_{mid}" for mid in (*ids, duplicate)]
+    assert impact["offered_requests"] == 60
+
+
+def test_diagnosis_impact_zero_offered_has_no_ratios(healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, _ = make_incident()
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.route_query_metrics
+            SET offered_requests = 0, accepted_count = 0, valid_completed_count = 0, rejections = 0,
+                timeouts = 0, errors = 0, unique_route_keys = 0, duplicate_ratio = NULL
+            WHERE incident_id = :iid AND phase = 'fault'
+        """), dict(iid=iid))
+
+    impact = healing.build_diagnosis_input(iid)["impact_30s"]
+    assert impact["complete"] is True and impact["offered_requests"] == 0
+    assert impact["valid_completed_rate"] is impact["error_rate"] is impact["duplicate_ratio_lower_bound"] is None
+
+
+@pytest.mark.parametrize("unique_keys", [100, -100])
+def test_diagnosis_impact_out_of_range_lower_bound_is_null(healing_db, make_incident, unique_keys):
+    engine, _, _ = healing_db
+    iid, _, start = make_incident()
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.route_query_metrics SET unique_route_keys = :unique_keys
+            WHERE incident_id = :iid AND window_at = :start
+        """), dict(iid=iid, start=start, unique_keys=unique_keys))
+
+    impact = healing.build_diagnosis_input(iid)["impact_30s"]
+    assert impact["complete"] is True and impact["valid_completed_rate"] == 0.9
+    assert impact["duplicate_ratio_lower_bound"] is None
 
 
 def test_a19_rejects_real_diagnosis_from_another_incident(client, healing_db, make_incident):

@@ -1,7 +1,9 @@
-"""DB 없이 A15~A19 권한, 입력 검증과 HTTP 계약을 확인합니다."""
+"""DB 없이 A15~A19 HTTP 계약과 Diagnosis 집계의 경계값을 확인합니다."""
 
+import json
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
@@ -125,6 +127,21 @@ def test_metrics_rejects_invalid_query(client, actor, params):
     actor("admin")
     response = client.get(METRICS, params=params)
     assert (response.status_code, response.json()["error"]["code"]) == (422, "VALIDATION_ERROR")
+
+
+def test_diagnosis_impact_with_missing_key_count_is_json_serializable():
+    start = datetime(2026, 12, 11, tzinfo=timezone.utc)
+    end = start + timedelta(seconds=30)
+    counts = dict(offered_requests=Decimal(20), accepted_count=Decimal(19), valid_completed_count=Decimal(18),
+                  rejections=Decimal(1), timeouts=Decimal(1), errors=Decimal(0))
+    rows = [dict(metric_id=1, window_at=start, unique_route_keys=Decimal(5), **counts),
+            dict(metric_id=2, window_at=start + timedelta(seconds=10), unique_route_keys=None, **counts)]
+    impact = healing._diagnosis_impact(rows, {"from": start.isoformat(), "to": end.isoformat()}, start, end)
+
+    assert impact["duplicate_ratio_lower_bound"] is None
+    assert impact["valid_completed_rate"] == 0.9 and impact["error_rate"] == 0.1
+    assert all(type(impact[name]) is int for name in counts)
+    assert json.loads(json.dumps(impact)) == impact
 
 
 @pytest.mark.parametrize("error_type", [ValueError, SQLAlchemyError])

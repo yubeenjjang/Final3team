@@ -19,10 +19,10 @@ from api.schemas.healing import (
 )
 
 _WINDOW_SECONDS = {"10s": 10, "1m": 60, "5m": 300, "15m": 900}
-_COUNTS = (
+_IMPACT_COUNTS = (
     "offered_requests", "accepted_count", "valid_completed_count", "rejections", "timeouts", "errors",
-    "backend_execution_count", "shared_request_count", "cache_hits",
 )
+_COUNTS = (*_IMPACT_COUNTS, "backend_execution_count", "shared_request_count", "cache_hits")
 _MAXIMA = ("queue_depth_max", "inflight_max", "p95_ms", "internal_p95_ms", "upstream_p95_ms")
 _ROLLBACK = "거절이나 시간 초과가 늘거나 유효 완료율이 떨어짐"
 
@@ -220,8 +220,32 @@ def route_metrics(query: MetricsQuery) -> MetricsResult:
                          p95_aggregation="max_of_windows" if query.window != "10s" else None)
 
 
+def _diagnosis_impact(rows: Sequence[dict], detection: dict, start: datetime, end: datetime) -> dict:
+    slot = timedelta(seconds=_WINDOW_SECONDS["10s"])
+    complete = end - start == len(rows) * slot and all(
+        row["window_at"] == start + index * slot for index, row in enumerate(rows)
+    )
+    counts = {name: sum(int(row[name]) for row in rows) for name in _IMPACT_COUNTS}
+    offered = counts["offered_requests"]
+    unique_keys = [row["unique_route_keys"] for row in rows]
+    lower_bound = None
+    if all(count is not None for count in unique_keys):
+        # 창 사이에 겹치는 키도 각각 세므로 중복률의 하한만 구할 수 있다.
+        unique_rate = _ratio(sum(int(count) for count in unique_keys), offered)
+        if unique_rate is not None and 0 <= unique_rate <= 1:
+            lower_bound = 1 - unique_rate
+    return {
+        "from": detection["from"], "to": detection["to"], "complete": complete,
+        "metric_ids": [_metric_id(row) for row in rows], **counts,
+        "valid_completed_rate": _ratio(counts["valid_completed_count"], offered),
+        "error_rate": _ratio(counts["rejections"] + counts["timeouts"] + counts["errors"], offered),
+        "duplicate_ratio_lower_bound": lower_bound,
+        "duplicate_ratio_rule": "1 - sum(unique_route_keys)/sum(offered_requests)",
+    }
+
+
 def build_diagnosis_input(incident_id: str) -> dict | None:
-    """Diagnosis에 전달할 원시 관측과 대표 10초 지표. 일치하는 완료 행이 없으면 None."""
+    """원시 관측, 대표 10초 지표와 30초 영향 집계. 일치하는 완료 행이 없으면 None."""
     with store.transaction(read_only=True) as db:
         incident = _require_incident(db, incident_id)
         detection = incident["before_metrics"].get("detection") or {}
@@ -229,17 +253,18 @@ def build_diagnosis_input(incident_id: str) -> dict | None:
         if start is None or end is None:
             return None
         refs = set(detection["evidence_refs"])
-        rows = store.metrics(db, start, end, incident_id=incident_id)
-        metric = next((row for row in reversed(rows)
-                       if row["phase"] in store.DETECTION_PHASES and _metric_id(row) in refs), None)
-        if metric is None:
+        rows = [row for row in store.metrics(db, start, end, incident_id=incident_id)
+                if row["phase"] in store.DETECTION_PHASES and _metric_id(row) in refs]
+        if not rows:
             return None
+        metric = rows[-1]
+        impact = _diagnosis_impact(rows, detection, start, end)
     point = _series([metric], "10s")[0].model_dump(mode="json")
     point["queue_depth"] = point.pop("queue_depth_max")
     return {**point, "incident_id": incident_id, "detection_rule": incident["detection_rule"],
             "detection": detection, "sample_count": detection["sample_count"],
             "p95_ms": detection["p95_ms"], "upstream_status": detection["upstream_status"],
-            "evidence_refs": [_metric_id(metric)]}
+            "evidence_refs": [_metric_id(metric)], "impact_30s": impact}
 
 
 def _check_evidence(db: Session, incident: dict, refs: Sequence[str]) -> None:
