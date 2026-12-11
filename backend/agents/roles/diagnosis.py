@@ -9,6 +9,27 @@ from typing import Any
 
 Judge = Callable[[dict[str, Any]], Mapping[str, Any]]
 
+_IMPACT_COUNTS = ("offered_requests", "valid_completed_count", "rejections", "timeouts")
+
+
+def summarize_route_impact(incident: Mapping[str, Any]) -> dict[str, Any]:
+    """Report observed impact without inventing a low/high severity threshold."""
+    supplied = {name: incident[name] for name in _IMPACT_COUNTS if name in incident}
+    if any(not isinstance(value, int) or isinstance(value, bool) or value < 0
+           for value in supplied.values()):
+        raise ValueError("invalid impact count")
+    if len(supplied) != len(_IMPACT_COUNTS) or supplied["offered_requests"] == 0:
+        return {"status": "unconfirmed", "severity": "unclassified"}
+    offered = supplied["offered_requests"]
+    if any(supplied[name] > offered for name in _IMPACT_COUNTS[1:]):
+        raise ValueError("impact count exceeds offered requests")
+    completed = supplied["valid_completed_count"]
+    return {"status": "measured", "severity": "unclassified",
+            "offered_requests": offered, "valid_completed_count": completed,
+            "not_valid_completed_count": offered - completed,
+            "valid_completed_rate": completed / offered,
+            "rejections": supplied["rejections"], "timeouts": supplied["timeouts"]}
+
 
 def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[str, Any]:
     incident_id = incident.get("incident_id")
@@ -24,8 +45,13 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
 
     # Route bodies, addresses, tokens, and upstream text stay out of the judge.
     allowed = ("duplicate_ratio", "internal_p95_ms", "upstream_p95_ms",
-               "queue_depth", "upstream_status", "sample_count")
+               "queue_depth", "upstream_status", "sample_count", *_IMPACT_COUNTS)
     facts = {key: incident[key] for key in allowed if key in incident}
+    try:
+        impact = summarize_route_impact(incident)
+    except ValueError:
+        return {"incident_id": incident_id, "decision": "defer",
+                "reason": "invalid_metric", "evidence_refs": [metric_id]}
     duplicate_ratio = facts.get("duplicate_ratio")
     if duplicate_ratio is not None and (
         isinstance(duplicate_ratio, bool)
@@ -60,4 +86,4 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
                 "reason": "unsupported_cause", "evidence_refs": [metric_id]}
     return {"incident_id": incident_id, "decision": "diagnosed", "cause": cause,
             "reason": str(result.get("reason", ""))[:300], "facts": facts,
-            "evidence_refs": [metric_id]}
+            "evidence_refs": [metric_id], "impact": impact}
