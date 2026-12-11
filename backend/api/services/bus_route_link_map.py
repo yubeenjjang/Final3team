@@ -82,7 +82,7 @@ def _grade_ambiguous(link: Mapping[str, Any], road_links: Mapping[str, Mapping[s
     for a, b in zip(line, line[1:]):
         midpoint = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         for other in road_links.values():
-            if other["standard_link_id"] == link["standard_link_id"] or other["road_grade"] == link["road_grade"]:
+            if other is link or other["road_grade"] == link["road_grade"]:
                 continue
             points = other["path"]
             for start, end in zip(points, points[1:]):
@@ -96,7 +96,8 @@ def _grade_ambiguous(link: Mapping[str, Any], road_links: Mapping[str, Mapping[s
 
 
 def match_bus_leg(leg: Mapping[str, Any], bus: BusRouteLinkCatalog,
-                  road_links: Mapping[str, Mapping[str, Any]], *, allow_inferred: bool = False) -> dict[str, Any]:
+                  road_links: Mapping[str, Mapping[str, Any]], *, allow_inferred: bool = False,
+                  unmatched_reasons: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Return only full interior links of a uniquely identified boarding interval."""
     route_id = leg.get("route_id")
     raw_stops = leg.get("stops")
@@ -161,12 +162,22 @@ def match_bus_leg(leg: Mapping[str, Any], bus: BusRouteLinkCatalog,
     # A BIS link may use either published ID. Resolve only a unique relation;
     # all geometry, direction and road-grade checks below still apply.
     by_service: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    by_group_first: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    group_members: set[str] = set()
     for item in road_links.values():
+        group = item.get("standard_link_ids")
+        if isinstance(group, list) and len(group) > 1:
+            by_group_first[group[0]].append(item)
+            group_members.update(group)
+            continue
         service_id = item.get("service_link_id")
         if isinstance(service_id, str):
             by_service[service_id].append(item)
     matched = []
-    for seq, code in route_links:
+    used_services = set()
+    offset = 0
+    while offset < len(route_links):
+        seq, code = route_links[offset]
         direct = road_links.get(code)
         aliases = by_service.get(code, [])
         if len(aliases) > 1:
@@ -174,19 +185,41 @@ def match_bus_leg(leg: Mapping[str, Any], bus: BusRouteLinkCatalog,
         choices = {item.get("standard_link_id"): item for item in aliases}
         if direct is not None and direct.get("standard_link_id") == code:
             choices[code] = direct
-        if len(choices) > 1:
+        groups = by_group_first.get(code, [])
+        if len(choices) + len(groups) > 1:
             return unobserved("link_identifier_ambiguous")
         link = next(iter(choices.values()), None)
+        if groups:
+            link = groups[0]
+            standard_ids = link["standard_link_ids"]
+            if len(route_links) - offset < len(standard_ids):
+                return unobserved("partial_service_link")
+            if [item[1] for item in route_links[offset:offset + len(standard_ids)]] != standard_ids:
+                return unobserved("service_standard_sequence_mismatch")
         if link is None:
-            return unobserved("standard_link_unmatched")
+            if code in group_members:
+                return unobserved("partial_service_link")
+            return unobserved((unmatched_reasons or {}).get(code, "link_absent_from_topis_source"))
         if matched and matched[-1]["end_node_id"] != link["start_node_id"]:
             return unobserved("link_direction_disconnected")
         if _grade_ambiguous(link, road_links):
             return unobserved("road_grade_ambiguous")
         if not _near_route(link["path"], path):
             return unobserved("route_geometry_or_grade_unverified")
+        if groups:
+            from api.services.bus_route_identity import _position_on_path
+            provider_points = [(float(point[0]), float(point[1])) for point in path]
+            progress = [_position_on_path((float(point[0]), float(point[1])), provider_points)[1]
+                        for point in link["path"]]
+            if progress[-1] <= progress[0] + 1 or any(b + 1 < a for a, b in zip(progress, progress[1:])):
+                return unobserved("service_path_direction_mismatch")
+        if link["service_link_id"] in used_services:
+            return unobserved("repeated_service_link_on_leg")
+        used_services.add(link["service_link_id"])
         matched.append({"sequence": seq, "id_match_basis":
+                        "standard_link_group" if groups else
                         "standard_link_id" if code == link["standard_link_id"] else "service_link_id", **link})
+        offset += len(link["standard_link_ids"]) if groups else 1
     return {"status": "mapped", "reason": None, "links": matched,
             "boundary_links_excluded": 2, "board_stop_id": stop_ids[0], "alight_stop_id": stop_ids[-1],
             "identity_source": "bis_inferred" if inferred else "provider_direct"}

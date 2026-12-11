@@ -23,9 +23,14 @@ ROAD_CACHE_TTL = timedelta(seconds=60)
 class TopisRoadCollector:
     def __init__(self, links: Sequence[Mapping[str, Any]],
                  fetch_xml: Callable[[str], Awaitable[bytes]],
-                 acquire_quota: Callable[[], bool]):
+                 acquire_quota: Callable[[], bool], *,
+                 boarded_groups: Sequence[Mapping[str, Any]] = (),
+                 unmatched_reasons: Mapping[str, str] | None = None):
         self._links = list(links)
         self._by_standard = {link["standard_link_id"]: link for link in links}
+        self._by_road_key = {**self._by_standard,
+                             **{link["observation_key"]: link for link in boarded_groups}}
+        self._unmatched_reasons = unmatched_reasons or {}
         self._fetch_xml = fetch_xml
         self._acquire_quota = acquire_quota
         self._lock = asyncio.Lock()
@@ -37,7 +42,7 @@ class TopisRoadCollector:
         calls = failures = 0
         async with self._lock:
             for standard_id in selected:
-                link = self._by_standard[standard_id]
+                link = self._by_road_key[standard_id]
                 service_id = link["service_link_id"]
                 cached = self._cache.get(service_id)
                 if cached and timedelta(0) <= now - cached[0] < ROAD_CACHE_TTL:
@@ -94,11 +99,13 @@ class TopisRoadCollector:
             legs = []
             for leg in candidate.get("legs") or []:
                 if isinstance(leg, Mapping) and leg.get("mode") == "bus":
-                    result = match_bus_leg(leg, bus, self._by_standard, allow_inferred=True)
+                    result = match_bus_leg(leg, bus, self._by_road_key, allow_inferred=True,
+                                           unmatched_reasons=self._unmatched_reasons)
                     legs.append((leg, result))
                     for link in result["links"]:
-                        if link["standard_link_id"] not in requested:
-                            requested.append(link["standard_link_id"])
+                        key = link.get("observation_key") or link["standard_link_id"]
+                        if key not in requested:
+                            requested.append(key)
             matches.append((candidate.get("candidate_id"), legs))
         observations, calls, failures, selected_count = await self._read_links(requested, now)
         results = []
@@ -116,11 +123,12 @@ class TopisRoadCollector:
                 link_details = []
                 for link in match["links"]:
                     length = sum(point_distance_m(*a, *b) for a, b in zip(link["path"], link["path"][1:]))
-                    record = observations.get(link["standard_link_id"])
+                    record = observations.get(link.get("observation_key") or link["standard_link_id"])
                     if record is not None:
                         matched_distance += length
                         observed_distance += length
                     link_details.append({"standard_link_id": link["standard_link_id"],
+                                         "standard_link_ids": link.get("standard_link_ids") or [link["standard_link_id"]],
                                          "service_link_id": link["service_link_id"],
                                          "id_match_basis": link.get("id_match_basis"),
                                          "distance_m": round(length, 2), "speed_kmh": record["speed_kmh"] if record else None,

@@ -1,0 +1,51 @@
+{
+  "basis": "public full-route CSVs, not the saved actual boarding intervals",
+  "external_service_api_calls": 0,
+  "one_to_one_services": 2509,
+  "eligible_one_to_many_services": 2806,
+  "standard_ids_in_eligible_groups": 8279,
+  "public_full_route_potential": {
+    "100100075": {
+      "full_route_link_occurrences": 222,
+      "one_to_one_link_occurrences": 16,
+      "complete_one_to_many_group_occurrences": 36,
+      "complete_one_to_many_service_links": 36,
+      "standard_ids_in_complete_groups": 118,
+      "unmatched_reason_counts_for_unique_route_ids": {
+        "service_relation_missing": 4,
+        "service_node_direction_invalid": 9,
+        "service_relation_unverified": 4,
+        "service_road_grade_ambiguous": 6
+      }
+    },
+    "100900003": {
+      "full_route_link_occurrences": 48,
+      "one_to_one_link_occurrences": 10,
+      "complete_one_to_many_group_occurrences": 1,
+      "complete_one_to_many_service_links": 1,
+      "standard_ids_in_complete_groups": 2,
+      "unmatched_reason_counts_for_unique_route_ids": {
+        "service_relation_missing": 8,
+        "service_node_direction_invalid": 9
+      }
+    },
+    "100100021": {
+      "full_route_link_occurrences": 268,
+      "one_to_one_link_occurrences": 31,
+      "complete_one_to_many_group_occurrences": 46,
+      "complete_one_to_many_service_links": 46,
+      "standard_ids_in_complete_groups": 122,
+      "unmatched_reason_counts_for_unique_route_ids": {
+        "service_road_grade_ambiguous": 3,
+        "service_node_direction_invalid": 8,
+        "traffic_not_provided": 6,
+        "service_relation_missing": 5
+      }
+    }
+  },
+  "actual_saved_kakao_leg_count": 12,
+  "actual_saved_identified_leg_count": 4,
+  "actual_replayable_boarding_intervals": 0,
+  "actual_verified_one_to_many_mappings": null,
+  "fresh_topis_observation_coverage": null
+}

@@ -11,6 +11,7 @@ from api.providers.quota import QuotaGuard
 from api.providers.seoul_road_traffic import _BASE_URL
 from api.providers.tourapi import _KeyRedactor
 from api.services.bus_route_link_map import load_bus_route_catalog
+from api.services.topis_boarded_catalog import load_topis_boarded_groups
 from api.services.topis_road_catalog import load_topis_links
 from api.services.topis_road_collection import TopisRoadCollector
 
@@ -24,6 +25,9 @@ def _services(folder_name: str, key: str):
     folder = Path(folder_name)
     roads = load_topis_links(folder / "service_links.csv", folder / "standard_links.csv",
                              folder / "service_link_vertices.csv")
+    groups, unmatched = load_topis_boarded_groups(
+        folder / "service_links.csv", folder / "standard_links.csv",
+        folder / "service_link_vertices.csv", roads)
     bus = load_bus_route_catalog(folder)
     quota = QuotaGuard(info=True)  # shared with existing TOPIS incident requests
 
@@ -40,7 +44,8 @@ def _services(folder_name: str, key: str):
             raise ValueError("invalid TOPIS response")
         return response.content
 
-    return TopisRoadCollector(roads, fetch_xml, lambda: quota.try_acquire("seoul_topis")), bus
+    return TopisRoadCollector(roads, fetch_xml, lambda: quota.try_acquire("seoul_topis"),
+                              boarded_groups=groups, unmatched_reasons=unmatched), bus
 
 
 async def route_road_observations(candidates):
