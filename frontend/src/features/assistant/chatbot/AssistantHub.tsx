@@ -18,6 +18,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { storeRouteAccess } from "@/features/routes/return/api";
+import { AssistantSources } from "./AssistantSources";
 import {
   askAssistant,
   type AssistantAnswer,
@@ -158,7 +159,10 @@ export function AssistantHub() {
                     {turn.status === "running" ? (
                       <p role="status" className="font-semibold text-ink/70">답변을 준비하고 있어요…</p>
                     ) : turn.status === "succeeded" ? (
-                      <p className="whitespace-pre-wrap">{turn.answer.text}</p>
+                      <>
+                        <p className="whitespace-pre-wrap">{turn.answer.text}</p>
+                        <AssistantSources sources={turn.answer.sources} />
+                      </>
                     ) : (
                       <div>
                         <p role="alert">{turn.message}</p>

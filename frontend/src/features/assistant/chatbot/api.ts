@@ -17,12 +17,58 @@ interface AssistantRun {
   message?: string;
   route_request_id?: string | null;
   route_access_token?: string | null;
+  evidence?: unknown;
   error?: { message?: string } | null;
+}
+
+export interface AssistantSource {
+  id: string;
+  title: string;
+  publisher?: string;
+  author?: "team" | "source";
+  url?: string;
+  checkedAt?: string;
+}
+
+function citationText(value: unknown): string | undefined {
+  return typeof value === "string" ? value.trim() || undefined : undefined;
+}
+
+function citationUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readSources(evidence: unknown): AssistantSource[] {
+  if (!Array.isArray(evidence)) return [];
+  const sources = new Map<string, AssistantSource>();
+  for (const item of evidence) {
+    if (!item || typeof item !== "object") continue;
+    const id = citationText(item.ref);
+    const title = citationText(item.title);
+    if (!id || !title || sources.has(id)) continue;
+    const checkedAt = citationText(item.source_checked_on) ?? citationText(item.verified_at);
+    sources.set(id, {
+      id,
+      title,
+      publisher: citationText(item.publisher),
+      author: item.authored_by === "team" || item.authored_by === "source" ? item.authored_by : undefined,
+      url: citationUrl(item.source_url),
+      checkedAt: checkedAt && /^\d{4}-\d{2}-\d{2}/.test(checkedAt) ? checkedAt.slice(0, 10) : undefined,
+    });
+  }
+  return [...sources.values()];
 }
 
 export interface AssistantAnswer {
   text: string;
   route?: RouteAccess;
+  sources?: AssistantSource[];
   conversation: AssistantConversation;
 }
 
@@ -98,6 +144,7 @@ export async function askAssistant(
         route: run.route_request_id && run.route_access_token
           ? { id: run.route_request_id, token: run.route_access_token }
           : undefined,
+        sources: readSources(run.evidence),
         conversation: { id: conversation_id, accessToken: run_access_token },
       };
     }

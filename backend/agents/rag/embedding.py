@@ -11,7 +11,7 @@ MODEL = "text-embedding-3-small"
 DIMENSIONS = 1024
 
 
-def embed_texts(texts: list[str], api_key: str) -> tuple[list[list[float]], dict]:
+def embed_texts(texts: list[str], api_key: str, *, timeout: float = 30) -> tuple[list[list[float]], dict]:
     """Return vectors in input order; do not store or log the API key."""
     if not texts or any(not isinstance(text, str) or not text.strip() for text in texts):
         raise ValueError("embedding input must contain nonempty text")
@@ -24,7 +24,7 @@ def embed_texts(texts: list[str], api_key: str) -> tuple[list[list[float]], dict
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         body = json.load(response)
     vectors = [item["embedding"] for item in sorted(body["data"], key=lambda item: item["index"])]
     if (len(vectors) != len(texts)
