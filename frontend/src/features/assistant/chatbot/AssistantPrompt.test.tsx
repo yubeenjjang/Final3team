@@ -43,6 +43,36 @@ describe("F9 assistant flow", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows the selected festival edition and its specific reference links", async () => {
+    render(<AssistantPrompt festivalId="fst_k01gwang2026" />);
+    reply(run, 202);
+    reply({
+      run_status: "succeeded",
+      answer: "행사 요금은 무료입니다.",
+      evidence: [{
+        ref: "festival-guide",
+        title: "광화문 마켓 이용 안내",
+        authored_by: "team",
+        source_url: "https://example.test/general-guide",
+        festival_edition: {
+          festival_title: "2026 광화문 마켓", edition_number: 5,
+          starts_on: "2026-12-11", ends_on: "2027-01-10",
+        },
+        references: [
+          { title: "서울시 축제 안내", publisher: "서울특별시", url: "https://example.test/event-info" },
+          { title: "관광 안내", publisher: "서울 공식 관광정보", url: "https://example.test/tourism" },
+        ],
+      }],
+    });
+    submit("2026 광화문 마켓은 입장료가 있나요?");
+    await advance(1000);
+
+    expect(screen.getByText(/개최 회차 · 2026 광화문 마켓 제5회 · 2026-12-11 ~ 2027-01-10/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "서울시 축제 안내" })).toHaveAttribute("href", "https://example.test/event-info");
+    expect(screen.getByRole("link", { name: "관광 안내" })).toHaveAttribute("href", "https://example.test/tourism");
+    expect(screen.queryByRole("link", { name: "광화문 마켓 이용 안내" })).not.toBeInTheDocument();
+  });
+
   it("shows cited guides with their authors and only links to safe HTTPS sources", async () => {
     render(<AssistantPrompt />);
     reply(run, 202);

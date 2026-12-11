@@ -4,6 +4,7 @@ import asyncio
 import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from importlib import import_module
 from inspect import iscoroutine
 from typing import Annotated, Literal, Protocol
@@ -28,6 +29,20 @@ class UsedTool(BaseModel):
     error_code: Code | None = None
 
 
+class EvidenceReference(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    publisher: str | None = Field(default=None, max_length=300)
+    url: str = Field(max_length=2048)
+    checked_on: date | None = None
+
+
+class FestivalEditionEvidence(BaseModel):
+    festival_title: str = Field(min_length=1, max_length=300)
+    edition_number: int | None = Field(default=None, ge=1, le=999)
+    starts_on: date
+    ends_on: date | None = None
+
+
 class Evidence(BaseModel):
     type: Name
     ref: Ref
@@ -38,6 +53,8 @@ class Evidence(BaseModel):
     authored_by: Literal["team", "source"] | None = None
     source_url: str | None = Field(default=None, max_length=2048)
     source_checked_on: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    references: list[EvidenceReference] | None = Field(default=None, max_length=10)
+    festival_edition: FestivalEditionEvidence | None = None
 
 
 class AgentResult(BaseModel):

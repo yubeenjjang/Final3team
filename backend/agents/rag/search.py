@@ -7,6 +7,7 @@ only retrieves evidence; answer generation and source acceptance are separate.
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime
 
 from api.festival_visibility import PUBLIC_FESTIVAL_SQL
@@ -196,7 +197,8 @@ def search_common_safety_evidence(
 # applying the more restrictive publication contract for A06 knowledge packs.
 CHAT_SEARCH_SQL = f"""
 SELECT d.document_id, d.title, d.source_url, d.publisher, d.authored_by, d.basis_sources,
-       d.festival_id, c.chunk_id, c.content, c.embedding <=> %(vector)s::vector AS distance
+       d.festival_id, c.chunk_id, c.content, c.embedding <=> %(vector)s::vector AS distance,
+       c.metadata->'source_urls', f.title, f.start_date, f.end_date
 FROM public.rag_chunks AS c
 JOIN public.rag_documents AS d ON d.document_id = c.document_id
 LEFT JOIN public.festivals AS f ON f.festival_id = d.festival_id
@@ -234,6 +236,68 @@ CHAT_CATEGORIES = {
 }
 
 
+CATALOG_EDITION_SQL = f"""
+WITH catalog AS (
+    SELECT f.festival_id, f.start_date,
+           lower(regexp_replace(
+               regexp_replace(f.title,
+                   '^[[:space:]]*20[0-9][0-9]년?[[:space:]]*|[[:space:]]+20[0-9][0-9]년?[[:space:]]*$',
+                   '', 'g'),
+               '[^a-zA-Z0-9가-힣]', '', 'g')) AS name
+    FROM public.festivals AS f
+    WHERE {PUBLIC_FESTIVAL_SQL}
+      AND f.published_at <= %(now)s AND f.start_date IS NOT NULL
+), candidates AS (
+    SELECT festival_id, start_date, name,
+           length(name) >= 3 AND strpos(%(question)s, name) > 0 AS mentioned
+    FROM catalog
+)
+SELECT festival_id, start_date, name, mentioned
+FROM candidates
+WHERE mentioned OR festival_id = %(selected)s
+"""
+
+_EXPLICIT_YEAR = re.compile(r"(?<!\d)(20\d{2})(?!\d)")
+_RELATIVE_YEAR = re.compile(
+    r"(?<![가-힣])(?:재작년|작년|올해|금년|내년)(?=(?:에도|에는|에|의|도|은|는|부터|까지)?(?:[^가-힣]|$))"
+)
+_CURRENT_SELECTION = re.compile(r"(?:이|그|해당)\s*(?:축제|행사|마켓)|여기")
+_YEAR_OFFSETS = {"재작년": -2, "작년": -1, "올해": 0, "금년": 0, "내년": 1}
+
+
+def resolve_chat_edition(connection, *, question: str, as_of: datetime,
+                         festival_id: str | None) -> str | None:
+    """Resolve one published catalog occurrence without guessing between names or years."""
+    years = {int(year) for year in _EXPLICIT_YEAR.findall(question)}
+    if not years:
+        years = {as_of.year + _YEAR_OFFSETS[word] for word in _RELATIVE_YEAR.findall(question)}
+    if len(years) > 1:
+        return None
+    year = next(iter(years), None)
+    compact_question = re.sub(r"[^a-z0-9가-힣]", "", question.casefold())
+    with connection.cursor() as cursor:
+        cursor.execute(CATALOG_EDITION_SQL, {
+            "question": compact_question, "now": as_of, "selected": festival_id,
+        })
+        candidates = cursor.fetchall()
+
+    names = {name for _, _, name, mentioned in candidates if mentioned}
+    # An official short name can appear inside a more specific festival name.
+    names = {name for name in names if not any(name != other and name in other for other in names)}
+    if len(names) > 1:
+        return None
+    if names:
+        matches = [ident for ident, starts, name, _ in candidates
+                   if name in names and (year is None or starts.year == year)]
+        if festival_id in matches:
+            return festival_id
+        return matches[0] if len(matches) == 1 else None
+    if year is not None and not _CURRENT_SELECTION.search(question):
+        return None
+    return next((ident for ident, starts, _, _ in candidates
+                 if ident == festival_id and (year is None or starts.year == year)), None)
+
+
 def search_chat_evidence(connection, *, category, query_vector, as_of, embedding_model,
                          embedding_version, festival_id=None, app_version=None, max_distance=0.35):
     """Return the strongest publishable chunk for a classified A06 intent."""
@@ -255,4 +319,5 @@ def search_chat_evidence(connection, *, category, query_vector, as_of, embedding
     return dict(zip((
         "document_id", "title", "source_url", "publisher", "authored_by", "basis_sources",
         "festival_id", "chunk_id", "content", "cosine_distance",
+        "chunk_source_urls", "festival_title", "edition_start", "edition_end",
     ), row, strict=True))

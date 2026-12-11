@@ -21,6 +21,20 @@ interface AssistantRun {
   error?: { message?: string } | null;
 }
 
+interface FestivalEdition {
+  title: string;
+  number?: number;
+  startsOn: string;
+  endsOn?: string;
+}
+
+interface AssistantReference {
+  title: string;
+  publisher?: string;
+  url: string;
+  checkedAt?: string;
+}
+
 export interface AssistantSource {
   id: string;
   title: string;
@@ -28,6 +42,8 @@ export interface AssistantSource {
   author?: "team" | "source";
   url?: string;
   checkedAt?: string;
+  edition?: FestivalEdition;
+  references?: AssistantReference[];
 }
 
 function citationText(value: unknown): string | undefined {
@@ -44,6 +60,42 @@ function citationUrl(value: unknown): string | undefined {
   }
 }
 
+function citationDate(value: unknown): string | undefined {
+  const date = citationText(value);
+  return date && /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(date) ? date.slice(0, 10) : undefined;
+}
+
+function readEdition(value: unknown): FestivalEdition | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const fields = value as Record<string, unknown>;
+  const title = citationText(fields.festival_title);
+  const startsOn = citationDate(fields.starts_on);
+  if (!title || !startsOn) return undefined;
+  const number = fields.edition_number;
+  return {
+    title,
+    startsOn,
+    endsOn: citationDate(fields.ends_on),
+    number: typeof number === "number" && Number.isInteger(number) && number > 0 ? number : undefined,
+  };
+}
+
+function readReferences(value: unknown): AssistantReference[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const references = new Map<string, AssistantReference>();
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const title = citationText(item.title);
+    const url = citationUrl(item.url);
+    if (title && url && !references.has(url)) {
+      references.set(url, {
+        title, url, publisher: citationText(item.publisher), checkedAt: citationDate(item.checked_on),
+      });
+    }
+  }
+  return [...references.values()];
+}
+
 function readSources(evidence: unknown): AssistantSource[] {
   if (!Array.isArray(evidence)) return [];
   const sources = new Map<string, AssistantSource>();
@@ -52,14 +104,15 @@ function readSources(evidence: unknown): AssistantSource[] {
     const id = citationText(item.ref);
     const title = citationText(item.title);
     if (!id || !title || sources.has(id)) continue;
-    const checkedAt = citationText(item.source_checked_on) ?? citationText(item.verified_at);
     sources.set(id, {
       id,
       title,
       publisher: citationText(item.publisher),
       author: item.authored_by === "team" || item.authored_by === "source" ? item.authored_by : undefined,
       url: citationUrl(item.source_url),
-      checkedAt: checkedAt && /^\d{4}-\d{2}-\d{2}/.test(checkedAt) ? checkedAt.slice(0, 10) : undefined,
+      checkedAt: citationDate(item.source_checked_on) ?? citationDate(item.verified_at),
+      edition: readEdition(item.festival_edition),
+      references: readReferences(item.references),
     });
   }
   return [...sources.values()];
