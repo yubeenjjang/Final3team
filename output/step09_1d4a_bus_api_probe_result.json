@@ -1,0 +1,46 @@
+{
+  "probe_at_kst": "2026-12-11T16:05:54.100053+09:00",
+  "quota_verified": false,
+  "route_id_source": "retained_identified_bis_leg",
+  "molit": {
+    "status": "received",
+    "http_status": 400,
+    "http_attempts": 1,
+    "content_type": "application/json",
+    "format": "json",
+    "row_count": 0,
+    "fields": [],
+    "postprocessed_error_envelope": true,
+    "top_level_fields": [
+      "OpenAPI_ServiceResponse"
+    ],
+    "result_code": ""
+  },
+  "seoul_location": {
+    "status": "received",
+    "http_status": 401,
+    "http_attempts": 1,
+    "content_type": "application/json",
+    "format": "json",
+    "row_count": 0,
+    "fields": [],
+    "postprocessed_error_envelope": true,
+    "crowding_counts": {
+      "0": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0
+    },
+    "gps_present_count": 0,
+    "vehicle_id_present_count": 0,
+    "station_id_present_count": 0,
+    "source_time_present_count": 0,
+    "top_level_fields": [
+      "error",
+      "message",
+      "status"
+    ],
+    "result_code": ""
+  }
+}

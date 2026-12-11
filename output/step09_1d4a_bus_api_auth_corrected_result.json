@@ -1,0 +1,65 @@
+{
+  "probe_at_kst": "2026-12-11T16:07:15.269372+09:00",
+  "quota_verified": false,
+  "route_id_source": "retained_identified_bis_leg",
+  "molit": {
+    "status": "received",
+    "http_status": 400,
+    "http_attempts": 1,
+    "content_type": "application/json",
+    "format": "json",
+    "row_count": 0,
+    "fields": [],
+    "postprocessed_error_envelope": true,
+    "top_level_fields": [
+      "OpenAPI_ServiceResponse"
+    ],
+    "result_code": ""
+  },
+  "seoul_location": {
+    "status": "received",
+    "http_status": 200,
+    "http_attempts": 1,
+    "content_type": "application/xml",
+    "format": "xml",
+    "row_count": 31,
+    "fields": [
+      "busType",
+      "congetion",
+      "dataTm",
+      "fullSectDist",
+      "gpsX",
+      "gpsY",
+      "isFullFlag",
+      "islastyn",
+      "isrunyn",
+      "lastStTm",
+      "lastStnId",
+      "nextStId",
+      "nextStTm",
+      "plainNo",
+      "posX",
+      "posY",
+      "rtDist",
+      "sectDist",
+      "sectOrd",
+      "sectionId",
+      "stopFlag",
+      "trnstnid",
+      "vehId"
+    ],
+    "crowding_counts": {
+      "0": 0,
+      "3": 25,
+      "4": 6,
+      "5": 0,
+      "6": 0
+    },
+    "gps_present_count": 31,
+    "vehicle_id_present_count": 31,
+    "station_id_present_count": 31,
+    "source_time_present_count": 31,
+    "root_tag": "ServiceResult",
+    "result_code": ""
+  }
+}
