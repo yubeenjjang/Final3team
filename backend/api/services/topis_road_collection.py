@@ -94,7 +94,7 @@ class TopisRoadCollector:
             legs = []
             for leg in candidate.get("legs") or []:
                 if isinstance(leg, Mapping) and leg.get("mode") == "bus":
-                    result = match_bus_leg(leg, bus, self._by_standard)
+                    result = match_bus_leg(leg, bus, self._by_standard, allow_inferred=True)
                     legs.append((leg, result))
                     for link in result["links"]:
                         if link["standard_link_id"] not in requested:
@@ -127,6 +127,7 @@ class TopisRoadCollector:
                                          "received_at": record["observed_at"] if record else None,
                                          "source_observed_at": None})
                 details.append({"status": match["status"], "reason": match["reason"],
+                                "identity_source": match.get("identity_source"),
                                 "board_stop_id": match.get("board_stop_id"),
                                 "alight_stop_id": match.get("alight_stop_id"),
                                 "interior_link_count": len(match["links"]),
@@ -143,6 +144,7 @@ class TopisRoadCollector:
                                             for leg, _ in legs) else None,
                             "observed_duration_min": None, "time_coverage": None,
                             "time_unobserved_reason": "no_measured_bus_link_times",
+                            "source_freshness": "unverified", "fresh_distance_coverage": None,
                             "road_congestion_score": None, "included_in_score": False, "legs": details})
         return {"source": "seoul_topis", "candidate_road_observations": results,
                 "unique_verified_links": len(requested), "selected_links": selected_count,

@@ -96,52 +96,79 @@ def _grade_ambiguous(link: Mapping[str, Any], road_links: Mapping[str, Mapping[s
 
 
 def match_bus_leg(leg: Mapping[str, Any], bus: BusRouteLinkCatalog,
-                  road_links: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+                  road_links: Mapping[str, Mapping[str, Any]], *, allow_inferred: bool = False) -> dict[str, Any]:
     """Return only full interior links of a uniquely identified boarding interval."""
     route_id = leg.get("route_id")
-    if not isinstance(route_id, str) or route_id not in bus.names:
-        return {"status": "unobserved", "reason": "route_id_unmatched", "links": []}
-    if not isinstance(leg.get("line"), str) or leg["line"].strip() != bus.names[route_id]:
-        return {"status": "unobserved", "reason": "route_name_mismatch", "links": []}
     raw_stops = leg.get("stops")
-    if not isinstance(raw_stops, list) or len(raw_stops) < 2 or any(
-            not isinstance(stop, Mapping) or not isinstance(stop.get("id"), str) for stop in raw_stops):
-        return {"status": "unobserved", "reason": "stop_ids_missing", "links": []}
-    stop_ids = [stop["id"] for stop in raw_stops]
+    has_direct_ids = (isinstance(route_id, str) and isinstance(raw_stops, list) and len(raw_stops) >= 2
+                      and all(isinstance(stop, Mapping) and isinstance(stop.get("id"), str)
+                              for stop in raw_stops))
+    inferred = False
+    if not has_direct_ids and allow_inferred:
+        # The identifier checks the original provider path against BIS stop
+        # positions. Never copy BIS positions into provider stop objects.
+        from api.services.bus_route_identity import identify_bus_leg
+
+        identity = identify_bus_leg(leg, bus)
+        if identity["status"] != "identified":
+            return {"status": "unobserved", "reason": identity["reason"], "links": []}
+        route_id = identity["route_id"]
+        stop_ids = identity["stop_ids"]
+        inferred = True
+    def unobserved(reason: str) -> dict[str, Any]:
+        return {"status": "unobserved", "reason": reason, "links": [],
+                "identity_source": "bis_inferred" if inferred else "provider_direct" if has_direct_ids else None}
+    if not isinstance(route_id, str) or route_id not in bus.names:
+        return unobserved("route_id_unmatched")
+    if not inferred and (not isinstance(leg.get("line"), str) or leg["line"].strip() != bus.names[route_id]):
+        return unobserved("route_name_mismatch")
+    if not inferred and (not isinstance(raw_stops, list) or len(raw_stops) < 2 or any(
+            not isinstance(stop, Mapping) or not isinstance(stop.get("id"), str) for stop in raw_stops)):
+        return unobserved("stop_ids_missing")
+    if not inferred:
+        stop_ids = [stop["id"] for stop in raw_stops]
     ordered = bus.stops.get(route_id, [])
     occurrences = [ordered[index:index + len(stop_ids)] for index in range(len(ordered) - len(stop_ids) + 1)
                    if [item[1] for item in ordered[index:index + len(stop_ids)]] == stop_ids]
     if len(occurrences) != 1:
-        return {"status": "unobserved", "reason": "ambiguous_or_missing_stop_sequence", "links": []}
+        return unobserved("ambiguous_or_missing_stop_sequence")
     selected_stops = occurrences[0]
     if len({item[1] for item in selected_stops}) != len(selected_stops):
-        return {"status": "unobserved", "reason": "repeated_stop_on_loop", "links": []}
+        return unobserved("repeated_stop_on_loop")
     for raw, (_, code, _) in zip(raw_stops, selected_stops):
         position = bus.stop_locations.get(code)
-        if position is None or not isinstance(raw.get("lat"), (int, float)) or not isinstance(raw.get("lng"), (int, float)):
-            return {"status": "unobserved", "reason": "stop_position_missing", "links": []}
+        if position is None:
+            return unobserved("stop_position_missing")
+        if inferred:
+            # The original provider path already supplied independent spatial
+            # evidence in identify_bus_leg; BIS coordinates are not re-used
+            # as fabricated provider stop coordinates here.
+            continue
+        if not isinstance(raw.get("lat"), (int, float)) or not isinstance(raw.get("lng"), (int, float)):
+            return unobserved("stop_position_missing")
         if point_distance_m(*position, raw["lat"], raw["lng"]) > 80:
-            return {"status": "unobserved", "reason": "stop_position_mismatch", "links": []}
+            return unobserved("stop_position_mismatch")
     first_seq, last_seq = selected_stops[0][2], selected_stops[-1][2]
     if first_seq >= last_seq:
-        return {"status": "unobserved", "reason": "invalid_travel_direction", "links": []}
+        return unobserved("invalid_travel_direction")
     route_links = [(seq, code) for seq, code in bus.links.get(route_id, []) if first_seq < seq < last_seq]
     if not route_links or [seq for seq, _ in route_links] != list(range(first_seq + 1, last_seq)):
-        return {"status": "unobserved", "reason": "no_complete_interior_links", "links": []}
+        return unobserved("no_complete_interior_links")
     path = leg.get("path")
     if not isinstance(path, list) or len(path) < 2:
-        return {"status": "unobserved", "reason": "missing_bus_geometry", "links": []}
+        return unobserved("missing_bus_geometry")
     matched = []
     for seq, code in route_links:
         link = road_links.get(code)
         if link is None or link.get("standard_link_id") != code:
-            return {"status": "unobserved", "reason": "standard_link_unmatched", "links": []}
+            return unobserved("standard_link_unmatched")
         if matched and matched[-1]["end_node_id"] != link["start_node_id"]:
-            return {"status": "unobserved", "reason": "link_direction_disconnected", "links": []}
+            return unobserved("link_direction_disconnected")
         if _grade_ambiguous(link, road_links):
-            return {"status": "unobserved", "reason": "road_grade_ambiguous", "links": []}
+            return unobserved("road_grade_ambiguous")
         if not _near_route(link["path"], path):
-            return {"status": "unobserved", "reason": "route_geometry_or_grade_unverified", "links": []}
+            return unobserved("route_geometry_or_grade_unverified")
         matched.append({"sequence": seq, **link})
     return {"status": "mapped", "reason": None, "links": matched,
-            "boundary_links_excluded": 2, "board_stop_id": stop_ids[0], "alight_stop_id": stop_ids[-1]}
+            "boundary_links_excluded": 2, "board_stop_id": stop_ids[0], "alight_stop_id": stop_ids[-1],
+            "identity_source": "bis_inferred" if inferred else "provider_direct"}

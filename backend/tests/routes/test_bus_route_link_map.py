@@ -18,6 +18,7 @@ BUS = BusRouteLinkCatalog(
     links={"100": [(1, "boundary-a"), (2, "201"), (3, "202"), (4, "boundary-b")]},
     stops={"100": [(1, "board", 1), (2, "via", 2), (3, "alight", 4)]},
     stop_locations={"board": (37.5, 126.99), "via": (37.5, 126.991), "alight": (37.5, 126.992)},
+    stop_names={"board": "승차", "via": "경유", "alight": "하차"},
 )
 
 
@@ -26,6 +27,14 @@ def leg():
             "duration_min": 5, "path": [[37.5, 126.99], [37.5, 126.991], [37.5, 126.992]],
             "stops": [{"id": code, "lat": BUS.stop_locations[code][0], "lng": BUS.stop_locations[code][1]}
                       for code in ("board", "via", "alight")]}
+
+
+def inferred_leg():
+    source = leg()
+    source.pop("route_id")
+    source["line"] = "지선:3412번"
+    source["stops"] = [{"name": BUS.stop_names[code]} for code in ("board", "via", "alight")]
+    return source
 
 
 def test_unique_boarding_interval_and_rejections():
@@ -62,3 +71,57 @@ def test_boarded_collector_deduplicates_and_never_estimates_time():
         second = await collector.collect_boarded(candidates, BUS, now=datetime(2026, 12, 10, tzinfo=timezone.utc))
         assert second["external_api_calls"] == 0
     asyncio.run(check())
+
+
+def test_inferred_ids_use_independent_provider_path_and_keep_failures_unobserved():
+    source = inferred_leg()
+    mapped = match_bus_leg(source, BUS, ROAD, allow_inferred=True)
+    assert mapped["identity_source"] == "bis_inferred"
+    assert [link["standard_link_id"] for link in mapped["links"]] == ["201", "202"]
+    assert "route_id" not in source and all("id" not in stop and "lat" not in stop for stop in source["stops"])
+    wrong_path = {**source, "path": list(reversed(source["path"]))}
+    assert match_bus_leg(wrong_path, BUS, ROAD, allow_inferred=True)["reason"] == "path_endpoint_stop_mismatch"
+    wrong_grade = {**ROAD, "other": {**ROAD["201"], "standard_link_id": "other", "road_grade": "고가차도"}}
+    assert match_bus_leg(source, BUS, wrong_grade, allow_inferred=True)["reason"] == "road_grade_ambiguous"
+
+
+def test_inferred_boarding_is_connected_to_collection_and_keeps_source_time_unknown():
+    async def fetch(service_id):
+        return ("<TrafficInfo><RESULT><CODE>INFO-000</CODE></RESULT><row>"
+                f"<link_id>{service_id}</link_id><prcs_spd>21.6</prcs_spd><prcs_trv_time>47</prcs_trv_time>"
+                "</row></TrafficInfo>").encode()
+
+    async def check():
+        collector = TopisRoadCollector(list(ROAD.values()), fetch, lambda: True)
+        result = await collector.collect_boarded([{"candidate_id": "a", "legs": [inferred_leg()]}], BUS,
+                                                 now=datetime(2026, 12, 10, tzinfo=timezone.utc))
+        item = result["candidate_road_observations"][0]
+        assert result["external_api_calls"] == 2
+        assert item["legs"][0]["identity_source"] == "bis_inferred"
+        assert item["bus_distance_m"] == 300
+        assert item["distance_coverage"] is not None
+        assert item["time_coverage"] is None
+        assert item["source_freshness"] == "unverified" and item["fresh_distance_coverage"] is None
+        assert all(link["source_observed_at"] is None for link in item["legs"][0]["links"])
+
+    asyncio.run(check())
+
+
+def test_route_road_context_uses_inferred_boarding_without_changing_score(monkeypatch):
+    from api.services import route_road_context
+
+    async def fetch(service_id):
+        return ("<TrafficInfo><RESULT><CODE>INFO-000</CODE></RESULT><row>"
+                f"<link_id>{service_id}</link_id><prcs_spd>21.6</prcs_spd><prcs_trv_time>47</prcs_trv_time>"
+                "</row></TrafficInfo>").encode()
+
+    collector = TopisRoadCollector(list(ROAD.values()), fetch, lambda: True)
+    monkeypatch.setenv("ROUTE_TOPIS_ROAD_ENABLED", "true")
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", "MOCK_KEY")
+    monkeypatch.setenv("ROUTE_TOPIS_ROAD_DATA_DIR", "mock-folder")
+    monkeypatch.setattr(route_road_context, "_services", lambda folder, key: (collector, BUS))
+    result = asyncio.run(route_road_context.route_road_observations(
+        [{"candidate_id": "a", "legs": [inferred_leg()]}]))
+    assert result["status"] == "available"
+    assert result["candidate_road_observations"][0]["legs"][0]["identity_source"] == "bis_inferred"
+    assert result["candidate_road_observations"][0]["included_in_score"] is False

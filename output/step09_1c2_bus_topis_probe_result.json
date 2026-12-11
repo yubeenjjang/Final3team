@@ -1,0 +1,261 @@
+{
+  "sample": "public Seoul City Hall vicinity to Gangnam Station vicinity",
+  "attempted_at": "2026-12-11T01:02:57.986429+00:00",
+  "api_calls": {
+    "kakao_publictraffic": 1,
+    "topis": 0
+  },
+  "saved_topis_received_at": "2026-12-10T03:18:43.8123394+00:00",
+  "saved_topis_source_observed_at": null,
+  "candidate_count": 13,
+  "bus_leg_count": 12,
+  "identified_count": 4,
+  "mapped_leg_count": 0,
+  "mapping_reasons": {
+    "stop_sequence_unmatched": 8,
+    "standard_link_unmatched": 4
+  },
+  "candidates": [
+    {
+      "candidate_id": "c4",
+      "bus_leg_count": 1,
+      "bus_distance_m": 12309,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": null,
+          "status": "unobserved",
+          "reason": "stop_sequence_unmatched",
+          "bus_distance_m": 12309,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c5",
+      "bus_leg_count": 1,
+      "bus_distance_m": 9670,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": null,
+          "status": "unobserved",
+          "reason": "stop_sequence_unmatched",
+          "bus_distance_m": 9670,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c7",
+      "bus_leg_count": 2,
+      "bus_distance_m": 8998,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": "bis_inferred",
+          "status": "unobserved",
+          "reason": "standard_link_unmatched",
+          "bus_distance_m": 1974,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        },
+        {
+          "leg_index": 1,
+          "identity_source": null,
+          "status": "unobserved",
+          "reason": "stop_sequence_unmatched",
+          "bus_distance_m": 7024,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c8",
+      "bus_leg_count": 1,
+      "bus_distance_m": 1413,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": "bis_inferred",
+          "status": "unobserved",
+          "reason": "standard_link_unmatched",
+          "bus_distance_m": 1413,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c9",
+      "bus_leg_count": 1,
+      "bus_distance_m": 552,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": null,
+          "status": "unobserved",
+          "reason": "stop_sequence_unmatched",
+          "bus_distance_m": 552,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c10",
+      "bus_leg_count": 2,
+      "bus_distance_m": 7137,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": "bis_inferred",
+          "status": "unobserved",
+          "reason": "standard_link_unmatched",
+          "bus_distance_m": 4735,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        },
+        {
+          "leg_index": 1,
+          "identity_source": "bis_inferred",
+          "status": "unobserved",
+          "reason": "standard_link_unmatched",
+          "bus_distance_m": 2402,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c11",
+      "bus_leg_count": 1,
+      "bus_distance_m": 1375,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": null,
+          "status": "unobserved",
+          "reason": "stop_sequence_unmatched",
+          "bus_distance_m": 1375,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c13",
+      "bus_leg_count": 1,
+      "bus_distance_m": 8007,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": null,
+          "status": "unobserved",
+          "reason": "stop_sequence_unmatched",
+          "bus_distance_m": 8007,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c14",
+      "bus_leg_count": 1,
+      "bus_distance_m": 11589,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": null,
+          "status": "unobserved",
+          "reason": "stop_sequence_unmatched",
+          "bus_distance_m": 11589,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c15",
+      "bus_leg_count": 1,
+      "bus_distance_m": 7843,
+      "mapped_link_count": 0,
+      "mapped_interior_distance_m": 0.0,
+      "saved_snapshot_observed_distance_m": 0.0,
+      "saved_snapshot_distance_coverage": 0.0,
+      "fresh_distance_coverage": null,
+      "time_coverage": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "identity_source": null,
+          "status": "unobserved",
+          "reason": "stop_sequence_unmatched",
+          "bus_distance_m": 7843,
+          "mapped_link_count": 0,
+          "mapped_interior_distance_m": 0.0
+        }
+      ]
+    }
+  ],
+  "status": "complete",
+  "unique_verified_links": 0,
+  "link_budget_exceeded": false
+}

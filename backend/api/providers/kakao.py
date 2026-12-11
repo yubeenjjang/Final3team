@@ -211,6 +211,9 @@ def _leg(step: dict[str, Any]) -> dict[str, Any]:
         "duration_min": minutes(properties["time"]),
         "path": [[float(lat), float(lng)] for lng, lat in (step.get("path") or {}).get("points", [])],
     }
+    if (normalized["mode"] == "bus" and type(properties.get("distance")) in (int, float)
+            and isfinite(properties["distance"]) and properties["distance"] > 0):
+        normalized["distance_m"] = properties["distance"]
     vehicles = properties.get("vehicles")
     if vehicles and vehicles[0].get("name"):
         normalized["line"] = vehicles[0]["name"]

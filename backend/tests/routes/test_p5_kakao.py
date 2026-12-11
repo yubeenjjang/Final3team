@@ -6,7 +6,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from api.providers.kakao import KakaoClient
+from api.providers.kakao import KakaoClient, _leg
 from datetime import datetime
 
 from api.providers.route_base import KST, ErrorKind, ProviderError, RouteQuery
@@ -24,6 +24,16 @@ def test_P5_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
         KakaoClient()
     assert caught.value.kind == "config"
     assert caught.value.provider == "kakao"
+
+
+def test_bus_leg_preserves_only_valid_supplier_distance():
+    step = {"properties": {"type": "BUS", "time": 300, "distance": 2255,
+                            "vehicles": [{"name": "3412"}]},
+            "path": {"points": [[127.0, 37.5], [127.001, 37.5]]}}
+    assert _leg(step)["distance_m"] == 2255
+    for invalid in (None, 0, -1, float("nan"), "2255", True):
+        step["properties"]["distance"] = invalid
+        assert "distance_m" not in _leg(step)
 
 
 @pytest.mark.parametrize(
