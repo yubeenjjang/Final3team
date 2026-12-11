@@ -52,6 +52,11 @@ class RouteAgent:
         if not isinstance(route_request_id, str) or not route_request_id.strip():
             return RouteResult("clarification_needed", "조회할 경로 요청 ID가 필요합니다.")
         response = self.call_tool("get_route_request_status", {"route_request_id": route_request_id})
+        if response.get("ok") is True:
+            data = response.get("data")
+            if isinstance(data, Mapping) and data.get("route_request_id") != route_request_id:
+                return RouteResult("unavailable", "요청한 경로와 조회 결과가 일치하지 않습니다.",
+                                   used_tools=["get_route_request_status"])
         return self._interpret(response, "get_route_request_status")
 
     @staticmethod
@@ -100,6 +105,8 @@ def _failure_message(code: Any) -> str:
         return "경로 조회 시간이 초과됐습니다. 잠시 뒤 다시 확인해 주세요."
     if code in {"ROUTE_RESULT_EXPIRED", "ROUTE_ACCESS_EXPIRED"}:
         return "이전 경로 조회 결과가 만료됐습니다. 새로 조회해 주세요."
+    if code == "FORBIDDEN":
+        return "이전 경로를 조회할 권한이 없습니다. 귀가 경로를 새로 조회해 주세요."
     if code == "ROUTE_OVERLOADED":
         return "요청이 몰려 경로 조회를 접수하지 못했습니다. 잠시 뒤 다시 시도해 주세요."
     return "귀가 경로를 확인할 수 없습니다. 다시 조회해 주세요."
