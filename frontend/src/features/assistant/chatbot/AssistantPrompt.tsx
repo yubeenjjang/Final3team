@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUp, RotateCw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { storeRouteAccess } from "@/features/routes/return/api";
+import { AssistantSources } from "./AssistantSources";
 import {
   askAssistant,
   type AssistantAnswer,
@@ -144,6 +145,7 @@ export function AssistantPrompt({ festivalId }: { festivalId?: string }) {
       {state.status === "succeeded" && (
         <div className="space-y-2 rounded-card border border-brand/20 bg-surface-soft/50 px-3.5 py-3 text-sm text-ink shadow-sm">
           <p role="status" className="whitespace-pre-wrap leading-relaxed">{state.answer.text}</p>
+          <AssistantSources sources={state.answer.sources} />
           {state.answer.route && (
             <Link
               href={`/routes/return?${new URLSearchParams({ id: state.answer.route.id })}`}

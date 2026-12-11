@@ -228,7 +228,7 @@ class PostgresAssistantQueue:
                 "answer": assistant.mask_private_text(answer) if answer and not error else None,
                 "route_id": route_id, "retryable": result.retryable or retry, "is_mock": result.is_mock,
                 "tools": json.dumps([tool.model_dump() for tool in result.used_tools]),
-                "evidence": json.dumps([item.model_dump(mode="json") for item in result.evidence]) if not error else "[]",
+                "evidence": json.dumps([item.model_dump(mode="json", exclude_none=True) for item in result.evidence]) if not error else "[]",
             }).mappings().one_or_none()
             if not error and answer:
                 _save_agent_selection(completed, result)
