@@ -19,13 +19,15 @@ class RouteRecord:
     route_request_id: str
     access_token: str = field(repr=False)
     direction: RouteDirection
-    request: RouteRequest
+    request: RouteRequest = field(repr=False)
     festival: FestivalDetail
-    body: str
+    body: str = field(repr=False)
     scenario: str
     status: RouteStatus
+    submitted_at: datetime
     updated_at: str
     control_version: str
+    run_id: str | None = None
 
 
 festivals = mock_festival_store.catalog

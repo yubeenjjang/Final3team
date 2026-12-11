@@ -14,21 +14,25 @@ from starlette.concurrency import run_in_threadpool
 from ulid import ULID
 
 from api.auth.tokens import unauthorized
-from api.errors import ApiError
 from api.schemas.assistant import AssistantRequest
 from api.services import assistant
+from api.services.assistant_destination import delete_destination, save_destination
 from shared.db.session import service_db_session
 
 _STATUS = """
     SELECT run_id, conversation_id, run_kind, run_status, answer, used_tools, evidence,
-           result, route_request_id, error_code, error_retryable, queued_at,
-           started_at, ended_at, is_mock
+           result, route_request_id, execution_context->>'route_request_id' AS context_route_id,
+           error_code, error_retryable, queued_at, started_at, ended_at, is_mock, purged_at
       FROM public.assistant_runs WHERE run_id = :run_id
 """
-_ROUTE = """
-    SELECT access_token_hash, submitted_at
-      FROM public.route_requests
-     WHERE route_request_id = :route_id AND direction = 'return' AND request_body_hash IS NOT NULL
+_ROUTE_ORIGIN = """
+    SELECT r.access_token_hash, r.submitted_at, a.conversation_id, a.user_id,
+           a.anonymous_session_hash
+      FROM public.route_requests AS r
+      LEFT JOIN public.assistant_runs AS a ON a.run_id = r.run_id
+       AND a.run_kind = 'chat' AND a.purged_at IS NULL
+     WHERE r.route_request_id = :route_id AND r.direction = 'return'
+       AND r.request_body_hash IS NOT NULL
 """
 
 
@@ -74,14 +78,28 @@ def _check_conversation(db, conversation_id: str, access: assistant.RunAccess) -
     assistant.authorize_run(*row, access)
 
 
-def _verify_route_context(db, route_id: str, token: str | None) -> None:
-    from api.repositories.route_store import TOKEN_TTL
+def _verify_route_context(db, route_id: str, conversation_id: str | None, access: assistant.RunAccess) -> None:
+    row = db.execute(text(_ROUTE_ORIGIN), {"route_id": route_id}).one_or_none()
+    if row is None:
+        from api.services import real_routes
+        from api.services.assistant_internal import memory_return_binding
 
-    row = db.execute(text(_ROUTE), {"route_id": route_id}).one_or_none()
-    if not token or row is None or not assistant.matches(row.access_token_hash, assistant.digest(token)):
-        raise assistant.forbidden()
-    if assistant.now() >= row.submitted_at + TOKEN_TTL:
-        raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요.")
+        service = real_routes.get_service() if real_routes.uses_real_routes() else None
+        binding = memory_return_binding(route_id, service)
+        if binding is None:
+            raise assistant.forbidden()
+        origin = db.execute(text("""
+            SELECT conversation_id, user_id, anonymous_session_hash FROM public.assistant_runs
+             WHERE run_id = :run_id AND run_kind = 'chat' AND purged_at IS NULL
+        """), {"run_id": binding.run_id}).one_or_none() if binding.run_id else None
+        token_hash, submitted_at = assistant.digest(binding.access_token), binding.submitted_at
+    else:
+        origin = row
+        token_hash, submitted_at = row.access_token_hash, row.submitted_at
+    owned = origin is not None and assistant.owns_route_origin(
+        conversation_id, origin.conversation_id, origin.user_id, origin.anonymous_session_hash, access,
+    )
+    assistant.authorize_route_context(owned, token_hash, submitted_at, access)
 
 
 def register(command: AssistantRequest, body: object, access: assistant.RunAccess) -> dict[str, object]:
@@ -90,58 +108,68 @@ def register(command: AssistantRequest, body: object, access: assistant.RunAcces
     run_id = f"run_{ULID()}"
     conversation_id = command.conversation_id or f"cv_{ULID()}"
     token = _access_token(key, run_id)
-    with transaction() as db:
-        if access.user_id is not None:
-            # A80 takes FOR NO KEY UPDATE on the same row before purging assistant content.
-            status = db.scalar(text("SELECT status FROM public.users WHERE user_id = :uid FOR SHARE"),
-                               {"uid": access.user_id})
-            if status != "active":
-                raise unauthorized()
-        params = {"request_id": command.request_id}
-        # Serialize registrations sharing the globally unique request_id (including replays).
-        db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:request_id, 6006))"), params)
-        existing = db.execute(text("""
-            SELECT run_id, conversation_id, run_kind, run_status, user_id, run_token_hash, queued_at,
-                   request_body_hash, anonymous_session_hash, is_mock
-            FROM public.assistant_runs WHERE request_id = :request_id
-        """), params).mappings().one_or_none()
-        if existing is not None:
-            assistant.authorize_replay(existing["user_id"], existing["anonymous_session_hash"],
-                                       existing["run_token_hash"], existing["queued_at"], access)
-            if existing["run_kind"] != "chat" or not assistant.matches(existing["request_body_hash"], body_hash):
-                raise assistant.conflict()
-            return assistant.accepted(
-                existing["run_id"], existing["conversation_id"], existing["run_status"],
-                _access_token(key, existing["run_id"]), existing["is_mock"],
-            )
+    saved_destination = False
+    try:
+        with transaction() as db:
+            if access.user_id is not None:
+                # A80 takes FOR NO KEY UPDATE on the same row before purging assistant content.
+                status = db.scalar(text("SELECT status FROM public.users WHERE user_id = :uid FOR SHARE"),
+                                   {"uid": access.user_id})
+                if status != "active":
+                    raise unauthorized()
+            params = {"request_id": command.request_id}
+            # Serialize registrations sharing the globally unique request_id (including replays).
+            db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:request_id, 6006))"), params)
+            existing = db.execute(text("""
+                SELECT run_id, conversation_id, run_kind, run_status, user_id, run_token_hash, queued_at,
+                       request_body_hash, anonymous_session_hash, is_mock
+                FROM public.assistant_runs WHERE request_id = :request_id
+            """), params).mappings().one_or_none()
+            if existing is not None:
+                assistant.authorize_replay(existing["user_id"], existing["anonymous_session_hash"],
+                                           existing["run_token_hash"], existing["queued_at"], access)
+                if existing["run_kind"] != "chat" or not assistant.matches(existing["request_body_hash"], body_hash):
+                    raise assistant.conflict()
+                return assistant.accepted(
+                    existing["run_id"], existing["conversation_id"], existing["run_status"],
+                    _access_token(key, existing["run_id"]), existing["is_mock"],
+                )
 
-        if command.conversation_id:
-            _check_conversation(db, command.conversation_id, access)
-        if command.context.route_request_id:
-            _verify_route_context(db, command.context.route_request_id, access.route_token)
-        context = {
-            **command.context.model_dump(),
-            "reference_date": command.reference_date or assistant.now().astimezone(assistant.KST).date().isoformat(),
-        }
-        inserted = db.execute(text("""
-            INSERT INTO public.assistant_runs (
-                run_id, request_id, user_id, run_token_hash, conversation_id, message,
-                request_body_hash, anonymous_session_hash, execution_context
-            )
-            VALUES (
-                :run_id, :request_id, :user_id, :run_token_hash, :conversation_id, :message,
-                :body_hash, :session_hash, CAST(:context AS jsonb)
-            )
-            ON CONFLICT (request_id) DO NOTHING
-            RETURNING run_id
-        """), {
-            **params, "run_id": run_id, "user_id": access.user_id, "run_token_hash": assistant.digest(token),
-            "conversation_id": conversation_id, "message": assistant.mask_private_text(command.message)[:500],
-            "body_hash": body_hash, "session_hash": access.session_hash, "context": json.dumps(context),
-        }).scalar_one_or_none()
-        if inserted is None:
-            # A different run producer may share the request ID without taking the A06 lock.
-            raise assistant.conflict()
+            if command.conversation_id:
+                _check_conversation(db, command.conversation_id, access)
+            if command.context.route_request_id:
+                _verify_route_context(db, command.context.route_request_id, command.conversation_id, access)
+            # Raw destinations must never be stored in PostgreSQL; keep them only in temporary Redis.
+            context = {
+                **command.context.model_dump(exclude={"destination"}),
+                "reference_date": command.reference_date or assistant.now().astimezone(assistant.KST).date().isoformat(),
+            }
+            inserted = db.execute(text("""
+                INSERT INTO public.assistant_runs (
+                    run_id, request_id, user_id, run_token_hash, conversation_id, message,
+                    request_body_hash, anonymous_session_hash, execution_context
+                )
+                VALUES (
+                    :run_id, :request_id, :user_id, :run_token_hash, :conversation_id, :message,
+                    :body_hash, :session_hash, CAST(:context AS jsonb)
+                )
+                ON CONFLICT (request_id) DO NOTHING
+                RETURNING run_id
+            """), {
+                **params, "run_id": run_id, "user_id": access.user_id, "run_token_hash": assistant.digest(token),
+                "conversation_id": conversation_id, "message": assistant.mask_private_text(command.message)[:500],
+                "body_hash": body_hash, "session_hash": access.session_hash, "context": json.dumps(context),
+            }).scalar_one_or_none()
+            if inserted is None:
+                # A different run producer may share the request ID without taking the A06 lock.
+                raise assistant.conflict()
+            if command.context.destination is not None:
+                save_destination(run_id, command.context.destination)
+                saved_destination = True
+    except BaseException:
+        if saved_destination:
+            delete_destination(run_id)
+        raise
     return assistant.accepted(run_id, conversation_id, "queued", token, False)
 
 
@@ -150,12 +178,14 @@ def _has_run(run_id: str) -> bool:
         return db.scalar(text("SELECT 1 FROM public.assistant_runs WHERE run_id = :run_id"), {"run_id": run_id}) is not None
 
 
-def _route_access_token(route_id: str) -> str | None:
-    from api.services.real_routes import stored_route_access_token
+def _read_run_route(row):
+    from api.services.assistant_internal import registered_return_id, return_route_status
 
-    with transaction() as db:
-        row = db.execute(text(_ROUTE), {"route_id": route_id}).one_or_none()
-        return stored_route_access_token(route_id, *row) if row else None
+    if row["run_kind"] != "chat" or row["purged_at"] is not None:
+        return None, None, None
+    route_id = row["route_request_id"] or registered_return_id(row["run_id"]) or row["context_route_id"]
+    status, token = return_route_status(route_id, row["used_tools"])
+    return route_id, status, token
 
 
 def _read_anonymous(run_id: str, access: assistant.RunAccess) -> dict[str, object]:
@@ -190,6 +220,5 @@ async def read(
                 raise assistant.forbidden()
             raise assistant.not_found()
 
-    route_id = row["route_request_id"]
-    token = await run_in_threadpool(_route_access_token, route_id) if route_id and include_route_token else None
-    return assistant.run_payload(row, token)
+    route_id, route, token = await run_in_threadpool(_read_run_route, row)
+    return assistant.run_payload(row, route_id=route_id, route=route, route_token=token if include_route_token else None)

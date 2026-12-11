@@ -2,13 +2,49 @@ import os
 import sys
 from collections.abc import Mapping
 from contextlib import asynccontextmanager
+from ipaddress import ip_address
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import dotenv
 import pytest
 from sqlalchemy import event
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
+
+
+def _ignore_dotenv(*args, **kwargs) -> bool:
+    return False
+
+
+# 하위 conftest도 import 중 앱을 불러오므로 시험 수집 전에 격리한다.
+_test_environment = pytest.MonkeyPatch()
+_test_environment.setattr(dotenv, "load_dotenv", _ignore_dotenv)
+for name in (
+    "ASSISTANT_PROVIDER", "AUTH_PROVIDER", "BUS_CROWD_PROVIDER", "CROWD_PROVIDER",
+    "FACILITIES_PROVIDER", "FESTIVAL_DATA", "NOTICES_PROVIDER", "ROAD_TRAFFIC_PROVIDER",
+    "ROUTE_PROVIDER", "TRAFFIC_INCIDENT_PROVIDER", "TRANSIT_PROVIDER",
+    "VISIT_FORECAST_PROVIDER", "WEATHER_PROVIDER",
+):
+    _test_environment.setenv(name, "mock")
+for name in ("ROUTE_STORE", "VISIT_FORECAST_STORE"):
+    _test_environment.setenv(name, "memory")
+for name in (
+    "ASSISTANT_CROWD_DEMO_ENABLED", "ASSISTANT_ALLOW_MOCK_DATA", "HEALING_LAB_ENABLED",
+    "METRO_ELEVATOR_LIVE", "ROUTE_DEMO_SCENARIOS", "SEOUL_CULTURE_ENABLED", "UTIC_ENABLED",
+):
+    _test_environment.setenv(name, "false")
+for name in (
+    "DATA_GO_KR_SERVICE_KEY", "KAKAO_REST_API_KEY", "OPENAI_API_KEY", "REDIS_URL",
+    "SEOUL_OPEN_API_KEY", "SEOUL_SUBWAY_API_KEY", "TMAP_APP_KEY", "UTIC_API_KEY",
+):
+    _test_environment.delenv(name, raising=False)
+# 로컬 프록시를 통한 외부 HTTP도 차단한다.
+_test_environment.setenv("NO_PROXY", "*")
+_test_environment.setenv("no_proxy", "*")
+
 
 # API는 api.*를, 공통 DB 시험은 backend.*를 사용한다.
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -55,7 +91,52 @@ def use_sqlite_user_session(monkeypatch):
     return bind
 
 
+def _block_external_connections(config: pytest.Config) -> None:
+    db_addresses = set()
+    for name in ("TEST_DB_URL", "TEST_DB_APP_URL", "TEST_DB_MIGRATION_URL"):
+        if not os.environ.get(name, "").strip():
+            continue
+        try:
+            url = make_url(os.environ[name])
+        except (ArgumentError, ValueError):
+            continue
+        if url.get_backend_name() == "postgresql" and url.host:
+            db_addresses.add((url.host, str(url.port or 5432)))
+
+    active = True
+
+    def stop_guard() -> None:
+        nonlocal active
+        active = False
+
+    def guard(event: str, args: tuple) -> None:
+        if not active:
+            return
+        if event == "socket.getaddrinfo":
+            host, port, *_ = args
+        elif event in {"socket.connect", "socket.sendto", "socket.sendmsg"} and isinstance(args[1], tuple):
+            host, port, *_ = args[1]
+        else:
+            return
+        if isinstance(host, bytes):
+            host = os.fsdecode(host)
+        if not host or host == "localhost" or (host, str(port)) in db_addresses:
+            return
+        try:
+            if ip_address(host).is_loopback:
+                return
+        except ValueError:
+            pass
+        # 공급자의 일반 예외 처리에 흡수되지 않도록 즉시 시험 실패로 처리한다.
+        pytest.fail("시험에서 외부 연결을 시도했습니다. 외부 공급자의 응답을 모의 처리하세요.", pytrace=False)
+
+    sys.addaudithook(guard)
+    config.add_cleanup(stop_guard)
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    config.add_cleanup(_test_environment.undo)
+    _block_external_connections(config)
     config.addinivalue_line("markers", "db: 일회용 PostgreSQL DB를 사용하는 시험")
 
 

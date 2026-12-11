@@ -11,6 +11,7 @@ from api.jobs.assistant_runner import AgentResult, RunInput
 from api.repositories.assistant import register, transaction
 from api.schemas.assistant import AssistantRequest
 from api.services import assistant
+from api.services.assistant_destination import delete_destination, load_destination
 from agents.conversation_memory import ConversationMemoryStore, advance_memory, resolve_festival_id
 
 ATTEMPT_SECONDS = 30
@@ -133,6 +134,12 @@ class PostgresAssistantQueue:
             return None
         context = dict(row["execution_context"] or {})
         reference_date = context.pop("reference_date", None)
+        if claim.attempt > 1:
+            from api.services.assistant_internal import registered_return_id
+
+            route_id = registered_return_id(claim.run_id)
+            if route_id is not None:
+                context["route_request_id"] = route_id
         history = tuple(
             (assistant.mask_private_text(item["message"])[:500],
              assistant.mask_private_text(item["answer"])[:4_000])
@@ -159,6 +166,9 @@ class PostgresAssistantQueue:
             finally:
                 if client is not None:
                     client.close()
+        destination = load_destination(claim.run_id)
+        if destination is not None:
+            context["destination"] = destination
         return RunInput(claim.run_id, AssistantRequest(
             request_id=row["request_id"], conversation_id=row["conversation_id"],
             message=assistant.mask_private_text(row["message"])[:500], context=context,
@@ -190,21 +200,30 @@ class PostgresAssistantQueue:
                 if rescheduled:
                     return
 
-            route_id = None
-            if result.route_request_id and result.answer and not result.error_code:
-                route_id = db.scalar(text("""
-                    SELECT r.route_request_id FROM public.route_requests r
-                    JOIN public.assistant_runs a ON a.run_id = :run_id
-                    WHERE r.route_request_id = :route_id AND r.direction = 'return'
-                      AND (r.run_id = a.run_id OR r.route_request_id = a.execution_context->>'route_request_id')
-                    FOR KEY SHARE OF r
-                """), {"run_id": claim.run_id, "route_id": result.route_request_id})
-            route_output = result.route_request_id or any(
-                tool.tool in {"request_return_route", "get_route_request_status"} for tool in result.used_tools
+            route_id = route_status = None
+            route_row = db.execute(text("""
+                SELECT r.route_request_id, r.status FROM public.route_requests r
+                JOIN public.assistant_runs a ON a.run_id = :run_id
+                WHERE r.direction = 'return'
+                  AND (
+                      (r.run_id = a.run_id AND r.request_body_hash IS NOT NULL)
+                      OR (r.route_request_id = :route_id AND
+                          (r.run_id = a.run_id OR r.route_request_id = a.execution_context->>'route_request_id'))
+                  )
+                ORDER BY (r.run_id IS NOT DISTINCT FROM a.run_id) DESC, r.submitted_at, r.route_request_id
+                LIMIT 1 FOR KEY SHARE OF r
+            """), {"run_id": claim.run_id, "route_id": result.route_request_id}).one_or_none()
+            if route_row is not None:
+                route_id, route_status = route_row
+            route_output = route_id or result.route_request_id or any(
+                tool.tool in assistant.ROUTE_TOOLS for tool in result.used_tools
             )
             answer = result.answer
             if answer and route_output:
-                answer = assistant.ROUTE_ANSWER if route_id else "귀가 화면에서 경로를 확인해 주세요."
+                answer = (
+                    assistant.ROUTE_PENDING_ANSWER if route_status in ("queued", "processing")
+                    else assistant.ROUTE_CHECK_ANSWER
+                )
             error = result.error_code or (None if answer else assistant.FAILURE_CODE)
             # Respect cancellation/deletion and never let a late attempt replace the terminal state.
             completed = db.execute(text(f"""
@@ -214,8 +233,7 @@ class PostgresAssistantQueue:
                                       THEN 'succeeded' ELSE 'failed' END,
                     answer = CASE WHEN CAST(:error AS text) IS NULL AND stamp.at <= started_at + make_interval(secs => :total)
                                   THEN :answer END,
-                    route_request_id = CASE WHEN stamp.at <= started_at + make_interval(secs => :total)
-                                            THEN :route_id END,
+                    route_request_id = :route_id,
                     error_code = CASE WHEN stamp.at > started_at + make_interval(secs => :total)
                                       THEN :failed_code ELSE :error END,
                     error_retryable = :retryable OR stamp.at > started_at + make_interval(secs => :total),
@@ -232,10 +250,12 @@ class PostgresAssistantQueue:
             }).mappings().one_or_none()
             if not error and answer:
                 _save_agent_selection(completed, result)
+        if completed is not None:
+            delete_destination(claim.run_id)
 
     def maintain(self) -> None:
         with transaction() as db:
-            db.execute(text("""
+            expired_ids = db.execute(text("""
                 WITH expired AS (
                     SELECT run_id FROM public.assistant_runs
                      WHERE run_kind = 'chat' AND (
@@ -247,7 +267,10 @@ class PostgresAssistantQueue:
                 UPDATE public.assistant_runs AS a
                    SET run_status = 'failed', error_code = :code, error_retryable = true, ended_at = now()
                   FROM expired WHERE a.run_id = expired.run_id
-            """), {"stalled": STALLED_SECONDS, "total": TOTAL_SECONDS, "code": assistant.FAILURE_CODE})
+                RETURNING a.run_id
+            """), {"stalled": STALLED_SECONDS, "total": TOTAL_SECONDS, "code": assistant.FAILURE_CODE}).scalars().all()
+        for run_id in expired_ids:
+            delete_destination(run_id)
 
     def purge(self) -> int:
         with transaction() as db:

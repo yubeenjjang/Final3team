@@ -364,7 +364,7 @@ Content-Type: application/json
 | `NOTICE_NOT_APPROVED` / `ALREADY_ENDED` | 409 | 수동 종료를 요청한 공지가 승인 대기·반려 상태이거나 이미 종료됨 |
 | `NOTICE_STORE_UNAVAILABLE` | 503 | 공지 저장소에 연결할 수 없음. 재시도 가능 |
 | `ROUTE_CONTROL_CHANGED` | 200 (A04·A05·A25 상태의 `error`) | 생성 뒤 통제 버전이 바뀐 경로. 기존 요청 ID를 반환하고 새 요청 ID로 조회를 안내 |
-| `ROUTE_ACCESS_EXPIRED` | 200 (A04·A25 POST의 `error`) | DB 모드에서 접수 10분 이후 동일 요청 재전송. 기존 `route_request_id`를 반환, `retryable=false`(4-3절) |
+| `ROUTE_ACCESS_EXPIRED` | 200 (A04·A25 POST의 `error`, A06-1의 `route.code`) | A04·A25의 DB 모드에서 접수 10분 이후 동일 요청을 재전송하면 기존 `route_request_id`를 반환한다. A06-1은 접수 10분이 지난 연결 경로를 `failed`로 표시한다. |
 | `TOOL_TIMEOUT` | — (도구 출력) | 도구 호출 제한 시간 초과 (6-5) |
 | `ROUTE_SECONDARY_SYNC_ONLY` | 200 (A05의 `error`) | 2차(카카오맵) 결과는 저장할 수 없어 비동기로 전달 불가 → 새로 요청 (6-7절) |
 | `ROUTE_CONTROL_UNVERIFIED` | 200 (경고) | 경로는 있으나 공식 통제 반영 여부 확인 불가 — 오류가 아니라 `notices`에 표시 |
@@ -477,11 +477,11 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | **호출 목적** | 축제가 끝난 뒤 축제장(또는 사용자가 바꾼 출발 위치)에서 목적지까지 돌아가는 경로를 요청 (FR-R13 · 1차 시연 필수). 호출 주체: 귀가 화면(직접), Route Agent(도구 `request_return_route` 경유) |
-| 2 | **요청 헤더** | `Content-Type: application/json`(필수) · `X-Request-ID: req_…`(선택, 없으면 서버 생성) · `Authorization`(선택, 로그인 사용자면) |
+| 2 | **요청 헤더** | `Content-Type: application/json`(필수) · `X-Request-ID: req_…`(선택, 없으면 서버 생성) · `Authorization`(로그인 화면 호출 시 선택) · 워커 호출은 아래 내부 헤더 3개 |
 | 3 | **경로·쿼리** | 없음 |
 | 4 | **요청 본문** | 아래 '요청 필드 명세'와 예시 |
 | 5 | **검증·권한** | 형식은 8-1절 `ReturnRouteRequest`(422). 같은 `request_id`·본문이면 기존 요청으로 응답하고 본문이 다르면 409. 새 요청은 축제 존재(404) → 출발이 축제 장소면 축제 좌표 있음(400 `FESTIVAL_LOCATION_UNKNOWN`) → 목적지 해석(400 `ROUTE_INVALID`)을 검사. 인증 없음(anonymous 허용), 요청 수 제한(429) |
-| 6 | **정상 응답** | `200` 제한 시간 안에 끝남(`ready` 또는 `unavailable`. TMAP `ready`일 때만 경로 후보와 `X-Route-Access-Token` 응답 헤더 제공) / `202` 아직 처리 중(`queued`·`processing`, 상태 조회 URL·본문의 `route_access_token`·`retry_after_s` 제공, 토큰 수명 10분은 DB 저장 모드) |
+| 6 | **정상 응답** | 화면 호출은 `200` 제한 시간 안에 끝남(`ready` 또는 `unavailable`, 카카오맵을 제외한 동기 `ready`는 `X-Route-Access-Token` 헤더 제공) 또는 `202` 처리 중(상태 조회 URL·본문의 `route_access_token`·`retry_after_s` 제공, 토큰 수명 10분은 DB 저장 모드). 워커의 접수와 재시도는 아래 내부 202 응답을 사용한다. |
 | 7 | **오류 응답** | 아래 '오류 응답 표' |
 | 8 | **실행 규칙** | **동기 대기 3초**(넘으면 그때까지의 상태로 202 반환, 처리는 계속) · **전체 처리 제한 10초**(넘으면 `route_status=timed_out` — 202 뒤에는 A05로 확인, 3초 안에 판정되면 504) (모두 초기값) · 길찾기 어댑터 1회 호출 상한 TMAP 5초·카카오 3초(8-4절) · 1차 공급원 실패 때 **2차 공급원으로 1회** — **어떤 응답을 실패로 보고 넘길지는 [기록 10-3](evidence/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidence오류응답_정리md) 표가 유일한 기준**(시간 초과·429·5xx·403 키 오류·TMAP `result.status` 12–14 등). 단 카카오(2차)는 **동기 3초 안에 끝날 때만** 결과를 줄 수 있으므로, 1차가 3초 안에 실패하지 않으면(예: 5초 시간 초과) 202 뒤 `ROUTE_SECONDARY_SYNC_ONLY`로 끝냄(6-7절) · 우리 요청 잘못(400/404/409/422)은 재시도 없음 · 같은 `request_id`는 처음 만든 `route_request_id`를 돌려줌(멱등) · 8-3절 |
 
@@ -500,6 +500,12 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 - 버스 차내 혼잡은 **지역이 붐빈다는 근거로 쓰지 않는다**(버스 승객은 지나가는 사람). 처음부터 다 보여 주지 않고, 사용자가 경로를 고른 뒤 그 경로의 버스에만 보여 준다.
 
 **동작 규칙** — A04의 동기 `ready` 응답은 `X-Route-Access-Token` 헤더로 후보 선택용 토큰을 전달한다(카카오맵 제외). 202 응답은 기존 `route_access_token` 본문 필드를 사용한다. 선택 후 화면은 A05에 `candidate_id`와 조회 토큰을 보내며, 해당 후보의 `mode_evidence.bus_crowding`을 읽는다.
+
+**A06 워커 내부 호출** — `X-Assistant-Internal-Token`(서버 설정 `ASSISTANT_INTERNAL_API_TOKEN`), `X-Assistant-Run-ID`, `X-Assistant-Conversation-ID`를 함께 보낸다. API는 유효한 실행 중 챗봇 작업과 대화를 확인하고, 실패하면 403 `FORBIDDEN`을 반환한다.
+
+- 요청 본문에는 A04 형식의 `request_id`를 보낸다. 서버는 멱등 비교·등록에 서버 비밀과 `run_id`로 파생한 고정 키를 쓰고, 경로 등록과 함께 `route_requests.run_id`를 저장한다. 내부 요청 본문의 해시는 검증을 마친 값과 기본값을 포함해 계산한다.
+- 내부 접수는 202로 `route_request_id`·`route_status:"queued"`·`status_url`·`retry_after_s`·`is_mock`을 반환한다. 경로 토큰은 본문과 헤더에서 생략한다. 같은 실행에서 워커 요청 키를 바꿔도 같은 본문이면 최초 접수 응답을 재사용한다. 목적지·출발 축제·이동 수단 등 본문이 바뀌면 409 `IDEMPOTENCY_CONFLICT`다.
+- 워커는 실제 처리 상태를 A05로 확인한다. A05에서 다시 열 수 없는 카카오 결과만 확보한 경우 `ROUTE_SECONDARY_SYNC_ONLY`를 사용한다.
 
 **추천 기준과 점수 (기획서 FR-R01–R05 '고급 5유형'과 같은 이름, 비율 미정, Should)**
 
@@ -663,7 +669,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | 호출 목적 | 202로 접수된 귀가 요청의 처리 상태·결과 확인(FR-R14), 사용자가 선택한 귀가 후보의 버스 혼잡 확인. 화면 폴링, Route Agent(`get_route_request_status`) |
-| 2 | 요청 헤더 | `X-Request-ID`(선택) · `X-Route-Access-Token: rrt_…`(필수, 요청 때 받은 조회 토큰, DB 모드에서 접수 후 10분 유효) |
+| 2 | 요청 헤더 | `X-Request-ID`(선택) · 화면 호출은 `X-Route-Access-Token: rrt_…`(필수). A06 워커 호출은 A04와 같은 내부 헤더 3개를 보낸다. |
 | 3 | 경로·쿼리 | `route_request_id`: string, 필수, `^rr_[0-9A-Za-z]{6,26}$` · `candidate_id`: 선택 쿼리, string, 최대 16자, `^c[1-9][0-9]*$`. 화면에서 경로를 선택한 뒤 전달한다. |
 | 4 | 요청 본문 | 없음 |
 | 5 | 검증·권한 | 형식 오류 422 · 토큰 없음 401 · 다른 요청의 토큰 403 · 없는 ID 404. DB 저장 모드(`ROUTE_STORE=db`)의 조회 토큰은 접수 후 10분 유효하며 만료 시 401이다. 기본 메모리 모드와 모의 모드는 별도의 시간 만료를 검사하지 않고, 서버 메모리에 해당 요청 기록이 남아 있는 동안 토큰 일치 여부를 검사한다([기록 17-3](evidence/API_구현_검증기록.md#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)) |
@@ -672,6 +678,8 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 8 | 실행 규칙 | 조회는 멱등이며 DB 모드는 조회 중 만료된 TMAP 본문을 정리할 수 있음. 폴링 간격 2초·최대 5회(초기값), 그 뒤엔 '확인 불가' 안내 |
 
 실제 경로의 메모리 모드에서 경로 결과의 60초 보관 시간은 조회 토큰 유효기간과 별개다. 토큰으로 A05를 호출해도 결과가 만료되어 `ROUTE_RESULT_EXPIRED`가 나올 수 있으며, 서버 재시작으로 요청 기록이 사라지면 조회할 수 없다.
+
+**A06 워커 내부 조회** — `X-Assistant-Internal-Token`·`X-Assistant-Run-ID`·`X-Assistant-Conversation-ID`로 유효한 실행을 확인한다. 해당 작업이 만든 귀가 경로 또는 A06 접수에서 승인한 `context.route_request_id`만 조회할 수 있다. 서버가 조회에 필요한 경로 토큰을 내부에서 처리하며 워커 응답에는 넣지 않는다. 내부 조회는 DB·메모리·모의 모드에서 최초 접수 10분이 지나면 401 `UNAUTHORIZED`다.
 
 **상태별 응답 예시 (모두 200)**
 
@@ -1758,17 +1766,21 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 **왜 비동기인가:** 멀티에이전트를 HTTP 요청 안에서 기다리지 않고, API는 작업만 등록하고 202 + 작업 ID를 바로 돌려준다(타임아웃·새로고침 유실·서버 막힘 방지, 수업 자료 「API 서버 + 백그라운드 워커로 멀티에이전트 운영하기」). 그래서 **접수(A06) → 상태·결과 조회(A06-1) → 진행 이벤트(A06-2)** 세 개로 나눴다. 워커 구현 방식(Celery 또는 직접 만든 worker)과 관계없이 이 API 계약은 같다.
 
-**동작 규칙** — 기본 모의 응답과 `ASSISTANT_PROVIDER=db`의 202 접수·상태 조회·SSE를 연결했다. PostgreSQL 워커는 30초 시도 제한과 5초 뒤 1회 재시도, 전체 65초 제한, 70초 초과 작업 정리를 적용한다. 익명 대화 이어가기에는 `X-Run-Access-Token`이 필요하고, 익명 재제출은 최초 세션 쿠키 또는 그 작업의 토큰으로 확인한다. `context.route_request_id`를 보내면 `X-Route-Access-Token`도 필요한다. SSE는 진행 신호를 중계하며 구독 중 성공한 작업의 저장 답변을 `token`으로 전달한다. 현재 Festival Agent 실행 진입점이 없어 모의 답변을 사용한다. DB 모드의 새 귀가 질문은 귀가 화면으로 안내하며, 검증된 기존 귀가 요청을 전달할 수 있다.
+**동작 규칙** — 기본 모의 모드와 PostgreSQL 모드는 202 접수·상태 조회·SSE를 제공한다. PostgreSQL 워커는 30초 시도 제한과 5초 뒤 1회 재시도, 전체 65초 제한, 70초 초과 작업 정리를 적용한다. 익명 대화 이어가기에는 `X-Run-Access-Token`이 필요하고, 익명 재제출은 최초 세션 쿠키 또는 그 작업의 토큰으로 확인한다. SSE는 진행 신호를 중계하며 구독 중 완성된 답변을 `token` 이벤트로 전달한다.
+
+- 다음 대화에서 `context.route_request_id`를 보내면 경로를 처음 등록한 작업을 `route_requests.run_id`로 확인한다. 귀가 방향이며, 생성 작업이 보존 중인 챗봇 작업이고, 현재 `conversation_id`와 같아야 한다. 로그인은 같은 사용자 ID를 확인한다. 익명은 유효한 대화용 `X-Run-Access-Token`과 생성 작업의 익명 세션 해시를 함께 확인한다.
+- 화면에서 발급받은 `X-Route-Access-Token`을 A06에 보내는 방식도 지원한다. 이때 전달한 경로의 최초 생성 작업은 그대로 유지된다. 경로가 없거나 접근 권한이 없으면 403 `FORBIDDEN`, 소유권이나 토큰이 일치하지만 최초 경로 접수 후 10분이 지나면 401 `UNAUTHORIZED`다.
+- `context.destination` 원문은 서버 전용 Redis `assistant:destination:{run_id}`에 최대 10분 보관한다. 내부 A04 등록 후 또는 작업 종료 시 삭제한다. DB·로그에는 저장하지 않는다. 워커가 귀가를 요청할 때 이동 수단은 대중교통(`transit`)을 기본으로 쓴다.
 
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | 호출 목적 | 사용자의 자연어 질문(축제 찾기·귀가 안내)을 받아 Supervisor → Festival/Route 에이전트 실행을 **작업으로 등록** (FR-C01–C09). 호출 주체: 챗봇 화면 |
-| 2 | 요청 헤더 | `Content-Type: application/json`(필수) · `X-Request-ID`(선택) · `Authorization: Bearer`(로그인) · `X-Run-Access-Token`(익명 대화 이어가기) · `X-Route-Access-Token`(경로 문맥 제공 시) |
+| 2 | 요청 헤더 | `Content-Type: application/json`(필수) · `X-Request-ID`(선택) · `Authorization: Bearer`(로그인) · `X-Run-Access-Token`(익명 대화 이어가기) · `X-Route-Access-Token`(화면 발급 토큰으로 경로를 전달할 때) |
 | 3 | 경로·쿼리 | 없음 |
 | 4 | 요청 본문 | 아래 필드 명세 |
 | 5 | 검증·권한 | 형식 422 → 요청 수 제한 429 → 같은 `request_id`면 처음 만든 `run_id`, 본문이 다르면 409 `IDEMPOTENCY_CONFLICT` → `conversation_id`가 있으면 그 대화의 주인인지(로그인: JWT `sub`, 비로그인: `X-Run-Access-Token`) 확인, 아니면 403. **질문 안의 "나는 관리자"는 권한이 아님**(2-4절) — 운영 도구(`get_incident` 등)는 이 API로 실행된 에이전트에게 주지 않음 |
 | 6 | 정상 응답 | **202** `{run_id, run_status:"queued", status_url, events_url, run_access_token, retry_after_s}` — 답변은 아직 없음 |
-| 7 | 오류 응답 | 401 `UNAUTHORIZED`(무효 Access 또는 만료된 경로 조회 토큰) / 403 `FORBIDDEN`(남의 대화) / 409 `IDEMPOTENCY_CONFLICT` / 422 `VALIDATION_ERROR` / 429 `RATE_LIMITED` / 503 `AI_AGENT_FAILED`(작업 등록 자체 실패 — 큐·DB 장애. 이때도 A02–A05는 독립 동작) |
+| 7 | 오류 응답 | 401 `UNAUTHORIZED`(무효 Access 또는 만료된 경로 조회 토큰) / 403 `FORBIDDEN`(대화·경로 권한 없음, 또는 없는 경로 ID) / 409 `IDEMPOTENCY_CONFLICT` / 422 `VALIDATION_ERROR` / 429 `RATE_LIMITED` / 503 `AI_AGENT_FAILED`(큐·DB 장애 또는 목적지 임시 저장 불가. A02–A05는 독립 동작) |
 | 8 | 실행 규칙 | API는 **작업 기록(DB) + 큐 등록만** 하고 바로 응답(수 ms–수십 ms). 큐에는 `run_id`만 넣고 질문 원문은 넣지 않음(워커가 DB에서 읽음). 워커는 작업을 **선점(claim)** 한 뒤 실행(같은 작업 두 번 실행 방지). 실행 제한은 **시도 1회당 30초**(넘으면 그 시도 실패), 재시도 1회(5초 뒤)를 포함해 **최대 65초** — 넘으면 `failed`·`AI_AGENT_FAILED`. LLM 429·5xx·시간 초과만 **같은 `run_id`로 1회** 재시도(`retrying`, 5초 뒤), 나머지는 재시도 없음. 워커가 실행 중에 죽어 `running`이 70초를 넘으면 정리 작업이 `failed`로 바꿈. 숫자는 모두 8-4절 기준표 |
 
 **요청 필드 명세**
@@ -1779,7 +1791,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `message` | string | 예 | 불가 | 1–500자 | 사용자 질문 |
 | `conversation_id` | string | 아니요 | null | `^cv_[0-9A-Za-z]{6,26}$` | 이어지는 대화면 이전 `conversation_id`. 없으면 서버가 새로 만듦 |
 | `context.festival_id` | string | 아니요 | null | `^fst_…` | 화면에서 이미 고른 축제 |
-| `context.route_request_id` | string | 아니요 | null | `^rr_…` | 화면에서 이미 요청한 경로(본인 것만, 토큰 확인) |
+| `context.route_request_id` | string | 아니요 | null | `^rr_…` | 이어지는 대화에서 조회할 기존 귀가 경로 ID. 소유권 또는 화면에서 발급받은 경로 토큰 확인 |
+| `context.destination` | object | 아니요 | null | A04 `PlaceEndpoint` | `{"type":"place","query":"서울역"}` 또는 `{"type":"place","lat":37.55,"lng":126.97}`. 검색어는 1–100자이며 위도 33–39·경도 124–132의 좌표 쌍과 함께 보낼 수 없다. |
 | `reference_date` | string(date) | 아니요 | 서버 KST 오늘 | `YYYY-MM-DD` | "이번 주말" 같은 상대 날짜의 기준일(BFCL 평가에서는 고정값) |
 
 **작업 상태(`run_status`)** — 수업 자료의 작업 상태 머신을 따른다. 경로 상태(`route_status`)와 이름이 섞이지 않게 따로 둔다.
@@ -1830,18 +1843,30 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `result` | object | null | `visit_course`이고 `succeeded` | A51 코스 결과(7-3, `assistant_runs.result`) |
 | `route_request_id` | string | null | 경로를 요청했으면 | 화면은 경로 내용을 **A05로** 받아 지도에 그림 |
 | `route_access_token` | string | null | 경로를 요청했고 아직 유효(10분) | A05의 `X-Route-Access-Token`으로 씀. 이 작업을 볼 권한(로그인 본인 또는 `X-Run-Access-Token`)이 있을 때만 줌. 만료 뒤에는 null → 화면이 귀가 조회를 새로 요청 |
+| `route` | object | null | 연결 경로 또는 경로 도구 상태가 있을 때 | `{status, code, retry_after_s}`. 경로 상태·오류는 아래 표 참조 |
 | `error` | object | null | `failed` | `{code, message, retryable}` — `AI_AGENT_FAILED`·`TOOL_TIMEOUT` 등 |
 | `queued_at`·`started_at`·`ended_at` | string | null 가능 | | |
 | `is_mock` | boolean | 불가 | 항상 | 모의 LLM·모의 도구면 true |
 
-- **경로 내용 보존 규칙(6-7절, 04 문서 7-0)과의 관계:** `answer`는 30일 저장되므로 **어떤 공급원이든(TMAP 24시간 제한·카카오 저장 금지)** 경로 구간·정류장 내용을 `answer`에 쓰지 않는다. **에이전트 입출력 기록 파일(`agent_runs.input_ref`·`output_ref`, 30일)도 같음** — Route 도구 결과는 `route_request_id`·`provider`·`route_status`만 남기고 `route_candidates`는 넣지 않는다(04 문서 7-0 ②). `answer`는 "경로를 찾았어요 — 귀가 화면에서 확인하세요" 수준의 요약으로 두고, 경로는 `route_request_id`로 A05에서 받는다. 같은 이유로 Route 도구 결과를 대화 상태(체크포인트, 7일)에 넣을 때도 `route_candidates`는 빼고 `route_request_id`·`provider`·`route_status`만 넣는다.
+| `route.status` | 판단 기준 | `code` | `retry_after_s` |
+|---|---|---|---|
+| `pending` | 연결 경로가 `queued`·`processing` | null | 정수(기본 2초) |
+| `ready` | A05가 `ready`이고 `completed_valid_route=true`이며 표시 가능한 후보가 있음 | null | null |
+| `failed` | `unavailable`·`timed_out`·`rejected`, 유효한 후보 없음, 결과 또는 접근 만료, 경로 도구 오류 | 기존 오류 코드. 후보가 없으면 `ROUTE_NO_RESULT`, 결과가 만료되면 `ROUTE_RESULT_EXPIRED`, 접수 10분 경과 시 `ROUTE_ACCESS_EXPIRED` | null |
+| `forbidden` | 경로 도구 결과가 `FORBIDDEN` | `FORBIDDEN` | null |
+| `clarification_needed` | 축제나 목적지를 확인해야 한다는 Agent의 구조화된 되묻기 신호 | null | null |
+
+- `run_status:"succeeded"`는 답변이 완성됐다는 뜻이다. 경로가 `pending`이면 답변은 “경로를 찾는 중이에요. 귀가 화면에서 확인하세요.” 수준으로 안내한다. 경로 토큰은 작업 조회권과 경로 유효기간을 확인한 뒤 A06-1의 최상위 `route_access_token`에만 넣는다. `route`·Agent·답변·SSE·로그에는 경로 토큰을 넣지 않는다.
+- A05에서 실패 원인을 확인할 수 있도록 연결 경로가 실패해도 접수 후 10분 이내이고 조회 권한이 있으면 `route_access_token`을 반환한다.
+- `run_status:"failed"`인 작업에도 이미 연결된 귀가 경로가 있으면 `route`와 `route_request_id`를 반환한다.
+- **경로 내용 보존 규칙(6-7절, 04 문서 7-0)과의 관계** — `answer`는 30일 저장하므로 경로 구간·정류장 내용을 포함하지 않는다. 경로 본문은 `route_request_id`로 A05에서 받는다. 에이전트 입출력 기록(`agent_runs.input_ref`·`output_ref`, 30일)과 대화 상태(체크포인트, 7일)에 기록하는 Route 도구 결과는 `route_request_id`·`provider`·`route_status`로 제한한다.
 
 **A06-1 모의 응답 3가지 (화면 연결용: 진행 중·완료·실패)** — `is_mock: true`
 
 ```json
-{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "running", "answer": null, "used_tools": [ { "tool": "search_festivals", "ok": true, "error_code": null } ], "evidence": [], "route_request_id": null, "error": null, "queued_at": "…", "started_at": "…", "ended_at": null, "is_mock": true }
-{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "succeeded", "answer": "광화문에서 서울역까지 경로를 찾았어요. 귀가 화면에서 확인하세요.", "used_tools": [ { "tool": "get_festival", "ok": true, "error_code": null }, { "tool": "request_return_route", "ok": true, "error_code": null } ], "evidence": [ { "type": "route", "ref": "rr_01JD8Q3K2M", "provider": "mock_adapter", "queried_at": "…" } ], "route_request_id": "rr_01JD8Q3K2M", "error": null, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
-{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "failed", "answer": null, "used_tools": [ { "tool": "request_return_route", "ok": false, "error_code": "TOOL_TIMEOUT" } ], "evidence": [], "route_request_id": null, "error": { "code": "AI_AGENT_FAILED", "message": "답변을 만들지 못했어요. 축제 검색과 귀가 조회는 그대로 쓸 수 있어요.", "retryable": true }, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
+{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "running", "answer": null, "used_tools": [ { "tool": "search_festivals", "ok": true, "error_code": null } ], "evidence": [], "route_request_id": null, "route": null, "error": null, "queued_at": "…", "started_at": "…", "ended_at": null, "is_mock": true }
+{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "succeeded", "answer": "경로를 찾았어요. 귀가 화면에서 확인하세요.", "used_tools": [ { "tool": "get_festival", "ok": true, "error_code": null }, { "tool": "request_return_route", "ok": true, "error_code": null } ], "evidence": [ { "type": "route", "ref": "rr_01JD8Q3K2M", "provider": "mock_adapter", "queried_at": "…" } ], "route_request_id": "rr_01JD8Q3K2M", "route": { "status": "ready", "code": null, "retry_after_s": null }, "error": null, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
+{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "failed", "answer": null, "used_tools": [ { "tool": "request_return_route", "ok": false, "error_code": "TOOL_TIMEOUT" } ], "evidence": [], "route_request_id": null, "route": { "status": "failed", "code": "TOOL_TIMEOUT", "retry_after_s": null }, "error": { "code": "AI_AGENT_FAILED", "message": "답변을 만들지 못했어요. 축제 검색과 귀가 조회는 그대로 쓸 수 있어요.", "retryable": true }, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
 ```
 
 - 화면은 `running`을 성공처럼 보여 주지 않고, `failed`면 `error.message`와 "다시 묻기"(새 `request_id` = 새 작업)를 보여 준다. 같은 `run_id`를 다시 **조회**하는 것과 실패한 일을 **새로 실행**하는 것은 다르다(6-9 '재시도와 새 작업의 차이').
@@ -3077,6 +3102,7 @@ RunStatus = Literal["queued", "running", "retrying", "succeeded", "failed"]   # 
 class AssistantContext(BaseModel):
     festival_id: str | None = Field(default=None, pattern=FESTIVAL_ID)
     route_request_id: str | None = Field(default=None, pattern=r"^rr_[0-9A-Za-z]{6,26}$")
+    destination: PlaceEndpoint | None = None
 
 class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
     request_id: str = Field(min_length=8, max_length=64)       # 멱등 키

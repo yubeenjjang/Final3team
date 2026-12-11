@@ -10,6 +10,7 @@ from api.auth.state import AuthStateUnavailable, get_auth_state
 from api.auth.tokens import AccessClaims, password_matches, unauthorized
 from api.errors import ApiError
 from api.services import withdrawal_log
+from api.services.assistant_destination import delete_destination
 from shared.db.session import service_db_session
 
 _logger = logging.getLogger(__name__)
@@ -30,9 +31,11 @@ def delete_account(claims: AccessClaims, password: str) -> None:
             raise unauthorized()
         if not password_matches(password, account.password_hash):
             raise password_mismatch()
-        purge_account(db, claims.user_id)
+        purged_run_ids = purge_account(db, claims.user_id)
 
     withdrawal_log.append(claims.user_id, datetime.now(timezone.utc))
+    for run_id in purged_run_ids:
+        delete_destination(run_id)
     ttl = claims.expires_at - int(time())
     if ttl > 0:
         try:
@@ -42,7 +45,7 @@ def delete_account(claims: AccessClaims, password: str) -> None:
             _logger.warning("Account deleted while the token revocation store was unavailable.")
 
 
-def purge_account(db: Session, user_id: UUID) -> None:
+def purge_account(db: Session, user_id: UUID) -> list[str]:
     """A80 정리 본문. 백업 복원 뒤 다시 정리할 때도 같은 순서로 쓴다(api.jobs.reapply_withdrawals)."""
     owner = {"uid": user_id}
     for table in ("refresh_tokens", "favorites", "user_festival_preferences", "notifications"):
@@ -52,7 +55,7 @@ def purge_account(db: Session, user_id: UUID) -> None:
     db.execute(text("DELETE FROM public.friend_requests WHERE from_user = :uid OR to_user = :uid"), owner)
     db.execute(text("DELETE FROM public.user_blocks WHERE blocker = :uid OR blocked = :uid"), owner)
     _leave_chat_rooms(db, owner, cancelled_rooms)
-    _purge_assistant_content(db, owner)
+    purged_run_ids = _purge_assistant_content(db, owner)
     db.execute(text("""
         UPDATE public.profiles SET display_name = NULL, birth_year = NULL, gender = NULL
         WHERE user_id = :uid
@@ -62,6 +65,7 @@ def purge_account(db: Session, user_id: UUID) -> None:
         SET email = 'deleted+' || CAST(:uid AS text) || '@invalid', password_hash = '!', status = 'deleted'
         WHERE user_id = :uid
     """), owner)
+    return purged_run_ids
 
 
 def _cancel_companion_activity(db: Session, owner: dict[str, UUID]) -> list[str]:
@@ -140,7 +144,7 @@ def _leave_chat_rooms(db: Session, owner: dict[str, UUID], cancelled_rooms: list
     """), owner)
 
 
-def _purge_assistant_content(db: Session, owner: dict[str, UUID]) -> None:
+def _purge_assistant_content(db: Session, owner: dict[str, UUID]) -> list[str]:
     # The checkpointer creates these tables when it is installed in this database.
     for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
         relation = f"langgraph.{table}"
@@ -154,8 +158,8 @@ def _purge_assistant_content(db: Session, owner: dict[str, UUID]) -> None:
                     )
                 )
             """), owner)
-    db.execute(text("""
+    return list(db.scalars(text("""
         UPDATE public.assistant_runs SET message = NULL, answer = NULL, result = NULL,
             purged_at = COALESCE(purged_at, now())
-        WHERE user_id = :uid
-    """), owner)
+        WHERE user_id = :uid RETURNING run_id
+    """), owner))
