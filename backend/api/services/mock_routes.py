@@ -115,6 +115,7 @@ def _register_route(
         route_id = _new_id("rr_")
         while route_id in route_requests:
             route_id = _new_id("rr_")
+        submitted_at = datetime.now(_KST)
         record = RouteRecord(
             route_request_id=route_id,
             access_token=_random_id("rrt_", 24),
@@ -124,7 +125,8 @@ def _register_route(
             body=submitted_body,
             scenario=scenario,
             status="queued" if scenario.startswith("async_") else final_status,
-            updated_at=_now(),
+            submitted_at=submitted_at,
+            updated_at=submitted_at.isoformat(),
             control_version=control_reader().snapshot(festival.festival_id).version,
             run_id=run_id,
         )
@@ -179,7 +181,9 @@ async def _route_festival(festival_id: str) -> FestivalDetail:
     return festival
 
 
-async def create_ready_route(festival_id: str, destination_query: str) -> tuple[str, str]:
+async def create_ready_route(
+    festival_id: str, destination_query: str, *, run_id: str | None = None,
+) -> tuple[str, str]:
     request = ReturnRouteRequest(
         request_id=_new_id("req_"),
         festival_id=festival_id,
@@ -187,19 +191,9 @@ async def create_ready_route(festival_id: str, destination_query: str) -> tuple[
     )
     festival = await _route_festival(festival_id)
     record = await run_in_threadpool(
-        _register_route, "return", request, request.model_dump(mode="json"), "sync_ready", festival,
+        _register_route, "return", request, request.model_dump(mode="json"), "sync_ready", festival, run_id=run_id,
     )
     return record.route_request_id, record.access_token
-
-
-def verify_return_route_token(route_id: str, token: str | None) -> None:
-    with route_lock:
-        route = route_requests.get(route_id)
-        if (
-            not token or route is None or route.direction != "return"
-            or not secrets.compare_digest(token.encode(), route.access_token.encode())
-        ):
-            raise ApiError(403, "FORBIDDEN", "이 경로에 접근할 수 없어요.")
 
 
 def return_selection_token(route_id: str) -> str:

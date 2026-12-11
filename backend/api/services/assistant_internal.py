@@ -5,7 +5,7 @@ from __future__ import annotations
 import hmac
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -45,6 +45,28 @@ class InternalRunContext:
     run_id: str
     conversation_id: str
     preauthorized_route_id: str | None = None
+
+
+@dataclass(frozen=True)
+class MemoryRouteBinding:
+    run_id: str | None
+    submitted_at: datetime
+    access_token: str = field(repr=False)
+
+
+def memory_return_binding(
+    route_id: str, real_service: RealRouteService | None,
+) -> MemoryRouteBinding | None:
+    if real_service is not None:
+        record = real_service._records.get(route_id)
+        if record is not None and record.direction == "return":
+            return MemoryRouteBinding(record.run_id, record.depart_at, record.access_token)
+    else:
+        with route_lock:
+            record = route_requests.get(route_id)
+            if record is not None and record.direction == "return":
+                return MemoryRouteBinding(record.run_id, record.submitted_at, record.access_token)
+    return None
 
 
 def _internal_forbidden(message: str = "내부 챗봇 요청 권한을 확인할 수 없어요.") -> ApiError:
@@ -173,28 +195,12 @@ def authorize_return_lookup(
             raise ApiError(403, "FORBIDDEN", "이 경로를 조회할 수 없는 토큰입니다.")
         return derived
 
-    if real_service is not None:
-        record = real_service._records.get(route_request_id)
-        if record is None or record.direction != "return":
-            if preauthorized:
-                raise ApiError(404, "ROUTE_REQUEST_NOT_FOUND", "경로 요청을 찾을 수 없어요.")
-            raise _internal_forbidden("이 챗봇 실행에서 조회할 수 없는 경로입니다.")
-        if record.run_id != context.run_id and not preauthorized:
-            raise _internal_forbidden("이 챗봇 실행에서 조회할 수 없는 경로입니다.")
-        if explicit_token is not None:
-            return explicit_token
-        if real_service._now() >= record.depart_at + TOKEN_TTL:
-            raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요. 새로 요청해 주세요.")
-        return record.access_token
-
-    with route_lock:
-        record = route_requests.get(route_request_id)
-        if record is None or record.direction != "return":
-            if preauthorized:
-                raise ApiError(404, "ROUTE_REQUEST_NOT_FOUND", "경로 요청을 찾을 수 없어요.")
-            raise _internal_forbidden("이 챗봇 실행에서 조회할 수 없는 경로입니다.")
-        if record.run_id != context.run_id and not preauthorized:
-            raise _internal_forbidden("이 챗봇 실행에서 조회할 수 없는 경로입니다.")
-        if explicit_token is not None:
-            return explicit_token
-        return record.access_token
+    binding = memory_return_binding(route_request_id, real_service)
+    if binding is None and preauthorized:
+        raise ApiError(404, "ROUTE_REQUEST_NOT_FOUND", "경로 요청을 찾을 수 없어요.")
+    if binding is None or (binding.run_id != context.run_id and not preauthorized):
+        raise _internal_forbidden("이 챗봇 실행에서 조회할 수 없는 경로입니다.")
+    now = real_service._now() if real_service is not None else assistant.now()
+    if now >= binding.submitted_at + TOKEN_TTL:
+        raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요. 새로 요청해 주세요.")
+    return binding.access_token if explicit_token is None else explicit_token

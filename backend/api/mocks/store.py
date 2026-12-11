@@ -24,6 +24,7 @@ class RouteRecord:
     body: str
     scenario: str
     status: RouteStatus
+    submitted_at: datetime
     updated_at: str
     control_version: str
     run_id: str | None = None

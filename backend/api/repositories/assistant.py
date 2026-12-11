@@ -14,7 +14,6 @@ from starlette.concurrency import run_in_threadpool
 from ulid import ULID
 
 from api.auth.tokens import unauthorized
-from api.errors import ApiError
 from api.schemas.assistant import AssistantRequest
 from api.services import assistant
 from api.services.assistant_destination import delete_destination, save_destination
@@ -30,6 +29,15 @@ _ROUTE = """
     SELECT access_token_hash, submitted_at
       FROM public.route_requests
      WHERE route_request_id = :route_id AND direction = 'return' AND request_body_hash IS NOT NULL
+"""
+_ROUTE_ORIGIN = """
+    SELECT r.access_token_hash, r.submitted_at, a.conversation_id, a.user_id,
+           a.anonymous_session_hash
+      FROM public.route_requests AS r
+      LEFT JOIN public.assistant_runs AS a ON a.run_id = r.run_id
+       AND a.run_kind = 'chat' AND a.purged_at IS NULL
+     WHERE r.route_request_id = :route_id AND r.direction = 'return'
+       AND r.request_body_hash IS NOT NULL
 """
 
 
@@ -75,14 +83,14 @@ def _check_conversation(db, conversation_id: str, access: assistant.RunAccess) -
     assistant.authorize_run(*row, access)
 
 
-def _verify_route_context(db, route_id: str, token: str | None) -> None:
-    from api.repositories.route_store import TOKEN_TTL
-
-    row = db.execute(text(_ROUTE), {"route_id": route_id}).one_or_none()
-    if not token or row is None or not assistant.matches(row.access_token_hash, assistant.digest(token)):
+def _verify_route_context(db, route_id: str, conversation_id: str | None, access: assistant.RunAccess) -> None:
+    row = db.execute(text(_ROUTE_ORIGIN), {"route_id": route_id}).one_or_none()
+    if row is None:
         raise assistant.forbidden()
-    if assistant.now() >= row.submitted_at + TOKEN_TTL:
-        raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요.")
+    owned = assistant.owns_route_origin(
+        conversation_id, row.conversation_id, row.user_id, row.anonymous_session_hash, access,
+    )
+    assistant.authorize_route_context(owned, row.access_token_hash, row.submitted_at, access)
 
 
 def register(command: AssistantRequest, body: object, access: assistant.RunAccess) -> dict[str, object]:
@@ -121,7 +129,7 @@ def register(command: AssistantRequest, body: object, access: assistant.RunAcces
             if command.conversation_id:
                 _check_conversation(db, command.conversation_id, access)
             if command.context.route_request_id:
-                _verify_route_context(db, command.context.route_request_id, access.route_token)
+                _verify_route_context(db, command.context.route_request_id, command.conversation_id, access)
             # Raw destinations must never be stored in PostgreSQL; keep them only in temporary Redis.
             context = {
                 **command.context.model_dump(exclude={"destination"}),

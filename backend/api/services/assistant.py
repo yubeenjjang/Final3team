@@ -109,6 +109,25 @@ def authorize_replay(
     authorize_run(owner, token_hash, queued_at, access)
 
 
+def owns_route_origin(
+    conversation_id: str | None, origin_conversation_id: str | None, owner: UUID | None,
+    session_hash: str | None, access: RunAccess,
+) -> bool:
+    # A06 has already authorized access to the supplied conversation.
+    if conversation_id is None or conversation_id != origin_conversation_id or owner != access.user_id:
+        return False
+    return owner is not None or matches(session_hash, access.session_hash)
+
+
+def authorize_route_context(
+    owned: bool, token_hash: str | None, submitted_at: datetime, access: RunAccess,
+) -> None:
+    if not owned and not (access.route_token and matches(token_hash, digest(access.route_token))):
+        raise forbidden()
+    if now() >= submitted_at + TOKEN_TTL:
+        raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요.")
+
+
 def forbidden() -> ApiError:
     return ApiError(403, "FORBIDDEN", "이 챗봇 작업 또는 대화에 접근할 수 없어요.")
 

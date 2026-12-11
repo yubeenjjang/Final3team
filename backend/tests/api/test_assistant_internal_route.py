@@ -92,6 +92,73 @@ def _internal_headers(run_id: str, conversation_id: str, token: str = TEST_INTER
     }
 
 
+def _start_memory_run(client, request_id: str, *, headers=None, **fields):
+    response = client.post(
+        QUERY, headers=headers, json={"request_id": request_id, "message": "귀가 경로 알려줘", **fields},
+    )
+    assert response.status_code == 202, response.json()
+    run = response.json()
+    access = {"X-Run-Access-Token": run["run_access_token"]}
+    assert client.get(run["status_url"], headers=access).json()["run_status"] == "running"
+    return run, access
+
+
+def test_memory_followup_requires_original_conversation_and_anonymous_session(client, monkeypatch):
+    monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, TEST_INTERNAL_TOKEN)
+    origin, access = _start_memory_run(client, "memory-origin")
+    route = client.post(
+        RETURN_ROUTE,
+        json={"request_id": "memory-route", "festival_id": "fst_000001", "destination": {"query": "서울역"}},
+        headers=_internal_headers(origin["run_id"], origin["conversation_id"]),
+    ).json()
+    other, other_access = _start_memory_run(client, "memory-other")
+    context = {"route_request_id": route["route_request_id"]}
+    followup = {
+        "request_id": "memory-followup", "message": "아까 경로 알려줘",
+        "conversation_id": origin["conversation_id"], "context": context,
+    }
+    wrong_session = {"Cookie": f"{assistant.ANONYMOUS_COOKIE}={'x' * 43}", **access}
+    for body, headers in (
+        (followup, {}),
+        (followup, wrong_session),
+        ({**followup, "conversation_id": other["conversation_id"]}, other_access),
+        ({**followup, "conversation_id": None}, access),
+        ({**followup, "context": {"route_request_id": "rr_000000"}}, access),
+    ):
+        rejected = client.post(QUERY, json=body, headers=headers)
+        assert rejected.status_code == 403
+        assert rejected.json()["error"]["code"] == "FORBIDDEN"
+
+    next_run, _ = _start_memory_run(
+        client, "memory-followup", headers=access, conversation_id=origin["conversation_id"], context=context,
+    )
+    lookup = client.get(route["status_url"], headers=_internal_headers(next_run["run_id"], next_run["conversation_id"]))
+    assert lookup.status_code == 200
+    assert lookup.json()["route_request_id"] == route["route_request_id"]
+
+    mock_store.route_requests[route["route_request_id"]].submitted_at -= TOKEN_TTL
+    assert client.get(route["status_url"], headers=_internal_headers(next_run["run_id"], next_run["conversation_id"])).status_code == 401
+    expired = client.post(QUERY, json={**followup, "request_id": "memory-expired"}, headers=access)
+    assert expired.status_code == 401
+    assert expired.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def test_memory_route_token_compatibility_does_not_grant_conversation_ownership(client):
+    route = client.post(
+        RETURN_ROUTE,
+        json={"request_id": "memory-external", "festival_id": "fst_000001", "destination": {"query": "서울역"}},
+    ).json()
+    context = {"route_request_id": route["route_request_id"]}
+    imported, access = _start_memory_run(
+        client, "memory-import", context=context, headers={"X-Route-Access-Token": route["route_access_token"]},
+    )
+    rejected = client.post(QUERY, json={
+        "request_id": "memory-import-next", "message": "아까 경로 알려줘",
+        "conversation_id": imported["conversation_id"], "context": context,
+    }, headers=access)
+    assert rejected.status_code == 403
+
+
 def _active_db_run(
     *,
     run_id: str = "run_01TESTRUN001",
