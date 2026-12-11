@@ -1,0 +1,517 @@
+{
+  "basis": "fixed synthetic weights; no actual route geometry or freshness",
+  "budget": 8,
+  "external_api_calls": 0,
+  "cases": {
+    "heavy_late": {
+      "weights": {
+        "A": {
+          "a": [
+            50,
+            1,
+            1
+          ],
+          "b": [
+            50,
+            1,
+            1
+          ],
+          "c": [
+            50,
+            1,
+            1
+          ],
+          "d": [
+            50,
+            1,
+            1
+          ],
+          "e": [
+            210,
+            4.5,
+            4
+          ],
+          "f": [
+            210,
+            4.5,
+            4
+          ],
+          "g": [
+            210,
+            4.5,
+            4
+          ],
+          "h": [
+            210,
+            4.5,
+            4
+          ]
+        },
+        "B": {
+          "i": [
+            100,
+            1,
+            1
+          ],
+          "j": [
+            100,
+            1,
+            1
+          ]
+        },
+        "C": {
+          "k": [
+            100,
+            1,
+            1
+          ],
+          "l": [
+            100,
+            1,
+            1
+          ]
+        }
+      },
+      "current_budget_exceeded": {
+        "selected": [],
+        "lookup_count": 0,
+        "coverage": {
+          "A": {
+            "P_distance": 0.0,
+            "P_time": 0.0,
+            "S_points": 0.0
+          },
+          "B": {
+            "P_distance": 0.0,
+            "P_time": 0.0,
+            "S_points": 0.0
+          },
+          "C": {
+            "P_distance": 0.0,
+            "P_time": 0.0,
+            "S_points": 0.0
+          }
+        },
+        "eligible_candidates": [],
+        "fair_pairs": 0,
+        "minimum_coverage": 0.0,
+        "max_gap": 0.0
+      },
+      "simple_round_robin": {
+        "selected": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "i",
+          "j",
+          "k",
+          "l"
+        ],
+        "lookup_count": 8,
+        "coverage": {
+          "A": {
+            "P_distance": 0.1923,
+            "P_time": 0.1818,
+            "S_points": 0.2
+          },
+          "B": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          },
+          "C": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          }
+        },
+        "eligible_candidates": [
+          "B",
+          "C"
+        ],
+        "fair_pairs": 1,
+        "minimum_coverage": 0.1818,
+        "max_gap": 0.8182
+      },
+      "exact_offline_oracle": {
+        "selected": [
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j",
+          "k",
+          "l"
+        ],
+        "lookup_count": 8,
+        "coverage": {
+          "A": {
+            "P_distance": 0.8077,
+            "P_time": 0.8182,
+            "S_points": 0.8
+          },
+          "B": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          },
+          "C": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          }
+        },
+        "eligible_candidates": [
+          "A",
+          "B",
+          "C"
+        ],
+        "fair_pairs": 3,
+        "minimum_coverage": 0.8,
+        "max_gap": 0.19999999999999996
+      }
+    },
+    "heavy_early": {
+      "weights": {
+        "A": {
+          "a": [
+            210,
+            4.5,
+            4
+          ],
+          "b": [
+            210,
+            4.5,
+            4
+          ],
+          "c": [
+            210,
+            4.5,
+            4
+          ],
+          "d": [
+            210,
+            4.5,
+            4
+          ],
+          "e": [
+            50,
+            1,
+            1
+          ],
+          "f": [
+            50,
+            1,
+            1
+          ],
+          "g": [
+            50,
+            1,
+            1
+          ],
+          "h": [
+            50,
+            1,
+            1
+          ]
+        },
+        "B": {
+          "i": [
+            100,
+            1,
+            1
+          ],
+          "j": [
+            100,
+            1,
+            1
+          ]
+        },
+        "C": {
+          "k": [
+            100,
+            1,
+            1
+          ],
+          "l": [
+            100,
+            1,
+            1
+          ]
+        }
+      },
+      "current_budget_exceeded": {
+        "selected": [],
+        "lookup_count": 0,
+        "coverage": {
+          "A": {
+            "P_distance": 0.0,
+            "P_time": 0.0,
+            "S_points": 0.0
+          },
+          "B": {
+            "P_distance": 0.0,
+            "P_time": 0.0,
+            "S_points": 0.0
+          },
+          "C": {
+            "P_distance": 0.0,
+            "P_time": 0.0,
+            "S_points": 0.0
+          }
+        },
+        "eligible_candidates": [],
+        "fair_pairs": 0,
+        "minimum_coverage": 0.0,
+        "max_gap": 0.0
+      },
+      "simple_round_robin": {
+        "selected": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "i",
+          "j",
+          "k",
+          "l"
+        ],
+        "lookup_count": 8,
+        "coverage": {
+          "A": {
+            "P_distance": 0.8077,
+            "P_time": 0.8182,
+            "S_points": 0.8
+          },
+          "B": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          },
+          "C": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          }
+        },
+        "eligible_candidates": [
+          "A",
+          "B",
+          "C"
+        ],
+        "fair_pairs": 3,
+        "minimum_coverage": 0.8,
+        "max_gap": 0.19999999999999996
+      },
+      "exact_offline_oracle": {
+        "selected": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "i",
+          "j",
+          "k",
+          "l"
+        ],
+        "lookup_count": 8,
+        "coverage": {
+          "A": {
+            "P_distance": 0.8077,
+            "P_time": 0.8182,
+            "S_points": 0.8
+          },
+          "B": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          },
+          "C": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          }
+        },
+        "eligible_candidates": [
+          "A",
+          "B",
+          "C"
+        ],
+        "fair_pairs": 3,
+        "minimum_coverage": 0.8,
+        "max_gap": 0.19999999999999996
+      }
+    },
+    "distance_time_conflict": {
+      "weights": {
+        "A": {
+          "a": [
+            50,
+            4.5,
+            1
+          ],
+          "b": [
+            50,
+            4.5,
+            1
+          ],
+          "c": [
+            50,
+            4.5,
+            1
+          ],
+          "d": [
+            50,
+            4.5,
+            1
+          ],
+          "e": [
+            210,
+            1,
+            4
+          ],
+          "f": [
+            210,
+            1,
+            4
+          ],
+          "g": [
+            210,
+            1,
+            4
+          ],
+          "h": [
+            210,
+            1,
+            4
+          ]
+        },
+        "B": {
+          "i": [
+            100,
+            1,
+            1
+          ],
+          "j": [
+            100,
+            1,
+            1
+          ]
+        },
+        "C": {
+          "k": [
+            100,
+            1,
+            1
+          ],
+          "l": [
+            100,
+            1,
+            1
+          ]
+        }
+      },
+      "current_budget_exceeded": {
+        "selected": [],
+        "lookup_count": 0,
+        "coverage": {
+          "A": {
+            "P_distance": 0.0,
+            "P_time": 0.0,
+            "S_points": 0.0
+          },
+          "B": {
+            "P_distance": 0.0,
+            "P_time": 0.0,
+            "S_points": 0.0
+          },
+          "C": {
+            "P_distance": 0.0,
+            "P_time": 0.0,
+            "S_points": 0.0
+          }
+        },
+        "eligible_candidates": [],
+        "fair_pairs": 0,
+        "minimum_coverage": 0.0,
+        "max_gap": 0.0
+      },
+      "simple_round_robin": {
+        "selected": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "i",
+          "j",
+          "k",
+          "l"
+        ],
+        "lookup_count": 8,
+        "coverage": {
+          "A": {
+            "P_distance": 0.1923,
+            "P_time": 0.8182,
+            "S_points": 0.2
+          },
+          "B": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          },
+          "C": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          }
+        },
+        "eligible_candidates": [
+          "B",
+          "C"
+        ],
+        "fair_pairs": 1,
+        "minimum_coverage": 0.1923,
+        "max_gap": 0.8077
+      },
+      "exact_offline_oracle": {
+        "selected": [
+          "c",
+          "d",
+          "g",
+          "h",
+          "i",
+          "j",
+          "k",
+          "l"
+        ],
+        "lookup_count": 8,
+        "coverage": {
+          "A": {
+            "P_distance": 0.5,
+            "P_time": 0.5,
+            "S_points": 0.5
+          },
+          "B": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          },
+          "C": {
+            "P_distance": 1.0,
+            "P_time": 1.0,
+            "S_points": 1.0
+          }
+        },
+        "eligible_candidates": [
+          "B",
+          "C"
+        ],
+        "fair_pairs": 1,
+        "minimum_coverage": 0.5,
+        "max_gap": 0.5
+      }
+    }
+  }
+}
