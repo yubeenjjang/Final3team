@@ -32,7 +32,10 @@ class SupervisorWorkerRunner:
         ):
             return self.festival.run(job, step)
         step("supervisor")
-        destination = self.destination_for(job) if self.destination_for else None
+        destination = (self.destination_for(job) if self.destination_for
+                       else getattr(context, "destination", None))
+        if destination is not None and hasattr(destination, "model_dump"):
+            destination = destination.model_dump(exclude_none=True)
         result = run_user_handoff(
             self.supervisor, job.query.message,
             ConversationMemory(festival_id=context.festival_id),

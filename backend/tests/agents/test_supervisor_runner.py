@@ -74,3 +74,21 @@ def test_safety_question_keeps_rag_lane(monkeypatch):
     knowledge.assert_called_once()
     supervisor.run.assert_not_called()
     festival.run.assert_not_called()
+
+
+def test_server_context_destination_model_is_read_without_callback(monkeypatch):
+    from types import SimpleNamespace
+    from api.schemas.routes import PlaceEndpoint
+
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "false")
+    supervisor, festival = Mock(), Mock()
+    supervisor.run.return_value = SupervisorResult(
+        "pending", "확인 중", ConversationMemory(festival_id="fst_123456"), "Route", "rr_123456")
+    request = SimpleNamespace(query=SimpleNamespace(
+        message="귀가 길 알려줘", context=SimpleNamespace(
+            festival_id="fst_123456", route_request_id=None,
+            destination=PlaceEndpoint(query="서울역"))))
+    result = SupervisorWorkerRunner(supervisor, festival).run(request, Mock())
+    assert supervisor.run.call_args.args[0].destination["query"] == "서울역"
+    assert "서울역" not in result.model_dump_json()
+    assert result.route_request_id == "rr_123456"
