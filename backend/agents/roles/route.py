@@ -105,6 +105,8 @@ def _failure_message(code: Any) -> str:
         return "경로 조회 시간이 초과됐습니다. 잠시 뒤 다시 확인해 주세요."
     if code in {"ROUTE_RESULT_EXPIRED", "ROUTE_ACCESS_EXPIRED"}:
         return "이전 경로 조회 결과가 만료됐습니다. 새로 조회해 주세요."
+    if code == "FORBIDDEN":
+        return "이전 경로를 조회할 권한이 없습니다. 귀가 경로를 새로 조회해 주세요."
     if code == "ROUTE_OVERLOADED":
         return "요청이 몰려 경로 조회를 접수하지 못했습니다. 잠시 뒤 다시 시도해 주세요."
     return "귀가 경로를 확인할 수 없습니다. 다시 조회해 주세요."

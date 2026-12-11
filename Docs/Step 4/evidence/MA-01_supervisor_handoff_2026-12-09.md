@@ -47,3 +47,14 @@ PYTHONPATH=backend uv run --python 3.14 --with-requirements backend/api/requirem
 ```
 
 이 코드는 **오프라인 Agent 준비 단계**다. 현재 A06 기본 진입점으로 설정하지 않았으며, 기존 챗봇의 날씨·시설 등 질문 처리를 대체하지 않는다. A06 API의 목적지·경로 권한·실행 연결 계약을 맞춘 뒤 기존 Festival 실행 경로와 함께 통합 시험해야 한다.
+
+## 12/11 MA-01 실패 사례 보강
+
+A05 상태 재조회에서 권한 오류(`FORBIDDEN`), 도구 시간 초과(`TOOL_TIMEOUT`), 경로 없음(`ROUTE_NO_RESULT`), `ready`지만 유효 경로 없음의 네 경우를 확인했다. 모두 `unavailable`로 끝나고 A04 요청을 다시 시작하지 않는다. 조회 권한이 없을 때는 기존 경로를 새로 조회하라는 안내를 반환한다. 목적지가 빈 문자열이거나 좌표 범위를 벗어나거나 검색어와 좌표를 섞은 경우는 A04 호출 전에 되묻는다. 이전 시험의 축제 ID·경로 ID 불일치 사례도 함께 실행했다.
+
+```text
+PYTHONPATH=backend uv run --python 3.14 --with-requirements backend/api/requirements.txt --with-requirements backend/requirements-dev.txt python -m pytest backend/tests/agents/test_user_handoff.py backend/tests/agents/test_supervisor_handoff.py backend/tests/agents/test_route_agent.py -q
+31 passed, 5 subtests passed
+```
+
+고정 도구 응답을 사용한 Agent 단위 시험이며 실제 A06/A04/A05 연속 HTTP 시험은 아니다.

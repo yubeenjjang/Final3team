@@ -70,6 +70,43 @@ def test_route_status_rejects_mismatched_response_id():
     assert result.route_request_id is None
 
 
+@pytest.mark.parametrize("tool_response,expected_phrase", [
+    ({"ok": False, "error": {"code": "FORBIDDEN"}}, "권한이 없습니다"),
+    ({"ok": False, "error": {"code": "TOOL_TIMEOUT"}}, "시간이 초과"),
+    ({"ok": True, "data": {"route_request_id": "rr_123456", "route_status": "unavailable",
+                            "completed_valid_route": False,
+                            "error": {"code": "ROUTE_NO_RESULT"}}}, "찾지 못했습니다"),
+    ({"ok": True, "data": {"route_request_id": "rr_123456", "route_status": "ready",
+                            "completed_valid_route": False}}, "유효한 경로를 확인할 수 없습니다"),
+])
+def test_route_followup_failure_never_claims_completion_or_restarts_a04(tool_response, expected_phrase):
+    calls = []
+
+    def call(name, args):
+        calls.append((name, args))
+        return tool_response
+
+    agent = SupervisorAgent(FestivalAgent(call), RouteAgent(call))
+    result = run_user_handoff(agent, "귀가 경로 결과 다시 확인해줘", ConversationMemory(festival_id=FESTIVAL),
+                              route_request_id="rr_123456")
+    assert result.outcome == "unavailable"
+    assert expected_phrase in result.answer
+    assert calls == [("get_route_request_status", {"route_request_id": "rr_123456"})]
+
+
+@pytest.mark.parametrize("destination", [
+    {"query": ""}, {"lat": 40.0, "lng": 127.0}, {"query": "서울역", "lat": 37.0, "lng": 127.0},
+])
+def test_invalid_destination_never_starts_route(destination):
+    calls = []
+    agent = SupervisorAgent(FestivalAgent(lambda *args: calls.append(args)),
+                            RouteAgent(lambda *args: calls.append(args)))
+    result = run_user_handoff(agent, "귀가 길 알려줘", ConversationMemory(festival_id=FESTIVAL),
+                              destination=destination)
+    assert result.outcome == "clarification_needed"
+    assert calls == []
+
+
 def test_selected_festival_detail_and_search_go_to_festival():
     calls = []
 
