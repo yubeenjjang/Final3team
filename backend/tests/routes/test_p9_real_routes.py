@@ -150,6 +150,15 @@ def _poll(routes: Routes, route: dict[str, Any], path: str = _RETURN) -> dict[st
     return _body(routes.client.get(url, headers={_TOKEN: route["route_access_token"]}), 200)
 
 
+def _finished_return(routes: Routes, response: Response) -> tuple[dict[str, Any], str | None]:
+    """Both sync completion and the documented 202 polling path are valid."""
+    if response.status_code == 200:
+        return _body(response, 200), response.headers.get(_TOKEN)
+    pending = _body(response, 202)
+    routes.finish(pending["route_request_id"])
+    return _poll(routes, pending), pending["route_access_token"]
+
+
 def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: Routes) -> None:
     ready = _body(routes.client.post(_RETURN, json=_BODY, headers={"X-Mock-Scenario": "overloaded"}), 200)
     assert set(ready) == {
@@ -198,10 +207,11 @@ def test_real_candidate_order_matches_preference_across_cache_and_poll(routes, m
         monkeypatch.setattr(routes.service, "_tmap", lambda: TmapClient(http))
         request = {**_BODY, "route_preference": preference}
         initial = routes.client.post(_RETURN, json=request)
-        ready = _body(initial, 200)
-        cached = _body(routes.client.post(_RETURN, json={**request, "request_id": "ranking-cache-01"}), 200)
+        ready, token = _finished_return(routes, initial)
+        cached, _ = _finished_return(routes, routes.client.post(
+            _RETURN, json={**request, "request_id": "ranking-cache-01"}))
         polled = _body(routes.client.get(
-            f"{_RETURN}/{ready['route_request_id']}", headers={_TOKEN: initial.headers[_TOKEN]},
+            f"{_RETURN}/{ready['route_request_id']}", headers={_TOKEN: token},
         ), 200)
 
     candidates = ready["route_candidates"]
@@ -788,8 +798,8 @@ def test_P13_tmap_excludes_ended_candidates(
 
     with Client(transport=MockTransport(lambda _: Response(200, json=payload))) as http:
         monkeypatch.setattr(routes.service, "_tmap", lambda: TmapClient(http))
-        result = _body(routes.client.post(_RETURN, json=_BODY), 200)
-        replay = _body(routes.client.post(_RETURN, json=_BODY), 200)
+        result, _ = _finished_return(routes, routes.client.post(_RETURN, json=_BODY))
+        replay, _ = _finished_return(routes, routes.client.post(_RETURN, json=_BODY))
 
     assert routes.quota.calls == ["tmap"]
     assert not routes.kakao.queries

@@ -1,0 +1,122 @@
+{
+  "sample": "public Gwanghwamun Square vicinity to Hongik University Station vicinity",
+  "calls": {
+    "kakao_publictraffic": 1,
+    "seoul_citydata": 2
+  },
+  "status": "complete",
+  "candidate_count": 13,
+  "selected_candidate_ids": [
+    "c1",
+    "c3",
+    "c4"
+  ],
+  "target_area_count": 2,
+  "area_observations": [
+    {
+      "code": "POI052",
+      "status": "ok",
+      "level": "약간 붐빔",
+      "observed_at": "2026-12-10T17:15:00+09:00"
+    },
+    {
+      "code": "POI055",
+      "status": "ok",
+      "level": "약간 붐빔",
+      "observed_at": "2026-12-10T17:15:00+09:00"
+    }
+  ],
+  "candidates": [
+    {
+      "id": "c1",
+      "duration_min": 19,
+      "transfers": 1,
+      "provided_walk_m": 218.55,
+      "observed_walk_m": 218.55,
+      "provided_walk_min": 5.0,
+      "observed_walk_min": 5.0,
+      "P_distance_rate": 1.0,
+      "P_time_rate": 1.0,
+      "station_points": 4,
+      "station_fresh_points": 3,
+      "station_scored_points": 1,
+      "S_rate": 0.75,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "p_score": 66.67,
+      "s_score": 66.67
+    },
+    {
+      "id": "c3",
+      "duration_min": 22,
+      "transfers": 1,
+      "provided_walk_m": 374.29,
+      "observed_walk_m": 0.0,
+      "provided_walk_min": 6.0,
+      "observed_walk_min": 0.0,
+      "P_distance_rate": 0.0,
+      "P_time_rate": 0.0,
+      "station_points": 4,
+      "station_fresh_points": 0,
+      "station_scored_points": 0,
+      "S_rate": 0.0,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "p_score": null,
+      "s_score": null
+    },
+    {
+      "id": "c4",
+      "duration_min": 24,
+      "transfers": 1,
+      "provided_walk_m": 143.76,
+      "observed_walk_m": 0.0,
+      "provided_walk_min": 3.0,
+      "observed_walk_min": 0.0,
+      "P_distance_rate": 0.0,
+      "P_time_rate": 0.0,
+      "station_points": 4,
+      "station_fresh_points": 1,
+      "station_scored_points": 1,
+      "S_rate": 0.25,
+      "first_access_missing": true,
+      "last_access_missing": true,
+      "p_score": null,
+      "s_score": 66.67
+    }
+  ],
+  "comparison": {
+    "status": "insufficient",
+    "reason": "fewer_than_two_comparable_candidates",
+    "recommended_candidate_id": null,
+    "ranked_comparable_candidate_ids": [],
+    "evaluations": [
+      {
+        "id": "c1",
+        "eligible": true,
+        "reasons": [],
+        "score": null
+      },
+      {
+        "id": "c3",
+        "eligible": false,
+        "reasons": [
+          "insufficient_walk_observation",
+          "insufficient_station_observation"
+        ],
+        "score": null
+      },
+      {
+        "id": "c4",
+        "eligible": false,
+        "reasons": [
+          "insufficient_walk_observation",
+          "insufficient_station_observation"
+        ],
+        "score": null
+      }
+    ]
+  },
+  "selection_note": "Same subway+walk and missing-access pattern; top provided-walk polygon overlap before population readings",
+  "coverage_gaps": null
+}

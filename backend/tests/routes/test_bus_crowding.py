@@ -207,7 +207,8 @@ def test_timeout_preserves_route_and_next_read_can_recover(routes, monkeypatch, 
     params = {"candidate_id": "c1"}
     failed = routes.client.get(url, headers=headers, params=params).json()
     assert failed["completed_valid_route"] and evidence(failed)["status"] == "timeout"
-    assert calls == ["getStationByPos"]
+    # A short deadline can fire before the first HTTP request is scheduled.
+    assert calls in ([], ["getStationByPos"])
     monkeypatch.setattr(seoul_bus, "LOOKUP_TIMEOUT_S", 1)
     assert evidence(routes.client.get(url, headers=headers, params=params).json())["status"] == "available"
 
