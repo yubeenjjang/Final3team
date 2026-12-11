@@ -12,8 +12,7 @@ from math import isfinite
 from typing import Any
 
 
-_COUNTS = ("offered_requests", "valid_completed_count", "rejections", "timeouts")
-_MEASURES = ("duplicate_ratio", "internal_p95_ms", "upstream_p95_ms", "queue_depth")
+_TEN_SECOND_MEASURES = ("internal_p95_ms", "upstream_p95_ms", "queue_depth")
 
 
 def _aware_time(value: object) -> datetime:
@@ -58,7 +57,11 @@ def normalize_diagnosis_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             snapshot.get("sample_count") != samples or snapshot.get("p95_ms") != p95 or
             snapshot.get("upstream_status") != detection.get("upstream_status")):
         raise ValueError("invalid or inconsistent 30-second observation")
-    facts = {key: snapshot[key] for key in (*_COUNTS, *_MEASURES) if key in snapshot}
+    # The selected metric describes one 10-second slice. Its counts and
+    # duplicate ratio cannot represent impact across the 30-second incident.
+    # Leave impact unconfirmed until the API supplies a checked full-window
+    # aggregate; this also prevents R1 from using a single-slice ratio.
+    facts = {key: snapshot[key] for key in _TEN_SECOND_MEASURES if key in snapshot}
     return {"incident_id": incident_id, "metric_id": metric_id,
             "sample_count": samples, "p95_ms": p95,
             "upstream_status": detection.get("upstream_status"), **facts}
