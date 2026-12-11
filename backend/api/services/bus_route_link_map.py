@@ -3,7 +3,7 @@
 import csv
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,7 @@ class BusRouteLinkCatalog:
     links: dict[str, list[tuple[int, str]]]
     stops: dict[str, list[tuple[int, str, int]]]
     stop_locations: dict[str, tuple[float, float]]
+    stop_names: dict[str, str] = field(default_factory=dict)
 
 
 def load_bus_route_catalog(folder: Path) -> BusRouteLinkCatalog:
@@ -31,7 +32,10 @@ def load_bus_route_catalog(folder: Path) -> BusRouteLinkCatalog:
     links: dict[str, list[tuple[int, str]]] = defaultdict(list)
     stops: dict[str, list[tuple[int, str, int]]] = defaultdict(list)
     locations = {}
+    stop_names = {}
     for row in _rows(folder / "bus_stops.csv"):
+        if row.get("정류장ID") and row.get("정류장명"):
+            stop_names[row["정류장ID"]] = row["정류장명"].strip()
         try:
             lat, lng = float(row["좌표Y"]), float(row["좌표X"])
             if isfinite(lat) and isfinite(lng) and 37 <= lat <= 38 and 126 <= lng <= 128:
@@ -51,7 +55,7 @@ def load_bus_route_catalog(folder: Path) -> BusRouteLinkCatalog:
         except (KeyError, ValueError):
             continue
     return BusRouteLinkCatalog(names, {key: sorted(value) for key, value in links.items()},
-                               {key: sorted(value) for key, value in stops.items()}, locations)
+                               {key: sorted(value) for key, value in stops.items()}, locations, stop_names)
 
 
 def _near_route(link_path: Sequence[Sequence[float]], route_path: Sequence[Sequence[float]]) -> bool:

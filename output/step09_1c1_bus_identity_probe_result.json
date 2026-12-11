@@ -1,0 +1,122 @@
+{
+  "sample": "public Seoul City Hall vicinity to Gangnam Station vicinity",
+  "calls": {
+    "kakao_publictraffic": 1,
+    "other_service_api": 0
+  },
+  "status": "complete",
+  "candidate_count": 13,
+  "bus_leg_count": 12,
+  "field_presence": {
+    "route_name": 12,
+    "all_stop_names": 12,
+    "stop_coordinates": 0,
+    "route_geometry": 12,
+    "route_id": 0,
+    "all_stop_ids": 0,
+    "direction_field": 0
+  },
+  "identified_count": 4,
+  "reasons": {
+    "stop_sequence_unmatched": 8,
+    "identified": 4
+  },
+  "legs": [
+    {
+      "candidate_id": "c4",
+      "leg_index": 0,
+      "stop_count": 17,
+      "status": "unobserved",
+      "reason": "stop_sequence_unmatched",
+      "bis_route_id": null
+    },
+    {
+      "candidate_id": "c5",
+      "leg_index": 0,
+      "stop_count": 10,
+      "status": "unobserved",
+      "reason": "stop_sequence_unmatched",
+      "bis_route_id": null
+    },
+    {
+      "candidate_id": "c7",
+      "leg_index": 0,
+      "stop_count": 4,
+      "status": "identified",
+      "reason": null,
+      "bis_route_id": "100100075"
+    },
+    {
+      "candidate_id": "c7",
+      "leg_index": 1,
+      "stop_count": 5,
+      "status": "unobserved",
+      "reason": "stop_sequence_unmatched",
+      "bis_route_id": null
+    },
+    {
+      "candidate_id": "c8",
+      "leg_index": 0,
+      "stop_count": 3,
+      "status": "identified",
+      "reason": null,
+      "bis_route_id": "100900003"
+    },
+    {
+      "candidate_id": "c9",
+      "leg_index": 0,
+      "stop_count": 3,
+      "status": "unobserved",
+      "reason": "stop_sequence_unmatched",
+      "bis_route_id": null
+    },
+    {
+      "candidate_id": "c10",
+      "leg_index": 0,
+      "stop_count": 5,
+      "status": "identified",
+      "reason": null,
+      "bis_route_id": "100100075"
+    },
+    {
+      "candidate_id": "c10",
+      "leg_index": 1,
+      "stop_count": 2,
+      "status": "identified",
+      "reason": null,
+      "bis_route_id": "100100021"
+    },
+    {
+      "candidate_id": "c11",
+      "leg_index": 0,
+      "stop_count": 3,
+      "status": "unobserved",
+      "reason": "stop_sequence_unmatched",
+      "bis_route_id": null
+    },
+    {
+      "candidate_id": "c13",
+      "leg_index": 0,
+      "stop_count": 5,
+      "status": "unobserved",
+      "reason": "stop_sequence_unmatched",
+      "bis_route_id": null
+    },
+    {
+      "candidate_id": "c14",
+      "leg_index": 0,
+      "stop_count": 18,
+      "status": "unobserved",
+      "reason": "stop_sequence_unmatched",
+      "bis_route_id": null
+    },
+    {
+      "candidate_id": "c15",
+      "leg_index": 0,
+      "stop_count": 6,
+      "status": "unobserved",
+      "reason": "stop_sequence_unmatched",
+      "bis_route_id": null
+    }
+  ]
+}
