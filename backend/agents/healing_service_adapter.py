@@ -45,16 +45,25 @@ def prepare_a2_from_service(incident_id, *, load_observation, load_policy,
     # Capture the selected proposal first; fetch current policy only once the
     # Recovery judge has finished, not before its potentially slow model call.
     current = {}
+    policy_read_failed = False
 
     def judged_recovery(context):
+        nonlocal policy_read_failed
         proposal = recovery_judge(context)
-        fresh = load_policy(incident_id)
-        if not isinstance(fresh, dict):
-            raise ValueError("invalid current policy")
+        try:
+            fresh = load_policy(incident_id)
+            if not isinstance(fresh, dict):
+                raise ValueError("invalid current policy")
+        except Exception:
+            policy_read_failed = True
+            raise
         current.update(fresh)
         return proposal
 
-    return prepare_route_recovery_from_snapshot(
+    result = prepare_route_recovery_from_snapshot(
         observation, initial, current, diagnosis_judge, judged_recovery,
         independent_singleflight_toggle=False,
     )
+    if policy_read_failed:
+        return {**result, "reason": "policy_refresh_unavailable"}
+    return result

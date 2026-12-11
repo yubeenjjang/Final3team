@@ -93,3 +93,20 @@ def test_internal_service_models_are_converted_without_submitting_plan():
     response.model_dump.assert_called_with(mode="json")
     assert result["decision"] == "candidate"
     backend.submit_plan.assert_not_called()
+
+
+def test_policy_refresh_outage_is_not_reported_as_model_failure():
+    policy = {"incident_id": "inc_case", "policy_version": "v1",
+              "allowed": [{"action": "bounded_queue_adjust"}], "not_allowed": [],
+              "active_actions": [], "limits": {"max_active_actions": 1,
+              "max_attempts_per_incident": 3, "attempts_used": 0}}
+    result = prepare_a2_from_service(
+        "inc_case", load_observation=lambda _: snapshot(),
+        load_policy=Mock(side_effect=[policy, TimeoutError("policy unavailable")]),
+        diagnosis_judge=lambda ctx: {"cause": "capacity", "evidence_refs": [ctx["metric_id"]]},
+        recovery_judge=lambda ctx: {"decision": "select", "action": "bounded_queue_adjust",
+                                   "reason": "capacity", "evidence_refs": ctx["evidence_refs"]},
+    )
+    assert result["reason"] == "policy_refresh_unavailable"
+    assert result["decision"] == "defer"
+    assert result["a19_body"] is None
