@@ -26,6 +26,7 @@ class RouteRecord:
     status: RouteStatus
     updated_at: str
     control_version: str
+    run_id: str | None = None
 
 
 festivals = mock_festival_store.catalog

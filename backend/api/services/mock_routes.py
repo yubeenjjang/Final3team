@@ -91,6 +91,8 @@ def _register_route(
     body: dict[str, object],
     scenario: str,
     festival: FestivalDetail,
+    *,
+    run_id: str | None = None,
 ) -> RouteRecord:
     with route_lock:
         _validate_endpoints(request, festival)
@@ -102,6 +104,8 @@ def _register_route(
             existing = route_requests[existing_id]
             if existing.body != submitted_body:
                 raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
+            if existing.run_id != run_id:
+                raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
             return existing
 
         final_status = _FINAL_STATUSES.get(scenario)
@@ -122,6 +126,7 @@ def _register_route(
             status="queued" if scenario.startswith("async_") else final_status,
             updated_at=_now(),
             control_version=control_reader().snapshot(festival.festival_id).version,
+            run_id=run_id,
         )
         route_requests[route_id] = record
         route_request_keys[request_key] = route_id
@@ -133,9 +138,11 @@ async def create_route(
     request: RouteRequest,
     body: dict[str, object],
     scenario: str,
+    *,
+    run_id: str | None = None,
 ) -> tuple[int, dict[str, object]]:
     festival = await _route_festival(request.festival_id)
-    return await run_in_threadpool(_create_route, direction, request, body, scenario, festival)
+    return await run_in_threadpool(_create_route, direction, request, body, scenario, festival, run_id=run_id)
 
 
 def _create_route(
@@ -144,8 +151,10 @@ def _create_route(
     body: dict[str, object],
     scenario: str,
     festival: FestivalDetail,
+    *,
+    run_id: str | None = None,
 ) -> tuple[int, dict[str, object]]:
-    record = _register_route(direction, request, body, scenario, festival)
+    record = _register_route(direction, request, body, scenario, festival, run_id=run_id)
     control = control_reader().snapshot(record.festival.festival_id)
     if record.control_version != control.version:
         return 200, _control_changed(record, control)

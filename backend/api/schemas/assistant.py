@@ -4,7 +4,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, field_validator
 
 from api.schemas.festivals import FESTIVAL_ID_PATTERN
-from api.schemas.routes import ROUTE_REQUEST_ID_PATTERN
+from api.schemas.routes import PlaceEndpoint, ROUTE_REQUEST_ID_PATTERN
 
 CONVERSATION_ID_PATTERN = r"^cv_[0-9A-Za-z]{6,26}$"
 RUN_ID_PATTERN = r"^run_[0-9A-Za-z]{6,26}$"
@@ -13,6 +13,15 @@ RUN_ID_PATTERN = r"^run_[0-9A-Za-z]{6,26}$"
 class AssistantContext(BaseModel):
     festival_id: str | None = Field(default=None, pattern=FESTIVAL_ID_PATTERN)
     route_request_id: str | None = Field(default=None, pattern=ROUTE_REQUEST_ID_PATTERN)
+    destination: PlaceEndpoint | None = Field(default=None, repr=False)
+
+    @field_validator("destination")
+    @classmethod
+    def validate_destination_text(cls, value: PlaceEndpoint | None) -> PlaceEndpoint | None:
+        if value is not None and value.query is not None:
+            if "\x00" in value.query or any(0xD800 <= ord(char) <= 0xDFFF for char in value.query):
+                raise ValueError("사용할 수 없는 문자가 포함되어 있습니다.")
+        return value
 
 
 class AssistantRequest(BaseModel):

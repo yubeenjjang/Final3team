@@ -106,32 +106,46 @@ class RouteStore:
         with self._transaction() as session:
             created = session.execute(text("""
                 INSERT INTO public.route_requests (
-                    route_request_id, request_id, request_body_hash, access_token_hash,
+                    route_request_id, request_id, run_id, request_body_hash, access_token_hash,
                     direction, festival_id, festival_lat, festival_lng, origin_type, destination_type,
                     origin_place_hash, destination_place_hash, travel_mode, route_preference,
                     constraints, route_key, status, submitted_at, created_at, is_mock
                 ) VALUES (
-                    :route_id, :request_id, :body_hash, :token_hash, :direction, :festival_id,
+                    :route_id, :request_id, :run_id, :body_hash, :token_hash, :direction, :festival_id,
                     :festival_lat, :festival_lng, :origin_type, :destination_type,
                     :origin_hash, :destination_hash, :travel_mode, :route_preference,
                     CAST(:constraints AS jsonb), :route_key, 'queued', :now, :now, false
                 )
                 ON CONFLICT (request_id) DO NOTHING
                 RETURNING route_request_id
-            """), values).scalar_one_or_none()
+            """), {**values, "run_id": values.get("run_id")}).scalar_one_or_none()
             return created is not None
 
-    def request_for_retry(self, request_id: str, body_hash: str) -> str | None:
+    def request_for_retry(
+        self, request_id: str, body_hash: str, *, run_id: str | None = None,
+    ) -> str | None:
         with self._transaction() as session:
             row = session.execute(text("""
-                SELECT route_request_id, request_body_hash FROM public.route_requests
+                SELECT route_request_id, request_body_hash, run_id FROM public.route_requests
                 WHERE request_id = :request_id
             """), {"request_id": request_id}).one_or_none()
         if row is None:
             return None
         if row.request_body_hash is None or not hmac.compare_digest(row.request_body_hash, body_hash):
             raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
+        if getattr(row, "run_id", None) != run_id:
+            raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
         return row.route_request_id
+
+    def assistant_route_binding(self, route_id: str) -> RowMapping | None:
+        with self._transaction() as session:
+            return session.execute(text("""
+                SELECT route_request_id, run_id, access_token_hash, submitted_at
+                  FROM public.route_requests
+                 WHERE route_request_id = :route_id
+                   AND direction = 'return'
+                   AND request_body_hash IS NOT NULL
+            """), {"route_id": route_id}).mappings().one_or_none()
 
     def start(self, route_id: str, now: datetime) -> None:
         with self._transaction() as session:

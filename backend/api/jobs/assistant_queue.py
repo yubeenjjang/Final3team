@@ -11,6 +11,7 @@ from api.jobs.assistant_runner import AgentResult, RunInput
 from api.repositories.assistant import register, transaction
 from api.schemas.assistant import AssistantRequest
 from api.services import assistant
+from api.services.assistant_destination import delete_destination, load_destination
 from agents.conversation_memory import ConversationMemoryStore, advance_memory, resolve_festival_id
 
 ATTEMPT_SECONDS = 30
@@ -159,6 +160,9 @@ class PostgresAssistantQueue:
             finally:
                 if client is not None:
                     client.close()
+        destination = load_destination(claim.run_id)
+        if destination is not None:
+            context["destination"] = destination
         return RunInput(claim.run_id, AssistantRequest(
             request_id=row["request_id"], conversation_id=row["conversation_id"],
             message=assistant.mask_private_text(row["message"])[:500], context=context,
@@ -232,10 +236,11 @@ class PostgresAssistantQueue:
             }).mappings().one_or_none()
             if not error and answer:
                 _save_agent_selection(completed, result)
+        delete_destination(claim.run_id)
 
     def maintain(self) -> None:
         with transaction() as db:
-            db.execute(text("""
+            expired_ids = db.execute(text("""
                 WITH expired AS (
                     SELECT run_id FROM public.assistant_runs
                      WHERE run_kind = 'chat' AND (
@@ -247,7 +252,10 @@ class PostgresAssistantQueue:
                 UPDATE public.assistant_runs AS a
                    SET run_status = 'failed', error_code = :code, error_retryable = true, ended_at = now()
                   FROM expired WHERE a.run_id = expired.run_id
-            """), {"stalled": STALLED_SECONDS, "total": TOTAL_SECONDS, "code": assistant.FAILURE_CODE})
+                RETURNING a.run_id
+            """), {"stalled": STALLED_SECONDS, "total": TOTAL_SECONDS, "code": assistant.FAILURE_CODE}).scalars().all()
+        for run_id in expired_ids:
+            delete_destination(run_id)
 
     def purge(self) -> int:
         with transaction() as db:
