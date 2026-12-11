@@ -19,7 +19,7 @@ from agents.rag.edition_info import (
 )
 from agents.rag.embedding import MODEL, embed_texts
 from agents.rag.safety_question import answer_from_safety_retrieval
-from agents.rag.relevance import select_relevant_candidate
+from agents.rag.relevance import answer_relevant_passages, select_relevant_candidate
 from agents.rag.search import search_chat_candidates
 from agents.safety_gate import emergency_notice
 from api.jobs.assistant_runner import (
@@ -163,10 +163,20 @@ def _as_evidence(row: dict, category: str, as_of: datetime) -> Evidence | None:
     )
 
 
+def _facility_verification_answer(question: str, row: dict) -> str | None:
+    if not re.search(r"어디서.{0,14}(?:확인|알아|찾|보면|봐)|어디에.{0,14}문의", question):
+        return None
+    content = row["content"]
+    if not all(phrase in content for phrase in ("회차 운영 안내", "주최 측", "위치·이용 시간·출입 제한")):
+        return None
+    return (
+        "축제 공식 홈페이지의 해당 회차 운영 안내에서 먼저 확인해 보세요. "
+        "안내에 시설 정보가 없으면 주최 측에 이용 가능한 시설이 있는지와 "
+        "정확한 위치, 이용 시간, 방문객 출입 가능 여부를 문의해 주세요."
+    )
+
+
 def _answer_section(question: str, row: dict, category: str) -> str | None:
-    if row.get("pdf_section"):
-        _, _, body = row["content"].partition("\n- **안내:** ")
-        return body.strip() or None
     content = "\n".join(_PUBLIC_NOTE.findall(row["content"]))
     if not content:
         return None
@@ -233,17 +243,25 @@ def approved_knowledge(question: str, categories: tuple[str, ...], festival_id: 
         ]
     candidates = {category: rows for category, rows in shortlists.items() if rows}
     tools = [UsedTool(tool="search_knowledge", ok=True)]
+    model = os.environ.get("OPENAI_MODEL") or "gpt-4o-mini"
+    pdf_candidates = {
+        category: [row for row in rows if row.get("pdf_section")]
+        for category, rows in candidates.items() if rows[0].get("pdf_section")
+    }
+    other_candidates = {category: rows for category, rows in candidates.items() if category not in pdf_candidates}
     try:
-        choices = select_relevant_candidate(
-            question, candidates, api_key=key, model=os.environ.get("OPENAI_MODEL") or "gpt-4o-mini",
-        ) if candidates else {}
+        rendered = answer_relevant_passages(question, pdf_candidates, api_key=key, model=model) if pdf_candidates else {}
+        excerpts = select_relevant_candidate(question, other_candidates, api_key=key, model=model) if other_candidates else {}
     except (OSError, ValueError):
         return _unavailable("RAG_RELEVANCE_UNAVAILABLE")
 
-    for category, index in choices.items():
-        row = candidates[category][index]
+    selected = [(category, pdf_candidates[category][index], text) for category, (index, text) in rendered.items()]
+    selected.extend((category, other_candidates[category][index], None) for category, index in excerpts.items())
+    for category, row, text in selected:
         try:
-            answer = _answer_section(question, row, category)
+            if text is not None and category == "accessibility":
+                text = _facility_verification_answer(question, row) or text
+            answer = text if text is not None else _answer_section(question, row, category)
             source = _as_evidence(row, category, as_of) if answer else None
         except ValueError:
             continue
