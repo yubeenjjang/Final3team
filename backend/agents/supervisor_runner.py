@@ -3,6 +3,7 @@
 from agents.conversation_memory import ConversationMemory
 from agents.rag.assistant_chat import run_with_knowledge
 from agents.user_handoff import classify_a06_message, run_user_handoff
+from agents.user_handoff import prepare_user_handoff
 from agents.roles.supervisor import SupervisorRequest
 from api.jobs.assistant_runner import AgentResult
 
@@ -26,11 +27,11 @@ class SupervisorWorkerRunner:
         context = job.query.context
         lane = classify_a06_message(job.query.message,
                                     route_request_id=context.route_request_id)
+        memory = ConversationMemory(festival_id=context.festival_id)
+        intent = prepare_user_handoff(job.query.message, memory,
+                                      route_request_id=context.route_request_id)
         # Preserve the existing Festival runner's search filters and evidence.
-        if lane != "supervisor" or not (
-            context.route_request_id or
-            any(word in job.query.message for word in ("귀가", "경로", "길찾기", "집에", "돌아가", "가는 길"))
-        ):
+        if lane != "supervisor" or intent is None or intent.intent not in {"route", "route_status"}:
             return self.festival.run(job, step)
         step("supervisor")
         if context.route_request_id:

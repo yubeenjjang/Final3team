@@ -106,3 +106,15 @@ def test_retry_with_existing_route_polls_instead_of_creating_route(monkeypatch):
     tool.assert_called_once_with("get_route_request_status", {"route_request_id": "rr_123456"})
     assert result.route_request_id == "rr_123456"
     destination.assert_not_called()
+
+
+def test_existing_route_does_not_hijack_new_festival_question(monkeypatch):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "false")
+    supervisor, festival = Mock(), Mock()
+    festival.run.return_value = AgentResult(answer="새 축제 검색 결과")
+    request = job("다른 축제 찾아줘")
+    request.query.context.route_request_id = "rr_123456"
+    result = SupervisorWorkerRunner(supervisor, festival).run(request, Mock())
+    assert result.answer == "새 축제 검색 결과"
+    supervisor.run.assert_not_called()
+    festival.run.assert_called_once()
