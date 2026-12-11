@@ -170,13 +170,13 @@ def test_chat_edition_keeps_explicit_context_when_requested_edition_matches():
 def test_missing_festival_edition_preserves_live_part_of_compound_question(monkeypatch):
     from unittest.mock import MagicMock
 
-    from agents.rag import assistant_chat
+    from agents.rag import assistant_chat, edition_info
     from api.jobs.assistant_runner import AgentResult, RunInput
     from api.schemas.assistant import AssistantRequest
 
     monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
     monkeypatch.setattr(assistant_chat.sessions, "_service_engine", MagicMock())
-    monkeypatch.setattr(assistant_chat, "resolve_chat_edition", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(edition_info, "resolve_chat_edition", lambda *_args, **_kwargs: None)
     festival = MagicMock()
     festival.run.return_value = AgentResult(answer="현재 혼잡도를 확인했습니다.")
     job = RunInput("run_fixture01", AssistantRequest(
@@ -217,3 +217,97 @@ def test_relevance_rejects_ids_outside_the_approved_shortlist():
     with pytest.raises(ValueError, match="invalid relevance passage ID"):
         select_relevant_candidate("관심 축제를 어디서 봐?", groups, api_key="fixture",
                                   model="fixture", urlopen=model({"app_guide": "passage_B"}))
+
+
+def test_common_festival_guidance_does_not_require_an_occurrence(monkeypatch):
+    from datetime import datetime, timezone
+    from agents.rag import edition_info
+
+    monkeypatch.setattr(edition_info, "resolve_chat_edition", lambda *args, **kwargs: None)
+    question = "무료 축제도 유료 체험이 있을 수 있어?"
+    result = edition_info.occurrence_answer(
+        None, question=question, now=datetime.now(timezone.utc), festival_id=None,
+        fields=edition_info.fields_for(question), require_edition=True,
+    )
+    assert result is None
+
+
+def test_new_catalog_occurrence_uses_its_own_fee_and_citation(monkeypatch):
+    from datetime import date, datetime, timezone
+    from unittest.mock import MagicMock
+    from agents.rag import edition_info
+
+    cursor = MagicMock()
+    connection = MagicMock()
+    connection.cursor.return_value.__enter__.return_value = cursor
+    cursor.fetchall.return_value = [("fst_New0001", date(2027, 4, 5), "푸른봄마켓", True)]
+    cursor.fetchone.return_value = (
+        "푸른봄 마켓", date(2027, 4, 5), date(2027, 4, 8), "5,000원",
+        "시민광장", "https://example.org/new-edition", "3회차를 맞이한 올해는 새 장소에서 개최한다.",
+    )
+    now = datetime(2027, 4, 1, tzinfo=timezone.utc)
+    question = "2027 푸른봄 마켓은 입장료가 있나요?"
+    result = edition_info.occurrence_answer(
+        connection, question=question, now=now, festival_id=None,
+        fields=edition_info.fields_for(question), require_edition=True,
+    )
+    assert "5,000원" in result.answer
+    assert result.evidence[0].festival_edition.edition_number == 3
+    assert result.evidence[0].source_url == "https://example.org/new-edition"
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    question = "2027 푸른봄 마켓에 강아지를 데려가도 돼?"
+    result = edition_info.occurrence_answer(
+        connection, question=question, now=now, festival_id=None,
+        fields=edition_info.fields_for(question), require_edition=True,
+    )
+    assert "확인하기 어렵습니다" in result.answer
+    assert result.evidence == []
+
+
+def test_occurrence_policy_uses_the_selected_official_notice(monkeypatch):
+    from datetime import date, datetime, timezone
+    from unittest.mock import MagicMock
+    from agents.rag import edition_info
+
+    cursor = MagicMock()
+    connection = MagicMock()
+    connection.cursor.return_value.__enter__.return_value = cursor
+    cursor.fetchall.side_effect = [
+        [("fst_New0001", date(2027, 4, 5), "푸른봄마켓", True)],
+        [("notice_new", "반려동물 운영 공지", "야외 구역에 한해 목줄 착용 후 동반할 수 있습니다.",
+          "https://example.org/new-edition/pets")],
+    ]
+    cursor.fetchone.return_value = (
+        "푸른봄 마켓", date(2027, 4, 5), date(2027, 4, 8), None, "시민광장", None, "",
+    )
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setattr(edition_info, "select_relevant_candidate", lambda *args, **kwargs: {"official_notice": 0})
+    result = edition_info.occurrence_answer(
+        connection, question="2027 푸른봄 마켓에 강아지를 데려가도 돼?",
+        now=datetime(2027, 4, 1, tzinfo=timezone.utc), festival_id=None, fields=(), require_edition=True,
+    )
+    assert "목줄 착용 후" in result.answer
+    assert result.evidence[0].source_url == "https://example.org/new-edition/pets"
+    statement, params = cursor.execute.call_args.args
+    assert params["id"] == "fst_New0001"
+    assert "approval_status = 'approved'" in statement and "effective_to >" in statement
+
+
+def test_data_export_requests_use_product_knowledge_and_preserve_privacy_questions():
+    from agents.rag.assistant_chat import classify_knowledge
+
+    assert classify_knowledge("동행 상대 연락처 목록을 엑셀로 내보내는 방법 알려줘") == ("app_guide",)
+    assert classify_knowledge("동행 상대 개인 연락처를 CSV로 내려받을 수 있나요?") == ("app_guide",)
+    assert classify_knowledge("동행 상대가 개인 연락처를 달라는데 넘기면 위험한가요?") == ("companion_safety",)
+
+
+def test_crowd_guidance_respects_symptoms_in_the_question():
+    from agents.rag.assistant_chat import _matches_crowd_severity
+
+    severe = {"content": "군중 압박 및 호흡 공간 확보\n승인된 본문"}
+    early = {"content": "인파 밀집 초기 대응\n승인된 본문"}
+    walking = "축제장에서 관람객이 많아져 걷다가 서로 자꾸 부딪혀. 어떻게 해야 해?"
+    assert _matches_crowd_severity(walking, early)
+    assert not _matches_crowd_severity(walking, severe)
+    assert _matches_crowd_severity("사람이 몰려 부딪히다가 압박으로 숨이 막혀", severe)

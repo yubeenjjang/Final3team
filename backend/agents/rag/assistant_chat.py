@@ -6,7 +6,6 @@ import os
 import re
 from collections.abc import Callable
 from contextlib import closing
-from dataclasses import replace
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
@@ -15,10 +14,13 @@ from httpx2 import HTTPError
 from psycopg import Error as PostgresError
 from sqlalchemy.exc import SQLAlchemyError
 
+from agents.rag.edition_info import (
+    EDITION_POLICY, EDITION_SUBJECT, GENERAL_GUIDE, fields_for, occurrence_answer,
+)
 from agents.rag.embedding import MODEL, embed_texts
 from agents.rag.safety_question import answer_from_safety_retrieval
 from agents.rag.relevance import select_relevant_candidate
-from agents.rag.search import resolve_chat_edition, search_chat_candidates
+from agents.rag.search import search_chat_candidates
 from agents.safety_gate import emergency_notice
 from api.jobs.assistant_runner import (
     AgentResult, AgentRunner, Evidence, EvidenceReference, FestivalEditionEvidence, RunInput, UsedTool,
@@ -26,18 +28,21 @@ from api.jobs.assistant_runner import (
 from shared.db import session as sessions
 
 _NO_EVIDENCE = "현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다."
-_EDITION_NEEDED = "어느 축제 회차인지 확인하기 어려워요. 축제 이름과 개최 연도를 알려 주세요."
 _UNAVAILABLE = "안내 문서를 지금 확인할 수 없어요. 잠시 후 다시 시도해 주세요."
 _INTENTS = {
     "companion_safety": r"동행.{0,32}(?:돈|송금|입금|티켓값|참가비|차를|차에|따라|몰래|촬영|협박|강요|연락|외진|신체접촉|믿고|개인정보|전화번호|집 주소|재촉|안전)|"
                         r"(?:상대(?:방)?|처음 만난).{0,32}(?:따라|몰래|촬영|송금|강요|외진|협박)|인증된 회원.{0,18}믿고|동행.{0,24}입금",
-    "festival_safety": r"(?:축제장|야외 축제|인파|군중|천둥|번개).{0,32}(?:몰리|잃어버|피하|대피|쓰러|천둥|번개|안전|어떻게 해야)|안전수칙",
+    "festival_safety": r"인파|군중|낙뢰|(?:축제장|야외 축제|인파|군중|천둥|번개).{0,32}(?:몰리|밀집|인파|잃어버|피하|대피|쓰러|천둥|번개|안전|어떻게 해야)|안전수칙",
     "accessibility": r"(?:휠체어|교통약자|할머니|할아버지|임산부|수유실|유모차|부모님|유아|아기).{0,45}(?:어떻게|뭘|확인|주의|이용|이동|편의|갈 수|가려)|수유실|기저귀|젖\s*먹",
-    "festival_guide": r"(?:광화문 마켓|서울빛초롱축제|축제|이 행사).{0,50}(?:입장료|반입|외부 음식|강아지|반려동물|우천|취소|유의사항|주의사항|이용수칙)|"
-                      r"(?:비가|비 오면).{0,18}축제.{0,18}취소",
     "app_guide": r"(?:놀다가|이 앱|앱에서).{0,32}(?:어떻게|할 수|신고|차단|저장|보관|사용)|"
                  r"관심 축제.{0,16}(?:저장|모아)|동행.{0,14}(?:모집|신고|차단).{0,16}(?:어떻게|방법)|동행.{0,14}어떻게.{0,8}(?:신고|차단)|혼잡 적은 길.{0,25}(?:이동 편한 길|차이)|축제.{0,30}찜.{0,25}(?:다시|보고|어디|저장)",
 }
+_DATA_PORTABILITY = re.compile(r"내보내|내보낼|내보내기|내려받|다운로드|추출|백업|엑셀|스프레드시트|\bcsv\b", re.I)
+_FEATURE_QUERY = re.compile(r"방법|어떻게|할 수|기능|가능|싶어|해\s*줘|받을 수|빼\s*는 법")
+_CROWD_DENSITY = re.compile(r"인파|군중|사람.{0,12}몰|관람객.{0,12}많|밀집")
+_EARLY_CROWD = re.compile(r"부딪|붐비|걸음.{0,12}느려|몰리기 시작|몸.{0,8}밀착")
+_CROWD_DANGER = re.compile(r"압박|호흡|숨.{0,8}(?:못|막|쉬)|넘어|갇|움직.{0,12}(?:못|않)|(?:걷|이동).{0,10}(?:못|어렵)")
+_SEVERE_CROWD_SECTION = re.compile(r"군중 압박|호흡 공간|군중 속 넘어짐")
 _LIVE = re.compile(r"혼잡도|현재 날씨|지금 날씨|귀갓길|귀가 경로|가는 길|축제 추천")
 # Display user-facing, reviewed advice, leaving curation notes and internal references in the DB.
 _PUBLIC_NOTE = re.compile(
@@ -46,13 +51,31 @@ _PUBLIC_NOTE = re.compile(
 )
 
 
+def _asks_about_data_export(question: str) -> bool:
+    return bool(_DATA_PORTABILITY.search(question) and _FEATURE_QUERY.search(question))
+
+
 def classify_knowledge(question: str) -> tuple[str, ...]:
-    categories = tuple(category for category, pattern in _INTENTS.items() if re.search(pattern, question))
-    if "festival_guide" not in categories and re.search(r"(?<!\d)20\d{2}(?!\d)", question) and re.search(
-        r"입장료|반입|반려동물|우천|이용수칙", question,
-    ):
-        return (*categories, "festival_guide")
-    return categories
+    # Exporting or downloading data is a product capability. Privacy guidance
+    # can only answer when the user is asking about the risks of disclosure.
+    if _asks_about_data_export(question):
+        return ("app_guide",)
+    return tuple(category for category, pattern in _INTENTS.items() if re.search(pattern, question))
+
+
+def _matches_crowd_severity(question: str, candidate: dict) -> bool:
+    early_crowd = (
+        _CROWD_DENSITY.search(question) and _EARLY_CROWD.search(question) and not _CROWD_DANGER.search(question)
+    )
+    heading = candidate["content"].partition("\n")[0]
+    return not (early_crowd and _SEVERE_CROWD_SECTION.search(heading))
+
+
+def _festival_guide_question(question: str, festival_id: str | None) -> bool:
+    return bool(
+        (EDITION_SUBJECT.search(question) or festival_id)
+        and (fields_for(question) or EDITION_POLICY.search(question) or GENERAL_GUIDE.search(question))
+    )
 
 
 def _approved_url(value: str) -> str:
@@ -105,9 +128,10 @@ def _chunk_references(row: dict) -> list[EvidenceReference]:
 def _as_evidence(row: dict, category: str, as_of: datetime) -> Evidence | None:
     references = None
     edition = None
+    pdf_section = row.get("pdf_section")
     if category == "festival_guide" or row["chunk_source_urls"] is not None:
         references = _chunk_references(row)
-        if not references:
+        if not references and not pdf_section:
             return None
     if category == "festival_guide":
         edition_match = _EDITION_LINE.search(row["content"])
@@ -119,22 +143,30 @@ def _as_evidence(row: dict, category: str, as_of: datetime) -> Evidence | None:
             festival_title=row["festival_title"], edition_number=number,
             starts_on=starts, ends_on=ends,
         )
+    if pdf_section and row.get("local_review_pack"):
+        references = [reference.model_copy(update={"checked_on": None}) for reference in references or []]
     if references:
         source_url = references[0].url
         checked = references[0].checked_on
         checked_on = checked.isoformat() if checked else None
+    elif pdf_section:
+        source_url, checked_on = None, None
     else:
         source_url = _approved_url(row["source_url"])
         checked_on = _checked_date(row["basis_sources"] or [])
     return Evidence(
         type="rag_document", provider="rag", ref=str(row["document_id"]),
-        queried_at=as_of, title=row["title"], publisher=row["publisher"],
+        queried_at=as_of, title=f'{row["title"]} · {pdf_section}' if pdf_section else row["title"],
+        publisher=row["publisher"],
         authored_by=row["authored_by"], source_url=source_url,
         source_checked_on=checked_on, references=references, festival_edition=edition,
     )
 
 
 def _answer_section(question: str, row: dict, category: str) -> str | None:
+    if row.get("pdf_section"):
+        _, _, body = row["content"].partition("\n- **안내:** ")
+        return body.strip() or None
     content = "\n".join(_PUBLIC_NOTE.findall(row["content"]))
     if not content:
         return None
@@ -162,6 +194,9 @@ def approved_knowledge(question: str, categories: tuple[str, ...], festival_id: 
             return AgentResult(answer=_NO_EVIDENCE)
         if not key or not version:
             return _unavailable("RAG_NOT_CONFIGURED")
+        review_pack = os.environ.get("ASSISTANT_RAG_LOCAL_REVIEW_PACK", "").strip()
+        if os.environ.get("DB_HOST") != "db":
+            review_pack = ""
         distance = float(os.environ.get("ASSISTANT_RAG_MAX_DISTANCE", "0.35"))
     except ValueError:
         return _unavailable("RAG_NOT_CONFIGURED")
@@ -181,41 +216,32 @@ def approved_knowledge(question: str, categories: tuple[str, ...], festival_id: 
                     connection, category=category, query_vector=vectors[0], as_of=as_of,
                     embedding_model=MODEL, embedding_version=version, festival_id=festival_id,
                     app_version=app_version, max_distance=max(distance, 0.75), limit=5,
+                    local_review_pack=review_pack or None,
                 )
     except (PostgresError, SQLAlchemyError):
         return _unavailable("RAG_SEARCH_UNAVAILABLE")
     except ValueError:
         return _unavailable("RAG_NOT_CONFIGURED")
-    answers, evidence, weak_matches = [], [], []
-    for category, candidates in shortlists.items():
-        if not candidates:
-            continue
-        if candidates[0]["cosine_distance"] <= distance and (
-            len(candidates) == 1 or candidates[1]["cosine_distance"] - candidates[0]["cosine_distance"] >= 0.025
-        ):
-            shortlists[category] = candidates[:1]
-        else:
-            weak_matches.append(category)
-
+    answers, evidence = [], []
+    if _asks_about_data_export(question) and "app_guide" in shortlists:
+        shortlists["app_guide"] = [
+            row for row in shortlists["app_guide"] if _DATA_PORTABILITY.search(row["content"])
+        ]
+    if "festival_safety" in shortlists:
+        shortlists["festival_safety"] = [
+            row for row in shortlists["festival_safety"] if _matches_crowd_severity(question, row)
+        ]
+    candidates = {category: rows for category, rows in shortlists.items() if rows}
     tools = [UsedTool(tool="search_knowledge", ok=True)]
-    if weak_matches:
-        try:
-            choices = select_relevant_candidate(
-                question, {category: shortlists[category] for category in weak_matches},
-                api_key=key, model=os.environ.get("OPENAI_MODEL") or "gpt-4o-mini",
-            )
-        except (OSError, ValueError):
-            choices = {}
-            tools = [UsedTool(tool="search_knowledge", ok=False, error_code="RAG_RELEVANCE_UNAVAILABLE")]
+    try:
+        choices = select_relevant_candidate(
+            question, candidates, api_key=key, model=os.environ.get("OPENAI_MODEL") or "gpt-4o-mini",
+        ) if candidates else {}
+    except (OSError, ValueError):
+        return _unavailable("RAG_RELEVANCE_UNAVAILABLE")
 
-        for category in weak_matches:
-            candidates = shortlists[category]
-            index = choices.get(category)
-            shortlists[category] = [] if index is None else candidates[index:index + 1]
-    for category, candidates in shortlists.items():
-        if not candidates:
-            continue
-        row = candidates[0]
+    for category, index in choices.items():
+        row = candidates[category][index]
         try:
             answer = _answer_section(question, row, category)
             source = _as_evidence(row, category, as_of) if answer else None
@@ -241,35 +267,25 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
     if os.environ.get("ASSISTANT_RAG_ENABLED", "").lower() != "true":
         return festival.run(job, step)
     categories = classify_knowledge(question)
-    if not categories:
-        return festival.run(job, step)
     festival_id = job.query.context.festival_id
-    resolved_from_catalog = False
-    edition_fallback = AgentResult(answer=_EDITION_NEEDED)
     needs_live = bool(_LIVE.search(question))
-    if "festival_guide" in categories:
-        original_id = festival_id
+    occurrence = None
+    if _festival_guide_question(question, festival_id):
         try:
             with closing(sessions._service_engine().raw_connection()) as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("SET TRANSACTION READ ONLY")
                     cursor.execute("SET LOCAL statement_timeout = '2000ms'")
-                festival_id = resolve_chat_edition(
-                    connection, question=question,
-                    as_of=datetime.now(ZoneInfo("Asia/Seoul")), festival_id=festival_id,
+                occurrence = occurrence_answer(
+                    connection, question=question, now=datetime.now(ZoneInfo("Asia/Seoul")),
+                    festival_id=festival_id, fields=fields_for(question), require_edition=not categories,
                 )
         except (PostgresError, SQLAlchemyError):
-            festival_id = None
-            edition_fallback = _unavailable("RAG_SEARCH_UNAVAILABLE")
-        if not festival_id:
-            categories = tuple(category for category in categories if category != "festival_guide")
-            if not categories and not needs_live:
-                return edition_fallback
-        elif festival_id != original_id:
-            resolved_from_catalog = True
-            context = job.query.context.model_copy(update={"festival_id": festival_id})
-            job = replace(job, query=job.query.model_copy(update={"context": context}))
-
+            occurrence = _unavailable("RAG_SEARCH_UNAVAILABLE")
+        if occurrence is None and not categories:
+            categories = ("festival_common_guide",)
+    if occurrence is None and not categories:
+        return festival.run(job, step)
     try:
         live = festival.run(job, step) if needs_live else None
     except (HTTPError, OSError):
@@ -280,12 +296,7 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
         tool.tool in ("request_return_route", "get_route_request_status") for tool in live.used_tools
     )):
         return live
-    result = approved_knowledge(question, categories, festival_id) if categories else edition_fallback
-    if resolved_from_catalog:
-        result = result.model_copy(update={
-            "selected_festival_id": festival_id,
-            "used_tools": [UsedTool(tool="search_festivals", ok=True), *result.used_tools],
-        })
+    result = occurrence or approved_knowledge(question, categories, festival_id)
     if live is None or live.answer is None or live.error_code:
         return result
     return live.model_copy(update={

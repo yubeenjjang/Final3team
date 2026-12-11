@@ -198,19 +198,26 @@ def search_common_safety_evidence(
 CHAT_SEARCH_SQL = f"""
 SELECT d.document_id, d.title, d.source_url, d.publisher, d.authored_by, d.basis_sources,
        d.festival_id, c.chunk_id, c.content, c.embedding <=> %(vector)s::vector AS distance,
-       c.metadata->'source_urls', f.title, f.start_date, f.end_date
+       c.metadata->'source_urls', f.title, f.start_date, f.end_date,
+       c.metadata->>'section_id', c.metadata->>'pdf_section',
+       c.metadata->>'local_review_pack'
 FROM public.rag_chunks AS c
 JOIN public.rag_documents AS d ON d.document_id = c.document_id
 LEFT JOIN public.festivals AS f ON f.festival_id = d.festival_id
-WHERE d.approval_status = 'approved'
-  AND d.approved_at <= %(now)s
-  AND d.recheck_at > %(now)s
+WHERE (
+    (d.approval_status = 'approved'
+      AND d.approved_at <= %(now)s AND d.recheck_at > %(now)s
+      AND c.metadata->>'license_status' = 'verified')
+    OR (%(local_review_pack)s::text IS NOT NULL AND d.approval_status = 'pending'
+      AND d.festival_id IS NULL AND d.authored_by = 'team'
+      AND c.metadata->>'license_status' = 'pending_review'
+      AND c.metadata->>'local_review_pack' = %(local_review_pack)s)
+  )
   AND d.effective_from <= %(now)s
   AND (d.effective_to IS NULL OR d.effective_to > %(now)s)
   AND d.authored_by IN ('team', 'source')
   AND (d.authored_by = 'source' OR jsonb_array_length(d.basis_sources) > 0)
   AND d.source_url LIKE 'https://%%'
-  AND c.metadata->>'license_status' = 'verified'
   AND c.metadata->>'knowledge_category' = %(category)s
   AND d.category = %(stored_category)s
   AND (
@@ -218,6 +225,8 @@ WHERE d.approval_status = 'approved'
       AND {PUBLIC_FESTIVAL_SQL} AND f.published_at <= %(now)s AND f.start_date IS NOT NULL
       AND c.metadata->>'event_year' = extract(year FROM f.start_date)::text
       AND c.metadata->>'edition_start_date' = f.start_date::text)
+    OR (%(category)s = 'festival_common_guide' AND d.festival_id IS NULL
+      AND c.metadata->>'scope' = 'global')
     OR (%(category)s = 'app_guide' AND d.festival_id IS NULL AND d.app_version = %(app_version)s)
     OR (%(category)s IN ('accessibility', 'festival_safety', 'companion_safety') AND d.festival_id IS NULL)
   )
@@ -229,6 +238,7 @@ LIMIT %(limit)s
 
 CHAT_CATEGORIES = {
     "festival_guide": "faq",
+    "festival_common_guide": "faq",
     "accessibility": "transport_guide",
     "festival_safety": "safety",
     "companion_safety": "safety",
@@ -310,7 +320,8 @@ def search_chat_evidence(connection, *, category, query_vector, as_of, embedding
 
 
 def search_chat_candidates(connection, *, category, query_vector, as_of, embedding_model,
-                           embedding_version, festival_id=None, app_version=None, max_distance=0.35, limit=5):
+                           embedding_version, festival_id=None, app_version=None, max_distance=0.35, limit=5,
+                           local_review_pack=None):
     """Shortlist publishable chunks for a single approved scope."""
     if len(query_vector) != 1024 or not all(math.isfinite(value) for value in query_vector):
         raise ValueError("query_vector must contain 1024 finite values")
@@ -322,12 +333,13 @@ def search_chat_candidates(connection, *, category, query_vector, as_of, embeddi
             "vector": vector, "now": as_of, "category": category,
             "stored_category": CHAT_CATEGORIES[category], "festival_id": festival_id,
             "app_version": app_version, "model": embedding_model, "version": embedding_version,
-            "max_distance": max_distance, "limit": limit,
+            "max_distance": max_distance, "limit": limit, "local_review_pack": local_review_pack,
         })
         rows = cur.fetchall()
     columns = (
         "document_id", "title", "source_url", "publisher", "authored_by", "basis_sources",
         "festival_id", "chunk_id", "content", "cosine_distance",
         "chunk_source_urls", "festival_title", "edition_start", "edition_end",
+        "section_id", "pdf_section", "local_review_pack",
     )
     return [dict(zip(columns, row, strict=True)) for row in rows]

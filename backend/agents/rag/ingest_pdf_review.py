@@ -1,0 +1,155 @@
+"""Prepare a PDF/manifest review pack and load it into the verified local RAG database."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+
+PACK = "pdf-v13-local-review"
+SECTION = re.compile(r"^([K]0[1-5]-\d{2})\s+(.+)$", re.M)
+FOOTER = re.compile(r"^.+\|\s*승인 대기\s*$", re.M)
+HEADER = re.compile(r"^(?:NOLDAGA\s*/\s*RAG\s*/\s*K0[1-5]\s*/.+|\d{2}\.\s+.+)$", re.M)
+
+
+def prepare(package: Path) -> list[dict]:
+    from pypdf import PdfReader
+
+    manifest = json.loads((package / "manifest.json").read_text(encoding="utf-8"))
+    if manifest["approval_status"] != "pending":
+        raise ValueError("expected a pending PDF review pack")
+    documents = []
+    keys = set()
+    for document in manifest["documents"]:
+        metadata = document["metadata"]
+        key = metadata["document_key"]
+        filename = document["file"]
+        if key in keys or metadata["approval_status"] != "pending" or Path(filename).name != filename:
+            raise ValueError("invalid PDF review document metadata")
+        keys.add(key)
+        pdf = package / "PDF" / filename
+        reader = PdfReader(pdf)
+        text = "\n".join(HEADER.sub("", page.extract_text()) for page in reader.pages)
+        text = re.split(r"^부록\s+A[.\s]", text, maxsplit=1, flags=re.M)[0]
+        matches = list(SECTION.finditer(text))
+        sections = document["sections"]
+        if [match[1] for match in matches] != [item["id"] for item in sections]:
+            raise ValueError(f"section IDs do not match the PDF: {key}")
+
+        sources = {}
+        effective_from = f'{metadata["created_at"]}T00:00:00+09:00'
+        # This is a local preview expiry. It does not attest to source review.
+        recheck_at = "2027-06-11T00:00:00+09:00"
+        for source_id, source in document["sources"].items():
+            urls = [source["url"]] if source.get("url") else source.get("internal_paths", [])
+            declared = re.search(r"\b20\d{2}-\d{2}-\d{2}\b", source["status"])
+            # The existing provenance format requires a date. Use a separate
+            # preview date internally and suppress it in the UI for these drafts.
+            date = f"{declared[0]}T00:00:00+09:00" if declared else effective_from
+            sources[source_id] = [
+                {"title": source["title"][:300], "publisher": source["title"].split(" · ")[0][:300]
+                 if source.get("url") else "놀다가 내부 구현 근거",
+                 "url": url, "checked_at": date, "recheck_at": recheck_at}
+                for url in urls
+            ]
+        bases = list({ref["url"]: ref for refs in sources.values() for ref in refs}.values())
+        if not bases:
+            raise ValueError(f"no document-level provenance links: {key}")
+        chunks = []
+        for i, (match, section) in enumerate(zip(matches, sections, strict=True)):
+            end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+            block = text[match.end():end]
+            footer = FOOTER.search(block)
+            if not footer:
+                raise ValueError(f"missing PDF source footer: {match[1]}")
+            if re.findall(r"\[([SI]\d{2})\]", footer[0]) != section["source_ids"]:
+                raise ValueError(f"source IDs do not match for {match[1]}")
+            paragraphs = [" ".join(part.split()) for part in block[:footer.start()].split("\n\n")]
+            body = "\n".join(part for part in paragraphs if part)
+            if not body:
+                raise ValueError(f"empty PDF section: {match[1]}")
+            source_urls = [ref["url"] for sid in section["source_ids"] for ref in sources[sid]]
+            page = section["page_start"]
+            if not isinstance(page, int) or not 1 <= page <= len(reader.pages):
+                raise ValueError(f"invalid PDF page: {match[1]}")
+            chunks.append({
+                "content": f'{match[1]} {section["title"]}\n- **안내:** {body}',
+                "section_id": section["id"], "source_urls": list(dict.fromkeys(source_urls)),
+                "pdf_section": f'{section["id"]} · PDF {page}쪽',
+            })
+        documents.append({
+            "metadata": metadata, "title": filename[:-4].split("_", 1)[1].rsplit("_", 1)[0].replace("_", " "),
+            "basis_sources": bases, "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),
+            "effective_from": effective_from, "chunks": chunks,
+        })
+    return documents
+
+
+def load(documents: list[dict]) -> None:
+    from agents.rag.embedding import MODEL, embed_texts
+    from agents.rag.ingest_pending import store_pending_document
+    from agents.rag.search import CHAT_CATEGORIES
+    from shared.db import session as sessions
+
+    # Enter through the running local service container, after verifying its Compose sibling.
+    if (os.environ.get("DB_HOST"), os.environ.get("DB_NAME")) != ("db", "noldaga"):
+        raise RuntimeError("the local Compose database is required")
+    key = os.environ["OPENAI_API_KEY"].strip()
+    app_version = os.environ["APP_GUIDE_VERSION"].strip()
+    with closing(sessions._service_engine().raw_connection()) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT inet_server_addr()::text")
+            import socket
+            if cursor.fetchone()[0].split("/")[0] != socket.gethostbyname("db"):
+                raise RuntimeError("database connection differs from the local Compose sibling")
+        connection.rollback()
+        for document in documents:
+            metadata, bases, chunks = (document[key] for key in ("metadata", "basis_sources", "chunks"))
+            category = metadata["category"]
+            if category == "festival_guide" and metadata["scope"] == "global":
+                category = "festival_common_guide"
+            content = [row["content"] for row in chunks]
+            vectors, _ = embed_texts(content, key)
+            _, created = store_pending_document(
+                connection,
+                festival_id=None, title=document["title"], category=CHAT_CATEGORIES[category],
+                source_url=bases[0]["url"], publisher=metadata["publisher"], published_at=None,
+                effective_from=datetime.fromisoformat(document["effective_from"]), effective_to=None,
+                collected_at=datetime.now(timezone.utc), chunks=content, embeddings=vectors,
+                embedding_model=MODEL, embedding_version=PACK, doc_key=metadata["document_key"],
+                basis_sources=bases, authored_by="team",
+                app_version=app_version if category == "app_guide" else None,
+                chunk_metadata=[{
+                    "section_id": row["section_id"], "source_urls": row["source_urls"],
+                    "pdf_section": row["pdf_section"], "knowledge_category": category,
+                    "document_version": metadata["document_version"], "scope": metadata["scope"],
+                    "license_status": "pending_review", "local_review_pack": PACK,
+                    "pdf_sha256": document["sha256"],
+                } for row in chunks],
+            )
+            print(metadata["document_key"], len(chunks), "inserted" if created else "existing", flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    prepare_parser = commands.add_parser("prepare")
+    prepare_parser.add_argument("package", type=Path)
+    prepare_parser.add_argument("prepared", type=Path)
+    load_parser = commands.add_parser("load")
+    load_parser.add_argument("prepared", type=Path)
+    args = parser.parse_args()
+    if args.command == "prepare":
+        docs = prepare(args.package)
+        args.prepared.write_text(json.dumps(docs, ensure_ascii=False), encoding="utf-8")
+        print(f"{len(docs)} PDFs, {sum(len(doc['chunks']) for doc in docs)} verified sections")
+    else:
+        load(json.loads(args.prepared.read_text(encoding="utf-8")))
+
+
+if __name__ == "__main__":
+    main()
