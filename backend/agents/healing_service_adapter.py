@@ -1,0 +1,42 @@
+"""Read trusted healing service snapshots and prepare a proposal without submission."""
+
+from agents.healing_flow import prepare_route_recovery_from_snapshot
+
+
+def prepare_a2_from_service(incident_id, *, load_observation, load_policy,
+                            diagnosis_judge, recovery_judge):
+    """Caller owns authenticated service reads; no credentials enter model input.
+
+    load_observation binds A15/A16 database evidence through the server's
+    build_diagnosis_input boundary. Policy is reloaded after model judgment.
+    """
+    def defer(reason):
+        return {"decision": "defer", "reason": reason, "diagnosis": None,
+                "proposal": None, "a19_body": None}
+
+    if not isinstance(incident_id, str) or not incident_id:
+        return defer("invalid_incident")
+    try:
+        observation = load_observation(incident_id)
+        initial = load_policy(incident_id)
+    except Exception:
+        return defer("service_unavailable")
+    if not isinstance(observation, dict) or observation.get("incident_id") != incident_id:
+        return defer("invalid_observation")
+
+    # Capture the selected proposal first; fetch current policy only once the
+    # Recovery judge has finished, not before its potentially slow model call.
+    current = {}
+
+    def judged_recovery(context):
+        proposal = recovery_judge(context)
+        fresh = load_policy(incident_id)
+        if not isinstance(fresh, dict):
+            raise ValueError("invalid current policy")
+        current.update(fresh)
+        return proposal
+
+    return prepare_route_recovery_from_snapshot(
+        observation, initial, current, diagnosis_judge, judged_recovery,
+        independent_singleflight_toggle=False,
+    )
