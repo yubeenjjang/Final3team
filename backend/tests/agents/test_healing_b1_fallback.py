@@ -128,3 +128,34 @@ def test_successful_model_does_not_call_b1():
     assert result["decision"] == "candidate"
     assert result["decision_source"] == "agent"
     assert result["fallback_reason"] is None
+
+
+@pytest.mark.parametrize("bad_reply", [None, {}, {"cause": "capacity", "evidence_refs": ["other"]}])
+def test_malformed_diagnosis_can_only_recover_through_validated_rules(bad_reply):
+    result = run(model_diagnosis=lambda _: bad_reply)
+    assert result["decision_source"] == "rule"
+    assert result["fallback_reason"] == "invalid_judgment"
+    assert result["a19_body"]["evidence_refs"] == ["rqm-1"]
+
+
+def test_rule_timeout_stops_without_another_rule_attempt():
+    calls = []
+
+    def broken_rule(_):
+        calls.append("rule")
+        raise TimeoutError("rule unavailable")
+
+    result = run(b1_diagnosis=broken_rule)
+    assert calls == ["rule"]
+    assert result["decision_source"] == "none"
+    assert result["a19_body"] is None
+
+
+def test_explicit_model_abstention_does_not_trigger_rule_override():
+    result = run(model_diagnosis=diagnose, model_recovery=lambda _: {
+        "decision": "defer", "action": None, "reason": "uncertain evidence",
+        "evidence_refs": ["rqm-1"],
+    }, b1_diagnosis=lambda _: pytest.fail("abstention must not trigger B1"))
+    assert result["decision"] == "defer"
+    assert result["decision_source"] == "none"
+    assert result["a19_body"] is None
