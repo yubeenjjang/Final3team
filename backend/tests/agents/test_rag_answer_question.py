@@ -185,3 +185,35 @@ def test_missing_festival_edition_preserves_live_part_of_compound_question(monke
     result = assistant_chat.run_with_knowledge(job, lambda _: None, festival)
     assert "현재 혼잡도를 확인했습니다." in result.answer
     assert "개최 연도" in result.answer and not result.evidence
+
+
+def test_emergency_plain_korean_does_not_require_polite_ending():
+    from agents.safety_gate import emergency_notice
+
+    assert "112" in emergency_notice("지금 위협을 받고 있어")
+    assert "112" in emergency_notice("지금 폭행을 당하고 있어요.")
+    assert emergency_notice("지금 위협을 받고 있으면 어떻게 하나요?") is None
+    assert emergency_notice("지난주에 위협을 받고 있었어요") is None
+
+
+def test_relevance_rejects_ids_outside_the_approved_shortlist():
+    import io
+    import json
+    import pytest
+
+    from agents.rag.relevance import select_relevant_candidate
+
+    groups = {"app_guide": [{"content": "승인된 관심 축제 이용 안내"}]}
+    def model(answer):
+        data = {"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": json.dumps(answer)},
+        ]}]}
+        return lambda *_args, **_kwargs: io.BytesIO(json.dumps(data).encode())
+
+    assert select_relevant_candidate("찜한 축제는 어디서 봐?", groups, api_key="fixture",
+                                     model="fixture", urlopen=model({"app_guide": "passage_A"})) == {"app_guide": 0}
+    assert select_relevant_candidate("파이썬은 어떻게 실행해?", groups, api_key="fixture",
+                                     model="fixture", urlopen=model({"app_guide": None})) == {}
+    with pytest.raises(ValueError, match="invalid relevance passage ID"):
+        select_relevant_candidate("관심 축제를 어디서 봐?", groups, api_key="fixture",
+                                  model="fixture", urlopen=model({"app_guide": "passage_B"}))
