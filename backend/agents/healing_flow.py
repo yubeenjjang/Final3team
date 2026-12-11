@@ -7,6 +7,7 @@ from typing import Any
 
 from agents.a19_plan import build_a19_select_payload
 from agents.healing_contract import propose_from_a18
+from agents.healing_input import normalize_diagnosis_snapshot
 from agents.roles.diagnosis import diagnose_route_overload
 
 
@@ -51,3 +52,24 @@ def prepare_route_recovery_candidate(
                 "diagnosis": diagnosis, "proposal": proposal, "a19_body": None}
     return {"decision": "candidate", "reason": "validated_for_submission",
             "diagnosis": diagnosis, "proposal": proposal, "a19_body": body}
+
+
+def prepare_route_recovery_from_snapshot(
+    snapshot: Mapping[str, Any],
+    a18_snapshot: Mapping[str, Any],
+    current_a18: Mapping[str, Any],
+    diagnosis_judge: Callable,
+    recovery_judge: Callable,
+    *,
+    independent_singleflight_toggle: bool = False,
+) -> dict[str, Any]:
+    """Start the existing proposal flow only after trusted A15/A16 alignment."""
+    try:
+        incident = normalize_diagnosis_snapshot(snapshot)
+    except ValueError:
+        return {"decision": "defer", "reason": "invalid_observation",
+                "diagnosis": None, "proposal": None, "a19_body": None}
+    return prepare_route_recovery_candidate(
+        incident, a18_snapshot, current_a18, diagnosis_judge, recovery_judge,
+        independent_singleflight_toggle=independent_singleflight_toggle,
+    )

@@ -1,0 +1,64 @@
+"""Validate a trusted A15/A16 handoff before sending facts to Diagnosis.
+
+The API service supplies this snapshot after reading its own database. This
+module never reads the database or promotes client-provided metrics to facts.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime, timedelta
+from math import isfinite
+from typing import Any
+
+
+_COUNTS = ("offered_requests", "valid_completed_count", "rejections", "timeouts")
+_MEASURES = ("duplicate_ratio", "internal_p95_ms", "upstream_p95_ms", "queue_depth")
+
+
+def _aware_time(value: object) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError("missing observation time")
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError("invalid observation time") from error
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("observation time needs a timezone")
+    return parsed
+
+
+def normalize_diagnosis_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
+    """Accept only the last completed 10-second metric in a valid 30-second window."""
+    if not isinstance(snapshot, Mapping):
+        raise ValueError("invalid diagnosis snapshot")
+    incident_id, metric_id = snapshot.get("incident_id"), snapshot.get("metric_id")
+    detection = snapshot.get("detection")
+    if (not isinstance(incident_id, str) or not incident_id or
+            not isinstance(metric_id, str) or not metric_id or
+            not isinstance(detection, Mapping)):
+        raise ValueError("missing incident or metric evidence")
+    refs = detection.get("evidence_refs")
+    if (not isinstance(refs, list) or not refs or
+            any(not isinstance(ref, str) or not ref for ref in refs) or
+            len(refs) != len(set(refs)) or refs[-1] != metric_id or
+            snapshot.get("evidence_refs") != [metric_id]):
+        raise ValueError("representative metric does not match A15 evidence")
+    start, end = _aware_time(detection.get("from")), _aware_time(detection.get("to"))
+    metric_start = _aware_time(snapshot.get("window_at"))
+    if (end - start != timedelta(seconds=30) or
+            metric_start != end - timedelta(seconds=10) or
+            snapshot.get("phase") not in {"live", "fault"}):
+        raise ValueError("metric is outside the completed detection window")
+    samples, p95 = detection.get("sample_count"), detection.get("p95_ms")
+    if (detection.get("sample_status") != "valid" or
+            not isinstance(samples, int) or isinstance(samples, bool) or samples < 30 or
+            not isinstance(p95, (int, float)) or isinstance(p95, bool) or
+            not isfinite(p95) or p95 < 0 or
+            snapshot.get("sample_count") != samples or snapshot.get("p95_ms") != p95 or
+            snapshot.get("upstream_status") != detection.get("upstream_status")):
+        raise ValueError("invalid or inconsistent 30-second observation")
+    facts = {key: snapshot[key] for key in (*_COUNTS, *_MEASURES) if key in snapshot}
+    return {"incident_id": incident_id, "metric_id": metric_id,
+            "sample_count": samples, "p95_ms": p95,
+            "upstream_status": detection.get("upstream_status"), **facts}
