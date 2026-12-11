@@ -27,3 +27,9 @@ PYTHONPATH=backend uv run --python 3.14 --with-requirements backend/api/requirem
 오현님 A18 초안의 `allowed[].preconditions`를 Agent에서 확인했다. `upstream_p95_normal=true`인 조치는 기존 허용 목록에 남고, `false`·문자열 `"true"`·`null`은 정책 입력 오류로 거부됐다. 잘못된 전제조건을 Recovery가 허용된 조치로 해석하지 않는다. 이 검사는 고정 입력의 순수 코드 시험이며 실제 A18 응답을 호출한 결과는 아니다.
 
 관련 회귀 시험(`test_healing_contract.py`, `test_a19_plan.py`, `test_healing_flow.py`, `test_a1_a2_recovery_flow.py`)은 Python 3.14에서 29개, 하위 시험 9개 통과했다. A19 서버 정책 게이트의 재검사는 별도 필수 단계다.
+
+## 오현님 API 초안 스키마와의 형식 대조
+
+`ohyun 5cb3f0c`의 `backend/api/schemas/healing.py`를 UTF-8로 읽어 Python 3.14에서 로드했다. 그 스키마의 `AllowedActions`로 A-2 모의 정책 응답을 만들고, Agent가 용량 원인을 판단해 R2(`bounded_queue_adjust`)를 제안한 뒤 만든 본문을 같은 스키마의 `RecoveryPlanInput`으로 검증했다. 두 형식 모두 통과했고 선택 조치와 `rqm_3` 근거 ID가 유지됐다. `stop_condition` 생략도 현재 스키마에서 허용됐다.
+
+이는 **브랜치의 스키마와 순수 Agent 코드 간 형식 대조 1건**이다. 서버의 실제 A18 응답, A19 HTTP·DB 정책 검사·예약·적용을 실행한 결과가 아니며, API가 `main`에 병합되면 해당 기준 커밋으로 다시 검증해야 한다.
