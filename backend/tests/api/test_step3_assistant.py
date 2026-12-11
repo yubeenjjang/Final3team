@@ -102,6 +102,7 @@ def test_R15_running_then_succeeded(client: TestClient) -> None:
         "result": None,
         "route_request_id": None,
         "route_access_token": None,
+        "route": None,
         "error": None,
         "queued_at": running["queued_at"],
         "started_at": running["started_at"],

@@ -32,12 +32,12 @@ AssistantRunId = Annotated[str | None, Header(alias=assistant_internal.RUN_ID_HE
 AssistantConversationId = Annotated[str | None, Header(alias=assistant_internal.CONVERSATION_ID_HEADER)]
 
 
-def uses_real_route_request(request: Request) -> bool:
-    return real_routes.uses_real_routes() and not (
+def uses_real_route_request(request: Request, *, internal: bool = False) -> bool:
+    return real_routes.uses_real_routes() and (internal or not (
         "X-Mock-Scenario" in request.headers
         and os.environ.get("ROUTE_DEMO_SCENARIOS", "false").strip().lower() == "true"
         and os.environ.get("APP_ENV", "").strip().lower() != "prod"
-    )
+    ))
 
 
 @router.post("/routes/return", responses={
@@ -69,7 +69,7 @@ async def submit_return_route(
         request_key = assistant_internal.return_request_key(run_id)
         route = route.model_copy(update={"request_id": request_key})
         submitted_body["request_id"] = request_key
-    if uses_real_route_request(request):
+    if uses_real_route_request(request, internal=internal is not None):
         service = real_routes.get_service()
         status, body = await service.create_route("return", route, submitted_body, run_id=run_id)
         if body.get("route_status") == "ready" and body.get("score_version") != "crowd-v2":
@@ -107,7 +107,7 @@ async def get_return_route(
         assistant_conversation_id,
     )
     live_candidates = None
-    if uses_real_route_request(request):
+    if uses_real_route_request(request, internal=internal is not None):
         service = real_routes.get_service()
         effective_token = (
             await run_in_threadpool(

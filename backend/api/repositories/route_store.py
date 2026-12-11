@@ -147,6 +147,13 @@ class RouteStore:
                    AND request_body_hash IS NOT NULL
             """), {"route_id": route_id}).mappings().one_or_none()
 
+    def assistant_return_id(self, request_id: str, run_id: str) -> str | None:
+        with self._transaction() as session:
+            return session.scalar(text("""
+                SELECT route_request_id FROM public.route_requests
+                 WHERE request_id = :request_id AND run_id = :run_id AND direction = 'return'
+            """), {"request_id": request_id, "run_id": run_id})
+
     def start(self, route_id: str, now: datetime) -> None:
         with self._transaction() as session:
             session.execute(text("""

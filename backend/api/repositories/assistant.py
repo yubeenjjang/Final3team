@@ -21,14 +21,9 @@ from shared.db.session import service_db_session
 
 _STATUS = """
     SELECT run_id, conversation_id, run_kind, run_status, answer, used_tools, evidence,
-           result, route_request_id, error_code, error_retryable, queued_at,
-           started_at, ended_at, is_mock
+           result, route_request_id, execution_context->>'route_request_id' AS context_route_id,
+           error_code, error_retryable, queued_at, started_at, ended_at, is_mock, purged_at
       FROM public.assistant_runs WHERE run_id = :run_id
-"""
-_ROUTE = """
-    SELECT access_token_hash, submitted_at
-      FROM public.route_requests
-     WHERE route_request_id = :route_id AND direction = 'return' AND request_body_hash IS NOT NULL
 """
 _ROUTE_ORIGIN = """
     SELECT r.access_token_hash, r.submitted_at, a.conversation_id, a.user_id,
@@ -86,11 +81,25 @@ def _check_conversation(db, conversation_id: str, access: assistant.RunAccess) -
 def _verify_route_context(db, route_id: str, conversation_id: str | None, access: assistant.RunAccess) -> None:
     row = db.execute(text(_ROUTE_ORIGIN), {"route_id": route_id}).one_or_none()
     if row is None:
-        raise assistant.forbidden()
-    owned = assistant.owns_route_origin(
-        conversation_id, row.conversation_id, row.user_id, row.anonymous_session_hash, access,
+        from api.services import real_routes
+        from api.services.assistant_internal import memory_return_binding
+
+        service = real_routes.get_service() if real_routes.uses_real_routes() else None
+        binding = memory_return_binding(route_id, service)
+        if binding is None:
+            raise assistant.forbidden()
+        origin = db.execute(text("""
+            SELECT conversation_id, user_id, anonymous_session_hash FROM public.assistant_runs
+             WHERE run_id = :run_id AND run_kind = 'chat' AND purged_at IS NULL
+        """), {"run_id": binding.run_id}).one_or_none() if binding.run_id else None
+        token_hash, submitted_at = assistant.digest(binding.access_token), binding.submitted_at
+    else:
+        origin = row
+        token_hash, submitted_at = row.access_token_hash, row.submitted_at
+    owned = origin is not None and assistant.owns_route_origin(
+        conversation_id, origin.conversation_id, origin.user_id, origin.anonymous_session_hash, access,
     )
-    assistant.authorize_route_context(owned, row.access_token_hash, row.submitted_at, access)
+    assistant.authorize_route_context(owned, token_hash, submitted_at, access)
 
 
 def register(command: AssistantRequest, body: object, access: assistant.RunAccess) -> dict[str, object]:
@@ -169,12 +178,14 @@ def _has_run(run_id: str) -> bool:
         return db.scalar(text("SELECT 1 FROM public.assistant_runs WHERE run_id = :run_id"), {"run_id": run_id}) is not None
 
 
-def _route_access_token(route_id: str) -> str | None:
-    from api.services.real_routes import stored_route_access_token
+def _read_run_route(row):
+    from api.services.assistant_internal import registered_return_id, return_route_status
 
-    with transaction() as db:
-        row = db.execute(text(_ROUTE), {"route_id": route_id}).one_or_none()
-        return stored_route_access_token(route_id, *row) if row else None
+    if row["run_kind"] != "chat" or row["purged_at"] is not None:
+        return None, None, None
+    route_id = row["route_request_id"] or registered_return_id(row["run_id"]) or row["context_route_id"]
+    status, token = return_route_status(route_id, row["used_tools"])
+    return route_id, status, token
 
 
 def _read_anonymous(run_id: str, access: assistant.RunAccess) -> dict[str, object]:
@@ -209,6 +220,5 @@ async def read(
                 raise assistant.forbidden()
             raise assistant.not_found()
 
-    route_id = row["route_request_id"]
-    token = await run_in_threadpool(_route_access_token, route_id) if route_id and include_route_token else None
-    return assistant.run_payload(row, token)
+    route_id, route, token = await run_in_threadpool(_read_run_route, row)
+    return assistant.run_payload(row, route_id=route_id, route=route, route_token=token if include_route_token else None)

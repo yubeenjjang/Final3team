@@ -21,6 +21,9 @@ TERMINAL = {"succeeded", "failed"}
 FAILURE_CODE = "AI_AGENT_FAILED"
 FAILURE_MESSAGE = "답변을 만들지 못했어요. 축제 검색과 귀가 조회는 그대로 쓸 수 있어요."
 ROUTE_ANSWER = "경로를 찾았어요. 귀가 화면에서 확인하세요."
+ROUTE_PENDING_ANSWER = "경로를 찾는 중이에요. 귀가 화면에서 확인하세요."
+ROUTE_CHECK_ANSWER = "귀가 화면에서 경로를 확인해 주세요."
+ROUTE_TOOLS = frozenset({"request_return_route", "get_route_request_status"})
 NODES = frozenset({"supervisor", "festival", "festival_agent", "route", "route_agent"})
 ANONYMOUS_COOKIE = "noldaga_assistant"
 _SESSION_FORMAT = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -165,24 +168,33 @@ def notify_channel(run_id: str) -> str:
     return "assistant_" + run_id
 
 
-def run_payload(row: Mapping, route_token: str | None = None) -> dict[str, object]:
+def run_payload(
+    row: Mapping, *, route_id: str | None, route: dict | None, route_token: str | None,
+) -> dict[str, object]:
     status = row["run_status"]
     answer = row["answer"]
     if answer:
-        answer = ROUTE_ANSWER if row["route_request_id"] else mask_private_text(answer)
+        if route:
+            answer = route_answer(route)
+        else:
+            answer = mask_private_text(answer)
     return {
         "run_id": row["run_id"], "conversation_id": row["conversation_id"],
         "run_status": status, "run_kind": row["run_kind"],
         "answer": answer if status == "succeeded" else None,
         "result": row["result"] if status == "succeeded" else None,
         "used_tools": row["used_tools"], "evidence": row["evidence"] if status == "succeeded" else [],
-        "route_request_id": row["route_request_id"], "route_access_token": route_token,
+        "route_request_id": route_id, "route_access_token": route_token, "route": route,
         "error": failure(row["error_code"], row["error_retryable"]) if status == "failed" else None,
         "queued_at": row["queued_at"].astimezone(KST).isoformat(),
         "started_at": row["started_at"].astimezone(KST).isoformat() if row["started_at"] else None,
         "ended_at": row["ended_at"].astimezone(KST).isoformat() if row["ended_at"] else None,
         "is_mock": row["is_mock"],
     }
+
+
+def route_answer(route: dict) -> str:
+    return {"ready": ROUTE_ANSWER, "pending": ROUTE_PENDING_ANSWER}.get(route["status"], ROUTE_CHECK_ANSWER)
 
 
 class AssistantRateLimit(Protocol):

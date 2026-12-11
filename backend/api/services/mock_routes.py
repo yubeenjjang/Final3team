@@ -175,18 +175,15 @@ def _create_route(
 
 
 def _submission_response(record: RouteRecord, *, internal: bool) -> tuple[int, dict[str, object]]:
-    if internal:
-        if record.scenario == "overloaded":
-            raise ApiError(503, "ROUTE_OVERLOADED", "경로 요청이 많아요. 잠시 후 다시 시도해 주세요.", True)
-        return 202, _accepted_payload(record, internal=True)
-    control = control_reader().snapshot(record.festival.festival_id)
-    if record.control_version != control.version:
-        return 200, _control_changed(record, control)
+    if not internal:
+        control = control_reader().snapshot(record.festival.festival_id)
+        if record.control_version != control.version:
+            return 200, _control_changed(record, control)
+        if record.scenario in ("sync_ready", "sync_bus_ready", "sync_secondary"):
+            return 200, _ready_payload(record, control)
     if record.scenario == "overloaded":
         raise ApiError(503, "ROUTE_OVERLOADED", "경로 요청이 많아요. 잠시 후 다시 시도해 주세요.", True)
-    if record.scenario in ("sync_ready", "sync_bus_ready", "sync_secondary"):
-        return 200, _ready_payload(record, control)
-    return 202, _accepted_payload(record, internal=False)
+    return 202, _accepted_payload(record, internal=internal)
 
 
 def _accepted_payload(record: RouteRecord, *, internal: bool) -> dict[str, object]:
@@ -227,6 +224,23 @@ async def create_ready_route(
 def return_selection_token(route_id: str) -> str:
     with route_lock:
         return route_requests[route_id].access_token
+
+
+def assistant_return_id(request_key: str, run_id: str) -> str | None:
+    with route_lock:
+        route_id = route_request_keys.get(("return", request_key))
+        if route_id is not None and route_requests[route_id].run_id == run_id:
+            return route_id
+    return None
+
+
+def peek_return_route(route_id: str) -> dict[str, object]:
+    with route_lock:
+        record = route_requests[route_id]
+        control = control_reader().snapshot(record.festival.festival_id)
+        if record.control_version != control.version:
+            return _control_changed(record, control)
+        return _status_payload(record, control)
 
 
 def get_route(

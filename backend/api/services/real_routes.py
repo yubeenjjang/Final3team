@@ -175,14 +175,6 @@ def _stored_route_token(secret: bytes, route_id: str) -> str:
     return "rrt_" + b32encode(token).decode()[:24]
 
 
-def stored_route_access_token(route_id: str, expected_hash: str | None, submitted_at: datetime) -> str | None:
-    secret = os.environ.get("ROUTE_KEY_SECRET")
-    if not uses_real_routes() or not secret or not expected_hash or datetime.now(KST) >= submitted_at + TOKEN_TTL:
-        return None
-    token = _stored_route_token(secret.encode(), route_id)
-    return token if hmac.compare_digest(expected_hash, token_hash(token)) else None
-
-
 class RealRouteService:
     def __init__(
         self,
@@ -214,8 +206,8 @@ class RealRouteService:
         self, direction: RouteDirection, request: RouteRequest, body: dict[str, object],
         *, run_id: str | None = None,
     ) -> tuple[int, dict[str, object]]:
-        if os.environ.get("ROUTE_PROVIDER") == "kakao_car" and request.travel_mode not in {"car", "taxi"}:
-            raise ApiError(400, "ROUTE_INVALID", "현재는 카카오 자동차 테스트 모드입니다. 이동 수단을 자동차로 선택해 주세요.")
+        if run_id is None:
+            self._validate_mode(request)
         request_key = self._private_hash("request-id", f"{direction}:{request.request_id}")
         body_hash = self._private_hash("request-body", json.dumps(body, sort_keys=True))
         if self._store is not None:
@@ -224,6 +216,8 @@ class RealRouteService:
         control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
         record = self._request_keys.get(request_key)
         if record is None:
+            if run_id is not None:
+                self._validate_mode(request)
             record = self._register(direction, request, request_key, body_hash, control, run_id=run_id)
         elif not hmac.compare_digest(record.body_hash, body_hash):
             raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
@@ -232,6 +226,11 @@ class RealRouteService:
         elif run_id is None and record.control.version != control.version:
             return 200, self._control_changed(record.route_id, request.festival_id, control)
         return await self._submit_registered(record, request)
+
+    @staticmethod
+    def _validate_mode(request: RouteRequest) -> None:
+        if os.environ.get("ROUTE_PROVIDER") == "kakao_car" and request.travel_mode not in {"car", "taxi"}:
+            raise ApiError(400, "ROUTE_INVALID", "현재는 카카오 자동차 테스트 모드입니다. 이동 수단을 자동차로 선택해 주세요.")
 
     async def _submit_registered(
         self, record: _RouteRecord, request: RouteRequest,
@@ -275,6 +274,13 @@ class RealRouteService:
         if self._store is not None:
             return self._db_token(route_id)
         return self._records[route_id].access_token
+
+    def assistant_return_id(self, request_id: str, run_id: str) -> str | None:
+        request_key = self._private_hash("request-id", f"return:{request_id}")
+        if self._store is not None:
+            return self._store.assistant_return_id(request_key, run_id)
+        record = self._request_keys.get(request_key)
+        return record.route_id if record is not None and record.run_id == run_id else None
 
     def live_candidates_for_selection(self, route_id: str) -> list[dict[str, object]] | None:
         cached = self._db_match_results.get(route_id)
@@ -370,6 +376,8 @@ class RealRouteService:
                 return 202, self._accepted_payload(direction, existing)
             return await asyncio.to_thread(self._replay, direction, existing)
 
+        if run_id is not None:
+            self._validate_mode(request)
         festival = await find_festival(request.festival_id)
         self._validate_festival(request, festival)
         assert festival is not None

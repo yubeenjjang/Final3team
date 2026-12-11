@@ -209,3 +209,76 @@ def authorize_return_lookup(
     if now >= binding.submitted_at + TOKEN_TTL:
         raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요. 새로 요청해 주세요.")
     return binding.access_token if explicit_token is None else explicit_token
+
+
+def registered_return_id(run_id: str) -> str | None:
+    from api.services import mock_routes, real_routes
+
+    if not _configured_internal_token():
+        return None
+    key = return_request_key(run_id)
+    if real_routes.uses_real_routes():
+        route_id = real_routes.get_service().assistant_return_id(key, run_id)
+        if route_id is not None:
+            return route_id
+    return mock_routes.assistant_return_id(key, run_id)
+
+
+def _read_return_route(route_id: str) -> tuple[dict, str]:
+    from api.services import mock_routes, real_routes
+
+    service = real_routes.get_service() if real_routes.uses_real_routes() else None
+    if service is not None and service._store is not None:
+        token = service._db_token(route_id)
+        try:
+            return service.get_route("return", route_id, token), token
+        except ApiError as error:
+            if error.status != 404:
+                raise
+
+    if service is not None:
+        binding = memory_return_binding(route_id, service)
+        if binding is not None:
+            if service._now() >= binding.submitted_at + TOKEN_TTL:
+                raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요.")
+            return service.get_route("return", route_id, binding.access_token), binding.access_token
+
+    binding = memory_return_binding(route_id, None)
+    if binding is None:
+        raise ApiError(404, "ROUTE_REQUEST_NOT_FOUND", "경로 요청을 찾을 수 없어요.")
+    if assistant.now() >= binding.submitted_at + TOKEN_TTL:
+        raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요.")
+    return mock_routes.peek_return_route(route_id), binding.access_token
+
+
+def return_route_status(route_id: str | None, used_tools: list[dict]) -> tuple[dict | None, str | None]:
+    failures = [
+        tool["error_code"] for tool in used_tools
+        if tool.get("tool") in assistant.ROUTE_TOOLS and not tool.get("ok") and tool.get("error_code")
+    ]
+    if "FORBIDDEN" in failures:
+        return {"status": "forbidden", "code": "FORBIDDEN", "retry_after_s": None}, None
+    if route_id is None:
+        if failures:
+            return {"status": "failed", "code": failures[-1], "retry_after_s": None}, None
+        return None, None
+
+    try:
+        body, token = _read_return_route(route_id)
+    except ApiError as error:
+        if error.status not in (401, 403, 404):
+            raise
+        code = "ROUTE_ACCESS_EXPIRED" if error.status == 401 else error.code
+        return {"status": "failed", "code": code, "retry_after_s": None}, None
+
+    status = body["route_status"]
+    if status in ("queued", "processing"):
+        return {"status": "pending", "code": None, "retry_after_s": body.get("retry_after_s", 2)}, token
+    if status == "ready" and body.get("completed_valid_route") is True and any(
+        candidate.get("candidate_id") and candidate.get("service_running") is not False
+        for candidate in (body.get("route_candidates") or [])
+    ):
+        return {"status": "ready", "code": None, "retry_after_s": None}, token
+    fallback = {"timed_out": "ROUTE_TIMEOUT", "rejected": "ROUTE_OVERLOADED"}.get(status, "ROUTE_NO_RESULT")
+    code = (body.get("error") or {}).get("code") or fallback
+    return {"status": "failed", "code": code, "retry_after_s": None}, token

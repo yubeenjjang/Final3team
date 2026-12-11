@@ -191,6 +191,74 @@ def test_real_memory_acceptance_replays_after_destination_is_deleted(client, mon
     assert conflict.status_code == 409
 
 
+@pytest.mark.parametrize(("scenario", "final_status", "code"), [
+    ("async_ready", "ready", None),
+    ("async_unavailable", "failed", "ROUTE_UPSTREAM_ERROR"),
+    ("async_timeout", "failed", "ROUTE_TIMEOUT"),
+    ("async_no_result", "failed", "ROUTE_NO_RESULT"),
+])
+def test_a06_route_status_follows_a05_without_advancing_mock_processing(
+    client, monkeypatch, scenario, final_status, code,
+):
+    monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, TEST_INTERNAL_TOKEN)
+    run, access = _start_memory_run(client, "memory-status")
+    internal = _internal_headers(run["run_id"], run["conversation_id"])
+    registered = client.post(
+        RETURN_ROUTE, headers={**internal, "X-Mock-Scenario": scenario},
+        json={"request_id": "memory-status-route", "festival_id": "fst_000001", "destination": {"query": "서울역"}},
+    )
+    assert registered.status_code == 202
+    route_id = registered.json()["route_request_id"]
+    pending = client.get(run["status_url"], headers=access).json()
+    assert pending["run_status"] == "succeeded"
+    assert pending["route"] == {"status": "pending", "code": None, "retry_after_s": 2}
+    assert pending["answer"] == assistant.ROUTE_PENDING_ANSWER
+    assert pending["route_request_id"] == route_id
+    assert mock_store.route_requests[route_id].status == "queued"
+    assert len(mock_store.route_requests) == 1
+    route_token = pending["route_access_token"]
+    assert route_token
+    assert route_token not in client.get(run["events_url"], headers=access).text
+    for _ in range(2):
+        assert client.get(registered.json()["status_url"], headers={"X-Route-Access-Token": route_token}).status_code == 200
+    completed = client.get(run["status_url"], headers=access).json()
+    assert completed["route"] == {"status": final_status, "code": code, "retry_after_s": None}
+    assert completed["answer"] == (assistant.ROUTE_ANSWER if final_status == "ready" else assistant.ROUTE_CHECK_ANSWER)
+    mock_store.route_requests[route_id].submitted_at -= TOKEN_TTL
+    expired = client.get(run["status_url"], headers=access).json()
+    assert expired["route"] == {"status": "failed", "code": "ROUTE_ACCESS_EXPIRED", "retry_after_s": None}
+    assert expired["route_access_token"] is None
+
+
+def test_a06_ready_route_without_displayable_candidates_is_failed(client, monkeypatch):
+    from api.services import mock_routes
+
+    run, access = _start_memory_run(client, "memory-empty-candidates")
+    monkeypatch.setattr(mock_routes, "_ready_payload", lambda *_: {
+        "route_candidates": [{"candidate_id": "c1", "service_running": False}],
+        "completed_valid_route": True,
+    })
+    result = client.get(run["status_url"], headers=access).json()
+    assert result["route"] == {"status": "failed", "code": "ROUTE_NO_RESULT", "retry_after_s": None}
+
+
+def test_a06_route_forbidden_tool_result_is_reflected_in_status(client, monkeypatch):
+    from api.services import mock_assistant
+
+    monkeypatch.setenv("ASSISTANT_PROVIDER", "openai")
+    monkeypatch.setattr(mock_assistant, "_run_real_assistant", lambda *_: {
+        "run_status": "succeeded",
+        "answer": "경로 도구 결과",
+        "used_tools": [{"tool": "get_route_request_status", "ok": False, "error_code": "FORBIDDEN"}],
+        "is_mock": False,
+    })
+    run, access = _start_memory_run(client, "memory-status-forbidden")
+    result = client.get(run["status_url"], headers=access).json()
+    assert result["run_status"] == "succeeded"
+    assert result["route"] == {"status": "forbidden", "code": "FORBIDDEN", "retry_after_s": None}
+    assert result["route_access_token"] is None
+
+
 def _active_db_run(
     *,
     run_id: str = "run_01TESTRUN001",

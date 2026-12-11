@@ -15,10 +15,10 @@ from api.mocks.store import (
 from api.routers.festivals.catalog import uses_festival_db
 from api.schemas.assistant import AssistantRequest
 from api.schemas.festivals import FestivalQuery
+from api.schemas.routes import PlaceEndpoint
 from api.services import assistant, assistant_destination, festival_store, real_routes
 from api.services.festival_lookup import find_festival
 from api.services.mock_routes import create_ready_route
-from api.schemas.routes import PlaceEndpoint
 from ulid import ULID
 
 _ALPHABET = string.ascii_letters + string.digits
@@ -159,6 +159,8 @@ def _run_real_assistant(run_id: str, request: AssistantRequest) -> dict[str, obj
 
 
 async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]:
+    from api.services.assistant_internal import registered_return_id, return_route_status
+
     assistant.require_access(access)
     with assistant_lock:
         run = assistant_runs.get(run_id)
@@ -166,12 +168,16 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
             raise assistant.not_found()
     async with run.progress_lock:
         assistant.authorize_run(run.user_id, assistant.digest(run.access_token), datetime.fromisoformat(run.queued_at), access)
+        registered_id = await run_in_threadpool(registered_return_id, run_id)
+        approved_id = registered_id or run.request.context.route_request_id
         if run.started_at is None:
             run.started_at = _now()
         elif run.outcome is None:
             destination = await run_in_threadpool(assistant_destination.load_destination, run.run_id)
             request = run.request.model_copy(update={
-                "context": run.request.context.model_copy(update={"destination": destination}),
+                "context": run.request.context.model_copy(update={
+                    "destination": destination, "route_request_id": approved_id,
+                }),
             })
             run.outcome = (
                 await run_in_threadpool(_run_real_assistant, run.run_id, request)
@@ -180,7 +186,9 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
             )
             run.ended_at = _now()
             await run_in_threadpool(assistant_destination.delete_destination, run.run_id)
-        return {
+            if assistant.uses_assistant_openai():
+                approved_id = await run_in_threadpool(registered_return_id, run_id) or approved_id
+        result = {
             "run_id": run.run_id,
             "conversation_id": run.conversation_id,
             "run_status": "running",
@@ -189,8 +197,6 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
             "used_tools": [],
             "evidence": [],
             "result": None,
-            "route_request_id": None,
-            "route_access_token": None,
             "error": None,
             "queued_at": run.queued_at,
             "started_at": run.started_at,
@@ -198,6 +204,14 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
             "is_mock": not assistant.uses_assistant_openai(),
             **(run.outcome or {}),
         }
+        route_id = approved_id or (result.get("route_request_id") if not assistant.uses_assistant_openai() else None)
+        route, token = await run_in_threadpool(return_route_status, route_id, result["used_tools"])
+        if result["answer"]:
+            if route:
+                result["answer"] = assistant.route_answer(route)
+            elif result.get("route_request_id") or any(tool["tool"] in assistant.ROUTE_TOOLS for tool in result["used_tools"]):
+                result["answer"] = assistant.ROUTE_CHECK_ANSWER
+        return {**result, "route_request_id": route_id, "route_access_token": token, "route": route}
 
 
 def _failed(tool_error: str) -> dict[str, object]:
@@ -254,7 +268,7 @@ async def _complete_route_run(
     festival_id: str, destination: PlaceEndpoint | None, *, run_id: str | None,
 ) -> dict[str, object]:
     try:
-        route_id, route_token = await create_ready_route(
+        route_id, _ = await create_ready_route(
             festival_id, destination or PlaceEndpoint(query="서울역"), run_id=run_id,
         )
     except ApiError as error:
@@ -264,7 +278,6 @@ async def _complete_route_run(
         "run_status": "succeeded",
         "answer": assistant.ROUTE_ANSWER,
         "route_request_id": route_id,
-        "route_access_token": route_token,
         "evidence": [{"type": "route", "ref": route_id, "provider": "mock_adapter", "queried_at": _now()}],
         "used_tools": [
             {"tool": "get_festival", "ok": True, "error_code": None},

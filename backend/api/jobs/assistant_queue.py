@@ -134,6 +134,12 @@ class PostgresAssistantQueue:
             return None
         context = dict(row["execution_context"] or {})
         reference_date = context.pop("reference_date", None)
+        if claim.attempt > 1:
+            from api.services.assistant_internal import registered_return_id
+
+            route_id = registered_return_id(claim.run_id)
+            if route_id is not None:
+                context["route_request_id"] = route_id
         history = tuple(
             (assistant.mask_private_text(item["message"])[:500],
              assistant.mask_private_text(item["answer"])[:4_000])
@@ -194,21 +200,26 @@ class PostgresAssistantQueue:
                 if rescheduled:
                     return
 
-            route_id = None
+            route_id = route_status = None
             if result.route_request_id and result.answer and not result.error_code:
-                route_id = db.scalar(text("""
-                    SELECT r.route_request_id FROM public.route_requests r
+                route_row = db.execute(text("""
+                    SELECT r.route_request_id, r.status FROM public.route_requests r
                     JOIN public.assistant_runs a ON a.run_id = :run_id
                     WHERE r.route_request_id = :route_id AND r.direction = 'return'
                       AND (r.run_id = a.run_id OR r.route_request_id = a.execution_context->>'route_request_id')
                     FOR KEY SHARE OF r
-                """), {"run_id": claim.run_id, "route_id": result.route_request_id})
+                """), {"run_id": claim.run_id, "route_id": result.route_request_id}).one_or_none()
+                if route_row is not None:
+                    route_id, route_status = route_row
             route_output = result.route_request_id or any(
-                tool.tool in {"request_return_route", "get_route_request_status"} for tool in result.used_tools
+                tool.tool in assistant.ROUTE_TOOLS for tool in result.used_tools
             )
             answer = result.answer
             if answer and route_output:
-                answer = assistant.ROUTE_ANSWER if route_id else "귀가 화면에서 경로를 확인해 주세요."
+                answer = (
+                    assistant.ROUTE_PENDING_ANSWER if route_status in ("queued", "processing")
+                    else assistant.ROUTE_CHECK_ANSWER
+                )
             error = result.error_code or (None if answer else assistant.FAILURE_CODE)
             # Respect cancellation/deletion and never let a late attempt replace the terminal state.
             completed = db.execute(text(f"""
