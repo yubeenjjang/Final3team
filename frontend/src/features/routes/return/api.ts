@@ -131,6 +131,18 @@ export interface RoadTrafficObservation {
   }[];
 }
 
+export interface SubwayOnboardReference {
+  source: string;
+  status: "not_applicable" | "partial" | "unobserved";
+  kind: "historical_30min_station_average";
+  included_in_score: false;
+  whole_route_observed: false;
+  external_api_calls: 0;
+  legs: { leg_index: number; status: string; reason?: string; value_pct: number | null;
+    board_station?: string; alight_station?: string; direction?: string; day_kind?: string; time_slot?: string;
+    whole_leg_observed: false }[];
+}
+
 export interface CrowdObservationV2 {
   area_id?: string | null;
   station_id?: string | null;
@@ -239,6 +251,7 @@ export interface ReadyRoute extends RouteResponse {
   crowd_collection_diagnostics?: CrowdCollectionDiagnostics;
   traffic_incidents_reference?: TrafficIncidentReference;
   road_traffic_observation?: RoadTrafficObservation;
+  subway_onboard_reference?: SubwayOnboardReference;
   direction?: RouteDirection;
   route_recommendations?: Partial<Record<RoutePreference, RouteRecommendation>>;
 }

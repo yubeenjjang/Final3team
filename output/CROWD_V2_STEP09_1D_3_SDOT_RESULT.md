@@ -1,4 +1,6 @@
-# STEP 09-1D-3 S-DoT 관측 범위 검증 결과
+# STEP 09-1D-2-B S-DoT 관측 범위 검증 결과
+
+단계 번호 정정: 기존 파일명은 이력 추적을 위해 유지한다. 실제 추천 성립 검증 단계는 STEP 09-1D-3이다.
 
 기준: 로컬 `yubeen`의 STEP 09-1D-2 커밋 `84eb337`. 별도 작업본의 `CROWD_V2_ANALYSIS_REPORT_2026-12-11.md`, `CROWD_V2_STEP09_1D_3_SDOT_PRE_ANALYSIS.md` 및 STEP 09-1D-1/2 결과를 대조했다. **공식 원본 분석**, **저장 실측 재검토**, **mock 근접 계산**을 구분한다.
 

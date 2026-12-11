@@ -671,8 +671,19 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
               const bus = selectedTraffic.route_candidates.find((candidate) => candidate.candidate_id === selected.candidate_id)?.mode_evidence?.bus_crowding;
               const incidents = selectedTraffic.traffic_incidents_reference;
               const road = selectedTraffic.road_traffic_observation;
+              const onboard = selectedTraffic.subway_onboard_reference;
               const roadCandidate = road?.candidate_road_observations?.find((item) => item.candidate_id === selected.candidate_id);
               return <div className="space-y-2">
+                <div>
+                  <strong className="text-ink">지하철 차내 혼잡 참고</strong>
+                  <p>서울교통공사 2026년 9월 30분 평균 자료입니다. 현재 열차나 역 주변 인파 혼잡과 다르며 추천 점수에는 반영하지 않아요.</p>
+                  {onboard?.status === "not_applicable" ? <p>지하철 구간 없음</p>
+                    : onboard?.legs?.length ? onboard.legs.map((leg) =>
+                      <p key={leg.leg_index}>지하철 구간 {leg.leg_index + 1}: {leg.status === "partial"
+                        ? `${leg.board_station}역 통과 열차 과거 평균 ${leg.value_pct}% (${leg.day_kind} ${leg.time_slot}, ${leg.direction}); 전체 탑승 구간은 미관측`
+                        : `매핑 불가 (${leg.reason ?? "정보 부족"})`}</p>)
+                    : <p>차내 혼잡 미관측</p>}
+                </div>
                 <div>
                   <strong className="text-ink">탑승 예정 버스 혼잡</strong>
                   {route.travel_mode === "car" ? <p>버스 구간 없음</p> : bus?.legs?.some((leg) => leg.arrivals?.length) ? bus.legs.map((leg) =>

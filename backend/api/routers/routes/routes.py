@@ -85,6 +85,8 @@ async def get_return_route(
             selected = next((item for item in live_candidates or [] if item["candidate_id"] == candidate_id), None)
             if selected is None:
                 selected = next(item for item in body["route_candidates"] if item["candidate_id"] == candidate_id)
+            from api.services.subway_onboard_reference import route_reference
+            body["subway_onboard_reference"] = route_reference(selected)
             body["traffic_incidents_reference"] = await route_traffic_context.route_reference_incidents(
                 selected, getattr(request.state, "utic_store", None),
             )
