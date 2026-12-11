@@ -13,6 +13,7 @@ from api.schemas.routes import PlaceEndpoint
 
 from agents.conversation_memory import ConversationMemory
 from agents.roles.supervisor import SupervisorAgent, SupervisorRequest, SupervisorResult
+from agents.safety_gate import emergency_notice
 
 
 _ROUTE = re.compile(r"귀가|돌아가|집에|길찾기|경로|가는\s*길")
@@ -70,6 +71,9 @@ def run_user_handoff(
     festival_query: str | None = None,
 ) -> SupervisorResult:
     """Dispatch a prepared request without granting the model any tool authority."""
+    notice = emergency_notice(message)
+    if notice is not None:
+        return SupervisorResult("emergency", notice, memory)
     request = prepare_user_handoff(
         message, memory, destination=destination,
         route_request_id=route_request_id, festival_query=festival_query,
