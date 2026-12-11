@@ -201,17 +201,21 @@ class PostgresAssistantQueue:
                     return
 
             route_id = route_status = None
-            if result.route_request_id and result.answer and not result.error_code:
-                route_row = db.execute(text("""
-                    SELECT r.route_request_id, r.status FROM public.route_requests r
-                    JOIN public.assistant_runs a ON a.run_id = :run_id
-                    WHERE r.route_request_id = :route_id AND r.direction = 'return'
-                      AND (r.run_id = a.run_id OR r.route_request_id = a.execution_context->>'route_request_id')
-                    FOR KEY SHARE OF r
-                """), {"run_id": claim.run_id, "route_id": result.route_request_id}).one_or_none()
-                if route_row is not None:
-                    route_id, route_status = route_row
-            route_output = result.route_request_id or any(
+            route_row = db.execute(text("""
+                SELECT r.route_request_id, r.status FROM public.route_requests r
+                JOIN public.assistant_runs a ON a.run_id = :run_id
+                WHERE r.direction = 'return'
+                  AND (
+                      (r.run_id = a.run_id AND r.request_body_hash IS NOT NULL)
+                      OR (r.route_request_id = :route_id AND
+                          (r.run_id = a.run_id OR r.route_request_id = a.execution_context->>'route_request_id'))
+                  )
+                ORDER BY (r.run_id IS NOT DISTINCT FROM a.run_id) DESC, r.submitted_at, r.route_request_id
+                LIMIT 1 FOR KEY SHARE OF r
+            """), {"run_id": claim.run_id, "route_id": result.route_request_id}).one_or_none()
+            if route_row is not None:
+                route_id, route_status = route_row
+            route_output = route_id or result.route_request_id or any(
                 tool.tool in assistant.ROUTE_TOOLS for tool in result.used_tools
             )
             answer = result.answer
@@ -229,8 +233,7 @@ class PostgresAssistantQueue:
                                       THEN 'succeeded' ELSE 'failed' END,
                     answer = CASE WHEN CAST(:error AS text) IS NULL AND stamp.at <= started_at + make_interval(secs => :total)
                                   THEN :answer END,
-                    route_request_id = CASE WHEN stamp.at <= started_at + make_interval(secs => :total)
-                                            THEN :route_id END,
+                    route_request_id = :route_id,
                     error_code = CASE WHEN stamp.at > started_at + make_interval(secs => :total)
                                       THEN :failed_code ELSE :error END,
                     error_retryable = :retryable OR stamp.at > started_at + make_interval(secs => :total),
@@ -247,7 +250,8 @@ class PostgresAssistantQueue:
             }).mappings().one_or_none()
             if not error and answer:
                 _save_agent_selection(completed, result)
-        delete_destination(claim.run_id)
+        if completed is not None:
+            delete_destination(claim.run_id)
 
     def maintain(self) -> None:
         with transaction() as db:

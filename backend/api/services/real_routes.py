@@ -219,10 +219,10 @@ class RealRouteService:
             if run_id is not None:
                 self._validate_mode(request)
             record = self._register(direction, request, request_key, body_hash, control, run_id=run_id)
-        elif not hmac.compare_digest(record.body_hash, body_hash):
-            raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
         elif record.run_id != run_id:
             raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
+        elif not hmac.compare_digest(record.body_hash, body_hash):
+            raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
         elif run_id is None and record.control.version != control.version:
             return 200, self._control_changed(record.route_id, request.festival_id, control)
         return await self._submit_registered(record, request)

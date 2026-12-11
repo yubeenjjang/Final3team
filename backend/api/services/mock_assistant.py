@@ -179,15 +179,18 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
                     "destination": destination, "route_request_id": approved_id,
                 }),
             })
-            run.outcome = (
-                await run_in_threadpool(_run_real_assistant, run.run_id, request)
-                if assistant.uses_assistant_openai()
-                else await complete_run(request, run_id=run.run_id)
-            )
-            run.ended_at = _now()
-            await run_in_threadpool(assistant_destination.delete_destination, run.run_id)
+            try:
+                run.outcome = (
+                    await run_in_threadpool(_run_real_assistant, run.run_id, request)
+                    if assistant.uses_assistant_openai()
+                    else await complete_run(request, run_id=run.run_id)
+                )
+                run.ended_at = _now()
+            finally:
+                await run_in_threadpool(assistant_destination.delete_destination, run.run_id)
             if assistant.uses_assistant_openai():
-                approved_id = await run_in_threadpool(registered_return_id, run_id) or approved_id
+                registered_id = await run_in_threadpool(registered_return_id, run_id)
+                approved_id = registered_id or approved_id
         result = {
             "run_id": run.run_id,
             "conversation_id": run.conversation_id,
@@ -206,11 +209,9 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
         }
         route_id = approved_id or (result.get("route_request_id") if not assistant.uses_assistant_openai() else None)
         route, token = await run_in_threadpool(return_route_status, route_id, result["used_tools"])
-        if result["answer"]:
-            if route:
-                result["answer"] = assistant.route_answer(route)
-            elif result.get("route_request_id") or any(tool["tool"] in assistant.ROUTE_TOOLS for tool in result["used_tools"]):
-                result["answer"] = assistant.ROUTE_CHECK_ANSWER
+        result["answer"] = assistant.route_answer(
+            result["answer"], route, registered_id or result.get("route_request_id"), result["used_tools"],
+        )
         return {**result, "route_request_id": route_id, "route_access_token": token, "route": route}
 
 

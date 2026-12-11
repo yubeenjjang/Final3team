@@ -137,10 +137,10 @@ def _route_replay(
     if existing_id is None:
         return None
     existing = route_requests[existing_id]
-    if existing.body != submitted_body:
-        raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
     if existing.run_id != run_id:
         raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
+    if existing.body != submitted_body:
+        raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
     return existing
 
 

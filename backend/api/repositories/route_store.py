@@ -131,10 +131,10 @@ class RouteStore:
             """), {"request_id": request_id}).one_or_none()
         if row is None:
             return None
-        if row.request_body_hash is None or not hmac.compare_digest(row.request_body_hash, body_hash):
-            raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
         if getattr(row, "run_id", None) != run_id:
             raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
+        if row.request_body_hash is None or not hmac.compare_digest(row.request_body_hash, body_hash):
+            raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
         return row.route_request_id
 
     def assistant_route_binding(self, route_id: str) -> RowMapping | None:

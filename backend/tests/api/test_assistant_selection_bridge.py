@@ -39,7 +39,9 @@ class _Db:
     def __init__(self, row):
         self.row = row
 
-    def execute(self, *_args, **_kwargs):
+    def execute(self, statement, _params):
+        if "FROM public.route_requests" in str(statement):
+            return _Result(None)
         return _Result(self.row)
 
 

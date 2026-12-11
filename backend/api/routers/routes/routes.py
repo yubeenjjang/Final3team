@@ -63,12 +63,13 @@ async def submit_return_route(
         assistant_conversation_id,
     )
     await run_in_threadpool(route_rate_limit.enforce, request.client.host if request.client else "unknown", authorization)
-    submitted_body = await request.json()
     run_id = internal.run_id if internal is not None else None
     if run_id is not None:
         request_key = assistant_internal.return_request_key(run_id)
         route = route.model_copy(update={"request_id": request_key})
-        submitted_body["request_id"] = request_key
+        submitted_body = route.model_dump(mode="json")
+    else:
+        submitted_body = await request.json()
     if uses_real_route_request(request, internal=internal is not None):
         service = real_routes.get_service()
         status, body = await service.create_route("return", route, submitted_body, run_id=run_id)

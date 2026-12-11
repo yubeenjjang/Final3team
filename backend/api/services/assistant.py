@@ -23,6 +23,8 @@ FAILURE_MESSAGE = "답변을 만들지 못했어요. 축제 검색과 귀가 조
 ROUTE_ANSWER = "경로를 찾았어요. 귀가 화면에서 확인하세요."
 ROUTE_PENDING_ANSWER = "경로를 찾는 중이에요. 귀가 화면에서 확인하세요."
 ROUTE_CHECK_ANSWER = "귀가 화면에서 경로를 확인해 주세요."
+ROUTE_FORBIDDEN_ANSWER = "이 경로는 볼 수 없어요."
+ROUTE_EXPIRED_ANSWER = "경로 조회 시간이 지났어요. 새로 요청해 주세요."
 ROUTE_TOOLS = frozenset({"request_return_route", "get_route_request_status"})
 NODES = frozenset({"supervisor", "festival", "festival_agent", "route", "route_agent"})
 ANONYMOUS_COOKIE = "noldaga_assistant"
@@ -172,16 +174,12 @@ def run_payload(
     row: Mapping, *, route_id: str | None, route: dict | None, route_token: str | None,
 ) -> dict[str, object]:
     status = row["run_status"]
-    answer = row["answer"]
-    if answer:
-        if route:
-            answer = route_answer(route)
-        else:
-            answer = mask_private_text(answer)
+    route_output = row["route_request_id"] or (route_id if route_id != row["context_route_id"] else None)
+    answer = route_answer(row["answer"], route, route_output, row["used_tools"]) if status == "succeeded" else None
     return {
         "run_id": row["run_id"], "conversation_id": row["conversation_id"],
         "run_status": status, "run_kind": row["run_kind"],
-        "answer": answer if status == "succeeded" else None,
+        "answer": answer,
         "result": row["result"] if status == "succeeded" else None,
         "used_tools": row["used_tools"], "evidence": row["evidence"] if status == "succeeded" else [],
         "route_request_id": route_id, "route_access_token": route_token, "route": route,
@@ -193,8 +191,20 @@ def run_payload(
     }
 
 
-def route_answer(route: dict) -> str:
-    return {"ready": ROUTE_ANSWER, "pending": ROUTE_PENDING_ANSWER}.get(route["status"], ROUTE_CHECK_ANSWER)
+def route_answer(
+    answer: str | None, route: dict | None, route_output_id: str | None, used_tools: list[dict],
+) -> str | None:
+    if not answer:
+        return answer
+    status = route["status"] if route else None
+    route_output = route_output_id or any(tool["tool"] in ROUTE_TOOLS for tool in used_tools)
+    if status == "clarification_needed" or not route_output:
+        return mask_private_text(answer)
+    if status == "forbidden":
+        return ROUTE_FORBIDDEN_ANSWER
+    if status == "failed" and route["code"] in ("ROUTE_ACCESS_EXPIRED", "ROUTE_RESULT_EXPIRED"):
+        return ROUTE_EXPIRED_ANSWER
+    return {"ready": ROUTE_ANSWER, "pending": ROUTE_PENDING_ANSWER}.get(status, ROUTE_CHECK_ANSWER)
 
 
 class AssistantRateLimit(Protocol):

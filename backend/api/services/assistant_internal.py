@@ -128,9 +128,13 @@ def _verify_memory_run(run_id: str, conversation_id: str) -> InternalRunContext:
         ):
             raise _internal_forbidden()
         queued_at = datetime.fromisoformat(run.queued_at)
+        started_at = datetime.fromisoformat(run.started_at)
         user_id = run.user_id
         preauthorized = run.request.context.route_request_id
-    if user_id is None and assistant.now() >= queued_at + assistant.TOKEN_TTL:
+    current = assistant.now()
+    if current > started_at + timedelta(seconds=TOTAL_SECONDS):
+        raise _internal_forbidden()
+    if user_id is None and current >= queued_at + assistant.TOKEN_TTL:
         raise _internal_forbidden()
     return InternalRunContext(
         run_id=run_id,
@@ -212,6 +216,14 @@ def authorize_return_lookup(
 
 
 def registered_return_id(run_id: str) -> str | None:
+    if assistant.uses_assistant_db():
+        with transaction() as db:
+            return db.scalar(text("""
+                SELECT route_request_id FROM public.route_requests
+                 WHERE run_id = :run_id AND direction = 'return' AND request_body_hash IS NOT NULL
+                 ORDER BY submitted_at, route_request_id LIMIT 1
+            """), {"run_id": run_id})
+
     from api.services import mock_routes, real_routes
 
     if not _configured_internal_token():

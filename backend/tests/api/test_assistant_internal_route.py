@@ -30,6 +30,8 @@ from api.services.assistant_destination import (
     destination_key,
 )
 
+from .test_my_account import register_and_login
+
 QUERY = "/api/v1/assistant/query"
 RETURN_ROUTE = "/api/v1/routes/return"
 TEST_INTERNAL_TOKEN = "test-assistant-internal-api-token-value"
@@ -227,6 +229,7 @@ def test_a06_route_status_follows_a05_without_advancing_mock_processing(
     mock_store.route_requests[route_id].submitted_at -= TOKEN_TTL
     expired = client.get(run["status_url"], headers=access).json()
     assert expired["route"] == {"status": "failed", "code": "ROUTE_ACCESS_EXPIRED", "retry_after_s": None}
+    assert expired["answer"] == assistant.ROUTE_EXPIRED_ANSWER
     assert expired["route_access_token"] is None
 
 
@@ -256,7 +259,88 @@ def test_a06_route_forbidden_tool_result_is_reflected_in_status(client, monkeypa
     result = client.get(run["status_url"], headers=access).json()
     assert result["run_status"] == "succeeded"
     assert result["route"] == {"status": "forbidden", "code": "FORBIDDEN", "retry_after_s": None}
+    assert result["answer"] == assistant.ROUTE_FORBIDDEN_ANSWER
     assert result["route_access_token"] is None
+
+
+@pytest.mark.parametrize("status", ["ready", "clarification_needed"])
+def test_a06_route_context_preserves_masked_non_route_answer(client, monkeypatch, status):
+    from api.services import mock_assistant
+
+    route = client.post(
+        RETURN_ROUTE,
+        json={"request_id": "context-only-route", "festival_id": "fst_000001", "destination": {"query": "서울역"}},
+    ).json()
+    route_id = route["route_request_id"]
+    answer = "어느 장소인가요? 연락처는 010-1234-5678"
+    monkeypatch.setenv("ASSISTANT_PROVIDER", "openai")
+    monkeypatch.setattr(mock_assistant, "_run_real_assistant", lambda *_: {
+        "run_status": "succeeded", "answer": answer,
+        "route_request_id": route_id if status == "clarification_needed" else None,
+    })
+    monkeypatch.setattr(assistant_internal, "return_route_status", lambda *_: ({"status": status}, None))
+    run, access = _start_memory_run(
+        client, "context-only-answer", context={"route_request_id": route_id},
+        headers={"X-Route-Access-Token": route["route_access_token"]},
+    )
+    result = client.get(run["status_url"], headers=access).json()
+    assert result["route"]["status"] == status
+    assert result["answer"] == assistant.mask_private_text(answer)
+    assert "010-1234-5678" not in result["answer"]
+
+
+def test_logged_in_memory_run_internal_auth_expires(client, monkeypatch):
+    monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, TEST_INTERNAL_TOKEN)
+    owner, _, _ = register_and_login(client, "Deadline")
+    response = client.post(QUERY, headers=owner, json={"request_id": "memory-deadline", "message": "귀가 길"})
+    assert response.status_code == 202
+    run = response.json()
+    assert client.get(run["status_url"], headers=owner).json()["run_status"] == "running"
+    internal = _internal_headers(run["run_id"], run["conversation_id"])
+    body = {"request_id": "memory-deadline-route", "festival_id": "fst_000001", "destination": {"query": "서울역"}}
+    registered = client.post(RETURN_ROUTE, headers=internal, json=body)
+    assert registered.status_code == 202
+    started_at = datetime.fromisoformat(mock_store.assistant_runs[run["run_id"]].started_at)
+    monkeypatch.setattr(assistant, "now", lambda: started_at + timedelta(seconds=TOTAL_SECONDS + 1))
+    assert client.post(RETURN_ROUTE, headers=internal, json=body).status_code == 403
+    assert client.get(registered.json()["status_url"], headers=internal).status_code == 403
+
+
+def test_memory_run_deletes_destination_when_completion_raises(client, monkeypatch):
+    from api.services import mock_assistant
+
+    redis = FakeRedis()
+    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:56379/0")
+    monkeypatch.setattr(Redis, "from_url", lambda *_args, **_kwargs: redis)
+
+    async def fail_completion(*_args, **_kwargs):
+        raise ApiError(503, "AI_AGENT_FAILED", "모의 실행 실패")
+
+    monkeypatch.setattr(mock_assistant, "complete_run", fail_completion)
+    run, access = _start_memory_run(client, "memory-exception", context={"destination": {"query": "서울역"}})
+    key = destination_key(run["run_id"])
+    assert key in redis.values
+    assert client.get(run["status_url"], headers=access).status_code == 503
+    assert key not in redis.values
+
+
+def test_a04_normalizes_defaults_only_for_internal_calls(client, monkeypatch):
+    monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, TEST_INTERNAL_TOKEN)
+    run, _ = _start_memory_run(client, "memory-normalized-body")
+    headers = _internal_headers(run["run_id"], run["conversation_id"])
+    body = {"request_id": "default-body-route", "festival_id": "fst_000001", "destination": {"query": "서울역"}}
+    with_defaults = {
+        **body, "travel_mode": "transit", "destination": {"type": "place", "query": "서울역"},
+        "origin": {"type": "festival"}, "user_constraints": {"with_child": False},
+    }
+    first = client.post(RETURN_ROUTE, headers=headers, json=body)
+    replay = client.post(RETURN_ROUTE, headers=headers, json=with_defaults)
+    assert first.status_code == replay.status_code == 202
+    assert first.json() == replay.json()
+    assert client.post(RETURN_ROUTE, json=body).status_code == 202
+    external_replay = client.post(RETURN_ROUTE, json=with_defaults)
+    assert external_replay.status_code == 409
+    assert external_replay.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
 
 
 def _active_db_run(
