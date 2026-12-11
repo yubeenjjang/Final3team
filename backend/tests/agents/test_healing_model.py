@@ -109,6 +109,25 @@ class HealingModelTests(unittest.TestCase):
         self.assertEqual(1, len(calls))
         sleep.assert_not_called()
 
+    def test_response_after_stage_deadline_is_rejected(self):
+        now = [0.0]
+        calls = []
+        reply = {"cause": "capacity", "reason": "queue grew",
+                 "evidence_refs": ["metric-1"]}
+        success = _fake_reply(reply, calls)
+
+        def late_response(req, timeout):
+            now[0] = 18.0
+            return success(req, timeout)
+
+        context = {"incident_id": "inc-1", "metric_id": "metric-1", "facts": {}}
+        with (patch("agents.healing_model.time.monotonic", side_effect=lambda: now[0]),
+              patch("agents.healing_model.time.sleep") as sleep):
+            with self.assertRaisesRegex(TimeoutError, "deadline exceeded"):
+                generate_diagnosis(context, api_key="test-key", urlopen=late_response)
+        self.assertEqual(1, len(calls))
+        sleep.assert_not_called()
+
     def test_model_defer_is_normal_outcome(self):
         diagnosis = {"incident_id": "inc-2", "decision": "diagnosed",
                      "cause": "capacity", "facts": {"duplicate_ratio": 0.1},
