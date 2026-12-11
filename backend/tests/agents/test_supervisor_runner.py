@@ -92,3 +92,17 @@ def test_server_context_destination_model_is_read_without_callback(monkeypatch):
     assert supervisor.run.call_args.args[0].destination["query"] == "서울역"
     assert "서울역" not in result.model_dump_json()
     assert result.route_request_id == "rr_123456"
+
+
+def test_retry_with_existing_route_polls_instead_of_creating_route(monkeypatch):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "false")
+    tool = Mock(return_value={"ok": True, "data": {
+        "route_request_id": "rr_123456", "route_status": "processing"}})
+    supervisor = SupervisorAgent(FestivalAgent(tool), RouteAgent(tool))
+    request = job("귀가 길 알려줘")
+    request.query.context.route_request_id = "rr_123456"
+    destination = Mock(side_effect=AssertionError("retry must not read destination"))
+    result = SupervisorWorkerRunner(supervisor, Mock(), destination_for=destination).run(request, Mock())
+    tool.assert_called_once_with("get_route_request_status", {"route_request_id": "rr_123456"})
+    assert result.route_request_id == "rr_123456"
+    destination.assert_not_called()

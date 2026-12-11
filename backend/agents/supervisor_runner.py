@@ -3,6 +3,7 @@
 from agents.conversation_memory import ConversationMemory
 from agents.rag.assistant_chat import run_with_knowledge
 from agents.user_handoff import classify_a06_message, run_user_handoff
+from agents.roles.supervisor import SupervisorRequest
 from api.jobs.assistant_runner import AgentResult
 
 
@@ -32,6 +33,12 @@ class SupervisorWorkerRunner:
         ):
             return self.festival.run(job, step)
         step("supervisor")
+        if context.route_request_id:
+            result = self.supervisor.run(
+                SupervisorRequest("route_status", route_request_id=context.route_request_id),
+                ConversationMemory(festival_id=context.festival_id),
+            )
+            return AgentResult(answer=result.answer, route_request_id=result.route_request_id)
         destination = (self.destination_for(job) if self.destination_for
                        else getattr(context, "destination", None))
         if destination is not None and hasattr(destination, "model_dump"):
