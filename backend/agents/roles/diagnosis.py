@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+import math
 from typing import Any
 
 
@@ -25,6 +26,15 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
     allowed = ("duplicate_ratio", "internal_p95_ms", "upstream_p95_ms",
                "queue_depth", "upstream_status", "sample_count")
     facts = {key: incident[key] for key in allowed if key in incident}
+    duplicate_ratio = facts.get("duplicate_ratio")
+    if duplicate_ratio is not None and (
+        isinstance(duplicate_ratio, bool)
+        or not isinstance(duplicate_ratio, (int, float))
+        or not math.isfinite(duplicate_ratio)
+        or not 0 <= duplicate_ratio <= 1
+    ):
+        return {"incident_id": incident_id, "decision": "defer",
+                "reason": "invalid_metric", "evidence_refs": [metric_id]}
     try:
         result = judge({"incident_id": incident_id, "metric_id": metric_id, "facts": facts})
     except Exception:
@@ -41,6 +51,13 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
     ):
         return {"incident_id": incident_id, "decision": "defer",
                 "reason": "invalid_judgment", "evidence_refs": [metric_id]}
+    # W48's R1 prerequisite is duplicate_ratio >= 0.5. A model cannot turn
+    # an A-2-style mostly unique load (or a missing ratio) into A-1 evidence.
+    if cause == "duplicate_work" and (
+        duplicate_ratio is None or duplicate_ratio < 0.5
+    ):
+        return {"incident_id": incident_id, "decision": "defer",
+                "reason": "unsupported_cause", "evidence_refs": [metric_id]}
     return {"incident_id": incident_id, "decision": "diagnosed", "cause": cause,
             "reason": str(result.get("reason", ""))[:300], "facts": facts,
             "evidence_refs": [metric_id]}
