@@ -229,13 +229,16 @@ class RealRouteService:
             raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
         elif record.run_id != run_id:
             raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
-        elif record.control.version != control.version:
+        elif run_id is None and record.control.version != control.version:
             return 200, self._control_changed(record.route_id, request.festival_id, control)
         return await self._submit_registered(record, request)
 
     async def _submit_registered(
         self, record: _RouteRecord, request: RouteRequest,
     ) -> tuple[int, dict[str, object]]:
+        if record.run_id is not None:
+            record.accepted = True
+            return 202, self._accepted_payload(record.direction, record.route_id)
         secondary = None
         task = record.task
         if task is not None and not record.accepted:
@@ -247,7 +250,7 @@ class RealRouteService:
                 record.accepted = True
 
         if record.accepted:
-            return 202, self._accepted_payload(record)
+            return 202, self._accepted_payload(record.direction, record.route_id, record.access_token)
         result = secondary or self._record_result(record)
         if result is not None:
             control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
@@ -363,6 +366,8 @@ class RealRouteService:
         else:
             existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash, run_id=run_id)
         if existing is not None:
+            if run_id is not None:
+                return 202, self._accepted_payload(direction, existing)
             return await asyncio.to_thread(self._replay, direction, existing)
 
         festival = await find_festival(request.festival_id)
@@ -392,6 +397,8 @@ class RealRouteService:
             else:
                 existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash, run_id=run_id)
             assert existing is not None
+            if run_id is not None:
+                return 202, self._accepted_payload(direction, existing)
             return await asyncio.to_thread(self._replay, direction, existing)
         record.task = asyncio.create_task(self._process(record))
         return await self._submit_registered(record, request)
@@ -797,15 +804,18 @@ class RealRouteService:
             return {"type": "festival", "lat": float(request["festival_lat"]), "lng": float(request["festival_lng"])}
         return {"type": "place"}
 
-    def _accepted_payload(self, record: _RouteRecord) -> dict[str, object]:
-        return {
-            "route_request_id": record.route_id,
+    @staticmethod
+    def _accepted_payload(direction: RouteDirection, route_id: str, token: str | None = None) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "route_request_id": route_id,
             "route_status": "queued",
-            "status_url": f"/api/v1/routes/{record.direction}/{record.route_id}",
-            "route_access_token": record.access_token,
+            "status_url": f"/api/v1/routes/{direction}/{route_id}",
             "retry_after_s": _RETRY_AFTER_S,
             "is_mock": False,
         }
+        if token is not None:
+            payload["route_access_token"] = token
+        return payload
 
     def _status_payload(self, record: _RouteRecord) -> dict[str, object]:
         result = self._record_result(record)

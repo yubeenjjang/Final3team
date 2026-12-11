@@ -77,6 +77,11 @@ def _configured_internal_token() -> str:
     return os.environ.get(INTERNAL_TOKEN_ENV, "").strip()
 
 
+def return_request_key(run_id: str) -> str:
+    secret = os.environ.get("ROUTE_KEY_SECRET") or _configured_internal_token()
+    return hmac.digest(secret.encode(), f"assistant-return:{run_id}".encode(), "sha256").hex()
+
+
 def _verify_db_run(run_id: str, conversation_id: str) -> InternalRunContext:
     with transaction() as db:
         row = db.execute(text(_ACTIVE_RUN_QUERY), {"run_id": run_id}).mappings().one_or_none()

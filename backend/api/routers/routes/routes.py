@@ -65,6 +65,10 @@ async def submit_return_route(
     await run_in_threadpool(route_rate_limit.enforce, request.client.host if request.client else "unknown", authorization)
     submitted_body = await request.json()
     run_id = internal.run_id if internal is not None else None
+    if run_id is not None:
+        request_key = assistant_internal.return_request_key(run_id)
+        route = route.model_copy(update={"request_id": request_key})
+        submitted_body["request_id"] = request_key
     if uses_real_route_request(request):
         service = real_routes.get_service()
         status, body = await service.create_route("return", route, submitted_body, run_id=run_id)
@@ -74,14 +78,16 @@ async def submit_return_route(
     else:
         status, body = await create_route("return", route, submitted_body, scenario, run_id=run_id)
         selection_token = mock_routes.return_selection_token
-    if internal is not None and body.get("route_status") in ("queued", "processing", "ready"):
-        await run_in_threadpool(assistant_destination.delete_destination, internal.run_id)
+    if run_id is not None:
+        await run_in_threadpool(assistant_destination.delete_destination, run_id)
     body = await attach_recommendations(body)
     request.state.result_status = body["route_status"]
     request.state.route_request_id = body["route_request_id"]
     headers = {}
-    if body["route_status"] == "ready" and body["provider"] != "kakao":
+    if run_id is None and body["route_status"] == "ready" and body["provider"] != "kakao":
         headers["X-Route-Access-Token"] = await run_in_threadpool(selection_token, body["route_request_id"])
+        headers["Cache-Control"] = "private, no-store"
+    if run_id is not None:
         headers["Cache-Control"] = "private, no-store"
     return JSONResponse(body, status_code=status, headers=headers)
 

@@ -15,9 +15,10 @@ from api.mocks.store import (
 from api.routers.festivals.catalog import uses_festival_db
 from api.schemas.assistant import AssistantRequest
 from api.schemas.festivals import FestivalQuery
-from api.services import assistant, festival_store, real_routes
+from api.services import assistant, assistant_destination, festival_store, real_routes
 from api.services.festival_lookup import find_festival
 from api.services.mock_routes import create_ready_route
+from api.schemas.routes import PlaceEndpoint
 from ulid import ULID
 
 _ALPHABET = string.ascii_letters + string.digits
@@ -94,21 +95,30 @@ def create_run(
                 raise assistant.forbidden()
         if request.context.route_request_id is not None:
             _verify_route_context(request.context.route_request_id, conversation_id, access)
-        if conversation_id is None:
+        new_conversation = conversation_id is None
+        if new_conversation:
             conversation_id = _unique_id("cv_", assistant_conversations)
-            assistant_conversations.add(conversation_id)
 
         run_id = _unique_id("run_", assistant_runs)
+        destination = request.context.destination
         record = AssistantRun(
             run_id=run_id,
             conversation_id=conversation_id,
             access_token="rat_" + "".join(secrets.choice(_ALPHABET) for _ in range(24)),
-            request=request.model_copy(update={"message": assistant.mask_private_text(request.message)}),
+            request=request.model_copy(update={
+                "message": assistant.mask_private_text(request.message),
+                "conversation_id": conversation_id,
+                "context": request.context.model_copy(update={"destination": None}),
+            }),
             body=submitted_body,
             queued_at=_now(),
             user_id=access.user_id,
             anonymous_session_hash=access.session_hash,
         )
+        if destination is not None:
+            assistant_destination.save_destination(run_id, destination)
+        if new_conversation:
+            assistant_conversations.add(conversation_id)
         assistant_request_keys[request.request_id] = run_id
         assistant_runs[run_id] = record
         return _accepted(record)
@@ -159,12 +169,17 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
         if run.started_at is None:
             run.started_at = _now()
         elif run.outcome is None:
+            destination = await run_in_threadpool(assistant_destination.load_destination, run.run_id)
+            request = run.request.model_copy(update={
+                "context": run.request.context.model_copy(update={"destination": destination}),
+            })
             run.outcome = (
-                await run_in_threadpool(_run_real_assistant, run.run_id, run.request)
+                await run_in_threadpool(_run_real_assistant, run.run_id, request)
                 if assistant.uses_assistant_openai()
-                else await complete_run(run.request, run_id=run.run_id)
+                else await complete_run(request, run_id=run.run_id)
             )
             run.ended_at = _now()
+            await run_in_threadpool(assistant_destination.delete_destination, run.run_id)
         return {
             "run_id": run.run_id,
             "conversation_id": run.conversation_id,
@@ -214,7 +229,7 @@ async def complete_run(
     elif not db_mode:
         festival_id = festival_id if wants_route and festival_id else _MOCK_FESTIVAL_ID
     if wants_route and festival_id is not None:
-        return await _complete_route_run(festival_id, run_id=run_id)
+        return await _complete_route_run(festival_id, request.context.destination, run_id=run_id)
 
     festival = await find_festival(festival_id) if festival_id is not None else None
     answer = "현재 안내할 수 있는 축제가 없어요.(모의)"
@@ -235,9 +250,13 @@ async def complete_run(
     }
 
 
-async def _complete_route_run(festival_id: str, *, run_id: str | None) -> dict[str, object]:
+async def _complete_route_run(
+    festival_id: str, destination: PlaceEndpoint | None, *, run_id: str | None,
+) -> dict[str, object]:
     try:
-        route_id, route_token = await create_ready_route(festival_id, "서울역", run_id=run_id)
+        route_id, route_token = await create_ready_route(
+            festival_id, destination or PlaceEndpoint(query="서울역"), run_id=run_id,
+        )
     except ApiError as error:
         # 형식이 맞는 축제 ID도 경로를 만들 수 없는 경우가 있다.
         return _failed(error.code)

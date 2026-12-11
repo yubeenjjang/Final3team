@@ -97,15 +97,10 @@ def _register_route(
     with route_lock:
         _validate_endpoints(request, festival)
 
-        submitted_body = json.dumps(body, sort_keys=True)
         request_key = (direction, request.request_id)
-        existing_id = route_request_keys.get(request_key)
-        if existing_id is not None:
-            existing = route_requests[existing_id]
-            if existing.body != submitted_body:
-                raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
-            if existing.run_id != run_id:
-                raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
+        submitted_body = json.dumps(body, sort_keys=True)
+        existing = _route_replay(request_key, submitted_body, run_id)
+        if existing is not None:
             return existing
 
         final_status = _FINAL_STATUSES.get(scenario)
@@ -135,6 +130,20 @@ def _register_route(
         return record
 
 
+def _route_replay(
+    request_key: tuple[RouteDirection, str], submitted_body: str, run_id: str | None,
+) -> RouteRecord | None:
+    existing_id = route_request_keys.get(request_key)
+    if existing_id is None:
+        return None
+    existing = route_requests[existing_id]
+    if existing.body != submitted_body:
+        raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
+    if existing.run_id != run_id:
+        raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
+    return existing
+
+
 async def create_route(
     direction: RouteDirection,
     request: RouteRequest,
@@ -143,6 +152,11 @@ async def create_route(
     *,
     run_id: str | None = None,
 ) -> tuple[int, dict[str, object]]:
+    if run_id is not None:
+        with route_lock:
+            existing = _route_replay((direction, request.request_id), json.dumps(body, sort_keys=True), run_id)
+        if existing is not None:
+            return _submission_response(existing, internal=True)
     festival = await _route_festival(request.festival_id)
     return await run_in_threadpool(_create_route, direction, request, body, scenario, festival, run_id=run_id)
 
@@ -157,6 +171,14 @@ def _create_route(
     run_id: str | None = None,
 ) -> tuple[int, dict[str, object]]:
     record = _register_route(direction, request, body, scenario, festival, run_id=run_id)
+    return _submission_response(record, internal=run_id is not None)
+
+
+def _submission_response(record: RouteRecord, *, internal: bool) -> tuple[int, dict[str, object]]:
+    if internal:
+        if record.scenario == "overloaded":
+            raise ApiError(503, "ROUTE_OVERLOADED", "경로 요청이 많아요. 잠시 후 다시 시도해 주세요.", True)
+        return 202, _accepted_payload(record, internal=True)
     control = control_reader().snapshot(record.festival.festival_id)
     if record.control_version != control.version:
         return 200, _control_changed(record, control)
@@ -164,14 +186,20 @@ def _create_route(
         raise ApiError(503, "ROUTE_OVERLOADED", "경로 요청이 많아요. 잠시 후 다시 시도해 주세요.", True)
     if record.scenario in ("sync_ready", "sync_bus_ready", "sync_secondary"):
         return 200, _ready_payload(record, control)
-    return 202, {
+    return 202, _accepted_payload(record, internal=False)
+
+
+def _accepted_payload(record: RouteRecord, *, internal: bool) -> dict[str, object]:
+    body: dict[str, object] = {
         "route_request_id": record.route_request_id,
         "route_status": "queued",
-        "status_url": f"/api/v1/routes/{direction}/{record.route_request_id}",
-        "route_access_token": record.access_token,
+        "status_url": f"/api/v1/routes/{record.direction}/{record.route_request_id}",
         "retry_after_s": _RETRY_AFTER_S,
         "is_mock": True,
     }
+    if not internal:
+        body["route_access_token"] = record.access_token
+    return body
 
 
 async def _route_festival(festival_id: str) -> FestivalDetail:
@@ -182,12 +210,12 @@ async def _route_festival(festival_id: str) -> FestivalDetail:
 
 
 async def create_ready_route(
-    festival_id: str, destination_query: str, *, run_id: str | None = None,
+    festival_id: str, destination_query: str | PlaceEndpoint, *, run_id: str | None = None,
 ) -> tuple[str, str]:
     request = ReturnRouteRequest(
         request_id=_new_id("req_"),
         festival_id=festival_id,
-        destination=PlaceEndpoint(query=destination_query),
+        destination=PlaceEndpoint(query=destination_query) if isinstance(destination_query, str) else destination_query,
     )
     festival = await _route_festival(festival_id)
     record = await run_in_threadpool(

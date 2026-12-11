@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -157,6 +158,37 @@ def test_memory_route_token_compatibility_does_not_grant_conversation_ownership(
         "conversation_id": imported["conversation_id"], "context": context,
     }, headers=access)
     assert rejected.status_code == 403
+
+
+def test_real_memory_acceptance_replays_after_destination_is_deleted(client, monkeypatch):
+    monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, TEST_INTERNAL_TOKEN)
+    monkeypatch.setenv("ROUTE_PROVIDER", "real")
+    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:56379/0")
+    redis = FakeRedis()
+    monkeypatch.setattr(Redis, "from_url", lambda *_args, **_kwargs: redis)
+    destination = {"lat": 37.55, "lng": 126.97}
+    run, _ = _start_memory_run(client, "real-memory-origin", context={"destination": destination})
+    assert destination_key(run["run_id"]) in redis.values
+    assert mock_store.assistant_runs[run["run_id"]].request.context.destination is None
+
+    # Stop before any provider call while exercising the real in-memory registry.
+    async def fail_route(*_args):
+        raise ApiError(400, "ROUTE_INVALID", "모의 경로 실패")
+
+    service = real_routes.RealRouteService()
+    monkeypatch.setattr(service, "_resolve_query", fail_route)
+    monkeypatch.setattr(real_routes, "get_service", lambda: service)
+    headers = _internal_headers(run["run_id"], run["conversation_id"])
+    body = {"request_id": "first-worker-key", "festival_id": "fst_000001", "destination": destination}
+    first = client.post(RETURN_ROUTE, json=body, headers=headers)
+    assert first.status_code == 202
+    assert destination_key(run["run_id"]) not in redis.values
+    assert client.get(first.json()["status_url"], headers=headers).json()["route_status"] == "unavailable"
+    replay = client.post(RETURN_ROUTE, json={**body, "request_id": "new-worker-key"}, headers=headers)
+    assert replay.status_code == 202 and replay.json() == first.json()
+    assert len(service._records) == 1
+    conflict = client.post(RETURN_ROUTE, json={**body, "travel_mode": "walk"}, headers=headers)
+    assert conflict.status_code == 409
 
 
 def _active_db_run(
@@ -518,33 +550,44 @@ def test_a04_internal_links_run_id_and_deletes_redis_destination_after_acceptanc
         )
     assert accepted.status_code == 202
     route_id = accepted.json()["route_request_id"]
+    assert "route_access_token" not in accepted.json()
+    assert "X-Route-Access-Token" not in accepted.headers
     assert mock_store.route_requests[route_id].run_id == run_id
     assert destination_key(run_id) not in redis.values
     assert TEST_INTERNAL_TOKEN not in caplog.text
+    assert assistant_internal.return_request_key(run_id) not in caplog.text + accepted.text
     assert "서울역" not in caplog.text
 
-    # Same run replay succeeds; external replay or other run replay is rejected.
-    replay = client.post(
-        RETURN_ROUTE,
-        json={"request_id": "internal-ok-0001", "festival_id": "fst_000001", "destination": {"query": "서울역"}},
-        headers=_internal_headers(run_id, cv_id),
-    )
+    replay_body = {"request_id": "new-worker-key", "festival_id": "fst_000001", "destination": {"query": "서울역"}}
+    replay = client.post(RETURN_ROUTE, json=replay_body, headers=_internal_headers(run_id, cv_id))
     assert replay.status_code == 202
-    assert replay.json()["route_request_id"] == route_id
+    assert replay.json() == accepted.json()
+    for changed in (
+        {"destination": {"query": "시청역"}},
+        {"festival_id": "fst_zzzzzz"},
+        {"travel_mode": "walk"},
+    ):
+        conflict = client.post(
+            RETURN_ROUTE, json={**replay_body, **changed}, headers=_internal_headers(run_id, cv_id),
+        )
+        assert conflict.status_code == 409
+        assert conflict.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert len(mock_store.route_requests) == 1
 
     external_hijack = client.post(
         RETURN_ROUTE,
-        json={"request_id": "internal-ok-0001", "festival_id": "fst_000001", "destination": {"query": "서울역"}},
+        json={**replay_body, "request_id": assistant_internal.return_request_key(run_id)},
     )
     assert external_hijack.status_code == 403
 
     _patch_internal_db_run(monkeypatch, _active_db_run(run_id="run_01OTHERRUN02", conversation_id=cv_id))
-    other_run_hijack = client.post(
+    other_run = client.post(
         RETURN_ROUTE,
         json={"request_id": "internal-ok-0001", "festival_id": "fst_000001", "destination": {"query": "서울역"}},
         headers=_internal_headers("run_01OTHERRUN02", cv_id),
     )
-    assert other_run_hijack.status_code == 403
+    assert other_run.status_code == 202
+    assert other_run.json()["route_request_id"] != route_id
 
 
 def test_a05_preserves_external_auth_and_enforces_internal_route_binding(client, monkeypatch):
@@ -567,7 +610,8 @@ def test_a05_preserves_external_auth_and_enforces_internal_route_binding(client,
     # External A05 still requires X-Route-Access-Token.
     assert client.get(linked["status_url"]).status_code == 401
     assert client.get(linked["status_url"], headers={"X-Route-Access-Token": "wrong"}).status_code == 403
-    assert client.get(linked["status_url"], headers={"X-Route-Access-Token": linked["route_access_token"]}).status_code == 200
+    token = mock_store.route_requests[linked["route_request_id"]].access_token
+    assert client.get(linked["status_url"], headers={"X-Route-Access-Token": token}).status_code == 200
 
     # Internal A05 succeeds for the route linked to this active run without X-Route-Access-Token.
     internal_ok = client.get(linked["status_url"], headers=_internal_headers(run_id, cv_id))
@@ -734,13 +778,18 @@ def test_db_route_store_records_run_id_and_enforces_ttl_on_internal_a05(client, 
         },
         headers=_internal_headers(run_id, cv_id),
     )
-    assert created.status_code == 200
+    assert created.status_code == 202
     route_id = created.json()["route_request_id"]
     assert stored_rows[route_id]["run_id"] == run_id
 
     # Internal A05 succeeds within 10-minute TTL.
-    ok = client.get(f"{RETURN_ROUTE}/{route_id}", headers=_internal_headers(run_id, cv_id))
-    assert ok.status_code == 200
+    deadline = time.monotonic() + 3
+    while True:
+        ok = client.get(f"{RETURN_ROUTE}/{route_id}", headers=_internal_headers(run_id, cv_id))
+        assert ok.status_code == 200
+        if ok.json()["route_status"] == "ready" or time.monotonic() >= deadline:
+            break
+        time.sleep(0.01)
     assert ok.json()["route_status"] == "ready"
 
     # After 10-minute TTL expires, internal A05 still enforces 401 expiry (existing A05 contract).
