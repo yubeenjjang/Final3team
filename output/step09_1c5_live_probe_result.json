@@ -1,0 +1,358 @@
+{
+  "sample": "public Seoul City Hall vicinity to Gangnam Station vicinity",
+  "attempted_at": "2026-12-11T01:47:49.800712+00:00",
+  "shared_remaining_unverified_user_waived": true,
+  "automatic_retries": 0,
+  "api_calls": {
+    "kakao_publictraffic": 1
+  },
+  "status": "complete",
+  "candidate_count": 13,
+  "bus_leg_count": 12,
+  "candidates": [
+    {
+      "candidate_id": "c4",
+      "bus_leg_count": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 17,
+          "provider_bus_distance_m": 12309,
+          "identity_status": "unobserved",
+          "identity_reason": "stop_sequence_unmatched",
+          "bis_route_id": null,
+          "unidentified_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "old_status": "unobserved",
+          "old_reason": "stop_sequence_unmatched",
+          "new_status": "unobserved",
+          "new_reason": "stop_sequence_unmatched",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c5",
+      "bus_leg_count": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 10,
+          "provider_bus_distance_m": 9670,
+          "identity_status": "unobserved",
+          "identity_reason": "stop_sequence_unmatched",
+          "bis_route_id": null,
+          "unidentified_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "old_status": "unobserved",
+          "old_reason": "stop_sequence_unmatched",
+          "new_status": "unobserved",
+          "new_reason": "stop_sequence_unmatched",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c7",
+      "bus_leg_count": 2,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 4,
+          "provider_bus_distance_m": 1974,
+          "identity_status": "identified",
+          "identity_reason": null,
+          "bis_route_id": "100100075",
+          "unidentified_diagnostic": null,
+          "old_status": "unobserved",
+          "old_reason": "link_absent_from_topis_source",
+          "new_status": "unobserved",
+          "new_reason": "link_absent_from_topis_source",
+          "new_service_links": 0,
+          "new_group_links": 0
+        },
+        {
+          "leg_index": 1,
+          "provider_stop_count": 5,
+          "provider_bus_distance_m": 7024,
+          "identity_status": "unobserved",
+          "identity_reason": "stop_sequence_unmatched",
+          "bis_route_id": null,
+          "unidentified_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "old_status": "unobserved",
+          "old_reason": "stop_sequence_unmatched",
+          "new_status": "unobserved",
+          "new_reason": "stop_sequence_unmatched",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c8",
+      "bus_leg_count": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 3,
+          "provider_bus_distance_m": 1413,
+          "identity_status": "identified",
+          "identity_reason": null,
+          "bis_route_id": "100900003",
+          "unidentified_diagnostic": null,
+          "old_status": "unobserved",
+          "old_reason": "link_absent_from_topis_source",
+          "new_status": "unobserved",
+          "new_reason": "service_node_direction_invalid",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c9",
+      "bus_leg_count": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 3,
+          "provider_bus_distance_m": 552,
+          "identity_status": "unobserved",
+          "identity_reason": "stop_sequence_unmatched",
+          "bis_route_id": null,
+          "unidentified_diagnostic": {
+            "category": "intermediate_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "old_status": "unobserved",
+          "old_reason": "stop_sequence_unmatched",
+          "new_status": "unobserved",
+          "new_reason": "stop_sequence_unmatched",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c10",
+      "bus_leg_count": 2,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 5,
+          "provider_bus_distance_m": 4735,
+          "identity_status": "identified",
+          "identity_reason": null,
+          "bis_route_id": "100100075",
+          "unidentified_diagnostic": null,
+          "old_status": "unobserved",
+          "old_reason": "link_absent_from_topis_source",
+          "new_status": "unobserved",
+          "new_reason": "link_absent_from_topis_source",
+          "new_service_links": 0,
+          "new_group_links": 0
+        },
+        {
+          "leg_index": 1,
+          "provider_stop_count": 2,
+          "provider_bus_distance_m": 2402,
+          "identity_status": "identified",
+          "identity_reason": null,
+          "bis_route_id": "100100021",
+          "unidentified_diagnostic": null,
+          "old_status": "unobserved",
+          "old_reason": "link_absent_from_topis_source",
+          "new_status": "unobserved",
+          "new_reason": "partial_service_link",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c11",
+      "bus_leg_count": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 3,
+          "provider_bus_distance_m": 1375,
+          "identity_status": "unobserved",
+          "identity_reason": "stop_sequence_unmatched",
+          "bis_route_id": null,
+          "unidentified_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "old_status": "unobserved",
+          "old_reason": "stop_sequence_unmatched",
+          "new_status": "unobserved",
+          "new_reason": "stop_sequence_unmatched",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c13",
+      "bus_leg_count": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 5,
+          "provider_bus_distance_m": 8007,
+          "identity_status": "unobserved",
+          "identity_reason": "stop_sequence_unmatched",
+          "bis_route_id": null,
+          "unidentified_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "old_status": "unobserved",
+          "old_reason": "stop_sequence_unmatched",
+          "new_status": "unobserved",
+          "new_reason": "stop_sequence_unmatched",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c14",
+      "bus_leg_count": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 18,
+          "provider_bus_distance_m": 11589,
+          "identity_status": "unobserved",
+          "identity_reason": "stop_sequence_unmatched",
+          "bis_route_id": null,
+          "unidentified_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "old_status": "unobserved",
+          "old_reason": "stop_sequence_unmatched",
+          "new_status": "unobserved",
+          "new_reason": "stop_sequence_unmatched",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    },
+    {
+      "candidate_id": "c15",
+      "bus_leg_count": 1,
+      "old_mapped_legs": 0,
+      "new_mapped_legs": 0,
+      "verified_service_links": 0,
+      "verified_interior_distance_m": 0.0,
+      "legs": [
+        {
+          "leg_index": 0,
+          "provider_stop_count": 6,
+          "provider_bus_distance_m": 7843,
+          "identity_status": "unobserved",
+          "identity_reason": "stop_sequence_unmatched",
+          "bis_route_id": null,
+          "unidentified_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "old_status": "unobserved",
+          "old_reason": "stop_sequence_unmatched",
+          "new_status": "unobserved",
+          "new_reason": "stop_sequence_unmatched",
+          "new_service_links": 0,
+          "new_group_links": 0
+        }
+      ]
+    }
+  ],
+  "identity_reasons": {
+    "stop_sequence_unmatched": 8,
+    "identified": 4
+  },
+  "unidentified_diagnostics": {
+    "stop_names_or_version_unresolved": 7,
+    "intermediate_names_or_version_unresolved": 1
+  },
+  "old_mapping_reasons": {
+    "stop_sequence_unmatched": 8,
+    "link_absent_from_topis_source": 4
+  },
+  "new_mapping_reasons": {
+    "stop_sequence_unmatched": 8,
+    "link_absent_from_topis_source": 2,
+    "service_node_direction_invalid": 1,
+    "partial_service_link": 1
+  },
+  "topis": {
+    "attempted_service_links": 0,
+    "candidate_road_observations": [],
+    "source_measurement_freshness": "unverified",
+    "status": "no_verified_service_links"
+  }
+}

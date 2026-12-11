@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from api.services.bus_route_identity import identify_bus_leg
+from api.services.bus_route_identity import diagnose_unmatched_stop_sequence, identify_bus_leg
 from api.services.bus_route_link_map import BusRouteLinkCatalog, load_bus_route_catalog
 
 
@@ -91,3 +91,18 @@ def test_public_bis_3412_names_and_locations_support_a_synthetic_leg():
     assert result["status"] == "identified"
     assert result["route_id"] == route_id
     assert result["stop_ids"] == [item[1] for item in interval]
+
+
+def test_unmatched_stop_diagnostics_do_not_assign_ids_or_relax_identification():
+    omitted = leg()
+    omitted["stops"] = [omitted["stops"][0], omitted["stops"][-1]]
+    assert identify_bus_leg(omitted, BUS)["reason"] == "stop_sequence_unmatched"
+    diagnostic = diagnose_unmatched_stop_sequence(omitted, BUS)
+    assert diagnostic["category"] == "ordered_subsequence_with_gaps"
+    assert "route_id" not in diagnostic and "stop_ids" not in diagnostic
+    missing = leg()
+    missing["stops"][1]["name"] = "다른 정류장"
+    assert diagnose_unmatched_stop_sequence(missing, BUS)["category"] == "intermediate_names_or_version_unresolved"
+    reverse = omitted.copy()
+    reverse["stops"] = list(reversed(omitted["stops"]))
+    assert diagnose_unmatched_stop_sequence(reverse, BUS)["category"] == "reverse_subsequence"

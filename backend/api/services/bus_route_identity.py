@@ -104,3 +104,53 @@ def identify_bus_leg(leg: Mapping[str, Any], catalog: BusRouteLinkCatalog) -> di
     return {"status": "identified", "reason": None, "route_id": route_id,
             "stop_ids": ids, "board_stop_id": ids[0], "alight_stop_id": ids[-1],
             "basis": "unique_bis_name_sequence_and_provider_path"}
+
+
+def diagnose_unmatched_stop_sequence(leg: Mapping[str, Any], catalog: BusRouteLinkCatalog) -> dict[str, Any]:
+    """Classify name/order evidence without returning IDs or relaxing identification."""
+    line = route_number(leg.get("line"))
+    stops = leg.get("stops")
+    names = [stop_name(stop.get("name")) if isinstance(stop, Mapping) else ""
+             for stop in stops] if isinstance(stops, list) else []
+    if not line or len(names) < 2 or not all(names):
+        return {"category": "insufficient_provider_fields", "matching_routes": 0}
+    routes = [route_id for route_id, value in catalog.names.items() if route_number(value) == line]
+    if not routes:
+        return {"category": "route_name_unmatched", "matching_routes": 0}
+
+    def gapped_subsequence(haystack: list[str], needle: list[str]) -> bool:
+        for start, value in enumerate(haystack):
+            if value != needle[0]:
+                continue
+            cursor = start
+            positions = [start]
+            for expected in needle[1:]:
+                cursor = next((i for i in range(cursor + 1, len(haystack)) if haystack[i] == expected), -1)
+                if cursor < 0:
+                    break
+                positions.append(cursor)
+            if len(positions) == len(needle) and positions[-1] - positions[0] + 1 > len(needle):
+                return True
+        return False
+
+    forward = reverse = endpoints = all_names = 0
+    for route_id in routes:
+        official = [stop_name(catalog.stop_names.get(item[1])) for item in catalog.stops.get(route_id, [])]
+        forward += gapped_subsequence(official, names)
+        reverse += gapped_subsequence(official, list(reversed(names)))
+        endpoints += names[0] in official and names[-1] in official
+        all_names += all(name in official for name in names)
+    if forward == 1:
+        category = "ordered_subsequence_with_gaps"
+    elif forward > 1:
+        category = "ambiguous_gapped_subsequence"
+    elif reverse:
+        category = "reverse_subsequence"
+    elif endpoints:
+        category = "intermediate_names_or_version_unresolved"
+    elif all_names:
+        category = "stop_order_or_variant_unresolved"
+    else:
+        category = "stop_names_or_version_unresolved"
+    return {"category": category, "matching_routes": len(routes),
+            "forward_gapped_routes": forward, "reverse_gapped_routes": reverse}
