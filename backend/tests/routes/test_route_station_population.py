@@ -78,6 +78,8 @@ def test_kakao_path_endpoints_are_explicit_proxies():
     missing = run([route], provider="kakao")[0][0]
     assert missing["station_match_count"] == 0
     assert all(point["reason"] == "missing_path_endpoint" for point in missing["points"])
+    assert missing["station_match_failure_reason_count"]["missing_path_endpoint"] == 2
+    assert missing["observation_loss_point_count"]["station_match_failed"] == 2
 
 
 def test_transfer_board_alight_and_same_station_observation_dedup():
@@ -102,6 +104,7 @@ def test_ambiguous_name_line_mismatch_and_missing_coordinates():
                                                          catalog=CATALOG, stations=duplicate_name, now=NOW))[0]
     assert ambiguous["station_match_count"] == 1
     assert ambiguous["points"][0]["reason"] == "multiple_station_matches"
+    assert ambiguous["station_match_failure_reason_count"]["multiple_station_matches"] == 1
     candidate["legs"][0]["line"] = "3호선"
     mismatch = run([candidate])[0][0]
     assert mismatch["station_match_count"] == 0 and mismatch["s_partial_score"] is None

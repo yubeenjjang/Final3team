@@ -209,6 +209,12 @@ async def evaluate_station_population(
                        for reason in ("station_match_failed", "outside_observation_areas", "boundary",
                                       "overlap", "area_not_selected", "api_failure",
                                       "stale_observation", "invalid_observation")}
+        match_failure_reasons = {reason: sum(point.get("reason") == reason and
+                                             point.get("loss_reason") == "station_match_failed"
+                                             for point in points)
+                                 for reason in ("missing_stop_sequence", "missing_station_name",
+                                                "missing_path_endpoint", "missing_station_coordinates",
+                                                "no_station_match", "multiple_station_matches")}
         status = ("available" if scores else "deduplicated" if deduplicated_count else
                   "stale" if any(point["status"] == "stale" for point in points) else
                   "unknown" if any(point["status"] == "unknown" for point in points) else
@@ -220,6 +226,7 @@ async def evaluate_station_population(
                         "fresh_observation_count": fresh_count,
                         "population_observation_rate": round(fresh_count / total, 4) if total else None,
                         "observation_loss_point_count": loss_counts,
+                        "station_match_failure_reason_count": match_failure_reasons,
                         "proxy_master_area_difference_count": sum(
                             point.get("proxy_master_area_differs", False) for point in points),
                         "deduplicated_count": deduplicated_count, "scored_point_count": len(scores),

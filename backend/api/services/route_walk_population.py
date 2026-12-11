@@ -68,6 +68,7 @@ def map_walk_leg(leg: Mapping[str, Any], catalog: SeoulAreaCatalog) -> dict[str,
                 "unmapped_by_reason_m": None}
     distances: dict[str, float] = defaultdict(float)
     unmapped: dict[str, float] = defaultdict(float)
+    overlap_pairs: dict[tuple[str, ...], float] = defaultdict(float)
     total = 0.0
     for a, b in zip(path, path[1:]):
         length = point_distance_m(*a, *b)
@@ -84,7 +85,10 @@ def map_walk_leg(leg: Mapping[str, Any], catalog: SeoulAreaCatalog) -> dict[str,
             else:
                 reason = ("overlap" if len(matched) > 1 else "boundary" if classification.near_boundary
                           else "outside_observation_areas")
-                unmapped[reason] += length * (right - left)
+                portion = length * (right - left)
+                unmapped[reason] += portion
+                if reason == "overlap":
+                    overlap_pairs[tuple(sorted(area.code for area in matched))] += portion
     if total <= 0:
         return {"status": "unknown", "reason": "zero_length_geometry", "distance_m": 0.0,
                 "duration_min": duration, "area_distance_m": {}, "unmapped_distance_m": 0.0,
@@ -96,7 +100,9 @@ def map_walk_leg(leg: Mapping[str, Any], catalog: SeoulAreaCatalog) -> dict[str,
     return {"status": "available" if mapped else "unknown", "reason": None if mapped else no_match_reason,
             "distance_m": total, "duration_min": duration, "area_distance_m": dict(distances),
             "unmapped_distance_m": max(0.0, total - mapped),
-            "unmapped_by_reason_m": dict(unmapped), "mapping_balance_error_m": balance_error}
+            "unmapped_by_reason_m": dict(unmapped), "mapping_balance_error_m": balance_error,
+            "overlap_area_pairs_m": {"|".join(codes): round(distance, 2)
+                                     for codes, distance in sorted(overlap_pairs.items())}}
 
 
 def _reading(reading: Any, now: datetime) -> tuple[str, str | None, str | None, float | None]:

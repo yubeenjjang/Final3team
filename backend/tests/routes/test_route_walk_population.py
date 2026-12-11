@@ -137,6 +137,9 @@ def test_step03_1_boundary_and_overlap_are_distinct_unobserved_causes():
     b = area("B", square(0.01, 0.03))
     overlap = map_walk_leg(walk(0.005, 0.025, 10), catalog(a, b))
     assert overlap["unmapped_by_reason_m"]["overlap"] > 0
+    assert len(overlap["overlap_area_pairs_m"]) == 1
+    assert abs(sum(overlap["overlap_area_pairs_m"].values())
+               - overlap["unmapped_by_reason_m"]["overlap"]) < 0.01
     assert abs(sum(overlap["area_distance_m"].values())
                + sum(overlap["unmapped_by_reason_m"].values()) - overlap["distance_m"]) < 0.000001
     boundary = map_walk_leg({"mode": "walk", "duration_min": 5,
