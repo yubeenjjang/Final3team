@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import httpx2
 import pytest
 
-from api.providers.kakao import KakaoClient
+from api.providers.kakao import KakaoClient, _candidate
 from api.providers.kakao_walk import _cache, _walk_leg, _walk_leg_result, enrich_access_walks
 from api.providers.quota import QuotaGuard
 from api.services.seoul_areas import point_distance_m
@@ -285,4 +285,42 @@ def test_walk_transport_failure_preserves_transit_route():
 
     enrich_access_walks([candidate], (37.49, 126.99), (37.52, 127.02), unavailable, QuotaGuard())
     assert [leg["mode"] for leg in candidate["legs"]] == ["bus"]
+    assert candidate["walk_m_scope"] == "provided_segments_only"
+
+
+def test_unreported_transfer_walk_prevents_whole_route_scope_without_extra_lookup():
+    route = deepcopy(_body()["routes"][0])
+    bus = route["steps"][0]
+    walk = deepcopy(bus)
+    walk["properties"] = {"type": "WALKING", "time": 120, "distance": 80, "stops": []}
+    route["properties"]["transfers"] = 1
+    route["steps"] = [walk, bus, deepcopy(bus), deepcopy(walk)]
+    candidate = _candidate(1, route)
+
+    assert sum(1 for before, after in zip(candidate["legs"], candidate["legs"][1:])
+               if before["mode"] == after["mode"] == "bus") == 1
+    assert candidate["walk_m"] == 160
+    assert [leg["distance_m"] for leg in (candidate["legs"][0], candidate["legs"][-1])] == [80, 80]
+    assert candidate["walk_m_scope"] == "provided_segments_only"
+    enrich_access_walks([candidate], QUERY.origin, QUERY.destination,
+                        lambda *_: pytest.fail("no endpoint walk lookup needed"), QuotaGuard())
+    assert candidate["walk_m"] == 160
+    assert candidate["walk_m_scope"] == "provided_segments_only"
+
+
+def test_unmeasured_supplied_walk_is_not_labeled_whole_route():
+    route = deepcopy(_body()["routes"][0])
+    bus = route["steps"][0]
+    walk = deepcopy(bus)
+    walk["properties"] = {"type": "WALKING", "time": 120, "distance": 80, "stops": []}
+    unmeasured = deepcopy(walk)
+    unmeasured["properties"].pop("distance")
+    route["steps"] = [walk, bus, unmeasured]
+    candidate = _candidate(1, route)
+
+    assert candidate["walk_m"] is None
+    assert candidate["walk_m_scope"] == "provided_segments_only"
+    enrich_access_walks([candidate], QUERY.origin, QUERY.destination,
+                        lambda *_: pytest.fail("no endpoint walk lookup needed"), QuotaGuard())
+    assert candidate["walk_m"] is None
     assert candidate["walk_m_scope"] == "provided_segments_only"

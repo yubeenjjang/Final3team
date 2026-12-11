@@ -234,4 +234,9 @@ def enrich_access_walks(
                    duration_min=walk["duration_min"])
         candidate["walk_m_scope"] = "whole_route" if (
             legs[0].get("mode") == "walk" and legs[-1].get("mode") == "walk"
+            and type(candidate.get("walk_m")) is int
+            and not any(
+                before.get("mode") in {"bus", "subway"} and after.get("mode") in {"bus", "subway"}
+                for before, after in zip(legs, legs[1:])
+            )
         ) else "provided_segments_only"

@@ -214,6 +214,9 @@ def _leg(step: dict[str, Any]) -> dict[str, Any]:
     if (normalized["mode"] == "bus" and type(properties.get("distance")) in (int, float)
             and isfinite(properties["distance"]) and properties["distance"] > 0):
         normalized["distance_m"] = properties["distance"]
+    if (normalized["mode"] == "walk" and type(properties.get("distance")) in (int, float)
+            and isfinite(properties["distance"]) and properties["distance"] >= 0):
+        normalized["distance_m"] = properties["distance"]
     vehicles = properties.get("vehicles")
     if vehicles and vehicles[0].get("name"):
         normalized["line"] = vehicles[0]["name"]
@@ -261,8 +264,15 @@ def _candidate(
         service_running=None,
         bus_crowding={"status": "unsupported", "reason": "2차 공급원은 버스 혼잡 근거를 주지 않아요"},
     )
+    # A transit-to-transit transition can have unreported walking even when
+    # first and last access walks are present. This is a diagnostic only.
+    unverified_transfers = sum(
+        1 for before, after in zip(candidate["legs"], candidate["legs"][1:])
+        if before["mode"] in {"bus", "subway"} and after["mode"] in {"bus", "subway"}
+    ) if properties["transfers"] > 0 else 0
     candidate["walk_m_scope"] = ("provided_segments_only" if steps and (
         steps[0]["properties"]["type"] not in ("WALK", "WALKING") or
-        steps[-1]["properties"]["type"] not in ("WALK", "WALKING")
+        steps[-1]["properties"]["type"] not in ("WALK", "WALKING") or
+        walk_m is None or unverified_transfers
     ) else "whole_route")
     return candidate
