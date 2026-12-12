@@ -1,0 +1,183 @@
+{
+  "kind": "offline_saved_geometric_upper_bound",
+  "requests": [
+    {
+      "request": "12-11_gangnam_jamsil",
+      "candidate_count": 12,
+      "integrated_geometric_candidates": 0,
+      "P": {
+        "individual_geometric_candidates": 0,
+        "fair_pair_count_any_mode": 0,
+        "fair_pair_candidate_count_any_mode": 0,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "S": {
+        "individual_geometric_candidates": 0,
+        "fair_pair_count_any_mode": 0,
+        "fair_pair_candidate_count_any_mode": 0,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "pairs_with_any_common_area_upper_bound": 0,
+      "pairs_with_exactly_one_common_area_upper_bound": 0,
+      "all_candidate_common_areas": [],
+      "citydata_calls": 0,
+      "note": "Area codes mix P/S targets; pairwise overlap is only an upper bound, not shared observed length or score."
+    },
+    {
+      "request": "12-11_gwanghwamun_hongik",
+      "candidate_count": 14,
+      "integrated_geometric_candidates": 1,
+      "P": {
+        "individual_geometric_candidates": 2,
+        "fair_pair_count_any_mode": 0,
+        "fair_pair_candidate_count_any_mode": 0,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "S": {
+        "individual_geometric_candidates": 1,
+        "fair_pair_count_any_mode": 0,
+        "fair_pair_candidate_count_any_mode": 0,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "pairs_with_any_common_area_upper_bound": 15,
+      "pairs_with_exactly_one_common_area_upper_bound": 9,
+      "all_candidate_common_areas": [],
+      "citydata_calls": 0,
+      "note": "Area codes mix P/S targets; pairwise overlap is only an upper bound, not shared observed length or score."
+    },
+    {
+      "request": "12-11_festival_gwanghwamun_seoul",
+      "candidate_count": 15,
+      "integrated_geometric_candidates": 0,
+      "P": {
+        "individual_geometric_candidates": 1,
+        "fair_pair_count_any_mode": 0,
+        "fair_pair_candidate_count_any_mode": 0,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "S": {
+        "individual_geometric_candidates": 2,
+        "fair_pair_count_any_mode": 1,
+        "fair_pair_candidate_count_any_mode": 2,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "pairs_with_any_common_area_upper_bound": 10,
+      "pairs_with_exactly_one_common_area_upper_bound": 9,
+      "all_candidate_common_areas": [],
+      "citydata_calls": 0,
+      "note": "Area codes mix P/S targets; pairwise overlap is only an upper bound, not shared observed length or score."
+    },
+    {
+      "request": "12-13_lantern_jamsil",
+      "candidate_count": 14,
+      "integrated_geometric_candidates": 0,
+      "P": {
+        "individual_geometric_candidates": 2,
+        "fair_pair_count_any_mode": 1,
+        "fair_pair_candidate_count_any_mode": 2,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "S": {
+        "individual_geometric_candidates": 0,
+        "fair_pair_count_any_mode": 0,
+        "fair_pair_candidate_count_any_mode": 0,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "pairs_with_any_common_area_upper_bound": 4,
+      "pairs_with_exactly_one_common_area_upper_bound": 4,
+      "all_candidate_common_areas": [],
+      "citydata_calls": 0,
+      "note": "Area codes mix P/S targets; pairwise overlap is only an upper bound, not shared observed length or score."
+    },
+    {
+      "request": "12-13_market_hongik",
+      "candidate_count": 15,
+      "integrated_geometric_candidates": 1,
+      "P": {
+        "individual_geometric_candidates": 2,
+        "fair_pair_count_any_mode": 1,
+        "fair_pair_candidate_count_any_mode": 2,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "S": {
+        "individual_geometric_candidates": 1,
+        "fair_pair_count_any_mode": 0,
+        "fair_pair_candidate_count_any_mode": 0,
+        "fair_pair_count_same_mode": 0,
+        "fair_pair_candidate_count_same_mode": 0
+      },
+      "pairs_with_any_common_area_upper_bound": 11,
+      "pairs_with_exactly_one_common_area_upper_bound": 10,
+      "all_candidate_common_areas": [],
+      "citydata_calls": 0,
+      "note": "Area codes mix P/S targets; pairwise overlap is only an upper bound, not shared observed length or score."
+    }
+  ],
+  "total_candidates": 70,
+  "total_requests": 5,
+  "actual_fresh_subset": {
+    "kind": "historical_fresh_at_collection_time_not_geometric_upper",
+    "requests": [
+      {
+        "request": "12-03",
+        "candidate_count": 3,
+        "signals": {
+          "P": {
+            "individual_coverage_candidates": 3,
+            "fair_pairs": [
+              [
+                "c1",
+                "c2"
+              ]
+            ],
+            "winner": null,
+            "winner_reason": "score_or_comparable_pair_unavailable"
+          },
+          "S": {
+            "individual_coverage_candidates": 3,
+            "fair_pairs": [
+              [
+                "c1",
+                "c3"
+              ]
+            ],
+            "winner": null,
+            "winner_reason": "score_or_comparable_pair_unavailable"
+          }
+        }
+      },
+      {
+        "request": "12-10",
+        "candidate_count": 3,
+        "signals": {
+          "P": {
+            "individual_coverage_candidates": 1,
+            "fair_pairs": [],
+            "winner": null,
+            "winner_reason": "score_or_comparable_pair_unavailable"
+          },
+          "S": {
+            "individual_coverage_candidates": 1,
+            "fair_pairs": [],
+            "winner": null,
+            "winner_reason": "score_or_comparable_pair_unavailable"
+          }
+        }
+      }
+    ],
+    "candidate_count": 6,
+    "integrated_recommendations": 0,
+    "december_03_source": "CROWD_V2_STEP09_1D_3_A_RECOMMENDATION_FAILURE_ANALYSIS.md",
+    "december_10_source": "step09_1b_live_probe_second_result.json",
+    "note": "12/03 candidate score and per-area vectors not retained; 12/10 has only one individual P/S eligible candidate."
+  }
+}
