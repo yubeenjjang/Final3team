@@ -309,7 +309,7 @@ class WalkGraph:
 
 def default_cache() -> Path:
     configured = os.environ.get("OSM_WALK_GRAPH_CACHE")
-    return Path(configured) if configured else Path(__file__).resolve().parents[3] / "output" / "open_data" / "osm_walk_seoul.sqlite"
+    return Path(configured) if configured else Path(__file__).resolve().parents[3] / "output" / "open_data" / "osm_walk_seoul_v1.sqlite"
 
 
 def citydata_geometry(path: list[tuple[float, float]]) -> dict[str, Any]:

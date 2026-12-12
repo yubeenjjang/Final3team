@@ -2,7 +2,7 @@
 import json
 import sqlite3
 
-from api.services.osm_walk_graph import WalkGraph, _way_class, citydata_geometry
+from api.services.osm_walk_graph import WalkGraph, _way_class, citydata_geometry, default_cache
 
 
 def _cache(path):
@@ -38,6 +38,11 @@ def test_walk_permissions_and_grade_are_conservative():
     assert _way_class({"highway": "footway", "bridge": "yes"}) == (1, 1)
     assert _way_class({"highway": "footway", "tunnel": "yes"}) == (1, -1)
     assert _way_class({"highway": "footway", "layer": "bad"}) is None
+
+
+def test_default_cache_matches_offline_builder_name(monkeypatch):
+    monkeypatch.delenv("OSM_WALK_GRAPH_CACHE", raising=False)
+    assert default_cache().name == "osm_walk_seoul_v1.sqlite"
 
 
 def test_graph_distance_requires_continuous_endpoints_and_same_layer(tmp_path):
