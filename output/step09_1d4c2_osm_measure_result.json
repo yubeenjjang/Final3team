@@ -1,0 +1,234 @@
+{
+  "source": "previously downloaded public Seoul OSM PBF and BIS stops",
+  "service_api_calls": 0,
+  "pbf_bytes": 22705008,
+  "bbox_wgs84": [
+    37.4,
+    37.75,
+    126.75,
+    127.25
+  ],
+  "cache_build": {
+    "status": "built",
+    "bytes": 67874816,
+    "build_seconds": 37.97,
+    "schema": 1,
+    "pbf_sha256": "6586e12284bc57e3eb111fea3414642dbdd23271d19ecee59d1e7a8e9a466767",
+    "bbox": [
+      37.4,
+      37.75,
+      126.75,
+      127.25
+    ],
+    "nodes": 495964,
+    "edges": 537217,
+    "filters": {
+      "strict": [
+        "corridor",
+        "footway",
+        "path",
+        "pedestrian",
+        "steps"
+      ],
+      "extended": [
+        "living_street",
+        "residential",
+        "service"
+      ]
+    },
+    "counts": {
+      "extended_only_edge": 279473,
+      "excluded_way": 229045,
+      "strict_edge": 257744,
+      "underground_way": 1509,
+      "elevated_way": 1810,
+      "tagged_crossing_way": 7256
+    }
+  },
+  "cache_bytes": 67874816,
+  "rss_mb_before": {
+    "current_mb": 20.1,
+    "process_peak_mb": 20.1
+  },
+  "rss_mb_after_build": {
+    "current_mb": 187.2,
+    "process_peak_mb": 290.1
+  },
+  "rss_mb_after_queries": {
+    "current_mb": 189.6,
+    "process_peak_mb": 290.1
+  },
+  "elapsed_s": 40.86,
+  "public_bis_unique_stops_in_bbox": 22779,
+  "fixed_samples": {
+    "public_place_to_bis_stop": {
+      "direct_distance_m": 9.74,
+      "strict": {
+        "first": {
+          "status": "anchor_connector_unverified",
+          "profile": "strict",
+          "source": "osm_self_computed",
+          "graph_distance_m": 0,
+          "full_walk_distance_m": null,
+          "endpoint_offset_m": [
+            2.91,
+            10.93
+          ],
+          "walk_duration_min": null,
+          "visited_nodes": 1,
+          "cold_load_ms": 60.97,
+          "search_ms": 63.51,
+          "citydata": {
+            "scope": "osm_graph_reference_only",
+            "graph_distance_m": 0.0,
+            "single_area_geometry_m": 0.0,
+            "single_area_geometry_rate": null,
+            "loss_m": {
+              "outside": 0,
+              "overlap": 0,
+              "boundary": 0
+            },
+            "area_codes": [],
+            "fresh_observation_rate": null
+          },
+          "path_node_count": 1
+        },
+        "repeat_search_ms": 10.0,
+        "repeat_same_status": true
+      },
+      "extended": {
+        "first": {
+          "status": "anchor_connector_unverified",
+          "profile": "extended",
+          "source": "osm_self_computed",
+          "graph_distance_m": 0,
+          "full_walk_distance_m": null,
+          "endpoint_offset_m": [
+            2.91,
+            10.93
+          ],
+          "walk_duration_min": null,
+          "visited_nodes": 1,
+          "cold_load_ms": 22.73,
+          "search_ms": 26.48,
+          "citydata": {
+            "scope": "osm_graph_reference_only",
+            "graph_distance_m": 0.0,
+            "single_area_geometry_m": 0.0,
+            "single_area_geometry_rate": null,
+            "loss_m": {
+              "outside": 0,
+              "overlap": 0,
+              "boundary": 0
+            },
+            "area_codes": [],
+            "fresh_observation_rate": null
+          },
+          "path_node_count": 1
+        },
+        "repeat_search_ms": 2.23,
+        "repeat_same_status": true
+      }
+    },
+    "bis_stop_pair": {
+      "direct_distance_m": 164.18,
+      "strict": {
+        "first": {
+          "status": "anchor_connector_unverified",
+          "profile": "strict",
+          "source": "osm_self_computed",
+          "graph_distance_m": 131.2,
+          "full_walk_distance_m": null,
+          "endpoint_offset_m": [
+            20.04,
+            33.05
+          ],
+          "walk_duration_min": null,
+          "visited_nodes": 9,
+          "cold_load_ms": 23.98,
+          "search_ms": 26.63,
+          "citydata": {
+            "scope": "osm_graph_reference_only",
+            "graph_distance_m": 131.2,
+            "single_area_geometry_m": 0.0,
+            "single_area_geometry_rate": 0.0,
+            "loss_m": {
+              "outside": 0,
+              "overlap": 131.2,
+              "boundary": 0
+            },
+            "area_codes": [],
+            "fresh_observation_rate": null
+          },
+          "path_node_count": 3
+        },
+        "repeat_search_ms": 2.26,
+        "repeat_same_status": true
+      },
+      "extended": {
+        "first": {
+          "status": "anchor_connector_unverified",
+          "profile": "extended",
+          "source": "osm_self_computed",
+          "graph_distance_m": 131.2,
+          "full_walk_distance_m": null,
+          "endpoint_offset_m": [
+            20.04,
+            33.05
+          ],
+          "walk_duration_min": null,
+          "visited_nodes": 9,
+          "cold_load_ms": 26.03,
+          "search_ms": 28.27,
+          "citydata": {
+            "scope": "osm_graph_reference_only",
+            "graph_distance_m": 131.2,
+            "single_area_geometry_m": 0.0,
+            "single_area_geometry_rate": 0.0,
+            "loss_m": {
+              "outside": 0,
+              "overlap": 131.2,
+              "boundary": 0
+            },
+            "area_codes": [],
+            "fresh_observation_rate": null
+          },
+          "path_node_count": 3
+        },
+        "repeat_search_ms": 2.3,
+        "repeat_same_status": true
+      }
+    },
+    "osm_node_sanity": {
+      "direct_distance_m": 21.1,
+      "strict": {
+        "first": {
+          "status": "ambiguous_anchor_layer",
+          "profile": "strict",
+          "walk_duration_min": null
+        },
+        "repeat_search_ms": null,
+        "repeat_same_status": true
+      },
+      "extended": {
+        "first": {
+          "status": "ambiguous_anchor_layer",
+          "profile": "extended",
+          "walk_duration_min": null
+        },
+        "repeat_search_ms": null,
+        "repeat_same_status": true
+      }
+    }
+  },
+  "consecutive_public_bis_pair_status": {
+    "strict:ambiguous_anchor_layer": 2,
+    "extended:ambiguous_anchor_layer": 2,
+    "strict:no_path_in_local_search_window": 2,
+    "extended:no_path_in_local_search_window": 1,
+    "strict:anchor_connector_unverified": 1,
+    "extended:anchor_connector_unverified": 2
+  },
+  "actual_kakao_walk_restored": 0,
+  "citydata_fresh_observation_rate": null
+}
