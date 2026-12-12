@@ -72,12 +72,13 @@ async def get_return_route(
 ) -> dict[str, object]:
     live_candidates = None
     secondary_identities = None
+    secondary_subway_connections = None
     secondary_selected = False
     if uses_real_route_request(request):
         service = real_routes.get_service()
         secondary = await service.secondary_selection(route_request_id, token, candidate_id) if candidate_id is not None else None
         if secondary is not None:
-            body, secondary_identities = secondary
+            body, secondary_identities, secondary_subway_connections = secondary
             secondary_selected = True
         else:
             body = await service.get_route_response("return", route_request_id, token)
@@ -91,6 +92,13 @@ async def get_return_route(
         body = await attach_recommendations(body)
     if candidate_id is not None:
         body = await bus_crowding.selected_candidate(body, candidate_id, live_candidates, secondary_identities)
+        if secondary_selected and secondary_identities is not None:
+            # Public BIS points are metadata for a future walking graph, never a restored walk leg.
+            body["access_connection_points"] = [
+                {"mode": "bus", "leg_index": item["leg_index"], "status": item.get("connection_status", "unconfirmed"),
+                 "reason": item.get("connection_reason"), "points": item.get("connection_points", [])}
+                for item in secondary_identities.get(candidate_id, [])
+            ] + (secondary_subway_connections or {}).get(candidate_id, [])
         if body["route_status"] == "ready":
             selected = next((item for item in live_candidates or [] if item["candidate_id"] == candidate_id), None)
             if selected is None:

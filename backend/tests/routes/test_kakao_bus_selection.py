@@ -76,6 +76,10 @@ def test_selected_kakao_candidate_uses_token_and_verified_bus_without_route_requ
     evidence = selected.json()["route_candidates"][0]["mode_evidence"]["bus_crowding"]
     assert evidence["legs"][0]["arrivals"] == [{"arrival_order": 1, "crowding": "보통"}]
     assert evidence["legs"][0]["vehicle_reference"]["status"] == "distribution"
+    connections = selected.json()["access_connection_points"]
+    assert connections[0]["status"] == "points_verified"
+    assert [point["role"] for point in connections[0]["points"]] == ["board", "alight"]
+    assert all(point["walk_graph_status"] == "not_checked" for point in connections[0]["points"])
     assert calls == [("100100118", "111000001", "111000002", "111000003")]
     assert len(routes.kakao.queries) == 1
     other = routes.client.get(url, headers={_TOKEN: token}, params={"candidate_id": "c2"})
@@ -83,6 +87,7 @@ def test_selected_kakao_candidate_uses_token_and_verified_bus_without_route_requ
     assert other.json()["route_candidates"][0].get("mode_evidence") is None
     other_bus = other.json()["route_candidates"][1]["mode_evidence"]["bus_crowding"]
     assert other_bus["legs"][0]["reason"] == "route_name_unmatched"
+    assert other.json()["access_connection_points"][0]["points"] == []
     assert len(calls) == 1
     entry = routes.service._secondary_selections[route_id]
     assert "path" not in repr(entry) and "37.5" not in repr(entry)
@@ -113,6 +118,42 @@ def test_unidentified_kakao_bus_does_not_call_arrival_or_location(routes, monkey
     assert result.status_code == 200
     leg = result.json()["route_candidates"][0]["mode_evidence"]["bus_crowding"]["legs"][0]
     assert leg["status"] == "unknown" and leg["reason"] == "stop_sequence_unmatched"
+
+
+def test_selected_subway_reports_unconfirmed_exits_without_guessing_walk(routes, monkeypatch, tmp_path):
+    monkeypatch.setenv("ACCESS_CONNECTION_DATA_DIR", str(tmp_path))
+    (tmp_path / "metro_official_id_crosswalk.csv").write_text(
+        "code,id,line,line_id,name\n0150,1001000133,1,1001,서울역\n"
+        "0151,1001000132,1,1001,시청\n", encoding="utf-8")
+    (tmp_path / "metro_nearby_stop_exits.csv").write_text(
+        "line,id,exit,stnid,distance_a,distance_b,x,y\n"
+        "1001,1001000133,1,13887,,111,203116.3,442613.6\n"
+        "1001,1001000132,2,6330,,179,203175.4,442574.7\n", encoding="utf-8")
+    routes.tmap.error = "temporary"
+    original = FakeProvider.query
+
+    def query(route_query):
+        result = original(routes.kakao, route_query)
+        result.candidates[0]["legs"][0].update(
+            mode="subway", line="1호선", stops=[
+                {"name": "서울역", "lat": 37.556228, "lng": 126.972135},
+                {"name": "시청", "lat": 37.565715, "lng": 126.977088},
+            ])
+        return result
+
+    monkeypatch.setattr(routes.kakao, "query", query)
+    response = routes.client.post(_RETURN, json=_BODY)
+    assert response.status_code == 200
+    selected = routes.client.get(
+        f"{_RETURN}/{response.json()['route_request_id']}",
+        headers={_TOKEN: response.headers[_TOKEN]}, params={"candidate_id": "c1"},
+    )
+    assert selected.status_code == 200
+    connections = selected.json()["access_connection_points"]
+    assert [item["role"] for item in connections] == ["board", "alight"]
+    assert all(item["status"] == "unconfirmed" and item["candidate_exit_count"] == 1
+               and item["points"] == [] for item in connections)
+    assert len(routes.kakao.queries) == 1
 
 
 @pytest.mark.parametrize(("timed_out", "status"), [(False, "failed"), (True, "timeout")])

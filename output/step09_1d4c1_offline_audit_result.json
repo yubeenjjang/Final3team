@@ -1,0 +1,70 @@
+{
+  "master_rows": 784,
+  "crosswalk_rows": 692,
+  "crosswalk_unique_codes": 690,
+  "official_id_name_line": {
+    "verified_name_line_id": 300,
+    "no_unique_name_line_id": 484
+  },
+  "exit_station_ids": 449,
+  "exit_rows": 8853,
+  "verified_stations_with_exits": 279,
+  "verified_exit_rows": 6983,
+  "entrance_stop_relation_rows": 18461,
+  "relation_stop_id_matches": {
+    "node_id_none": 9363,
+    "ars_none": 13401,
+    "node_id_unique": 9098,
+    "ars_multiple": 1670,
+    "ars_unique": 3390
+  },
+  "stnid_is_not_bis_ars": "prior audit: 0/4945 numeric collisions within 300m",
+  "candidate_crs_center_checks": {
+    "5181": {
+      "independently_id_joined_exit_rows": 6983,
+      "within_500m_station_center": 6969,
+      "median_station_center_m": 132.25
+    },
+    "5174": {
+      "independently_id_joined_exit_rows": 6983,
+      "within_500m_station_center": 6548,
+      "median_station_center_m": 326.9
+    },
+    "2097": {
+      "independently_id_joined_exit_rows": 6983,
+      "within_500m_station_center": 6127,
+      "median_station_center_m": 379.0
+    }
+  },
+  "official_exit_crs_confirmed": false,
+  "osm_bus_stop_proximity": {
+    "strict": {
+      "points_in_fixed_bbox": 765,
+      "node_within_40m": 474,
+      "rate": 0.6196,
+      "scope": "fixed central Seoul bbox; proximity only, not walking connection"
+    },
+    "extended": {
+      "points_in_fixed_bbox": 765,
+      "node_within_40m": 716,
+      "rate": 0.9359,
+      "scope": "fixed central Seoul bbox; proximity only, not walking connection"
+    }
+  },
+  "osm_exit_proximity_provisional_5181": {
+    "strict": {
+      "points_in_fixed_bbox": 942,
+      "node_within_40m": 655,
+      "rate": 0.6953,
+      "scope": "fixed central Seoul bbox; proximity only, not walking connection"
+    },
+    "extended": {
+      "points_in_fixed_bbox": 942,
+      "node_within_40m": 859,
+      "rate": 0.9119,
+      "scope": "fixed central Seoul bbox; proximity only, not walking connection"
+    },
+    "official_crs_unconfirmed": true
+  },
+  "service_api_calls": 0
+}

@@ -146,6 +146,7 @@ class _SecondarySelection:
     festival_id: str
     candidates: list[dict[str, object]] = field(repr=False)
     bus_legs: dict[str, list[dict[str, object]]] = field(repr=False)
+    subway_legs: dict[str, list[dict[str, object]]] = field(default_factory=dict, repr=False)
     identification_task: asyncio.Task[None] | None = field(default=None, repr=False)
 
 
@@ -297,7 +298,7 @@ class RealRouteService:
         entry = self._secondary_selections.get(route_id)
         return entry is not None and self._now() < entry.valid_until
 
-    async def secondary_selection(self, route_id: str, access_token: str | None, candidate_id: str) -> tuple[dict[str, object], dict[str, list[dict[str, object]]]] | None:
+    async def secondary_selection(self, route_id: str, access_token: str | None, candidate_id: str) -> tuple[dict[str, object], dict[str, list[dict[str, object]]], dict[str, list[dict[str, object]]]] | None:
         entry = self._secondary_selections.get(route_id)
         if entry is None:
             return None
@@ -325,12 +326,13 @@ class RealRouteService:
             "provider": "kakao", "provider_tier": "secondary", "is_mock": False,
             "route_candidates": entry.candidates, "festival_id": entry.festival_id,
         }
-        return body, entry.bus_legs
+        return body, entry.bus_legs, entry.subway_legs
 
     def _remember_secondary(self, record: _RouteRecord, result: ProviderResult) -> None:
         # 공급자 원문·사용자 입력은 저장하지 않는다. 버스 선형은 비동기 식별 작업에서만 잠깐 사용한다.
         summaries: list[dict[str, object]] = []
         bus_inputs: dict[str, list[tuple[int, dict[str, object]]]] = {}
+        subway_inputs: dict[str, list[tuple[int, dict[str, object]]]] = {}
         for candidate in result.candidates:
             fields = ("candidate_id", "summary", "duration_min", "distance_m", "walk_m",
                       "walk_m_scope", "transfers", "fare_krw", "service_running")
@@ -343,12 +345,16 @@ class RealRouteService:
                 (index, {key: leg[key] for key in ("mode", "line", "stops", "path") if key in leg})
                 for index, leg in enumerate(legs) if isinstance(leg, dict) and leg.get("mode") == "bus"
             ]
+            subway_inputs[str(candidate["candidate_id"])] = [
+                (index, {key: leg[key] for key in ("line", "stops") if key in leg})
+                for index, leg in enumerate(legs) if isinstance(leg, dict) and leg.get("mode") == "subway"
+            ]
         entry = _SecondarySelection(
             record.access_token, self._now() + timedelta(seconds=_CACHE_TTL_S),
             record.control.version, record.festival_id, summaries, {},
         )
         self._secondary_selections[record.route_id] = entry
-        entry.identification_task = asyncio.create_task(self._resolve_secondary_bus(entry, bus_inputs))
+        entry.identification_task = asyncio.create_task(self._resolve_secondary_bus(entry, bus_inputs, subway_inputs))
         # 메모리 항목 수를 제한한다. 만료된 항목은 다음 요청에서 정리한다.
         if len(self._secondary_selections) > 256:
             expired = [key for key, value in self._secondary_selections.items() if self._now() >= value.valid_until]
@@ -359,18 +365,18 @@ class RealRouteService:
 
     async def _resolve_secondary_bus(
         self, entry: _SecondarySelection, bus_inputs: dict[str, list[tuple[int, dict[str, object]]]],
+        subway_inputs: dict[str, list[tuple[int, dict[str, object]]]],
     ) -> None:
         from api.services.bus_route_identity import identify_bus_leg
+        from api.services.access_connection_points import default_data_folder, subway_entrance_points, verified_bus_points
 
-        def resolve() -> dict[str, list[dict[str, object]]]:
-            if not any(bus_inputs.values()):
-                return {candidate_id: [] for candidate_id in bus_inputs}
+        def resolve() -> tuple[dict[str, list[dict[str, object]]], dict[str, list[dict[str, object]]]]:
             folder = os.environ.get("ROUTE_TOPIS_ROAD_DATA_DIR")
             local_folder = Path(__file__).resolve().parents[3] / "output" / "road_source"
-            if not folder and (local_folder / "bus_routes.csv").exists():
+            if any(bus_inputs.values()) and not folder and (local_folder / "bus_routes.csv").exists():
                 folder = str(local_folder)
             try:
-                catalog = _secondary_bus_catalog(folder) if folder else None
+                catalog = _secondary_bus_catalog(folder) if folder and any(bus_inputs.values()) else None
             except (OSError, KeyError, ValueError):
                 catalog = None
             verified: dict[str, list[dict[str, object]]] = {}
@@ -380,17 +386,34 @@ class RealRouteService:
                     identity = identify_bus_leg(leg, catalog) if catalog is not None else {
                         "status": "unobserved", "reason": "bis_catalog_unavailable"}
                     stop_ids = identity.get("stop_ids", [])
+                    connection = (verified_bus_points(leg, identity, Path(folder), catalog)
+                                  if catalog is not None and folder and identity["status"] == "identified"
+                                  else {"status": "unconfirmed", "reason": "bis_identity_unverified", "points": []})
                     resolved.append({"leg_index": index, "status": identity["status"],
                                      "reason": identity.get("reason"), "route_id": identity.get("route_id"),
                                      "board_stop_id": identity.get("board_stop_id"),
                                      "next_stop_id": stop_ids[1] if len(stop_ids) > 1 else None,
                                      "alight_stop_id": identity.get("alight_stop_id"),
-                                     "basis": identity.get("basis")})
+                                     "basis": identity.get("basis"),
+                                     "connection_status": connection["status"],
+                                     "connection_reason": connection["reason"],
+                                     "connection_points": connection["points"]})
                 verified[candidate_id] = resolved
-            return verified
+            subway_verified: dict[str, list[dict[str, object]]] = {}
+            exit_folder = default_data_folder()
+            for candidate_id, legs in subway_inputs.items():
+                resolved = []
+                for index, leg in legs:
+                    stops = leg.get("stops")
+                    for role, stop in (("board", stops[0]), ("alight", stops[-1])) if isinstance(stops, list) and len(stops) >= 2 else ():
+                        connection = subway_entrance_points(stop, leg.get("line"), exit_folder)
+                        resolved.append({"mode": "subway", "leg_index": index, "role": role,
+                                         **connection})
+                subway_verified[candidate_id] = resolved
+            return verified, subway_verified
 
         try:
-            entry.bus_legs = await asyncio.to_thread(resolve)
+            entry.bus_legs, entry.subway_legs = await asyncio.to_thread(resolve)
         except Exception:
             entry.bus_legs = {
                 candidate_id: [{"leg_index": index, "status": "unobserved",
@@ -399,6 +422,7 @@ class RealRouteService:
             }
         finally:
             bus_inputs.clear()
+            subway_inputs.clear()
 
     def get_route(
         self, direction: RouteDirection, route_id: str, access_token: str | None

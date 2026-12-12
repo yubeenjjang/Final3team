@@ -1,0 +1,11 @@
+{
+  "data_id": 10055,
+  "public_page": "https://t-data.seoul.go.kr/dataprovide/trafficdataviewfile.do?data_id=10055",
+  "service_api_calls": 0,
+  "page_http": 200,
+  "option_count": 1,
+  "file_http": 200,
+  "status": "downloaded",
+  "bytes": 33812,
+  "sha256": "6026cab591a1b75fa7505a121e09de7cca51d6a3f2741e8a9f4c54222a6ccf79"
+}
