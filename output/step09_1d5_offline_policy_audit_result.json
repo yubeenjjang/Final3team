@@ -1,0 +1,233 @@
+{
+  "kind": "offline_saved_actual_coverage_and_separate_synthetic_scores",
+  "service_api_calls": 0,
+  "saved_actual_requests": {
+    "2026-12-03_report_3_candidates": [
+      {
+        "threshold": 0.6,
+        "gap": 0.2,
+        "coverage_eligible_ids": [
+          "c1",
+          "c2",
+          "c3"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.6,
+        "gap": 0.25,
+        "coverage_eligible_ids": [
+          "c1",
+          "c2",
+          "c3"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.6,
+        "gap": 0.4,
+        "coverage_eligible_ids": [
+          "c1",
+          "c2",
+          "c3"
+        ],
+        "coverage_gate_pass": true,
+        "score_observed_ids": [],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.7,
+        "gap": 0.2,
+        "coverage_eligible_ids": [
+          "c1",
+          "c2"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.7,
+        "gap": 0.25,
+        "coverage_eligible_ids": [
+          "c1",
+          "c2"
+        ],
+        "coverage_gate_pass": true,
+        "score_observed_ids": [],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.5,
+        "gap": 0.2,
+        "coverage_eligible_ids": [
+          "c1",
+          "c2",
+          "c3"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.5,
+        "gap": 0.4,
+        "coverage_eligible_ids": [
+          "c1",
+          "c2",
+          "c3"
+        ],
+        "coverage_gate_pass": true,
+        "score_observed_ids": [],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      }
+    ],
+    "2026-12-10_saved_json_3_candidates": [
+      {
+        "threshold": 0.6,
+        "gap": 0.2,
+        "coverage_eligible_ids": [
+          "c1"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [
+          "c1"
+        ],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.6,
+        "gap": 0.25,
+        "coverage_eligible_ids": [
+          "c1"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [
+          "c1"
+        ],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.6,
+        "gap": 0.4,
+        "coverage_eligible_ids": [
+          "c1"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [
+          "c1"
+        ],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.7,
+        "gap": 0.2,
+        "coverage_eligible_ids": [
+          "c1"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [
+          "c1"
+        ],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.7,
+        "gap": 0.25,
+        "coverage_eligible_ids": [
+          "c1"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [
+          "c1"
+        ],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.5,
+        "gap": 0.2,
+        "coverage_eligible_ids": [
+          "c1"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [
+          "c1"
+        ],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      },
+      {
+        "threshold": 0.5,
+        "gap": 0.4,
+        "coverage_eligible_ids": [
+          "c1"
+        ],
+        "coverage_gate_pass": false,
+        "score_observed_ids": [
+          "c1"
+        ],
+        "score_gate_pass": false,
+        "whole_route_walk_known": false
+      }
+    ]
+  },
+  "synthetic_weight_example": {
+    "components": {
+      "a": {
+        "P": 20,
+        "S": 20,
+        "T": 80,
+        "F": 33.33
+      },
+      "b": {
+        "P": 60,
+        "S": 60,
+        "T": 0,
+        "F": 0
+      }
+    },
+    "scores": {
+      "75_25_current": {
+        "a": 32.08,
+        "b": 45.0
+      },
+      "70_30_hypothetical": {
+        "a": 34.5,
+        "b": 42.0
+      },
+      "60_40_hypothetical": {
+        "a": 39.33,
+        "b": 36.0
+      }
+    },
+    "winner": {
+      "75_25_current": "a",
+      "70_30_hypothetical": "a",
+      "60_40_hypothetical": "b"
+    }
+  },
+  "not_calculable": [
+    "actual_weighted_winner_2026-12-03",
+    "whole_route_P_coverage",
+    "metro_onboard_actual_candidate_score",
+    "S_DoT_route_coverage",
+    "UTIC_verified_bus_coverage",
+    "population_recommendation_success_rate"
+  ]
+}
