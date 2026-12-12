@@ -13,8 +13,7 @@
 
 | 팀원 | 담당 영역 |
 |---|---|
-| 정예진 | 프론트 계정·추천·커뮤니티·공통 파일 |
-| 이수언 | 프론트 축제·경로·AI·운영 화면 |
+| 정예진 | 프론트 계정·추천·커뮤니티·공통 파일 및 축제·경로·AI·운영 화면 |
 | 권오현 | 백엔드 주요 API·실시간 연결 |
 | 한다영 | Agent·RAG·축제 원본 수집 |
 | 신유빈 | 인프라 구축·시설/운영 API·내부 복구 |
@@ -31,7 +30,7 @@
 - 위 기능에 해당하는 `frontend/src/app/` 화면
 - `frontend/src/components/`, `frontend/src/lib/` 공통 파일 취합
 
-#### 이수언
+#### 정예진 (축제·경로·AI·운영 화면)
 
 - `frontend/src/features/festivals/explore/`, `detail/`, `live-info/`
 - `frontend/src/features/routes/`, `assistant/`, `admin/operations/`
@@ -106,7 +105,7 @@ Final3team/
 ├─ .gitignore                         # 로컬 설정·생성 파일 제외
 ├─ .env.example                       # 환경변수 이름 예시
 ├─ Docs/                              # 기획·설계 문서
-├─ frontend/                          # React/Next.js 웹 화면: 정예진·이수언
+├─ frontend/                          # React/Next.js 웹 화면: 정예진
 │  ├─ public/                         # 로고·이미지·아이콘
 │  ├─ src/
 │  │  ├─ app/                        # Next.js 화면 경로

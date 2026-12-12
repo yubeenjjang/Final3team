@@ -97,7 +97,7 @@ A32~A35는 `AUTH_PROVIDER=db`에서 실제 PostgreSQL에 연결합니다. 가입
 | 친구 검색·신청·삭제·차단 | FR-COM12~14 | **A43~A50** | **상세 작성**([설계서 7-2-3](../API_설계문서.md#7-2-3-친구-api-a43a50)). 친구 추천은 범위 밖(후보) | 11/20 | **DDL·시험 완료**(005 `friend_requests`·`friendships`·`user_blocks`, 닉네임 중복 금지 009, T32~T33·T43) | W118 12/03–04 (R03) | W128 |
 | 채팅(동행방·1:1·단체)·채팅 탭 | FR-COM09·15~17·20 | **A66~A73 + WebSocket** | **상세 작성**([설계서 7-2-5](../API_설계문서.md#7-2-5-채팅-api-a66a73--websocket)) · 전송 방식 = WebSocket(11/20 협업 규칙) | 11/20 | **DDL·시험 완료**(007 `chat_rooms`·`chat_members`·`chat_messages`, T37·T38·T41) | W116 12/03–08 (R03 권오현 — 협업 규칙도 권오현), W119 12/09–10 (R03) | W128 |
 | 알림·신고·마이페이지 | FR-COM21~24 | **A74~A80** · A11~A13 · A36·A37 · 비밀번호 변경 | [설계서 7-2-6](../API_설계문서.md#7-2-6-알림신고마이페이지탈퇴비밀번호-변경-a74a80a82)(`ohyun-me`의 A78·A79 포함) | 11/24 | **DDL·시험 완료**(007 `notifications`·`reports`·`chat_admin_access`, T39·T40) | W122 12/15–16 (R03) | W128 |
-| 화면 | — | — | — | — | — | W120 12/11–14, W121 12/15–16, W126 12/07–08, W127 12/09–11 (R05 이수언) | — |
+| 화면 | — | — | — | — | — | W120 12/11–14, W121 12/15–16, W126 12/07–08, W127 12/09–11 (R01 정예진) | — |
 
 **② 기술·운영 항목과 적용 시점**
 
@@ -133,20 +133,20 @@ A32~A35는 `AUTH_PROVIDER=db`에서 실제 PostgreSQL에 연결합니다. 가입
 
 | 사용자 작업 | 요구사항 | 화면 (`frontend/src/app/`, 담당) | API (담당 파일) | 도구 | DB | 시험 | 실행 범위 (11/20) |
 |---|---|---|---|---|---|---|---|
-| 축제 찾기·상세 보기 | FR-F01·F10·F15, D-015 | `festivals/`, `festivals/[festivalId]/` (이수언) | A02·A03 (`festivals/catalog.py`, 권오현) | `search_festivals`, `get_festival` | `festivals`·`festival_sources` | T17, BFCL NLD-01·02 | C ✅ TourAPI 실호출 / B 🔶 T17만 / A·D ⬜ |
-| **귀갓길 조회 (대표)** | FR-R13~R17 | `routes/return/` (이수언) | A04·A05 (`routes/routes.py`, 권오현) / 공급원 `providers/tmap.py`·`kakao.py`(권오현) | `request_return_route`, `get_route_request_status` | `route_requests`·`route_results`·`route_query_metrics` + Redis `route:*` | T18~T20·T25·T28, BFCL NLD-04·11·13~22, RETURN-TC | C ✅ TMAP·카카오 실호출 / B ✅ 저장 규칙 / A·D ⬜ |
-| 축제 가는 길 | FR-R12 | `routes/visit/` (이수언) | A25 (`routes/routes.py`, 권오현) | (6-2 후보 `request_visit_route`) | `route_requests`(`direction='visit'`) | RETURN-TC | C ✅ / A·B·D ⬜ |
-| 축제 주변 정보 | FR-F02·F04·F05·F09·F11·F13 | `festivals/[festivalId]/` live-info (이수언) | A07~A10·A26·A28~A30 (`festivals/info.py` 권오현, `facilities.py`·`data_sources.py` 신유빈) | `get_official_notices`, `get_facilities`, `get_crowd` | `official_notices`·`facilities`·`realtime_snapshots`·`festival_population_links` | BFCL NLD-07·08·28 | C ✅ 21종 실호출 / A·B·D ⬜ |
-| 챗봇에게 묻기 | FR-C01~C09 | `assistant/` (이수언) | A06·A06-1·A06-2 (`assistant/chatbot.py`·`agent_jobs.py`, `realtime/job_events.py` 권오현) → 워커 (`agents/tasks.py` 한다영) | 13개 중 대화용 9개 | `assistant_runs`(002)·`agent_runs` + 체크포인트 | T24, BFCL 30문항 | B ✅ T24 / A·C·D ⬜ (BFCL은 판단 평가만) |
-| 귀가 조회 장애 감지·복구 | FR-H01~H27, FR-O01~O03 | `admin/operations/` (이수언) | A14~A21·A31 (`admin/operations.py`, `api/healing/` 신유빈) | `get_incident`, `get_route_metrics`, `list_allowed_actions`, `propose_recovery_action` | `incident_*`·`recovery_*`·`load_simulations`·`route_query_metrics` | T3~T9·T13~T15, BFCL NLD-10·23~26, DEMO-TC | B ✅ / A·C(모의만 허용)·D ⬜ |
+| 축제 찾기·상세 보기 | FR-F01·F10·F15, D-015 | `festivals/`, `festivals/[festivalId]/` (정예진) | A02·A03 (`festivals/catalog.py`, 권오현) | `search_festivals`, `get_festival` | `festivals`·`festival_sources` | T17, BFCL NLD-01·02 | C ✅ TourAPI 실호출 / B 🔶 T17만 / A·D ⬜ |
+| **귀갓길 조회 (대표)** | FR-R13~R17 | `routes/return/` (정예진) | A04·A05 (`routes/routes.py`, 권오현) / 공급원 `providers/tmap.py`·`kakao.py`(권오현) | `request_return_route`, `get_route_request_status` | `route_requests`·`route_results`·`route_query_metrics` + Redis `route:*` | T18~T20·T25·T28, BFCL NLD-04·11·13~22, RETURN-TC | C ✅ TMAP·카카오 실호출 / B ✅ 저장 규칙 / A·D ⬜ |
+| 축제 가는 길 | FR-R12 | `routes/visit/` (정예진) | A25 (`routes/routes.py`, 권오현) | (6-2 후보 `request_visit_route`) | `route_requests`(`direction='visit'`) | RETURN-TC | C ✅ / A·B·D ⬜ |
+| 축제 주변 정보 | FR-F02·F04·F05·F09·F11·F13 | `festivals/[festivalId]/` live-info (정예진) | A07~A10·A26·A28~A30 (`festivals/info.py` 권오현, `facilities.py`·`data_sources.py` 신유빈) | `get_official_notices`, `get_facilities`, `get_crowd` | `official_notices`·`facilities`·`realtime_snapshots`·`festival_population_links` | BFCL NLD-07·08·28 | C ✅ 21종 실호출 / A·B·D ⬜ |
+| 챗봇에게 묻기 | FR-C01~C09 | `assistant/` (정예진) | A06·A06-1·A06-2 (`assistant/chatbot.py`·`agent_jobs.py`, `realtime/job_events.py` 권오현) → 워커 (`agents/tasks.py` 한다영) | 13개 중 대화용 9개 | `assistant_runs`(002)·`agent_runs` + 체크포인트 | T24, BFCL 30문항 | B ✅ T24 / A·C·D ⬜ (BFCL은 판단 평가만) |
+| 귀가 조회 장애 감지·복구 | FR-H01~H27, FR-O01~O03 | `admin/operations/` (정예진) | A14~A21·A31 (`admin/operations.py`, `api/healing/` 신유빈) | `get_incident`, `get_route_metrics`, `list_allowed_actions`, `propose_recovery_action` | `incident_*`·`recovery_*`·`load_simulations`·`route_query_metrics` | T3~T9·T13~T15, BFCL NLD-10·23~26, DEMO-TC | B ✅ / A·C(모의만 허용)·D ⬜ |
 | 관심 축제 저장 | FR-A08 | `favorites/` (정예진) | A11~A13 (`accounts/favorites.py`, 권오현) | `save_favorite` | `favorites` | T1·T2·T21~T23 | B ✅ / A·D ⬜ |
 | 회원가입·로그인 | FR-A, D-037 | `auth/`, `me/` (정예진) | A32~A35 (`accounts/auth.py`·`users.py`, 권오현) | — | `users`·`profiles`·`refresh_tokens` + Redis `revoked:*` | T12·T16·T21 | B 🔶 권한만 / A ⬜ |
 | 취향 고르기·맞춤 추천 | FR-REC01~16 | `onboarding/`, `recommendations/` (정예진) | A36~A41 (`festivals/recommendations.py`, 신유빈) | — | `user_festival_preferences`·`festival_tags`·`festival_engagement_daily`(005) | T29~T31, REC-TC-01~07 | B ✅ / A·C·D(태그 LLM 검증) ⬜ |
 | 지금 핫한 축제 | FR-REC17 | `recommendations/` (정예진) | A42 데이터랩·구석구석 점수 60:40 합산(신유빈, [설계서 7-1](../API_설계문서.md#7-1-외부-정보관리-api-상세-명세)) | — | `festival_trends`(004·017) | T27, T017, W128 | A·B·C ⬜ |
 | 요즘 올라온 글 | FR-REC18 | `festivals/[festivalId]/` (정예진) | A81 네이버 블로그·뉴스·카페 검색(신유빈, [설계서 7-1](../API_설계문서.md#7-1-외부-정보관리-api-상세-명세)) | — | Redis `posts:{festival_id}` | W128(제목·게시일 필터, 출처·실패 표시) | A·B·C ⬜ |
 | 친구 추가·차단 | FR-COM12~14 | `friends/` (정예진) | A43~A50 (`community/friends.py`, 권오현) | — | `friend_requests`·`friendships`·`user_blocks`(005) | T32·T33, COM-TC | B ✅ / A ⬜ |
-| AI 방문 코스 | FR-P01·P03 | `assistant/` 방문 코스 (이수언) | A51 → A06-1 (`assistant/chatbot.py` 권오현) → Festival 에이전트(한다영) | `get_festival`·`get_facilities`·`get_official_notices`·`get_crowd` | `assistant_runs`(`run_kind`·`result`, 006) | T34 | B ✅ / A·D ⬜ |
-| 공지·축제 관리(관리자) | FR-O06·D05·D12·O10 | `admin/operations/`(이수언), `admin/festival-management/`(정예진) | A52~A56, A23·A24 | — | `official_notices`·`notice_events`(006)·`festival_change_history`·`festival_review_queue` | T35, T6·T15(이력 추가만) | B ✅ / A ⬜ |
+| AI 방문 코스 | FR-P01·P03 | `assistant/` 방문 코스 (정예진) | A51 → A06-1 (`assistant/chatbot.py` 권오현) → Festival 에이전트(한다영) | `get_festival`·`get_facilities`·`get_official_notices`·`get_crowd` | `assistant_runs`(`run_kind`·`result`, 006) | T34 | B ✅ / A·D ⬜ |
+| 공지·축제 관리(관리자) | FR-O06·D05·D12·O10 | `admin/operations/`(정예진), `admin/festival-management/`(정예진) | A52~A56, A23·A24 | — | `official_notices`·`notice_events`(006)·`festival_change_history`·`festival_review_queue` | T35, T6·T15(이력 추가만) | B ✅ / A ⬜ |
 | 동행·채팅·알림·신고 | FR-COM01~11·15~24 | `companions/`, `chats/[roomId]/`, `notifications/`, `me/` (정예진) | A57~A80 + WS (`community/companions.py`·`chat.py`·`notifications.py`, `realtime/chat_socket.py`, `accounts/users.py`, 권오현) | — | 9개 테이블(007) | T36~T41, COM-TC (W128) | B ✅ / A ⬜ |
 
 **계약 담당과 인계(자료 02·08쪽)**
