@@ -724,7 +724,9 @@ describe("F8 return route flow", () => {
     fireEvent.click(screen.getByText(/경로 2 · 관측 없는 경로/));
     expect(screen.getByText("관측 정보 없음")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /가장 빠른/ }));
-    expect(screen.getByTestId("route-detail-c1")).not.toHaveTextContent("보행 구간 주변 인구 혼잡도");
+    expect(screen.getByTestId("route-detail-c1")).toHaveTextContent("보행 구간 주변 인구 혼잡도");
+    expect(screen.getByTestId("route-detail-c1")).toHaveTextContent("첫·끝 도보가 제공되지 않아");
+    expect(screen.getByText("혼잡 적은").closest("li")).toHaveTextContent("준비 중");
   });
 
   it("does not present synthetic v2 evidence as observed crowd information", async () => {

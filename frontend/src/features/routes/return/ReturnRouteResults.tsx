@@ -653,7 +653,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                       })}
                     </span>
                   </button>
-                  {expanded ? <RouteDetail candidate={candidate} route={route} showCrowd={key === "less_crowded" && route.score_version === "crowd-v2" && route.crowd_evidence_kind === "observed" && !route.is_mock} showAccessibilityDetails={key === "accessible"} /> : null}
+                  {expanded ? <RouteDetail candidate={candidate} route={route} showCrowd={route.score_version === "crowd-v2" && route.crowd_evidence_kind === "observed" && !route.is_mock} showAccessibilityDetails={key === "accessible"} /> : null}
                 </li>
               );
             })}
@@ -744,7 +744,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                   ? `전체 ${candidates.length}개 중 ${route.ranked_comparable_candidate_ids?.length ?? 0}개 후보만 비교한 추천이에요.`
                   : `전체 ${candidates.length}개 후보를 비교한 추천이에요.`}
               </p>
-            ) : <p className="text-xs text-muted">{crowdUnavailableReason(route.crowd_comparison_reason)}</p>}
+            ) : <p className="text-xs text-muted">{crowdUnavailableReason(route.crowd_comparison_reason)} 일반 경로는 계속 이용할 수 있어요.</p>}
             {route.crowd_collection_diagnostics?.status === "timeout" ? <p className="text-xs text-muted">혼잡 조회가 시간 안에 끝나지 않아 관측률을 확정하지 않았어요.</p> : null}
             {route.crowd_collection_diagnostics?.status === "failed" ? <p className="text-xs text-muted">혼잡 조회에 실패해 관측률을 확정하지 않았어요.</p> : null}
             {route.crowd_collection_diagnostics?.coverage_gap ? (
@@ -758,6 +758,9 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
                 <summary className="cursor-pointer text-xs font-bold text-ink">경로 {index + 1} · {candidate.summary} · {route.ranked_comparable_candidate_ids?.includes(candidate.candidate_id) ? "비교 대상" : "비교 제외·보류"}</summary>
                 <div className="mt-2 space-y-2">
                   {hasObservation(candidate) ? <CrowdEvidence candidate={candidate} showScore={false} /> : <p className="text-xs text-muted">관측 정보 없음</p>}
+                  {candidate.crowd_evidence_v2?.first_access_walk_missing || candidate.crowd_evidence_v2?.last_access_walk_missing ? (
+                    <p className="text-xs text-muted">첫·끝 접근 도보 중 제공되지 않은 구간이 있어 전체 보행 혼잡은 확인할 수 없어요.</p>
+                  ) : null}
                   {route.excluded_candidates?.find((item) => item.candidate_id === candidate.candidate_id)?.reasons?.length ? (
                     <p className="text-xs text-muted">비교 제외·보류 사유: {route.excluded_candidates.find((item) => item.candidate_id === candidate.candidate_id)!.reasons.map(crowdExclusionReason).join(" · ")}</p>
                   ) : null}
