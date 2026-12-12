@@ -9,6 +9,7 @@ import {
 import { getSelectedReturnRoute, readRouteAccess, type CrowdObservationV2, type ElevatorStatus, type ReadyRoute, type RouteCandidate, type RouteLeg, type RoutePoint, type RouteStop } from "./api";
 import { crowdExclusionReason, crowdUnavailableReason, recommendationForRoute } from "./routeComparisonFallback";
 import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
+import { ApiError } from "@/lib/api/client";
 
 const MODE_DETAILS = {
   walk: { label: "도보", Icon: Footprints },
@@ -485,8 +486,12 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
     try {
       const result = await getSelectedReturnRoute(access, candidateId, new AbortController().signal);
       setTrafficReadings((current) => ({ ...current, [candidateId]: result }));
-    } catch {
-      setTrafficError("추가 교통 정보 조회에 실패했거나 시간이 초과됐어요.");
+    } catch (error) {
+      setTrafficError(error instanceof ApiError && error.status === 410
+        ? "선택 경로 정보가 만료됐어요. 경로를 다시 찾아 주세요."
+        : error instanceof ApiError && error.code === "BUS_IDENTIFICATION_PENDING"
+          ? "버스 노선 확인이 지연되고 있어요. 잠시 후 다시 조회해 주세요."
+          : "추가 교통 정보 조회에 실패했거나 시간이 초과됐어요.");
     } finally {
       setTrafficLoading(null);
     }
@@ -657,7 +662,7 @@ export function ReturnRouteResults({ route, onEdit, fromLink }: {
           <p role="status" className="rounded-card border border-line-light bg-surface p-3.5 text-sm text-muted">표시할 경로가 없어요.</p>
         )}
 
-        {route.direction === "return" && route.provider !== "kakao" && selected ? (
+        {route.direction === "return" && selected ? (
           <section aria-label="선택 경로 추가 교통 정보" className="space-y-2 rounded-card border border-line-light bg-surface px-3.5 py-3 text-xs text-muted">
             <h3 className="text-sm font-extrabold text-ink">선택 경로 추가 교통 정보</h3>
             <p>버스 차내 혼잡과 주변 돌발정보는 혼잡 추천 점수나 경로 제외에 반영하지 않아요.</p>

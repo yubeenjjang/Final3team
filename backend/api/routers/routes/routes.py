@@ -57,7 +57,9 @@ async def submit_return_route(
     request.state.result_status = body["route_status"]
     request.state.route_request_id = body["route_request_id"]
     headers = {}
-    if body["route_status"] == "ready" and body["provider"] != "kakao":
+    if body["route_status"] == "ready" and (
+        body["provider"] != "kakao" or (uses_real_route_request(request) and service.has_secondary_selection(body["route_request_id"]))
+    ):
         headers["X-Route-Access-Token"] = await run_in_threadpool(selection_token, body["route_request_id"])
         headers["Cache-Control"] = "private, no-store"
     return JSONResponse(body, status_code=status, headers=headers)
@@ -69,18 +71,26 @@ async def get_return_route(
     candidate_id: Annotated[str | None, Query(pattern=r"^c[1-9][0-9]*$", max_length=16)] = None,
 ) -> dict[str, object]:
     live_candidates = None
+    secondary_identities = None
+    secondary_selected = False
     if uses_real_route_request(request):
         service = real_routes.get_service()
-        body = await service.get_route_response("return", route_request_id, token)
+        secondary = await service.secondary_selection(route_request_id, token, candidate_id) if candidate_id is not None else None
+        if secondary is not None:
+            body, secondary_identities = secondary
+            secondary_selected = True
+        else:
+            body = await service.get_route_response("return", route_request_id, token)
         if body.get("route_status") == "ready" and body.get("score_version") != "crowd-v2":
             body = route_crowding.attach_v2_response(body, None)
         if candidate_id is not None and body["route_status"] == "ready":
             live_candidates = service.live_candidates_for_selection(route_request_id)
     else:
         body = await run_in_threadpool(get_route, "return", route_request_id, token)
-    body = await attach_recommendations(body)
+    if not secondary_selected:
+        body = await attach_recommendations(body)
     if candidate_id is not None:
-        body = await bus_crowding.selected_candidate(body, candidate_id, live_candidates)
+        body = await bus_crowding.selected_candidate(body, candidate_id, live_candidates, secondary_identities)
         if body["route_status"] == "ready":
             selected = next((item for item in live_candidates or [] if item["candidate_id"] == candidate_id), None)
             if selected is None:

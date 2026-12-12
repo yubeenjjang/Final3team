@@ -103,7 +103,7 @@ def test_a04_accepted_a05_repeated_poll_does_not_recollect(routes, monkeypatch):
     assert len(route_calls) == len(crowd_calls) == 1
 
 
-def test_kakao_sync_only_and_no_route_body_persistence(routes, monkeypatch):
+def test_kakao_sync_route_and_short_lived_selected_summary(routes, monkeypatch):
     _route_calls, crowd_calls = _setup(routes, monkeypatch)
     routes.quota.unavailable.add("tmap")
     kakao_calls = []
@@ -115,7 +115,12 @@ def test_kakao_sync_only_and_no_route_body_persistence(routes, monkeypatch):
     assert ready.status_code == 200
     body = ready.json()
     assert body["provider"] == "kakao" and body["score_version"] == "crowd-v2"
-    assert "X-Route-Access-Token" not in ready.headers
+    assert ready.headers["X-Route-Access-Token"]
+    selected = routes.client.get(f"{_RETURN}/{body['route_request_id']}",
+                                 headers={_TOKEN: ready.headers["X-Route-Access-Token"]},
+                                 params={"candidate_id": "c1"})
+    assert selected.status_code == 200
+    assert selected.json()["route_candidates"][0]["candidate_id"] == "c1"
     assert routes.service.live_candidates_for_selection(body["route_request_id"]) is None
     assert routes.service._records[body["route_request_id"]].request is None
     assert len(kakao_calls) == len(crowd_calls) == 1

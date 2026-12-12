@@ -7,7 +7,8 @@ from typing import Any
 
 from api.errors import ApiError
 from api.providers.bus_crowding import (
-    BoardingStop, BusCrowdingReading, fresh_vehicles, read_bus_positions, read_crowding, route_number, stop_name,
+    BoardingStop, BusCrowdingReading, fresh_vehicles, read_bus_positions, read_crowding,
+    read_verified_arrivals, route_number, stop_name,
 )
 from api.providers.festival_source import FestivalSource, FestivalSourceError
 from api.services import real_festival_info
@@ -127,8 +128,45 @@ async def _evidence(provider: str, candidate: dict[str, Any]) -> dict[str, Any]:
     return {"status": status, "source": "mock" if mock else "seoul_bus_15000314", "is_mock": mock, "legs": legs}
 
 
+async def _kakao_evidence(identities: list[dict[str, Any]]) -> dict[str, Any]:
+    mode = os.environ.get("BUS_CROWD_PROVIDER", "mock")
+    if mode != "real":
+        return {"status": "unknown", "source": "mock", "is_mock": True}
+
+    async def one(identity: dict[str, Any]) -> dict[str, Any]:
+        index = identity["leg_index"]
+        if identity.get("status") != "identified":
+            return {"leg_index": index, "status": "unknown", "reason": identity.get("reason")}
+        route_id = identity["route_id"]
+        try:
+            reading = await read_verified_arrivals(
+                get_client(), route_id, identity["board_stop_id"],
+                identity["next_stop_id"], identity["alight_stop_id"],
+            )
+        except (TimeoutError, FestivalSourceError) as exc:
+            return {"leg_index": index, "status": "timeout" if isinstance(exc, TimeoutError) or
+                    getattr(exc, "timed_out", False) else "failed", "arrivals": []}
+        arrivals = [{"arrival_order": order, "crowding": level}
+                    for order, level in enumerate(reading.levels, start=1) if level is not None]
+        result: dict[str, Any] = {"leg_index": index, "status": "available" if arrivals else "unknown",
+                                  "arrivals": arrivals, "fetched_at": reading.fetched_at.isoformat(),
+                                  "route_id_basis": identity.get("basis")}
+        if os.environ.get("SEOUL_BUS_LOCATION_API_KEY", "").strip():
+            reference = await _vehicle_reference(route_id, reading if reading.route_id else None)
+            result["vehicle_reference"] = reference
+            if reference["status"] in ("vehicle_matched", "distribution"):
+                result["status"] = "available"
+        return result
+
+    legs = await asyncio.gather(*(one(item) for item in identities))
+    statuses = {item["status"] for item in legs}
+    status = next((name for name in ("available", "timeout", "failed", "unknown") if name in statuses), "unknown")
+    return {"status": status, "source": "seoul_bus_bis_verified", "is_mock": False, "legs": legs}
+
+
 async def selected_candidate(
     body: dict[str, Any], candidate_id: str, live_candidates: list[dict[str, Any]] | None,
+    secondary_identities: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     if body["route_status"] != "ready":
         return body
@@ -141,7 +179,9 @@ async def selected_candidate(
         (candidate for candidate in live_candidates or [] if candidate["candidate_id"] == candidate_id),
         selected,
     )
-    crowding = await _evidence(body["provider"], live)
+    crowding = (await _kakao_evidence(secondary_identities.get(candidate_id, []))
+                if body["provider"] == "kakao" and secondary_identities is not None
+                else await _evidence(body["provider"], live))
     updated = {**selected, "mode_evidence": {**selected.get("mode_evidence", {}), "bus_crowding": crowding}}
     return {
         **body,

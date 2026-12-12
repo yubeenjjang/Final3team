@@ -195,6 +195,16 @@ def _direction_matches(
     return matches
 
 
+async def _route_arrival_rows(client: FestivalSource, route_id: str) -> list[dict[str, Any]]:
+    async def load() -> list[dict[str, Any]]:
+        return await client.request(
+            "seoul_bus_arrival", _ROUTE, lambda body: seoul_items(body),
+            params={"busRouteId": route_id, "resultType": "json"}, retry=False,
+        )
+
+    return await client.cached("seoul_bus_route_arrival_rows", route_id, CACHE_TTL_S, load)
+
+
 async def read_crowding(client: FestivalSource, stop: BoardingStop) -> BusCrowdingReading:
     async def load() -> BusCrowdingReading:
         nearby = await client.request(
@@ -218,20 +228,14 @@ async def read_crowding(client: FestivalSource, stop: BoardingStop) -> BusCrowdi
                 stations_by_route.setdefault(route_id, set()).add(station)
 
         matches_by_route = await asyncio.gather(*(
-            client.request(
-                "seoul_bus_arrival", _ROUTE,
-                lambda body, route_id=route_id, stations=stations: _direction_matches(
-                    seoul_items(body), route_id, stations, stop,
-                ),
-                params={"busRouteId": route_id, "resultType": "json"},
-            )
+            _route_arrival_rows(client, route_id)
             for route_id, stations in stations_by_route.items()
         ), return_exceptions=True)
         matches = []
-        for rows in matches_by_route:
+        for (route_id, stations), rows in zip(stations_by_route.items(), matches_by_route, strict=True):
             if isinstance(rows, BaseException):
                 raise rows
-            matches.extend(rows)
+            matches.extend(_direction_matches(rows, route_id, stations, stop))
         levels = tuple(seoul_bus_crowding(matches[0], order) for order in (1, 2)) if len(matches) == 1 else ()
         row = matches[0] if len(matches) == 1 else None
         vehicle_ids = tuple(_text(row.get(f"vehId{order}")) or None for order in (1, 2)) if row else ()
@@ -245,3 +249,43 @@ async def read_crowding(client: FestivalSource, stop: BoardingStop) -> BusCrowdi
             return await load()
 
     return await client.cached("route_bus_crowding", key, CACHE_TTL_S, bounded_load)
+
+
+async def read_verified_arrivals(
+    client: FestivalSource, route_id: str, board_stop_id: str, next_stop_id: str, alight_stop_id: str,
+) -> BusCrowdingReading:
+    """BIS로 검증한 카카오 탑승 구간에 도착 차량을 연결한다."""
+    if not re.fullmatch(r"[0-9]{9}", route_id) or not all(
+        re.fullmatch(r"[0-9]+", code) for code in (board_stop_id, next_stop_id, alight_stop_id)
+    ):
+        raise ValueError("검증된 버스 식별자가 없습니다")
+
+    def parse(rows: list[dict[str, Any]]) -> BusCrowdingReading:
+        rows = [row for row in rows if _text(row.get("busRouteId")) == route_id]
+        ordered: dict[int, dict[str, Any]] = {}
+        for row in rows:
+            order_text = str(row.get("staOrd", ""))
+            if not order_text.isdecimal() or int(order_text) in ordered:
+                raise ValueError("노선 순번 불일치")
+            ordered[int(order_text)] = row
+        matches = [(order, row) for order, row in ordered.items()
+                   if _text(row.get("stId")) == board_stop_id
+                   and _text(ordered.get(order + 1, {}).get("stId")) == next_stop_id
+                   and any(later > order and _text(value.get("stId")) == alight_stop_id
+                           for later, value in ordered.items())]
+        if len(matches) != 1:
+            return BusCrowdingReading((), client.now())
+        order, row = matches[0]
+        return BusCrowdingReading(
+            tuple(seoul_bus_crowding(row, index) for index in (1, 2)), client.now(), route_id, order,
+            tuple(_text(row.get(f"vehId{index}")) or None for index in (1, 2)),
+        )
+
+    async def load() -> BusCrowdingReading:
+        async with asyncio.timeout(LOOKUP_TIMEOUT_S):
+            return parse(await _route_arrival_rows(client, route_id))
+
+    return await client.cached(
+        "route_bus_verified_arrivals", f"{route_id}:{board_stop_id}:{next_stop_id}:{alight_stop_id}",
+        CACHE_TTL_S, load,
+    )

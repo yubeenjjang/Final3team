@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import lru_cache
 from math import inf
+from pathlib import Path
 from typing import Protocol
 
 from sqlalchemy import RowMapping
@@ -138,6 +139,17 @@ class _CachedRoute:
 
 
 @dataclass
+class _SecondarySelection:
+    token: str = field(repr=False)
+    valid_until: datetime
+    control_version: str
+    festival_id: str
+    candidates: list[dict[str, object]] = field(repr=False)
+    bus_legs: dict[str, list[dict[str, object]]] = field(repr=False)
+    identification_task: asyncio.Task[None] | None = field(default=None, repr=False)
+
+
+@dataclass
 class _RouteRecord:
     route_id: str
     access_token: str = field(repr=False)
@@ -167,6 +179,12 @@ _PrimaryResult = _CachedRoute | _Failure | ErrorKind
 
 def uses_real_routes() -> bool:
     return os.environ.get("ROUTE_PROVIDER") in {"real", "kakao_car"}
+
+
+@lru_cache(maxsize=2)
+def _secondary_bus_catalog(folder: str):
+    from api.services.bus_route_link_map import load_bus_route_catalog
+    return load_bus_route_catalog(Path(folder))
 
 
 def _stored_route_token(secret: bytes, route_id: str) -> str:
@@ -207,6 +225,7 @@ class RealRouteService:
         self._request_keys: dict[str, _RouteRecord] = {}
         self._cache: dict[str, _CachedRoute] = {}
         self._db_match_results: dict[str, _CachedRoute] = {}
+        self._secondary_selections: dict[str, _SecondarySelection] = {}
         self._flights: dict[str, asyncio.Task[_PrimaryResult]] = {}
 
     async def create_route(
@@ -273,6 +292,113 @@ class RealRouteService:
         cached = self._db_match_results.get(route_id)
         result = self._live_result(cached) if cached is not None else None
         return result.candidates if result is not None else None
+
+    def has_secondary_selection(self, route_id: str) -> bool:
+        entry = self._secondary_selections.get(route_id)
+        return entry is not None and self._now() < entry.valid_until
+
+    async def secondary_selection(self, route_id: str, access_token: str | None, candidate_id: str) -> tuple[dict[str, object], dict[str, list[dict[str, object]]]] | None:
+        entry = self._secondary_selections.get(route_id)
+        if entry is None:
+            return None
+        if not access_token:
+            raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰을 보내 주세요.")
+        if not secrets.compare_digest(access_token.encode(), entry.token.encode()):
+            raise ApiError(403, "FORBIDDEN", "이 경로를 조회할 수 없는 토큰입니다.")
+        if self._now() >= entry.valid_until:
+            self._secondary_selections.pop(route_id, None)
+            raise ApiError(410, "ROUTE_RESULT_EXPIRED", "선택 후보 정보가 만료됐어요. 경로를 다시 찾아 주세요.")
+        if entry.control_version != self._control_snapshot(entry.festival_id).version:
+            raise ApiError(409, CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE)
+        if not any(item.get("candidate_id") == candidate_id for item in entry.candidates):
+            raise ApiError(404, "ROUTE_CANDIDATE_NOT_FOUND", "선택한 경로 후보를 찾을 수 없어요.")
+        if entry.identification_task is not None:
+            try:
+                await asyncio.wait_for(asyncio.shield(entry.identification_task), timeout=8)
+            except TimeoutError:
+                raise ApiError(503, "BUS_IDENTIFICATION_PENDING", "버스 노선 확인이 지연되고 있어요. 잠시 후 다시 조회해 주세요.", True) from None
+        if self._now() >= entry.valid_until:
+            self._secondary_selections.pop(route_id, None)
+            raise ApiError(410, "ROUTE_RESULT_EXPIRED", "선택 후보 정보가 만료됐어요. 경로를 다시 찾아 주세요.")
+        body: dict[str, object] = {
+            "route_request_id": route_id, "route_status": "ready", "direction": "return",
+            "provider": "kakao", "provider_tier": "secondary", "is_mock": False,
+            "route_candidates": entry.candidates, "festival_id": entry.festival_id,
+        }
+        return body, entry.bus_legs
+
+    def _remember_secondary(self, record: _RouteRecord, result: ProviderResult) -> None:
+        # 공급자 원문·사용자 입력은 저장하지 않는다. 버스 선형은 비동기 식별 작업에서만 잠깐 사용한다.
+        summaries: list[dict[str, object]] = []
+        bus_inputs: dict[str, list[tuple[int, dict[str, object]]]] = {}
+        for candidate in result.candidates:
+            fields = ("candidate_id", "summary", "duration_min", "distance_m", "walk_m",
+                      "walk_m_scope", "transfers", "fare_krw", "service_running")
+            summary = {key: candidate[key] for key in fields if key in candidate}
+            legs = candidate.get("legs") if isinstance(candidate.get("legs"), list) else []
+            summary["legs"] = [{key: leg[key] for key in ("mode", "line", "duration_min", "distance_m") if key in leg}
+                               for leg in legs if isinstance(leg, dict)]
+            summaries.append(summary)
+            bus_inputs[str(candidate["candidate_id"])] = [
+                (index, {key: leg[key] for key in ("mode", "line", "stops", "path") if key in leg})
+                for index, leg in enumerate(legs) if isinstance(leg, dict) and leg.get("mode") == "bus"
+            ]
+        entry = _SecondarySelection(
+            record.access_token, self._now() + timedelta(seconds=_CACHE_TTL_S),
+            record.control.version, record.festival_id, summaries, {},
+        )
+        self._secondary_selections[record.route_id] = entry
+        entry.identification_task = asyncio.create_task(self._resolve_secondary_bus(entry, bus_inputs))
+        # 메모리 항목 수를 제한한다. 만료된 항목은 다음 요청에서 정리한다.
+        if len(self._secondary_selections) > 256:
+            expired = [key for key, value in self._secondary_selections.items() if self._now() >= value.valid_until]
+            for key in expired:
+                self._secondary_selections.pop(key, None)
+            if len(self._secondary_selections) > 256:
+                self._secondary_selections.pop(next(iter(self._secondary_selections)))
+
+    async def _resolve_secondary_bus(
+        self, entry: _SecondarySelection, bus_inputs: dict[str, list[tuple[int, dict[str, object]]]],
+    ) -> None:
+        from api.services.bus_route_identity import identify_bus_leg
+
+        def resolve() -> dict[str, list[dict[str, object]]]:
+            if not any(bus_inputs.values()):
+                return {candidate_id: [] for candidate_id in bus_inputs}
+            folder = os.environ.get("ROUTE_TOPIS_ROAD_DATA_DIR")
+            local_folder = Path(__file__).resolve().parents[3] / "output" / "road_source"
+            if not folder and (local_folder / "bus_routes.csv").exists():
+                folder = str(local_folder)
+            try:
+                catalog = _secondary_bus_catalog(folder) if folder else None
+            except (OSError, KeyError, ValueError):
+                catalog = None
+            verified: dict[str, list[dict[str, object]]] = {}
+            for candidate_id, legs in bus_inputs.items():
+                resolved = []
+                for index, leg in legs:
+                    identity = identify_bus_leg(leg, catalog) if catalog is not None else {
+                        "status": "unobserved", "reason": "bis_catalog_unavailable"}
+                    stop_ids = identity.get("stop_ids", [])
+                    resolved.append({"leg_index": index, "status": identity["status"],
+                                     "reason": identity.get("reason"), "route_id": identity.get("route_id"),
+                                     "board_stop_id": identity.get("board_stop_id"),
+                                     "next_stop_id": stop_ids[1] if len(stop_ids) > 1 else None,
+                                     "alight_stop_id": identity.get("alight_stop_id"),
+                                     "basis": identity.get("basis")})
+                verified[candidate_id] = resolved
+            return verified
+
+        try:
+            entry.bus_legs = await asyncio.to_thread(resolve)
+        except Exception:
+            entry.bus_legs = {
+                candidate_id: [{"leg_index": index, "status": "unobserved",
+                                "reason": "bis_identification_failed"} for index, _ in legs]
+                for candidate_id, legs in bus_inputs.items()
+            }
+        finally:
+            bus_inputs.clear()
 
     def get_route(
         self, direction: RouteDirection, route_id: str, access_token: str | None
@@ -456,6 +582,8 @@ class RealRouteService:
         if isinstance(result, ProviderResult):
             record.failure = _SECONDARY_ONLY
             if not record.accepted:
+                if record.direction == "return" and result.provider == "kakao":
+                    self._remember_secondary(record, result)
                 return result
         else:
             record.failure = result

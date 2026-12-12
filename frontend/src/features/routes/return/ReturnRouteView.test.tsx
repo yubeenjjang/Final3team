@@ -795,6 +795,47 @@ describe("F8 return route flow", () => {
   });
 });
 
+describe("Kakao selected bus reference", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/");
+    window.sessionStorage.clear();
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", fetchApi);
+    vi.stubEnv("NEXT_PUBLIC_API_BASE", "http://localhost:8000/api/v1");
+    fetchApi.mockReset();
+    resetMockDataDetected();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("uses the Kakao response token and labels route distribution separately", async () => {
+    await openWithFestival();
+    const kakao = { ...ROUTE, provider: "kakao", direction: "return", is_mock: false };
+    fetchApi.mockResolvedValueOnce(new Response(JSON.stringify(kakao), { status: 200,
+      headers: { "Content-Type": "application/json", "X-Route-Access-Token": ACCESS.token } }));
+    findRoute();
+    await flush();
+    expect(window.sessionStorage.getItem(`noldaga.return-route.${ACCESS.id}`)).toBe(ACCESS.token);
+    reply({ ...kakao, route_candidates: [{ ...kakao.route_candidates[0], mode_evidence: { bus_crowding: {
+      status: "available", source: "seoul_bus_bis_verified", legs: [{ leg_index: 1, status: "available",
+        arrivals: [], vehicle_reference: { status: "distribution", scope: "route_running_vehicles",
+          distribution: { "여유": 2 }, crowding_vehicle_count: 2, observed_vehicle_count: 3,
+          latest_observed_at: "2026-12-11T12:00:00+09:00" } }] } } }] });
+    fireEvent.click(screen.getByRole("button", { name: "추가 교통 정보 확인" }));
+    await flush();
+    const section = screen.getByRole("region", { name: "선택 경로 추가 교통 정보" });
+    expect(section).toHaveTextContent("탑승 차량 미확인");
+    expect(section).toHaveTextContent("여유 2대");
+    expect(section).toHaveTextContent("관측 2/3대");
+    expect(String(fetchApi.mock.calls[2][0])).toContain("candidate_id=c1");
+    expect(new Headers(fetchApi.mock.calls[2][1]?.headers).get("X-Route-Access-Token")).toBe(ACCESS.token);
+  });
+});
+
 describe("v2 crowd recommendation guards", () => {
   it.each([
     ["missing_access_walk", "출발·도착 도보 구간"],

@@ -1,0 +1,160 @@
+"""카카오 동기 후보의 선택 조회와 검증된 BIS 버스 참고 정보 계약."""
+
+import asyncio
+from copy import deepcopy
+from datetime import timedelta
+
+import httpx2
+import pytest
+
+from api.providers.bus_crowding import read_verified_arrivals
+from api.providers.bus_crowding import BusCrowdingReading
+from api.providers.festival_source import FestivalSource, FestivalSourceError
+from api.services import bus_crowding
+from api.services.bus_route_link_map import BusRouteLinkCatalog
+from tests.routes.test_p9_real_routes import FakeProvider, Routes, _BODY, _RETURN, _TOKEN, routes  # noqa: F401
+
+
+CATALOG = BusRouteLinkCatalog(
+    names={"100100118": "3412"}, links={},
+    stops={"100100118": [(1, "111000001", 1), (2, "111000002", 2), (3, "111000003", 3)]},
+    stop_locations={"111000001": (37.5, 127.0), "111000002": (37.5, 127.001),
+                    "111000003": (37.5, 127.002)},
+    stop_names={"111000001": "첫 정류장", "111000002": "중간 정류장", "111000003": "마지막 정류장"},
+)
+
+
+def _submit(routes: Routes, monkeypatch):
+    monkeypatch.setenv("BUS_CROWD_PROVIDER", "real")
+    monkeypatch.setenv("ROUTE_TOPIS_ROAD_DATA_DIR", "unused-test-catalog")
+    monkeypatch.setenv("SEOUL_BUS_LOCATION_API_KEY", "synthetic-test-key")
+    monkeypatch.setattr("api.services.bus_route_link_map.load_bus_route_catalog", lambda _path: CATALOG)
+    routes.tmap.error = "temporary"
+    original = FakeProvider.query
+
+    def query(provider, route_query):
+        result = original(provider, route_query)
+        leg = result.candidates[0]["legs"][0]
+        leg.update(line="3412", stops=[{"name": CATALOG.stop_names[code]}
+                                        for code in ("111000001", "111000002", "111000003")],
+                   path=[[37.5, 127.0], [37.5, 127.001], [37.5, 127.002]])
+        other = deepcopy(result.candidates[0])
+        other["candidate_id"] = "c2"
+        other["legs"][0]["line"] = "999"
+        result.candidates.append(other)
+        return result
+
+    monkeypatch.setattr(routes.kakao, "query", lambda route_query: query(routes.kakao, route_query))
+    response = routes.client.post(_RETURN, json=_BODY)
+    assert response.status_code == 200 and response.json()["provider"] == "kakao"
+    return response
+
+
+def test_selected_kakao_candidate_uses_token_and_verified_bus_without_route_requery(routes, monkeypatch):
+    response = _submit(routes, monkeypatch)
+    token = response.headers[_TOKEN]
+    body = response.json()
+    route_id = body["route_request_id"]
+    calls = []
+
+    async def arrivals(_client, route, board, next_stop, alight):
+        calls.append((route, board, next_stop, alight))
+        return BusCrowdingReading(("보통", None), routes.clock.now, route, 1, ("vehicle", None))
+
+    async def position(route, reading):
+        return {"status": "distribution", "scope": "route_running_vehicles",
+                "distribution": {"여유": 2}, "observed_vehicle_count": 2, "crowding_vehicle_count": 2}
+
+    monkeypatch.setattr(bus_crowding, "read_verified_arrivals", arrivals)
+    monkeypatch.setattr(bus_crowding, "_vehicle_reference", position)
+    url = f"{_RETURN}/{route_id}"
+    assert routes.client.get(url, params={"candidate_id": "c1"}).status_code == 401
+    assert routes.client.get(url, headers={_TOKEN: "wrong"}, params={"candidate_id": "c1"}).status_code == 403
+    assert routes.client.get(url, headers={_TOKEN: token}, params={"candidate_id": "c9"}).status_code == 404
+    selected = routes.client.get(url, headers={_TOKEN: token}, params={"candidate_id": "c1"})
+    assert selected.status_code == 200
+    evidence = selected.json()["route_candidates"][0]["mode_evidence"]["bus_crowding"]
+    assert evidence["legs"][0]["arrivals"] == [{"arrival_order": 1, "crowding": "보통"}]
+    assert evidence["legs"][0]["vehicle_reference"]["status"] == "distribution"
+    assert calls == [("100100118", "111000001", "111000002", "111000003")]
+    assert len(routes.kakao.queries) == 1
+    other = routes.client.get(url, headers={_TOKEN: token}, params={"candidate_id": "c2"})
+    assert other.status_code == 200
+    assert other.json()["route_candidates"][0].get("mode_evidence") is None
+    other_bus = other.json()["route_candidates"][1]["mode_evidence"]["bus_crowding"]
+    assert other_bus["legs"][0]["reason"] == "route_name_unmatched"
+    assert len(calls) == 1
+    entry = routes.service._secondary_selections[route_id]
+    assert "path" not in repr(entry) and "37.5" not in repr(entry)
+    assert all("path" not in leg and "stops" not in leg
+               for legs in entry.bus_legs.values() for leg in legs)
+    routes.clock.now += timedelta(seconds=61)
+    assert routes.client.get(url, headers={_TOKEN: token}, params={"candidate_id": "c1"}).status_code == 410
+    assert len(routes.kakao.queries) == 1
+
+
+def test_unidentified_kakao_bus_does_not_call_arrival_or_location(routes, monkeypatch):
+    response = _submit(routes, monkeypatch)
+    route_id = response.json()["route_request_id"]
+    entry = routes.service._secondary_selections[route_id]
+    async def unidentified():
+        if entry.identification_task is not None:
+            await entry.identification_task
+
+    routes.client.portal.call(unidentified)
+    entry.bus_legs["c1"][0].update(status="unobserved", reason="stop_sequence_unmatched", route_id=None)
+
+    async def unexpected(*_args):
+        raise AssertionError("unidentified bus contacted supplier")
+
+    monkeypatch.setattr(bus_crowding, "read_verified_arrivals", unexpected)
+    result = routes.client.get(f"{_RETURN}/{route_id}", headers={_TOKEN: response.headers[_TOKEN]},
+                               params={"candidate_id": "c1"})
+    assert result.status_code == 200
+    leg = result.json()["route_candidates"][0]["mode_evidence"]["bus_crowding"]["legs"][0]
+    assert leg["status"] == "unknown" and leg["reason"] == "stop_sequence_unmatched"
+
+
+@pytest.mark.parametrize(("timed_out", "status"), [(False, "failed"), (True, "timeout")])
+def test_kakao_bus_source_failure_preserves_selected_route(routes, monkeypatch, timed_out, status):
+    response = _submit(routes, monkeypatch)
+    route_id = response.json()["route_request_id"]
+
+    async def broken(*_args):
+        raise FestivalSourceError("synthetic error", timed_out=timed_out)
+
+    monkeypatch.setattr(bus_crowding, "read_verified_arrivals", broken)
+    result = routes.client.get(f"{_RETURN}/{route_id}", headers={_TOKEN: response.headers[_TOKEN]},
+                               params={"candidate_id": "c1"})
+    assert result.status_code == 200 and result.json()["route_status"] == "ready"
+    leg = result.json()["route_candidates"][0]["mode_evidence"]["bus_crowding"]["legs"][0]
+    assert leg["status"] == status and leg["arrivals"] == []
+
+
+def test_verified_arrival_requires_ordered_board_next_and_alight(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", "synthetic")
+    monkeypatch.setenv("FESTIVAL_INFO_QUOTA_FILE", str(tmp_path / "quota.json"))
+    calls = []
+    rows = [
+        {"busRouteId": "100100118", "stId": "111000001", "staOrd": "1",
+         "rerdie_Div1": "4", "reride_Num1": "5", "vehId1": "987654321"},
+        {"busRouteId": "100100118", "stId": "111000002", "staOrd": "2"},
+        {"busRouteId": "100100118", "stId": "111000003", "staOrd": "3"},
+    ]
+
+    async def respond(request):
+        calls.append(request.url.path)
+        return httpx2.Response(200, json={"msgHeader": {"headerCd": "0"}, "msgBody": {"itemList": rows}})
+
+    client = FestivalSource(transport=httpx2.MockTransport(respond))
+
+    async def check():
+        results = await asyncio.gather(*(read_verified_arrivals(
+            client, "100100118", "111000001", "111000002", "111000003") for _ in range(2)))
+        assert results[0] is results[1]
+        assert results[0].levels == ("혼잡", None) and results[0].vehicle_ids == ("987654321", None)
+        assert len(calls) == 1
+        wrong = await read_verified_arrivals(client, "100100118", "111000001", "111000003", "111000002")
+        assert wrong.route_id is None and wrong.levels == ()
+
+    asyncio.run(check())

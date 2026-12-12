@@ -767,7 +767,7 @@ def test_P13_tmap_all_candidates_running(
 
     with Client(transport=MockTransport(lambda _: Response(200, json=payload))) as http:
         monkeypatch.setattr(routes.service, "_tmap", lambda: TmapClient(http))
-        ready = _body(routes.client.post(_RETURN, json=_BODY), 200)
+        ready, _ = _finished_return(routes, routes.client.post(_RETURN, json=_BODY))
 
     assert ready["route_status"] == "ready"
     assert ready["completed_valid_route"] is True

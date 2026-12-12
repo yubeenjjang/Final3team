@@ -321,7 +321,7 @@ export function getSelectedReturnRoute(access: RouteAccess, candidateId: string,
     headers: { "X-Route-Access-Token": access.token },
     query: { candidate_id: candidateId },
     signal,
-    timeoutMs: 10_000,
+    timeoutMs: 20_000,
     skipAuthRefresh: true,
   });
 }
