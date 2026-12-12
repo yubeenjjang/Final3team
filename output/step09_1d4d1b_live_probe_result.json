@@ -1,0 +1,20 @@
+{
+  "sample": "Seoul City Hall vicinity to Gangnam Station vicinity",
+  "at_kst": "2026-12-12T22:42:43.097911+09:00",
+  "shared_remaining": "unverified_user_authorized",
+  "api_calls": {
+    "kakao_transit": 1
+  },
+  "status": "failed",
+  "candidate_count": 15,
+  "bus_candidate_count": 12,
+  "bus_leg_count": 13,
+  "bis_identified": 2,
+  "identity_reasons": {
+    "stop_sequence_unmatched": 9,
+    "identified": 2,
+    "route_name_unmatched": 2
+  },
+  "selected": null,
+  "error_type": "KeyError"
+}
