@@ -1,9 +1,0 @@
-services:
-  migrate:
-    image: noldaga-verify-backend:local
-  role-passwords:
-    image: noldaga-verify-backend:local
-  api:
-    image: noldaga-verify-backend:local
-  scheduler:
-    image: noldaga-verify-backend:local
