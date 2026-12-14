@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from api.jobs import assistant_runner, assistant_worker
 from api.jobs.assistant_queue import Claim
 from api.jobs.assistant_runner import AgentResult, RunInput, get_runner, is_transient
+from api.mocks import store as mock_store
 from api.realtime import job_events
 from api.schemas.assistant import AssistantRequest
 from api.services import assistant
@@ -129,6 +130,56 @@ def test_worker_child_selects_runner(monkeypatch, flag, expected):
     assert result.answer == expected
     assert retry is False
     assert steps == [expected]
+
+
+@pytest.mark.parametrize(("value", "expected"), [
+    pytest.param("900101-1000000", "[주민번호]", id="hyphen"),
+    pytest.param("900131 2000000", "[주민번호]", id="space"),
+    pytest.param("9012013000000", "[주민번호]", id="no-separator"),
+    pytest.param("900101-5000000", "[주민번호]", id="foreign-id"),
+    pytest.param("901231-8000000", "[주민번호]", id="foreign-id-upper-bound"),
+    pytest.param("900101-1******", "[주민번호]", id="masked-suffix"),
+    pytest.param("900101-1000***", "[주민번호]", id="partially-masked-suffix"),
+    pytest.param("010-1234-5678", "[연락처]", id="mobile"),
+    pytest.param("02-123-4567", "[연락처]", id="landline"),
+    pytest.param("2026-12-14", "2026-12-14", id="date"),
+    pytest.param("fst_000123", "fst_000123", id="numeric-festival-id"),
+    pytest.param("fst_01ARZ3NDEKTSV4RRFFQ69G5FAV", "fst_01ARZ3NDEKTSV4RRFFQ69G5FAV", id="festival-ulid"),
+    pytest.param("rr_01ARZ3NDEKTSV4RRFFQ69G5FAV", "rr_01ARZ3NDEKTSV4RRFFQ69G5FAV", id="route-ulid"),
+    pytest.param("1,234,567원", "1,234,567원", id="amount"),
+    pytest.param("900101100000", "900101100000", id="short-number"),
+    pytest.param("1900101-1000000", "1900101-1000000", id="preceding-digit"),
+    pytest.param("900101-10000000", "900101-10000000", id="following-digit"),
+    pytest.param("900001-1000000", "900001-1000000", id="month-too-low"),
+    pytest.param("901301-1000000", "901301-1000000", id="month-too-high"),
+    pytest.param("900100-1000000", "900100-1000000", id="day-too-low"),
+    pytest.param("900132-1000000", "900132-1000000", id="day-too-high"),
+    pytest.param("900101-0000000", "900101-0000000", id="suffix-start-too-low"),
+    pytest.param("900101-9000000", "900101-9000000", id="suffix-start-too-high"),
+])
+def test_mask_resident_registration_numbers(value, expected):
+    assert assistant.mask_private_text(value) == expected
+
+
+def test_a06_masks_stored_question_and_returned_answer(client, monkeypatch):
+    monkeypatch.setenv("ASSISTANT_PROVIDER", "openai")
+
+    class Runner:
+        def run(self, job, step):
+            return AgentResult(answer="답변 예시 9001018000000")
+
+    monkeypatch.setattr(assistant_runner, "get_runner", Runner)
+    submitted = submit(client, message="축제 문의 900101-1000000")
+    assert submitted.status_code == 202
+    run = submitted.json()
+    assert mock_store.assistant_runs[run["run_id"]].request.message == "축제 문의 [주민번호]"
+
+    headers = run_headers(run)
+    assert client.get(run["status_url"], headers=headers).json()["run_status"] == "running"
+    completed = client.get(run["status_url"], headers=headers)
+    assert completed.status_code == 200
+    assert completed.json()["run_status"] == "succeeded"
+    assert completed.json()["answer"] == "답변 예시 [주민번호]"
 
 
 def test_default_fallback_and_configured_festival_runner(monkeypatch):
