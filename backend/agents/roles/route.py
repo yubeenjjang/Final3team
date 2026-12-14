@@ -12,7 +12,7 @@ ToolCall = Callable[[str, Mapping[str, Any]], Mapping[str, Any]]
 @dataclass(frozen=True)
 class RouteRequest:
     festival_id: str
-    destination: dict[str, Any]
+    destination: dict[str, Any] = field(repr=False)
     travel_mode: str = "transit"
     route_preference: str = "fastest"
 
