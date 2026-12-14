@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from api.deps import Authorization
+from api.healing import metrics as route_metrics
 from api.schemas.routes import (
     ROUTE_REQUEST_ID_PATTERN,
     ReturnRouteRequest,
@@ -90,6 +91,7 @@ async def submit_return_route(
         headers["Cache-Control"] = "private, no-store"
     if run_id is not None:
         headers["Cache-Control"] = "private, no-store"
+    route_metrics.outcome(body)
     return JSONResponse(body, status_code=status, headers=headers)
 
 
