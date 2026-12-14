@@ -40,18 +40,26 @@ class RouteAgent:
             return RouteResult("clarification_needed", "어느 축제에서 출발하시는지 알려주세요.")
         if not isinstance(request.destination, dict) or not request.destination:
             return RouteResult("clarification_needed", "돌아갈 목적지를 알려주세요.")
-        response = self.call_tool("request_return_route", {
-            "festival_id": request.festival_id,
-            "destination": request.destination,
-            "travel_mode": request.travel_mode,
-            "route_preference": request.route_preference,
-        })
+        try:
+            response = self.call_tool("request_return_route", {
+                "festival_id": request.festival_id,
+                "destination": request.destination,
+                "travel_mode": request.travel_mode,
+                "route_preference": request.route_preference,
+            })
+        except Exception:
+            return RouteResult("unavailable", "경로 요청을 처리할 수 없습니다. 잠시 뒤 다시 시도해 주세요.",
+                               evidence={"error_code": "TOOL_UNAVAILABLE"}, used_tools=["request_return_route"])
         return self._interpret(response, "request_return_route")
 
     def check_status(self, route_request_id: str) -> RouteResult:
         if not isinstance(route_request_id, str) or not route_request_id.strip():
             return RouteResult("clarification_needed", "조회할 경로 요청 ID가 필요합니다.")
-        response = self.call_tool("get_route_request_status", {"route_request_id": route_request_id})
+        try:
+            response = self.call_tool("get_route_request_status", {"route_request_id": route_request_id})
+        except Exception:
+            return RouteResult("unavailable", "경로 상태를 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요.",
+                               evidence={"error_code": "TOOL_UNAVAILABLE"}, used_tools=["get_route_request_status"])
         if response.get("ok") is True:
             data = response.get("data")
             if isinstance(data, Mapping) and data.get("route_request_id") != route_request_id:

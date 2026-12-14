@@ -26,3 +26,34 @@ def test_route_error_message_does_not_echo_upstream_private_text():
     result = route.check_status("rr_123456")
     assert marker not in result.answer
     assert marker not in repr(result.evidence)
+
+
+def test_transport_exception_text_never_escapes_route_boundary():
+    marker = "SYNTHETIC_TOKEN_AND_DESTINATION"
+
+    def broken(*_):
+        raise RuntimeError(marker)
+
+    route = RouteAgent(broken)
+    for result in (route.check_status("rr_123456"),
+                   route.request(RouteRequest("fst_123456", {"query": marker}))):
+        assert result.outcome == "unavailable"
+        assert result.evidence["error_code"] == "TOOL_UNAVAILABLE"
+        assert marker not in repr(result)
+
+
+def test_destination_lookup_exception_never_reaches_supervisor(monkeypatch):
+    from unittest.mock import Mock
+    from agents.supervisor_runner import SupervisorWorkerRunner
+    from test_supervisor_runner import job
+
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "false")
+    marker = "SYNTHETIC_TOKEN_AND_DESTINATION"
+    supervisor = Mock()
+    lookup = Mock(side_effect=RuntimeError(marker))
+    result = SupervisorWorkerRunner(supervisor, Mock(), destination_for=lookup).run(
+        job("귀가 길 알려줘"), Mock())
+    assert result.error_code == "DESTINATION_UNAVAILABLE"
+    assert result.retryable is True
+    assert marker not in result.model_dump_json()
+    supervisor.run.assert_not_called()
