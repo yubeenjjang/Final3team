@@ -43,11 +43,12 @@ from api.routers.festivals.catalog import uses_festival_db
 from api.routers.routes import routes
 from api.services.assistant import uses_assistant_db
 from api.services import real_festival_info
+from api.healing import metrics as route_metrics
 from api.services.seoul_crowd import uses_real_crowd
 from ulid import ULID
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incidents.UticSnapshotStore] | None]:
+async def _api_lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incidents.UticSnapshotStore] | None]:
     # 첫 요청 전에 앱 계정 연결을 준비한다. 실패 시에도 health에서 상태를 확인할 수 있다.
     if health.uses_health_db():
         for attempt in range(3):
@@ -72,7 +73,14 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incidents.U
             await worker
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with route_metrics.lifespan(), _api_lifespan(app) as state:
+        yield state
+
+
 app = FastAPI(title="놀다가 API (mock)", version="0.1.0-mock", lifespan=lifespan)
+app.add_middleware(route_metrics.RouteMetricsMiddleware)
 app.add_exception_handler(ApiError, handle_api_error)
 app.add_exception_handler(DBPoolTimeout, handle_db_pool_timeout)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
