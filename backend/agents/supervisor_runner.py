@@ -27,6 +27,8 @@ class SupervisorWorkerRunner:
         context = job.query.context
         lane = classify_a06_message(job.query.message,
                                     route_request_id=context.route_request_id)
+        if lane == "clarify":
+            return AgentResult(answer="확인할 내용을 한 가지씩 말씀해 주세요.")
         memory = ConversationMemory(festival_id=context.festival_id)
         intent = prepare_user_handoff(job.query.message, memory,
                                       route_request_id=context.route_request_id)

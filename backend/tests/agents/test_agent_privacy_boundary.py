@@ -57,3 +57,12 @@ def test_destination_lookup_exception_never_reaches_supervisor(monkeypatch):
     assert result.retryable is True
     assert marker not in result.model_dump_json()
     supervisor.run.assert_not_called()
+
+
+def test_malformed_route_response_is_a_fixed_failure():
+    for value in (None, [], "SYNTHETIC_PRIVATE_VALUE"):
+        route = RouteAgent(lambda *_, value=value: value)
+        result = route.check_status("rr_123456")
+        assert result.outcome == "unavailable"
+        assert result.evidence["error_code"] == "INVALID_TOOL_RESPONSE"
+        assert "SYNTHETIC_PRIVATE_VALUE" not in repr(result)
