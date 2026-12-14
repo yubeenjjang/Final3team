@@ -1,1 +1,419 @@
-# 내부 경로 처리 지연과 오류 지표
+"""Shared 10-second A04 observations and 30-second overload detection."""
+
+import asyncio
+import json
+import logging
+import math
+import os
+from collections import defaultdict
+from contextlib import asynccontextmanager, contextmanager, suppress
+from contextvars import ContextVar
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from queue import Empty, Full, Queue
+from threading import Lock
+from time import monotonic, time
+from uuid import uuid4
+
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+
+from api.schemas.healing import DetectionInput, RouteMetricInput
+
+WINDOW = 10
+REQUEST_BUDGET = 10
+FLUSH_GRACE = 5
+RETENTION = 3600
+MIN_SAMPLES = 30
+SUSTAIN_SECONDS = 30
+PREFIX = "w49:a04:v1"
+PENDING = f"{PREFIX}:pending"
+DETECTOR_STATE = f"{PREFIX}:detector"
+logger = logging.getLogger(__name__)
+
+# The seal and append serialize in Redis, including against late producers.
+_APPEND = """
+if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+if redis.call('HLEN', KEYS[1]) >= 50000 then
+    redis.call('HSET', KEYS[1], 'overflow', 'true')
+else
+    redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
+end
+redis.call('EXPIRE', KEYS[1], ARGV[4])
+redis.call('ZADD', KEYS[3], 'NX', ARGV[3], ARGV[3])
+return 1
+"""
+_SEAL = """
+redis.call('SET', KEYS[2], '1', 'EX', ARGV[1])
+return redis.call('HGETALL', KEYS[1])
+"""
+
+
+def utc(seconds: float) -> datetime:
+    return datetime.fromtimestamp(seconds, timezone.utc)
+
+
+def percentile(samples: list[float], fraction: float) -> float | None:
+    if not samples:
+        return None
+    return sorted(samples)[math.ceil(len(samples) * fraction) - 1]
+
+
+@dataclass(frozen=True, slots=True)
+class RequestObservation:
+    sink: "Collector"
+    id: str
+    started: float
+    clock: float
+
+    def emit(self, kind: str, **details) -> None:
+        self.sink.emit(self, kind, details)
+
+    def elapsed_ms(self) -> float:
+        return round((monotonic() - self.clock) * 1000, 3)
+
+
+_observation: ContextVar[RequestObservation | None] = ContextVar("a04_observation", default=None)
+_collector: "Collector | None" = None
+
+
+class RouteMetricsMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        sink = _collector
+        if (sink is None or scope["type"] != "http" or scope["method"] != "POST"
+                or scope["path"] != "/api/v1/routes/return"
+                or os.getenv("ROUTE_PROVIDER") not in {"real", "kakao_car"}):
+            await self.app(scope, receive, send)
+            return
+        if (os.getenv("ROUTE_DEMO_SCENARIOS", "").lower() == "true"
+                and os.getenv("APP_ENV", "").lower() != "prod"
+                and any(name == b"x-mock-scenario" for name, _ in scope["headers"])
+                and not any(name == b"x-assistant-internal-token" for name, _ in scope["headers"])):
+            await self.app(scope, receive, send)
+            return
+
+        observation = RequestObservation(sink, uuid4().hex, time(), monotonic())
+        context = _observation.set(observation)
+        observation.emit("offer", at=observation.started)
+        sent = False
+
+        async def observed_send(message):
+            nonlocal sent
+            if message["type"] == "http.response.start":
+                sent = True
+                observation.emit("response", status=message["status"], ms=observation.elapsed_ms())
+            await send(message)
+
+        try:
+            await self.app(scope, receive, observed_send)
+        finally:
+            if not sent:
+                observation.emit("response", status=500, ms=observation.elapsed_ms())
+            _observation.reset(context)
+
+
+def outcome(body: dict) -> None:
+    observation = _observation.get()
+    if observation is not None:
+        observation.emit("result", status=body.get("route_status"), valid=body.get("completed_valid_route") is True,
+                         ms=observation.elapsed_ms())
+
+
+def current_observation() -> RequestObservation | None:
+    return _observation.get()
+
+
+@contextmanager
+def timed(kind: str):
+    observation = _observation.get()
+    if observation is None:
+        yield
+        return
+    started = monotonic()
+    if kind == "upstream":
+        observation.emit("execution")
+    try:
+        yield
+    finally:
+        observation.emit(kind, ms=round((monotonic() - started) * 1000, 3))
+
+
+@dataclass(frozen=True, slots=True)
+class Window:
+    metric: RouteMetricInput
+    samples: list[float]
+
+
+def _peak(spans: list[tuple[float, float]], start: int) -> int:
+    end = start + WINDOW
+    points = [(max(start, a), 1) for a, b in spans if a < end and b > start and a < b]
+    points += [(min(end, b), -1) for a, b in spans if a < end and b > start and a < b]
+    count = peak = 0
+    for _, delta in sorted(points):
+        count += delta
+        peak = max(peak, count)
+    return peak
+
+
+def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
+    if "overflow" in events or "lost" in events:
+        return None
+    requests = defaultdict(lambda: defaultdict(list))
+    for field, value in events.items():
+        if field == "observed":
+            continue
+        request_id, kind, _ = field.split(":", 2)
+        requests[request_id][kind].append(value)
+
+    samples, internal, upstream, keys = [], [], [], []
+    counts = dict(offered_requests=0, accepted_count=0, valid_completed_count=0, rejections=0,
+                  errors=0, timeouts=0, backend_execution_count=0, shared_request_count=0, cache_hits=0)
+    for phases in requests.values():
+        if not phases["offer"] or not phases["response"]:
+            return None
+        response = phases["response"][0]
+        counts["offered_requests"] += 1
+        status = response["status"]
+        counts["accepted_count"] += int(200 <= status < 300)
+        counts["backend_execution_count"] += len(phases["execution"])
+        counts["shared_request_count"] += int(bool(phases["shared"]))
+        counts["cache_hits"] += int(bool(phases["cache"]))
+        upstream.extend(sample["ms"] for sample in phases["upstream"])
+        if phases["internal"]:
+            internal.append(round(sum(sample["ms"] for sample in phases["internal"]), 3))
+        if status >= 400:
+            counts["timeouts" if status in {408, 504} else "errors" if status >= 500 else "rejections"] += 1
+            continue
+
+        results = phases["result"] + phases["finish"]
+        for entry in phases["finish"]:
+            if entry.get("key"):
+                keys.append(entry["key"])
+        ready = [entry["ms"] for entry in results if entry["valid"] and entry["ms"] <= REQUEST_BUDGET * 1000]
+        if ready:
+            counts["valid_completed_count"] += 1
+            samples.append(min(ready))
+        elif any(entry["status"] == "timed_out" or entry["ms"] > REQUEST_BUDGET * 1000 for entry in results):
+            counts["timeouts"] += 1
+        elif any(entry["status"] in {"rejected", "unavailable"} for entry in results):
+            counts["rejections" if any(entry["status"] == "rejected" for entry in results) else "errors"] += 1
+        elif status == 202:
+            counts["timeouts"] += 1
+        else:
+            counts["errors"] += 1
+
+    spans = []
+    for source in [*previous, events]:
+        ends = {key.split(":", 1)[0]: data["at"] for key, data in source.items() if ":finish:" in key}
+        spans.extend((data["at"], ends.get(key.split(":", 1)[0], data["at"] + REQUEST_BUDGET))
+                     for key, data in source.items() if ":start:" in key)
+    offered = counts["offered_requests"]
+    return Window(RouteMetricInput(
+        phase="live", is_mock=False, window_at=utc(start), **counts, unique_route_keys=len(set(keys)),
+        duplicate_ratio=round(1 - len(set(keys)) / offered, 4) if offered and len(keys) == offered else None,
+        queue_depth_max=None, inflight_max=_peak(spans, start) if spans else None,
+        p50_ms=percentile(samples, .50), p95_ms=percentile(samples, .95),
+        internal_p95_ms=percentile(internal, .95), upstream_p95_ms=percentile(upstream, .95),
+    ), samples)
+
+
+def detect(windows: list[dict | None], end: int, threshold: float, state: dict) -> tuple[dict, DetectionInput | None]:
+    # A gap or insufficient evidence breaks the observed duration without clearing an open episode.
+    next_state = {"end": end, "since": None, "active": state.get("active", False)}
+    if not all(windows):
+        return next_state, None
+    samples = [sample for window in windows for sample in window["samples"]]
+    if len(samples) < MIN_SAMPLES:
+        return next_state, None
+    p95 = percentile(samples, .95)
+    if p95 <= threshold:
+        next_state["active"] = False
+        return next_state, None
+
+    since = state.get("since") if state.get("end") == end - WINDOW else None
+    next_state["since"] = end if since is None else since
+    sustained = end - next_state["since"]
+    if sustained < SUSTAIN_SECONDS or next_state["active"]:
+        return next_state, None
+
+    next_state["active"] = True
+    return next_state, DetectionInput(from_at=utc(end - 3 * WINDOW), to_at=utc(end),
+                                      sample_count=len(samples), p95_ms=p95,
+                                      threshold_exceeded_for_s=sustained, sample_status="valid",
+                                      upstream_status="unknown")
+
+
+class Collector:
+    def __init__(self, redis: Redis, threshold: float | None):
+        self.redis = redis
+        self.threshold = threshold
+        self.events = Queue(maxsize=8192)
+        self.loss = set()
+        self.loss_lock = Lock()
+        self.next_observed = math.ceil(time() / WINDOW) * WINDOW
+
+    def emit(self, observation: RequestObservation, kind: str, payload: dict) -> None:
+        start = int(observation.started) // WINDOW * WINDOW
+        event = (start, f"{observation.id}:{kind}:{uuid4().hex}", json.dumps(payload))
+        try:
+            self.events.put_nowait(event)
+        except Full:
+            with self.loss_lock:
+                self.loss.add(start)
+
+    async def flush(self) -> None:
+        with self.loss_lock:
+            loss, self.loss = self.loss, set()
+        batch = [(start, "lost", "true") for start in loss]
+        now = time()
+        if self.next_observed + WINDOW <= now:
+            if now - self.next_observed < WINDOW + FLUSH_GRACE:
+                batch.append((self.next_observed, "observed", "true"))
+            self.next_observed = int(now) // WINDOW * WINDOW
+        for _ in range(2048):
+            try:
+                batch.append(self.events.get_nowait())
+            except Empty:
+                break
+        if not batch:
+            return
+        try:
+            async with self.redis.pipeline(transaction=False) as pipe:
+                for start, key, value in batch:
+                    pipe.eval(_APPEND, 3, self.raw(start), self.seal(start), PENDING, key, value, start, RETENTION)
+                late = (await pipe.execute()).count(0)
+                if late:
+                    logger.warning("W49 missed observations after window seal: %d", late)
+        except RedisError:
+            # Suppress a partial window if Redis recovers before sealing.
+            self.next_observed = math.ceil(time() / WINDOW) * WINDOW
+            with self.loss_lock:
+                self.loss.update(start for start, _, _ in batch)
+            raise
+
+    @staticmethod
+    def raw(start: int) -> str:
+        return f"{PREFIX}:raw:{start}"
+
+    @staticmethod
+    def seal(start: int) -> str:
+        return f"{PREFIX}:sealed:{start}"
+
+    @staticmethod
+    def saved(start: int) -> str:
+        return f"{PREFIX}:saved:{start}"
+
+    async def collect(self) -> None:
+        from api.services import healing
+
+        lock = self.redis.lock(f"{PREFIX}:collector", timeout=120, blocking_timeout=0)
+        if not await lock.acquire():
+            return
+        try:
+            due = int(time()) - WINDOW - REQUEST_BUDGET - FLUSH_GRACE
+            for member in await self.redis.zrangebyscore(PENDING, "-inf", due, start=0, num=5):
+                await lock.extend(120, replace_ttl=True)
+                start = int(member)
+                raw = await self.redis.eval(_SEAL, 2, self.raw(start), self.seal(start), RETENTION)
+                values = {key: json.loads(value) for key, value in zip(raw[::2], raw[1::2])}
+                overlaps = [await self.redis.hgetall(self.raw(start - offset)) for offset in (WINDOW, 2 * WINDOW)]
+                result = aggregate(start, values, [{key: json.loads(value) for key, value in rows.items()}
+                                                   for rows in overlaps]) if values.get("observed") else None
+                if result is None:
+                    await self.redis.zrem(PENDING, member)
+                    continue
+
+                try:
+                    stored_id = await asyncio.to_thread(healing.record_route_metric, result.metric)
+                except ValueError:
+                    logger.warning("W49 metric rejected; leaving a gap in detection evidence")
+                    await self.redis.zrem(PENDING, member)
+                    continue
+                saved = {"id": stored_id, "samples": result.samples}
+                state = json.loads(await self.redis.get(DETECTOR_STATE) or "{}")
+                if self.threshold is not None:
+                    if state.get("threshold") != self.threshold:
+                        state = {"active": state.get("active", False)}
+                    prior_keys = [self.saved(start - offset) for offset in (2 * WINDOW, WINDOW)]
+                    prior = [json.loads(value) if value else None for value in await self.redis.mget(prior_keys)]
+                    state, detection = detect([*prior, saved], start + WINDOW, self.threshold, state)
+                    state["threshold"] = self.threshold
+                    if detection is not None:
+                        try:
+                            await asyncio.to_thread(
+                                healing.record_detection, detection=detection,
+                                metric_ids=[window["id"] for window in [*prior, saved]],
+                                detection_rule=f"a04_p95_gt_{self.threshold:g}ms_for_30s",
+                            )
+                        except ValueError:
+                            # A previous collector may have committed before saving its Redis state.
+                            # Confirm ownership against the existing repository contract.
+                            from api.repositories import healing as store
+                            def linked():
+                                with store.transaction() as db:
+                                    rows = store.lock_metrics(db, [int(window["id"][4:]) for window in [*prior, saved]])
+                                    return len({row["incident_id"] for row in rows}) == 1 and len(rows) == 3 and bool(rows[0]["incident_id"])
+                            if not await asyncio.to_thread(linked):
+                                raise
+                async with self.redis.pipeline() as pipe:
+                    pipe.set(self.saved(start), json.dumps(saved), ex=RETENTION)
+                    if self.threshold is not None:
+                        pipe.set(DETECTOR_STATE, json.dumps(state))
+                    pipe.zrem(PENDING, member)
+                    await pipe.execute()
+        finally:
+            await lock.release()
+
+    async def run(self, stop: asyncio.Event) -> None:
+        async def loop(action, interval):
+            retry_at = 0.0
+            while not stop.is_set():
+                try:
+                    await action()
+                except Exception:
+                    # No addresses, identifiers or exception payloads in diagnostics.
+                    if monotonic() >= retry_at:
+                        logger.warning("W49 telemetry operation failed; retrying")
+                        retry_at = monotonic() + 30
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), timeout=interval)
+
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(loop(self.flush, .25))
+            tasks.create_task(loop(self.collect, 1))
+        with suppress(RedisError):
+            await self.flush()
+
+
+@asynccontextmanager
+async def lifespan():
+    global _collector
+    url = os.getenv("REDIS_URL")
+    if os.getenv("ROUTE_METRICS_ENABLED", "").lower() != "true" or not url:
+        yield
+        return
+    threshold = None
+    value = os.getenv("ROUTE_DETECTION_P95_MS", "").strip()
+    if value:
+        try:
+            threshold = float(value)
+            if not math.isfinite(threshold) or threshold <= 0:
+                threshold = None
+        except ValueError:
+            pass
+        if threshold is None:
+            logger.warning("W49 incident detection disabled: invalid p95 threshold")
+
+    async with Redis.from_url(url, decode_responses=True, socket_timeout=2, socket_connect_timeout=2) as redis:
+        stop = asyncio.Event()
+        _collector = Collector(redis, threshold)
+        task = asyncio.create_task(_collector.run(stop))
+        try:
+            yield
+        finally:
+            _collector = None
+            stop.set()
+            await task
