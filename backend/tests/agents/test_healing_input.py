@@ -82,3 +82,21 @@ def test_incomplete_impact_does_not_supply_full_window_counts():
 def test_invalid_complete_impact_is_rejected(change):
     with pytest.raises(ValueError):
         normalize_diagnosis_snapshot({**snapshot(), "impact_30s": {**impact(), **change}})
+
+
+def test_diagnosis_receives_raw_detection_p95_and_explicit_window_scopes():
+    from agents.roles.diagnosis import diagnose_route_overload
+    observed = []
+    normalized = normalize_diagnosis_snapshot({**snapshot(), "impact_30s": impact()})
+
+    def judge(context):
+        observed.append(context)
+        return {"cause": "uncertain", "evidence_refs": [context["metric_id"]]}
+
+    diagnose_route_overload(normalized, judge)
+    facts = observed[0]["facts"]
+    assert facts["detection_p95_ms_30s"] == 4500
+    assert facts["offered_requests"] == 100
+    assert facts["observation_scope"]["representative_window_seconds"] == 10
+    assert facts["observation_scope"]["impact_window_seconds"] == 30
+    assert facts["observation_scope"]["duplicate_ratio_meaning"] == "lower_bound_not_exact"

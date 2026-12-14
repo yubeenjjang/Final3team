@@ -97,6 +97,13 @@ def normalize_diagnosis_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     # aggregate; this also prevents R1 from using a single-slice ratio.
     facts = {key: snapshot[key] for key in _TEN_SECOND_MEASURES if key in snapshot}
     facts.update(_impact(snapshot.get("impact_30s"), refs))
+    facts["observation_scope"] = {
+        "detection_window_seconds": 30,
+        "representative_window_seconds": 10,
+        "impact_window_seconds": 30 if "offered_requests" in facts else None,
+        "internal_upstream_latency_and_queue": "representative_10s",
+        "duplicate_ratio_meaning": "lower_bound_not_exact",
+    }
     return {"incident_id": incident_id, "metric_id": metric_id,
             "sample_count": samples, "p95_ms": p95,
             "upstream_status": detection.get("upstream_status"), **facts}

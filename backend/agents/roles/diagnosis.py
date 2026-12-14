@@ -47,6 +47,21 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
     allowed = ("duplicate_ratio", "duplicate_ratio_lower_bound", "internal_p95_ms", "upstream_p95_ms",
                "queue_depth", "upstream_status", "sample_count", *_IMPACT_COUNTS)
     facts = {key: incident[key] for key in allowed if key in incident}
+    # Only the trusted snapshot adapter adds these observation labels. Copy a
+    # fixed schema rather than forwarding arbitrary caller metadata to a model.
+    scope = incident.get("observation_scope")
+    if isinstance(scope, Mapping) and scope == {
+        "detection_window_seconds": 30, "representative_window_seconds": 10,
+        "impact_window_seconds": 30 if "offered_requests" in facts else None,
+        "internal_upstream_latency_and_queue": "representative_10s",
+        "duplicate_ratio_meaning": "lower_bound_not_exact",
+    }:
+        p95 = incident.get("p95_ms")
+        if type(p95) not in (int, float) or not math.isfinite(p95) or p95 < 0:
+            return {"incident_id": incident_id, "decision": "defer",
+                    "reason": "invalid_metric", "evidence_refs": [metric_id]}
+        facts["detection_p95_ms_30s"] = p95
+        facts["observation_scope"] = dict(scope)
     try:
         impact = summarize_route_impact(incident)
     except ValueError:
