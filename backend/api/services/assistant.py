@@ -30,6 +30,10 @@ NODES = frozenset({"supervisor", "festival", "festival_agent", "route", "route_a
 ANONYMOUS_COOKIE = "noldaga_assistant"
 _SESSION_FORMAT = re.compile(r"[A-Za-z0-9_-]{43}")
 
+_RRN = re.compile(
+    r"(?<!\d)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])"
+    r"[- ]?[1-8][0-9*]{6}(?!\d)"
+)
 _CONTACT = re.compile(
     r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}"
     r"|(?<!\d)(?:\+82[ .-]?)?(?:0?1[016789]|0[2-6]\d?|070|050\d?)[ .-]?\d{3,4}[ .-]?\d{4}(?!\d)"
@@ -59,6 +63,7 @@ def now() -> datetime:
 
 
 def mask_private_text(value: str) -> str:
+    value = _RRN.sub("[주민번호]", value)
     return _ADDRESS.sub("[주소]", _CONTACT.sub("[연락처]", value))
 
 

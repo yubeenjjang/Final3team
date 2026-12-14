@@ -4,6 +4,7 @@ import json
 import re
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from sqlalchemy import text
@@ -15,6 +16,17 @@ from api.schemas.healing import RouteMetricInput
 from shared.db.session import service_db_session
 
 DETECTION_PHASES = ("fault", "live")
+_METRIC_INSERT = """
+    INSERT INTO public.route_query_metrics
+        (incident_id, simulation_id, phase, window_at, offered_requests, accepted_count, valid_completed_count,
+         rejections, timeouts, errors, unique_route_keys, backend_execution_count, shared_request_count,
+         cache_hits, duplicate_ratio, queue_depth_max, inflight_max, p50_ms, p95_ms, internal_p95_ms,
+         upstream_p95_ms, is_mock)
+    VALUES (:iid, :sid, :phase, :window_at, :offered_requests, :accepted_count, :valid_completed_count,
+            :rejections, :timeouts, :errors, :unique_route_keys, :backend_execution_count, :shared_request_count,
+            :cache_hits, :duplicate_ratio, :queue_depth_max, :inflight_max, :p50_ms, :p95_ms, :internal_p95_ms,
+            :upstream_p95_ms, :is_mock)
+"""
 
 
 @contextmanager
@@ -80,18 +92,49 @@ def set_status(db: Session, incident_id: str, status: str, at: datetime) -> None
 
 def add_metric(db: Session, metric: RouteMetricInput, simulation_id: str | None,
                incident_id: str | None = None) -> int:
+    return db.execute(text(_METRIC_INSERT + " RETURNING metric_id"),
+                      {**metric.model_dump(), "iid": incident_id, "sid": simulation_id}).scalar_one()
+
+
+def save_metric(db: Session, metric: RouteMetricInput, simulation_id: str | None) -> int:
+    values = metric.model_dump()
+    for key in ("p50_ms", "p95_ms", "internal_p95_ms", "upstream_p95_ms", "duplicate_ratio"):
+        if values[key] is not None:
+            values[key] = Decimal(str(values[key]))
+    if values["duplicate_ratio"] is not None:
+        values["duplicate_ratio"] = values["duplicate_ratio"].quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+    insert = text(_METRIC_INSERT + """
+        ON CONFLICT (simulation_id, phase, window_at) DO NOTHING RETURNING metric_id
+    """)
+    while True:
+        metric_id = db.execute(insert, {**values, "sid": simulation_id, "iid": None}).scalar_one_or_none()
+        if metric_id is not None:
+            return metric_id
+        # A separate statement sees a concurrent insert committed while ON CONFLICT was waiting.
+        existing = row(db, """
+            SELECT * FROM public.route_query_metrics
+            WHERE simulation_id IS NOT DISTINCT FROM :sid AND phase = :phase AND window_at = :at
+            FOR KEY SHARE
+        """, sid=simulation_id, phase=metric.phase, at=metric.window_at)
+        if existing is not None:
+            if any(existing[key] != value for key, value in values.items()):
+                raise ValueError("같은 10초 창에 다른 지표 값이 이미 저장되어 있어요.")
+            return existing["metric_id"]
+        # A concurrent purge can remove the conflicting row before this lookup.
+
+
+def lock_metrics(db: Session, metric_ids: list[int]) -> list[dict[str, Any]]:
+    return rows(db, """
+        SELECT * FROM public.route_query_metrics WHERE metric_id = ANY(:ids)
+        ORDER BY metric_id FOR UPDATE
+    """, ids=metric_ids)
+
+
+def purge_unlinked_live_metrics(db: Session, cutoff: datetime) -> int:
     return db.execute(text("""
-        INSERT INTO public.route_query_metrics
-            (incident_id, simulation_id, phase, window_at, offered_requests, accepted_count, valid_completed_count,
-             rejections, timeouts, errors, unique_route_keys, backend_execution_count, shared_request_count,
-             cache_hits, duplicate_ratio, queue_depth_max, inflight_max, p50_ms, p95_ms, internal_p95_ms,
-             upstream_p95_ms, is_mock)
-        VALUES (:iid, :sid, :phase, :window_at, :offered_requests, :accepted_count, :valid_completed_count,
-                :rejections, :timeouts, :errors, :unique_route_keys, :backend_execution_count, :shared_request_count,
-                :cache_hits, :duplicate_ratio, :queue_depth_max, :inflight_max, :p50_ms, :p95_ms, :internal_p95_ms,
-                :upstream_p95_ms, :is_mock)
-        RETURNING metric_id
-    """), {**metric.model_dump(), "iid": incident_id, "sid": simulation_id}).scalar_one()
+        DELETE FROM public.route_query_metrics
+        WHERE phase = 'live' AND incident_id IS NULL AND window_at < :cutoff
+    """), {"cutoff": cutoff}).rowcount
 
 
 def link_metrics(db: Session, incident_id: str, metric_ids: list[int]) -> None:
@@ -110,6 +153,18 @@ def metrics(db: Session, start: datetime, end: datetime, *, incident_id: str | N
             params[name] = value
     query = "SELECT * FROM public.route_query_metrics WHERE " + " AND ".join(filters)
     return rows(db, query + " ORDER BY window_at, metric_id", **params)
+
+
+def baseline_metrics(db: Session, incident: dict, start: datetime, end: datetime) -> list[dict[str, Any]]:
+    return rows(db, """
+        SELECT * FROM public.route_query_metrics
+        WHERE simulation_id IS NOT DISTINCT FROM :sid AND phase = :phase AND is_mock = :test_mode
+          AND (incident_id IS NULL OR incident_id = :iid)
+          AND window_at >= :start AND window_at <= :last_completed_start
+        ORDER BY window_at, metric_id
+    """, sid=incident["simulation_id"], phase="baseline" if incident["injected_test"] else "live",
+        test_mode=incident["injected_test"], iid=incident["incident_id"], start=start,
+        last_completed_start=end - timedelta(seconds=10))
 
 
 def evidence_matches(db: Session, incident_id: str, refs: set[str],

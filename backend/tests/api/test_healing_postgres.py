@@ -65,6 +65,10 @@ def metric(at, phase="fault", *, p95=4200, queue=12):
     )
 
 
+def live_metric(at, **kwargs):
+    return metric(at, "live", **kwargs).model_copy(update={"is_mock": False})
+
+
 @pytest.fixture
 def make_simulation(healing_db):
     engine, _, _ = healing_db
@@ -122,6 +126,160 @@ def plan_body(refs, **patch):
 
 def refs_for(iid):
     return healing.incident_detail(iid).detection["evidence_refs"]
+
+
+def detect_live(start, refs):
+    detection = detection_window(start)
+    return healing.record_detection(detection=detection, metric_ids=refs, detected_at=detection.to_at,
+                                    detection_rule="p95_ms > 3000 for 30s")
+
+
+def test_record_route_metric_is_retry_safe_and_visible_to_a16(client, healing_db, monkeypatch):
+    engine, headers, _ = healing_db
+    start = datetime(2025, 1, 10, tzinfo=timezone.utc)
+    end = start + timedelta(seconds=10)
+    monkeypatch.setattr(healing, "now", lambda: end)
+    item = live_metric(start, p95=4381.123456789012).model_copy(update={"duplicate_ratio": 1 / 3})
+    ref = healing.record_route_metric(item)
+    assert ref.startswith("rqm_") and healing.record_route_metric(item) == ref
+    same_at = start.astimezone(timezone(timedelta(hours=9)))
+    assert healing.record_route_metric(item.model_copy(update={"window_at": same_at})) == ref
+    with pytest.raises(ValueError, match="다른 지표 값"):
+        healing.record_route_metric(item.model_copy(update={"upstream_p95_ms": None}))
+    with pytest.raises(ValueError, match="다른 지표 값"):
+        healing.record_route_metric(item.model_copy(update={"duplicate_ratio": 0.334}))
+    with engine.connect() as db:
+        stored = db.execute(text("""
+            SELECT incident_id, simulation_id, is_mock FROM public.route_query_metrics
+            WHERE window_at = :start AND phase = 'live' AND simulation_id IS NULL
+        """), {"start": start}).one()
+    assert tuple(stored) == (None, None, False)
+    response = client.get(ADMIN + "/route-metrics", headers=headers(), params={
+        "from": start.isoformat(), "to": end.isoformat(), "window": "10s", "phase": "live",
+    })
+    assert response.status_code == 200
+    series = response.json()["series"]
+    assert len(series) == 1 and series[0]["metric_id"] == ref
+    assert series[0]["p95_ms"] == item.p95_ms and series[0]["duplicate_ratio"] == 0.3333
+
+
+def test_record_route_metric_concurrent_retries_store_one_row(healing_db, monkeypatch):
+    engine, _, _ = healing_db
+    start = datetime(2025, 1, 11, tzinfo=timezone.utc)
+    monkeypatch.setattr(healing, "now", lambda: start + timedelta(seconds=10))
+    item = live_metric(start)
+    gate = Barrier(2)
+
+    def save():
+        gate.wait(timeout=5)
+        return healing.record_route_metric(item)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first, second = executor.submit(save), executor.submit(save)
+        assert first.result(timeout=10) == second.result(timeout=10)
+    with engine.connect() as db:
+        assert db.scalar(text("""
+            SELECT count(*) FROM public.route_query_metrics
+            WHERE phase = 'live' AND simulation_id IS NULL AND window_at = :at
+        """), {"at": start}) == 1
+
+
+@pytest.mark.parametrize(("offset", "message"), [
+    (0, "완료된"), (10, "완료된"), (-11, "10초 경계"), (-19.999999, "10초 경계"),
+], ids=["open-window", "future", "non-boundary", "fractional"])
+def test_record_route_metric_rejects_invalid_windows(monkeypatch, offset, message):
+    at = datetime(2025, 1, 12, tzinfo=timezone.utc)
+    monkeypatch.setattr(healing, "now", lambda: at + timedelta(seconds=9))
+    item = live_metric(at).model_copy(update={"window_at": at + timedelta(seconds=offset)})
+    with pytest.raises(ValueError, match=message):
+        healing.record_route_metric(item)
+
+
+def test_live_detection_links_existing_rows_and_keeps_evidence_in_range(healing_db):
+    engine, _, _ = healing_db
+    start = datetime(2025, 1, 13, tzinfo=timezone.utc)
+    rows = [live_metric(start + timedelta(seconds=offset)) for offset in (-10, 0, 10, 20)]
+    earlier, *refs = [healing.record_route_metric(row) for row in rows]
+    iid = detect_live(start, [*reversed(refs), earlier])
+    assert refs_for(iid) == refs
+    assert healing.record_route_metric(rows[-1]) == refs[-1]
+    with engine.connect() as db:
+        linked = db.scalars(text("""
+            SELECT metric_id FROM public.route_query_metrics WHERE incident_id = :iid ORDER BY window_at
+        """), {"iid": iid}).all()
+    assert [f"rqm_{mid}" for mid in linked] == [earlier, *refs]
+    with pytest.raises(ValueError, match="이미 다른 사건"):
+        detect_live(start, refs)
+    assert refs_for(iid) == refs
+
+
+def test_only_one_concurrent_detection_can_claim_saved_rows(healing_db):
+    start = datetime(2025, 1, 14, tzinfo=timezone.utc)
+    refs = [healing.record_route_metric(live_metric(start + timedelta(seconds=offset))) for offset in (0, 10, 20)]
+    gate = Barrier(2)
+
+    def detect(ids):
+        gate.wait(timeout=5)
+        return detect_live(start, ids)
+
+    incidents = []
+    errors = []
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [executor.submit(detect, ids) for ids in (refs, refs[::-1])]
+        for job in futures:
+            error = job.exception(timeout=10)
+            if error is None:
+                incidents.append(job.result())
+            else:
+                errors.append(error)
+    assert len(incidents) == len(errors) == 1
+    assert isinstance(errors[0], ValueError) and "이미 다른 사건" in str(errors[0])
+    assert refs_for(incidents[0]) == refs
+
+
+@pytest.mark.parametrize(("phase", "is_mock", "use_simulation", "message"), [
+    (None, False, False, "찾을 수 없어요"),
+    ("fault", False, False, "시험 ID·분류"),
+    ("live", True, False, "시험 ID·분류"),
+    ("live", False, True, "시험 ID·분류"),
+], ids=["missing", "wrong-phase", "wrong-mock", "wrong-simulation"])
+def test_live_detection_rejects_invalid_saved_rows(healing_db, make_simulation, phase, is_mock,
+                                                   use_simulation, message):
+    engine, _, _ = healing_db
+    sid, _ = make_simulation()
+    start = datetime(2025, 1, 15, tzinfo=timezone.utc)
+    refs = ["rqm_9223372036854775807"]
+    if phase is not None:
+        # A legacy or manually inserted row may bypass the normal write validation.
+        with healing.store.transaction() as db:
+            item = metric(start, phase).model_copy(update={"is_mock": is_mock})
+            mid = healing.store.add_metric(db, item, sid if use_simulation else None)
+        refs = [f"rqm_{mid}"]
+    with pytest.raises(ValueError, match=message):
+        detect_live(start, refs)
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM public.incident_logs WHERE detected_at = :at"),
+                         {"at": start + timedelta(seconds=30)}) == 0
+
+
+def test_purge_unlinked_route_metrics_preserves_linked_and_non_live_rows(healing_db, make_simulation, monkeypatch):
+    engine, _, _ = healing_db
+    sid, _ = make_simulation()
+    start = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    refs = [healing.record_route_metric(live_metric(start + timedelta(seconds=offset)))
+            for offset in (-10, 0, 30)]
+    iid = detect_live(start, refs[1:2])
+    simulated = healing.record_route_metric(metric(start, "baseline"), simulation_id=sid, test_mode=True)
+    monkeypatch.setattr(healing, "now", lambda: start + timedelta(days=1, seconds=30))
+    assert healing.purge_unlinked_route_metrics(timedelta(days=1)) == 1
+    assert healing.purge_unlinked_route_metrics(timedelta(days=1)) == 0
+    with engine.connect() as db:
+        found = db.execute(text("""
+            SELECT metric_id, incident_id FROM public.route_query_metrics WHERE metric_id = ANY(:ids)
+        """), {"ids": [int(ref[4:]) for ref in [*refs, simulated]]}).all()
+    assert {f"rqm_{mid}": incident_id for mid, incident_id in found} == {
+        refs[1]: iid, refs[2]: None, simulated: None,
+    }
 
 
 def add_diagnosis_case(db, sid, start, metric_ids, evidence_ids):
@@ -418,6 +576,81 @@ def test_diagnosis_impact_aggregates_three_windows(healing_db, make_incident):
         "duplicate_ratio_lower_bound": 0.5,
         "duplicate_ratio_rule": "1 - sum(unique_route_keys)/sum(offered_requests)",
     }
+
+
+def test_diagnosis_baseline_aggregates_preceding_live_windows(healing_db, make_simulation):
+    sid, _ = make_simulation()
+    start = datetime(2025, 1, 16, tzinfo=timezone.utc)
+    refs = []
+    for offset, p95, queue, inflight, upstream in [
+        (-30, 700, 1, 4, 120), (-20, 600, 3, 5, 180), (-10, 500, 2, 6, None),
+    ]:
+        item = live_metric(start + timedelta(seconds=offset), p95=p95, queue=queue).model_copy(update={
+            "inflight_max": inflight, "upstream_p95_ms": upstream,
+        })
+        refs.append(healing.record_route_metric(item))
+    healing.record_route_metric(live_metric(start - timedelta(seconds=40), p95=9000))
+    healing.record_route_metric(live_metric(start - timedelta(seconds=20), p95=9000), simulation_id=sid)
+    impact_refs = [healing.record_route_metric(live_metric(start + timedelta(seconds=offset)))
+                   for offset in (0, 10, 20)]
+    iid = detect_live(start, [*impact_refs, refs[-1]])
+
+    inputs = healing.build_diagnosis_input(iid)
+    assert inputs["baseline_30s"] == {
+        "from": (start - timedelta(seconds=30)).isoformat(), "to": inputs["detection"]["from"],
+        "metric_ids": refs, "complete": True,
+        "offered_requests": 60, "accepted_count": 57, "valid_completed_count": 54,
+        "rejections": 3, "timeouts": 3, "errors": 0, "valid_completed_rate": 0.9, "error_rate": 0.1,
+        "p95_ms": 700, "internal_p95_ms": 300, "upstream_p95_ms": 180, "queue_depth_max": 3, "inflight_max": 6,
+    }
+    assert inputs["impact_30s"]["metric_ids"] == impact_refs and inputs["impact_30s"]["complete"] is True
+    assert inputs["evidence_refs"] == impact_refs[-1:]
+    assert inputs["detection_rule"] == healing.incident_detail(iid).detection_rule == "p95_ms > 3000 for 30s"
+    assert inputs["threshold_exceeded_for_s"] == inputs["detection"]["threshold_exceeded_for_s"] == 30
+    assert inputs["inflight_max"] == 20 and inputs["configured_concurrency_limit"] is None
+    assert inputs["configured_concurrency_limit_reason"]
+
+
+@pytest.mark.parametrize("has_window", [True, False], ids=["partial", "empty"])
+def test_diagnosis_baseline_reports_only_observed_values(healing_db, has_window):
+    start = datetime(2025, 1, 17 if has_window else 18, tzinfo=timezone.utc)
+    foreign = healing.record_route_metric(live_metric(start - timedelta(seconds=30)))
+    detect_live(start - timedelta(seconds=40), [foreign])
+    refs = []
+    if has_window:
+        item = live_metric(start - timedelta(seconds=20)).model_copy(update={
+            "offered_requests": 0, "accepted_count": 0, "valid_completed_count": 0, "rejections": 0,
+            "timeouts": 0, "errors": 0, "unique_route_keys": 0, "p95_ms": None, "internal_p95_ms": None,
+            "upstream_p95_ms": None, "queue_depth_max": None, "inflight_max": 0,
+        })
+        refs.append(healing.record_route_metric(item))
+    iid = detect_live(start, [healing.record_route_metric(live_metric(start + timedelta(seconds=20)))])
+
+    baseline = healing.build_diagnosis_input(iid)["baseline_30s"]
+    assert datetime.fromisoformat(baseline["from"]) == start - timedelta(seconds=30)
+    assert datetime.fromisoformat(baseline["to"]) == start
+    assert baseline["complete"] is False and baseline["metric_ids"] == refs
+    for key in ("offered_requests", "accepted_count", "valid_completed_count", "rejections", "timeouts", "errors",
+                "inflight_max"):
+        assert baseline[key] == (0 if has_window else None)
+    for key in ("valid_completed_rate", "error_rate", "p95_ms", "internal_p95_ms", "upstream_p95_ms", "queue_depth_max"):
+        assert baseline[key] is None
+
+
+def test_diagnosis_baseline_reads_only_baseline_phase_for_simulation(make_simulation):
+    sid, start = make_simulation()
+    past = start - timedelta(seconds=30)
+    refs = [healing.record_route_metric(metric(past + timedelta(seconds=offset), "baseline", p95=1500),
+                                        simulation_id=sid, test_mode=True) for offset in (0, 10, 20)]
+    healing.record_route_metric(metric(past, "fault", p95=9000), simulation_id=sid, test_mode=True)
+    impact_ref = healing.record_route_metric(metric(start + timedelta(seconds=20)), simulation_id=sid, test_mode=True)
+    iid = healing.record_detection(detection=detection_window(start), metric_ids=[refs[0], impact_ref],
+                                   detection_rule="simulated", simulation_id=sid, test_mode=True)
+
+    assert refs_for(iid) == [impact_ref]
+    baseline = healing.build_diagnosis_input(iid)["baseline_30s"]
+    assert baseline["metric_ids"] == refs and baseline["complete"] is True
+    assert baseline["p95_ms"] == 1500 and baseline["offered_requests"] == 60
 
 
 def test_diagnosis_impact_filters_phase_evidence_incident_and_window(make_simulation, make_incident):
