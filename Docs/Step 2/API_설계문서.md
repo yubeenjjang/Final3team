@@ -501,7 +501,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 **동작 규칙** — A04의 동기 `ready` 응답은 `X-Route-Access-Token` 헤더로 후보 선택용 토큰을 전달한다(카카오맵 제외). 202 응답은 기존 `route_access_token` 본문 필드를 사용한다. 선택 후 화면은 A05에 `candidate_id`와 조회 토큰을 보내며, 해당 후보의 `mode_evidence.bus_crowding`을 읽는다.
 
-**A06 워커 내부 호출** — `X-Assistant-Internal-Token`(서버 설정 `ASSISTANT_INTERNAL_API_TOKEN`), `X-Assistant-Run-ID`, `X-Assistant-Conversation-ID`를 함께 보낸다. API는 유효한 실행 중 챗봇 작업과 대화를 확인하고, 실패하면 403 `FORBIDDEN`을 반환한다.
+**A06 워커 내부 호출** — 워커는 A04/A05를 호출할 도구를 실행마다 만든다. 이 도구는 `X-Assistant-Internal-Token`(서버 설정 `ASSISTANT_INTERNAL_API_TOKEN`), `X-Assistant-Run-ID`, `X-Assistant-Conversation-ID`를 함께 보낸다. API는 유효한 실행 중 챗봇 작업과 대화를 확인하고, 실패하면 403 `FORBIDDEN`을 반환한다.
 
 - 요청 본문에는 A04 형식의 `request_id`를 보낸다. 서버는 멱등 비교·등록에 서버 비밀과 `run_id`로 파생한 고정 키를 쓰고, 경로 등록과 함께 `route_requests.run_id`를 저장한다. 내부 요청 본문의 해시는 검증을 마친 값과 기본값을 포함해 계산한다.
 - 내부 접수는 202로 `route_request_id`·`route_status:"queued"`·`status_url`·`retry_after_s`·`is_mock`을 반환한다. 경로 토큰은 본문과 헤더에서 생략한다. 같은 실행에서 워커 요청 키를 바꿔도 같은 본문이면 최초 접수 응답을 재사용한다. 목적지·출발 축제·이동 수단 등 본문이 바뀌면 409 `IDEMPOTENCY_CONFLICT`다.
