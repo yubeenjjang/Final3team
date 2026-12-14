@@ -97,6 +97,43 @@ def normalize_diagnosis_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     # aggregate; this also prevents R1 from using a single-slice ratio.
     facts = {key: snapshot[key] for key in _TEN_SECOND_MEASURES if key in snapshot}
     facts.update(_impact(snapshot.get("impact_30s"), refs))
+    baseline = snapshot.get("baseline_30s")
+    if baseline is not None:
+        if not isinstance(baseline, Mapping):
+            raise ValueError("invalid baseline")
+        before = _aware_time(baseline.get("from"))
+        until = _aware_time(baseline.get("to"))
+        if until != start or until - before != timedelta(seconds=30):
+            raise ValueError("baseline is not immediately before detection")
+        clean = {"from": before.isoformat(), "to": until.isoformat(),
+                 "complete": baseline.get("complete") is True,
+                 "p95_aggregation": "max_of_10s_windows_not_raw_30s"}
+        if baseline.get("complete") is True:
+            baseline_refs = baseline.get("metric_ids")
+            if (not isinstance(baseline_refs, list) or len(baseline_refs) != 3 or
+                any(not isinstance(ref, str) or not ref for ref in baseline_refs) or
+                len(set(baseline_refs)) != 3 or set(baseline_refs) & set(refs)):
+                raise ValueError("invalid baseline evidence")
+            clean["metric_ids"] = list(baseline_refs)
+            for key in ("offered_requests", "accepted_count", "valid_completed_count", "rejections", "timeouts", "errors"):
+                value = baseline.get(key)
+                if type(value) is not int or value < 0:
+                    raise ValueError("invalid baseline count")
+                clean[key] = value
+            for key in ("p95_ms", "internal_p95_ms", "upstream_p95_ms", "queue_depth_max", "inflight_max", "valid_completed_rate", "error_rate"):
+                value = baseline.get(key)
+                if value is not None and (type(value) not in (int, float) or not isfinite(value) or value < 0):
+                    raise ValueError("invalid baseline measure")
+                clean[key] = value
+        facts["baseline_30s"] = clean
+    duration = snapshot.get("threshold_exceeded_for_s")
+    if duration is not None:
+        if type(duration) is not int or duration < 0 or duration != detection.get("threshold_exceeded_for_s"):
+            raise ValueError("invalid detection duration")
+        facts["threshold_exceeded_for_s"] = duration
+    # The current server contract has no configured concurrency cap. Preserve
+    # unknown instead of treating observed inflight maxima as server capacity.
+    facts["configured_concurrency_limit"] = None
     facts["observation_scope"] = {
         "detection_window_seconds": 30,
         "representative_window_seconds": 10,

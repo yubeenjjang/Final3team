@@ -100,3 +100,16 @@ def test_diagnosis_receives_raw_detection_p95_and_explicit_window_scopes():
     assert facts["observation_scope"]["representative_window_seconds"] == 10
     assert facts["observation_scope"]["impact_window_seconds"] == 30
     assert facts["observation_scope"]["duplicate_ratio_meaning"] == "lower_bound_not_exact"
+
+
+def test_baseline_is_adjacent_and_retains_unknown_capacity():
+    data = snapshot()
+    data["baseline_30s"] = {**impact(), "from": "2026-12-11T00:59:30+00:00",
+        "to": "2026-12-11T01:00:00+00:00", "metric_ids": ["rqm_b1", "rqm_b2", "rqm_b3"],
+        "p95_ms": 100, "internal_p95_ms": 20, "upstream_p95_ms": 80}
+    result = normalize_diagnosis_snapshot(data)
+    assert result["baseline_30s"]["p95_ms"] == 100
+    assert result["configured_concurrency_limit"] is None
+    data["baseline_30s"]["to"] = "2026-12-11T01:00:10+00:00"
+    with pytest.raises(ValueError):
+        normalize_diagnosis_snapshot(data)
