@@ -29,6 +29,28 @@ def _fake_reply(result, seen):
 
 
 class HealingModelTests(unittest.TestCase):
+    def test_internal_delay_with_normal_current_upstream_can_safely_abstain(self):
+        from agents.healing_flow import prepare_route_recovery_candidate
+        seen = []
+        incident = {"incident_id": "inc-spill", "metric_id": "metric-spill", "sample_count": 40,
+                    "internal_p95_ms": 6700, "upstream_p95_ms": 55, "upstream_status": "normal"}
+        policy = {"incident_id": "inc-spill", "policy_version": "v1",
+                  "allowed": [{"action": "bounded_queue_adjust"}], "not_allowed": [],
+                  "active_actions": [], "limits": {"max_active_actions": 1,
+                  "max_attempts_per_incident": 3, "attempts_used": 0}}
+        reply = {"cause": "uncertain", "reason": "previous windows unavailable",
+                 "evidence_refs": ["metric-spill"]}
+        result = prepare_route_recovery_candidate(
+            incident, policy, policy,
+            lambda context: generate_diagnosis(context, api_key="fixture",
+                urlopen=_fake_reply(reply, seen)),
+            lambda _: self.fail("uncertain cause must not invoke Recovery"))
+        self.assertEqual("cause_uncertain", result["reason"])
+        self.assertIsNone(result["a19_body"])
+        prompt = seen[0][0]["input"][0]["content"]
+        self.assertIn("직전 창 이력이 없거나", prompt)
+        self.assertIn("내부 p95 상승만으로", prompt)
+
     def test_diagnosis_to_recovery_uses_structured_model_decisions(self):
         seen = []
         diagnosis_reply = {"cause": "duplicate_work", "reason": "high duplicate ratio",
