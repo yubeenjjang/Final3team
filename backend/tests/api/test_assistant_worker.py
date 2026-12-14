@@ -93,6 +93,44 @@ def test_question_and_header_values_are_absent_from_logs(client, caplog):
     assert assistant.mask_private_text(private) == "[연락처], [주소], [연락처]"
 
 
+@pytest.mark.parametrize(
+    ("flag", "expected"),
+    [(None, "festival"), ("false", "festival"), ("invalid", "festival"), ("true", "supervisor")],
+)
+def test_worker_child_selects_runner(monkeypatch, flag, expected):
+    if flag is None:
+        monkeypatch.delenv("ASSISTANT_SUPERVISOR_ENABLED", raising=False)
+    else:
+        monkeypatch.setenv("ASSISTANT_SUPERVISOR_ENABLED", flag)
+
+    claim = SimpleNamespace(seconds_left=5)
+    job = object()
+    steps = []
+    queue = SimpleNamespace(load=lambda _: job, step=lambda _, node: steps.append(node))
+    monkeypatch.setattr(assistant_worker, "PostgresAssistantQueue", lambda: queue)
+    monkeypatch.setattr(assistant_worker.signal, "alarm", lambda _: None, raising=False)
+    monkeypatch.setattr(assistant_worker.logging, "disable", lambda _: None)
+
+    def runner(name):
+        def run(received, step):
+            assert received is job
+            step(name)
+            return AgentResult(answer=name)
+
+        return SimpleNamespace(run=run)
+
+    monkeypatch.setattr(assistant_worker, "get_runner", lambda: runner("festival"))
+    monkeypatch.setattr(assistant_worker, "get_supervisor_runner", lambda: runner("supervisor"))
+    receiver, sender = assistant_worker.multiprocessing.Pipe(duplex=False)
+    with receiver, sender:
+        assistant_worker._child(sender, claim)
+        result, retry = receiver.recv()
+
+    assert result.answer == expected
+    assert retry is False
+    assert steps == [expected]
+
+
 def test_default_fallback_and_configured_festival_runner(monkeypatch):
     monkeypatch.delenv("ASSISTANT_FESTIVAL_RUNNER", raising=False)
     def missing(module):
