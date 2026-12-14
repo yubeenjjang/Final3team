@@ -15,7 +15,7 @@ from dotenv import find_dotenv, load_dotenv
 
 from api.errors import ApiError
 from api.jobs.assistant_queue import ATTEMPT_SECONDS, AssistantQueue, Claim, PostgresAssistantQueue
-from api.jobs.assistant_runner import AgentResult, get_runner, is_transient
+from api.jobs.assistant_runner import AgentResult, get_runner, get_supervisor_runner, is_transient
 from api.services import assistant
 
 Attempt = tuple[AgentResult, bool]
@@ -37,7 +37,9 @@ def _child(send: Connection, claim: Claim) -> None:
             if job is None:
                 send.send(_attempt_failure(False))
                 return
-            outcome = get_runner().run(job, lambda node: queue.step(claim, node))
+            supervisor_enabled = os.environ.get("ASSISTANT_SUPERVISOR_ENABLED", "").strip().lower() == "true"
+            runner = get_supervisor_runner() if supervisor_enabled else get_runner()
+            outcome = runner.run(job, lambda node: queue.step(claim, node))
         except Exception as error:
             send.send(_attempt_failure(is_transient(error)))
         else:

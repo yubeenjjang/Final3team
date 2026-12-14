@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
@@ -19,6 +20,7 @@ from api.schemas.healing import (
 )
 
 _WINDOW_SECONDS = {"10s": 10, "1m": 60, "5m": 300, "15m": 900}
+_METRIC_WINDOW = timedelta(seconds=_WINDOW_SECONDS["10s"])
 _IMPACT_COUNTS = (
     "offered_requests", "accepted_count", "valid_completed_count", "rejections", "timeouts", "errors",
 )
@@ -107,46 +109,95 @@ def _series(rows: Sequence[dict], window: Window) -> list[MetricPoint]:
     return series
 
 
+def record_route_metric(metric: RouteMetricInput, *, simulation_id: str | None = None,
+                        test_mode: bool = False) -> str:
+    """완료된 10초 지표를 미연결 상태로 저장합니다. 같은 값의 재시도에는 같은 ID를 반환합니다."""
+    start = metric.window_at.astimezone(timezone.utc)
+    if start.second % _WINDOW_SECONDS["10s"] or start.microsecond:
+        raise ValueError("지표 창은 10초 경계에서 시작해야 합니다.")
+    if start > now() - _METRIC_WINDOW:
+        raise ValueError("완료된 10초 지표만 저장할 수 있어요.")
+    phase_matches = metric.phase != "live" if test_mode else metric.phase == "live"
+    if metric.is_mock != test_mode or not phase_matches:
+        raise ValueError("지표의 phase와 시험 분류를 확인해 주세요.")
+    with store.transaction() as db:
+        if simulation_id is not None and store.simulation(db, simulation_id) is None:
+            raise ApiError(404, "SIMULATION_NOT_FOUND", "부하 시험을 찾을 수 없어요.")
+        return f"rqm_{store.save_metric(db, metric, simulation_id)}"
+
+
+def purge_unlinked_route_metrics(older_than: timedelta) -> int:
+    """보관 기간이 지난 미연결 live 지표를 지우고 삭제 건수를 반환합니다."""
+    if older_than <= timedelta(0):
+        raise ValueError("지표 보관 기간은 0보다 길어야 합니다.")
+    with store.transaction() as db:
+        return store.purge_unlinked_live_metrics(db, now() - older_than)
+
+
+def _stored_detection_metrics(db: Session, refs: Sequence[str], *, at: datetime,
+                              simulation_id: str | None, test_mode: bool) -> list[dict]:
+    ids = []
+    for ref in refs:
+        if not isinstance(ref, str) or not re.fullmatch(r"rqm_[1-9][0-9]{0,18}", ref) or int(ref[4:]) > 2**63 - 1:
+            raise ValueError("저장된 지표의 rqm_ ID를 확인해 주세요.")
+        ids.append(int(ref[4:]))
+    if not ids or len(set(ids)) != len(ids):
+        raise ValueError("서로 다른 저장 지표 ID를 한 개 이상 전달해 주세요.")
+    rows = store.lock_metrics(db, ids)
+    if len(rows) != len(ids):
+        raise ValueError("저장된 지표를 찾을 수 없어요.")
+    if any(row["incident_id"] is not None for row in rows):
+        raise ValueError("이미 다른 사건에 연결된 지표가 있어요.")
+    phases = {"baseline", "fault"} if test_mode else {"live"}
+    if any(row["simulation_id"] != simulation_id or row["is_mock"] != test_mode
+           or row["phase"] not in phases or row["window_at"] + _METRIC_WINDOW > at for row in rows):
+        raise ValueError("지표의 시험 ID·분류·완료 시각을 확인해 주세요.")
+    return rows
+
+
 def record_detection(
-    *, detection: DetectionInput, metrics: Sequence[RouteMetricInput], detection_rule: str,
+    *, detection: DetectionInput, detection_rule: str,
+    metrics: Sequence[RouteMetricInput] | None = None, metric_ids: Sequence[str] | None = None,
     failure_domain: Literal["internal_route", "route_upstream"] = "internal_route",
     detected_at: datetime | None = None, simulation_id: str | None = None, test_mode: bool = False,
     metrics_before: dict | None = None, metrics_baseline: dict | None = None,
 ) -> str:
-    """detector.py: 원시 30초 DetectionInput과 완료된 10초 집계 목록을 저장하고 inc_ ID를 반환합니다.
+    """원시 30초 감지값과 10초 지표를 사건에 연결하고 inc_ ID를 반환합니다.
 
-    DetectionInput은 from/to, sample_count, p95_ms, threshold_exceeded_for_s,
-    sample_status, upstream_status를 받습니다. fault/live 중 관측창에 완전히 포함된 행의
-    rqm_ ID를 근거로 저장합니다. 모의 시험의 metrics에는 baseline 행도 전달할 수 있습니다.
-    metrics_before/baseline은 감지기에서 별도로 계산한 요약이 있으면 전달합니다.
+    실서비스는 metric_ids로 이미 저장된 행을 전달합니다. 모의 시험은 metrics로
+    원본 행을 전달할 수도 있습니다. 관측창에 포함된 fault/live 행을 감지 근거로 저장합니다.
     """
     at = detected_at or now()
-    if at < detection.to_at or any(
-        item.window_at + timedelta(seconds=10) > at or item.is_mock != test_mode
-        or item.phase not in ({"baseline", "fault"} if test_mode else {"live"})
+    if (metrics is None) == (metric_ids is None):
+        raise ValueError("metrics 또는 metric_ids 중 하나를 전달해 주세요.")
+    if metrics is not None and not test_mode:
+        raise ValueError("실서비스 감지에는 저장된 지표의 metric_ids를 전달해 주세요.")
+    if at < detection.to_at or (metrics is not None and any(
+        item.window_at + _METRIC_WINDOW > at or not item.is_mock or item.phase not in {"baseline", "fault"}
         for item in metrics
-    ):
+    )):
         raise ValueError("감지 시각·지표 완료 시각·시험 분류를 확인해 주세요.")
     incident_id = _id("inc")
     with store.transaction() as db:
         if simulation_id is not None and store.simulation(db, simulation_id) is None:
             raise ApiError(404, "SIMULATION_NOT_FOUND", "부하 시험을 찾을 수 없어요.")
-        ids = []
-        evidence = []
-        for metric in sorted(metrics, key=lambda item: item.window_at):
-            metric_id = store.add_metric(db, metric, simulation_id)
-            ids.append(metric_id)
-            if (metric.phase in store.DETECTION_PHASES and metric.window_at >= detection.from_at
-                    and metric.window_at + timedelta(seconds=10) <= detection.to_at):
-                evidence.append(f"rqm_{metric_id}")
+        if metric_ids is not None:
+            rows = _stored_detection_metrics(db, metric_ids, at=at, simulation_id=simulation_id, test_mode=test_mode)
+        else:
+            rows = [dict(metric_id=store.add_metric(db, metric, simulation_id),
+                         phase=metric.phase, window_at=metric.window_at)
+                    for metric in sorted(metrics, key=lambda item: item.window_at)]
+        rows.sort(key=lambda row: (row["window_at"], row["metric_id"]))
+        evidence = [_metric_id(row) for row in rows if row["phase"] in store.DETECTION_PHASES
+                    and detection.from_at <= row["window_at"] <= detection.to_at - _METRIC_WINDOW]
         snapshot = {
             "detection": {**detection.model_dump(mode="json", by_alias=True), "evidence_refs": evidence},
             "metrics_before": {**(metrics_before or {}), "p95_ms": detection.p95_ms},
             "metrics_baseline": metrics_baseline,
         }
         store.add_incident(db, incident_id, failure_domain, simulation_id, test_mode, detection_rule, at, snapshot)
-        if ids:
-            store.link_metrics(db, incident_id, ids)
+        if rows:
+            store.link_metrics(db, incident_id, [row["metric_id"] for row in rows])
         store.append_event(db, incident_id, None, "open", at, "detector", None, "detected")
     return incident_id
 
@@ -244,8 +295,28 @@ def _diagnosis_impact(rows: Sequence[dict], detection: dict, start: datetime, en
     }
 
 
+def _diagnosis_baseline(rows: Sequence[dict], start: datetime, end: str) -> dict:
+    counts = dict.fromkeys(_IMPACT_COUNTS)
+    valid_rate = error_rate = None
+    if rows:
+        counts = {key: sum(row[key] for row in rows) for key in _IMPACT_COUNTS}
+        offered = counts["offered_requests"]
+        valid_rate = _ratio(counts["valid_completed_count"], offered)
+        error_rate = _ratio(counts["rejections"] + counts["timeouts"] + counts["errors"], offered)
+    maxima = {key: _max(rows, key) for key in _MAXIMA}
+    for key in ("p95_ms", "internal_p95_ms", "upstream_p95_ms"):
+        if maxima[key] is not None:
+            maxima[key] = float(maxima[key])
+    return {
+        "from": start.isoformat(), "to": end,
+        "complete": [row["window_at"] for row in rows] == [start + i * _METRIC_WINDOW for i in range(3)],
+        "metric_ids": [_metric_id(row) for row in rows], **counts, **maxima,
+        "valid_completed_rate": valid_rate, "error_rate": error_rate,
+    }
+
+
 def build_diagnosis_input(incident_id: str) -> dict | None:
-    """원시 관측, 대표 10초 지표와 30초 영향 집계. 일치하는 완료 행이 없으면 None."""
+    """원시 감지값, 대표 10초 지표, 장애 영향과 직전 30초 평상시 집계를 반환합니다."""
     with store.transaction(read_only=True) as db:
         incident = _require_incident(db, incident_id)
         detection = incident["before_metrics"].get("detection") or {}
@@ -259,12 +330,18 @@ def build_diagnosis_input(incident_id: str) -> dict | None:
             return None
         metric = rows[-1]
         impact = _diagnosis_impact(rows, detection, start, end)
+        baseline_start = start - 3 * _METRIC_WINDOW
+        baseline = _diagnosis_baseline(store.baseline_metrics(db, incident, baseline_start, start),
+                                       baseline_start, detection["from"])
     point = _series([metric], "10s")[0].model_dump(mode="json")
     point["queue_depth"] = point.pop("queue_depth_max")
     return {**point, "incident_id": incident_id, "detection_rule": incident["detection_rule"],
             "detection": detection, "sample_count": detection["sample_count"],
             "p95_ms": detection["p95_ms"], "upstream_status": detection["upstream_status"],
-            "evidence_refs": [_metric_id(metric)], "impact_30s": impact}
+            "evidence_refs": [_metric_id(metric)], "impact_30s": impact, "baseline_30s": baseline,
+            "threshold_exceeded_for_s": detection.get("threshold_exceeded_for_s"),
+            "configured_concurrency_limit": None,
+            "configured_concurrency_limit_reason": "귀가 경로 서비스에 동시 처리 수 한도 설정이 없어요."}
 
 
 def _check_evidence(db: Session, incident: dict, refs: Sequence[str]) -> None:
