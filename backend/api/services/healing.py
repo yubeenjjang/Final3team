@@ -295,8 +295,28 @@ def _diagnosis_impact(rows: Sequence[dict], detection: dict, start: datetime, en
     }
 
 
+def _diagnosis_baseline(rows: Sequence[dict], start: datetime, end: str) -> dict:
+    counts = dict.fromkeys(_IMPACT_COUNTS)
+    valid_rate = error_rate = None
+    if rows:
+        counts = {key: sum(row[key] for row in rows) for key in _IMPACT_COUNTS}
+        offered = counts["offered_requests"]
+        valid_rate = _ratio(counts["valid_completed_count"], offered)
+        error_rate = _ratio(counts["rejections"] + counts["timeouts"] + counts["errors"], offered)
+    maxima = {key: _max(rows, key) for key in _MAXIMA}
+    for key in ("p95_ms", "internal_p95_ms", "upstream_p95_ms"):
+        if maxima[key] is not None:
+            maxima[key] = float(maxima[key])
+    return {
+        "from": start.isoformat(), "to": end,
+        "complete": [row["window_at"] for row in rows] == [start + i * _METRIC_WINDOW for i in range(3)],
+        "metric_ids": [_metric_id(row) for row in rows], **counts, **maxima,
+        "valid_completed_rate": valid_rate, "error_rate": error_rate,
+    }
+
+
 def build_diagnosis_input(incident_id: str) -> dict | None:
-    """원시 관측, 대표 10초 지표와 30초 영향 집계. 일치하는 완료 행이 없으면 None."""
+    """원시 감지값, 대표 10초 지표, 장애 영향과 직전 30초 평상시 집계를 반환합니다."""
     with store.transaction(read_only=True) as db:
         incident = _require_incident(db, incident_id)
         detection = incident["before_metrics"].get("detection") or {}
@@ -310,12 +330,18 @@ def build_diagnosis_input(incident_id: str) -> dict | None:
             return None
         metric = rows[-1]
         impact = _diagnosis_impact(rows, detection, start, end)
+        baseline_start = start - 3 * _METRIC_WINDOW
+        baseline = _diagnosis_baseline(store.baseline_metrics(db, incident, baseline_start, start),
+                                       baseline_start, detection["from"])
     point = _series([metric], "10s")[0].model_dump(mode="json")
     point["queue_depth"] = point.pop("queue_depth_max")
     return {**point, "incident_id": incident_id, "detection_rule": incident["detection_rule"],
             "detection": detection, "sample_count": detection["sample_count"],
             "p95_ms": detection["p95_ms"], "upstream_status": detection["upstream_status"],
-            "evidence_refs": [_metric_id(metric)], "impact_30s": impact}
+            "evidence_refs": [_metric_id(metric)], "impact_30s": impact, "baseline_30s": baseline,
+            "threshold_exceeded_for_s": detection.get("threshold_exceeded_for_s"),
+            "configured_concurrency_limit": None,
+            "configured_concurrency_limit_reason": "귀가 경로 서비스에 동시 처리 수 한도 설정이 없어요."}
 
 
 def _check_evidence(db: Session, incident: dict, refs: Sequence[str]) -> None:

@@ -155,6 +155,18 @@ def metrics(db: Session, start: datetime, end: datetime, *, incident_id: str | N
     return rows(db, query + " ORDER BY window_at, metric_id", **params)
 
 
+def baseline_metrics(db: Session, incident: dict, start: datetime, end: datetime) -> list[dict[str, Any]]:
+    return rows(db, """
+        SELECT * FROM public.route_query_metrics
+        WHERE simulation_id IS NOT DISTINCT FROM :sid AND phase = :phase AND is_mock = :test_mode
+          AND (incident_id IS NULL OR incident_id = :iid)
+          AND window_at >= :start AND window_at <= :last_completed_start
+        ORDER BY window_at, metric_id
+    """, sid=incident["simulation_id"], phase="baseline" if incident["injected_test"] else "live",
+        test_mode=incident["injected_test"], iid=incident["incident_id"], start=start,
+        last_completed_start=end - timedelta(seconds=10))
+
+
 def evidence_matches(db: Session, incident_id: str, refs: set[str],
                      start: datetime | None, end: datetime | None) -> bool:
     # Compare textual IDs to avoid accepting alternate spellings or overflowing BIGINT.

@@ -578,6 +578,81 @@ def test_diagnosis_impact_aggregates_three_windows(healing_db, make_incident):
     }
 
 
+def test_diagnosis_baseline_aggregates_preceding_live_windows(healing_db, make_simulation):
+    sid, _ = make_simulation()
+    start = datetime(2025, 1, 16, tzinfo=timezone.utc)
+    refs = []
+    for offset, p95, queue, inflight, upstream in [
+        (-30, 700, 1, 4, 120), (-20, 600, 3, 5, 180), (-10, 500, 2, 6, None),
+    ]:
+        item = live_metric(start + timedelta(seconds=offset), p95=p95, queue=queue).model_copy(update={
+            "inflight_max": inflight, "upstream_p95_ms": upstream,
+        })
+        refs.append(healing.record_route_metric(item))
+    healing.record_route_metric(live_metric(start - timedelta(seconds=40), p95=9000))
+    healing.record_route_metric(live_metric(start - timedelta(seconds=20), p95=9000), simulation_id=sid)
+    impact_refs = [healing.record_route_metric(live_metric(start + timedelta(seconds=offset)))
+                   for offset in (0, 10, 20)]
+    iid = detect_live(start, [*impact_refs, refs[-1]])
+
+    inputs = healing.build_diagnosis_input(iid)
+    assert inputs["baseline_30s"] == {
+        "from": (start - timedelta(seconds=30)).isoformat(), "to": inputs["detection"]["from"],
+        "metric_ids": refs, "complete": True,
+        "offered_requests": 60, "accepted_count": 57, "valid_completed_count": 54,
+        "rejections": 3, "timeouts": 3, "errors": 0, "valid_completed_rate": 0.9, "error_rate": 0.1,
+        "p95_ms": 700, "internal_p95_ms": 300, "upstream_p95_ms": 180, "queue_depth_max": 3, "inflight_max": 6,
+    }
+    assert inputs["impact_30s"]["metric_ids"] == impact_refs and inputs["impact_30s"]["complete"] is True
+    assert inputs["evidence_refs"] == impact_refs[-1:]
+    assert inputs["detection_rule"] == healing.incident_detail(iid).detection_rule == "p95_ms > 3000 for 30s"
+    assert inputs["threshold_exceeded_for_s"] == inputs["detection"]["threshold_exceeded_for_s"] == 30
+    assert inputs["inflight_max"] == 20 and inputs["configured_concurrency_limit"] is None
+    assert inputs["configured_concurrency_limit_reason"]
+
+
+@pytest.mark.parametrize("has_window", [True, False], ids=["partial", "empty"])
+def test_diagnosis_baseline_reports_only_observed_values(healing_db, has_window):
+    start = datetime(2025, 1, 17 if has_window else 18, tzinfo=timezone.utc)
+    foreign = healing.record_route_metric(live_metric(start - timedelta(seconds=30)))
+    detect_live(start - timedelta(seconds=40), [foreign])
+    refs = []
+    if has_window:
+        item = live_metric(start - timedelta(seconds=20)).model_copy(update={
+            "offered_requests": 0, "accepted_count": 0, "valid_completed_count": 0, "rejections": 0,
+            "timeouts": 0, "errors": 0, "unique_route_keys": 0, "p95_ms": None, "internal_p95_ms": None,
+            "upstream_p95_ms": None, "queue_depth_max": None, "inflight_max": 0,
+        })
+        refs.append(healing.record_route_metric(item))
+    iid = detect_live(start, [healing.record_route_metric(live_metric(start + timedelta(seconds=20)))])
+
+    baseline = healing.build_diagnosis_input(iid)["baseline_30s"]
+    assert datetime.fromisoformat(baseline["from"]) == start - timedelta(seconds=30)
+    assert datetime.fromisoformat(baseline["to"]) == start
+    assert baseline["complete"] is False and baseline["metric_ids"] == refs
+    for key in ("offered_requests", "accepted_count", "valid_completed_count", "rejections", "timeouts", "errors",
+                "inflight_max"):
+        assert baseline[key] == (0 if has_window else None)
+    for key in ("valid_completed_rate", "error_rate", "p95_ms", "internal_p95_ms", "upstream_p95_ms", "queue_depth_max"):
+        assert baseline[key] is None
+
+
+def test_diagnosis_baseline_reads_only_baseline_phase_for_simulation(make_simulation):
+    sid, start = make_simulation()
+    past = start - timedelta(seconds=30)
+    refs = [healing.record_route_metric(metric(past + timedelta(seconds=offset), "baseline", p95=1500),
+                                        simulation_id=sid, test_mode=True) for offset in (0, 10, 20)]
+    healing.record_route_metric(metric(past, "fault", p95=9000), simulation_id=sid, test_mode=True)
+    impact_ref = healing.record_route_metric(metric(start + timedelta(seconds=20)), simulation_id=sid, test_mode=True)
+    iid = healing.record_detection(detection=detection_window(start), metric_ids=[refs[0], impact_ref],
+                                   detection_rule="simulated", simulation_id=sid, test_mode=True)
+
+    assert refs_for(iid) == [impact_ref]
+    baseline = healing.build_diagnosis_input(iid)["baseline_30s"]
+    assert baseline["metric_ids"] == refs and baseline["complete"] is True
+    assert baseline["p95_ms"] == 1500 and baseline["offered_requests"] == 60
+
+
 def test_diagnosis_impact_filters_phase_evidence_incident_and_window(make_simulation, make_incident):
     sid, start = make_simulation()
     other, other_sid, _ = make_incident(empty=True)

@@ -773,7 +773,9 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 10초보다 큰 창은 UTC 경계 기준으로 묶으며 시험·구간(`phase`)·모의 여부별로 행을 나눈다. 건수는 합계, 큐·동시 처리량·p95 계열 값은 최댓값이며 `p95_aggregation: "max_of_windows"`를 표시한다. `summary.p95_ms`도 조회한 10초 p95의 최댓값이다. 여러 10초 행을 묶을 때 정확히 계산할 수 없는 `p50_ms`·`unique_route_keys`·`duplicate_ratio`는 `null`이다. 묶은 지표의 `metric_id`는 `null`이고 `evidence_refs`에 원본 `rqm_…` ID를 담는다. 유효 완료율은 유효한 경로를 10초 안에 받은 요청 수를 보낸 전체 요청 수로 나눈 값이다. 오류율은 거절·시간 초과·오류 건수를 전체 요청 수로 나눈 값이다. 분모가 0이면 비율은 `null`이다.
 
-5-4절의 서버 내부 Diagnosis 입력 `impact_30s`는 중복률 하한을 별도 필드로 제공한다.
+서버는 평상시에도 `record_route_metric(metric, *, simulation_id=None, test_mode=False)`로 완료된 10초 지표를 저장한다. 실서비스 지표는 `phase="live"`, `is_mock=false`로 전달한다. 새 행은 사건에 연결되기 전에도 A16에서 시간으로 조회할 수 있다. 같은 시험 ID·구간 종류·시작 시각에 저장값이 같으면 재시도 시 기존 `rqm_…` ID를 반환한다. `duplicate_ratio`의 저장 정밀도는 소수점 4자리다. 값이 다르거나 미래·미완료 창 또는 10초 경계를 벗어난 시각을 전달하면 `ValueError`로 거절한다. `purge_unlinked_route_metrics(older_than)`은 현재 시각에서 양의 보관 기간을 뺀 시점보다 시작이 이른 미연결 `live` 행을 삭제하고 건수를 반환한다.
+
+5-4절의 서버 내부 Diagnosis 입력은 감지 구간의 `impact_30s`와 직전 구간의 `baseline_30s`를 제공한다.
 
 ```json
 {
@@ -903,10 +905,13 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 **감지기와 Diagnosis 연결**
 
-- `backend/api/services/healing.py`의 `record_detection(detection=…, metrics=…, detection_rule=…, detected_at=…, simulation_id=…, test_mode=…)`에 원시 `DetectionInput`과 완료된 `RouteMetricInput` 목록을 넘긴다. `DetectionInput`은 `from`·`to`·`sample_count`·`p95_ms`·`threshold_exceeded_for_s`·`sample_status`(`valid`·`insufficient_sample`)·`upstream_status`(`normal`·`degraded`·`unknown`)를 받는다. 각 `RouteMetricInput`은 `window_at`과 A16의 10초 집계 원본 값(`phase`·건수·지연·큐·`is_mock` 포함)을 받는다. `metrics_baseline`, `metrics_before`에 별도 요약값을 전달할 수 있다. 반환값은 새 `inc_…` ID다.
+- 실서비스 감지기는 `backend/api/services/healing.py`의 `record_detection(detection=…, metric_ids=…, detection_rule=…, detected_at=…, simulation_id=…, test_mode=…)`에 저장된 10초 행의 `rqm_…` ID를 넘긴다. 각 행의 시험 ID·시험 여부·`phase`가 감지 호출과 일치하고 감지 시각까지 창이 끝나 있어야 한다. 다른 사건에 연결된 행, 없는 행, 중복 ID, 분류나 시각이 맞지 않는 행을 전달하면 `ValueError`로 거절한다. 사건과 행 연결은 한 트랜잭션에서 처리한다. 감지 구간에 완전히 포함된 `live`·`fault` 행을 `detection.evidence_refs`에 시간순으로 담는다. 반환값은 새 `inc_…` ID다.
+- 모의 시험의 `metrics` 인자에는 `RouteMetricInput` 목록을 넘겨 `baseline`·`fault` 행을 사건과 함께 저장할 수 있다. 각 행은 `window_at`과 A16의 10초 집계 원본 값(`phase`·건수·지연·큐·`is_mock` 포함)을 받는다. `DetectionInput`은 `from`·`to`·`sample_count`·`p95_ms`·`threshold_exceeded_for_s`·`sample_status`(`valid`·`insufficient_sample`)·`upstream_status`(`normal`·`degraded`·`unknown`)를 받는다. `metrics_baseline`과 `metrics_before`에는 별도 요약값을 전달할 수 있다.
 - `build_diagnosis_input(incident_id)`는 A15 감지값과 A16의 10초 지표를 묶는다. 대표 `metric_id`는 A15의 `detection.evidence_refs`에 포함된 동일 사건·관측 구간의 행 중 가장 최근 완료 행이다. 해당 행이 없으면 `None`을 반환한다. Diagnosis의 `queue_depth`는 A16의 `queue_depth_max`, `upstream_status`는 감지 기록을 사용한다. 상위 `p95_ms`와 `sample_count`는 원시 30초 값을 쓴다. `record_diagnosis`는 사실·가설·미확인 항목·실제 근거 ID를 받아 `diag_…` ID를 돌려준다.
 - 서버 내부 입력의 `impact_30s`는 감지 기록의 `from`·`to`를 그대로 담는다. 같은 사건의 `[from, to)`에 완전히 포함된 `live`·`fault` 10초 완료 행 중 `detection.evidence_refs`에 있는 행을 사용한다. `metric_ids`는 선택된 행을 `window_at`·`metric_id` 순으로 담는다. 10초 칸마다 행이 정확히 하나면 `complete`는 `true`다. 빠지거나 겹치는 칸이 있으면 `complete`는 `false`이며 사건 전체의 영향은 미확인이다. 이때도 선택된 행 기준 집계값을 제공한다. 상위 `evidence_refs`는 대표 행 ID 한 개를 담는다.
 - `offered_requests`·`accepted_count`·`valid_completed_count`·`rejections`·`timeouts`·`errors`는 각각 합계다. `valid_completed_rate`는 완료 합계를, `error_rate`는 거절·시간 초과·오류 합계를 전체 요청 합계로 나눈 값이다. `duplicate_ratio_rule`은 `1 - sum(unique_route_keys)/sum(offered_requests)`다. 여러 창에 걸쳐 같은 키를 중복 집계할 수 있어 이 식은 `duplicate_ratio_lower_bound`에 중복률 하한을 제공한다. 전체 요청이 0이면 세 비율 모두 `null`이다. 고유 키 수가 비어 있거나 하한이 0~1 범위를 벗어나면 하한은 `null`이다.
+- `baseline_30s`는 감지 `from`을 끝으로 하는 직전 30초의 `from`·`to`와 시간순 `metric_ids`를 담는다. 같은 시험 ID와 시험 여부의 미연결 행 또는 동일 사건 행을 읽는다. 실서비스는 `live`, 모의 시험은 `baseline`에서 읽는다. 10초 창 3개가 모두 있을 때만 `complete=true`다. 관측된 행의 건수 6개와 두 비율은 `impact_30s`와 같은 방식으로 계산한다. `p95_ms`·`internal_p95_ms`·`upstream_p95_ms`·`queue_depth_max`·`inflight_max`는 관측된 창별 값의 최댓값이다. 사용 가능한 값이 없거나 비율의 분모가 0이면 결과는 `null`이다. `complete=false`인 경우 관측된 행의 부분 집계다.
+- 서버 내부 Diagnosis 입력의 `threshold_exceeded_for_s`와 `detection_rule`은 사건에 저장된 값을 쓴다. `configured_concurrency_limit`은 귀가 경로 서버 설정의 동시 처리 한도다. 설정이 없으면 `null`과 `configured_concurrency_limit_reason`을 반환한다. `inflight_max`는 관측된 동시 처리 수다.
 
 ### 5-5. 허용 조치 allowlist (1차 시연 후보)
 
