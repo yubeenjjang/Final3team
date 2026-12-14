@@ -1,0 +1,60 @@
+{
+  "source_commit": "1f2a6fd",
+  "scope": "probe aggregate crosscheck only; not DB diagnosis or model judgment",
+  "results": [
+    {
+      "scenario": "internal_delay",
+      "phase": "baseline",
+      "aggregate_matches": true,
+      "requests": 120,
+      "valid_rate": 1.0,
+      "max_internal_p95_estimate_ms": 8.2,
+      "max_upstream_p95_ms": 55.08
+    },
+    {
+      "scenario": "internal_delay",
+      "phase": "fault",
+      "aggregate_matches": true,
+      "requests": 120,
+      "valid_rate": 1.0,
+      "max_internal_p95_estimate_ms": 4017.53,
+      "max_upstream_p95_ms": 55.11
+    },
+    {
+      "scenario": "internal_delay",
+      "phase": "after_action",
+      "aggregate_matches": true,
+      "requests": 120,
+      "valid_rate": 1.0,
+      "max_internal_p95_estimate_ms": 7.93,
+      "max_upstream_p95_ms": 55.08
+    },
+    {
+      "scenario": "upstream_delay",
+      "phase": "baseline",
+      "aggregate_matches": true,
+      "requests": 120,
+      "valid_rate": 1.0,
+      "max_internal_p95_estimate_ms": 7.41,
+      "max_upstream_p95_ms": 55.07
+    },
+    {
+      "scenario": "upstream_delay",
+      "phase": "fault",
+      "aggregate_matches": true,
+      "requests": 120,
+      "valid_rate": 1.0,
+      "max_internal_p95_estimate_ms": 5.99,
+      "max_upstream_p95_ms": 2055.08
+    },
+    {
+      "scenario": "upstream_delay",
+      "phase": "after_action",
+      "aggregate_matches": true,
+      "requests": 120,
+      "valid_rate": 1.0,
+      "max_internal_p95_estimate_ms": 6.94,
+      "max_upstream_p95_ms": 55.06
+    }
+  ]
+}
