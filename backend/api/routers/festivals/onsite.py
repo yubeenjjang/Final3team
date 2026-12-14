@@ -3,6 +3,7 @@
 - A90 응원봉 모드: GET /festivals/{festival_id}/glow
 - A86~A89 축제 빙고·오늘의 축제 카드
 - A91 현장 모드용 내 빙고판 목록: GET /festivals/{festival_id}/bingo/mine
+- A92 앱 머리 "● 현장" 알약용 진행 중인 내 축제: GET /me/onsite-festivals
 """
 import time
 from collections.abc import Callable
@@ -15,15 +16,19 @@ from starlette.concurrency import run_in_threadpool
 
 from api.auth.tokens import unauthorized, uses_auth_db
 from api.deps import Authorization, CurrentUser, get_current_user
-from api.mocks.store import auth_lock
+from api.mocks.store import auth_lock, favorites_by_user
 from api.realtime import chat_socket as realtime
-from api.repositories.bingo import MemoryBingo, MockBingo, RawBoard, SqlBingo, kst_date
+from api.repositories.bingo import (
+    MemoryBingo, MockBingo, OnsiteCandidate, RawBoard, SqlBingo, kst_date, mock_onsite_candidates,
+    sql_onsite_candidates,
+)
 from api.routers.festivals.catalog import get_festival
 from api.errors import ApiError
 from api.schemas.bingo import BOARD_ID_PATTERN, BingoBoard, BingoCard, BingoCell, BingoCreate, BingoMine
 from api.schemas.festivals import FESTIVAL_ID_PATTERN
-from api.schemas.onsite import GlowResponse
+from api.schemas.onsite import GlowResponse, OnsiteFestival, OnsiteFestivals
 from api.services import bingo_rules, onsite_glow
+from api.services.festival_lookup import find_festival
 from api.services.mock_auth import authenticated_access
 from shared.db.session import service_db_session
 
@@ -164,3 +169,37 @@ async def get_card(board_id: BoardId, user_id: BingoUser) -> BingoCard:
         date=kst_date(board.created_at), done=done, lines=lines, people=people,
         phrase=bingo_rules.card_phrase(lines, done), closed=board.status == "closed",
     )
+
+
+# ---------------------------------------------------------------- A92
+ONSITE_LIMIT = 5
+
+
+def _candidates(user_id: UUID | str) -> list[OnsiteCandidate]:
+    if isinstance(user_id, UUID):
+        with service_db_session() as db:
+            return sql_onsite_candidates(db, user_id)
+    with auth_lock:
+        saved = sorted(favorites_by_user.get(user_id, {}).items(), key=lambda item: item[1].sequence, reverse=True)
+    return mock_onsite_candidates(memory, user_id, [festival_id for festival_id, _ in saved])
+
+
+@router.get("/me/onsite-festivals")
+async def my_onsite_festivals(user_id: BingoUser, response: Response) -> OnsiteFestivals:
+    """A92 진행 중인 내 축제(빙고 진행 중 → 오늘 동행 약속 → 찜 순서, 최대 5곳). 없으면 빈 목록.
+
+    위치(GPS)는 쓰지 않는다. 앱 머리의 "● 현장" 알약이 이 목록으로 보일지 정한다.
+    """
+    response.headers["Cache-Control"] = "private, no-store"
+    items: list[OnsiteFestival] = []
+    for candidate in await run_in_threadpool(_candidates, user_id):
+        festival = await find_festival(candidate.festival_id)
+        if festival is None or festival.event_status != "ongoing":
+            continue
+        items.append(OnsiteFestival(
+            festival_id=festival.festival_id, name=festival.name, reasons=candidate.reasons,
+            bingo_done=candidate.bingo_done, meet_at=candidate.meet_at,
+        ))
+        if len(items) == ONSITE_LIMIT:
+            break
+    return OnsiteFestivals(items=items)
