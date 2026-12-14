@@ -159,6 +159,7 @@ class _RouteRecord:
     source_type: str = "fresh"
     control: ControlSnapshot = field(default_factory=ControlSnapshot)
     crowd_v2: dict[str, object] | None = field(default=None, repr=False)
+    run_id: str | None = None
 
 
 _RouteOutcome = _CachedRoute | ProviderResult | _Failure
@@ -172,14 +173,6 @@ def uses_real_routes() -> bool:
 def _stored_route_token(secret: bytes, route_id: str) -> str:
     token = hmac.digest(secret, f"route-token:{route_id}".encode(), "sha256")
     return "rrt_" + b32encode(token).decode()[:24]
-
-
-def stored_route_access_token(route_id: str, expected_hash: str | None, submitted_at: datetime) -> str | None:
-    secret = os.environ.get("ROUTE_KEY_SECRET")
-    if not uses_real_routes() or not secret or not expected_hash or datetime.now(KST) >= submitted_at + TOKEN_TTL:
-        return None
-    token = _stored_route_token(secret.encode(), route_id)
-    return token if hmac.compare_digest(expected_hash, token_hash(token)) else None
 
 
 class RealRouteService:
@@ -210,28 +203,41 @@ class RealRouteService:
         self._flights: dict[str, asyncio.Task[_PrimaryResult]] = {}
 
     async def create_route(
-        self, direction: RouteDirection, request: RouteRequest, body: dict[str, object]
+        self, direction: RouteDirection, request: RouteRequest, body: dict[str, object],
+        *, run_id: str | None = None,
     ) -> tuple[int, dict[str, object]]:
-        if os.environ.get("ROUTE_PROVIDER") == "kakao_car" and request.travel_mode not in {"car", "taxi"}:
-            raise ApiError(400, "ROUTE_INVALID", "현재는 카카오 자동차 테스트 모드입니다. 이동 수단을 자동차로 선택해 주세요.")
+        if run_id is None:
+            self._validate_mode(request)
         request_key = self._private_hash("request-id", f"{direction}:{request.request_id}")
         body_hash = self._private_hash("request-body", json.dumps(body, sort_keys=True))
         if self._store is not None:
-            return await self._create_db_route(direction, request, request_key, body_hash)
+            return await self._create_db_route(direction, request, request_key, body_hash, run_id=run_id)
 
         control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
         record = self._request_keys.get(request_key)
         if record is None:
-            record = self._register(direction, request, request_key, body_hash, control)
+            if run_id is not None:
+                self._validate_mode(request)
+            record = self._register(direction, request, request_key, body_hash, control, run_id=run_id)
+        elif record.run_id != run_id:
+            raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
         elif not hmac.compare_digest(record.body_hash, body_hash):
             raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
-        elif record.control.version != control.version:
+        elif run_id is None and record.control.version != control.version:
             return 200, self._control_changed(record.route_id, request.festival_id, control)
         return await self._submit_registered(record, request)
+
+    @staticmethod
+    def _validate_mode(request: RouteRequest) -> None:
+        if os.environ.get("ROUTE_PROVIDER") == "kakao_car" and request.travel_mode not in {"car", "taxi"}:
+            raise ApiError(400, "ROUTE_INVALID", "현재는 카카오 자동차 테스트 모드입니다. 이동 수단을 자동차로 선택해 주세요.")
 
     async def _submit_registered(
         self, record: _RouteRecord, request: RouteRequest,
     ) -> tuple[int, dict[str, object]]:
+        if record.run_id is not None:
+            record.accepted = True
+            return 202, self._accepted_payload(record.direction, record.route_id)
         secondary = None
         task = record.task
         if task is not None and not record.accepted:
@@ -243,7 +249,7 @@ class RealRouteService:
                 record.accepted = True
 
         if record.accepted:
-            return 202, self._accepted_payload(record)
+            return 202, self._accepted_payload(record.direction, record.route_id, record.access_token)
         result = secondary or self._record_result(record)
         if result is not None:
             control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
@@ -268,6 +274,13 @@ class RealRouteService:
         if self._store is not None:
             return self._db_token(route_id)
         return self._records[route_id].access_token
+
+    def assistant_return_id(self, request_id: str, run_id: str) -> str | None:
+        request_key = self._private_hash("request-id", f"return:{request_id}")
+        if self._store is not None:
+            return self._store.assistant_return_id(request_key, run_id)
+        record = self._request_keys.get(request_key)
+        return record.route_id if record is not None and record.run_id == run_id else None
 
     def live_candidates_for_selection(self, route_id: str) -> list[dict[str, object]] | None:
         cached = self._db_match_results.get(route_id)
@@ -316,13 +329,14 @@ class RealRouteService:
 
     def _register(
         self, direction: RouteDirection, request: RouteRequest, request_key: str, body_hash: str,
-        control: ControlSnapshot,
+        control: ControlSnapshot, *, run_id: str | None = None,
     ) -> _RouteRecord:
         route_id = _new_id("rr_")
         while route_id in self._records:
             route_id = _new_id("rr_")
         record = self._new_record(direction, request, request_key, body_hash, route_id, _random_id("rrt_", 24))
         record.control = control
+        record.run_id = run_id
         self._records[route_id] = record
         self._request_keys[record.request_key] = record
         record.task = asyncio.create_task(self._process(record))
@@ -350,12 +364,20 @@ class RealRouteService:
 
     async def _create_db_route(
         self, direction: RouteDirection, request: RouteRequest, request_key: str, body_hash: str,
+        *, run_id: str | None = None,
     ) -> tuple[int, dict[str, object]]:
         assert self._store is not None
-        existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash)
+        if run_id is None:
+            existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash)
+        else:
+            existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash, run_id=run_id)
         if existing is not None:
+            if run_id is not None:
+                return 202, self._accepted_payload(direction, existing)
             return await asyncio.to_thread(self._replay, direction, existing)
 
+        if run_id is not None:
+            self._validate_mode(request)
         festival = await find_festival(request.festival_id)
         self._validate_festival(request, festival)
         assert festival is not None
@@ -363,10 +385,11 @@ class RealRouteService:
         record = self._new_record(direction, request, request_key, body_hash, route_id, self._db_token(route_id))
         record.festival = festival
         record.control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
+        record.run_id = run_id
         origin_type, origin_hash = self._place_fields(request.origin)
         destination_type, destination_hash = self._place_fields(request.destination)
         created = await asyncio.to_thread(self._store.register, {
-            "route_id": route_id, "request_id": request_key, "body_hash": body_hash,
+            "route_id": route_id, "request_id": request_key, "run_id": run_id, "body_hash": body_hash,
             "token_hash": token_hash(record.access_token), "direction": direction,
             "festival_id": festival.festival_id, "festival_lat": festival.lat, "festival_lng": festival.lng,
             "origin_type": origin_type, "origin_hash": origin_hash,
@@ -377,8 +400,13 @@ class RealRouteService:
             "now": record.depart_at,
         })
         if not created:
-            existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash)
+            if run_id is None:
+                existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash)
+            else:
+                existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash, run_id=run_id)
             assert existing is not None
+            if run_id is not None:
+                return 202, self._accepted_payload(direction, existing)
             return await asyncio.to_thread(self._replay, direction, existing)
         record.task = asyncio.create_task(self._process(record))
         return await self._submit_registered(record, request)
@@ -784,15 +812,18 @@ class RealRouteService:
             return {"type": "festival", "lat": float(request["festival_lat"]), "lng": float(request["festival_lng"])}
         return {"type": "place"}
 
-    def _accepted_payload(self, record: _RouteRecord) -> dict[str, object]:
-        return {
-            "route_request_id": record.route_id,
+    @staticmethod
+    def _accepted_payload(direction: RouteDirection, route_id: str, token: str | None = None) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "route_request_id": route_id,
             "route_status": "queued",
-            "status_url": f"/api/v1/routes/{record.direction}/{record.route_id}",
-            "route_access_token": record.access_token,
+            "status_url": f"/api/v1/routes/{direction}/{route_id}",
             "retry_after_s": _RETRY_AFTER_S,
             "is_mock": False,
         }
+        if token is not None:
+            payload["route_access_token"] = token
+        return payload
 
     def _status_payload(self, record: _RouteRecord) -> dict[str, object]:
         result = self._record_result(record)
