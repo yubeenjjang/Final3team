@@ -33,6 +33,21 @@
 - 시간 초과 요청은 측정기가 10초에 기다림을 멈춘 시점의 상태가 `processing`이다.
 - 지연을 받을 호출은 seed로 정해지는 추첨이라, 같은 seed면 같은 비율이 나온다.
 
+### 전면 장애 사례 (다영님 요청으로 추가)
+
+장애 구간에서 공급원 호출 **전부**를 12초 늦췄다(`--fault-delay-s 12 --fault-ratio 1.0`).
+
+| 파일 | 부하 시험 ID | 정상 | 장애 구간 | 주입 종료 |
+|---|---|---|---|---|
+| `RESULT-2026-12-14-upstream_outage.json` | `sim_Y00VODEIZ90F848WLS6O` | 120건, 유효 완료율 1.0 | 120건, 유효 11 · 시간 초과 109 → 유효 완료율 0.09 | 120건, 유효 완료율 1.0 |
+
+- 장애 구간 첫 두 창은 유효 완료가 0건이라 `p95_ms`·`internal_p95_ms`가 `null`(미측정)이다. 0이 아니다.
+- **주입을 끈 뒤에도 지연이 남았다.** 장애 구간 세 번째 창에서 유효 완료 11건의 p95가 약 9.9초였고, 주입 종료 첫 창의 p95도 약 6.7초였다. 두 창 모두 공급원은 정상(약 55ms)이었다.
+  - 원인: 공급원 호출과 서버의 다른 단계(통제 정보 조회, 저장, 결과 조회)가 **같은 기본 작업 스레드 묶음**(`asyncio.to_thread`)을 쓴다. 이 컴퓨터에서 그 수는 19개다. 12초짜리 호출이 스레드를 다 붙잡으면 관계없는 단계도 줄을 선다. 실제로 54~55초에 제출된 요청들이 67.2초에 한꺼번에 끝났다.
+  - 그래서 공급원 장애가 `internal_p95_ms` 상승으로 보일 수 있다. Diagnosis가 이 경우를 내부 병목으로 잘못 나눌 위험이 있다.
+  - 주의: 실제 TMAP 연결의 HTTP 시간 한도는 5초(`api/providers/tmap.py`)다. 시험용 공급원은 이 한도 없이 12초를 기다리므로, 이 번짐은 실제보다 크게 나왔을 수 있다. 실제 공급원이 5초에 끊길 때의 모습(오류·대체 공급원 전환)은 이 도구가 아직 재현하지 않는다.
+- 장애 주입은 호출이 **시작될 때**의 단계를 따른다. 장애 구간에 줄을 섰다가 주입 종료 뒤에 시작된 호출은 늦춰지지 않는다.
+
 ## 파일 구조
 
 - `manifest`: 시험 ID, 비교군, 시나리오, seed, 속도, 단계 길이, 장애 종류·크기·비율, 코드 커밋, 한계
@@ -60,6 +75,7 @@ uv run --with-requirements api/requirements.txt \
   python -m tests.load.w106_route_fault_probe --fault upstream_delay --output /tmp/w106-upstream.json
 # 옵션: --fault internal_delay, --scenario duplicate_keys, --rps, --phase-s, --fault-delay-s, --fault-ratio, --seed
 # 시간 초과 사례: --fault upstream_delay --fault-delay-s 12 --fault-ratio 0.3
+# 전면 장애 사례: --fault upstream_delay --fault-delay-s 12 --fault-ratio 1.0
 ```
 
 시험 ID와 시각은 실행마다 달라진다. 목적지 배정은 seed로 같게 재현된다.
