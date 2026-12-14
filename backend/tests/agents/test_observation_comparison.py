@@ -50,3 +50,25 @@ def test_invalid_probe_comparisons_are_rejected(case):
         fault["windows"][0]["metric_id"] = fault["windows"][1]["metric_id"]
     with pytest.raises(ValueError):
         compare_probe_observations(phase("baseline", 6, 55), fault)
+
+
+def test_unmeasured_latency_does_not_hide_total_outage():
+    fault = phase("fault", 6, 55)
+    for row in fault["windows"]:
+        row.update(valid_completed_count=0, timeouts=10, p95_ms=None,
+                   internal_p95_ms=None, upstream_p95_ms=None)
+    fault["impact_30s"].update(valid_completed_count=0, timeouts=30,
+                                valid_completed_rate=0.0, error_rate=1.0)
+    result = compare_probe_observations(phase("baseline", 6, 55), fault)
+    assert result["valid_completed_rate_delta"] == -1
+    assert result["error_rate_delta"] == 1
+    assert result["latency_delta_ms"]["p95_ms"] is None
+    assert result["fault"]["latency_measured_windows"]["p95_ms"] == 0
+
+
+def test_partial_latency_coverage_is_not_a_complete_delta():
+    fault = phase("fault", 2006, 55)
+    fault["windows"][0]["p95_ms"] = None
+    result = compare_probe_observations(phase("baseline", 6, 55), fault)
+    assert result["fault"]["latency_measured_windows"]["p95_ms"] == 2
+    assert result["latency_delta_ms"]["p95_ms"] is None

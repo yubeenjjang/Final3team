@@ -39,22 +39,29 @@ def compare_probe_observations(baseline, fault):
                 raise ValueError("aggregate mismatch")
         values = {}
         for key in ("p95_ms", "internal_p95_ms", "upstream_p95_ms"):
-            if any(type(row.get(key)) not in (int, float) or not isfinite(row[key]) or row[key] < 0 for row in rows):
+            if any(key not in row or row[key] is not None and (
+                type(row[key]) not in (int, float) or not isfinite(row[key]) or row[key] < 0
+            ) for row in rows):
                 raise ValueError("invalid latency")
-            values[key] = max(row[key] for row in rows)
+            measured = [row[key] for row in rows if row[key] is not None]
+            values[key] = max(measured) if measured else None
         phases.append({"metric_ids": ids, "max_of_10s_p95_ms": values,
                        "valid_completed_rate": impact["valid_completed_rate"],
                        "error_rate": impact["error_rate"],
                        "counts": {key: impact[key] for key in (
                            "offered_requests", "accepted_count", "valid_completed_count",
                            "rejections", "timeouts", "errors")},
-                       "latency_population": "probe_valid_completions_only"})
+                       "latency_population": "probe_valid_completions_only",
+                       "latency_measured_windows": {key: sum(row[key] is not None for row in rows)
+                                                    for key in values}})
     if len(run_ids) != 1:
         raise ValueError("probe runs differ")
     return {"source": "w106_probe", "simulation_id": next(iter(run_ids)), "recovery_authorized": False,
             "internal_latency_is_estimate": True,
             "baseline": phases[0], "fault": phases[1],
-            "latency_delta_ms": {key: phases[1]["max_of_10s_p95_ms"][key] - phases[0]["max_of_10s_p95_ms"][key]
+            "latency_delta_ms": {key: (phases[1]["max_of_10s_p95_ms"][key] - phases[0]["max_of_10s_p95_ms"][key]
+                                      if phases[1]["latency_measured_windows"][key] == 3
+                                      and phases[0]["latency_measured_windows"][key] == 3 else None)
                                  for key in phases[0]["max_of_10s_p95_ms"]},
             "valid_completed_rate_delta": phases[1]["valid_completed_rate"] - phases[0]["valid_completed_rate"],
             "error_rate_delta": phases[1]["error_rate"] - phases[0]["error_rate"]}
