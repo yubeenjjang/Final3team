@@ -48,3 +48,14 @@ def test_rejects_out_of_range_settings():
         run(fault="cpu_spike")
     with pytest.raises(ValueError):
         run(fault="upstream_delay", phase_s=10, window_s=10)  # 단계마다 창 3개가 안 됨
+
+
+def test_fault_ratio_delays_only_part_of_requests_and_records_server_settings():
+    result = run(fault="upstream_delay", rps=20, phase_s=1.5, window_s=0.5, fault_delay_s=0.6,
+                 fault_ratio=0.5)
+    rows = [row for row in result["requests"] if 1.5 <= row["t"] < 3.0]  # 장애 단계에 보낸 요청
+    slow = sum(row["completion_ms"] > 500 for row in rows) / len(rows)
+    assert 0.2 < slow < 0.8  # 절반 안팎만 느려짐: 완료율 저하 사례를 만들 수 있다
+    settings = result["manifest"]["server_settings"]
+    assert settings["request_limit_s"] == 10 and settings["queue_depth"].startswith("미확인")
+    assert result["manifest"]["fault"]["ratio"] == 0.5

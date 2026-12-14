@@ -42,11 +42,19 @@ COUNTS = ("offered_requests", "accepted_count", "valid_completed_count", "reject
 
 
 class FaultState:
-    """지금 단계에서 넣을 지연(초). 부하 실행기가 단계마다 바꾼다."""
+    """지금 단계에서 넣을 지연(초)과 그 지연을 받을 호출 비율. 부하 실행기가 단계마다 바꾼다."""
 
-    def __init__(self) -> None:
+    def __init__(self, ratio: float = 1.0, seed: int = 0) -> None:
         self.upstream_s = 0.0
         self.internal_s = 0.0
+        self.ratio, self._rng, self._lock = ratio, random.Random(seed), Lock()
+
+    def hit(self) -> bool:
+        """이번 호출에 지연을 넣을지. ratio=1이면 항상, 그 밖은 seed로 재현되는 추첨."""
+        if self.ratio >= 1:
+            return True
+        with self._lock:
+            return self._rng.random() < self.ratio
 
 
 class TimedProvider(LocalProvider):
@@ -58,7 +66,7 @@ class TimedProvider(LocalProvider):
 
     def query(self, query):
         started = self.clock()
-        self.delay_s = self.base_s + self.fault.upstream_s
+        self.delay_s = self.base_s + (self.fault.upstream_s if self.fault.upstream_s and self.fault.hit() else 0.0)
         result = super().query(query)
         with self.log_lock:
             self.calls_log.append({"t": started, "ms": (self.clock() - started) * 1000,
@@ -184,17 +192,17 @@ def impact_30s(windows: list[dict], window_s: float) -> dict | None:
 
 def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s: float = 30.0,
         window_s: float = 10.0, base_delay_s: float = 0.05, fault_delay_s: float = 2.0,
-        seed: int = 4801, festival_id: str = "fst_000001") -> dict:
+        seed: int = 4801, festival_id: str = "fst_000001", fault_ratio: float = 1.0) -> dict:
     if fault not in ("upstream_delay", "internal_delay"):
         raise ValueError("장애 종류는 upstream_delay 또는 internal_delay입니다")
     if scenario not in ("unique_keys", "duplicate_keys"):
         raise ValueError("시나리오는 unique_keys 또는 duplicate_keys입니다")
     if not (0 < rps <= 50 and window_s > 0 and phase_s >= 3 * window_s and 0 <= base_delay_s <= 1
-            and 0 < fault_delay_s <= 8):
-        raise ValueError("rps 0~50, 단계 길이 ≥ 창 3개, 기본 지연 0~1초, 장애 지연 0~8초가 필요합니다")
+            and 0 < fault_delay_s <= 15 and 0 < fault_ratio <= 1):
+        raise ValueError("rps 0~50, 단계 길이 ≥ 창 3개, 기본 지연 0~1초, 장애 지연 0~15초, 장애 비율 0~1이 필요합니다")
     rng = random.Random(seed)  # 목적지 배정만 seed로 재현한다. 부하 시험 ID는 실행마다 새로 만든다
     sim_id = _simulation_id(random.Random())
-    clock, state = time.monotonic, FaultState()
+    clock, state = time.monotonic, FaultState(fault_ratio, seed)
     names = ("ROUTE_PROVIDER", "ROUTE_STORE", "ROUTE_RATE_LIMIT_PER_MIN", "FESTIVAL_DATA")
     saved_env = {name: os.environ.get(name) for name in names}
     saved_service, saved_limit = real_routes.get_service, route_rate_limit.state
@@ -209,7 +217,7 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
         original_snapshot = service._control_snapshot
 
         def slow_snapshot(festival):  # 서버 안쪽 단계(통제 정보 조회)에 지연을 넣는다
-            if state.internal_s:
+            if state.internal_s and state.hit():
                 time.sleep(state.internal_s)
             return original_snapshot(festival)
 
@@ -256,11 +264,20 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
         "manifest": {
             "tool": "w106_route_fault_probe", "simulation_id": sim_id, "comparison_arm": "B0",
             "scenario": scenario, "seed": seed, "offered_rps": rps, "phase_s": phase_s, "window_s": window_s,
-            "phases": list(PHASES), "fault": {"type": fault, "delay_s": fault_delay_s, "phase": "fault"},
+            "phases": list(PHASES), "fault": {"type": fault, "delay_s": fault_delay_s, "ratio": fault_ratio, "phase": "fault",
+                                "ratio_unit": "공급원 호출 또는 통제 정보 조회 1회"},
             "base_provider_delay_s": base_delay_s, "completion_limit_s": COMPLETION_LIMIT_S,
             "cache_state": "cold", "upstream": "mock_adapter", "code_version": commit,
             "festival_id": festival_id, "started_at": t0_wall.isoformat(),
             "client_inflight_peak": inflight["peak"],
+            "server_settings": {  # 측정기 동시 요청 수(client_inflight_peak)와 따로 본다
+                "route_rate_limit_per_min": 100000, "route_rate_limit_default": 10,
+                "sync_wait_s": real_routes._SYNC_WAIT_S, "request_limit_s": real_routes._REQUEST_LIMIT_S,
+                "flight_limit_s": real_routes._FLIGHT_LIMIT_S,
+                "route_concurrency_limit": "명시 설정 없음(경로 서비스에 동시 처리 제한 코드 없음)",
+                "worker_threads": f"asyncio 기본 실행기 min(32, CPU+4) = {min(32, (os.cpu_count() or 1) + 4)}",
+                "queue_depth": "미확인(서버만 알 수 있음)",
+            },
             "limitations": ("측정기 관측값이며 서버 DB 지표(route_query_metrics)가 아님. internal_p95_ms는 "
                             "완료 시간에서 같은 목적지의 공급원 호출 시간을 뺀 추정치. internal_delay는 서버의 통제 정보 조회 "
                             "단계 1회마다 들어가며, 접수와 결과 조회에서 각각 거치므로 지연이 주입값보다 크게 보일 수 "
@@ -280,11 +297,12 @@ def main() -> None:
     parser.add_argument("--rps", type=float, default=4.0)
     parser.add_argument("--phase-s", type=float, default=30.0)
     parser.add_argument("--fault-delay-s", type=float, default=2.0)
+    parser.add_argument("--fault-ratio", type=float, default=1.0, help="장애 단계에서 지연을 받을 호출 비율(0~1)")
     parser.add_argument("--seed", type=int, default=4801)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     result = run(fault=args.fault, scenario=args.scenario, rps=args.rps, phase_s=args.phase_s,
-                 fault_delay_s=args.fault_delay_s, seed=args.seed)
+                 fault_delay_s=args.fault_delay_s, seed=args.seed, fault_ratio=args.fault_ratio)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for phase, impact in result["impact_30s"].items():
         if impact:
