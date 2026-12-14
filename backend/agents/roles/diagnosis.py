@@ -55,6 +55,8 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
         "detection_window_seconds": 30, "representative_window_seconds": 10,
         "impact_window_seconds": 30 if "offered_requests" in facts else None,
         "internal_upstream_latency_and_queue": "representative_10s",
+        "internal_latency_measurement": "w49_observed_db_work_only",
+        "queue_depth_measurement": "unavailable",
         "duplicate_ratio_meaning": "lower_bound_not_exact",
     }:
         p95 = incident.get("p95_ms")

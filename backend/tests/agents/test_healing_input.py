@@ -100,6 +100,8 @@ def test_diagnosis_receives_raw_detection_p95_and_explicit_window_scopes():
     assert facts["observation_scope"]["representative_window_seconds"] == 10
     assert facts["observation_scope"]["impact_window_seconds"] == 30
     assert facts["observation_scope"]["duplicate_ratio_meaning"] == "lower_bound_not_exact"
+    assert facts["observation_scope"]["internal_latency_measurement"] == "w49_observed_db_work_only"
+    assert facts["observation_scope"]["queue_depth_measurement"] == "unavailable"
 
 
 def test_baseline_is_adjacent_and_retains_unknown_capacity():

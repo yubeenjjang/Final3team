@@ -35,6 +35,9 @@ _RECOVERY_SCHEMA = {
     "additionalProperties": False,
 }
 _DIAGNOSIS_INSTRUCTIONS = (
+    "W49의 internal_latency_measurement=w49_observed_db_work_only는 관측한 DB 처리 구간의 합이며 "
+    "전체 내부 대기·계산 지연이 아닙니다. W106의 전체 시간 차감 추정치와 동일시하지 마세요. "
+    "queue_depth_measurement=unavailable이면 큐 깊이를 추정하지 마세요. "
     "baseline_30s는 감지 직전 구간이며 정상 상태가 보장된 기준값이 아닙니다. "
     "그 구간에도 장애가 진행 중일 수 있습니다. baseline의 10초 p95 최댓값과 "
     "감지 원시 30초 p95는 집계 방식이 달라 직접적인 증감률이나 임계값 비교를 하지 마세요. "
