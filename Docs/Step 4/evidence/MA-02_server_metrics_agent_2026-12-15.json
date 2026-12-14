@@ -1,0 +1,82 @@
+{
+  "responses": {
+    "200": 80,
+    "202": 140
+  },
+  "live_windows": 12,
+  "new_incidents": 1,
+  "impact_30s": {
+    "from": "2026-12-14T17:47:50Z",
+    "to": "2026-12-14T17:48:20Z",
+    "complete": true,
+    "metric_ids": [
+      "rqm_805",
+      "rqm_806",
+      "rqm_807"
+    ],
+    "offered_requests": 60,
+    "accepted_count": 60,
+    "valid_completed_count": 60,
+    "rejections": 0,
+    "timeouts": 0,
+    "errors": 0,
+    "valid_completed_rate": 1.0,
+    "error_rate": 0.0,
+    "duplicate_ratio_lower_bound": 0.0,
+    "duplicate_ratio_rule": "1 - sum(unique_route_keys)/sum(offered_requests)"
+  },
+  "baseline_30s": {
+    "from": "2026-12-14T17:47:20+00:00",
+    "to": "2026-12-14T17:47:50Z",
+    "complete": true,
+    "metric_ids": [
+      "rqm_802",
+      "rqm_803",
+      "rqm_804"
+    ],
+    "offered_requests": 60,
+    "accepted_count": 60,
+    "valid_completed_count": 60,
+    "rejections": 0,
+    "timeouts": 0,
+    "errors": 0,
+    "queue_depth_max": null,
+    "inflight_max": 8,
+    "p95_ms": 3514.181,
+    "internal_p95_ms": 5.149,
+    "upstream_p95_ms": 3500.507,
+    "valid_completed_rate": 1.0,
+    "error_rate": 0.0
+  },
+  "detection": {
+    "to": "2026-12-14T17:48:20Z",
+    "from": "2026-12-14T17:47:50Z",
+    "p95_ms": 3514.558,
+    "sample_count": 60,
+    "evidence_refs": [
+      "rqm_805",
+      "rqm_806",
+      "rqm_807"
+    ],
+    "sample_status": "valid",
+    "upstream_status": "unknown",
+    "threshold_exceeded_for_s": 30
+  },
+  "agent_decision": "defer",
+  "agent_reason": "cause_uncertain",
+  "agent_called": true,
+  "a19_body_created": false,
+  "incident_id": "inc_01M9TTQBV5RAPPNG11YQY70K48",
+  "representative_matches_last_evidence": true,
+  "impact_refs_match": true,
+  "baseline_health_status": "unverified_pre_detection_window",
+  "recovery_record_counts": {
+    "recovery_plans": 0,
+    "recovery_reservations": 0,
+    "recovery_attempts": 0
+  },
+  "product_commit": "248059e",
+  "main_commit": "3f83785",
+  "model_mode": "fixed_uncertain_judgment",
+  "provider_mode": "fake_provider_with_3.5s_delay"
+}
