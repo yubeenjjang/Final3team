@@ -1,12 +1,16 @@
 from datetime import date, datetime
 import re
+from typing import Literal
 
-from sqlalchemy import RowMapping, case, func, or_, select
+from sqlalchemy import RowMapping, case, func, literal, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
 from api.ingestion.festivals.normalize import KST, TOURAPI_CATEGORIES
 from api.ingestion.festivals.store import FESTIVAL_SOURCES, FESTIVALS, SOURCE_ID
-from api.schemas.festivals import FestivalDetail, FestivalListItem, FestivalPage, FestivalQuery
+from api.schemas.festivals import (
+    DiscoverFestivalPage, FestivalDetail, FestivalListItem, FestivalPage, FestivalQuery,
+    RecentFestivalItem, RecentFestivalPage, RegionCode,
+)
 from api.services.admin_festivals import ADMIN_IMAGE_CREDIT, ADMIN_SOURCE_ID
 from shared.db.session import user_db_session
 
@@ -118,6 +122,60 @@ async def list_festivals(query: FestivalQuery) -> FestivalPage:
             )
             items = [FestivalListItem.model_validate(_response_values(row)) for row in page.mappings()]
     return FestivalPage(items=items, total=total, page=query.page, page_size=query.page_size, is_mock=False)
+
+
+async def list_recent_festivals(
+    region: RegionCode | Literal["ALL"], page: int, page_size: int,
+) -> RecentFestivalPage:
+    status = _event_status(datetime.now(KST).date())
+    filters = [*_PUBLIC, status.not_in(("cancelled", "ended"))]
+    if region != "ALL":
+        filters.append(_F.region_code == region)
+
+    offset = (page - 1) * page_size
+    items: list[RecentFestivalItem] = []
+    async with user_db_session(user_id=None) as db:
+        await db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        count = await db.execute(select(func.count()).select_from(FESTIVALS).where(*filters))
+        total = count.scalar_one()
+        if offset < total:
+            rows = await db.execute(
+                select(*_list_columns(status), _F.published_at)
+                .where(*filters)
+                .order_by(_F.published_at.desc(), _F.festival_id.asc())
+                .offset(offset)
+                .limit(page_size)
+            )
+            items = [RecentFestivalItem.model_validate({
+                **_response_values(row), "published_at": row.published_at.astimezone(KST),
+            }) for row in rows.mappings()]
+    return RecentFestivalPage(items=items, total=total, page=page, page_size=page_size, is_mock=False)
+
+
+async def list_discover_festivals(
+    region: RegionCode | Literal["ALL"], page: int, page_size: int, seed: str,
+) -> DiscoverFestivalPage:
+    status = _event_status(datetime.now(KST).date())
+    filters = [*_PUBLIC, status.not_in(("cancelled", "ended"))]
+    if region != "ALL":
+        filters.append(_F.region_code == region)
+
+    offset = (page - 1) * page_size
+    items: list[FestivalListItem] = []
+    async with user_db_session(user_id=None) as db:
+        await db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        count = await db.execute(select(func.count()).select_from(FESTIVALS).where(*filters))
+        total = count.scalar_one()
+        if offset < total:
+            rows = await db.execute(
+                select(*_list_columns(status))
+                .where(*filters)
+                .order_by(func.md5(literal(f"{seed}:") + _F.festival_id).asc(), _F.festival_id.asc())
+                .offset(offset)
+                .limit(page_size)
+            )
+            items = [FestivalListItem.model_validate(_response_values(row)) for row in rows.mappings()]
+    return DiscoverFestivalPage(items=items, seed=seed, total=total, page=page, page_size=page_size, is_mock=False)
 
 
 async def get_festival(festival_id: str) -> FestivalDetail | None:

@@ -364,7 +364,7 @@ Content-Type: application/json
 | `NOTICE_NOT_APPROVED` / `ALREADY_ENDED` | 409 | 수동 종료를 요청한 공지가 승인 대기·반려 상태이거나 이미 종료됨 |
 | `NOTICE_STORE_UNAVAILABLE` | 503 | 공지 저장소에 연결할 수 없음. 재시도 가능 |
 | `ROUTE_CONTROL_CHANGED` | 200 (A04·A05·A25 상태의 `error`) | 생성 뒤 통제 버전이 바뀐 경로. 기존 요청 ID를 반환하고 새 요청 ID로 조회를 안내 |
-| `ROUTE_ACCESS_EXPIRED` | 200 (A04·A25 POST의 `error`) | DB 모드에서 접수 10분 이후 동일 요청 재전송. 기존 `route_request_id`를 반환, `retryable=false`(4-3절) |
+| `ROUTE_ACCESS_EXPIRED` | 200 (A04·A25 POST의 `error`, A06-1의 `route.code`) | A04·A25의 DB 모드에서 접수 10분 이후 동일 요청을 재전송하면 기존 `route_request_id`를 반환한다. A06-1은 접수 10분이 지난 연결 경로를 `failed`로 표시한다. |
 | `TOOL_TIMEOUT` | — (도구 출력) | 도구 호출 제한 시간 초과 (6-5) |
 | `ROUTE_SECONDARY_SYNC_ONLY` | 200 (A05의 `error`) | 2차(카카오맵) 결과는 저장할 수 없어 비동기로 전달 불가 → 새로 요청 (6-7절) |
 | `ROUTE_CONTROL_UNVERIFIED` | 200 (경고) | 경로는 있으나 공식 통제 반영 여부 확인 불가 — 오류가 아니라 `notices`에 표시 |
@@ -477,11 +477,11 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | **호출 목적** | 축제가 끝난 뒤 축제장(또는 사용자가 바꾼 출발 위치)에서 목적지까지 돌아가는 경로를 요청 (FR-R13 · 1차 시연 필수). 호출 주체: 귀가 화면(직접), Route Agent(도구 `request_return_route` 경유) |
-| 2 | **요청 헤더** | `Content-Type: application/json`(필수) · `X-Request-ID: req_…`(선택, 없으면 서버 생성) · `Authorization`(선택, 로그인 사용자면) |
+| 2 | **요청 헤더** | `Content-Type: application/json`(필수) · `X-Request-ID: req_…`(선택, 없으면 서버 생성) · `Authorization`(로그인 화면 호출 시 선택) · 워커 호출은 아래 내부 헤더 3개 |
 | 3 | **경로·쿼리** | 없음 |
 | 4 | **요청 본문** | 아래 '요청 필드 명세'와 예시 |
 | 5 | **검증·권한** | 형식은 8-1절 `ReturnRouteRequest`(422). 같은 `request_id`·본문이면 기존 요청으로 응답하고 본문이 다르면 409. 새 요청은 축제 존재(404) → 출발이 축제 장소면 축제 좌표 있음(400 `FESTIVAL_LOCATION_UNKNOWN`) → 목적지 해석(400 `ROUTE_INVALID`)을 검사. 인증 없음(anonymous 허용), 요청 수 제한(429) |
-| 6 | **정상 응답** | `200` 제한 시간 안에 끝남(`ready` 또는 `unavailable`. TMAP `ready`일 때만 경로 후보와 `X-Route-Access-Token` 응답 헤더 제공) / `202` 아직 처리 중(`queued`·`processing`, 상태 조회 URL·본문의 `route_access_token`·`retry_after_s` 제공, 토큰 수명 10분은 DB 저장 모드) |
+| 6 | **정상 응답** | 화면 호출은 `200` 제한 시간 안에 끝남(`ready` 또는 `unavailable`, 카카오맵을 제외한 동기 `ready`는 `X-Route-Access-Token` 헤더 제공) 또는 `202` 처리 중(상태 조회 URL·본문의 `route_access_token`·`retry_after_s` 제공, 토큰 수명 10분은 DB 저장 모드). 워커의 접수와 재시도는 아래 내부 202 응답을 사용한다. |
 | 7 | **오류 응답** | 아래 '오류 응답 표' |
 | 8 | **실행 규칙** | **동기 대기 3초**(넘으면 그때까지의 상태로 202 반환, 처리는 계속) · **전체 처리 제한 10초**(넘으면 `route_status=timed_out` — 202 뒤에는 A05로 확인, 3초 안에 판정되면 504) (모두 초기값) · 길찾기 어댑터 1회 호출 상한 TMAP 5초·카카오 3초(8-4절) · 1차 공급원 실패 때 **2차 공급원으로 1회** — **어떤 응답을 실패로 보고 넘길지는 [기록 10-3](evidence/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidence오류응답_정리md) 표가 유일한 기준**(시간 초과·429·5xx·403 키 오류·TMAP `result.status` 12–14 등). 단 카카오(2차)는 **동기 3초 안에 끝날 때만** 결과를 줄 수 있으므로, 1차가 3초 안에 실패하지 않으면(예: 5초 시간 초과) 202 뒤 `ROUTE_SECONDARY_SYNC_ONLY`로 끝냄(6-7절) · 우리 요청 잘못(400/404/409/422)은 재시도 없음 · 같은 `request_id`는 처음 만든 `route_request_id`를 돌려줌(멱등) · 8-3절 |
 
@@ -500,6 +500,12 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 - 버스 차내 혼잡은 **지역이 붐빈다는 근거로 쓰지 않는다**(버스 승객은 지나가는 사람). 처음부터 다 보여 주지 않고, 사용자가 경로를 고른 뒤 그 경로의 버스에만 보여 준다.
 
 **동작 규칙** — A04의 동기 `ready` 응답은 `X-Route-Access-Token` 헤더로 후보 선택용 토큰을 전달한다(카카오맵 제외). 202 응답은 기존 `route_access_token` 본문 필드를 사용한다. 선택 후 화면은 A05에 `candidate_id`와 조회 토큰을 보내며, 해당 후보의 `mode_evidence.bus_crowding`을 읽는다.
+
+**A06 워커 내부 호출** — 워커는 A04/A05를 호출할 도구를 실행마다 만든다. 이 도구는 `X-Assistant-Internal-Token`(서버 설정 `ASSISTANT_INTERNAL_API_TOKEN`), `X-Assistant-Run-ID`, `X-Assistant-Conversation-ID`를 함께 보낸다. API는 유효한 실행 중 챗봇 작업과 대화를 확인하고, 실패하면 403 `FORBIDDEN`을 반환한다.
+
+- 요청 본문에는 A04 형식의 `request_id`를 보낸다. 서버는 멱등 비교·등록에 서버 비밀과 `run_id`로 파생한 고정 키를 쓰고, 경로 등록과 함께 `route_requests.run_id`를 저장한다. 내부 요청 본문의 해시는 검증을 마친 값과 기본값을 포함해 계산한다.
+- 내부 접수는 202로 `route_request_id`·`route_status:"queued"`·`status_url`·`retry_after_s`·`is_mock`을 반환한다. 경로 토큰은 본문과 헤더에서 생략한다. 같은 실행에서 워커 요청 키를 바꿔도 같은 본문이면 최초 접수 응답을 재사용한다. 목적지·출발 축제·이동 수단 등 본문이 바뀌면 409 `IDEMPOTENCY_CONFLICT`다.
+- 워커는 실제 처리 상태를 A05로 확인한다. A05에서 다시 열 수 없는 카카오 결과만 확보한 경우 `ROUTE_SECONDARY_SYNC_ONLY`를 사용한다.
 
 **추천 기준과 점수 (기획서 FR-R01–R05 '고급 5유형'과 같은 이름, 비율 미정, Should)**
 
@@ -663,7 +669,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | 호출 목적 | 202로 접수된 귀가 요청의 처리 상태·결과 확인(FR-R14), 사용자가 선택한 귀가 후보의 버스 혼잡 확인. 화면 폴링, Route Agent(`get_route_request_status`) |
-| 2 | 요청 헤더 | `X-Request-ID`(선택) · `X-Route-Access-Token: rrt_…`(필수, 요청 때 받은 조회 토큰, DB 모드에서 접수 후 10분 유효) |
+| 2 | 요청 헤더 | `X-Request-ID`(선택) · 화면 호출은 `X-Route-Access-Token: rrt_…`(필수). A06 워커 호출은 A04와 같은 내부 헤더 3개를 보낸다. |
 | 3 | 경로·쿼리 | `route_request_id`: string, 필수, `^rr_[0-9A-Za-z]{6,26}$` · `candidate_id`: 선택 쿼리, string, 최대 16자, `^c[1-9][0-9]*$`. 화면에서 경로를 선택한 뒤 전달한다. |
 | 4 | 요청 본문 | 없음 |
 | 5 | 검증·권한 | 형식 오류 422 · 토큰 없음 401 · 다른 요청의 토큰 403 · 없는 ID 404. DB 저장 모드(`ROUTE_STORE=db`)의 조회 토큰은 접수 후 10분 유효하며 만료 시 401이다. 기본 메모리 모드와 모의 모드는 별도의 시간 만료를 검사하지 않고, 서버 메모리에 해당 요청 기록이 남아 있는 동안 토큰 일치 여부를 검사한다([기록 17-3](evidence/API_구현_검증기록.md#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)) |
@@ -672,6 +678,8 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 8 | 실행 규칙 | 조회는 멱등이며 DB 모드는 조회 중 만료된 TMAP 본문을 정리할 수 있음. 폴링 간격 2초·최대 5회(초기값), 그 뒤엔 '확인 불가' 안내 |
 
 실제 경로의 메모리 모드에서 경로 결과의 60초 보관 시간은 조회 토큰 유효기간과 별개다. 토큰으로 A05를 호출해도 결과가 만료되어 `ROUTE_RESULT_EXPIRED`가 나올 수 있으며, 서버 재시작으로 요청 기록이 사라지면 조회할 수 없다.
+
+**A06 워커 내부 조회** — `X-Assistant-Internal-Token`·`X-Assistant-Run-ID`·`X-Assistant-Conversation-ID`로 유효한 실행을 확인한다. 해당 작업이 만든 귀가 경로 또는 A06 접수에서 승인한 `context.route_request_id`만 조회할 수 있다. 서버가 조회에 필요한 경로 토큰을 내부에서 처리하며 워커 응답에는 넣지 않는다. 내부 조회는 DB·메모리·모의 모드에서 최초 접수 10분이 지나면 401 `UNAUTHORIZED`다.
 
 **상태별 응답 예시 (모두 200)**
 
@@ -749,36 +757,46 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 ### 5-1. 경로 조회 지표: `GET /api/v1/admin/route-metrics` (A16)
 
-| # | 칸 | 명세 |
-|---|---|---|
-| 1 | 호출 목적 | 귀가 조회의 시간창별 지표. 운영 화면 그래프, Diagnosis(`get_route_metrics`)의 원인 구분 근거 (FR-O01, H01) |
-| 2 | 요청 헤더 | `Authorization: Bearer <operator 또는 service>`(필수) · `X-Request-ID` |
-| 3 | 경로·쿼리 | 아래 표 |
-| 4 | 요청 본문 | 없음 |
-| 5 | 검증·권한 | 401 / 403 / 형식 422 / `incident_id`·`simulation_id`가 없는 ID면 404 |
-| 6 | 정상 응답 | 200 `{window, from, to, filter, summary, series[], evidence_refs[]}` — 데이터가 없으면 `series:[]`, `summary`의 숫자는 null |
-| 7 | 오류 응답 | 401 / 403 / 404 `INCIDENT_NOT_FOUND`·`SIMULATION_NOT_FOUND` / 422 `VALIDATION_ERROR` |
-| 8 | 실행 규칙 | 조회만(멱등). DB `route_query_metrics`(10초 단위 행)를 `window` 단위로 묶음. **p95는 행끼리 평균 낼 수 없어** 묶을 때는 각 창 p95의 최댓값을 쓰고 `p95_aggregation:"max_of_windows"`로 표시. 최대 범위 24시간(초기값) |
+운영자·관리자 인증(`Authorization: Bearer …`)이 필요하다. 요청 본문은 없다.
 
-| 쿼리 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `incident_id` | string | 없음 | 주면 그 사건의 `detected_at` 앞 5분 – `closed_at`(없으면 지금) 구간 |
-| `simulation_id` | string | 없음 | 주면 그 시험 전체 구간 |
-| `phase` | string | 없음 | `live`·`baseline`·`fault`·`after_action` |
-| `window` | string | `5m` | `10s`·`1m`·`5m`·`15m` |
-| `from`·`to` | string(datetime) | 최근 15분 | `incident_id`·`simulation_id`가 있으면 무시 |
-
-| `series[]`·`summary` 필드 | 타입 | DB `route_query_metrics` |
+| 쿼리 | 기본값 | 설명 |
 |---|---|---|
-| `window_at`(series만)·`phase` | string | `window_at`·`phase` |
-| `offered_requests`·`accepted_count`·`valid_completed_count` | int | 같은 이름 |
-| `valid_route_rate` | number(0–1) | 계산 `valid_completed_count ÷ offered_requests` (**접수·HTTP 200은 성공에 넣지 않음**) |
-| `rejections`·`timeouts`·`errors`, `error_rate` | int, number | 같은 이름, 계산 `(rejections+timeouts+errors) ÷ offered_requests` |
-| `unique_route_keys`·`duplicate_ratio`·`backend_execution_count`·`shared_request_count`·`cache_hits` | int·number | 같은 이름 (중복·병합 판단 근거) |
-| `queue_depth_max`·`inflight_max` | int | 같은 이름 |
-| `p50_ms`·`p95_ms`·`upstream_p95_ms`·`internal_p95_ms` | number | 같은 이름 (외부·내부 지연 분리) |
-| `is_mock` | boolean | 같은 이름 |
-| `metric_id`(series만) | string | `rqm_` + `metric_id` — 복구 결정의 근거 ID로 씀 |
+| `incident_id` | 없음 | `^inc_[0-9A-Za-z]{6,26}$`. 사건에 연결된 지표를 감지 5분 전부터 종료 시각 또는 현재까지 조회한다. |
+| `simulation_id` | 없음 | `^sim_[0-9A-Za-z]{6,26}$`. 시험만 지정하면 시험 시작부터 종료 시각 또는 현재까지 조회한다. 두 ID를 함께 지정할 때 사건이 그 시험에 속해야 한다. |
+| `phase` | 없음 | `live`·`baseline`·`fault`·`after_action` |
+| `window` | `5m` | `10s`·`1m`·`5m`·`15m` |
+| `from`·`to` | ID에 따른 기본 구간, ID를 생략하면 최근 15분 | 시간대가 있는 ISO 8601. 각 끝점을 명시하면 기본값보다 우선한다. 지정 구간에 완전히 포함된 10초 창을 반환한다. 최대 24시간. |
+
+사건·시험 ID로 조회하면서 `from`·`to`를 모두 생략하면 24시간을 넘는 기본 구간은 종료 시각(진행 중이면 현재) 기준 최근 24시간으로 줄인다.
+
+정상 응답(200)은 `window`, `from`, `to`, `filter`, `summary`, `series`, `evidence_refs`, `p95_aggregation`을 반환한다. `summary`는 전체 요청 수, 유효 완료 수, 유효 완료율, p95를 반환한다. 데이터가 없으면 `series: []`, `evidence_refs: []`와 요약 필드별 `null`을 반환한다.
+
+10초보다 큰 창은 UTC 경계 기준으로 묶으며 시험·구간(`phase`)·모의 여부별로 행을 나눈다. 건수는 합계, 큐·동시 처리량·p95 계열 값은 최댓값이며 `p95_aggregation: "max_of_windows"`를 표시한다. `summary.p95_ms`도 조회한 10초 p95의 최댓값이다. 여러 10초 행을 묶을 때 정확히 계산할 수 없는 `p50_ms`·`unique_route_keys`·`duplicate_ratio`는 `null`이다. 묶은 지표의 `metric_id`는 `null`이고 `evidence_refs`에 원본 `rqm_…` ID를 담는다. 유효 완료율은 유효한 경로를 10초 안에 받은 요청 수를 보낸 전체 요청 수로 나눈 값이다. 오류율은 거절·시간 초과·오류 건수를 전체 요청 수로 나눈 값이다. 분모가 0이면 비율은 `null`이다.
+
+5-4절의 서버 내부 Diagnosis 입력 `impact_30s`는 중복률 하한을 별도 필드로 제공한다.
+
+```json
+{
+  "window": "10s",
+  "from": "2026-12-11T09:00:00+09:00",
+  "to": "2026-12-11T09:00:10+09:00",
+  "filter": {"incident_id": "inc_01JD8Q3K2X", "simulation_id": null, "phase": "fault"},
+  "summary": {"offered_requests": 20, "valid_completed_count": 18, "valid_route_rate": 0.9, "p95_ms": 4200},
+  "series": [{
+    "metric_id": "rqm_10231", "window_at": "2026-12-11T09:00:00+09:00",
+    "simulation_id": "sim_01JD8P5K2X", "phase": "fault", "offered_requests": 20,
+    "accepted_count": 19, "valid_completed_count": 18, "valid_route_rate": 0.9,
+    "rejections": 1, "timeouts": 1, "errors": 0, "error_rate": 0.1,
+    "unique_route_keys": 18, "duplicate_ratio": 0.1, "backend_execution_count": 19,
+    "shared_request_count": 0, "cache_hits": 0, "queue_depth_max": 12, "inflight_max": 20,
+    "p50_ms": 1700, "p95_ms": 4200, "upstream_p95_ms": 400, "internal_p95_ms": 3800, "is_mock": true
+  }],
+  "evidence_refs": ["rqm_10231"],
+  "p95_aggregation": null
+}
+```
+
+오류는 `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 INCIDENT_NOT_FOUND`·`SIMULATION_NOT_FOUND`, `422 VALIDATION_ERROR`(형식·기간·사건과 시험 불일치)이다.
 
 ### 5-2. 지연 위험 예측: `GET /api/v1/admin/route-metrics/risk` (A17) — **후속(FR-H19), 1차 구현 안 함**
 
@@ -842,57 +860,53 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
   "total": 1, "page": 1, "page_size": 20 }
 ```
 
-### 5-4. 사건 상세: `GET /api/v1/admin/incidents/{incident_id}` 응답 모양 (A15)
+### 5-4. 사건 상세: `GET /api/v1/admin/incidents/{incident_id}` (A15)
 
-**A15 요청 경로**
-
-| 필드 | 위치 | 타입 | 필수 | 제약·설명 |
-|---|---|---|---|---|
-| `incident_id` | path | string | 예 | `^inc_[0-9A-Za-z]{6,26}$`, 조회할 사건 ID. 쿼리·본문 없음 |
+운영자·관리자 인증이 필요하다. 경로의 `incident_id` 형식은 `^inc_[0-9A-Za-z]{6,26}$`이며 쿼리와 본문은 없다. 진행 중과 종료 사건을 모두 200으로 조회한다. 오류는 `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 INCIDENT_NOT_FOUND`, `422 VALIDATION_ERROR`이다.
 
 ```json
 {
-  "incident_id": "inc_01JD8Q3K2X",
-  "failure_domain": "internal_route",
-  "status": "closed",
-  "detected_at": "…", "closed_at": "…",
-  "simulation_id": "sim_…", "comparison_arm": "A1", "responder_type": "agent", "test_mode": true,
-  "offered_load": { "offered_requests": 120, "concurrency": 120, "unique_route_keys": 12 },
+  "incident_id": "inc_01JD8Q3K2X", "failure_domain": "internal_route", "status": "diagnosing",
+  "detected_at": "2026-12-11T09:00:30+09:00", "closed_at": null,
+  "simulation_id": "sim_01JD8P5K2X", "comparison_arm": "A1", "responder_type": "agent", "test_mode": true,
+  "offered_load": {"offered_requests": 60, "concurrency": 20, "unique_route_keys": 54},
   "detection_rule": "p95_ms > 3000 for 30s",
-  "metrics_baseline": { "p50_ms": null, "p95_ms": null, "error_rate": null, "valid_route_rate": null, "valid_completed": null, "rejections": null },
-  "metrics_before":   { "p50_ms": null, "p95_ms": null, "error_rate": null, "valid_route_rate": null, "valid_completed": null, "rejections": null },
-  "diagnosis": { "verified_facts": [], "hypotheses": [], "unknowns": [], "affected_features": ["return_route"], "evidence_refs": [] },
-  "recovery_plans": [ { "decision": "select", "action": "singleflight_enable", "rejected_actions": [], "policy_verdict": "allowed" } ],
-  "recovery_attempts": [ { "action": "singleflight_enable", "action_enabled_at": "…", "action_disabled_at": null, "validation_result": "pending", "stop_reason": null, "rollback_reason": null } ],
-  "status_history": [ { "from": "open", "to": "diagnosing", "at": "…", "actor": "service" } ],
-  "metrics_after":    { "p50_ms": null, "p95_ms": null, "error_rate": null, "valid_route_rate": null, "valid_completed": null, "rejections": null },
-  "final_mode": "normal_recovered",
-  "agent_runs": [ { "agent_name": "diagnosis", "status": "ok", "started_at": "…", "ended_at": "…" } ]
+  "detection": {
+    "from": "2026-12-11T09:00:00+09:00", "to": "2026-12-11T09:00:30+09:00",
+    "sample_count": 54, "p95_ms": 4375, "threshold_exceeded_for_s": 30, "sample_status": "valid",
+    "upstream_status": "normal", "evidence_refs": ["rqm_10231", "rqm_10232", "rqm_10233"]
+  },
+  "metrics_baseline": {"p50_ms": 900, "p95_ms": 1500, "error_rate": 0, "valid_route_rate": 1, "valid_completed": 60, "rejections": 0},
+  "metrics_before": {"p50_ms": 1700, "p95_ms": 4375, "error_rate": 0.1, "valid_route_rate": 0.9, "valid_completed": 54, "rejections": 3},
+  "metrics_after": null,
+  "diagnosis": {"diagnostic_id": "diag_01JD9B3K2X", "verified_facts": {"queue_depth": 12},
+    "hypotheses": ["내부 용량 포화"], "unknowns": [], "affected_features": ["return_route"], "evidence_refs": ["rqm_10233"]},
+  "recovery_plans": [], "recovery_attempts": [],
+  "status_history": [{"from": "open", "to": "diagnosing", "at": "2026-12-11T09:00:34+09:00", "actor": "service", "ref_id": "diag_01JD9B3K2X", "note": "diagnosis_recorded"}],
+  "final_mode": null, "agent_runs": []
 }
 ```
 
-- `failure_domain` 값: `internal_route`(내부 경로 처리) / `route_upstream`(외부 길찾기 공급원) / `agent`(에이전트 실패) / `crowd_upstream`(혼잡 공급원, 보조) / `ingestion`(축제 수집). **BFCL 가상 응답과 같은 이름**이다.
-- `final_mode`는 같은 부하 재측정 결과가 있을 때만 채운다. 대기열 접수 수(`accepted`)는 성공 수에 넣지 않는다 (BFCL NLD-17).
+| 필드 | 설명 |
+|---|---|
+| `failure_domain` | `internal_route`·`route_upstream`·`agent`·`crowd_upstream`·`ingestion` |
+| `status`, `status_history[]` | `open → diagnosing → recovering → validating → closed`. 각 항목에 `from`, `to`, `at`, `actor`, `ref_id`, `note`가 있다. 같은 상태에서 예약 선점·적용·해제·제출 거절 등을 추가로 기록할 수 있다. |
+| `detection` | 감지 시점의 원시 30초 관측과 사용한 전체 10초 근거 ID. 기존 사건에 저장된 관측이 없으면 `null`. |
+| `metrics_baseline`, `metrics_before`, `metrics_after` | 평소·장애·조치 후 요약. 재측정 전에는 `metrics_after: null`. 조치 후 지표의 `evidence_refs`는 재검증 때 저장한 `rqm_…` ID다. |
+| `diagnosis`, `agent_runs[]` | 진단 ID와 사실·가설·확인 불가·영향 기능·근거, 연결된 Agent 실행 기록. 진단 저장 전에는 `null`, 실행 기록이 없으면 `[]`. |
+| `recovery_plans[]` | `plan_id`, 예약 `attempt_id`, 최초 `X-Request-ID` 값을 담는 `request_id`, `policy_version`, 결정·정책 판정 및 `reservation_status`·`reserved_at`·`claimed_at`·`completed_at`. 미예약 계획의 예약 관련 필드는 `null`. |
+| `recovery_attempts[]` | 실제 적용한 조치 이력. 예약과 같은 `attempt_id`, `plan_id`, 적용·해제 시각, 재검증 결과와 시각, 원복 사유. 예약만 있을 때는 이 목록에 시도 행이 생기지 않는다. |
+| `simulation_id`, `comparison_arm`, `offered_load`, `responder_type` | 시험이 없으면 시험 정보는 `null`. 시험 진행 중의 예상 대응 방식은 B0 → `none`, B1 → `rule`, A1 → `agent`. 종료 후에는 실제 수행 주체를 반환한다. |
+| `final_mode` | 사건 종료까지 `null`. 저장값은 `normal_recovered`·`valid_cache`·`alternate_source`·`degraded`·`unresolved`. |
 
-**응답 필드 명세 (A15)**
+관리자 모의 장면 A-1·A-2와 모델 비교군(저장값 `A1`, 문서상 M1)은 서로 다른 분류다.
 
-| 필드 | 타입 | 빈값 | 설명 | DB |
-|---|---|---|---|---|
-| `incident_id` | string | 불가 | `inc_…` | `incident_logs.incident_id` |
-| `failure_domain` | string | 불가 | 5개 값 | `incident_logs.failure_domain` |
-| `status` | string | 불가 | `open`→`diagnosing`→`recovering`→`validating`→`closed` | `incident_logs.status` |
-| `detected_at`·`closed_at` | string | closed_at null 가능 | | `incident_logs` |
-| `detection_rule` | string | 불가 | 넘은 기준 | `incident_logs.detection_rule` |
-| `simulation_id`·`comparison_arm` | string | 시험 아니면 null | | `load_simulations` |
-| `responder_type` | string | 시험 아니면 null | `none`·`rule`·`agent` | 진행 중: `comparison_arm`에서 계산(B0→none, B1→rule, A1→agent), 종료 뒤: `incident_outcomes.responder_type` |
-| `test_mode` | bool | 불가 | 장애 주입 시험이면 true | `incident_logs.injected_test` |
-| `offered_load` | object | 시험 아니면 null | 보낸 요청 수·동시 요청·고유 경로 키 수 | `load_simulations` |
-| `metrics_baseline`·`metrics_before`·`metrics_after` | object | after는 재측정 전 null | 5-9의 세 구간, **같은 모양**(`p50_ms`·`p95_ms`·`error_rate`·`valid_route_rate`·`valid_completed`·`rejections`) | `route_query_metrics`·`incident_logs.before_metrics`·`recovery_attempts.after_metrics` |
-| `diagnosis` | object | null 가능 | 사실·가설·확인 불가·영향 기능·근거 | `incident_diagnostics` |
-| `recovery_plans[]`·`recovery_attempts[]` | array | 빈 배열 | 결정·실행 기록 | `recovery_plans`·`recovery_attempts` |
-| `status_history[]` | array | 빈 배열 | 상태 변경 이력 | `incident_events` |
-| `final_mode` | string | 재측정 전 null | 5종 | `incident_outcomes.final_mode` |
-| `agent_runs[]` | array | 빈 배열 | 에이전트 실행 기록 | `agent_runs` |
+**감지기와 Diagnosis 연결**
+
+- `backend/api/services/healing.py`의 `record_detection(detection=…, metrics=…, detection_rule=…, detected_at=…, simulation_id=…, test_mode=…)`에 원시 `DetectionInput`과 완료된 `RouteMetricInput` 목록을 넘긴다. `DetectionInput`은 `from`·`to`·`sample_count`·`p95_ms`·`threshold_exceeded_for_s`·`sample_status`(`valid`·`insufficient_sample`)·`upstream_status`(`normal`·`degraded`·`unknown`)를 받는다. 각 `RouteMetricInput`은 `window_at`과 A16의 10초 집계 원본 값(`phase`·건수·지연·큐·`is_mock` 포함)을 받는다. `metrics_baseline`, `metrics_before`에 별도 요약값을 전달할 수 있다. 반환값은 새 `inc_…` ID다.
+- `build_diagnosis_input(incident_id)`는 A15 감지값과 A16의 10초 지표를 묶는다. 대표 `metric_id`는 A15의 `detection.evidence_refs`에 포함된 동일 사건·관측 구간의 행 중 가장 최근 완료 행이다. 해당 행이 없으면 `None`을 반환한다. Diagnosis의 `queue_depth`는 A16의 `queue_depth_max`, `upstream_status`는 감지 기록을 사용한다. 상위 `p95_ms`와 `sample_count`는 원시 30초 값을 쓴다. `record_diagnosis`는 사실·가설·미확인 항목·실제 근거 ID를 받아 `diag_…` ID를 돌려준다.
+- 서버 내부 입력의 `impact_30s`는 감지 기록의 `from`·`to`를 그대로 담는다. 같은 사건의 `[from, to)`에 완전히 포함된 `live`·`fault` 10초 완료 행 중 `detection.evidence_refs`에 있는 행을 사용한다. `metric_ids`는 선택된 행을 `window_at`·`metric_id` 순으로 담는다. 10초 칸마다 행이 정확히 하나면 `complete`는 `true`다. 빠지거나 겹치는 칸이 있으면 `complete`는 `false`이며 사건 전체의 영향은 미확인이다. 이때도 선택된 행 기준 집계값을 제공한다. 상위 `evidence_refs`는 대표 행 ID 한 개를 담는다.
+- `offered_requests`·`accepted_count`·`valid_completed_count`·`rejections`·`timeouts`·`errors`는 각각 합계다. `valid_completed_rate`는 완료 합계를, `error_rate`는 거절·시간 초과·오류 합계를 전체 요청 합계로 나눈 값이다. `duplicate_ratio_rule`은 `1 - sum(unique_route_keys)/sum(offered_requests)`다. 여러 창에 걸쳐 같은 키를 중복 집계할 수 있어 이 식은 `duplicate_ratio_lower_bound`에 중복률 하한을 제공한다. 전체 요청이 0이면 세 비율 모두 `null`이다. 고유 키 수가 비어 있거나 하한이 0~1 범위를 벗어나면 하한은 `null`이다.
 
 ### 5-5. 허용 조치 allowlist (1차 시연 후보)
 
@@ -909,74 +923,93 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 ### 5-6. 허용 조치 조회: `GET /api/v1/admin/incidents/{incident_id}/allowed-actions` (A18)
 
-| # | 칸 | 명세 |
-|---|---|---|
-| 1 | 호출 목적 | 이 사건에서 **지금** 허용되는 복구 조치·상한·켜져 있는 조치를 보여 줌. Recovery(`list_allowed_actions`)가 결정 전에 반드시 부름 (FR-H04/H05) |
-| 2 | 요청 헤더 | `Authorization: Bearer <operator 또는 service>`(필수) · `X-Request-ID` |
-| 3 | 경로·쿼리 | `incident_id`: string, 필수, `^inc_[0-9A-Za-z]{6,26}$` |
-| 4 | 요청 본문 | 없음 |
-| 5 | 검증·권한 | 401 / 403 / 422 / 404 / 사건이 `closed`면 409 `INCIDENT_CLOSED` |
-| 6 | 정상 응답 | 200 — 위 6-6 ⑥의 `data`와 같은 모양 |
-| 7 | 오류 응답 | 401 / 403 `FORBIDDEN` / 404 `INCIDENT_NOT_FOUND` / 409 `INCIDENT_CLOSED` / 422 |
-| 8 | 실행 규칙 | 조회만(멱등). 판정은 5-5 allowlist와 **같은 코드 상수 하나**(정책 코드 `policy_gate`가 쓰는 것과 동일)로 계산 — 문서·API·실행이 다른 목록을 쓰지 않게 함. 조회 결과는 참고용이고 A19에서 다시 검사 |
+운영자·관리자 인증이 필요하다. 사건 ID는 A15와 같고 쿼리·본문은 없다. A18과 A19는 같은 정책으로 평가하며 A19 제출과 실행기의 예약 선점 때 다시 판정한다. 초기 정책은 A-2 모의 사건에 R2(`bounded_queue_adjust`)를 허용한다. 활성 조치는 실제 적용했고 해제 확인이 남은 조치다. 예약으로 점유한 시도는 `attempts_used`에 포함한다. 선점 전 정책 검사에서 취소된 예약은 예산을 반환한다.
 
-| 응답 필드 | 타입 | 빈값 | 설명 | 출처 |
-|---|---|---|---|---|
-| `incident_id`·`failure_domain` | string | 불가 | | `incident_logs` |
-| `policy_version` | string | 불가 | allowlist·상한 설정 버전(복구 시험 기록에 같이 남김) | 설정 |
-| `evaluated_at` | string | 불가 | 판정 시각 | 계산 |
-| `active_actions[]` | array | 빈 배열 | `{action, attempt_id, enabled_at, expires_at}` 지금 켜진 조치 | `recovery_attempts`(`action_disabled_at IS NULL`), Redis `policy:route:active` |
-| `allowed[]` | array | 빈 배열 | `{action, preconditions, limits, rollback_if}` 지금 쓸 수 있는 조치 | 5-5 규칙 + 지표 |
-| `not_allowed[]` | array | 빈 배열 | `{action, reason}` 지금 못 쓰는 조치와 이유(에이전트가 기각 이유로 씀) | 같음 |
-| `limits` | object | 불가 | `max_active_actions`(1, 초기값)·`max_attempts_per_incident`(3, 초기값 — 5-8: 조치 → 다른 조치 1회 → `safe_degrade`)·`attempts_used` | 설정·`recovery_attempts` 수 |
+```json
+{
+  "incident_id": "inc_01JD8Q3K2X", "failure_domain": "internal_route",
+  "policy_version": "w48-v1", "evaluated_at": "2026-12-11T09:00:35+09:00", "active_actions": [],
+  "allowed": [{
+    "action": "bounded_queue_adjust", "preconditions": {"upstream_p95_normal": true},
+    "limits": {"max_minutes": 5}, "rollback_if": "거절이나 시간 초과가 늘거나 유효 완료율이 떨어짐"
+  }],
+  "not_allowed": [
+    {"action": "singleflight_enable", "reason": "독립 토글 준비 전"},
+    {"action": "safe_degrade", "reason": "현재 유효 경로 제공을 유지할 수 있음"},
+    {"action": "valid_cache_serve", "reason": "이번 사건의 허용 범위 밖"},
+    {"action": "fallback_provider_switch", "reason": "외부 공급원 장애 근거 없음"},
+    {"action": "rollback", "reason": "켜진 조치 없음"}
+  ],
+  "limits": {"max_active_actions": 1, "max_attempts_per_incident": 3, "attempts_used": 0}
+}
+```
+
+`active_actions[]`에는 `{action, attempt_id, enabled_at, expires_at}`를 담는다. 허용 목록은 조치별 정책 요건을, `limits`는 사건별 예산을 제공한다. 오류는 `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 INCIDENT_NOT_FOUND`, `409 INCIDENT_CLOSED`, `422 VALIDATION_ERROR`이다.
 
 ### 5-7. 복구 결정 기록: `POST /api/v1/admin/incidents/{incident_id}/recovery-plans` (A19)
 
-| # | 칸 | 명세 |
-|---|---|---|
-| 1 | 호출 목적 | Recovery(에이전트 또는 규칙 코드)가 허용 조치 하나를 선택·기각·보류·원복한 결정을 기록 → 정책 코드가 검사 → 통과하면 실행 예약 (FR-H04/H05/H27). 호출 주체: Recovery Agent(`propose_recovery_action`), B1 규칙 코드 |
-| 2 | 요청 헤더 | `Authorization: Bearer <service 또는 operator 토큰>`(필수) · `Content-Type: application/json` · `Idempotency-Key: <UUID>`(필수) · `X-Request-ID` |
-| 3 | 경로·쿼리 | `incident_id`: string, 필수, `^inc_[0-9A-Za-z]{6,26}$` |
-| 4 | 요청 본문 | 아래 필드 명세 |
-| 5 | 검증·권한 | 형식 422 → 역할(operator/service 아니면 403 `FORBIDDEN`) → 사건 존재(404) → 사건이 닫혔으면 409 `INCIDENT_CLOSED` → `action`이 지금 allowlist에 있나(403 `ACTION_NOT_ALLOWED`) → `evidence_refs`가 실제 진단·지표 ID인가(400 `EVIDENCE_REQUIRED`) → 상한(동시에 켠 조치 수 등, 409 `POLICY_LIMIT_EXCEEDED`). **본문의 근거 ID는 주장일 뿐이라 서버가 DB에서 확인**한다 |
-| 6 | 정상 응답 | **202** — 결정을 기록하고 실행을 예약함(실행이 끝났다는 뜻 아님). 결과는 A15의 `recovery_attempts`로 확인. `decision`이 `reject`·`defer`면 실행 없이 **201** |
-| 7 | 오류 응답 | 400 `EVIDENCE_REQUIRED` / 401 / 403 `FORBIDDEN`·`ACTION_NOT_ALLOWED` / 404 `INCIDENT_NOT_FOUND` / 409 `INCIDENT_CLOSED`·`POLICY_LIMIT_EXCEEDED`·`DUPLICATE_PLAN`(같은 사건에 실행 중인 조치가 있음) / 422 `VALIDATION_ERROR` |
-| 8 | 실행 규칙 | 같은 `Idempotency-Key`는 처음 만든 `plan_id`를 돌려줌 · 같은 사건에 실행 중인 조치가 있으면 409 · 재시도는 응답이 끊겼을 때 A15로 상태를 먼저 확인한 뒤 1회 |
+운영자·관리자 인증, `Content-Type: application/json`, UUID `Idempotency-Key` 헤더가 필요하다. `X-Request-ID`는 추적에 사용한다. 경로의 사건 ID 형식은 A15와 같다. 인증된 같은 프로세스 호출은 `healing_service.submit_plan(incident_id, plan, idempotency_key=…, submitted_by=…, request_id=…, agent_run_id=…)`를 사용한다. 연결 가능한 Agent 실행 ID는 같은 사건의 정상 종료한 Recovery 실행이다. 해당 실행 ID가 확인되면 `decided_by: "recovery_agent"`, 규칙·운영자 제출에는 `"rule_policy"`를 기록한다.
 
-**요청 필드 명세**
+거절 감사 이벤트의 `actor`는 `agent_run_id`가 있는 내부 제출이면 `recovery_agent`, 운영자·관리자의 HTTP 제출이면 `operator`로 기록한다.
 
-| 필드 | 타입 | 필수 | 빈값 | 제약 | DB |
-|---|---|---|---|---|---|
-| `decision` | string | 예 | 불가 | `select`·`reject`·`defer`·`rollback` | `recovery_plans.decision` |
-| `action` | string | `select`면 예 | null 가능 | 5-5 allowlist 값. `rollback`에서 생략하면 **서버가 지금 켜진 조치로 채움** | `recovery_plans.action` |
-| `reasons` | array<string> | 예 | 불가 | 1개 이상, 각 ≤300자 | `recovery_plans.reasons` |
-| `rejected_actions` | array<object> | 아니요 | `[]` | `{action, reason}` | `recovery_plans.rejected_actions` |
-| `stop_condition` | object | 아니요 | — | `{max_minutes, rollback_if}`. `select`에서 생략하면 **서버 기본값**(5분, '유효 경로 제공률이 오르지 않거나 거절 증가 시 원복')을 채워 저장 | `recovery_plans.stop_condition` |
-| `evidence_refs` | array<string> | 예 | 불가 | 1개 이상, `diag_`·지표 ID | `recovery_plans.evidence_refs` |
-
-**A19 실행 예약 응답 (202)**
-
-| 필드 | 위치 | 타입 | 필수 | 제약·설명 |
-|---|---|---|---|---|
-| `plan_id` | 응답 | string | 예 | 기록한 복구 계획 ID |
-| `incident_id` | 응답 | string | 예 | 복구 대상 사건 ID |
-| `decided_by` | 응답 | string | 예 | `rule_policy`·`recovery_agent` |
-| `policy_verdict` | 응답 | string | 예 | 실행 예약 시 `allowed` |
-| `execution` | 응답 | string | 예 | `scheduled_by_policy_gate`, 정책 코드가 실행을 예약한 상태 |
-| `attempt_id` | 응답 | string | 예 | A15에서 실행 결과를 확인할 복구 시도 ID |
-
-**정상 응답 예시 (202)**
+| 본문 | 계약 |
+|---|---|
+| `decision` | 필수. `select`·`defer`·`reject`. 수동 원복 제출은 후속 범위다. |
+| `action` | `select`에 필수. 조치 ID는 5-5를 따른다. |
+| `reasons` | 필수. 공백을 제외한 1~300자 문자열 한 개 이상. |
+| `rejected_actions` | 선택. 기본값 `[]`. 항목은 `{action, reason}`. 조치 중복과 선택 조치 포함을 거부한다. |
+| `evidence_refs` | 실제 근거 1개 이상. 같은 사건의 `diag_…` 또는 같은 사건의 감지 구간에 완전히 포함된 `fault`·`live` 10초 지표의 `rqm_…`인지 DB에서 확인한다. |
+| `stop_condition` | 선택. `{max_minutes, rollback_if}`. 기본값은 현재 정책(모의 R2는 5분과 A18 원복 조건). 제출한 시간은 정책 상한 이내여야 한다. 실행기는 정책의 원복 조건을 적용한다. |
 
 ```json
-{ "plan_id": "rp_01JD9A…", "incident_id": "inc_01JD8Q3K2X", "decided_by": "recovery_agent",
-  "policy_verdict": "allowed", "execution": "scheduled_by_policy_gate", "attempt_id": "ra_01JD9B…" }
+{
+  "decision": "select",
+  "action": "bounded_queue_adjust",
+  "reasons": ["내부 대기열이 늘었고 외부 공급원 지연은 정상 범위입니다."],
+  "rejected_actions": [{"action": "singleflight_enable", "reason": "독립 토글 준비 전"}],
+  "evidence_refs": ["rqm_10233"]
+}
 ```
 
-**거절 예시 (403)**
+허용한 선택은 같은 트랜잭션에서 계획·예약을 저장하고 202를 반환한다. 사건 행을 잠근 상태에서 활성 예약·실행과 시도 예산을 확인한다. 실제 적용 시각은 실행기가 확인한 뒤 기록한다.
 
 ```json
-{ "error": { "code": "ACTION_NOT_ALLOWED", "message": "허용 목록에 없는 조치예요.", "request_id": "req_…", "retryable": false } }
+{
+  "plan_id": "rp_01JD9A3K2X", "incident_id": "inc_01JD8Q3K2X", "decided_by": "recovery_agent",
+  "policy_verdict": "allowed", "execution": "scheduled_by_policy_gate", "attempt_id": "ra_01JD9B3K2X"
+}
 ```
+
+`defer`·`reject`는 결정만 저장하고 201을 반환한다.
+
+```json
+{
+  "plan_id": "rp_01JD9A4K2X", "incident_id": "inc_01JD8Q3K2X", "decided_by": "rule_policy",
+  "policy_verdict": "allowed", "execution": "not_scheduled", "attempt_id": null
+}
+```
+
+멱등 키는 `recovery_plans.idempotency_key`에 계획과 함께 영구 보관한다. 같은 제출 주체·사건·정규화한 본문을 같은 키로 다시 보내면 사건이 종료된 뒤에도 최초 영수증의 `plan_id`·`attempt_id`와 HTTP 상태를 돌려준다. 응답을 받지 못했으면 A15에서 최초 `request_id`로 제출을 찾아보고, 확인이 어려우면 같은 키로 재전송한다.
+
+| 오류 | 조건 |
+|---|---|
+| 400 `EVIDENCE_REQUIRED` | 근거가 없거나, 존재하지 않거나, 다른 사건 또는 관측 구간의 근거가 섞임 |
+| 401 `UNAUTHORIZED` / 403 `FORBIDDEN` | 인증 또는 역할 확인 실패 |
+| 403 `ACTION_NOT_ALLOWED` | 현재 허용 목록 밖 조치 |
+| 404 `INCIDENT_NOT_FOUND` | 존재하지 않는 사건 |
+| 409 `INCIDENT_CLOSED` | 종료한 사건의 신규 제출 |
+| 409 `POLICY_LIMIT_EXCEEDED` | 시도 예산 또는 실행 시간 상한 초과 |
+| 409 `DUPLICATE_PLAN` | 같은 사건의 활성 예약 또는 실행이 이미 있음 |
+| 409 `IDEMPOTENCY_CONFLICT` | 같은 키를 다른 제출 주체·사건·정규화한 본문에 사용 |
+| 422 `VALIDATION_ERROR` | 경로·헤더·본문 형식 오류 |
+
+**실행기 연결**
+
+- `healing_service.claim_reservation(attempt_id)`가 최신 정책·근거를 다시 검사한다. 예약을 선점한 호출만 실행할 수 있다. `get_reservation(attempt_id)`로 재시작 후 적용 기록을 조회한다. 선점 뒤 적용 여부가 불확실하면 `claimed` 상태에서 확인을 기다린다.
+- 실제 설정 변경을 확인하면 `record_application(attempt_id, enabled_at=…)`을 호출한다. 같은 ID의 적용 행이 있으면 그 행을 반환한다. 조치를 켠 적 없음을 확인한 실패는 `record_application_failure(attempt_id, failed_at=…)`로 기록한다.
+- 후속 예약이 취소되거나 적용에 실패했을 때 앞선 재검증을 마친 시도가 있으면 사건은 `validating`으로 돌아간다. 같은 이력에 후속 시도의 ID와 취소·실패 사유를 남긴다.
+- `record_validation(attempt_id, validated_at=…, result=…, stop_reason=…, after_metrics=…, metrics=…)`는 동등 부하에서 얻은 재검증 판정과 선택적인 `after_action` 10초 행을 저장한다. 실제 해제는 `record_rollback(attempt_id, disabled_at=…, reason=…)`으로 기록한다. `no_effect`·`worse` 판정을 확정하기 전에 해제를 기록하고, `improved` 후에는 해제 사실을 한 번 추가할 수 있다.
+- `close_incident(incident_id, attempt_id=…, closed_at=…, final_mode=…, offered_requests=…, verified_route_count=…, ui_data_mode=…)`는 재검증한 모의 A-2의 종료 결과(`normal_recovered`·`unresolved`)를 저장한다. 예약·적용·재검증·종료는 A15에서 같은 `attempt_id`로 조회한다.
 
 ### 5-8. 조치 뒤 재검증·종료 기준
 
@@ -1758,17 +1791,21 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 **왜 비동기인가:** 멀티에이전트를 HTTP 요청 안에서 기다리지 않고, API는 작업만 등록하고 202 + 작업 ID를 바로 돌려준다(타임아웃·새로고침 유실·서버 막힘 방지, 수업 자료 「API 서버 + 백그라운드 워커로 멀티에이전트 운영하기」). 그래서 **접수(A06) → 상태·결과 조회(A06-1) → 진행 이벤트(A06-2)** 세 개로 나눴다. 워커 구현 방식(Celery 또는 직접 만든 worker)과 관계없이 이 API 계약은 같다.
 
-**동작 규칙** — 기본 모의 응답과 `ASSISTANT_PROVIDER=db`의 202 접수·상태 조회·SSE를 연결했다. PostgreSQL 워커는 30초 시도 제한과 5초 뒤 1회 재시도, 전체 65초 제한, 70초 초과 작업 정리를 적용한다. 익명 대화 이어가기에는 `X-Run-Access-Token`이 필요하고, 익명 재제출은 최초 세션 쿠키 또는 그 작업의 토큰으로 확인한다. `context.route_request_id`를 보내면 `X-Route-Access-Token`도 필요한다. SSE는 진행 신호를 중계하며 구독 중 성공한 작업의 저장 답변을 `token`으로 전달한다. 현재 Festival Agent 실행 진입점이 없어 모의 답변을 사용한다. DB 모드의 새 귀가 질문은 귀가 화면으로 안내하며, 검증된 기존 귀가 요청을 전달할 수 있다.
+**동작 규칙** — 기본 모의 모드와 PostgreSQL 모드는 202 접수·상태 조회·SSE를 제공한다. PostgreSQL 워커는 30초 시도 제한과 5초 뒤 1회 재시도, 전체 65초 제한, 70초 초과 작업 정리를 적용한다. 익명 대화 이어가기에는 `X-Run-Access-Token`이 필요하고, 익명 재제출은 최초 세션 쿠키 또는 그 작업의 토큰으로 확인한다. SSE는 진행 신호를 중계하며 구독 중 완성된 답변을 `token` 이벤트로 전달한다.
+
+- 다음 대화에서 `context.route_request_id`를 보내면 경로를 처음 등록한 작업을 `route_requests.run_id`로 확인한다. 귀가 방향이며, 생성 작업이 보존 중인 챗봇 작업이고, 현재 `conversation_id`와 같아야 한다. 로그인은 같은 사용자 ID를 확인한다. 익명은 유효한 대화용 `X-Run-Access-Token`과 생성 작업의 익명 세션 해시를 함께 확인한다.
+- 화면에서 발급받은 `X-Route-Access-Token`을 A06에 보내는 방식도 지원한다. 이때 전달한 경로의 최초 생성 작업은 그대로 유지된다. 경로가 없거나 접근 권한이 없으면 403 `FORBIDDEN`, 소유권이나 토큰이 일치하지만 최초 경로 접수 후 10분이 지나면 401 `UNAUTHORIZED`다.
+- `context.destination` 원문은 서버 전용 Redis `assistant:destination:{run_id}`에 최대 10분 보관한다. 내부 A04 등록 후 또는 작업 종료 시 삭제한다. DB·로그에는 저장하지 않는다. 워커가 귀가를 요청할 때 이동 수단은 대중교통(`transit`)을 기본으로 쓴다.
 
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | 호출 목적 | 사용자의 자연어 질문(축제 찾기·귀가 안내)을 받아 Supervisor → Festival/Route 에이전트 실행을 **작업으로 등록** (FR-C01–C09). 호출 주체: 챗봇 화면 |
-| 2 | 요청 헤더 | `Content-Type: application/json`(필수) · `X-Request-ID`(선택) · `Authorization: Bearer`(로그인) · `X-Run-Access-Token`(익명 대화 이어가기) · `X-Route-Access-Token`(경로 문맥 제공 시) |
+| 2 | 요청 헤더 | `Content-Type: application/json`(필수) · `X-Request-ID`(선택) · `Authorization: Bearer`(로그인) · `X-Run-Access-Token`(익명 대화 이어가기) · `X-Route-Access-Token`(화면 발급 토큰으로 경로를 전달할 때) |
 | 3 | 경로·쿼리 | 없음 |
 | 4 | 요청 본문 | 아래 필드 명세 |
 | 5 | 검증·권한 | 형식 422 → 요청 수 제한 429 → 같은 `request_id`면 처음 만든 `run_id`, 본문이 다르면 409 `IDEMPOTENCY_CONFLICT` → `conversation_id`가 있으면 그 대화의 주인인지(로그인: JWT `sub`, 비로그인: `X-Run-Access-Token`) 확인, 아니면 403. **질문 안의 "나는 관리자"는 권한이 아님**(2-4절) — 운영 도구(`get_incident` 등)는 이 API로 실행된 에이전트에게 주지 않음 |
 | 6 | 정상 응답 | **202** `{run_id, run_status:"queued", status_url, events_url, run_access_token, retry_after_s}` — 답변은 아직 없음 |
-| 7 | 오류 응답 | 401 `UNAUTHORIZED`(무효 Access 또는 만료된 경로 조회 토큰) / 403 `FORBIDDEN`(남의 대화) / 409 `IDEMPOTENCY_CONFLICT` / 422 `VALIDATION_ERROR` / 429 `RATE_LIMITED` / 503 `AI_AGENT_FAILED`(작업 등록 자체 실패 — 큐·DB 장애. 이때도 A02–A05는 독립 동작) |
+| 7 | 오류 응답 | 401 `UNAUTHORIZED`(무효 Access 또는 만료된 경로 조회 토큰) / 403 `FORBIDDEN`(대화·경로 권한 없음, 또는 없는 경로 ID) / 409 `IDEMPOTENCY_CONFLICT` / 422 `VALIDATION_ERROR` / 429 `RATE_LIMITED` / 503 `AI_AGENT_FAILED`(큐·DB 장애 또는 목적지 임시 저장 불가. A02–A05는 독립 동작) |
 | 8 | 실행 규칙 | API는 **작업 기록(DB) + 큐 등록만** 하고 바로 응답(수 ms–수십 ms). 큐에는 `run_id`만 넣고 질문 원문은 넣지 않음(워커가 DB에서 읽음). 워커는 작업을 **선점(claim)** 한 뒤 실행(같은 작업 두 번 실행 방지). 실행 제한은 **시도 1회당 30초**(넘으면 그 시도 실패), 재시도 1회(5초 뒤)를 포함해 **최대 65초** — 넘으면 `failed`·`AI_AGENT_FAILED`. LLM 429·5xx·시간 초과만 **같은 `run_id`로 1회** 재시도(`retrying`, 5초 뒤), 나머지는 재시도 없음. 워커가 실행 중에 죽어 `running`이 70초를 넘으면 정리 작업이 `failed`로 바꿈. 숫자는 모두 8-4절 기준표 |
 
 **요청 필드 명세**
@@ -1779,7 +1816,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `message` | string | 예 | 불가 | 1–500자 | 사용자 질문 |
 | `conversation_id` | string | 아니요 | null | `^cv_[0-9A-Za-z]{6,26}$` | 이어지는 대화면 이전 `conversation_id`. 없으면 서버가 새로 만듦 |
 | `context.festival_id` | string | 아니요 | null | `^fst_…` | 화면에서 이미 고른 축제 |
-| `context.route_request_id` | string | 아니요 | null | `^rr_…` | 화면에서 이미 요청한 경로(본인 것만, 토큰 확인) |
+| `context.route_request_id` | string | 아니요 | null | `^rr_…` | 이어지는 대화에서 조회할 기존 귀가 경로 ID. 소유권 또는 화면에서 발급받은 경로 토큰 확인 |
+| `context.destination` | object | 아니요 | null | A04 `PlaceEndpoint` | `{"type":"place","query":"서울역"}` 또는 `{"type":"place","lat":37.55,"lng":126.97}`. 검색어는 1–100자이며 위도 33–39·경도 124–132의 좌표 쌍과 함께 보낼 수 없다. |
 | `reference_date` | string(date) | 아니요 | 서버 KST 오늘 | `YYYY-MM-DD` | "이번 주말" 같은 상대 날짜의 기준일(BFCL 평가에서는 고정값) |
 
 **작업 상태(`run_status`)** — 수업 자료의 작업 상태 머신을 따른다. 경로 상태(`route_status`)와 이름이 섞이지 않게 따로 둔다.
@@ -1830,18 +1868,30 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `result` | object | null | `visit_course`이고 `succeeded` | A51 코스 결과(7-3, `assistant_runs.result`) |
 | `route_request_id` | string | null | 경로를 요청했으면 | 화면은 경로 내용을 **A05로** 받아 지도에 그림 |
 | `route_access_token` | string | null | 경로를 요청했고 아직 유효(10분) | A05의 `X-Route-Access-Token`으로 씀. 이 작업을 볼 권한(로그인 본인 또는 `X-Run-Access-Token`)이 있을 때만 줌. 만료 뒤에는 null → 화면이 귀가 조회를 새로 요청 |
+| `route` | object | null | 연결 경로 또는 경로 도구 상태가 있을 때 | `{status, code, retry_after_s}`. 경로 상태·오류는 아래 표 참조 |
 | `error` | object | null | `failed` | `{code, message, retryable}` — `AI_AGENT_FAILED`·`TOOL_TIMEOUT` 등 |
 | `queued_at`·`started_at`·`ended_at` | string | null 가능 | | |
 | `is_mock` | boolean | 불가 | 항상 | 모의 LLM·모의 도구면 true |
 
-- **경로 내용 보존 규칙(6-7절, 04 문서 7-0)과의 관계:** `answer`는 30일 저장되므로 **어떤 공급원이든(TMAP 24시간 제한·카카오 저장 금지)** 경로 구간·정류장 내용을 `answer`에 쓰지 않는다. **에이전트 입출력 기록 파일(`agent_runs.input_ref`·`output_ref`, 30일)도 같음** — Route 도구 결과는 `route_request_id`·`provider`·`route_status`만 남기고 `route_candidates`는 넣지 않는다(04 문서 7-0 ②). `answer`는 "경로를 찾았어요 — 귀가 화면에서 확인하세요" 수준의 요약으로 두고, 경로는 `route_request_id`로 A05에서 받는다. 같은 이유로 Route 도구 결과를 대화 상태(체크포인트, 7일)에 넣을 때도 `route_candidates`는 빼고 `route_request_id`·`provider`·`route_status`만 넣는다.
+| `route.status` | 판단 기준 | `code` | `retry_after_s` |
+|---|---|---|---|
+| `pending` | 연결 경로가 `queued`·`processing` | null | 정수(기본 2초) |
+| `ready` | A05가 `ready`이고 `completed_valid_route=true`이며 표시 가능한 후보가 있음 | null | null |
+| `failed` | `unavailable`·`timed_out`·`rejected`, 유효한 후보 없음, 결과 또는 접근 만료, 경로 도구 오류 | 기존 오류 코드. 후보가 없으면 `ROUTE_NO_RESULT`, 결과가 만료되면 `ROUTE_RESULT_EXPIRED`, 접수 10분 경과 시 `ROUTE_ACCESS_EXPIRED` | null |
+| `forbidden` | 경로 도구 결과가 `FORBIDDEN` | `FORBIDDEN` | null |
+| `clarification_needed` | 축제나 목적지를 확인해야 한다는 Agent의 구조화된 되묻기 신호 | null | null |
+
+- `run_status:"succeeded"`는 답변이 완성됐다는 뜻이다. 경로가 `pending`이면 답변은 “경로를 찾는 중이에요. 귀가 화면에서 확인하세요.” 수준으로 안내한다. 경로 토큰은 작업 조회권과 경로 유효기간을 확인한 뒤 A06-1의 최상위 `route_access_token`에만 넣는다. `route`·Agent·답변·SSE·로그에는 경로 토큰을 넣지 않는다.
+- A05에서 실패 원인을 확인할 수 있도록 연결 경로가 실패해도 접수 후 10분 이내이고 조회 권한이 있으면 `route_access_token`을 반환한다.
+- `run_status:"failed"`인 작업에도 이미 연결된 귀가 경로가 있으면 `route`와 `route_request_id`를 반환한다.
+- **경로 내용 보존 규칙(6-7절, 04 문서 7-0)과의 관계** — `answer`는 30일 저장하므로 경로 구간·정류장 내용을 포함하지 않는다. 경로 본문은 `route_request_id`로 A05에서 받는다. 에이전트 입출력 기록(`agent_runs.input_ref`·`output_ref`, 30일)과 대화 상태(체크포인트, 7일)에 기록하는 Route 도구 결과는 `route_request_id`·`provider`·`route_status`로 제한한다.
 
 **A06-1 모의 응답 3가지 (화면 연결용: 진행 중·완료·실패)** — `is_mock: true`
 
 ```json
-{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "running", "answer": null, "used_tools": [ { "tool": "search_festivals", "ok": true, "error_code": null } ], "evidence": [], "route_request_id": null, "error": null, "queued_at": "…", "started_at": "…", "ended_at": null, "is_mock": true }
-{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "succeeded", "answer": "광화문에서 서울역까지 경로를 찾았어요. 귀가 화면에서 확인하세요.", "used_tools": [ { "tool": "get_festival", "ok": true, "error_code": null }, { "tool": "request_return_route", "ok": true, "error_code": null } ], "evidence": [ { "type": "route", "ref": "rr_01JD8Q3K2M", "provider": "mock_adapter", "queried_at": "…" } ], "route_request_id": "rr_01JD8Q3K2M", "error": null, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
-{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "failed", "answer": null, "used_tools": [ { "tool": "request_return_route", "ok": false, "error_code": "TOOL_TIMEOUT" } ], "evidence": [], "route_request_id": null, "error": { "code": "AI_AGENT_FAILED", "message": "답변을 만들지 못했어요. 축제 검색과 귀가 조회는 그대로 쓸 수 있어요.", "retryable": true }, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
+{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "running", "answer": null, "used_tools": [ { "tool": "search_festivals", "ok": true, "error_code": null } ], "evidence": [], "route_request_id": null, "route": null, "error": null, "queued_at": "…", "started_at": "…", "ended_at": null, "is_mock": true }
+{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "succeeded", "answer": "경로를 찾았어요. 귀가 화면에서 확인하세요.", "used_tools": [ { "tool": "get_festival", "ok": true, "error_code": null }, { "tool": "request_return_route", "ok": true, "error_code": null } ], "evidence": [ { "type": "route", "ref": "rr_01JD8Q3K2M", "provider": "mock_adapter", "queried_at": "…" } ], "route_request_id": "rr_01JD8Q3K2M", "route": { "status": "ready", "code": null, "retry_after_s": null }, "error": null, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
+{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "failed", "answer": null, "used_tools": [ { "tool": "request_return_route", "ok": false, "error_code": "TOOL_TIMEOUT" } ], "evidence": [], "route_request_id": null, "route": { "status": "failed", "code": "TOOL_TIMEOUT", "retry_after_s": null }, "error": { "code": "AI_AGENT_FAILED", "message": "답변을 만들지 못했어요. 축제 검색과 귀가 조회는 그대로 쓸 수 있어요.", "retryable": true }, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
 ```
 
 - 화면은 `running`을 성공처럼 보여 주지 않고, `failed`면 `error.message`와 "다시 묻기"(새 `request_id` = 새 작업)를 보여 준다. 같은 `run_id`를 다시 **조회**하는 것과 실패한 일을 **새로 실행**하는 것은 다르다(6-9 '재시도와 새 작업의 차이').
@@ -2353,12 +2403,12 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | **A37** `PUT /api/v1/me/festival-preferences` | `{scenarios: [5개 중 0–5개], skip: bool}` — 반려견은 `scenarios`에 `pet`으로 | 200 A36과 같은 모양 | user. `skip=true` 또는 빈 배열 → `skipped`(FR-REC04), 1개 이상 → `completed`. 바꾸면 다음 A38부터 다시 계산(FR-REC05) | 401 / 422(모르는 값 — DB도 거부, T29a) |
 | **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. `recommendation_reason`은 **검증된 태그의 근거 문장으로 만든 고정 문구**(요청 때 LLM 안 씀). 예: "공식 안내에 '야간 포토존 운영'이 있어요". 일치 축제가 없으면 `items:[]`, `fallback:"all_festivals"`(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
 | **A39** `GET /api/v1/festivals/popular` | `region` · `page` | `{items[] {…카드 필드, views_7d, favorites_7d}, window:"7d", fallback}` | 공개. 최근 7일 `festival_engagement_daily` 합. **사람 1명 하루 1회**만 셈(Redis `eng:{festival_id}:{day}`에 세션 HMAC 집합 → 하루 끝에 숫자만 DB로, 테스트·봇 User-Agent 제외). 지표가 20건 미만이면 `fallback:"recent"`로 A41 목록 | 422 |
-| **A40** `GET /api/v1/festivals/discover` | `region` · `page` · `seed`(선택) | `{items[], seed, page}` | 공개. 섞는 순서 = `hash(seed, festival_id)`. `seed` 없으면 서버가 `날짜+세션`으로 만들어 돌려줌 → 같은 seed면 페이지를 넘겨도 순서 고정(FR-REC11) | 422 |
-| **A41** `GET /api/v1/festivals/recent` | `region` · `page` | `{items[] {…, published_at}}` | 공개. `festivals.published_at` 최신순. 재수집해도 최초 공개일 유지(FR-REC13) | 422 |
+| **A40** `GET /api/v1/festivals/discover` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) · `seed`(선택) | `{items[] {…A02 카드 필드}, seed, total, page, page_size, is_mock}` | 공개. A41과 같은 공개 조건으로 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `md5(seed \|\| ':' \|\| festival_id)` 오름차순, 동률이면 `festival_id` 오름차순. 다음 페이지에 응답의 `seed`를 보내 같은 순서를 유지한다(FR-REC11). 범위를 넘으면 `items: []` | 422 `VALIDATION_ERROR` |
+| **A41** `GET /api/v1/festivals/recent` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) | `{items[] {…A02 카드 필드, published_at}, total, page, page_size, is_mock}` | 공개. 승인·게시된 축제 중 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `festivals.published_at` 최신순(KST로 응답), 같은 시각이면 `festival_id` 오름차순. 재수집해도 최초 공개일 유지(FR-REC13) | 422 |
 
 - A36·A37은 `AUTH_PROVIDER=db`에서 본인의 `user_festival_preferences` 행을 읽고 저장하며, 기본은 모의 모드이다. 미저장 상태는 빈 배열과 `updated_at:null`로 응답한다. 건너뛰면 빈 배열을 저장하고, 중복 취향은 첫 선택 순서를 유지해 하나로 저장한다.
 
-- A38–A41의 축제 목록은 승인·게시된 예정/진행 축제만(종료·취소·비공개 제외), 없는 축제를 만들지 않음. A36–A41 고정 경로는 `/festivals/{festival_id}`보다 먼저 등록(3절 라우터 규칙).
+- A38–A41의 축제 목록은 종료·취소·비공개 축제를 제외하며, 없는 축제를 만들지 않는다. A38·A39는 승인·게시된 예정/진행 축제가 대상이며, A40·A41은 승인·게시된 날짜 미정 축제도 포함한다. A36–A41 고정 경로는 `/festivals/{festival_id}`보다 먼저 등록(3절 라우터 규칙).
 
 **A36 조회·A37 저장 필드**
 
@@ -2374,39 +2424,40 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 | 필드 | 위치 | 타입 | 필수 | 제약·설명 |
 |---|---|---|---|---|
-| `region` | query | string | 아니요 | 시·도 코드, 2-1절 |
-| `page` | query | int | 아니요 | 조회할 페이지 번호 |
+| `region` | query | string | 아니요 | 시·도 코드, 2-1절. A40은 `ALL`도 허용하며 기본 `ALL` |
+| `page` | query | int | 아니요 | 조회할 페이지 번호. A40은 1 이상, 기본 1 |
 | `scenarios` | query | string | A38 선택 | 비로그인일 때 쉼표로 구분한 취향 코드, 로그인 시 저장 취향이 기본 |
 | `date_from` | query | string(date) | A38 선택 | 축제 기간 필터 시작일 |
 | `date_to` | query | string(date) | A38 선택 | 축제 기간 필터 종료일 |
-| `page_size` | query | int | A38 선택 | 페이지당 최대 50건 |
-| `seed` | query | string | A40 선택 | 정렬 시드, 생략 시 서버가 날짜와 세션으로 생성 |
+| `page_size` | query | int | A38·A40·A41 선택 | 페이지당 최대 50건. A40은 1~50건, A40·A41 기본 20건 |
+| `seed` | query | string | A40 선택 | 영문·숫자·`-`·`_`로 1~64자. 생략 시 서버가 KST 날짜와 `secrets`로 뽑은 16진수 8자를 이어 `YYYYMMDD-xxxxxxxx` 형식으로 생성 |
 
 **A38·A39·A40·A41 공통 축제 카드와 각 목록 응답**
 
 | 필드 | 위치 | 타입 | 필수 | 제약·설명 |
 |---|---|---|---|---|
-| `items` | 응답 | array<object> | 예 | 승인·게시된 예정/진행 축제 카드 목록 |
+| `items` | 응답 | array<object> | 예 | 승인·게시된 예정/진행 축제 카드 목록. A40·A41은 날짜 미정 포함. A40은 A02 카드 필드를 반환 |
 | `items[].festival_id` | 응답 | string | 예 | 축제 ID |
 | `items[].name` | 응답 | string | 예 | 축제명 |
 | `items[].region_code` | 응답 | string | 예 | 시·도 코드 |
 | `items[].start_date` | 응답 | string(date) 또는 null | 예 | 시작일 |
 | `items[].end_date` | 응답 | string(date) 또는 null | 예 | 종료일 |
-| `items[].event_status` | 응답 | string | 예 | `upcoming`·`ongoing` |
+| `items[].event_status` | 응답 | string | 예 | `upcoming`·`ongoing`. A40·A41은 `needs_review` 포함 |
 | `items[].thumbnail_url` | 응답 | string 또는 null | 예 | 카드 이미지 URL |
 | `items[].image_credit` | 응답 | string 또는 null | 예 | 이미지 출처(4-2절) |
 | `items[].score` | 응답 | number | A38 예 | 추천 규칙으로 계산한 점수 |
 | `items[].applied_tags` | 응답 | array<string> | A38 예 | 적용한 검증 태그(`festival_tags.tag`, 7-2-1절) |
 | `items[].recommendation_reason` | 응답 | array<string> | A38 예 | 검증된 근거 문장으로 만든 고정 추천 문구 |
 | `score_version` | 응답 | string | A38 예 | 추천 점수 규칙 버전 |
-| `total` | 응답 | int | A38 예 | 추천 필터 적용 후 전체 건수 |
-| `page` | 응답 | int | A38·A40 예 | 응답 페이지 번호 |
-| `page_size` | 응답 | int | A38 예 | 적용한 페이지 크기 |
+| `total` | 응답 | int | A38·A40·A41 예 | 필터 적용 후 전체 건수 |
+| `page` | 응답 | int | A38·A40·A41 예 | 응답 페이지 번호 |
+| `page_size` | 응답 | int | A38·A40·A41 예 | 적용한 페이지 크기 |
 | `fallback` | 응답 | string | 조건부 | A38 일치 축제가 없으면 `all_festivals`, A39 지표가 20건 미만이면 `recent` |
 | `window` | 응답 | string | A39 예 | `7d`, 인기 지표 집계 기간 |
 | `items[].views_7d` | 응답 | int | A39 인기 항목 | 최근 7일 상세 조회 합계(`detail_views`) |
 | `items[].favorites_7d` | 응답 | int | A39 인기 항목 | 최근 7일 관심 추가 합계(`favorites_added`) |
-| `seed` | 응답 | string | A40 예 | 실제 정렬에 사용한 시드 |
+| `seed` | 응답 | string | A40 예 | 실제 정렬에 사용한 시드. 요청 값이 있으면 그대로 반환 |
+| `is_mock` | 응답 | boolean | A40·A41 예 | 모의 모드면 `true`, DB 모드면 `false` |
 | `items[].published_at` | 응답 | string(date-time) | A41 최신 항목 | 최초 공개 시각, 최신순 정렬 기준 |
 
 #### 7-2-3. 친구 API (A43–A50)
@@ -3076,6 +3127,7 @@ RunStatus = Literal["queued", "running", "retrying", "succeeded", "failed"]   # 
 class AssistantContext(BaseModel):
     festival_id: str | None = Field(default=None, pattern=FESTIVAL_ID)
     route_request_id: str | None = Field(default=None, pattern=r"^rr_[0-9A-Za-z]{6,26}$")
+    destination: PlaceEndpoint | None = None
 
 class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
     request_id: str = Field(min_length=8, max_length=64)       # 멱등 키
@@ -3121,7 +3173,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | LLM 실패 | `/api/v1/assistant/query` 실패해도 A02–A05는 독립 동작 | FR-C09, FR-H13 |
 | 외부 429 | `ROUTE_UPSTREAM_ERROR` + 원본 코드 로그, 재시도는 `Retry-After` 이후 1회 | BFCL NLD-12·25 |
 | 재시도하지 않는 오류 | 400·401·403·404·409·422 | 입력·권한 문제는 다시 보내도 같음(수업 가이드 S22) |
-| 중복 실행 방지 | 경로 요청은 `request_id`, 복구 결정은 `Idempotency-Key`로 처음 결과를 돌려줌. 같은 사건에 실행 중인 조치가 있으면 409 | 수업 가이드 S22 |
+| 중복 실행 방지 | 경로 요청은 `request_id`, 복구 결정은 `Idempotency-Key`로 처음 결과를 돌려줌. 같은 사건에 진행 중인 예약·실행이 있으면 409 | 수업 가이드 S22 |
 | 실제 공급원 부하 금지 | 부하·장애 시험의 `upstream`은 `mock_adapter`만(8-1절 스키마에서 막음) | — |
 
 위 표의 숫자는 모두 **8-4절 기준표**에서 가져온 것이다.

@@ -88,3 +88,132 @@ class AnswerFromRetrievalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a06_festival_evidence_only_displays_approved_references_for_the_selected_chunk():
+    from datetime import date, datetime, timezone
+
+    from agents.rag.assistant_chat import _as_evidence
+
+    first = "https://example.test/edition-official"
+    second = "https://example.test/tourism"
+    other = "https://example.test/document-representative"
+    row = {
+        "document_id": "festival-guide", "title": "축제 이용 안내", "publisher": "팀",
+        "authored_by": "team", "source_url": other, "festival_title": "2026 광화문 마켓",
+        "edition_start": date(2026, 12, 11), "edition_end": date(2027, 1, 10),
+        "content": "**적용 회차:** 2026 광화문 마켓(제5회, 2026-12-11~2027-01-10)",
+        "chunk_source_urls": [first, "https://example.test/unreviewed", first, second],
+        "basis_sources": [
+            {"url": first, "title": "축제 공식 안내", "publisher": "서울시", "checked_at": "2026-12-11"},
+            {"url": second, "title": "관광 안내"},
+            {"url": other, "title": "다른 질문의 공식 자료"},
+        ],
+    }
+    now = datetime.now(timezone.utc)
+    source = _as_evidence(row, "festival_guide", now)
+    assert source is not None
+    assert source.festival_edition.edition_number == 5
+    assert source.source_url == first
+    assert [reference.url for reference in source.references] == [first, second]
+
+    changed = _as_evidence({**row, "edition_end": date(2027, 1, 9)}, "festival_guide", now)
+    assert changed is not None and changed.festival_edition.edition_number is None
+    assert _as_evidence({**row, "chunk_source_urls": ["https://example.test/unreviewed"]},
+                        "festival_guide", now) is None
+
+
+def test_chat_edition_selects_the_named_public_occurrence_without_guessing():
+    from datetime import date, datetime, timezone
+    from unittest.mock import MagicMock
+
+    from agents.rag.search import resolve_chat_edition
+
+    connection = MagicMock()
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchall.return_value = [
+        ("fst_market2026", date(2026, 12, 11), "광화문마켓", True),
+        ("fst_market2025", date(2025, 12, 12), "광화문마켓", True),
+    ]
+    now = datetime(2026, 12, 11, tzinfo=timezone.utc)
+
+    def resolve(question, selected=None):
+        return resolve_chat_edition(connection, question=question, as_of=now, festival_id=selected)
+
+    assert resolve("2026 광화문 마켓은 입장료가 있나요?") == "fst_market2026"
+    assert cursor.execute.call_args.args[1]["question"] == "2026광화문마켓은입장료가있나요"
+    assert resolve("작년에도 광화문 마켓 입장료가 있었나요?", "fst_market2026") == "fst_market2025"
+    assert resolve("2024 광화문 마켓은 입장료가 있었나요?", "fst_market2026") is None
+    assert resolve("광화문 마켓은 입장료가 있나요?") is None
+    assert resolve("2025년과 2026년의 광화문 마켓 입장료는?") is None
+    cursor.fetchall.return_value.append(("fst_lantern2026", date(2026, 12, 11), "서울빛초롱축제", True))
+    assert resolve("2026 광화문 마켓과 서울빛초롱축제는 입장료가 있나요?") is None
+
+
+def test_chat_edition_keeps_explicit_context_when_requested_edition_matches():
+    from datetime import date, datetime, timezone
+    from unittest.mock import MagicMock
+
+    from agents.rag.search import resolve_chat_edition
+
+    connection = MagicMock()
+    connection.cursor.return_value.__enter__.return_value.fetchall.return_value = [
+        ("fst_market2026", date(2026, 12, 11), "광화문마켓", False),
+    ]
+    now = datetime(2026, 12, 11, tzinfo=timezone.utc)
+    assert resolve_chat_edition(connection, question="이 행사 2026년 입장료는?", as_of=now,
+                                festival_id="fst_market2026") == "fst_market2026"
+    assert resolve_chat_edition(connection, question="이 행사 2025년 입장료는?", as_of=now,
+                                festival_id="fst_market2026") is None
+
+
+def test_missing_festival_edition_preserves_live_part_of_compound_question(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from agents.rag import assistant_chat
+    from api.jobs.assistant_runner import AgentResult, RunInput
+    from api.schemas.assistant import AssistantRequest
+
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+    monkeypatch.setattr(assistant_chat.sessions, "_service_engine", MagicMock())
+    monkeypatch.setattr(assistant_chat, "resolve_chat_edition", lambda *_args, **_kwargs: None)
+    festival = MagicMock()
+    festival.run.return_value = AgentResult(answer="현재 혼잡도를 확인했습니다.")
+    job = RunInput("run_fixture01", AssistantRequest(
+        request_id="edition-live-fixture", message="2024 광화문 마켓 입장료와 현재 혼잡도는?",
+    ))
+    result = assistant_chat.run_with_knowledge(job, lambda _: None, festival)
+    assert "현재 혼잡도를 확인했습니다." in result.answer
+    assert "개최 연도" in result.answer and not result.evidence
+
+
+def test_emergency_plain_korean_does_not_require_polite_ending():
+    from agents.safety_gate import emergency_notice
+
+    assert "112" in emergency_notice("지금 위협을 받고 있어")
+    assert "112" in emergency_notice("지금 폭행을 당하고 있어요.")
+    assert emergency_notice("지금 위협을 받고 있으면 어떻게 하나요?") is None
+    assert emergency_notice("지난주에 위협을 받고 있었어요") is None
+
+
+def test_relevance_rejects_ids_outside_the_approved_shortlist():
+    import io
+    import json
+    import pytest
+
+    from agents.rag.relevance import select_relevant_candidate
+
+    groups = {"app_guide": [{"content": "승인된 관심 축제 이용 안내"}]}
+    def model(answer):
+        data = {"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": json.dumps(answer)},
+        ]}]}
+        return lambda *_args, **_kwargs: io.BytesIO(json.dumps(data).encode())
+
+    assert select_relevant_candidate("찜한 축제는 어디서 봐?", groups, api_key="fixture",
+                                     model="fixture", urlopen=model({"app_guide": "passage_A"})) == {"app_guide": 0}
+    assert select_relevant_candidate("파이썬은 어떻게 실행해?", groups, api_key="fixture",
+                                     model="fixture", urlopen=model({"app_guide": None})) == {}
+    with pytest.raises(ValueError, match="invalid relevance passage ID"):
+        select_relevant_candidate("관심 축제를 어디서 봐?", groups, api_key="fixture",
+                                  model="fixture", urlopen=model({"app_guide": "passage_B"}))

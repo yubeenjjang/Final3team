@@ -289,7 +289,6 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
           <span className="h-6 w-1.5 shrink-0 rounded-chip bg-brand" aria-hidden="true" />
           <h1 className="truncate text-[24px] font-black leading-tight tracking-tight text-ink sm:text-[28px]" title={festival.name}>{festival.name}</h1>
         </div>
-
         <div aria-label="썸네일과 기본 정보" className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)] items-stretch gap-4 md:grid-cols-[340px_minmax(0,1fr)] md:gap-6">
           <div className="relative aspect-square w-full overflow-hidden rounded-card-lg border border-line-light bg-surface-soft/45 shadow-card">
           {showHeroImage && heroImage ? (
@@ -365,10 +364,12 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
       ) : null}
 
       {/* 현장 정보 (주변 지역 혼잡 · 날씨 · 공지) */}
-      <LiveInfoSection festivalId={festival.festival_id} />
+      <div id="live-info" className="scroll-mt-20">
+        <LiveInfoSection festivalId={festival.festival_id} />
+      </div>
 
-      {/* 주변 정보 아이콘 + 지도 */}
-      <section className="space-y-3">
+      {/* 주변 정보 아이콘 + 지도 (현장 모드에서 #nearby로 바로 옴) */}
+      <section id="nearby" className="scroll-mt-20 space-y-3">
         <div className="flex items-center gap-2">
           <span className="h-4 w-1 rounded-chip bg-brand" aria-hidden="true" />
           <h2 className="text-base font-extrabold text-ink">주변 정보</h2>

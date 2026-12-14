@@ -43,6 +43,60 @@ describe("F9 assistant flow", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows the selected festival edition and its specific reference links", async () => {
+    render(<AssistantPrompt festivalId="fst_k01gwang2026" />);
+    reply(run, 202);
+    reply({
+      run_status: "succeeded",
+      answer: "행사 요금은 무료입니다.",
+      evidence: [{
+        ref: "festival-guide",
+        title: "광화문 마켓 이용 안내",
+        authored_by: "team",
+        source_url: "https://example.test/general-guide",
+        festival_edition: {
+          festival_title: "2026 광화문 마켓", edition_number: 5,
+          starts_on: "2026-12-11", ends_on: "2027-01-10",
+        },
+        references: [
+          { title: "서울시 축제 안내", publisher: "서울특별시", url: "https://example.test/event-info" },
+          { title: "관광 안내", publisher: "서울 공식 관광정보", url: "https://example.test/tourism" },
+        ],
+      }],
+    });
+    submit("2026 광화문 마켓은 입장료가 있나요?");
+    await advance(1000);
+
+    expect(screen.getByText(/개최 회차 · 2026 광화문 마켓 제5회 · 2026-12-11 ~ 2027-01-10/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "서울시 축제 안내" })).toHaveAttribute("href", "https://example.test/event-info");
+    expect(screen.getByRole("link", { name: "관광 안내" })).toHaveAttribute("href", "https://example.test/tourism");
+    expect(screen.queryByRole("link", { name: "광화문 마켓 이용 안내" })).not.toBeInTheDocument();
+  });
+
+  it("shows cited guides with their authors and only links to safe HTTPS sources", async () => {
+    render(<AssistantPrompt />);
+    reply(run, 202);
+    reply({
+      run_status: "succeeded",
+      answer: "동행은 사람이 많은 장소에서 만나세요.",
+      evidence: [
+        { ref: "K04-01", title: "동행 안전 안내", authored_by: "team", source_url: "https://example.test/safety", source_checked_on: "2026-12-11" },
+        { ref: "official", title: "공식 안전 자료", authored_by: "source", publisher: "시험 기관", source_url: "javascript:alert(1)" },
+        { ref: "K04-01", title: "중복 인용" },
+        { ref: "legacy", provider: "festival_db" },
+      ],
+    });
+    submit("처음 만나는 동행과 어디서 만나면 좋을까요?");
+    await advance(1000);
+
+    expect(screen.getByRole("region", { name: "참고 출처" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "동행 안전 안내" })).toHaveAttribute("href", "https://example.test/safety");
+    expect(screen.getByText("놀다가 운영팀 작성 · 확인일 2026-12-11")).toBeInTheDocument();
+    expect(screen.getByText("출처 기관 작성 · 시험 기관")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "공식 안전 자료" })).not.toBeInTheDocument();
+    expect(screen.queryByText("중복 인용")).not.toBeInTheDocument();
+  });
+
   it("opens a route card from the home answer using both access tokens", async () => {
     reply({ items: [] });
     reply({ items: [] });
@@ -66,6 +120,7 @@ describe("F9 assistant flow", () => {
 
     await advance(1000);
     expect(screen.getByText("경로를 찾았어요.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "참고 출처" })).not.toBeInTheDocument();
     const href = screen
       .getAllByRole("link", { name: "귀가 경로 보기" })
       .map((link) => link.getAttribute("href"))

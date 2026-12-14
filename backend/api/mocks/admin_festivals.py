@@ -118,6 +118,20 @@ class MemoryAdminFestivalStore(MemoryReviewStore):
                 if festival.category in TOURAPI_CATEGORIES.values()
             ]
 
+    def public_festivals_with_publication(self) -> list[tuple[MockFestival, datetime]]:
+        with self._lock:
+            result: list[tuple[MockFestival, datetime]] = []
+            for festival_id, detail in self.catalog.items():
+                festival = self._festivals[festival_id]
+                published_at = festival["published_at"]
+                if (
+                    festival["review_status"] == "approved"
+                    and festival["source_class_level2"] in TOURAPI_CATEGORIES
+                    and isinstance(published_at, datetime)
+                ):
+                    result.append((detail, published_at))
+            return result
+
     def public_festival(self, festival_id: str) -> MockFestival | None:
         with self._lock:
             festival = self.catalog.get(festival_id)

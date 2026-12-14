@@ -10,12 +10,55 @@ import hashlib
 import ipaddress
 import json
 import math
+import re
 import uuid
 from datetime import datetime
+from collections.abc import Mapping
 from urllib.parse import urlparse
 
 
-CATEGORIES = {"operation_notice", "safety", "transport_guide", "faq", "tip"}
+CATEGORIES = {"operation_notice", "safety", "transport_guide", "faq", "tip", "app_guide"}
+DOC_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+
+
+def prepare_provenance(doc_key: str | None,
+                       basis_sources: list[Mapping[str, str]] | None
+                       ) -> tuple[str | None, list[dict[str, str]] | None, datetime | None]:
+    """Validate team-document provenance and take the earliest review deadline."""
+    if doc_key is not None and not DOC_KEY.fullmatch(doc_key):
+        raise ValueError("doc_key must use lowercase letters, digits and hyphens")
+    if basis_sources is None:
+        return doc_key, None, None
+    if not isinstance(basis_sources, list):
+        raise ValueError("basis_sources must be a list")
+    checked: list[dict[str, str]] = []
+    deadlines: list[datetime] = []
+    for item in basis_sources:
+        if not isinstance(item, Mapping) or set(item) != {
+            "title", "publisher", "url", "checked_at", "recheck_at"
+        } or any(not isinstance(value, str) or not value.strip()
+                 for value in item.values()):
+            raise ValueError("invalid basis source")
+        parsed = urlparse(item["url"])
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("basis source URL must be HTTPS")
+        try:
+            ip = ipaddress.ip_address(parsed.hostname)
+        except ValueError:
+            ip = None
+        if parsed.hostname == "localhost" or (ip is not None and not ip.is_global):
+            raise ValueError("basis source URL must be public")
+        try:
+            checked_at = datetime.fromisoformat(item["checked_at"])
+            recheck_at = datetime.fromisoformat(item["recheck_at"])
+        except ValueError as exc:
+            raise ValueError("invalid basis source date") from exc
+        if any(value.tzinfo is None or value.utcoffset() is None
+               for value in (checked_at, recheck_at)) or recheck_at < checked_at:
+            raise ValueError("invalid basis source review period")
+        checked.append(dict(item))
+        deadlines.append(recheck_at)
+    return doc_key, checked, min(deadlines) if deadlines else None
 
 
 def chunk_sections(title: str, sections: list[tuple[str, str]], *, size: int = 500, overlap: int = 50) -> list[str]:
@@ -49,7 +92,7 @@ def chunk_sections(title: str, sections: list[tuple[str, str]], *, size: int = 5
 def store_pending_document(
     connection,
     *,
-    festival_id: str,
+    festival_id: str | None,
     title: str,
     category: str,
     source_url: str,
@@ -62,6 +105,11 @@ def store_pending_document(
     embeddings: list[list[float]],
     embedding_model: str,
     embedding_version: str,
+    doc_key: str | None = None,
+    basis_sources: list[Mapping[str, str]] | None = None,
+    authored_by: str = "source",
+    app_version: str | None = None,
+    chunk_metadata: list[Mapping] | None = None,
 ) -> tuple[str, bool]:
     """Insert pending metadata and vectors atomically; return (ID, inserted)."""
     parsed = urlparse(source_url)
@@ -75,10 +123,22 @@ def store_pending_document(
         source_ip = None
     if source_ip is not None and not source_ip.is_global:
         raise ValueError("source_url must not point to a private address")
-    if not festival_id or not title.strip() or category not in CATEGORIES:
-        raise ValueError("festival ID, title, and supported category are required")
+    if not title.strip() or category not in CATEGORIES:
+        raise ValueError("title and supported category are required")
+    if not festival_id and category not in {"safety", "app_guide", "transport_guide"}:
+        raise ValueError("festival ID is required for this category")
+    if category == "app_guide" and (festival_id is not None or not app_version or
+                                     effective_from is None):
+        raise ValueError("app_guide requires app_version, deployment effective_from, and no festival ID")
+    if authored_by not in {"source", "team", "llm_draft"}:
+        raise ValueError("invalid document author")
+    doc_key, basis_sources, recheck_at = prepare_provenance(doc_key, basis_sources)
     if not chunks or len(chunks) != len(embeddings) or any(not part.strip() for part in chunks):
         raise ValueError("each chunk requires one embedding")
+    if chunk_metadata is not None and (
+        len(chunk_metadata) != len(chunks) or any(not isinstance(item, Mapping) for item in chunk_metadata)
+    ):
+        raise ValueError("each chunk requires a metadata object")
     if not embedding_model or not embedding_version:
         raise ValueError("embedding model and version are required")
     for timestamp in (published_at, effective_from, effective_to, collected_at):
@@ -96,26 +156,36 @@ def store_pending_document(
         "published_at": published_at.isoformat() if published_at else None,
         "effective_from": effective_from.isoformat() if effective_from else None,
         "effective_to": effective_to.isoformat() if effective_to else None,
+        "doc_key": doc_key,
+        "basis_sources": basis_sources,
+        "app_version": app_version,
     }
+    if chunk_metadata is not None:
+        checksum_source["chunk_metadata"] = list(chunk_metadata)
     checksum = hashlib.sha256(json.dumps(checksum_source, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
     document_id = str(uuid.uuid4())
     with connection.transaction():
         with connection.cursor() as cur:
-            cur.execute("SELECT 1 FROM festivals WHERE festival_id = %s", (festival_id,))
-            if cur.fetchone() is None:
-                raise ValueError("festival_id is not present in the catalog")
+            if festival_id is not None:
+                cur.execute("SELECT 1 FROM festivals WHERE festival_id = %s", (festival_id,))
+                if cur.fetchone() is None:
+                    raise ValueError("festival_id is not present in the catalog")
             cur.execute("""
                 INSERT INTO rag_documents (
                     document_id, festival_id, title, category, source_url, publisher,
                     published_at, effective_from, effective_to, collected_at,
-                    approval_status, checksum
+                    approval_status, checksum, doc_key, basis_sources, recheck_at,
+                    authored_by, app_version
                 ) VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s,
+                    %s, %s::jsonb, %s, %s, %s
                 ) ON CONFLICT (source_url, checksum) DO NOTHING
                 RETURNING document_id
             """, (
                 document_id, festival_id, title.strip(), category, source_url, publisher,
                 published_at, effective_from, effective_to, collected_at, checksum,
+                doc_key, json.dumps(basis_sources) if basis_sources is not None else None,
+                recheck_at, authored_by, app_version,
             ))
             inserted = cur.fetchone()
             if inserted is None:
@@ -140,10 +210,11 @@ def store_pending_document(
                 cur.execute("""
                     INSERT INTO rag_chunks (
                         chunk_id, document_id, chunk_index, content, embedding,
-                        embedding_model, embedding_version
-                    ) VALUES (%s, %s, %s, %s, %s::vector, %s, %s)
+                        embedding_model, embedding_version, metadata
+                    ) VALUES (%s, %s, %s, %s, %s::vector, %s, %s, %s::jsonb)
                 """, (
                     str(uuid.uuid4()), document_id, index, content,
                     json.dumps(vector, separators=(",", ":")), embedding_model, embedding_version,
+                    json.dumps(dict(chunk_metadata[index])) if chunk_metadata is not None else None,
                 ))
     return document_id, True

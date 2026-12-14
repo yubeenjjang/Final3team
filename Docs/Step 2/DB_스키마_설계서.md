@@ -775,7 +775,8 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | control_version | TEXT / NULL | 저장 당시 통제 정보 버전(바뀌면 무효) |
 | | created_at / verified_at / valid_until | TIMESTAMPTZ / valid_until NOT NULL | 생성·검증·만료 |
 | | hit_count | INT / DEFAULT 0 | 사용 횟수 |
-| **route_query_metrics** | metric_id | BIGSERIAL / PK | |
+| **route_query_metrics** | metric_id | BIGSERIAL / PK | A16·A19 참조 형식은 `rqm_…` |
+| | incident_id (035) | TEXT / FK incident_logs, NULL | 사건에 포함한 지표. 연결이 없는 기존 행과 전체 지표는 NULL로 보존한다. |
 | | simulation_id | TEXT / FK load_simulations NULL (운영 중 지표는 NULL) | |
 | | **phase** | TEXT / CHECK IN ('live','baseline','fault','after_action') DEFAULT 'live', `UNIQUE NULLS NOT DISTINCT(simulation_id, phase, window_at)` | 평소·장애·조치 뒤 구간 ([03 문서 5-9](API_설계문서.md#5-9-복구-시험-설계-감지부터-경로-제공-회복까지)). 운영 중 지표(시뮬레이션 없음)도 중복 방지 |
 | | window_at | TIMESTAMPTZ / NOT NULL | 시간창 시작(10초 단위, [API 8-4](API_설계문서.md#8-4-제한값-기준표-단일-기준) (8)) |
@@ -820,7 +821,7 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | simulation_id | TEXT / FK NULL | 시험 중 사건이면 (한 시뮬레이션에 여러 사건 가능) |
 | | injected_test | BOOLEAN / NOT NULL | 장애 주입 시험 여부 |
 | | http_status / upstream_result_code / upstream_result_message | INT / TEXT / TEXT, NULL | 외부 공급원 원본 오류 |
-| | before_metrics | JSONB / NOT NULL | 감지 시점 지표 스냅샷 |
+| | before_metrics | JSONB / NOT NULL | 감지 스냅샷. `detection`의 원시 30초 관측·`upstream_status`·전체 근거 ID와 `metrics_before`·`metrics_baseline`을 함께 보관한다. |
 | | status | TEXT / CHECK IN ('open','diagnosing','recovering','validating','closed') | **현재 상태만**. 바뀔 때마다 `incident_events`에 한 줄 추가 |
 | | closed_at | TIMESTAMPTZ / NULL | |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
@@ -849,17 +850,26 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | evidence_refs | TEXT[] / 최소 1개 | 근거(지표 ID·로그 ID) |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | 진단을 기록한 시각 |
 | **recovery_plans** | plan_id | TEXT / PK, CHECK `^rp_` | |
-| | **idempotency_key** | TEXT / NOT NULL, UNIQUE | 같은 결정이 두 번 기록되지 않게 ([03 문서 5-7](API_설계문서.md#5-7-복구-결정-기록-post-apiv1adminincidentsincident_idrecovery-plans-a19)) |
+| | **idempotency_key** | TEXT / NOT NULL, UNIQUE | 멱등 키 영구 보관 ([03 문서 5-7](API_설계문서.md#5-7-복구-결정-기록-post-apiv1adminincidentsincident_idrecovery-plans-a19)) |
 | | incident_id / agent_run_id | TEXT / FK (B1 규칙 정책이면 agent_run_id NULL) | |
 | | decided_by | TEXT / CHECK IN ('rule_policy','recovery_agent'); `recovery_agent`면 `agent_run_id` NOT NULL | B1 vs A1 구분 |
 | | decision | TEXT / CHECK IN ('select','reject','defer','rollback') | |
-| | action | TEXT / CHECK IN ('singleflight_enable','bounded_queue_adjust','valid_cache_serve','fallback_provider_switch','safe_degrade','rollback') | 선택한 조치. `select`·`rollback`이면 NOT NULL(생략되면 API가 채움, 03 5-7) |
+| | action | TEXT / CHECK IN ('singleflight_enable','bounded_queue_adjust','valid_cache_serve','fallback_provider_switch','safe_degrade','rollback') | DB 제약은 `select`·`rollback`일 때 NOT NULL. 1차 A19 HTTP는 `select`·`reject`·`defer`를 받는다. |
 | | rejected_actions | JSONB / DEFAULT '[]' | 기각한 조치와 이유 |
 | | reasons / evidence_refs | JSONB NOT NULL / TEXT[] NOT NULL, 1개 이상 | 선택 근거 |
 | | stop_condition | JSONB / `select`면 NOT NULL(CHECK) | 중단·원복 조건 |
 | | policy_verdict | TEXT / CHECK IN ('allowed','denied') | 정책 코드 판정 |
 | | denied_reason | TEXT / NULL | |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | 복구 계획을 기록한 시각 |
+| | request_body_hash (035) | TEXT / SHA-256 64자리, NULL | 정규화한 본문 해시. 035 이전 계획은 NULL. |
+| | submitted_by (035) | UUID / NULL | 인증된 제출자의 ID. 035 이전 계획은 NULL. |
+| | request_id (035) | TEXT / NULL | 최초 `X-Request-ID`. 재전송은 원본을 유지한다. |
+| | policy_version (035) | TEXT / NULL | A19 접수 때 판정한 정책 버전. |
+| **recovery_reservations (035)** | attempt_id | TEXT / PK, CHECK `^ra_` | 접수에서 발급하는 예약 ID. 실제 적용 확인 때 `recovery_attempts`의 PK로 재사용한다. |
+| | plan_id | TEXT / UNIQUE FK recovery_plans, NOT NULL | 계획당 예약 한 건. |
+| | incident_id | TEXT / FK incident_logs, NOT NULL | 예약 대상 사건. `reserved`·`claimed` 상태는 사건당 동시에 한 건. |
+| | status | TEXT / `reserved`·`claimed`·`applied`·`failed`·`cancelled` | 예약·선점·실제 적용 기록 완료·적용 전 확인된 실패·선점 전 취소. |
+| | reserved_at / claimed_at / completed_at | TIMESTAMPTZ / reserved_at NOT NULL | 예약·선점·예약 완료(적용 기록, 확인된 실패 또는 취소) 시각. |
 | **recovery_attempts** | attempt_id | TEXT / PK, CHECK `^ra_` | 조치 실행 1회. 결과 칸(`after_metrics`·`validation_result`·`stop_reason`·`rollback_reason`·`validated_at`·`action_disabled_at`)은 **`pending`일 때 한 번만** 채움(트리거), 삭제 금지 |
 | | plan_id / incident_id | TEXT / FK NOT NULL | |
 | | action | TEXT / NOT NULL, recovery_plans.action과 같은 6개 값 | |
@@ -879,6 +889,8 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | evidence_refs | TEXT[] / NOT NULL | |
 | | closed_at | TIMESTAMPTZ / NOT NULL | |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
+
+035는 `noldaga_app`에 예약 SELECT만 부여하고 RLS로 운영자·관리자에게 한정한다. `noldaga_service`가 권한 확인 후 계획과 예약을 같은 트랜잭션에서 저장한다. 신규 예약 또는 사건 지표·제출 메타데이터가 존재하면 035 down은 중단한다. 008의 `recovery_attempts` 갱신 트리거와 기존 `comparison_arm` 제약을 유지한다.
 
 **복구 성공률·소요 시간 계산 :** 성공률 = `incident_outcomes JOIN incident_logs`에서 `final_mode='normal_recovered'`인 사건 수 ÷ 닫힌 사건 수 — `incident_logs.injected_test`(시험/실제)별, 필요하면 `load_simulations.comparison_arm`별로 따로 센다. 소요 시간 = `incident_outcomes.mttr_s`, 단계별 시간은 `incident_events.occurred_at` 차이.
 
