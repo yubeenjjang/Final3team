@@ -1,13 +1,16 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from threading import Barrier
+from uuid import UUID
 
 import pytest
 
 from api.routers.community import companions
 from api.services import companion_rules
+from api.services.mock_auth import disable_account
 from api.services.mock_companions import MemoryCompanions
 
+from .test_chat import INBOX, ROOMS, mock as mock_rooms  # noqa: F401
 from .test_my_account import register_and_login
 
 POSTS = "/api/v1/companion-posts"
@@ -108,6 +111,76 @@ def test_mock_post_application_and_place(client, clock):
     assert_error(client.post(f"{APPLICATIONS}/{retry}/cancel", headers=first), 409, "APPLICATION_NOT_PENDING")
     assert client.get(place, headers=first).json()["name"] == "정문"
     assert_error(client.get(place, headers=second), 403, "FORBIDDEN")
+
+
+def test_mock_meeting_place_emits_events_only_on_change(client, clock, mock_rooms):
+    owner, _, _ = register_and_login(client, "Owner")
+    first, _, _ = register_and_login(client, "First")
+    second, _, _ = register_and_login(client, "Second")
+    disabled, disabled_id, _ = register_and_login(client, "Disabled")
+    pending, _, _ = register_and_login(client, "Pending")
+    created = client.post(POSTS, headers=owner, json=post_body(capacity=3))
+    assert created.status_code == 201 and created.headers["X-Mock"] == "true"
+    post_id, room_id = (created.json()[key] for key in ("post_id", "room_id"))
+    detail = f"{POSTS}/{post_id}"
+    place = f"{detail}/meeting-place"
+    history = f"{ROOMS}/{room_id}/messages"
+
+    def place_messages(headers):
+        response = client.get(history, headers=headers, params={"after_seq": 0})
+        assert response.status_code == 200
+        return [(item["seq"], item["sender_id"], item["msg_type"], item["body"])
+                for item in response.json()["items"] if item["body"] == "만남 장소가 변경됐어요."]
+
+    def place_alerts(headers):
+        response = client.get(INBOX, headers=headers)
+        assert response.status_code == 200
+        return [item for item in response.json()["items"] if item["type"] == "meeting_place_changed"]
+
+    initial = {"name": "정문", "address": "축제 광장", "lat": 37.5, "lng": 127.0, "guide": "정문 앞"}
+    saved = client.put(place, headers=owner, json=initial)
+    assert saved.status_code == 200
+    first_event = (1, None, "system", "만남 장소가 변경됐어요.")
+    assert place_messages(owner) == [first_event]
+    assert place_alerts(owner) == []
+
+    for applicant in (pending, first, second, disabled):
+        response = client.post(f"{detail}/applications", headers=applicant)
+        assert response.status_code == 201
+        if applicant is not pending:
+            approval = client.post(f"{APPLICATIONS}/{response.json()['application_id']}/approve", headers=owner)
+            assert approval.status_code == 200
+    assert disable_account(disabled_id)
+    assert place_alerts(first) == place_alerts(second) == []
+
+    clock[0] += timedelta(seconds=1)
+    updated = {"name": "후문", "address": "축제 광장 북쪽", "lat": 37.6, "lng": 127.1, "guide": "후문 안내소 옆"}
+    changed = client.put(place, headers=owner, json=updated)
+    assert changed.status_code == 200
+    latest = changed.json()["updated_at"]
+    assert datetime.fromisoformat(latest) > datetime.fromisoformat(saved.json()["updated_at"])
+    messages = place_messages(owner)
+    assert len(messages) == 2 and messages[0] == first_event
+    assert messages[1][1:] == first_event[1:]
+    alerts = []
+    for member in (first, second):
+        assert client.get(place, headers=member).json() == {**updated, "updated_at": latest}
+        assert place_messages(member) == messages[1:]
+        alert, = place_alerts(member)
+        assert (alert["ref_type"], alert["ref_id"]) == ("companion_post", post_id)
+        alerts.append(alert)
+    assert place_alerts(owner) == place_alerts(pending) == []
+    assert all(item["type"] != "meeting_place_changed" for item in mock_rooms.notifications(
+        UUID(disabled_id), False, 1,
+    )["items"])
+
+    before_retry = client.get(history, headers=owner, params={"after_seq": 0}).json()
+    clock[0] += timedelta(seconds=1)
+    retried = client.put(place, headers=owner, json=updated)
+    assert (retried.status_code, retried.json()) == (200, changed.json())
+    assert client.get(history, headers=owner, params={"after_seq": 0}).json() == before_retry
+    assert [place_alerts(first), place_alerts(second)] == [[alert] for alert in alerts]
+    assert place_alerts(owner) == place_alerts(pending) == []
 
 
 def test_mock_edit_close_end_and_retention(client, clock):
