@@ -1,12 +1,8 @@
-"""Requires the healing API/DB fixtures from ohyun c726285 or its merged successor."""
-
 import pytest
-
 pytest.importorskip("api.services.healing", reason="A15~A19 API merge required")
 from .test_healing_postgres import healing_db, make_simulation, make_incident
 from api.services import healing
 from agents.healing_service_adapter import prepare_a2_with_internal_service
-
 pytestmark = pytest.mark.db
 
 def test_actual_db_to_agent(make_incident, healing_db):
@@ -71,3 +67,27 @@ def test_actual_db_blocks_unsafe_plans(make_incident, healing_db):
         assert conn.scalar(text("SELECT count(*) FROM recovery_plans WHERE incident_id=:iid"),{"iid":iid})==1
         assert conn.scalar(text("SELECT count(*) FROM recovery_reservations WHERE incident_id=:iid"),{"iid":iid})==1
         assert conn.scalar(text("SELECT count(*) FROM recovery_attempts WHERE incident_id=:iid"),{"iid":iid})==0
+
+
+def test_baseline_from_real_db_reaches_diagnosis(make_simulation, healing_db):
+    from .test_healing_postgres import metric, detection_window
+    from datetime import timedelta
+    sid,start=make_simulation()
+    det=detection_window(start)
+    iid=healing.record_detection(detection=det,detection_rule="p95 > 3000",simulation_id=sid,
+        test_mode=True,detected_at=det.to_at,metrics=[
+            metric(start-timedelta(seconds=30),"baseline",p95=1400),
+            metric(start-timedelta(seconds=20),"baseline",p95=1400),
+            metric(start-timedelta(seconds=10),"baseline",p95=1400),
+            metric(start),metric(start+timedelta(seconds=10)),metric(start+timedelta(seconds=20))])
+    seen=[]
+    def judge(c):
+        seen.append(c)
+        return {"cause":"uncertain","evidence_refs":[c["metric_id"]]}
+    result=prepare_a2_with_internal_service(iid,service=healing,diagnosis_judge=judge,
+        recovery_judge=lambda c:None)
+    assert seen[0]["facts"]["baseline_30s"]["complete"] is True
+    assert seen[0]["facts"]["baseline_30s"]["p95_ms"]==1400
+    assert seen[0]["facts"]["threshold_exceeded_for_s"]==30
+    assert seen[0]["facts"]["configured_concurrency_limit"] is None
+    assert result["a19_body"] is None
