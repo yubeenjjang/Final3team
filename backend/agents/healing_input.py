@@ -107,6 +107,7 @@ def normalize_diagnosis_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("baseline is not immediately before detection")
         clean = {"from": before.isoformat(), "to": until.isoformat(),
                  "complete": baseline.get("complete") is True,
+                 "health_status": "unverified_pre_detection_window",
                  "p95_aggregation": "max_of_10s_windows_not_raw_30s"}
         if baseline.get("complete") is True:
             baseline_refs = baseline.get("metric_ids")

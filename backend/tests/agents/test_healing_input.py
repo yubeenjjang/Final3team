@@ -109,6 +109,8 @@ def test_baseline_is_adjacent_and_retains_unknown_capacity():
         "p95_ms": 100, "internal_p95_ms": 20, "upstream_p95_ms": 80}
     result = normalize_diagnosis_snapshot(data)
     assert result["baseline_30s"]["p95_ms"] == 100
+    assert result["baseline_30s"]["health_status"] == "unverified_pre_detection_window"
+    assert result["baseline_30s"]["p95_aggregation"] == "max_of_10s_windows_not_raw_30s"
     assert result["configured_concurrency_limit"] is None
     data["baseline_30s"]["to"] = "2026-12-11T01:00:10+00:00"
     with pytest.raises(ValueError):

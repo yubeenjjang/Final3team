@@ -50,6 +50,8 @@ class HealingModelTests(unittest.TestCase):
         prompt = seen[0][0]["input"][0]["content"]
         self.assertIn("직전 창 이력이 없거나", prompt)
         self.assertIn("내부 p95 상승만으로", prompt)
+        self.assertIn("정상 상태가 보장된 기준값이 아닙니다", prompt)
+        self.assertIn("집계 방식이 달라", prompt)
 
     def test_diagnosis_to_recovery_uses_structured_model_decisions(self):
         seen = []
