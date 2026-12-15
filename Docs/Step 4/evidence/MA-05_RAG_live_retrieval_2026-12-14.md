@@ -26,6 +26,6 @@ K04 초안 19개 섹션과 질문 5개를 `text-embedding-3-small`(1024차원)�
 uv run --python 3.14 --with-requirements backend/api/requirements.txt python -m agents.rag.evaluate_safety_variants --document "Docs/Step 2/rag/pending/K04_동행_안전_및_범죄_예방.md" --output /tmp/rag-preflight.json
 ```
 
-기본값은 외부 API·DB 호출 없는 사전 점검이다. 실제 재실행은 팀에 알린 뒤 비공개 환경의 `OPENAI_API_KEY`, 일회용 pgvector DB의 `TEST_DB_URL`을 설정하고 같은 명령에 `--live --model gpt-4o-mini`를 추가한다. DB 연결 값은 명령이나 문서에 쓰지 않는다. 실행기는 임시 테이블만 만들며 운영 문서를 승인하지 않는다. 문서 해시·설정·선택 호출 수·임베딩 사용량·결과를 출력 파일에 남긴다. 모델 응답 변동으로 과거 결과와 달라질 수 있다. 새 CLI는 유료 호출 없이 사전 점검했고, 앞선 실호출 결과를 새 CLI의 재실행 결과로 주장하지 않는다.
+기본값은 외부 API·DB 호출 없는 사전 점검이다. 실제 재실행은 팀에 알린 뒤 비공개 환경의 `OPENAI_API_KEY`, 일회용 pgvector DB의 서비스 계정(`noldaga_service`)으로 된 `TEST_DB_URL`을 설정하고 같은 명령에 `--live --isolated-db --model gpt-4o-mini`를 추가한다. 실행기는 공통 서비스 연결을 사용하고 실제 접속 역할을 확인한 뒤 모델을 호출한다. DB 연결 값은 명령이나 문서에 쓰지 않는다. 실행기는 임시 테이블만 만들며 운영 문서를 승인하지 않는다. 문서 해시·설정·선택 호출 수·임베딩 사용량·결과를 출력 파일에 남긴다. 모델 응답 변동으로 과거 결과와 달라질 수 있다. 새 CLI는 유료 호출 없이 사전 점검했고, 앞선 실호출 결과를 새 CLI의 재실행 결과로 주장하지 않는다.
 
 실제 평가에서 선택된 R1~R3의 K04-06 ID를 문서 섹션에 대응시켜 참고 URL을 추출하고 `_as_evidence`에 전달했다. 세 경우 모두 선택 섹션의 URL 목록만 `references`에 유지되고 첫 주소가 `source_url`로 반환됐다. 문서 전체 URL 목록을 비교 대상으로 함께 공급했다. 기관명·제목은 시험용 대체값을 사용했으므로 실제 출처 메타데이터 정확성은 검증하지 않았다. 추가 외부 호출은 없었다. [결과](MA-05_selected_chunk_source_check_2026-12-14.json)는 실제 A06 응답이나 승인 DB 경로 검증으로 집계하지 않는다.
