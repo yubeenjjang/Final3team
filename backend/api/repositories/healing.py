@@ -205,6 +205,12 @@ def plan_for_key(db: Session, key: str) -> dict[str, Any] | None:
     """, key=key)
 
 
+def plan_uses_agent_run(db: Session, agent_run_id: str) -> bool:
+    return db.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM public.recovery_plans WHERE agent_run_id = :run)
+    """), {"run": agent_run_id})
+
+
 def add_plan(db: Session, params: dict[str, Any]) -> None:
     db.execute(text("""
         INSERT INTO public.recovery_plans
@@ -318,6 +324,20 @@ def plans(db: Session, incident_id: str) -> list[dict[str, Any]]:
     """, iid=incident_id)
 
 
+def diagnosis_for_run(db: Session, params: dict[str, Any]) -> dict[str, Any] | None:
+    return row(db, """
+        SELECT diagnostic_id,
+               verified_facts = CAST(:facts AS jsonb)
+               AND hypotheses = CAST(:hypotheses AS jsonb)
+               AND unknowns = CAST(:unknowns AS jsonb)
+               AND affected_features IS NOT DISTINCT FROM CAST(:affected AS text[])
+               AND evidence_refs = CAST(:refs AS text[]) AS same_content
+        FROM public.incident_diagnostics
+        WHERE incident_id = :iid AND agent_run_id = :run
+        ORDER BY created_at, diagnostic_id LIMIT 1
+    """, **params)
+
+
 def add_diagnosis(db: Session, params: dict[str, Any]) -> None:
     db.execute(text("""
         INSERT INTO public.incident_diagnostics
@@ -333,6 +353,33 @@ def agent_run_matches(db: Session, incident_id: str, run_id: str, agent_name: st
         SELECT EXISTS (SELECT 1 FROM public.agent_runs WHERE agent_run_id = :run AND incident_id = :iid
           AND agent_name = :name AND status = 'ok' AND ended_at IS NOT NULL)
     """), dict(run=run_id, iid=incident_id, name=agent_name))
+
+
+def agent_run_for_start(db: Session, incident_id: str, agent_name: str, started_at: datetime) -> dict | None:
+    return row(db, """
+        SELECT agent_run_id, incident_id, agent_name, status, started_at, ended_at
+        FROM public.agent_runs
+        WHERE incident_id = :iid AND agent_name = :name AND started_at = :started
+        ORDER BY created_at, agent_run_id LIMIT 1
+    """, iid=incident_id, name=agent_name, started=started_at)
+
+
+def add_agent_run(db: Session, params: dict[str, Any]) -> dict:
+    inserted = row(db, """
+        INSERT INTO public.agent_runs
+            (agent_run_id, incident_id, agent_name, status, started_at, ended_at,
+             model, prompt_version, tokens_in, tokens_out, cost_usd)
+        VALUES (:agent_run_id, :incident_id, :agent_name, :status, :started_at, :ended_at,
+                :model, :prompt_version, :tokens_in, :tokens_out, :cost_usd)
+        ON CONFLICT (agent_run_id) DO NOTHING
+        RETURNING agent_run_id, incident_id, agent_name, status, started_at, ended_at
+    """, **params)
+    if inserted is not None:
+        return inserted
+    return row(db, """
+        SELECT agent_run_id, incident_id, agent_name, status, started_at, ended_at
+        FROM public.agent_runs WHERE agent_run_id = :run
+    """, run=params["agent_run_id"])
 
 
 def latest_validation(db: Session, incident_id: str) -> str | None:
