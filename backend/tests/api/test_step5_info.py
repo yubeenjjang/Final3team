@@ -101,6 +101,9 @@ def test_R19_active_notices_and_filters(client: TestClient) -> None:
         "source_url": traffic["source_url"],
         "published_at": traffic["published_at"],
         "control_version": "ctl-0001",
+        "targets": [],
+        "source_published_at": None,
+        "verification": {"status": "unverified", "missing": ["targets", "source_published_at", "source_url"]},
     }
     assert traffic["content"]
     assert datetime.fromisoformat(traffic["published_at"]).tzinfo is not None
@@ -136,6 +139,28 @@ def test_R19_empty_notices_even_without_coordinates(client: TestClient, festival
     assert body["status"] == "ok"
     assert body["items"] == []
     assert body["notices"] == ["확인할 수 있는 공지 자료가 없어요"]
+
+
+def test_w93_mock_samples(client: TestClient) -> None:
+    path = f"{FESTIVALS}/fst_000002/notices"
+    response = client.get(path)
+    assert response.status_code == 200 and response.json()["is_mock"] is True
+    items = response.json()["items"]
+    assert [item["type"] for item in items] == ["no_stop", "bus_detour", "road_closure"]
+    for item, kind, id_system in zip(
+        items, ("subway_station", "bus_route", "road_segment"), ("facility", "seoul_bus", "its_link"), strict=True,
+    ):
+        assert "합성 표본" in item["title"] and "합성" in item["content"]
+        assert item["source"] == "mock_adapter"
+        (target,) = item["targets"]
+        assert target["kind"] == kind and target["id_system"] == id_system
+        assert target["id"] and target["name"]
+        assert client.get(path, params={"type": item["type"]}).json()["items"] == [item]
+    for item in items[:2]:
+        assert item["verification"] == {"status": "verified", "missing": []}
+        assert datetime.fromisoformat(item["source_published_at"]) < datetime.fromisoformat(item["published_at"])
+    assert items[-1]["source_published_at"] is None
+    assert items[-1]["verification"] == {"status": "unverified", "missing": ["source_published_at"]}
 
 
 @pytest.mark.parametrize(
