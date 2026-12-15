@@ -21,6 +21,13 @@ const actions: Record<string, string> = {
   fallback_provider_switch: "대체 공급원 전환", safe_degrade: "제한 운영", rollback: "원복",
 };
 const validations: Record<string, string> = { pending: "대기", improved: "개선", no_effect: "영향 없음", worse: "악화" };
+const eventLabels: Record<string, string> = {
+  detected: "장애 감지", diagnosis_recorded: "진단 저장", reserved: "복구 조치 예약",
+  claimed: "실행기 배정", applied: "복구 적용", validated: "재검증 완료",
+  disabled: "조치 해제", closed: "사건 종료",
+};
+const agentNames: Record<string, string> = { diagnosis: "Diagnosis · 진단", recovery: "Recovery · 복구 판단" };
+
 type Incident = {
   incident_id: string; status: string; failure_domain: string; detection_rule: string; detected_at: string;
   closed_at: string | null; test_mode: boolean; final_mode: string | null; mttr_s: number | null;
@@ -33,12 +40,18 @@ type Metrics = {
 type IncidentDetails = Omit<Incident, "mttr_s"> & {
   metrics_before: Metrics["summary"];
   metrics_after: Metrics["summary"] | null;
+  detection: { sample_count?: number; threshold_exceeded_for_s?: number; evidence_refs?: string[] } | null;
+  diagnosis: { agent_run_id?: string | null; hypotheses?: unknown[]; evidence_refs?: string[] } | null;
+  recovery_plans: {
+    plan_id: string; action: string | null; policy_verdict: string; agent_run_id: string | null;
+    reasons: string[];
+  }[];
   recovery_attempts: {
     attempt_id: string; action: string; validation_result: string; validated_at: string | null;
     rollback_reason: string | null;
   }[];
   status_history: { from: string | null; to: string; at: string; note: string | null }[];
-  agent_runs: { agent_run_id: string; agent_name: string; status: string }[];
+  agent_runs: { agent_run_id: string; agent_name: string; status: string; model?: string | null }[];
 };
 type IncidentPage = { items: Incident[]; total: number; page_size: number };
 const refreshMs = 10000;
@@ -138,20 +151,46 @@ export function IncidentList({ live = false }: { live?: boolean }) {
 }
 
 function IncidentDetail({ incident }: { incident: IncidentDetails }) {
+  const hypotheses = (incident.diagnosis?.hypotheses ?? []).filter((item): item is string => typeof item === "string");
   return (
-    <>
-      <h3 className="font-bold">{label(incident.failure_domain, domains)} · {label(incident.status, states)}</h3>
+    <section aria-label="사건 상세" className="space-y-3">
+      <h3 className="font-bold">{label(incident.failure_domain, domains)} · {label(incident.status, states)}{incident.test_mode && " · 시험 사건"}</h3>
+      <p className="break-all text-sm">사건 ID {incident.incident_id}</p>
+      {incident.final_mode && <p className="text-sm font-semibold">최종 결과 {label(incident.final_mode, outcomes)}</p>}
+      <h4 className="text-sm font-bold">감지 근거</h4>
       <p className="text-sm">{incident.detection_rule}</p>
+      {incident.detection && (
+        <p className="text-sm">완료 표본 {incident.detection.sample_count ?? "—"}건 · 기준 초과 {incident.detection.threshold_exceeded_for_s ?? "—"}초 · 근거 지표 {incident.detection.evidence_refs?.length ?? 0}개</p>
+      )}
       <div className="grid gap-2 text-sm sm:grid-cols-2">
         <p>감지 {displayTime(incident.detected_at)}</p>
         <p>종료 {displayTime(incident.closed_at)}</p>
         <p>복구 전 p95 {incident.metrics_before.p95_ms == null ? "—" : `${incident.metrics_before.p95_ms} ms`}</p>
         <p>복구 후 p95 {incident.metrics_after?.p95_ms == null ? "—" : `${incident.metrics_after.p95_ms} ms`}</p>
       </div>
+      <h4 className="text-sm font-bold">Diagnosis · 진단 결과</h4>
+      {incident.diagnosis ? (
+        <div className="space-y-1 text-sm">
+          {hypotheses.length > 0 && <ul className="list-inside list-disc">{hypotheses.map((item, index) => <li key={index}>{item}</li>)}</ul>}
+          <p className="break-all">실행 ID {incident.diagnosis.agent_run_id ?? "—"} · 근거 지표 {incident.diagnosis.evidence_refs?.length ?? 0}개</p>
+        </div>
+      ) : <p className="text-sm text-slate-600">저장된 진단이 없습니다.</p>}
+      <h4 className="text-sm font-bold">Recovery · 복구 계획</h4>
+      {incident.recovery_plans.length ? (
+        <ul className="space-y-2 text-sm">
+          {incident.recovery_plans.map(plan => (
+            <li key={plan.plan_id} className="space-y-1">
+              <p>{label(plan.action, actions)} · 정책 판정 {plan.policy_verdict === "allowed" ? "허용" : plan.policy_verdict}</p>
+              {plan.reasons.length > 0 && <p>{plan.reasons.join(" · ")}</p>}
+              <p className="break-all">실행 ID {plan.agent_run_id ?? "—"} · 계획 ID {plan.plan_id}</p>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-slate-600">저장된 복구 계획이 없습니다.</p>}
       <h4 className="text-sm font-bold">상태 변화</h4>
       <ol className="space-y-1 text-sm">
         {incident.status_history.map((event, index) => <li key={index}>
-          {displayTime(event.at)} · {label(event.to, states)}{event.note && ` · ${event.note}`}
+          {displayTime(event.at)} · {label(event.to, states)}{event.note && ` · ${label(event.note, eventLabels)}`}
         </li>)}
       </ol>
       <h4 className="text-sm font-bold">복구 조치 및 재검증</h4>
@@ -164,8 +203,8 @@ function IncidentDetail({ incident }: { incident: IncidentDetails }) {
       </ul> : <p className="text-sm text-slate-600">기록된 복구 조치가 없습니다.</p>}
       {!!incident.agent_runs.length && <>
         <h4 className="text-sm font-bold">에이전트 실행</h4>
-        <ul className="text-sm">{incident.agent_runs.map(run => <li key={run.agent_run_id}>{run.agent_name} · {run.status}</li>)}</ul>
+        <ul className="text-sm">{incident.agent_runs.map(run => <li key={run.agent_run_id}>{label(run.agent_name, agentNames)} · {run.status}{run.model && " · " + run.model}</li>)}</ul>
       </>}
-    </>
+    </section>
   );
 }
