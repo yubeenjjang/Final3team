@@ -68,13 +68,19 @@ PLACEHOLDER = re.compile(r"(?i)^(<.*>|\$\{?.*|\{\{.*|\{[A-Za-z_][\w.]*(?:\[[^\]]
 
 
 SELF = "backend/tests/db/test_secret_exposure.py"   # 이 파일은 규칙 확인용 가짜 예시를 일부러 담고 있음
-# 과거 시험 코드의 고정 가상 비밀번호 한 줄만 예외로 둔다. 값은 저장·출력하지 않는다.
-# 처음 f0950e8에 들어간 뒤 브랜치 통합 커밋(c3bff47 등)이 같은 줄을 다시 추가하므로
-# 커밋이 아니라 (파일, 규칙, 값 지문)으로 묶는다. 같은 파일이라도 다른 값은 계속 잡는다.
-KNOWN_TEST_FIXTURE = (
-    "backend/tests/api/test_my_account.py", "코드_비밀상수",
-    "8b1251c28edf41f29b328fbecda158e4cefa2ea1ad8fc073c252a621aaa44f85",
-)
+# 과거 시험 코드의 고정 가상 비밀번호만 예외로 둔다. 값은 저장·출력하지 않는다.
+# 브랜치 통합 커밋이 같은 줄을 다시 추가하므로 커밋이 아니라 (파일, 규칙, 값 지문)으로 묶는다.
+# 같은 파일이라도 다른 값은 계속 잡는다.
+KNOWN_TEST_FIXTURES = frozenset({
+    # f0950e8(c3bff47 등 통합 커밋에서 다시 추가)
+    ("backend/tests/api/test_my_account.py", "코드_비밀상수",
+     "8b1251c28edf41f29b328fbecda158e4cefa2ea1ad8fc073c252a621aaa44f85"),
+    # dayoung 7a1715d 가짜 접속 주소 2개. 작성자 확인(12/15), 9c30aec에서 example로 교체
+    ("backend/tests/agents/test_rag_safety_evaluation.py", "접속주소_비밀번호",
+     "715dc8493c36579a5b116995100f635e3572fdf8703e708ef1a08d943b36774e"),
+    ("backend/tests/agents/test_rag_safety_evaluation.py", "접속주소_비밀번호",
+     "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d"),
+})
 
 
 def find_committed_secrets(diff_text: str) -> list[str]:
@@ -94,7 +100,7 @@ def find_committed_secrets(diff_text: str) -> list[str]:
                     value = m.group(m.lastindex)
                     if len(value) >= 6 and not PLACEHOLDER.search(value):
                         fingerprint = hashlib.sha256(value.encode()).hexdigest()
-                        if (path, rule, fingerprint) == KNOWN_TEST_FIXTURE:
+                        if (path, rule, fingerprint) in KNOWN_TEST_FIXTURES:
                             continue
                         found.append(f"{commit} {path} [{rule}]")
     return sorted(set(found))
@@ -127,6 +133,11 @@ def test_sec02_historical_exception_does_not_hide_other_values():
               "+PASSWORD = 'anotherNeverCommitSecret123'\n")
     assert find_committed_secrets(sample) == [
         "f0950e8 backend/tests/api/test_my_account.py [코드_비밀상수]"
+    ]
+    sample = ("@@COMMIT 7a1715d\n+++ b/backend/tests/agents/test_rag_safety_evaluation.py\n"
+              "+url = 'postgresql://noldaga_app:anotherNeverCommitSecret123@localhost/scratch'\n")
+    assert find_committed_secrets(sample) == [
+        "7a1715d backend/tests/agents/test_rag_safety_evaluation.py [접속주소_비밀번호]"
     ]
 
 

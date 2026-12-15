@@ -166,3 +166,19 @@ def test_A92_onsite_festivals_bingo_then_favorites(client, me) -> None:
     assert onsite(me[0]).json()["items"][0]["reasons"] == ["favorite"]
     other = register_and_login(client, "bingo_m3")
     assert onsite(other[0]).json() == {"items": []}
+
+
+# ---------------------------------------------------------------- 시연용 축제 지정 (ONSITE_DEMO_FESTIVAL_IDS)
+def test_demo_festival_opens_bingo_and_onsite_pill(client, me, monkeypatch) -> None:
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("ONSITE_DEMO_FESTIVAL_IDS", "fst_999999")  # 목록에 없는 축제 → 그대로 막힘
+    assert create(client, me[0], UPCOMING).status_code == 409
+
+    monkeypatch.setenv("ONSITE_DEMO_FESTIVAL_IDS", UPCOMING)
+    assert create(client, me[0], UPCOMING).status_code == 201
+    client.put(f"/api/v1/me/favorites/{UPCOMING}", headers=me[0])
+    items = client.get("/api/v1/me/onsite-festivals", headers=me[0]).json()["items"]
+    assert [i["festival_id"] for i in items] == [UPCOMING]
+
+    monkeypatch.setenv("APP_ENV", "prod")  # 운영에서는 시연 지정 무시
+    assert client.get("/api/v1/me/onsite-festivals", headers=me[0]).json() == {"items": []}

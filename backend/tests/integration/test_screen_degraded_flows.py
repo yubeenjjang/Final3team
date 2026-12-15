@@ -66,7 +66,7 @@ def festival(browser, festivals, service_db):
              WHERE festival_id = :festival_id
         """), {"festival_id": ids["public"]})
     page = checked(browser.request("GET", f"{API}/festivals", params={"q": key}), 200)
-    assert [item["festival_id"] for item in page["items"]] == [ids["public"]]
+    assert [item["festival_id"] for item in page["items"]] == [ids["public"], ids["event"], ids["performance"]]
     detail = checked(browser.request("GET", f"{API}/festivals/{ids['public']}"), 200)
     assert detail["lat"] is not None and detail["lng"] is not None
     return detail
@@ -171,7 +171,7 @@ def test_I06_festival_without_location(browser, festivals):
     """좌표 없는 공개 축제: 검색·상세는 보이고, 축제 기준 귀가·날씨·혼잡은 '위치 모름', 장소끼리 경로는 가능."""
     ids, key = festivals  # 픽스처 축제는 좌표가 비어 있다
     page = checked(browser.request("GET", f"{API}/festivals", params={"q": key}), 200)
-    assert [item["festival_id"] for item in page["items"]] == [ids["public"]]  # 목록에서 빠지지 않는다
+    assert [item["festival_id"] for item in page["items"]] == [ids["public"], ids["event"], ids["performance"]]  # 목록에서 빠지지 않는다
     detail = checked(browser.request("GET", f"{API}/festivals/{ids['public']}"), 200)
     assert detail["lat"] is None and detail["lng"] is None
 
