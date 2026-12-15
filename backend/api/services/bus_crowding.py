@@ -149,15 +149,14 @@ async def _subway_trains(station: str) -> list[transit_arrivals.SubwayTrain]:
 
 async def _subway_evidence(provider: str, legs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     subway_legs = [(index, leg) for index, leg in enumerate(legs) if leg.get("mode") == "subway"]
-    mode = os.environ.get("TRANSIT_PROVIDER", "mock")
-    if mode == "mock" or provider == "mock_adapter":
+    if provider == "mock_adapter" or not real_festival_info.uses_real_info("transit"):
         return [
             _boarding_leg(index, "subway", "mock", "available", mock_boarding_arrivals("subway"))
             for index, _ in subway_legs
         ]
 
     results = {index: _boarding_leg(index, "subway", _SUBWAY_SOURCE, "unknown") for index, _ in subway_legs}
-    if mode != "real" or not os.environ.get("SEOUL_SUBWAY_API_KEY", "").strip():
+    if not os.environ.get("SEOUL_SUBWAY_API_KEY", "").strip():
         return list(results.values())
 
     by_station: dict[str, list[tuple[int, str, str]]] = {}

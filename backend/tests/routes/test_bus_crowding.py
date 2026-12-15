@@ -408,6 +408,7 @@ async def test_subway_lookup_failure_leaves_selected_route_ready(monkeypatch, tm
     _transit_source(monkeypatch, tmp_path, respond)
     if case == "missing_key":
         monkeypatch.delenv("SEOUL_SUBWAY_API_KEY")
+        monkeypatch.setattr(real_festival_info, "get_service", lambda: pytest.fail("키 없이 실시간 조회를 시도했어요."))
     if case == "timeout":
         monkeypatch.setattr(bus_crowding, "_SUBWAY_TIMEOUT_S", 0.02)
     candidate = {"candidate_id": "c1", "legs": [_subway_leg("1호선"), _subway_leg("4호선", board="서울", following="회현")]}
@@ -415,6 +416,7 @@ async def test_subway_lookup_failure_leaves_selected_route_ready(monkeypatch, tm
     result = await bus_crowding.selected_candidate(body, "c1", None)
     assert result["route_status"] == "ready" and evidence(result)["status"] == "unsupported"
     assert boarding(result)["status"] == "unknown"
+    assert boarding(result)["is_mock"] is False
     assert [leg["status"] for leg in boarding(result)["legs"]] == ["unknown", "unknown"]
     assert len(calls) == expected_calls
 
@@ -424,14 +426,25 @@ async def test_subway_lookup_failure_leaves_selected_route_ready(monkeypatch, tm
     ("kakao", "real", [{"mode": "bus"}], "unsupported"),
     ("tmap", "real", [{"mode": "walk"}], "unsupported"),
     ("tmap", "mock", [_subway_leg("4호선")], "available"),
+    ("tmap", "", [_subway_leg("4호선")], "available"),
+    ("tmap", None, [_subway_leg("4호선")], "available"),
+    ("tmap", "other", [_subway_leg("4호선")], "available"),
 ])
 async def test_boarding_lookup_is_skipped_when_unsupported_or_mock(monkeypatch, provider, mode, legs, expected):
-    monkeypatch.setenv("BUS_CROWD_PROVIDER", mode)
-    monkeypatch.setenv("TRANSIT_PROVIDER", mode)
+    monkeypatch.setenv("BUS_CROWD_PROVIDER", "real")
+    if mode is None:
+        monkeypatch.delenv("TRANSIT_PROVIDER", raising=False)
+    else:
+        monkeypatch.setenv("TRANSIT_PROVIDER", mode)
     monkeypatch.setenv("SEOUL_SUBWAY_API_KEY", "synthetic-subway-key")
     monkeypatch.setattr(bus_crowding, "get_client", lambda: pytest.fail("외부 조회를 시도했어요."))
     monkeypatch.setattr(real_festival_info, "get_service", lambda: pytest.fail("외부 조회를 시도했어요."))
     body = {"route_status": "ready", "provider": provider, "route_candidates": [{"candidate_id": "c1", "legs": legs}]}
     result = boarding(await bus_crowding.selected_candidate(body, "c1", None))
     assert result["status"] == expected
-    assert result["is_mock"] is (mode == "mock")
+    assert result["is_mock"] is (expected == "available")
+    if expected == "available":
+        assert result["legs"] == [{
+            "leg_index": 0, "mode": "subway", "status": "available", "source": "mock",
+            "arrivals": [{"arrival_order": 1, "is_last": False}],
+        }]
