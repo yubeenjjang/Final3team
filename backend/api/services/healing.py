@@ -387,15 +387,18 @@ def _validate_claim_lease(lease: timedelta) -> None:
 
 def claim_incident_for_agent(
     worker_id: str, *, lease: timedelta = _DEFAULT_CLAIM_LEASE, failure_domains: Sequence[str] | None = None,
+    max_attempts: int = 3,
 ) -> dict | None:
     """가장 오래된 미처리 사건의 선점을 커밋하고 워커에 넘깁니다."""
     if not isinstance(worker_id, str) or not 1 <= len(worker_id) <= 200:
         raise ApiError(422, "VALIDATION_ERROR", "워커 ID는 1~200자로 지정해 주세요.")
     _validate_claim_lease(lease)
+    if type(max_attempts) is not int or not 1 <= max_attempts <= 10:
+        raise ApiError(422, "VALIDATION_ERROR", "사건 선점 횟수 상한은 1~10 사이의 정수로 지정해 주세요.")
     domains = list(failure_domains) if failure_domains is not None else None
     with store.transaction() as db:
-        while (incident_id := store.lock_claim_candidate(db, domains)) is not None:
-            claim = store.save_incident_claim(db, incident_id, worker_id, _id("ict"), lease)
+        while (incident_id := store.lock_claim_candidate(db, domains, max_attempts)) is not None:
+            claim = store.save_incident_claim(db, incident_id, worker_id, _id("ict"), lease, max_attempts)
             if claim is not None:
                 return claim
     return None
@@ -414,15 +417,19 @@ def renew_incident_claim(incident_id: str, claim_token: str, *, lease: timedelta
         return claim
 
 
-def release_incident_claim(incident_id: str, claim_token: str, *, reason: str) -> None:
+def release_incident_claim(
+    incident_id: str, claim_token: str, *, reason: str, retry_after: timedelta = timedelta(minutes=5),
+) -> None:
     """현재 선점 토큰으로 해제합니다. 재호출은 첫 해제 기록을 보존합니다."""
+    if not isinstance(retry_after, timedelta) or not timedelta(0) <= retry_after <= timedelta(hours=1):
+        raise ApiError(422, "VALIDATION_ERROR", "사건 재시도 대기 시간은 0초에서 1시간 사이로 지정해 주세요.")
     with store.transaction() as db:
         store.incident(db, incident_id, lock=True)
         claim = store.lock_incident_claim(db, incident_id)
         if claim is None or claim["claim_token"] != claim_token:
             raise _claim_lost()
         if claim["released_at"] is None:
-            store.release_incident_claim(db, incident_id, reason)
+            store.release_incident_claim(db, incident_id, reason, retry_after)
 
 
 def _validate_agent_run_id(run_id: str) -> None:

@@ -462,7 +462,7 @@ def test_incident_claim_release_is_idempotent_until_reclaimed(healing_db, make_c
     iid = make_claim_incident()
     token = claim_for("A")["claim_token"]
     assert_claim_error(lambda: healing.release_incident_claim(iid, "wrong", reason="wrong"))
-    assert healing.release_incident_claim(iid, token, reason="done") is None
+    assert healing.release_incident_claim(iid, token, reason="done", retry_after=timedelta(0)) is None
     healing.release_incident_claim(iid, token, reason="retry")
     with engine.connect() as db:
         assert db.execute(text("""
@@ -477,6 +477,97 @@ def test_incident_claim_release_is_idempotent_until_reclaimed(healing_db, make_c
         assert db.execute(text("""
             SELECT released_at, release_reason FROM public.incident_agent_claims WHERE incident_id = :iid
         """), {"iid": iid}).one() == (None, None)
+
+
+def test_incident_claim_defer_waits_by_default_but_zero_allows_immediate_retry(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    deferred = make_claim_incident()
+    token = claim_for("worker")["claim_token"]
+    healing.release_incident_claim(deferred, token, reason="deferred")
+    healing.release_incident_claim(deferred, token, reason="retry", retry_after=timedelta(0))
+    assert claim_for("worker") is None
+    with engine.connect() as db:
+        assert db.execute(text("""
+            SELECT release_reason, retry_not_before - released_at
+            FROM public.incident_agent_claims WHERE incident_id = :iid
+        """), {"iid": deferred}).one() == ("deferred", timedelta(minutes=5))
+
+    immediate = make_claim_incident(order=1)
+    first = claim_for("worker")
+    assert first["incident_id"] == immediate
+    healing.release_incident_claim(immediate, first["claim_token"], reason="deferred", retry_after=timedelta(0))
+    second = claim_for("worker")
+    assert (second["incident_id"], second["fencing_seq"]) == (immediate, 2)
+
+
+def test_incident_claim_reclaims_after_retry_time_and_clears_it(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    iid = make_claim_incident()
+    first = claim_for("A")
+    healing.release_incident_claim(iid, first["claim_token"], reason="deferred", retry_after=timedelta(hours=1))
+    assert claim_for("B") is None
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.incident_agent_claims SET retry_not_before = now() - interval '1 second'
+            WHERE incident_id = :iid
+        """), {"iid": iid})
+    second = claim_for("B")
+    assert (second["incident_id"], second["fencing_seq"], second["reclaimed"]) == (iid, 2, True)
+    with engine.connect() as db:
+        assert db.scalar(text("""
+            SELECT retry_not_before IS NULL FROM public.incident_agent_claims WHERE incident_id = :iid
+        """), {"iid": iid})
+
+
+def test_incident_claim_default_attempt_limit_counts_released_claims(make_claim_incident):
+    iid = make_claim_incident()
+    for attempt in range(1, 4):
+        claim = claim_for(f"worker-{attempt}")
+        assert (claim["incident_id"], claim["fencing_seq"]) == (iid, attempt)
+        healing.release_incident_claim(iid, claim["claim_token"], reason="deferred", retry_after=timedelta(0))
+    assert claim_for("worker-4") is None
+
+
+def test_incident_claim_attempt_limit_counts_expired_claims(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    iid = make_claim_incident()
+    first = claim_for("A", max_attempts=2)
+    expire_claim(engine, iid)
+    second = claim_for("B", max_attempts=2)
+    assert (first["fencing_seq"], second["fencing_seq"], second["reclaimed"]) == (1, 2, True)
+    expire_claim(engine, iid)
+    assert claim_for("C", max_attempts=2) is None
+
+
+def test_incident_claim_a19_operator_can_submit_after_last_claim_is_released(client, healing_db, make_claim_incident):
+    engine, headers, _ = healing_db
+    iid = make_claim_incident(domain="internal_route")
+    claim = claim_for("worker", domain="internal_route", max_attempts=1)
+    assert (claim["incident_id"], claim["fencing_seq"]) == (iid, 1)
+    body, key = plan_body(refs_for(iid)), uuid4()
+    url = urls(iid)[2]
+    assert_error(request_plan(client, headers, url, body, key=key), 409, "INCIDENT_CLAIMED")
+    assert counts(engine, iid) == (0, 0, 0)
+
+    healing.release_incident_claim(iid, claim["claim_token"], reason="deferred")
+    response = request_plan(client, headers, url, body, key=key)
+    assert response.status_code == 202
+    assert response.json()["decided_by"] == "rule_policy"
+    assert counts(engine, iid) == (1, 1, 0)
+
+
+@pytest.mark.parametrize("retry_after", [timedelta(microseconds=-1), timedelta(hours=1, microseconds=1), 0])
+def test_incident_claim_rejects_invalid_retry_after(retry_after):
+    with pytest.raises(ApiError) as error:
+        healing.release_incident_claim("inc_unused", "ict_unused", reason="deferred", retry_after=retry_after)
+    assert (error.value.status, error.value.code) == (422, "VALIDATION_ERROR")
+
+
+@pytest.mark.parametrize("max_attempts", [0, 11, True, 3.5])
+def test_incident_claim_rejects_invalid_max_attempts(max_attempts):
+    with pytest.raises(ApiError) as error:
+        healing.claim_incident_for_agent("worker", max_attempts=max_attempts)
+    assert (error.value.status, error.value.code) == (422, "VALIDATION_ERROR")
 
 
 def test_incident_claim_fences_stale_worker_and_preserves_valid_replays(healing_db, make_claim_incident):

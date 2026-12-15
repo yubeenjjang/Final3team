@@ -20,7 +20,9 @@ _CLAIM_ELIGIBLE = """
     i.status IN ('open', 'diagnosing')
     AND NOT EXISTS (
         SELECT 1 FROM public.incident_agent_claims c WHERE c.incident_id = i.incident_id
-          AND c.released_at IS NULL AND c.lease_expires_at > statement_timestamp()
+          AND (c.fencing_seq >= :max_attempts
+               OR (c.released_at IS NULL AND c.lease_expires_at > statement_timestamp())
+               OR c.retry_not_before > statement_timestamp())
     )
     AND NOT EXISTS (
         SELECT 1 FROM public.recovery_plans p WHERE p.incident_id = i.incident_id
@@ -81,18 +83,18 @@ def incident(db: Session, incident_id: str, *, lock: bool = False) -> dict[str, 
     return row(db, "SELECT * FROM public.incident_logs WHERE incident_id = :iid" + clause, iid=incident_id)
 
 
-def lock_claim_candidate(db: Session, domains: list[str] | None) -> str | None:
+def lock_claim_candidate(db: Session, domains: list[str] | None, max_attempts: int) -> str | None:
     return db.scalar(text(f"""
         SELECT i.incident_id FROM public.incident_logs i
         WHERE {_CLAIM_ELIGIBLE}
           AND (CAST(:domains AS text[]) IS NULL OR i.failure_domain = ANY(CAST(:domains AS text[])))
         ORDER BY i.detected_at, i.incident_id
         LIMIT 1 FOR UPDATE OF i SKIP LOCKED
-    """), {"domains": domains})
+    """), dict(domains=domains, max_attempts=max_attempts))
 
 
 def save_incident_claim(db: Session, incident_id: str, worker_id: str, claim_token: str,
-                        lease: timedelta) -> dict[str, Any] | None:
+                        lease: timedelta, max_attempts: int) -> dict[str, Any] | None:
     # Recheck in a fresh statement after taking the incident lock. A submitter
     # may have committed a plan during the candidate scan without changing incident status.
     return row(db, f"""
@@ -105,10 +107,12 @@ def save_incident_claim(db: Session, incident_id: str, worker_id: str, claim_tok
             worker_id = EXCLUDED.worker_id, claim_token = EXCLUDED.claim_token,
             fencing_seq = c.fencing_seq + 1, claimed_at = EXCLUDED.claimed_at,
             lease_expires_at = EXCLUDED.lease_expires_at, released_at = NULL, release_reason = NULL,
-            updated_at = EXCLUDED.updated_at
-        WHERE c.released_at IS NOT NULL OR c.lease_expires_at <= clock_timestamp()
+            retry_not_before = NULL, updated_at = EXCLUDED.updated_at
+        WHERE c.fencing_seq < :max_attempts
+          AND (c.released_at IS NOT NULL OR c.lease_expires_at <= clock_timestamp())
+          AND (c.retry_not_before IS NULL OR c.retry_not_before <= clock_timestamp())
         RETURNING {_CLAIM_RECEIPT}, fencing_seq > 1 AS reclaimed
-    """, iid=incident_id, worker=worker_id, token=claim_token, lease=lease)
+    """, iid=incident_id, worker=worker_id, token=claim_token, lease=lease, max_attempts=max_attempts)
 
 
 def lock_incident_claim(db: Session, incident_id: str) -> dict[str, Any] | None:
@@ -133,12 +137,13 @@ def extend_incident_claim(db: Session, incident_id: str, lease: timedelta) -> di
     """, iid=incident_id, lease=lease)
 
 
-def release_incident_claim(db: Session, incident_id: str, reason: str) -> None:
+def release_incident_claim(db: Session, incident_id: str, reason: str, retry_after: timedelta) -> None:
     db.execute(text("""
         UPDATE public.incident_agent_claims
-        SET released_at = statement_timestamp(), release_reason = :reason, updated_at = statement_timestamp()
+        SET released_at = statement_timestamp(), release_reason = :reason,
+            retry_not_before = statement_timestamp() + :retry_after, updated_at = statement_timestamp()
         WHERE incident_id = :iid
-    """), dict(iid=incident_id, reason=reason))
+    """), dict(iid=incident_id, reason=reason, retry_after=retry_after))
 
 
 def simulation(db: Session, simulation_id: str | None) -> dict[str, Any] | None:
