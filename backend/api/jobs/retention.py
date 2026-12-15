@@ -86,6 +86,14 @@ def sweep(db: Session, now: datetime) -> dict[str, int]:
     metrics = db.execute(text("""
         DELETE FROM public.route_query_metrics WHERE phase = 'live' AND window_at <= :cutoff
     """), cutoff).rowcount
+    # 축제 빙고: 축제가 끝나고 30일 지난 판을 지운다(체크 기록은 CASCADE). 시연용으로 끝난 축제에
+    # 나중에 만든 판도 있으므로 종료일과 판을 만든 날 중 늦은 날을 기준으로 한다.
+    bingo = db.execute(text("""
+        DELETE FROM public.bingo_boards b USING public.festivals f
+        WHERE f.festival_id = b.festival_id
+          AND GREATEST(f.end_date, f.start_date, CAST(b.created_at AT TIME ZONE 'Asia/Seoul' AS date))
+              <= CAST(:cutoff AT TIME ZONE 'Asia/Seoul' AS date)
+    """), cutoff).rowcount
     assistant_runs = db.execute(text("""
         UPDATE public.assistant_runs
         SET message = NULL, answer = NULL, result = NULL, purged_at = :now
@@ -96,4 +104,5 @@ def sweep(db: Session, now: datetime) -> dict[str, int]:
         "messages": messages, "notifications": notifications, "checkpoint_threads": threads,
         "refresh_tokens": refresh, "realtime_snapshots": snapshots, "route_cache_entries": cache,
         "festival_trends": trends, "route_query_metrics": metrics, "assistant_runs": assistant_runs,
+        "bingo_boards": bingo,
     }

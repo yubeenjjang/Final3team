@@ -1,18 +1,27 @@
 "use client";
 import { useEffect, useState } from "react";
-import { apiGet, apiPost } from "@/lib/api/client";
+import { ApiError, apiGet, apiPost } from "@/lib/api/client";
 import { HealingFlow } from "./HealingFlow";
 import styles from "./Dashboard.module.css";
 
 type Metrics = {requests:number; successes:number; success_rate:number; mean_ms:number; provider_calls:number; peak_concurrency:number; merged:number};
 type Trace = {name:string; status:string; started_at:string; duration_ms?:number; input:unknown; output?:unknown};
 type Run = {id:string; scenario:string; status:string; started_at:string; trace:Trace[]; result?:{passed:boolean; before:Metrics; after:Metrics}};
-const options = {skipAuth:true, headers:{"X-Healing-Lab":"noldaga-local-healing-lab"}};
+const runsPath = "/admin/operations/runs";
+
+function labError(cause: unknown, fallback: string) {
+  if (cause instanceof ApiError) {
+    if (cause.code === "HEALING_LAB_DISABLED") return cause.message;
+    if (cause.status === 401 || cause.status === 403) return "모의 시험을 사용하려면 관리자 계정으로 로그인해 주세요.";
+  }
+  return fallback;
+}
 
 export function AutoHealingDashboard({historyOnly = false}:{historyOnly?:boolean}) {
   const [runs,setRuns] = useState<Run[]>([]);
   const [sourceRun,setRun] = useState<Run|null>(null);
   const [playback,setPlayback] = useState<{id:string; step:number}|null>(null);
+  const [selected,setSelected] = useState(0);
   // Presentation timing is separate from backend execution and measured duration.
   useEffect(() => {
     if (historyOnly || !playback || sourceRun?.id !== playback.id) return;
@@ -31,16 +40,15 @@ export function AutoHealingDashboard({historyOnly = false}:{historyOnly?:boolean
     trace:sourceRun.trace.slice(0,playback.step+1).map((event,index) => index === playback.step ? {...event,status:"running",output:undefined,duration_ms:undefined} : event),
   } : sourceRun;
   const [scenario,setScenario] = useState("A1");
-  const [selected,setSelected] = useState(0);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   useEffect(() => {
     let disposed = false;
     async function refresh() {
       try {
-        const list = await apiGet<Run[]>("/admin/operations/runs",options);
+        const list = await apiGet<Run[]>(runsPath);
         if (!disposed) {setRuns(list); setRun(current => list.find(item => item.id === current?.id) ?? list[0] ?? null); setError("");}
-      } catch {if (!disposed) setError("운영 API에 연결할 수 없습니다. 백엔드 재시작 및 HEALING_LAB_ENABLED=true 설정을 확인하세요.");}
+      } catch (cause) {if (!disposed) setError(labError(cause, "모의 시험 기록을 불러올 수 없습니다."));}
     }
     void refresh();
     const timer = window.setInterval(() => void refresh(),700);
@@ -48,8 +56,8 @@ export function AutoHealingDashboard({historyOnly = false}:{historyOnly?:boolean
   },[]);
   async function start() {
     setBusy(true);setError("");
-    try {const created = await apiPost<Run>("/admin/operations/runs",{scenario},options); setRun(created);setPlayback({id:created.id,step:0});setSelected(0);}
-    catch {setError("실행을 시작하지 못했습니다. 진행 중인 시험 또는 백엔드 설정을 확인하세요.");}
+    try {const created = await apiPost<Run>(runsPath,{scenario}); setRun(created);setPlayback({id:created.id,step:0});setSelected(0);}
+    catch (cause) {setError(labError(cause, "실행을 시작하지 못했습니다. 진행 중인 시험을 확인하세요."));}
     finally {setBusy(false);}
   }
   const trace = run?.trace[Math.min(selected,(run?.trace.length ?? 1)-1)];

@@ -992,7 +992,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 }
 ```
 
-멱등 키는 `recovery_plans.idempotency_key`에 계획과 함께 영구 보관한다. 같은 제출 주체·사건·정규화한 본문을 같은 키로 다시 보내면 사건이 종료된 뒤에도 최초 영수증의 `plan_id`·`attempt_id`와 HTTP 상태를 돌려준다. 응답을 받지 못했으면 A15에서 최초 `request_id`로 제출을 찾아보고, 확인이 어려우면 같은 키로 재전송한다.
+멱등 키는 `recovery_plans.idempotency_key`에 계획과 함께 영구 보관한다. 워커의 유효한 선점이 없는 사건에 같은 제출 주체·사건·정규화한 본문을 같은 키로 다시 보내면 사건이 종료된 뒤에도 최초 영수증의 `plan_id`·`attempt_id`와 HTTP 상태를 돌려준다. 응답을 받지 못했으면 A15에서 최초 `request_id`로 제출을 찾아보고, 확인이 어려우면 같은 키로 재전송한다.
 
 | 오류 | 조건 |
 |---|---|
@@ -1004,22 +1004,42 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 409 `POLICY_LIMIT_EXCEEDED` | 시도 예산 또는 실행 시간 상한 초과 |
 | 409 `DUPLICATE_PLAN` | 같은 사건의 활성 예약 또는 실행이 이미 있음 |
 | 409 `IDEMPOTENCY_CONFLICT` | 같은 키를 다른 제출 주체·사건·정규화한 본문에 사용 |
+| 409 `INCIDENT_CLAIMED` | 사건에 워커의 유효한 선점이 있음. 선점 1회당 대기는 기본 최대 10분이며 해제·만료 뒤 다시 제출. 선점 횟수 상한을 넘긴 사건은 Agent가 더 잡지 않으므로 운영자가 처리. |
 | 422 `VALIDATION_ERROR` | 경로·헤더·본문 형식 오류 |
 
 **자동 제출(워커 내부 호출)**
 
-- 신뢰된 워커는 같은 프로세스에서 `submit_agent_plan(incident_id, plan, *, agent_run_id, submitted_by, idempotency_key, request_id)`를 호출한다. `plan`은 위 본문 형식의 dict 또는 `RecoveryPlanInput`이고, `submitted_by`는 워커에 설정된 내부 서비스 신원 UUID다.
+- 신뢰된 워커는 같은 프로세스에서 `submit_agent_plan(incident_id, plan, *, agent_run_id, submitted_by, idempotency_key, request_id, claim_token=None)`를 호출한다. `plan`은 위 본문 형식의 dict 또는 `RecoveryPlanInput`이고, `submitted_by`는 워커에 설정된 내부 서비스 신원 UUID다.
 - `agent_run_id`는 같은 사건의 `agent_name="recovery"`, `status="ok"`, `ended_at`이 있는 `ar_…` ID여야 한다. 미전달·빈 값·형식 오류·조건 불일치는 422 `VALIDATION_ERROR`다. 제출에는 기존 A18 정책과 A19 근거·예약 검사를 적용한다. 영수증과 계획의 `decided_by`, 제출·거절 감사 이벤트의 `actor`는 `recovery_agent`다.
 - 실행 ID 하나는 계획 하나에 쓴다. 다른 멱등 키로 해당 실행을 다시 제출하면 409 `AGENT_RUN_ALREADY_SUBMITTED`다. 같은 키·서비스 신원·사건·실행 ID·정규화한 본문의 재전송은 기존 영수증을 반환한다. 같은 키를 다른 실행 ID에 쓰면 409 `IDEMPOTENCY_CONFLICT`다. 운영자 HTTP 본문에는 실행 ID 필드가 없다.
 
 **Agent 실행 및 진단 기록**
 
-- `record_agent_run(record, *, agent_run_id=None)`은 존재하는 사건의 `incident_id`, `agent_name`(`diagnosis`·`recovery`), `status`(`ok`·`timeout`·`failed`·`schema_error`), 시간대가 포함된 ISO `started_at`·`ended_at`을 받는다. 종료 시각은 시작 시각 이상이며 현재 시각에서 1분까지만 허용한다. 한 행을 커밋한 뒤 `{incident_id, agent_name, agent_run_id, status}`를 반환한다. ID 형식은 `^ar_[0-9A-Za-z]{6,26}$`다.
+- `record_agent_run(record, *, agent_run_id=None, claim_token=None)`은 존재하는 사건의 `incident_id`, `agent_name`(`diagnosis`·`recovery`), `status`(`ok`·`timeout`·`failed`·`schema_error`), 시간대가 포함된 ISO `started_at`·`ended_at`을 받는다. 종료 시각은 시작 시각 이상이며 현재 시각에서 1분까지만 허용한다. 한 행을 커밋한 뒤 `{incident_id, agent_name, agent_run_id, status}`를 반환한다. ID 형식은 `^ar_[0-9A-Za-z]{6,26}$`다.
 - 명시 ID가 있으면 해당 ID로, 생략하면 사건·Agent 이름·UTC로 환산한 시작 시각으로 재전송을 찾는다. 사건·이름·상태·시작·종료 시각이 일치하면 같은 영수증을 반환하며, 일치하지 않으면 409 `AGENT_RUN_CONFLICT`다. 새 판단은 새 실행으로 저장한다. 선택 메타데이터는 `model`·`prompt_version`·`tokens_in`·`tokens_out`·`cost_usd`다. 미전달 메타데이터는 NULL로 두고 `outcome`·모델 원문·질문·목적지·예외 메시지와 그 밖의 키는 저장에서 제외한다.
-- 워커는 커밋된 Diagnosis 실행 ID를 `record_diagnosis(..., agent_run_id=…)`에 전달한다. 같은 사건의 정상 종료 Diagnosis 실행만 연결할 수 있다. 같은 실행 ID와 같은 사실·가설·미확인 항목·근거·영향 기능을 다시 보내면 기존 `diag_…` ID를 반환하며, 내용이 달라지면 409 `DIAGNOSIS_CONFLICT`다. 실행 기록이나 진단 저장에 실패하면 해당 작업의 자동 제출을 중단한다.
+- 워커는 커밋된 Diagnosis 실행 ID를 `record_diagnosis(..., agent_run_id=…, claim_token=…)`에 전달한다. `claim_token`의 기본값은 `None`이다. 같은 사건의 정상 종료 Diagnosis 실행만 연결할 수 있다. 같은 실행 ID와 같은 사실·가설·미확인 항목·근거·영향 기능을 다시 보내면 기존 `diag_…` ID를 반환하며, 내용이 달라지면 409 `DIAGNOSIS_CONFLICT`다. 실행 기록이나 진단 저장에 실패하면 해당 작업의 자동 제출을 중단한다.
+
+**사건 선점과 저장 권한**
+
+| 내부 함수 | 계약 |
+|---|---|
+| `claim_incident_for_agent(worker_id, *, lease=timedelta(seconds=300), failure_domains=None, max_attempts=3, max_hold=timedelta(minutes=10))` | 워커 ID 1~200자, `lease`·`max_hold`는 각각 30초~1시간이고 `lease <= max_hold`, 선점 횟수 상한 1~10회. `open`·`diagnosing` 중 선점 행이 없거나 만료·해제됐고 저장된 A19 계획 또는 `reserved`·`claimed` 예약이 없는 사건을 감지 시각과 사건 ID 오름차순으로 1건 선점한다. `retry_not_before`가 아직 지나지 않았거나 `fencing_seq >= max_attempts`인 사건은 건너뛴다. `failure_domains`는 선택 필터이며 빈 목록은 결과도 비어 있다. 사건 행 잠금과 선점 저장은 한 트랜잭션이다. `{incident_id, worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at, hold_until, reclaimed}` 또는 적격 사건이 없으면 `None`을 반환한다. 첫 선점부터 1회로 세며 재선점 때마다 순번을 1 올리고 토큰을 교체하며 대기 시각을 비운다. 매번 `claimed_at + max_hold`로 `hold_until`을 정한다. 사건 상태와 상태 이력은 유지한다. |
+| `renew_incident_claim(incident_id, claim_token, *, lease=timedelta(seconds=300))` | 유효한 토큰만 연장한다. 기존 만료와 DB 현재 시각에 `lease`를 더한 값 중 늦은 시각을 택하되 `hold_until`까지만 연장한다. 이미 상한에 닿았다면 같은 만료 시각을 반환한다. 영수증은 선점 반환 칸 중 `reclaimed`를 뺀 일곱 칸이다. `hold_until`까지 유지된 선점도 해당 시각이 지나면 일반 만료와 같이 처리한다. |
+| `release_incident_claim(incident_id, claim_token, *, reason, retry_after=timedelta(minutes=5))` | 현재 행의 토큰이 일치하면 해제 시각, 사유, DB 해제 시각에 `retry_after`를 더한 `retry_not_before`를 기록하고 `None`을 반환한다. `retry_after`는 0초~1시간이며 0초면 즉시 선점 후보로 돌아갈 수 있다. 만료된 토큰도 재선점 전까지 해제할 수 있다. 같은 토큰으로 다시 호출하면 첫 해제 시각·사유·대기 시각을 보존한다. |
+
+실행 기록·진단 저장·자동 제출은 같은 트랜잭션에서 사건 행과 선점 행을 차례로 잠근다. 토큰을 전달하면 일치하고 미해제이며 DB 시각 기준 만료 전이어야 기존 저장·재전송 절차로 진행한다. 토큰을 생략하면 유효한 선점이 없는 사건에 기존 동작을 적용한다. 재선점한 워커는 새 시작 시각으로 실행하고 새 `ar_…` ID를 받는다. 실행 기록만 남아 있는 사건은 진단·제출을 이어갈 수 있도록 선점 후보에 포함한다.
+
+| 오류 | 조건 |
+|---|---|
+| 409 `INCIDENT_CLAIM_LOST` | 저장·갱신 대상의 선점 행이 없거나 토큰이 다르거나 만료·해제됨. 해제 요청에서는 선점 행이 없거나 토큰이 다름. |
+| 409 `INCIDENT_CLAIMED` | 토큰 없이 저장·제출하려는 사건에 유효한 선점이 있음 |
+| 422 `VALIDATION_ERROR` | `max_attempts`가 1~10 범위의 정수가 아니거나 `retry_after`가 0초~1시간 범위의 `timedelta`가 아님. `max_hold`가 30초~1시간 범위의 `timedelta`가 아니거나 `lease > max_hold`인 경우도 포함한다. |
+
+두 오류는 실행 기록·진단·계획·예약·감사 이벤트를 쓰기 전에 반환한다. 워커는 선점을 잃은 작업을 중단한다. 운영자 A19는 토큰 없이 같은 잠금 검사를 적용한다.
 
 **실행기 연결**
 
+- `list_pending_reservations(*, statuses=("reserved", "claimed"), limit=50)`는 미처리 예약을 예약 시각과 예약 ID 오름차순으로 조회해 `get_reservation`과 같은 칸의 dict 목록을 반환한다. 상태는 `reserved`·`claimed` 중 고를 수 있고 빈 필터는 빈 목록을 반환한다. `limit`은 양의 정수다. 조회 결과의 `reserved`는 선점 루프에, `claimed`는 재시작 복구에 전달한다.
 - `healing_service.claim_reservation(attempt_id)`가 최신 정책·근거를 다시 검사한다. 예약을 선점한 호출만 실행할 수 있다. `get_reservation(attempt_id)`로 재시작 후 적용 기록을 조회한다. 선점 뒤 적용 여부가 불확실하면 `claimed` 상태에서 확인을 기다린다.
 - 실제 설정 변경을 확인하면 `record_application(attempt_id, enabled_at=…)`을 호출한다. 같은 ID의 적용 행이 있으면 그 행을 반환한다. 조치를 켠 적 없음을 확인한 실패는 `record_application_failure(attempt_id, failed_at=…)`로 기록한다.
 - 후속 예약이 취소되거나 적용에 실패했을 때 앞선 재검증을 마친 시도가 있으면 사건은 `validating`으로 돌아간다. 같은 이력에 후속 시도의 ID와 취소·실패 사유를 남긴다.
