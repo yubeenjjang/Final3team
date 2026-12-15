@@ -91,3 +91,73 @@ def test_baseline_from_real_db_reaches_diagnosis(make_simulation, healing_db):
     assert seen[0]["facts"]["threshold_exceeded_for_s"]==30
     assert seen[0]["facts"]["configured_concurrency_limit"] is None
     assert result["a19_body"] is None
+
+
+def _prepare_worker_with_db_records(iid, engine, *, fail_recovery=False):
+    from datetime import datetime
+    from uuid import uuid4
+    from sqlalchemy import text
+    from agents.healing_worker_adapter import prepare_healing_job
+
+    def save(record):
+        if fail_recovery and record["agent_name"] == "recovery":
+            raise RuntimeError("injected record storage failure")
+        run_id = "ar_" + uuid4().hex[:20]
+        with engine.begin() as db:
+            db.execute(text("""
+                INSERT INTO public.agent_runs
+                    (agent_run_id, incident_id, agent_name, status, started_at, ended_at)
+                VALUES (:rid, :iid, :name, :status, :started, :ended)
+            """), dict(rid=run_id, iid=record["incident_id"], name=record["agent_name"],
+                       status=record["status"], started=datetime.fromisoformat(record["started_at"]),
+                       ended=datetime.fromisoformat(record["ended_at"])))
+        return {"agent_run_id": run_id, "incident_id": record["incident_id"],
+                "agent_name": record["agent_name"], "status": record["status"]}
+
+    return prepare_healing_job(iid, service=healing, persist_run=save,
+        diagnosis_judge=lambda c: {"cause": "capacity", "evidence_refs": [c["metric_id"]]},
+        recovery_judge=lambda c: {"decision": "select", "action": "bounded_queue_adjust",
+                                 "reason": "fixture capacity", "evidence_refs": c["evidence_refs"]})
+
+
+def test_worker_saved_recovery_id_is_accepted_by_a19(make_incident, healing_db):
+    from uuid import uuid4
+    from sqlalchemy import text
+    from api.schemas.healing import RecoveryPlanInput
+    iid, _, _ = make_incident()
+    engine, _, actors = healing_db
+    result = _prepare_worker_with_db_records(iid, engine)
+    candidate = result["submission_candidate"]
+    assert candidate is not None, result
+    key = uuid4()
+    body = RecoveryPlanInput.model_validate(candidate["body"])
+    receipts = [healing.healing_service.submit_plan(iid, body, idempotency_key=key,
+                submitted_by=actors["operator"], request_id="req_WORKERDB1",
+                agent_run_id=candidate["agent_run_id"]) for _ in range(2)]
+    assert receipts[0] == receipts[1]
+    assert receipts[0]["decided_by"] == "recovery_agent"
+    with engine.connect() as db:
+        runs = db.execute(text("SELECT agent_name,status,ended_at FROM agent_runs WHERE incident_id=:iid"),
+                          {"iid": iid}).all()
+        assert {r.agent_name for r in runs} == {"diagnosis", "recovery"} and len(runs) == 2
+        assert all(r.status == "ok" and r.ended_at is not None for r in runs)
+        assert db.scalar(text("SELECT agent_run_id FROM recovery_plans WHERE incident_id=:iid"),
+                         {"iid": iid}) == candidate["agent_run_id"]
+        for table, expected in (("recovery_plans", 1), ("recovery_reservations", 1), ("recovery_attempts", 0)):
+            assert db.scalar(text("SELECT count(*) FROM " + table + " WHERE incident_id=:iid"),
+                             {"iid": iid}) == expected
+
+
+def test_worker_failed_record_save_keeps_db_without_plan(make_incident, healing_db):
+    from sqlalchemy import text
+    iid, _, _ = make_incident()
+    engine = healing_db[0]
+    result = _prepare_worker_with_db_records(iid, engine, fail_recovery=True)
+    assert result["reason"] == "agent_run_save_failed"
+    assert result["a19_body"] is result["submission_candidate"] is None
+    with engine.connect() as db:
+        assert db.execute(text("SELECT agent_name FROM agent_runs WHERE incident_id=:iid"),
+                          {"iid": iid}).scalars().all() == ["diagnosis"]
+        for table in ("recovery_plans", "recovery_reservations", "recovery_attempts"):
+            assert db.scalar(text("SELECT count(*) FROM " + table + " WHERE incident_id=:iid"),
+                             {"iid": iid}) == 0
