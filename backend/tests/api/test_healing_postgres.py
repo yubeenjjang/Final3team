@@ -351,7 +351,9 @@ def expire_claim(engine, iid):
     with engine.begin() as db:
         db.execute(text("""
             UPDATE public.incident_agent_claims
-            SET claimed_at = now() - interval '2 minutes', lease_expires_at = now() - interval '1 minute'
+            SET claimed_at = now() - (lease_expires_at - claimed_at) - interval '1 second',
+                hold_until = now() + (hold_until - lease_expires_at) - interval '1 second',
+                lease_expires_at = now() - interval '1 second'
             WHERE incident_id = :iid
         """), {"iid": iid})
 
@@ -389,6 +391,7 @@ def test_incident_claim_eight_workers_take_three_distinct_incidents(make_claim_i
     for receipt in owned:
         assert receipt["fencing_seq"] == 1 and receipt["reclaimed"] is False
         assert receipt["lease_expires_at"] - receipt["claimed_at"] == timedelta(seconds=300)
+        assert receipt["hold_until"] - receipt["claimed_at"] == timedelta(minutes=10)
         detail = healing.incident_detail(receipt["incident_id"])
         assert detail.status == "open"
         assert [event["note"] for event in detail.status_history] == ["detected"]
@@ -434,9 +437,10 @@ def test_incident_claim_expiry_reclaims_incomplete_agent_runs(healing_db, make_c
     assert claim_for("B") is None
     expire_claim(engine, iid)
     assert_claim_error(lambda: healing.record_agent_run(agent_record(iid), claim_token=token))
-    second = claim_for("B")
+    second = claim_for("B", max_hold=timedelta(hours=1))
     assert (second["incident_id"], second["worker_id"], second["fencing_seq"], second["reclaimed"]) == (iid, "B", 2, True)
     assert second["claim_token"] != token
+    assert second["hold_until"] - second["claimed_at"] == timedelta(hours=1)
     new_run = healing.record_agent_run(agent_record(iid), claim_token=second["claim_token"])
     assert new_run["agent_run_id"] != run["agent_run_id"]
     assert healing.incident_detail(iid).status == "diagnosing"
@@ -455,6 +459,50 @@ def test_incident_claim_renewal_checks_owner_and_expiry(healing_db, make_claim_i
     }
     expire_claim(engine, iid)
     assert_claim_error(lambda: healing.renew_incident_claim(iid, token))
+    next_claim = claim_for("B")
+    assert next_claim["incident_id"] == iid
+    assert_claim_error(lambda: healing.renew_incident_claim(iid, token))
+
+
+def test_incident_claim_repeated_renewal_stops_at_hold_until(make_claim_incident):
+    iid = make_claim_incident()
+    claim = claim_for("A", lease=timedelta(seconds=30), max_hold=timedelta(minutes=1))
+    token = claim["claim_token"]
+    capped = healing.renew_incident_claim(iid, token, lease=timedelta(hours=1))
+    assert claim["lease_expires_at"] < capped["lease_expires_at"] == claim["hold_until"]
+    assert capped["hold_until"] == claim["claimed_at"] + timedelta(minutes=1)
+    for _ in range(3):
+        assert healing.renew_incident_claim(iid, token, lease=timedelta(hours=1)) == capped
+
+
+def test_incident_claim_a19_operator_can_submit_after_hold_limit_expires(client, healing_db, make_claim_incident):
+    engine, headers, _ = healing_db
+    iid = make_claim_incident(domain="internal_route")
+    claim = claim_for("worker", domain="internal_route")
+    capped = healing.renew_incident_claim(iid, claim["claim_token"], lease=timedelta(hours=1))
+    assert capped["lease_expires_at"] == claim["hold_until"]
+
+    body, key = plan_body(refs_for(iid)), uuid4()
+    url = urls(iid)[2]
+    assert_error(request_plan(client, headers, url, body, key=key), 409, "INCIDENT_CLAIMED")
+    assert counts(engine, iid) == (0, 0, 0)
+    expire_claim(engine, iid)
+    response = request_plan(client, headers, url, body, key=key)
+    assert response.status_code == 202
+    assert response.json()["decided_by"] == "rule_policy"
+    assert counts(engine, iid) == (1, 1, 0)
+
+
+@pytest.mark.parametrize("lease,max_hold", [
+    (timedelta(seconds=30), timedelta(seconds=29)),
+    (timedelta(seconds=30), timedelta(hours=1, microseconds=1)),
+    (timedelta(minutes=5), timedelta(minutes=4)),
+    (timedelta(seconds=30), 600),
+])
+def test_incident_claim_rejects_invalid_max_hold(lease, max_hold):
+    with pytest.raises(ApiError) as error:
+        healing.claim_incident_for_agent("worker", lease=lease, max_hold=max_hold)
+    assert (error.value.status, error.value.code) == (422, "VALIDATION_ERROR")
 
 
 def test_incident_claim_release_is_idempotent_until_reclaimed(healing_db, make_claim_incident):
@@ -474,9 +522,13 @@ def test_incident_claim_release_is_idempotent_until_reclaimed(healing_db, make_c
     assert (next_claim["incident_id"], next_claim["fencing_seq"], next_claim["reclaimed"]) == (iid, 2, True)
     assert_claim_error(lambda: healing.release_incident_claim(iid, token, reason="late"))
     with engine.connect() as db:
-        assert db.execute(text("""
-            SELECT released_at, release_reason FROM public.incident_agent_claims WHERE incident_id = :iid
-        """), {"iid": iid}).one() == (None, None)
+        saved = db.execute(text("""
+            SELECT * FROM public.incident_agent_claims WHERE incident_id = :iid
+        """), {"iid": iid}).mappings().one()
+        assert {key: saved[key] for key in next_claim if key != "reclaimed"} == {
+            key: value for key, value in next_claim.items() if key != "reclaimed"
+        }
+        assert saved["released_at"] is None and saved["release_reason"] is None
 
 
 def test_incident_claim_defer_waits_by_default_but_zero_allows_immediate_retry(healing_db, make_claim_incident):

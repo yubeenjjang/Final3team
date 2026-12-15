@@ -387,7 +387,7 @@ def _validate_claim_lease(lease: timedelta) -> None:
 
 def claim_incident_for_agent(
     worker_id: str, *, lease: timedelta = _DEFAULT_CLAIM_LEASE, failure_domains: Sequence[str] | None = None,
-    max_attempts: int = 3,
+    max_attempts: int = 3, max_hold: timedelta = timedelta(minutes=10),
 ) -> dict | None:
     """가장 오래된 미처리 사건의 선점을 커밋하고 워커에 넘깁니다."""
     if not isinstance(worker_id, str) or not 1 <= len(worker_id) <= 200:
@@ -395,17 +395,19 @@ def claim_incident_for_agent(
     _validate_claim_lease(lease)
     if type(max_attempts) is not int or not 1 <= max_attempts <= 10:
         raise ApiError(422, "VALIDATION_ERROR", "사건 선점 횟수 상한은 1~10 사이의 정수로 지정해 주세요.")
+    if not isinstance(max_hold, timedelta) or not lease <= max_hold <= timedelta(hours=1):
+        raise ApiError(422, "VALIDATION_ERROR", "사건 선점 총 유지 시간은 선점 시간 이상, 1시간 이하로 지정해 주세요.")
     domains = list(failure_domains) if failure_domains is not None else None
     with store.transaction() as db:
         while (incident_id := store.lock_claim_candidate(db, domains, max_attempts)) is not None:
-            claim = store.save_incident_claim(db, incident_id, worker_id, _id("ict"), lease, max_attempts)
+            claim = store.save_incident_claim(db, incident_id, worker_id, _id("ict"), lease, max_attempts, max_hold)
             if claim is not None:
                 return claim
     return None
 
 
 def renew_incident_claim(incident_id: str, claim_token: str, *, lease: timedelta = _DEFAULT_CLAIM_LEASE) -> dict:
-    """유효한 선점의 만료 시각을 DB 시각 기준으로 연장합니다."""
+    """유효한 선점의 만료 시각을 총 유지 시간 상한까지 연장합니다."""
     _validate_claim_lease(lease)
     if claim_token is None:
         raise _claim_lost()

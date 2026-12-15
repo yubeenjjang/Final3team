@@ -5,6 +5,7 @@ CREATE TABLE public.incident_agent_claims (
   fencing_seq BIGINT NOT NULL CHECK (fencing_seq >= 1),
   claimed_at TIMESTAMPTZ NOT NULL,
   lease_expires_at TIMESTAMPTZ NOT NULL CHECK (lease_expires_at > claimed_at),
+  hold_until TIMESTAMPTZ NOT NULL CHECK (lease_expires_at <= hold_until),
   released_at TIMESTAMPTZ,
   release_reason TEXT,
   retry_not_before TIMESTAMPTZ,
@@ -20,5 +21,5 @@ CREATE POLICY incident_agent_claims_select_operator ON public.incident_agent_cla
       AND role IN ('operator','admin')
   ));
 GRANT SELECT, INSERT, UPDATE (worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at,
-                             released_at, release_reason, retry_not_before, updated_at)
+                             hold_until, released_at, release_reason, retry_not_before, updated_at)
   ON public.incident_agent_claims TO noldaga_service;

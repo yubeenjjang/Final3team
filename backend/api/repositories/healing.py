@@ -32,7 +32,7 @@ _CLAIM_ELIGIBLE = """
           AND r.status IN ('reserved', 'claimed')
     )
 """
-_CLAIM_RECEIPT = "incident_id, worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at"
+_CLAIM_RECEIPT = "incident_id, worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at, hold_until"
 _RESERVATION_DETAILS = """
     SELECT r.*, p.action, p.stop_condition, p.policy_version, p.decided_by, p.evidence_refs, a.action_enabled_at
     FROM public.recovery_reservations r
@@ -94,25 +94,26 @@ def lock_claim_candidate(db: Session, domains: list[str] | None, max_attempts: i
 
 
 def save_incident_claim(db: Session, incident_id: str, worker_id: str, claim_token: str,
-                        lease: timedelta, max_attempts: int) -> dict[str, Any] | None:
+                        lease: timedelta, max_attempts: int, max_hold: timedelta) -> dict[str, Any] | None:
     # Recheck in a fresh statement after taking the incident lock. A submitter
     # may have committed a plan during the candidate scan without changing incident status.
     return row(db, f"""
         INSERT INTO public.incident_agent_claims AS c
-            (incident_id, worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at, updated_at)
+            (incident_id, worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at, hold_until, updated_at)
         SELECT i.incident_id, :worker, :token, 1, statement_timestamp(),
-               statement_timestamp() + :lease, statement_timestamp()
+               statement_timestamp() + :lease, statement_timestamp() + :max_hold, statement_timestamp()
         FROM public.incident_logs i WHERE i.incident_id = :iid AND {_CLAIM_ELIGIBLE}
         ON CONFLICT (incident_id) DO UPDATE SET
             worker_id = EXCLUDED.worker_id, claim_token = EXCLUDED.claim_token,
             fencing_seq = c.fencing_seq + 1, claimed_at = EXCLUDED.claimed_at,
-            lease_expires_at = EXCLUDED.lease_expires_at, released_at = NULL, release_reason = NULL,
+            lease_expires_at = EXCLUDED.lease_expires_at, hold_until = EXCLUDED.hold_until,
+            released_at = NULL, release_reason = NULL,
             retry_not_before = NULL, updated_at = EXCLUDED.updated_at
         WHERE c.fencing_seq < :max_attempts
           AND (c.released_at IS NOT NULL OR c.lease_expires_at <= clock_timestamp())
           AND (c.retry_not_before IS NULL OR c.retry_not_before <= clock_timestamp())
         RETURNING {_CLAIM_RECEIPT}, fencing_seq > 1 AS reclaimed
-    """, iid=incident_id, worker=worker_id, token=claim_token, lease=lease, max_attempts=max_attempts)
+    """, iid=incident_id, worker=worker_id, token=claim_token, lease=lease, max_attempts=max_attempts, max_hold=max_hold)
 
 
 def lock_incident_claim(db: Session, incident_id: str) -> dict[str, Any] | None:
@@ -130,7 +131,7 @@ def lock_incident_claim(db: Session, incident_id: str) -> dict[str, Any] | None:
 def extend_incident_claim(db: Session, incident_id: str, lease: timedelta) -> dict[str, Any] | None:
     return row(db, f"""
         UPDATE public.incident_agent_claims
-        SET lease_expires_at = GREATEST(lease_expires_at, statement_timestamp() + :lease),
+        SET lease_expires_at = LEAST(GREATEST(lease_expires_at, statement_timestamp() + :lease), hold_until),
             updated_at = statement_timestamp()
         WHERE incident_id = :iid AND lease_expires_at > statement_timestamp()
         RETURNING {_CLAIM_RECEIPT}
