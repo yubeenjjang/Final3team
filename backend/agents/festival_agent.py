@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 import httpx2
@@ -67,6 +67,8 @@ SYSTEM_PROMPT = """당신은 한국 축제 서비스 '놀다가'의 AI 안내 �
 지역을 말하지 않은 축제 검색 질문은 임의의 지역을 가정하지 말고 전국 범위로 검색하세요.
 도구 결과가 비어 있거나 실패한 경우에만 확인할 수 없다고 설명하세요.
 확인되지 않은 축제 일정, 장소, 혼잡도, 날씨, 교통 통제와 경로를 만들어 내지 마세요.
+공식 공지의 verification이 unverified이거나 없으면 통제 여부는 확인 불가입니다. 공지 제목만으로 통제 중이라고 단정하지 마세요.
+source_published_at은 기관 원문 게시 시각이고 published_at은 서비스 승인 시각입니다. targets와 조회 경로가 일치한다고 추측하지 마세요.
 사용자의 개인정보를 요구하거나 답변에 추측해서 포함하지 마세요.
 동행 신청, 메시지 전송, 예약처럼 상태를 바꾸는 행동을 실행했다고 말하지 마세요.
 """
@@ -509,6 +511,26 @@ def run(job, step):
                     "used_tools": used_tools,
                     "is_mock": False,
                 }
+            if name == "get_official_notices":
+                # Do not let the answer model reinterpret an unverified notice.
+                # This is a notice-only answer; other parts of a mixed question
+                # may require another query. The A06 evidence schema is unchanged.
+                checked = run_festival_graph(lambda *_: result,
+                    FestivalRequest("notices", festival_id=args["festival_id"]))
+                evidence = []
+                for record in checked.evidence[:50]:
+                    provider = record.get("source")
+                    provider = provider if isinstance(provider, str) and re.fullmatch(r"[a-z][a-z0-9_]{1,63}", provider) else "official_notice"
+                    ref = record.get("notice_id")
+                    if not isinstance(ref, str) or re.fullmatch(r"[a-zA-Z0-9_.:-]{1,150}", ref) is None:
+                        continue
+                    verified = record.get("verification", {}).get("status") == "verified" and record.get("freshness") != "stale"
+                    evidence.append({"type": "official_notice", "ref": ref, "provider": provider,
+                        "queried_at": datetime.now(timezone.utc).isoformat(),
+                        "title": record["title"][:300] if verified else "확인 불가 공식 공지",
+                        "source_url": record.get("source_url")})
+                return {"answer": checked.answer, "used_tools": used_tools,
+                        "is_mock": contains_mock_data, "evidence": evidence}
             messages.append({
                 "role": "assistant", "content": message.get("content"),
                 "tool_calls": [call],
