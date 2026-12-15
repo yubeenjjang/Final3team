@@ -129,6 +129,7 @@ def test_worker_saved_recovery_id_is_accepted_by_a19(make_incident, healing_db):
     result = _prepare_worker_with_db_records(iid, engine)
     candidate = result["submission_candidate"]
     assert candidate is not None, result
+    diagnostic_id = healing.record_diagnosis(**result["diagnosis_record"])
     key = uuid4()
     body = RecoveryPlanInput.model_validate(candidate["body"])
     receipts = [healing.healing_service.submit_plan(iid, body, idempotency_key=key,
@@ -137,6 +138,12 @@ def test_worker_saved_recovery_id_is_accepted_by_a19(make_incident, healing_db):
     assert receipts[0] == receipts[1]
     assert receipts[0]["decided_by"] == "recovery_agent"
     with engine.connect() as db:
+        diagnostic = db.execute(text("""SELECT agent_run_id,verified_facts,hypotheses,evidence_refs
+            FROM incident_diagnostics WHERE diagnostic_id=:did"""), {"did": diagnostic_id}).one()
+        assert diagnostic.agent_run_id == result["diagnosis_record"]["agent_run_id"]
+        assert diagnostic.hypotheses[0]["cause"] == "capacity"
+        assert "cause" not in diagnostic.verified_facts
+        assert diagnostic.evidence_refs == result["diagnosis_record"]["evidence_refs"]
         runs = db.execute(text("SELECT agent_name,status,ended_at FROM agent_runs WHERE incident_id=:iid"),
                           {"iid": iid}).all()
         assert {r.agent_name for r in runs} == {"diagnosis", "recovery"} and len(runs) == 2

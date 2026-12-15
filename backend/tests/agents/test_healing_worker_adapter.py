@@ -39,6 +39,8 @@ def test_candidate_requires_two_saved_runs_and_uses_recovery_id():
     assert all(r["status"] == "ok" and r["started_at"] <= r["ended_at"] for r in records)
     assert result["submission_candidate"] == {
         "incident_id": "inc_case", "agent_run_id": "ar_record2", "body": result["a19_body"]}
+    assert result["diagnosis_record"]["agent_run_id"] == "ar_record1"
+    assert result["diagnosis_record"]["hypotheses"][0]["cause"] == "capacity"
     args["service"].healing_service.submit_plan.assert_not_called()
 
 
@@ -79,6 +81,8 @@ def test_uncertain_diagnosis_saved_without_fabricating_recovery_execution():
     assert result["reason"] == "cause_uncertain"
     assert [r["agent_name"] for r in records] == ["diagnosis"]
     assert result["submission_candidate"] is None
+    assert result["diagnosis_record"]["hypotheses"] == []
+    assert "cause_uncertain" in result["diagnosis_record"]["unknowns"]
     args["recovery_judge"].assert_not_called()
 
 
@@ -90,6 +94,7 @@ def test_model_failure_is_saved_without_exception_text(error, status):
     assert records[0]["status"] == status
     assert result["submission_candidate"] is None
     assert "private token" not in str(records) + str(result)
+    assert result["diagnosis_record"] is None
 
 
 def test_forbidden_recovery_is_not_a_successful_run():
