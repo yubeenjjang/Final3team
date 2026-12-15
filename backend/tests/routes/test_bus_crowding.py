@@ -4,7 +4,9 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import httpx2
 import pytest
@@ -13,8 +15,10 @@ from fastapi.testclient import TestClient
 from api.main import app
 from api.providers import bus_crowding as seoul_bus
 from api.providers.festival_source import FestivalSource
+from api.providers.route_base import KST
 from api.providers.transit_arrivals import seoul_bus_crowding
-from api.services import bus_crowding
+from api.repositories import festival_info
+from api.services import bus_crowding, real_festival_info
 from tests.routes.test_p9_real_routes import FakeProvider, routes  # noqa: F401
 
 _FIXTURES = Path(__file__).resolve().parents[3] / "Docs" / "Step 2" / "evidence" / "responses"
@@ -73,6 +77,9 @@ def source(monkeypatch, tmp_path):
     def setup(case, *, delay=0):
         route = _fixture("100100118")
         route_rows = route["msgBody"]["itemList"]
+        route_rows[14].update(busType1="1", isLast1=0, busType2=0, isLast2="1")
+        if case == "boarding_only":
+            route_rows[14].update(rerdie_Div1="0", rerdie_Div2="0", busType1="2", isLast1="9", busType2="7", isLast2=None)
         stations = [position]
         if case == "distance":
             position["gpsY"] = str(_LAT + 0.00031)  # 약 34m
@@ -113,6 +120,10 @@ def evidence(body, index=0):
     return body["route_candidates"][index]["mode_evidence"]["bus_crowding"]
 
 
+def boarding(body, index=0):
+    return body["route_candidates"][index]["mode_evidence"]["boarding_info"]
+
+
 def test_only_valid_crowding_code_is_returned_per_arrival():
     reading = {"rerdie_Div1": "4", "reride_Num1": "5", "rerdie_Div2": "0", "reride_Num2": "4"}
     assert seoul_bus_crowding(reading, 1) == "혼잡"
@@ -141,6 +152,9 @@ def test_selection_with_no_unique_crowding_keeps_route(routes, monkeypatch, sour
     body = response.json()
     assert response.status_code == 200 and body["route_status"] == "ready"
     assert evidence(body)["status"] == "unknown"
+    assert boarding(body)["legs"] == [{
+        "leg_index": 1, "mode": "bus", "status": "unknown", "source": _UPSTREAM, "arrivals": [],
+    }]
     assert len(calls) == expected_calls
     assert _KEY not in caplog.text and "serviceKey=" not in caplog.text
     assert "정상적으로 처리되었습니다." not in caplog.text
@@ -151,6 +165,7 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
     monkeypatch.setattr(routes.tmap, "query", BusRouteProvider("tmap", routes.clock).query)
     ready = routes.client.post(RETURN, json=BODY, headers={"Origin": "http://localhost:5173"})
     assert ready.status_code == 200 and calls == []
+    assert all("boarding_info" not in candidate["mode_evidence"] for candidate in ready.json()["route_candidates"])
     assert TOKEN in ready.headers["Access-Control-Expose-Headers"]
     assert "no-store" in ready.headers["Cache-Control"]
     route_id = ready.json()["route_request_id"]
@@ -176,6 +191,13 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
             {"arrival_order": 1, "crowding": "보통"}, {"arrival_order": 2, "crowding": "여유"},
         ]}],
     }
+    assert boarding(body) == {
+        "status": "available", "is_mock": False,
+        "legs": [{"leg_index": 1, "mode": "bus", "status": "available", "source": _UPSTREAM, "arrivals": [
+            {"arrival_order": 1, "bus_type": "low_floor", "is_last": False},
+            {"arrival_order": 2, "bus_type": "general", "is_last": True},
+        ]}],
+    }
     assert body["route_candidates"][1] == ready.json()["route_candidates"][1]
     assert all(candidate["area_evidence"] == _AREA for candidate in body["route_candidates"])
     assert routes.client.get(url, headers=headers).json()["route_candidates"] == ready.json()["route_candidates"]
@@ -185,6 +207,23 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
     clock[0] = 60
     assert evidence(routes.client.get(url, headers=headers, params=params).json()) == evidence(body)
     assert len(calls) == 6
+
+
+def test_boarding_data_uses_matched_row_even_without_crowding(routes, monkeypatch, source):
+    calls, _ = source("boarding_only")
+    monkeypatch.setattr(routes.tmap, "query", BusRouteProvider("tmap", routes.clock).query)
+    ready = routes.client.post(RETURN, json=BODY)
+    response = routes.client.get(
+        f"{RETURN}/{ready.json()['route_request_id']}", headers={TOKEN: ready.headers[TOKEN]}, params={"candidate_id": "c1"},
+    )
+    body = response.json()
+    assert evidence(body)["legs"] == [{"leg_index": 1, "status": "unknown", "arrivals": []}]
+    assert boarding(body)["status"] == "available"
+    assert boarding(body)["legs"][0]["arrivals"] == [
+        {"arrival_order": 1, "bus_type": "articulated", "is_last": None},
+        {"arrival_order": 2, "bus_type": None, "is_last": None},
+    ]
+    assert calls == ["getStationByPos", "getStationByUid", "getArrInfoByRouteAll"]
 
 
 def test_timeout_preserves_route_and_next_read_can_recover(routes, monkeypatch, source):
@@ -197,6 +236,7 @@ def test_timeout_preserves_route_and_next_read_can_recover(routes, monkeypatch, 
     params = {"candidate_id": "c1"}
     failed = routes.client.get(url, headers=headers, params=params).json()
     assert failed["completed_valid_route"] and evidence(failed)["status"] == "unknown"
+    assert boarding(failed)["status"] == "unknown"
     assert calls == ["getStationByPos"]
     monkeypatch.setattr(seoul_bus, "LOOKUP_TIMEOUT_S", 1)
     assert evidence(routes.client.get(url, headers=headers, params=params).json())["status"] == "available"
@@ -222,9 +262,14 @@ def test_default_mock_for_sync_and_async_routes(monkeypatch, scenario):
             assert submitted.status_code == 200
             headers = {TOKEN: submitted.headers[TOKEN]}
         assert evidence(body)["status"] == "unverified"
+        assert "boarding_info" not in body["route_candidates"][0]["mode_evidence"]
         selected = client.get(url, headers=headers, params={"candidate_id": "c1"}).json()
         assert evidence(selected)["status"] == "available"
         assert evidence(selected)["is_mock"] is True
+        assert boarding(selected) == {"status": "available", "is_mock": True, "legs": [{
+            "leg_index": 1, "mode": "bus", "status": "available", "source": "mock",
+            "arrivals": [{"arrival_order": 1, "bus_type": "low_floor", "is_last": False}],
+        }]}
 
 
 def test_kakao_is_unsupported_even_in_real_mode(monkeypatch):
@@ -251,3 +296,142 @@ def test_out_of_seoul_does_not_contact_supplier(routes, monkeypatch):
         params={"candidate_id": "c1"},
     ).json()
     assert evidence(selected)["status"] == "unsupported"
+    assert boarding(selected) == {"status": "unsupported", "is_mock": False, "legs": [{
+        "leg_index": 1, "mode": "bus", "status": "unsupported", "source": _UPSTREAM, "arrivals": [],
+    }]}
+
+
+def _subway_leg(line, board="서울역", following="시청"):
+    return {"mode": "subway", "line": line, "stops": [{"name": board}, {"name": following}]}
+
+
+def _subway_row(line, direction, order, last):
+    return {
+        "statnNm": "서울", "subwayId": line, "updnLine": "상행", "trainLineNm": direction,
+        "ordkey": f"0{order}001도착0", "barvlDt": "0", "arvlMsg2": "출발", "lstcarAt": last,
+        "recptnDt": "2026-12-15 22:00:00",
+    }
+
+
+def _transit_source(monkeypatch, tmp_path, respond):
+    monkeypatch.setenv("TRANSIT_PROVIDER", "real")
+    monkeypatch.setenv("SEOUL_SUBWAY_API_KEY", "synthetic-subway-key")
+    monkeypatch.setenv("FESTIVAL_INFO_QUOTA_FILE", str(tmp_path / "quota.json"))
+    service = real_festival_info.FestivalInfoService(FestivalSource(
+        transport=httpx2.MockTransport(respond), now=lambda: datetime(2026, 12, 15, 22, 0, 5, tzinfo=KST),
+    ))
+    monkeypatch.setattr(real_festival_info, "get_service", lambda: service)
+
+
+def test_selected_subway_uses_direction_and_line_and_shares_a26_cache(routes, monkeypatch, tmp_path, source):
+    bus_calls, _ = source("success")
+    subway_calls = []
+    rows = [
+        _subway_row("1001", "동묘앞행 - 시청방면", 3, "0"),
+        _subway_row("1002", "다른 노선행 - 시청방면", 1, "1"),
+        _subway_row("1001", "반대 방향행 - 용산방면", 1, "1"),
+        _subway_row("1001", "다른 역행 - 서시청방면", 1, "1"),
+        _subway_row("1001", "동묘앞행 - 시청 방면", 2, "1"),
+        _subway_row("1004", "진접행 - 회현방면", 1, "9"),
+        _subway_row(1001, "동묘앞행 - 시청방면", 1, 0),
+    ]
+
+    def respond(request):
+        name = request.url.path.rsplit("/", 1)[-1]
+        subway_calls.append(name)
+        assert name in ("서울", "시청")
+        return httpx2.Response(200, json={
+            "errorMessage": {"code": "INFO-000", "status": 200}, "realtimeArrivalList": rows if name == "서울" else [],
+        })
+
+    def query(route_query):
+        provider = BusRouteProvider("tmap", routes.clock)
+        result = provider.query(route_query)
+        result.candidates[0]["legs"].extend([
+            _subway_leg("수도권 1호선(급행)"), _subway_leg("4호선", board="서울", following="회현역"),
+            _subway_leg("수도권2호선", board="시청역", following="을지로입구"),
+            _subway_leg("인천1호선", board="부평"),
+        ])
+        result.candidates[1]["legs"].append(_subway_leg("9호선", board="당산", following="여의도"))
+        return result
+
+    _transit_source(monkeypatch, tmp_path, respond)
+    monkeypatch.setattr(routes.tmap, "query", query)
+    station = festival_info.FacilityStation("subway", "sta_1", "서울역", 37.5758, 126.9768, "SEOUL", "subway", "1", None)
+    monkeypatch.setattr(festival_info, "nearby_facilities", AsyncMock(return_value=[station]))
+
+    ready = routes.client.post(RETURN, json=BODY)
+    assert ready.status_code == 200 and subway_calls == bus_calls == []
+    url = f"{RETURN}/{ready.json()['route_request_id']}"
+    headers = {TOKEN: ready.headers[TOKEN]}
+    assert routes.client.get(url, headers=headers).status_code == 200
+    assert subway_calls == bus_calls == []
+    selected = routes.client.get(url, headers=headers, params={"candidate_id": "c1"})
+    assert selected.status_code == 200
+    body = selected.json()
+    assert "boarding_info" not in body["route_candidates"][1]["mode_evidence"]
+    result = boarding(body)
+    assert result["status"] == "available" and result["is_mock"] is False
+    assert [leg["leg_index"] for leg in result["legs"]] == [1, 2, 3, 4, 5]
+    assert [leg["status"] for leg in result["legs"]] == ["available", "available", "available", "unknown", "unknown"]
+    assert result["legs"][1] == {
+        "leg_index": 2, "mode": "subway", "status": "available", "source": "seoul_subway_realtime",
+        "arrivals": [{"arrival_order": 1, "is_last": False}, {"arrival_order": 2, "is_last": True}],
+    }
+    assert result["legs"][2]["arrivals"] == [{"arrival_order": 1, "is_last": None}]
+    assert sorted(subway_calls) == ["서울", "시청"]
+    assert bus_calls == ["getStationByPos", "getStationByUid", "getArrInfoByRouteAll"]
+
+    a26 = routes.client.get("/api/v1/festivals/fst_000001/transit", params={"mode": "subway", "radius_m": 1000})
+    assert a26.status_code == 200 and a26.json()["stations"][0]["arrivals"][0]["is_last"] is False
+    assert boarding(routes.client.get(url, headers=headers, params={"candidate_id": "c1"}).json()) == result
+    assert sorted(subway_calls) == ["서울", "시청"] and len(bus_calls) == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("case", "expected_calls"), [
+    ("missing_key", 0), ("failure", 1), ("timeout", 1), ("malformed_station", 1),
+])
+async def test_subway_lookup_failure_leaves_selected_route_ready(monkeypatch, tmp_path, case, expected_calls):
+    calls = []
+
+    async def respond(request):
+        calls.append(request.url.path.rsplit("/", 1)[-1])
+        if case == "timeout":
+            await asyncio.sleep(0.05)
+        if case == "malformed_station":
+            return httpx2.Response(200, json={
+                "errorMessage": {"code": "INFO-000", "status": 200}, "realtimeArrivalList": [{"statnNm": 123}],
+            })
+        return httpx2.Response(503)
+
+    _transit_source(monkeypatch, tmp_path, respond)
+    if case == "missing_key":
+        monkeypatch.delenv("SEOUL_SUBWAY_API_KEY")
+    if case == "timeout":
+        monkeypatch.setattr(bus_crowding, "_SUBWAY_TIMEOUT_S", 0.02)
+    candidate = {"candidate_id": "c1", "legs": [_subway_leg("1호선"), _subway_leg("4호선", board="서울", following="회현")]}
+    body = {"route_status": "ready", "provider": "tmap", "route_candidates": [candidate]}
+    result = await bus_crowding.selected_candidate(body, "c1", None)
+    assert result["route_status"] == "ready" and evidence(result)["status"] == "unsupported"
+    assert boarding(result)["status"] == "unknown"
+    assert [leg["status"] for leg in boarding(result)["legs"]] == ["unknown", "unknown"]
+    assert len(calls) == expected_calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("provider", "mode", "legs", "expected"), [
+    ("kakao", "real", [{"mode": "bus"}], "unsupported"),
+    ("tmap", "real", [{"mode": "walk"}], "unsupported"),
+    ("tmap", "mock", [_subway_leg("4호선")], "available"),
+])
+async def test_boarding_lookup_is_skipped_when_unsupported_or_mock(monkeypatch, provider, mode, legs, expected):
+    monkeypatch.setenv("BUS_CROWD_PROVIDER", mode)
+    monkeypatch.setenv("TRANSIT_PROVIDER", mode)
+    monkeypatch.setenv("SEOUL_SUBWAY_API_KEY", "synthetic-subway-key")
+    monkeypatch.setattr(bus_crowding, "get_client", lambda: pytest.fail("외부 조회를 시도했어요."))
+    monkeypatch.setattr(real_festival_info, "get_service", lambda: pytest.fail("외부 조회를 시도했어요."))
+    body = {"route_status": "ready", "provider": provider, "route_candidates": [{"candidate_id": "c1", "legs": legs}]}
+    result = boarding(await bus_crowding.selected_candidate(body, "c1", None))
+    assert result["status"] == expected
+    assert result["is_mock"] is (mode == "mock")
