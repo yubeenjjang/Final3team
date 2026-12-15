@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RagDocumentsManagement } from "./RagDocumentsManagement";
 import { ReportsManagement } from "./ReportsManagement";
+import { AutoHealingDashboard } from "../operations/AutoHealingDashboard";
 import { RecoveryMonitoring } from "../operations/RecoveryMonitoring";
 
 const { apiGet, apiPost } = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
@@ -16,6 +17,18 @@ beforeEach(() => {
 });
 
 describe("admin management workflows", () => {
+  it("uses the authenticated API client defaults for legacy healing runs", async () => {
+    apiGet.mockResolvedValue([]);
+    apiPost.mockResolvedValue({
+      id: "heal_fixture", scenario: "A1", status: "running", started_at: "2026-12-15T00:00:00Z", trace: [],
+    });
+
+    render(<AutoHealingDashboard />);
+    await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/admin/operations/runs"));
+    fireEvent.click(screen.getByRole("button", { name: "시나리오 실행" }));
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith("/admin/operations/runs", { scenario: "A1" }));
+  });
+
   it("shows only actions allowed for the selected report target and submits the reason", async () => {
     const report = {
       report_id: "rpt_Fixture1", target_type: "companion_post", target_id: "cpo_Fixture1",

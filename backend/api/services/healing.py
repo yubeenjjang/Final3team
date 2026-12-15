@@ -492,17 +492,38 @@ class MockA2Policy:
             and (detection.get("p95_ms") or 0) > 3000 and detection.get("threshold_exceeded_for_s", 0) >= 30
         )
         crowd = (incident["injected_test"] and incident["failure_domain"] == "crowd_upstream"
-                 and simulation is not None and simulation["code_version"] == "local-crowd-trial"
+                 and simulation is not None and simulation["code_version"] in {"local-crowd-trial", "local-compound-trial"}
                  and bool(detection.get("failures")) and bool(incident["before_metrics"].get("metrics_baseline")))
+        compound = (
+            crowd and simulation["code_version"] == "local-compound-trial"
+            and (detection.get("route_p95_ms") or 0) > 3000 and (detection.get("route_threshold_seconds") or 0) >= 30
+        )
+        failures = detection.get("failures") or {}
+        retry = crowd and not compound and failures.get("server_error", 0) >= 2
+        breaker = crowd and not compound and failures.get("rate_limited", 0) >= 2
         allowed = []
         denied = {
+            "bounded_retry": "반복된 서버 오류 관측이 필요합니다.",
+            "circuit_breaker": "반복된 호출 제한 관측과 유효한 관측값이 필요합니다.",
             "singleflight_enable": "격리된 A-1 시험에서만 병합을 전환할 수 있습니다.",
             "safe_degrade": "현재 유효 경로 제공을 유지할 수 있음" if a2 else "이번 사건의 허용 범위 밖",
             "valid_cache_serve": "이번 사건의 허용 범위 밖",
             "fallback_provider_switch": "외부 공급원 장애 근거 없음",
             "rollback": "활성 조치의 원복은 실행기가 처리함" if active else "켜진 조치 없음",
         }
-        if crowd:
+        if compound:
+            denied.pop("safe_degrade")
+            allowed.append(AllowedAction(action="safe_degrade", preconditions={"fresh_cache": True, "route_overload": True},
+                                         limits={"max_minutes": 5}, rollback_if=_ROLLBACK))
+        elif retry:
+            denied.pop("bounded_retry")
+            allowed.append(AllowedAction(action="bounded_retry", preconditions={"transient_failure": True},
+                                         limits={"max_minutes": 1}, rollback_if=_ROLLBACK))
+        elif breaker:
+            denied.pop("circuit_breaker")
+            allowed.append(AllowedAction(action="circuit_breaker", preconditions={"fresh_cache": True, "rate_limit_observed": True},
+                                         limits={"max_minutes": 1}, rollback_if=_ROLLBACK))
+        elif crowd:
             denied.pop("valid_cache_serve")
             allowed.append(AllowedAction(action="valid_cache_serve", preconditions={"fresh_cache": True},
                                          limits={"max_minutes": 5}, rollback_if=_ROLLBACK))
@@ -779,14 +800,30 @@ def record_local_injection_release(incident_id: str, *, at: datetime,
     with store.transaction() as db:
         incident = _require_incident(db, incident_id, lock=True)
         simulation = store.simulation(db, incident["simulation_id"])
-        if not incident["injected_test"] or not simulation or simulation["code_version"] not in {"local-live-trial", "local-crowd-trial"}:
+        if not incident["injected_test"] or not simulation or simulation["code_version"] not in {"local-live-trial", "local-crowd-trial", "local-compound-trial"}:
             raise ValueError("Only an isolated local trial can record injection release")
         _event(db, incident, incident["status"], at, f"injection_released_{reason}")
 
 
+def finish_unapplied_local_trial(incident_id: str) -> None:
+    """Close a locally injected incident that stopped before applying a strategy."""
+    with store.transaction() as db:
+        incident = _require_incident(db, incident_id, lock=True)
+        if not incident["injected_test"] or incident["status"] not in {"open", "diagnosing"}:
+            return
+        simulation = store.simulation(db, incident["simulation_id"])
+        if not simulation or simulation["code_version"] not in {"local-live-trial", "local-crowd-trial", "local-compound-trial"}:
+            return
+        at = now()
+        store.add_outcome(db, {"iid": incident_id, "mode": "unresolved", "responder": "none", "ui_mode": "unavailable",
+                              "verified": 0, "offered": 0, "mttr": None, "at": at,
+                              "refs": incident["before_metrics"].get("detection", {}).get("evidence_refs", [])})
+        _event(db, incident, "closed", at, "closed")
+
+
 def close_incident(
     incident_id: str, *, attempt_id: str, closed_at: datetime,
-    final_mode: Literal["normal_recovered", "valid_cache", "unresolved"], offered_requests: int,
+    final_mode: Literal["normal_recovered", "valid_cache", "degraded", "unresolved"], offered_requests: int,
     verified_route_count: int, ui_data_mode: str,
 ) -> None:
     """같은 사건에서 재검증을 완료한 시도로 모의 A-2의 종료 결과를 한 번 기록합니다."""
@@ -798,9 +835,11 @@ def close_incident(
             return
         if (incident["status"] != "validating" or attempt_id != store.latest_validation(db, incident_id)
                 or attempt["validated_at"] is None or closed_at < attempt["validated_at"]
-                or (final_mode in {"normal_recovered", "valid_cache"} and attempt["validation_result"] != "improved")
+                or (final_mode in {"normal_recovered", "valid_cache", "degraded"} and attempt["validation_result"] != "improved")
+                or (final_mode == "degraded" and (incident["failure_domain"] != "crowd_upstream"
+                                                 or attempt["action"] != "safe_degrade"))
                 or (final_mode == "valid_cache" and (incident["failure_domain"] != "crowd_upstream"
-                                                   or attempt["action"] != "valid_cache_serve"))
+                                                   or attempt["action"] not in {"valid_cache_serve", "circuit_breaker"}))
                 or (final_mode == "unresolved" and attempt["action_disabled_at"] is None)):
             raise ApiError(409, "VALIDATION_REQUIRED", "이 사건의 조치·재검증 결과를 확인해 주세요.")
         if not 0 <= verified_route_count <= offered_requests:

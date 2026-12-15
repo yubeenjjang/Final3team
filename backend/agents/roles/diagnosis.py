@@ -48,10 +48,14 @@ def summarize_route_impact(incident: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def diagnose_crowd_failure(incident_id: str, metric_id: str, failures: Mapping[str, int],
-                           sample_count: int, judge: Judge) -> dict[str, Any]:
+                           sample_count: int, judge: Judge, *, route_p95_ms: float | None = None) -> dict[str, Any]:
     """Evaluate observed provider and response failures without the injection configuration."""
     kinds = {"connect", "server_error", "timeout", "rate_limited", "stale", "unavailable"}
     facts = {"crowd_failures": dict(failures), "sample_count": sample_count}
+    if route_p95_ms is not None:
+        if type(route_p95_ms) not in (int, float) or not math.isfinite(route_p95_ms) or route_p95_ms < 0:
+            return {"incident_id": incident_id, "decision": "defer", "reason": "invalid_metric"}
+        facts["route_p95_ms"] = route_p95_ms
     base = {"incident_id": incident_id, "facts": facts, "evidence_refs": [metric_id]}
     if (not failures or failures.keys() - kinds or any(type(value) is not int or value < 0 for value in failures.values())
             or not 0 < sum(failures.values()) <= sample_count):

@@ -40,22 +40,7 @@
   color: #9d174d;
 }
 .trialSteps li span, .trialStrategy span { font-size: .75rem; }
-.trialChart {
-  display: flex;
-  align-items: stretch;
-  gap: .5rem;
-  height: 6rem;
-  border-bottom: 1px solid #94a3b8;
-  padding: .5rem .25rem 0;
-}
-.trialChart li { display: flex; align-items: end; flex: 1; }
-.trialChart li > span:first-child {
-  width: 100%;
-  min-height: 2px;
-  border-radius: .25rem .25rem 0 0;
-  background: #ec4899;
-}
-.trialChart li > span[data-after="true"] { background: #059669; }
+.trialChart { display: block; width: 100%; min-height: 6rem; max-height: 9rem; }
 @media (min-width: 760px) {
   .trialSteps { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }

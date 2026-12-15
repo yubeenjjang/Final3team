@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import time
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -18,6 +19,7 @@ from agents.a19_plan import build_a19_select_payload
 from api.auth import state
 from api.auth.tokens import issue_access_token
 from api.errors import ApiError
+from api.healing import executor
 from api.main import app
 from api.schemas.healing import DetectionInput, RouteMetricInput
 from api.services import healing
@@ -25,8 +27,52 @@ from shared.db import session as sessions
 
 pytestmark = pytest.mark.db
 ADMIN = "/api/v1/admin"
+LAB_RUNS = f"{ADMIN}/operations/runs"
 R2 = "bounded_queue_adjust"
 R1 = "singleflight_enable"
+
+
+def test_legacy_lab_requires_admin_for_list_detail_and_start(client, healing_db, monkeypatch, tmp_path):
+    _, headers, _ = healing_db
+    monkeypatch.setattr(executor, "STORE", tmp_path)
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("HEALING_LAB_ENABLED", "true")
+
+    endpoints = (
+        ("GET", LAB_RUNS, {}),
+        ("GET", f"{LAB_RUNS}/heal_fixture", {}),
+        ("POST", LAB_RUNS, {"json": {"scenario": "A1"}}),
+    )
+    for role, status, code in (
+        (None, 401, "UNAUTHORIZED"), ("user", 403, "FORBIDDEN"), ("operator", 403, "FORBIDDEN"),
+    ):
+        for method, endpoint, args in endpoints:
+            response = client.request(method, endpoint, headers=headers(role) if role else {}, **args)
+            assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+    assert not list(tmp_path.iterdir())
+
+    admin = headers("admin")
+    response = client.post(LAB_RUNS, headers=admin, json={"scenario": "A1"})
+    assert response.status_code == 202
+    run_id = response.json()["id"]
+    response = client.get(LAB_RUNS, headers=admin)
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [run_id]
+    response = client.get(f"{LAB_RUNS}/{run_id}", headers=admin)
+    assert response.status_code == 200 and response.json()["id"] == run_id
+    for _ in range(30):
+        if response.json()["status"] != "running":
+            break
+        time.sleep(0.05)
+        response = client.get(f"{LAB_RUNS}/{run_id}", headers=admin)
+    assert response.json()["status"] == "completed"
+
+    for variable, value in (("HEALING_LAB_ENABLED", "false"), ("APP_ENV", "production")):
+        with monkeypatch.context() as configuration:
+            configuration.setenv(variable, value)
+            for method, endpoint, args in endpoints:
+                response = client.request(method, endpoint, headers=admin, **args)
+                assert (response.status_code, response.json()["error"]["code"]) == (403, "HEALING_LAB_DISABLED")
 
 
 @pytest.fixture

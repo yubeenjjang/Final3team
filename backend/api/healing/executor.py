@@ -97,3 +97,92 @@ def create(scenario):
     run = {'id': 'heal_' + uuid4().hex, 'scenario': scenario, 'status': 'running', 'started_at': datetime.now(timezone.utc).isoformat(), 'trace': [], 'scope': 'isolated_mock_provider', 'engine': 'deterministic_rules'}
     save(run)
     return run
+
+class CrowdTrialProbe:
+    """Send reads through SeoulCrowdService using a private, network-free transport."""
+
+    def __init__(self, scenario: str, *, transient: bool = False) -> None:
+        import httpx2
+        from api.providers.seoul_citydata import SeoulCityData
+        from api.services.seoul_areas import load_catalog
+        from api.services.seoul_crowd import SeoulCrowdService
+
+        self.scenario = scenario
+        self.transient = transient
+        self.circuit = None
+        self.area = load_catalog().areas[0]
+        self.fault_active = False
+        self.calls = 0
+        self.signal = None
+        self.baseline = None
+        provider = SeoulCityData(transport=httpx2.MockTransport(self._respond), isolated_trial=True)
+        self.service = SeoulCrowdService(provider)
+
+    async def _respond(self, request):
+        import httpx2
+        from datetime import timedelta
+        from api.providers.route_base import KST
+
+        self.calls += 1
+        mode = self.scenario if self.fault_active else None
+        if mode == "B1":
+            self.signal = "connect"
+            raise httpx2.ConnectError("local provider unavailable", request=request)
+        if mode == "B3":
+            try:
+                await asyncio.sleep(10)
+            except asyncio.CancelledError:
+                self.signal = "timeout"
+                raise
+        status = {"B2": 500, "B4": 429}.get(mode, 200)
+        if mode == "B2" and self.transient and self.calls > 1:
+            status = 200
+        if status != 200:
+            response = httpx2.Response(status)
+            self.signal = "rate_limited" if response.status_code == 429 else "server_error"
+            return response
+
+        observed = datetime.now(KST) - timedelta(minutes=75 if mode == "B5" else 1)
+        return httpx2.Response(200, json={
+            "RESULT": {"RESULT.CODE": "INFO-000"},
+            "SeoulRtd.citydata_ppltn": [{
+                "AREA_CD": self.area.code, "AREA_NM": self.area.name, "AREA_CONGEST_LVL": "보통",
+                "AREA_CONGEST_MSG": "격리 시험 관측", "PPLTN_TIME": observed.strftime("%Y-%m-%d %H:%M"),
+                "REPLACE_YN": "N", "AREA_PPLTN_MIN": 1000, "AREA_PPLTN_MAX": 1200,
+            }],
+        })
+
+    async def warm(self):
+        self.baseline = await self.service.get_trial_area(self.area)
+        if self.baseline.status != "ok":
+            raise RuntimeError("Local crowd baseline was unavailable")
+        self.fault_active = True
+
+    def activate_circuit(self) -> None:
+        from api.services.seoul_crowd import TrialCrowdCircuit
+
+        self.circuit = TrialCrowdCircuit()
+
+    async def observe(self, recovered: bool = False, *, action: str | None = None) -> dict:
+        self.calls = 0
+        self.signal = None
+        counts: dict[str, int] = {}
+        started = time.perf_counter()
+        fallback = self.baseline if recovered and action != "bounded_retry" else None
+        observation = await self.service.get_trial_area(
+            self.area, fallback=fallback, retry_once=action == "bounded_retry",
+            circuit=self.circuit if action == "circuit_breaker" else None, action_counts=counts,
+        )
+        signal = "circuit_open" if counts.get("blocked_calls") else self.signal
+        if signal is None and (observation.status == "stale" or observation.last_success_used):
+            signal = "stale"
+        if signal is None and observation.status != "ok":
+            signal = "unavailable"
+        return {
+            "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+            "valid": observation.status == "ok",
+            "signal": signal,
+            "calls": self.calls,
+            "fallback": observation.last_success_used,
+            "action_counts": counts,
+        }

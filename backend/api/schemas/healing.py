@@ -15,7 +15,7 @@ IncidentStatus = Literal["open", "diagnosing", "recovering", "validating", "clos
 Window = Literal["10s", "1m", "5m", "15m"]
 Action = Literal[
     "singleflight_enable", "bounded_queue_adjust", "valid_cache_serve",
-    "fallback_provider_switch", "safe_degrade", "rollback",
+    "fallback_provider_switch", "safe_degrade", "rollback", "bounded_retry", "circuit_breaker",
 ]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00]+$")]
 Count = Annotated[int, Field(ge=0)]
@@ -52,11 +52,15 @@ class CrowdDetectionInput(InputModel):
     sample_count: Count
     p95_ms: Duration | None
     failures: dict[Literal["connect", "server_error", "timeout", "rate_limited", "stale", "unavailable"], Count]
+    route_p95_ms: Duration | None = None
+    route_threshold_seconds: Count | None = None
 
     @model_validator(mode="after")
     def check_observation(self):
         if self.to_at - self.from_at != timedelta(seconds=30):
             raise ValueError("혼잡도 장애 관측창은 30초입니다.")
+        if (self.route_p95_ms is None) != (self.route_threshold_seconds is None):
+            raise ValueError("복합 장애의 귀가 지표와 경과 시간이 함께 필요합니다.")
         if not 0 < sum(self.failures.values()) <= self.sample_count:
             raise ValueError("실패 건수와 관측 표본 수를 확인해 주세요.")
         return self

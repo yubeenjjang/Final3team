@@ -1,4 +1,6 @@
 import os
+from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Path, Query, Request, Response
@@ -25,6 +27,10 @@ from api.services.route_comparison import attach_recommendations
 from api.services.mock_routes import create_route, get_route
 
 router = APIRouter()
+ReturnLoader = Callable[[], Awaitable[tuple[int, dict[str, object]]]]
+ReturnTrialProvider = Callable[[ReturnRouteRequest, ReturnLoader], Awaitable[tuple[int, dict[str, object]]]]
+return_trial_provider: ContextVar[ReturnTrialProvider | None] = ContextVar("return_trial_provider", default=None)
+
 RouteId = Annotated[str, Path(pattern=ROUTE_REQUEST_ID_PATTERN)]
 RouteToken = Annotated[str | None, Header(alias="X-Route-Access-Token")]
 ScenarioHeader = Annotated[str, Header(alias="X-Mock-Scenario")]
@@ -63,7 +69,9 @@ async def submit_return_route(
         assistant_run_id,
         assistant_conversation_id,
     )
-    await run_in_threadpool(route_rate_limit.enforce, request.client.host if request.client else "unknown", authorization)
+    trial_provider = return_trial_provider.get() if os.environ.get("APP_ENV") == "local" and os.environ.get("ROUTE_PROVIDER") == "mock" else None
+    if trial_provider is None:
+        await run_in_threadpool(route_rate_limit.enforce, request.client.host if request.client else "unknown", authorization)
     run_id = internal.run_id if internal is not None else None
     if run_id is not None:
         request_key = assistant_internal.return_request_key(run_id)
@@ -78,7 +86,12 @@ async def submit_return_route(
             body = route_crowding.attach_v2_response(body, None)
         selection_token = service.return_selection_token
     else:
-        status, body = await create_route("return", route, submitted_body, scenario, run_id=run_id)
+        if trial_provider is None:
+            status, body = await create_route("return", route, submitted_body, scenario, run_id=run_id)
+        else:
+            async def load_trial_route():
+                return await create_route("return", route, submitted_body, "sync_ready")
+            status, body = await trial_provider(route, load_trial_route)
         selection_token = mock_routes.return_selection_token
     if run_id is not None:
         await run_in_threadpool(assistant_destination.delete_destination, run_id)
