@@ -22,7 +22,7 @@ from shared.db.session import service_db_session
 
 _COLUMNS = """
     notice_id, festival_id, type, title, content, effective_from, effective_to, source_url,
-    approval_status, published_at, ended_at, control_version
+    approval_status, published_at, ended_at, control_version, geometry
 """
 _REVISION = """
     SELECT count(*) FROM public.notice_control_changes
@@ -53,12 +53,12 @@ class PostgresNoticeStore:
             session.execute(text("""
                 INSERT INTO public.official_notices (
                     notice_id, festival_id, type, title, content, effective_from, effective_to,
-                    source_url, source_id
+                    source_url, source_id, geometry
                 ) VALUES (
                     :notice_id, :festival_id, :type, :title, :content, :effective_from, :effective_to,
-                    :source_url, :source_id
+                    :source_url, :source_id, CAST(:geometry AS jsonb)
                 )
-            """), {**asdict(record), "source_id": SOURCE_ID})
+            """), {**asdict(record), "source_id": SOURCE_ID, "geometry": json.dumps(record.geometry)})
             self._audit(session, "create", actor, None, record, None)
         return record
 
@@ -83,9 +83,13 @@ class PostgresNoticeStore:
                 SET festival_id = :festival_id, type = :type, title = :title, content = :content,
                     effective_from = :effective_from, effective_to = :effective_to, source_url = :source_url,
                     approval_status = :approval_status, published_at = :published_at, ended_at = :ended_at,
-                    control_version = :control_version
+                    control_version = :control_version,
+                    geometry = CASE WHEN :geometry_changed THEN CAST(:geometry AS jsonb) ELSE geometry END
                 WHERE notice_id = :notice_id
-            """), asdict(after))
+            """), {
+                **asdict(after), "geometry": json.dumps(after.geometry),
+                "geometry_changed": after.geometry != before.geometry,
+            })
 
             if action in ("approve", "end"):
                 revision = session.execute(text(f"""

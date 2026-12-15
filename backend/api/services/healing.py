@@ -4,11 +4,12 @@ import hashlib
 import json
 import re
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 from ulid import ULID
 
@@ -27,6 +28,7 @@ _IMPACT_COUNTS = (
 _COUNTS = (*_IMPACT_COUNTS, "backend_execution_count", "shared_request_count", "cache_hits")
 _MAXIMA = ("queue_depth_max", "inflight_max", "p95_ms", "internal_p95_ms", "upstream_p95_ms")
 _ROLLBACK = "거절이나 시간 초과가 늘거나 유효 완료율이 떨어짐"
+_AGENT_RUN_ID = re.compile(r"ar_[0-9A-Za-z]{6,26}")
 
 
 def now() -> datetime:
@@ -387,21 +389,76 @@ def _check_agent(db: Session, incident_id: str, run_id: str | None, name: str) -
         raise ApiError(422, "VALIDATION_ERROR", "이 사건에 완료된 Agent 실행을 연결해 주세요.")
 
 
+def _validate_agent_run_id(run_id: str) -> None:
+    if not isinstance(run_id, str) or not _AGENT_RUN_ID.fullmatch(run_id):
+        raise ApiError(422, "VALIDATION_ERROR", "Agent 실행 ID 형식을 확인해 주세요.")
+
+
+def _agent_run_time(record: Mapping, field: str) -> datetime:
+    try:
+        value = datetime.fromisoformat(record.get(field))
+        if value.tzinfo is not None:
+            return value.astimezone(timezone.utc)
+    except (TypeError, ValueError, OverflowError):
+        pass
+    raise ApiError(422, "VALIDATION_ERROR", f"{field}에 시간대가 포함된 ISO 시각을 전달해 주세요.")
+
+
+def record_agent_run(record: Mapping, *, agent_run_id: str | None = None) -> dict:
+    """완료된 사건 Agent 실행의 메타데이터를 저장하고 커밋된 영수증을 반환합니다."""
+    if not isinstance(record, Mapping):
+        raise ApiError(422, "VALIDATION_ERROR", "Agent 실행 기록을 객체로 전달해 주세요.")
+    incident_id = record.get("incident_id")
+    agent_name = record.get("agent_name")
+    status = record.get("status")
+    if not isinstance(incident_id, str) or not incident_id:
+        raise ApiError(422, "VALIDATION_ERROR", "사건 ID를 전달해 주세요.")
+    if agent_name not in ("diagnosis", "recovery") or status not in ("ok", "timeout", "failed", "schema_error"):
+        raise ApiError(422, "VALIDATION_ERROR", "Agent 이름과 실행 상태를 확인해 주세요.")
+    if agent_run_id is not None:
+        _validate_agent_run_id(agent_run_id)
+    started_at = _agent_run_time(record, "started_at")
+    ended_at = _agent_run_time(record, "ended_at")
+    if ended_at < started_at or ended_at > now() + timedelta(minutes=1):
+        raise ApiError(422, "VALIDATION_ERROR", "Agent 실행 시각의 순서와 미래 시각 허용 범위를 확인해 주세요.")
+
+    identity = dict(incident_id=incident_id, agent_name=agent_name, status=status,
+                    started_at=started_at, ended_at=ended_at)
+    metadata = {key: record.get(key) for key in ("model", "prompt_version", "tokens_in", "tokens_out", "cost_usd")}
+    with store.transaction() as db:
+        _require_incident(db, incident_id)
+        saved = None
+        if agent_run_id is None:
+            store.lock_key(db, f"agent-run:{incident_id}:{agent_name}:{started_at.isoformat()}")
+            saved = store.agent_run_for_start(db, incident_id, agent_name, started_at)
+        if saved is None:
+            saved = store.add_agent_run(db, dict(agent_run_id=agent_run_id or _id("ar"), **identity, **metadata))
+        if any(saved[field] != value for field, value in identity.items()):
+            raise ApiError(409, "AGENT_RUN_CONFLICT", "이미 저장된 Agent 실행의 기록과 달라요.")
+    return {key: saved[key] for key in ("incident_id", "agent_name", "agent_run_id", "status")}
+
+
 def record_diagnosis(
     incident_id: str, *, verified_facts: dict, hypotheses: list, unknowns: list,
     evidence_refs: Sequence[str], affected_features: Sequence[str] = (), agent_run_id: str | None = None,
 ) -> str:
     """확인한 사실·가설·미확인 항목과 같은 사건 근거를 저장하고 diag_ ID를 돌려줍니다."""
-    diagnostic_id = _id("diag")
     with store.transaction() as db:
         incident = _require_incident(db, incident_id, lock=True)
+        params = dict(iid=incident_id, run=agent_run_id, facts=json.dumps(verified_facts),
+                      hypotheses=json.dumps(hypotheses), unknowns=json.dumps(unknowns),
+                      affected=list(affected_features), refs=list(evidence_refs))
+        if agent_run_id is not None:
+            _check_agent(db, incident_id, agent_run_id, "diagnosis")
+            existing = store.diagnosis_for_run(db, params)
+            if existing is not None:
+                if not existing["same_content"]:
+                    raise ApiError(409, "DIAGNOSIS_CONFLICT", "이미 저장된 Agent 실행의 진단 내용과 달라요.")
+                return existing["diagnostic_id"]
         _require_open(incident)
         _check_evidence(db, incident, evidence_refs)
-        _check_agent(db, incident_id, agent_run_id, "diagnosis")
-        store.add_diagnosis(db, dict(iid=incident_id, did=diagnostic_id, run=agent_run_id,
-                                   facts=json.dumps(verified_facts), hypotheses=json.dumps(hypotheses),
-                                   unknowns=json.dumps(unknowns), affected=list(affected_features),
-                                   refs=list(evidence_refs)))
+        diagnostic_id = _id("diag")
+        store.add_diagnosis(db, dict(did=diagnostic_id, **params))
         status = "diagnosing" if incident["status"] == "open" else incident["status"]
         _event(db, incident, status, now(), "diagnosis_recorded", diagnostic_id)
     return diagnostic_id
@@ -518,15 +575,18 @@ class HealingService:
             if existing is not None:
                 if (existing["incident_id"], existing["submitted_by"], existing["request_body_hash"]) != (
                     incident_id, submitted_by, digest
-                ):
+                ) or (agent_run_id is not None and agent_run_id != existing["agent_run_id"]):
                     raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 제출에 사용한 멱등 키예요.")
+                _check_agent(db, incident_id, agent_run_id, "recovery")
                 return _receipt(existing)
 
             incident = _require_incident(db, incident_id, lock=True)
             try:
+                _check_agent(db, incident_id, agent_run_id, "recovery")
+                if agent_run_id is not None and store.plan_uses_agent_run(db, agent_run_id):
+                    raise ApiError(409, "AGENT_RUN_ALREADY_SUBMITTED", "이미 계획에 연결된 Recovery 실행이에요.")
                 _require_open(incident)
                 _check_evidence(db, incident, plan.evidence_refs)
-                _check_agent(db, incident_id, agent_run_id, "recovery")
                 policy, pending = self._evaluate(db, incident)
                 if plan.decision == "select":
                     _check_limits(policy, pending)
@@ -584,6 +644,26 @@ class HealingService:
 
 
 healing_service = HealingService(MockA2Policy())
+
+
+def submit_agent_plan(
+    incident_id: str, plan: RecoveryPlanInput | dict, *, agent_run_id: str, submitted_by: UUID,
+    idempotency_key: UUID, request_id: str,
+) -> dict:
+    """신뢰된 워커가 서비스 신원으로 완료된 Recovery 실행의 계획을 제출합니다."""
+    _validate_agent_run_id(agent_run_id)
+    if not isinstance(submitted_by, UUID):
+        raise ApiError(422, "VALIDATION_ERROR", "자동 제출의 서비스 신원 UUID를 전달해 주세요.")
+    if not isinstance(idempotency_key, UUID):
+        raise ApiError(422, "VALIDATION_ERROR", "자동 제출의 멱등 키 UUID를 전달해 주세요.")
+    try:
+        plan = RecoveryPlanInput.model_validate(plan)
+    except ValidationError:
+        raise ApiError(422, "VALIDATION_ERROR", "자동 제출의 복구 계획 형식을 확인해 주세요.") from None
+    return healing_service.submit_plan(
+        incident_id, plan, agent_run_id=agent_run_id, submitted_by=submitted_by,
+        idempotency_key=idempotency_key, request_id=request_id,
+    )
 
 
 def get_reservation(attempt_id: str) -> dict:

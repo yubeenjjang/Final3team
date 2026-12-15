@@ -383,11 +383,14 @@ def test_notice_queries_real_repository_filters_and_nullable_fields(setup, monke
             CREATE TABLE official_notices (
                 notice_id TEXT, festival_id TEXT, type TEXT, title TEXT, content TEXT,
                 effective_from TEXT, effective_to TEXT, source_id TEXT, source_url TEXT,
-                published_at TEXT, control_version TEXT, approval_status TEXT, ended_at TEXT
+                published_at TEXT, control_version TEXT, approval_status TEXT, ended_at TEXT, geometry TEXT
             )
         """))
         connection.execute(text("""
-            INSERT INTO official_notices VALUES
+            INSERT INTO official_notices (
+                notice_id, festival_id, type, title, content, effective_from, effective_to, source_id, source_url,
+                published_at, control_version, approval_status, ended_at
+            ) VALUES
                 ('open','fst_000001','operation','열린 공지',NULL,NULL,NULL,'admin_manual',NULL,NULL,NULL,'approved',NULL),
                 ('pending','fst_000001','operation','대기',NULL,NULL,NULL,'admin_manual',NULL,NULL,NULL,'pending',NULL),
                 ('rejected','fst_000001','operation','거절',NULL,NULL,NULL,'admin_manual',NULL,NULL,NULL,'rejected',NULL),
@@ -401,12 +404,21 @@ def test_notice_queries_real_repository_filters_and_nullable_fields(setup, monke
         (notice,) = response.json()["items"]
         assert notice["notice_id"] == "open"
         assert notice["source"] == "admin_manual" and notice["content"] is None
+        assert notice["targets"] == [] and notice["source_published_at"] is None
+        assert notice["verification"] == {
+            "status": "unverified",
+            "missing": ["source_published_at", "effective_from", "effective_to", "source_url"],
+        }
         categories = {"type": "road_closure", "active_only": "false"}
         assert [item["notice_id"] for item in client.get(_url("notices"), params=categories).json()["items"]] == [
             "future", "past",
         ]
         empty = client.get(_url("notices", "fst_000006")).json()
         assert empty["status"] == "ok" and empty["items"] == []
+        monkeypatch.setattr(repository, "approved_notices", AsyncMock(side_effect=RuntimeError("fixture unavailable")))
+        unavailable = client.get(_url("notices")).json()
+        assert unavailable["status"] == "unavailable" and unavailable["items"] == []
+        assert unavailable["error"]["retryable"] is True
     engine.dispose()
 
 

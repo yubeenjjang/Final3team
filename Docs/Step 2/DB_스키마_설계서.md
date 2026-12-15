@@ -985,8 +985,8 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | type | TEXT / CHECK IN ('operation','traffic_control','no_stop','bus_detour','road_closure') | 운영 공지와 교통 통제 4종 |
 | | **title** / content | TEXT / title NOT NULL | 공지 제목·내용(A07 응답) |
 | | source_id | TEXT / FK data_sources, NOT NULL | 출처(TOPIS 등) |
-| | source_url / published_at / effective_from / effective_to | TEXT / TIMESTAMPTZ / NULL | 원문·효력 기간 |
-| | geometry | JSONB / NULL | 구간(형식은 공급원 확인 후) |
+| | source_url / published_at / effective_from / effective_to | TEXT / TIMESTAMPTZ / NULL | 원문 URL·서비스 승인 시각·효력 기간 |
+| | geometry | JSONB / NULL | W93 공지 대상·원문 게시 시각. 아래 `notice_targets_v1` 형식 |
 | | control_version | TEXT / NULL | 승인 또는 수동 종료 당시의 통제 버전 |
 | | ended_at (023) | TIMESTAMPTZ / NULL | 수동 종료 시각. A07 실효 종료는 이 시각과 예정 종료 중 빠른 시각 |
 | | approval_status | TEXT / CHECK IN ('pending','approved','rejected') | 미승인은 경로 차단 규칙에 적용 안 함 |
@@ -1002,6 +1002,22 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | festival_id | TEXT / FK festivals, NULL | 축제 주변 연결(반경 계산 결과 저장 시) |
 | | collected_at | TIMESTAMPTZ / NOT NULL | 공급원에서 시설 정보를 수집한 시각 |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
+
+**`official_notices.geometry`의 `notice_targets_v1` 형식**
+
+```json
+{
+  "format": "notice_targets_v1",
+  "source_published_at": "2026-10-04T09:00:00+09:00",
+  "targets": [
+    {"kind": "bus_route", "id": "100100118", "id_system": "seoul_bus", "name": "753"}
+  ]
+}
+```
+
+- `source_published_at`은 시간대가 있는 원문 게시 시각 또는 null이다. `targets`는 0~50개다. 종류·ID 체계·선택 필드는 [API 설계서 A07](API_설계문서.md#a07-공식-공지교통-통제-get-apiv1festivalsfestival_idnotices)을 따른다.
+- A07은 SQL NULL이거나 형식이 다른 기존 `geometry`에서 대상과 원문 게시 시각을 빈 배열과 null로 반환한다. A53은 새 두 칸을 모두 생략하면 기존 `geometry`를 보존한다.
+- 등록·수정·검토 감사 행의 `before_value`·`after_value`에 당시 `geometry`를 기록한다. `verification`은 조회하거나 등록·수정 결과를 반환할 때 계산한다.
 
 **마이페이지 범위** — 필수 범위는 비밀번호 변경(A82)·탈퇴(A80)·관심 축제(A11–A13)이고, 이미 만든 본인 프로필(A78)·내 동행 내역(A79)·축제 취향(A36·A37)도 함께 제공한다(화면에 넣을지는 화면 담당이 결정). 운영 공지·이용약관은 고정 문서 링크(별도 API 없음). [API 설계서 7-2-6](API_설계문서.md#7-2-6-알림신고마이페이지탈퇴비밀번호-변경-a74a80a82)을 따른다.
 

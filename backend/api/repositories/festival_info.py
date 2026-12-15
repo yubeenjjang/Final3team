@@ -32,7 +32,7 @@ async def approved_notices(
         SELECT notice_id, type, title, content, effective_from,
                CASE WHEN ended_at IS NOT NULL AND (effective_to IS NULL OR ended_at < effective_to)
                     THEN ended_at ELSE effective_to END AS effective_to,
-               source_id AS source, source_url, published_at, control_version
+               source_id AS source, source_url, published_at, control_version, geometry
           FROM official_notices
          WHERE (festival_id IS NULL OR festival_id = :festival_id) AND approval_status = 'approved'
            AND (:all_types OR type = :notice_type)
@@ -46,7 +46,7 @@ async def approved_notices(
             "festival_id": festival_id, "all_types": notice_type is None,
             "notice_type": notice_type, "all_dates": not active_only, "now": now,
         })
-        return [Notice.model_validate(row) for row in result.mappings()]
+        return [Notice.from_geometry(**row) for row in result.mappings()]
 
 
 async def nearby_facilities(lat: float, lng: float, radius_m: int, mode: TransitMode) -> list[FacilityStation]:

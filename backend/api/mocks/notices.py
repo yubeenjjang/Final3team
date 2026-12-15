@@ -1,14 +1,15 @@
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from threading import Lock
 from uuid import UUID
 
 from anyio import from_thread
 
+from api.mocks.clock import MOCK_NOW
 from api.mocks.store import get_public_mock_festival
 from api.routers.festivals.catalog import uses_festival_db
-from api.schemas.festival_info import Notice, NoticeType
+from api.schemas.festival_info import Notice, NoticeTarget, NoticeType
 from api.schemas.notices import NoticeCreate, NoticeUpdate
 from api.services.festival_lookup import find_festival
 from api.services.notices import (
@@ -49,6 +50,54 @@ NOTICES = {
             effective_to=datetime.fromisoformat("2026-11-10T23:59:00+09:00"),
             source="operator",
             published_at=datetime.fromisoformat("2026-10-31T12:00:00+09:00"),
+        ),
+    ),
+    # W93 합성 표본. 역 위치는 seoul_metro_station_positions.json, 버스 번호·ID 쌍은
+    # seoul_bus_route.json 시험값을 사용한다. 도로 링크 ID는 TOPIS 합성 시험값이다.
+    "fst_000002": (
+        Notice(
+            notice_id="ntc_W93001",
+            type="no_stop",
+            title="[합성 표본] 여의나루역 무정차",
+            content="W105 시험용 합성 무정차 안내입니다.",
+            effective_from=MOCK_NOW - timedelta(minutes=30),
+            effective_to=MOCK_NOW + timedelta(hours=2),
+            source="mock_adapter",
+            source_url="https://example.test/w93/no-stop",
+            published_at=MOCK_NOW - timedelta(hours=1),
+            source_published_at=MOCK_NOW - timedelta(hours=2),
+            targets=[NoticeTarget(
+                kind="subway_station", name="여의나루", line="5호선",
+                # 시설 수집기의 facility_id("seoul_subway_station", "여의나루") 계산값
+                id="fac_670ba2c1342d66456630754f", id_system="facility", lat=37.527098, lng=126.932901,
+            )],
+        ),
+        Notice(
+            notice_id="ntc_W93002",
+            type="bus_detour",
+            title="[합성 표본] 753번 버스 우회",
+            content="W105 시험용 합성 버스 우회 안내입니다.",
+            effective_from=MOCK_NOW - timedelta(minutes=45),
+            effective_to=MOCK_NOW + timedelta(hours=2),
+            source="mock_adapter",
+            source_url="https://example.test/w93/bus-detour",
+            published_at=MOCK_NOW - timedelta(hours=1),
+            source_published_at=MOCK_NOW - timedelta(hours=2),
+            targets=[NoticeTarget(kind="bus_route", id="100100118", id_system="seoul_bus", name="753")],
+        ),
+        Notice(
+            notice_id="ntc_W93003",
+            type="road_closure",
+            title="[합성 표본] 여의동로 일부 통제",
+            content="W105 시험용 합성 도로 통제 안내입니다. 원문 게시 시각은 확인되지 않았습니다.",
+            effective_from=MOCK_NOW - timedelta(hours=1),
+            effective_to=MOCK_NOW + timedelta(hours=2),
+            source="mock_adapter",
+            source_url="https://example.test/w93/road-closure",
+            published_at=MOCK_NOW - timedelta(hours=1),
+            targets=[NoticeTarget(
+                kind="road_segment", id="1000000100", id_system="its_link", name="여의동로 합성 시험 구간",
+            )],
         ),
     ),
 }
