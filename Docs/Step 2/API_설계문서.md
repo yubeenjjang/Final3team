@@ -214,7 +214,7 @@
 | A16 | GET | `/api/v1/admin/route-metrics` | operator/service | 경로 조회 지표(시간창별 offered·완료·p50/p95·대기열·오류·거절·중복률) | FR-O01, H01 | **필수** |
 | A17 | GET | `/api/v1/admin/route-metrics/risk` | operator/service | 지연 위험 예측(추세 기반) | FR-H19 | 후속 |
 | A18 | GET | `/api/v1/admin/incidents/{incident_id}/allowed-actions` | operator/service | 지금 허용된 조치 목록·상한·현재 켜진 조치 | FR-H04/H05 | **필수** |
-| A19 | POST | `/api/v1/admin/incidents/{incident_id}/recovery-plans` | operator/service | Recovery 결정 기록 → 정책 검사 → 실행 예약 | FR-H04/H05/H27 | **필수** |
+| A19 | POST | `/api/v1/admin/incidents/{incident_id}/recovery-plans` | operator/admin (HTTP) | Recovery 결정 기록 → 정책 검사 → 실행 예약. 워커 자동 제출은 5-7절 내부 함수 사용 | FR-H04/H05/H27 | **필수** |
 | A20 | POST | `/api/v1/admin/simulations/route-load` | operator (시험 환경만) | **통제된 귀가 조회 부하 주입** (B0/B1/A1) | FR-O03, H21/H23 | **필수** |
 | A21 | POST | `/api/v1/admin/simulations/{simulation_id}/stop` | operator | 부하 시험 즉시 중단 | FR-O03 | 필수 |
 | **A31** | GET | `/api/v1/admin/simulations/{simulation_id}` | operator | 부하 시험 상태(`running`·`finished`·`stopped`·`failed`)·구간별 지표·연결된 사건 목록·결과 위치. 사건이 안 생긴 시험(평소 구간만)도 여기서 확인 | FR-O03, 수업 가이드 S29 | 필수 |
@@ -953,9 +953,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 ### 5-7. 복구 결정 기록: `POST /api/v1/admin/incidents/{incident_id}/recovery-plans` (A19)
 
-운영자·관리자 인증, `Content-Type: application/json`, UUID `Idempotency-Key` 헤더가 필요하다. `X-Request-ID`는 추적에 사용한다. 경로의 사건 ID 형식은 A15와 같다. 인증된 같은 프로세스 호출은 `healing_service.submit_plan(incident_id, plan, idempotency_key=…, submitted_by=…, request_id=…, agent_run_id=…)`를 사용한다. 연결 가능한 Agent 실행 ID는 같은 사건의 정상 종료한 Recovery 실행이다. 해당 실행 ID가 확인되면 `decided_by: "recovery_agent"`, 규칙·운영자 제출에는 `"rule_policy"`를 기록한다.
-
-거절 감사 이벤트의 `actor`는 `agent_run_id`가 있는 내부 제출이면 `recovery_agent`, 운영자·관리자의 HTTP 제출이면 `operator`로 기록한다.
+운영자·관리자 HTTP 요청에는 인증, `Content-Type: application/json`, UUID `Idempotency-Key` 헤더가 필요하다. `X-Request-ID`는 추적에 사용한다. 경로의 사건 ID 형식은 A15와 같다. 이 경로에서는 운영자 신원으로 제출하며 계획에 `decided_by: "rule_policy"`, 거절 감사 이벤트에 `actor: "operator"`를 기록한다.
 
 | 본문 | 계약 |
 |---|---|
@@ -980,7 +978,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 ```json
 {
-  "plan_id": "rp_01JD9A3K2X", "incident_id": "inc_01JD8Q3K2X", "decided_by": "recovery_agent",
+  "plan_id": "rp_01JD9A3K2X", "incident_id": "inc_01JD8Q3K2X", "decided_by": "rule_policy",
   "policy_verdict": "allowed", "execution": "scheduled_by_policy_gate", "attempt_id": "ra_01JD9B3K2X"
 }
 ```
@@ -1007,6 +1005,18 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 409 `DUPLICATE_PLAN` | 같은 사건의 활성 예약 또는 실행이 이미 있음 |
 | 409 `IDEMPOTENCY_CONFLICT` | 같은 키를 다른 제출 주체·사건·정규화한 본문에 사용 |
 | 422 `VALIDATION_ERROR` | 경로·헤더·본문 형식 오류 |
+
+**자동 제출(워커 내부 호출)**
+
+- 신뢰된 워커는 같은 프로세스에서 `submit_agent_plan(incident_id, plan, *, agent_run_id, submitted_by, idempotency_key, request_id)`를 호출한다. `plan`은 위 본문 형식의 dict 또는 `RecoveryPlanInput`이고, `submitted_by`는 워커에 설정된 내부 서비스 신원 UUID다.
+- `agent_run_id`는 같은 사건의 `agent_name="recovery"`, `status="ok"`, `ended_at`이 있는 `ar_…` ID여야 한다. 미전달·빈 값·형식 오류·조건 불일치는 422 `VALIDATION_ERROR`다. 제출에는 기존 A18 정책과 A19 근거·예약 검사를 적용한다. 영수증과 계획의 `decided_by`, 제출·거절 감사 이벤트의 `actor`는 `recovery_agent`다.
+- 실행 ID 하나는 계획 하나에 쓴다. 다른 멱등 키로 해당 실행을 다시 제출하면 409 `AGENT_RUN_ALREADY_SUBMITTED`다. 같은 키·서비스 신원·사건·실행 ID·정규화한 본문의 재전송은 기존 영수증을 반환한다. 같은 키를 다른 실행 ID에 쓰면 409 `IDEMPOTENCY_CONFLICT`다. 운영자 HTTP 본문에는 실행 ID 필드가 없다.
+
+**Agent 실행 및 진단 기록**
+
+- `record_agent_run(record, *, agent_run_id=None)`은 존재하는 사건의 `incident_id`, `agent_name`(`diagnosis`·`recovery`), `status`(`ok`·`timeout`·`failed`·`schema_error`), 시간대가 포함된 ISO `started_at`·`ended_at`을 받는다. 종료 시각은 시작 시각 이상이며 현재 시각에서 1분까지만 허용한다. 한 행을 커밋한 뒤 `{incident_id, agent_name, agent_run_id, status}`를 반환한다. ID 형식은 `^ar_[0-9A-Za-z]{6,26}$`다.
+- 명시 ID가 있으면 해당 ID로, 생략하면 사건·Agent 이름·UTC로 환산한 시작 시각으로 재전송을 찾는다. 사건·이름·상태·시작·종료 시각이 일치하면 같은 영수증을 반환하며, 일치하지 않으면 409 `AGENT_RUN_CONFLICT`다. 새 판단은 새 실행으로 저장한다. 선택 메타데이터는 `model`·`prompt_version`·`tokens_in`·`tokens_out`·`cost_usd`다. 미전달 메타데이터는 NULL로 두고 `outcome`·모델 원문·질문·목적지·예외 메시지와 그 밖의 키는 저장에서 제외한다.
+- 워커는 커밋된 Diagnosis 실행 ID를 `record_diagnosis(..., agent_run_id=…)`에 전달한다. 같은 사건의 정상 종료 Diagnosis 실행만 연결할 수 있다. 같은 실행 ID와 같은 사실·가설·미확인 항목·근거·영향 기능을 다시 보내면 기존 `diag_…` ID를 반환하며, 내용이 달라지면 409 `DIAGNOSIS_CONFLICT`다. 실행 기록이나 진단 저장에 실패하면 해당 작업의 자동 제출을 중단한다.
 
 **실행기 연결**
 
