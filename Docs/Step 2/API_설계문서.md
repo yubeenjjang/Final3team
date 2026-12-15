@@ -1984,6 +1984,24 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `effective_from`·`effective_to` | string | null | TOPIS `occr_date`+`occr_time` / `exp_clr_date`+`exp_clr_time`(자릿수 혼재 → 어댑터가 정규화) | 같은 이름 |
 | `source`·`source_url`·`published_at` | string | null 가능 | | `source_id`·`source_url`·`published_at` |
 | `control_version` | string | null | 경로 캐시 무효화 기준 | `control_version` |
+| `targets` | array | 빈 배열 | 공지 대상. 아래 대상 형식 참조 | `geometry.targets` |
+| `source_published_at` | string(date-time) | null | 시간대가 포함된 원문 게시 시각. `published_at`은 서비스 승인 시각 | `geometry.source_published_at` |
+| `verification` | object | 불가 | `{status: "verified" 또는 "unverified", missing: string[]}` | 응답할 때 계산 |
+
+**A07·A52·A53 공지 대상 형식**
+
+대상은 최대 50개다. `kind`와 공백을 제외한 `name`은 필수다. `id`·`id_system`은 함께 입력하거나 함께 비운다. `line`(노선명)·`lat`(위도 -90~90)·`lng`(경도 -180~180)는 선택이다.
+
+| `kind` | 사용할 수 있는 `id_system`과 ID |
+|---|---|
+| `subway_station`·`bus_stop` | `facility`(`facilities.facility_id`), `tmap_station`(TMAP `stationID`) |
+| `subway_line` | `seoul_subway`(서울 지하철 실시간 도착 `subwayId`) |
+| `bus_route` | `seoul_bus`(서울 버스 `busRouteId`), `tago_bus`(TAGO `routeid`) |
+| `road_segment` | `its_link`(TOPIS `link_id`·UTIC `linkId`) |
+
+**A07·A52·A53 항목 확인 상태**
+
+교통 공지는 대상 1개 이상과 모든 대상의 ID가 필요하다. 빈 배열이면 `targets`, ID가 비어 있는 대상이 하나라도 있으면 `target_ids`를 `missing`에 넣는다. `operation` 유형은 대상 검사를 생략한다. 모든 유형에서 빠진 `source_published_at`, `effective_from`, `effective_to`, `source_url`의 이름을 `missing`에 넣는다. `missing`이 비면 `verified`, 하나라도 있으면 `unverified`다. 이 상태는 공지 항목의 근거 필드가 채워졌는지를 나타낸다.
 
 #### A08. 지도 주변 시설 `GET /api/v1/festivals/{festival_id}/facilities`
 
@@ -2962,8 +2980,8 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 
 | API | 요청 | 응답 | 권한·규칙 | 오류 |
 |---|---|---|---|---|
-| **A52** `POST /api/v1/admin/notices` | `{festival_id?, type(5종, A07), title(1–200), content, effective_from, effective_to, source_url}` | 201 `{notice_id, approval_status:"pending"}` | operator·admin. 등록만으로는 **공개·경로 차단에 쓰지 않음**(승인 전 `pending`, RLS로 공개 조회 안 됨 — T35e). `notice_events`에 `create` 1줄 | 401 / 403 / 404(축제) / 422 |
-| **A53** `PATCH /api/v1/admin/notices/{notice_id}` | 바꿀 칸만 | 200 `{notice_id, approval_status}` | operator·admin. 승인·반려 공지를 고치면 **다시 `pending`**(재승인 필요). 바뀌기 전·후 값을 `notice_events`(`update`)에 | 401 / 403 / 404 / 422 |
+| **A52** `POST /api/v1/admin/notices` | `{festival_id?, type(5종, A07), title(1–200), content, effective_from, effective_to, source_url, targets?, source_published_at?}` | 201. ID·승인 상태·대상·원문 게시 시각·확인 상태를 아래 표대로 반환 | operator·admin. 등록만으로는 **공개·경로 차단에 쓰지 않음**(승인 전 `pending`, RLS로 공개 조회 안 됨 — T35e). `notice_events`에 `create` 1줄 | 401 / 403 / 404(축제) / 422 |
+| **A53** `PATCH /api/v1/admin/notices/{notice_id}` | 바꿀 칸만 | 200. ID·승인 상태·대상·원문 게시 시각·확인 상태를 아래 표대로 반환 | operator·admin. 승인·반려 공지를 고치면 **다시 `pending`**(재승인 필요). 바뀌기 전·후 값을 `notice_events`(`update`)에 | 401 / 403 / 404 / 422 |
 | **A54** `POST /api/v1/admin/notices/{notice_id}/review` | `{decision: "approve"·"reject", reason}` (반려는 이유 필수 — DB도 거부, T35b) | 200 `{notice_id, approval_status, control_version}` | operator·admin. **등록한 사람과 다른 검토자 권장**(2인 확인, 팀 인원상 필수는 아님). 승인되면 `control_version`이 바뀌어 그 축제의 경로 캐시를 무효화(04 문서 7절) → 귀가 경로가 통제를 반영(FR-R06·R09) | 401 / 403 / 404 / 409 `ALREADY_REVIEWED` / 422 |
 | **수동 종료** `POST /api/v1/admin/notices/{notice_id}/end` | 본문 생략 또는 `{reason?}` | 200 `{notice_id, approval_status, control_version}` | operator·admin. 승인된 공지의 효력을 즉시 종료하고 `end` 이력을 남긴다. 승인 상태를 유지하며 A07은 `active_only=false`에서 종료 공지를 반환한다. | 401 / 403 / 404 / 409 `NOTICE_NOT_APPROVED`·`ALREADY_ENDED` / 422 |
 
@@ -2979,6 +2997,8 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 | `effective_from` | body | string(date-time) | A52 예·A53 선택 | 시간대가 포함된 효력 시작 시각 |
 | `effective_to` | body | string(date-time) | A52 예·A53 선택 | 시간대가 포함된 효력 종료 시각, 시작보다 뒤 |
 | `source_url` | body | string | A52 예·A53 선택 | HTTP(S) 출처 URL |
+| `targets` | body | array 또는 null | A52·A53 선택 | A07의 대상 형식. A53에서 배열을 보내면 전체 교체, null 또는 빈 배열이면 지움 |
+| `source_published_at` | body | string(date-time) 또는 null | A52·A53 선택 | 시간대 필수. 현재보다 5분을 초과해 늦거나 효력 종료보다 늦으면 422. A53에서 null이면 지움 |
 | `decision` | body | string | A54 예 | `approve`·`reject` |
 | `reason` | body | string | A54 반려 시 예 | 검토 또는 수동 종료 사유, `notice_events.reason` 300자 이하 |
 
@@ -2988,8 +3008,12 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 |---|---|---|---|---|
 | `notice_id` | 응답 | string | 예 | 등록·수정·검토한 공지 ID |
 | `approval_status` | 응답 | string | 예 | `pending`·`approved`·`rejected`. 등록과 승인 공지 수정 후 `pending`, 검토 후 `approved` 또는 `rejected` |
+| `targets` | 응답 | array | A52·A53 예 | 등록·수정 직후 대상. 값이 없으면 빈 배열 |
+| `source_published_at` | 응답 | string(date-time) 또는 null | A52·A53 예 | 등록·수정 직후 원문 게시 시각 |
+| `verification` | 응답 | object | A52·A53 예 | A07과 같은 항목 확인 상태. 승인 전에 누락 필드를 확인할 수 있다 |
 | `control_version` | 응답 | string 또는 null | A54·수동 종료 예 | 승인·종료 시 갱신하는 경로 통제 버전, 반려는 null |
 
+- A53은 생략한 대상·원문 게시 시각을 그대로 둔다. 시각 검사는 저장값과 요청을 합친 값에 적용한다.
 - 이력(`notice_events`)은 추가만 가능하고 수정·삭제할 수 없다(트리거, T35c). AI가 공지를 구조화하는 기능(FR-D04·O07)은 Should라 범위 밖 — 들어오면 같은 승인 흐름을 탄다.
 
 **동작 규칙** — `admin/notices.py`의 운영자·관리자 API가 006·023을 사용한다. 승인, 승인 공지 재검토, 수동 종료, 효력 시작·종료에 맞춰 축제별 버전을 변경한다. 공통 공지는 모든 축제에서 조회하고 버전에 반영한다. [공식 공지 구현 문서](../../backend/Doc/notice/SPEC.md)
