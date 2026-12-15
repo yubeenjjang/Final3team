@@ -1004,7 +1004,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 409 `POLICY_LIMIT_EXCEEDED` | 시도 예산 또는 실행 시간 상한 초과 |
 | 409 `DUPLICATE_PLAN` | 같은 사건의 활성 예약 또는 실행이 이미 있음 |
 | 409 `IDEMPOTENCY_CONFLICT` | 같은 키를 다른 제출 주체·사건·정규화한 본문에 사용 |
-| 409 `INCIDENT_CLAIMED` | 사건에 워커의 유효한 선점이 있음 |
+| 409 `INCIDENT_CLAIMED` | 사건에 워커의 유효한 선점이 있음. Agent 선점은 최대 5분(기본), 해제·만료 뒤 다시 제출. 선점 횟수 상한을 넘긴 사건은 Agent가 더 잡지 않으므로 운영자가 처리. |
 | 422 `VALIDATION_ERROR` | 경로·헤더·본문 형식 오류 |
 
 **자동 제출(워커 내부 호출)**
@@ -1023,9 +1023,9 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 | 내부 함수 | 계약 |
 |---|---|
-| `claim_incident_for_agent(worker_id, *, lease=timedelta(seconds=300), failure_domains=None)` | 워커 ID 1~200자, 선점 시간 30초~1시간. `open`·`diagnosing` 중 선점 행이 없거나 만료·해제됐고 저장된 A19 계획 또는 `reserved`·`claimed` 예약이 없는 사건을 감지 시각과 사건 ID 오름차순으로 1건 선점한다. `failure_domains`는 선택 필터이며 빈 목록은 결과도 비어 있다. 사건 행 잠금과 선점 저장은 한 트랜잭션이다. `{incident_id, worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at, reclaimed}` 또는 `None`을 반환한다. 첫 순번은 1이며 재선점마다 토큰을 교체하고 순번을 1 올린다. 사건 상태와 상태 이력은 유지한다. |
+| `claim_incident_for_agent(worker_id, *, lease=timedelta(seconds=300), failure_domains=None, max_attempts=3)` | 워커 ID 1~200자, 선점 시간 30초~1시간, 선점 횟수 상한 1~10회. `open`·`diagnosing` 중 선점 행이 없거나 만료·해제됐고 저장된 A19 계획 또는 `reserved`·`claimed` 예약이 없는 사건을 감지 시각과 사건 ID 오름차순으로 1건 선점한다. `retry_not_before`가 아직 지나지 않았거나 `fencing_seq >= max_attempts`인 사건은 건너뛴다. `failure_domains`는 선택 필터이며 빈 목록은 결과도 비어 있다. 사건 행 잠금과 선점 저장은 한 트랜잭션이다. `{incident_id, worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at, reclaimed}` 또는 적격 사건이 없으면 `None`을 반환한다. 첫 선점부터 1회로 세며 만료·해제 후 재선점 때마다 순번을 1 올리고 토큰을 교체하며 대기 시각을 비운다. 사건 상태와 상태 이력은 유지한다. |
 | `renew_incident_claim(incident_id, claim_token, *, lease=timedelta(seconds=300))` | 유효한 토큰만 연장한다. 기존 만료와 DB 현재 시각에 `lease`를 더한 값 중 늦은 시각을 만료로 쓴다. 선점 반환 칸 중 `reclaimed`를 뺀 여섯 칸을 반환한다. |
-| `release_incident_claim(incident_id, claim_token, *, reason)` | 현재 행의 토큰이 일치하면 해제 시각과 사유를 기록하고 `None`을 반환한다. 만료된 토큰도 재선점 전까지 해제할 수 있다. 같은 토큰으로 다시 호출하면 첫 해제 기록을 보존한다. |
+| `release_incident_claim(incident_id, claim_token, *, reason, retry_after=timedelta(minutes=5))` | 현재 행의 토큰이 일치하면 해제 시각, 사유, DB 해제 시각에 `retry_after`를 더한 `retry_not_before`를 기록하고 `None`을 반환한다. `retry_after`는 0초~1시간이며 0초면 즉시 선점 후보로 돌아갈 수 있다. 만료된 토큰도 재선점 전까지 해제할 수 있다. 같은 토큰으로 다시 호출하면 첫 해제 시각·사유·대기 시각을 보존한다. |
 
 실행 기록·진단 저장·자동 제출은 같은 트랜잭션에서 사건 행과 선점 행을 차례로 잠근다. 토큰을 전달하면 일치하고 미해제이며 DB 시각 기준 만료 전이어야 기존 저장·재전송 절차로 진행한다. 토큰을 생략하면 유효한 선점이 없는 사건에 기존 동작을 적용한다. 재선점한 워커는 새 시작 시각으로 실행하고 새 `ar_…` ID를 받는다. 실행 기록만 남아 있는 사건은 진단·제출을 이어갈 수 있도록 선점 후보에 포함한다.
 
@@ -1033,6 +1033,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 |---|---|
 | 409 `INCIDENT_CLAIM_LOST` | 저장·갱신 대상의 선점 행이 없거나 토큰이 다르거나 만료·해제됨. 해제 요청에서는 선점 행이 없거나 토큰이 다름. |
 | 409 `INCIDENT_CLAIMED` | 토큰 없이 저장·제출하려는 사건에 유효한 선점이 있음 |
+| 422 `VALIDATION_ERROR` | `max_attempts`가 1~10 범위의 정수가 아니거나 `retry_after`가 0초~1시간 범위의 `timedelta`가 아님 |
 
 두 오류는 실행 기록·진단·계획·예약·감사 이벤트를 쓰기 전에 반환한다. 워커는 선점을 잃은 작업을 중단한다. 운영자 A19는 토큰 없이 같은 잠금 검사를 적용한다.
 

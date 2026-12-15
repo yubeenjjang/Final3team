@@ -874,9 +874,10 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | **incident_agent_claims (036)** | incident_id | TEXT / PK, FK incident_logs | Agent 워커의 사건 선점 한 줄. 재선점은 같은 줄을 갱신한다. |
 | | worker_id | TEXT / NOT NULL, 1~200자 | 선점한 워커 ID |
 | | claim_token | TEXT / NOT NULL, UNIQUE, `ict_` + 대문자 ULID(26자) | 선점·재선점마다 발급하는 저장 권한 토큰 |
-| | fencing_seq | BIGINT / NOT NULL, 1 이상 | 첫 선점은 1, 재선점마다 1 증가 |
+| | fencing_seq | BIGINT / NOT NULL, 1 이상 | 첫 선점은 1, 만료·해제 후 재선점마다 1 증가. 호출의 `max_attempts` 이상이면 Agent 자동 선점에서 제외한다. |
 | | claimed_at / lease_expires_at | TIMESTAMPTZ / NOT NULL, `lease_expires_at > claimed_at` | 선점 및 만료 시각 |
 | | released_at / release_reason | TIMESTAMPTZ / TEXT, NULL 허용 | 최초 해제 시각·사유. 재선점할 때 둘 다 NULL로 초기화한다. |
+| | retry_not_before | TIMESTAMPTZ / NULL 허용 | 최초 해제 시각 + `retry_after`(기본 5분, 0초~1시간). 이 시각부터 다시 선점할 수 있다. 해제 재호출 때 보존하고 재선점할 때 NULL로 초기화한다. |
 | | updated_at | TIMESTAMPTZ / NOT NULL | 선점·갱신·해제의 마지막 변경 시각 |
 | **recovery_attempts** | attempt_id | TEXT / PK, CHECK `^ra_` | 조치 실행 1회. 결과 칸(`after_metrics`·`validation_result`·`stop_reason`·`rollback_reason`·`validated_at`·`action_disabled_at`)은 **`pending`일 때 한 번만** 채움(트리거), 삭제 금지 |
 | | plan_id / incident_id | TEXT / FK NOT NULL | |
