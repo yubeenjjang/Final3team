@@ -59,3 +59,18 @@ def test_fault_ratio_delays_only_part_of_requests_and_records_server_settings():
     settings = result["manifest"]["server_settings"]
     assert settings["request_limit_s"] == 10 and settings["queue_depth"].startswith("미확인")
     assert result["manifest"]["fault"]["ratio"] == 0.5
+
+
+def test_server_compare_aligns_probe_requests_to_server_windows():
+    from tests.load.w106_server_compare import compare
+
+    probe = {"manifest": {"simulation_id": "sim_TEST000001", "fault": {}, "started_at": "2026-12-15T00:00:00.100000+00:00"},
+             "windows": [{"phase": "baseline", "window_at": "2026-12-15T00:00:00.100000+00:00"}],
+             "requests": [{"t": 0.0, "http_status": 202, "route_status": "ready", "valid_route": True, "completion_ms": 80.0},
+                          {"t": 5.0, "http_status": 202, "route_status": "processing", "valid_route": False,
+                           "completion_ms": 10001.0}]}
+    server = [{"metric_id": "rqm_1", "window_at": "2026-12-15T00:00:00+00:00", "offered_requests": 2, "accepted_count": 2,
+               "valid_completed_count": 1, "rejections": 0, "timeouts": 1, "errors": 0, "p95_ms": 77.0}]
+    result = compare(probe, server)
+    assert result["windows_compared"] == 1 and result["windows_counts_match"] == 1
+    assert result["windows"][0]["p95_ms"]["receipt_minus_ready"] == 3.0

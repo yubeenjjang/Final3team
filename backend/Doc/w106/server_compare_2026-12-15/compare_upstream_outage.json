@@ -1,0 +1,521 @@
+{
+  "probe_simulation_id": "sim_IS5TMNYGFVS13RAQWCPP",
+  "fault": {
+    "type": "upstream_delay",
+    "delay_s": 12.0,
+    "ratio": 1.0,
+    "phase": "fault",
+    "ratio_unit": "공급원 호출 또는 통제 정보 조회 1회"
+  },
+  "route_store": "db",
+  "windows_probe_only": 0,
+  "windows_server_only": 1,
+  "windows_counts_match": 9,
+  "windows_compared": 9,
+  "receipt_minus_ready_ms": {
+    "min": 2.89,
+    "max": 57.73
+  },
+  "windows": [
+    {
+      "window_at": "2026-12-14T16:28:50+00:00",
+      "phase": "baseline",
+      "server_metric_id": "rqm_37",
+      "offered_requests": {
+        "probe": 40,
+        "server": 40
+      },
+      "accepted_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "valid_completed_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "rejections": {
+        "probe": 0,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": 0,
+        "server": 0
+      },
+      "errors": {
+        "probe": 0,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": 83.94,
+        "server_route_ready": 80.972,
+        "receipt_minus_ready": 2.97
+      },
+      "upstream_p95_ms": {
+        "server": 60.089
+      },
+      "internal_p95_ms": {
+        "server": 12.306
+      },
+      "inflight_max": {
+        "server": 1
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 40
+      },
+      "counts_match": true
+    },
+    {
+      "window_at": "2026-12-14T16:29:00+00:00",
+      "phase": "baseline",
+      "server_metric_id": "rqm_38",
+      "offered_requests": {
+        "probe": 40,
+        "server": 40
+      },
+      "accepted_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "valid_completed_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "rejections": {
+        "probe": 0,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": 0,
+        "server": 0
+      },
+      "errors": {
+        "probe": 0,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": 84.37,
+        "server_route_ready": 81.239,
+        "receipt_minus_ready": 3.13
+      },
+      "upstream_p95_ms": {
+        "server": 60.09
+      },
+      "internal_p95_ms": {
+        "server": 12.595
+      },
+      "inflight_max": {
+        "server": 1
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 40
+      },
+      "counts_match": true
+    },
+    {
+      "window_at": "2026-12-14T16:29:10+00:00",
+      "phase": "baseline",
+      "server_metric_id": "rqm_39",
+      "offered_requests": {
+        "probe": 40,
+        "server": 40
+      },
+      "accepted_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "valid_completed_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "rejections": {
+        "probe": 0,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": 0,
+        "server": 0
+      },
+      "errors": {
+        "probe": 0,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": 82.46,
+        "server_route_ready": 79.573,
+        "receipt_minus_ready": 2.89
+      },
+      "upstream_p95_ms": {
+        "server": 60.159
+      },
+      "internal_p95_ms": {
+        "server": 12.44
+      },
+      "inflight_max": {
+        "server": 1
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 40
+      },
+      "counts_match": true
+    },
+    {
+      "window_at": "2026-12-14T16:29:20+00:00",
+      "phase": "fault",
+      "server_metric_id": "rqm_40",
+      "offered_requests": {
+        "probe": 40,
+        "server": 40
+      },
+      "accepted_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "valid_completed_count": {
+        "probe": 0,
+        "server": 0
+      },
+      "rejections": {
+        "probe": 0,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": 40,
+        "server": 40
+      },
+      "errors": {
+        "probe": 0,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": null,
+        "server_route_ready": null,
+        "receipt_minus_ready": null
+      },
+      "upstream_p95_ms": {
+        "server": 12060.088
+      },
+      "internal_p95_ms": {
+        "server": 11340.815
+      },
+      "inflight_max": {
+        "server": 19
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 38
+      },
+      "counts_match": true
+    },
+    {
+      "window_at": "2026-12-14T16:29:30+00:00",
+      "phase": "fault",
+      "server_metric_id": "rqm_41",
+      "offered_requests": {
+        "probe": 40,
+        "server": 40
+      },
+      "accepted_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "valid_completed_count": {
+        "probe": 0,
+        "server": 0
+      },
+      "rejections": {
+        "probe": 0,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": 40,
+        "server": 40
+      },
+      "errors": {
+        "probe": 0,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": null,
+        "server_route_ready": null,
+        "receipt_minus_ready": null
+      },
+      "upstream_p95_ms": {
+        "server": 12060.076
+      },
+      "internal_p95_ms": {
+        "server": 2375.591
+      },
+      "inflight_max": {
+        "server": 40
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 19
+      },
+      "counts_match": true
+    },
+    {
+      "window_at": "2026-12-14T16:29:40+00:00",
+      "phase": "fault",
+      "server_metric_id": "rqm_42",
+      "offered_requests": {
+        "probe": 40,
+        "server": 40
+      },
+      "accepted_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "valid_completed_count": {
+        "probe": 10,
+        "server": 10
+      },
+      "rejections": {
+        "probe": 0,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": 30,
+        "server": 30
+      },
+      "errors": {
+        "probe": 0,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": 9993.82,
+        "server_route_ready": 9936.086,
+        "receipt_minus_ready": 57.73
+      },
+      "upstream_p95_ms": {
+        "server": 60.045
+      },
+      "internal_p95_ms": {
+        "server": 2306.264
+      },
+      "inflight_max": {
+        "server": 49
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 22
+      },
+      "counts_match": true
+    },
+    {
+      "window_at": "2026-12-14T16:29:50+00:00",
+      "phase": "after_action",
+      "server_metric_id": "rqm_43",
+      "offered_requests": {
+        "probe": 40,
+        "server": 40
+      },
+      "accepted_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "valid_completed_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "rejections": {
+        "probe": 0,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": 0,
+        "server": 0
+      },
+      "errors": {
+        "probe": 0,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": 6981.34,
+        "server_route_ready": 6940.223,
+        "receipt_minus_ready": 41.12
+      },
+      "upstream_p95_ms": {
+        "server": 60.09
+      },
+      "internal_p95_ms": {
+        "server": 302.232
+      },
+      "inflight_max": {
+        "server": 49
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 40
+      },
+      "counts_match": true
+    },
+    {
+      "window_at": "2026-12-14T16:30:00+00:00",
+      "phase": "after_action",
+      "server_metric_id": "rqm_44",
+      "offered_requests": {
+        "probe": 40,
+        "server": 40
+      },
+      "accepted_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "valid_completed_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "rejections": {
+        "probe": 0,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": 0,
+        "server": 0
+      },
+      "errors": {
+        "probe": 0,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": 84.53,
+        "server_route_ready": 81.533,
+        "receipt_minus_ready": 3.0
+      },
+      "upstream_p95_ms": {
+        "server": 60.099
+      },
+      "internal_p95_ms": {
+        "server": 13.04
+      },
+      "inflight_max": {
+        "server": 1
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 40
+      },
+      "counts_match": true
+    },
+    {
+      "window_at": "2026-12-14T16:30:10+00:00",
+      "phase": "after_action",
+      "server_metric_id": "rqm_45",
+      "offered_requests": {
+        "probe": 40,
+        "server": 40
+      },
+      "accepted_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "valid_completed_count": {
+        "probe": 40,
+        "server": 40
+      },
+      "rejections": {
+        "probe": 0,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": 0,
+        "server": 0
+      },
+      "errors": {
+        "probe": 0,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": 83.38,
+        "server_route_ready": 80.29,
+        "receipt_minus_ready": 3.09
+      },
+      "upstream_p95_ms": {
+        "server": 60.097
+      },
+      "internal_p95_ms": {
+        "server": 11.465
+      },
+      "inflight_max": {
+        "server": 1
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 40
+      },
+      "counts_match": true
+    },
+    {
+      "window_at": "2026-12-14T16:30:20+00:00",
+      "phase": null,
+      "server_metric_id": "rqm_46",
+      "offered_requests": {
+        "probe": null,
+        "server": 0
+      },
+      "accepted_count": {
+        "probe": null,
+        "server": 0
+      },
+      "valid_completed_count": {
+        "probe": null,
+        "server": 0
+      },
+      "rejections": {
+        "probe": null,
+        "server": 0
+      },
+      "timeouts": {
+        "probe": null,
+        "server": 0
+      },
+      "errors": {
+        "probe": null,
+        "server": 0
+      },
+      "p95_ms": {
+        "probe_client_receipt": null,
+        "server_route_ready": null,
+        "receipt_minus_ready": null
+      },
+      "upstream_p95_ms": {
+        "server": null
+      },
+      "internal_p95_ms": {
+        "server": null
+      },
+      "inflight_max": {
+        "server": 0
+      },
+      "queue_depth_max": {
+        "server": null
+      },
+      "backend_execution_count": {
+        "server": 0
+      },
+      "counts_match": false
+    }
+  ]
+}

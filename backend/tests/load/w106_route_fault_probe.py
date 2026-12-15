@@ -33,6 +33,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from api.main import app
+from api.repositories.route_store import RouteStore
 from api.services import real_routes, route_rate_limit
 from tests.w96_internal_probe import LocalProvider, LocalQuota
 
@@ -192,7 +193,10 @@ def impact_30s(windows: list[dict], window_s: float) -> dict | None:
 
 def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s: float = 30.0,
         window_s: float = 10.0, base_delay_s: float = 0.05, fault_delay_s: float = 2.0,
-        seed: int = 4801, festival_id: str = "fst_000001", fault_ratio: float = 1.0) -> dict:
+        seed: int = 4801, festival_id: str = "fst_000001", fault_ratio: float = 1.0,
+        store: str = "memory", server_wait_s: float = 0.0) -> dict:
+    """store="db"면 경로 요청을 DB에 저장한다(서버 internal 지연이 그 구간을 잰다).
+    server_wait_s>0이면 시작을 시계 10초 경계에 맞추고, 끝난 뒤 W49 집계자가 창을 저장할 때까지 기다린다."""
     if fault not in ("upstream_delay", "internal_delay"):
         raise ValueError("장애 종류는 upstream_delay 또는 internal_delay입니다")
     if scenario not in ("unique_keys", "duplicate_keys"):
@@ -203,17 +207,20 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
     rng = random.Random(seed)  # 목적지 배정만 seed로 재현한다. 부하 시험 ID는 실행마다 새로 만든다
     sim_id = _simulation_id(random.Random())
     clock, state = time.monotonic, FaultState(fault_ratio, seed)
+    if store not in ("memory", "db") or not 0 <= server_wait_s <= 120:
+        raise ValueError("저장소는 memory 또는 db, 서버 대기는 0~120초입니다")
     names = ("ROUTE_PROVIDER", "ROUTE_STORE", "ROUTE_RATE_LIMIT_PER_MIN", "FESTIVAL_DATA")
     saved_env = {name: os.environ.get(name) for name in names}
     saved_service, saved_limit = real_routes.get_service, route_rate_limit.state
     rows, inflight = [], {"now": 0, "peak": 0, "lock": Lock()}
     try:
-        os.environ.update(ROUTE_PROVIDER="real", ROUTE_STORE="memory", ROUTE_RATE_LIMIT_PER_MIN="100000",
+        os.environ.update(ROUTE_PROVIDER="real", ROUTE_STORE=store, ROUTE_RATE_LIMIT_PER_MIN="100000",
                           FESTIVAL_DATA="mock")
         route_rate_limit.state = route_rate_limit.MemoryAuthState()
         primary = TimedProvider("tmap", base_delay_s, state, clock)
         secondary = TimedProvider("kakao", base_delay_s, state, clock)
-        service = real_routes.RealRouteService(tmap=lambda: primary, kakao=lambda: secondary, quota=LocalQuota())
+        service = real_routes.RealRouteService(tmap=lambda: primary, kakao=lambda: secondary, quota=LocalQuota(),
+                                               store=RouteStore() if store == "db" else None)
         original_snapshot = service._control_snapshot
 
         def slow_snapshot(festival):  # 서버 안쪽 단계(통제 정보 조회)에 지연을 넣는다
@@ -225,6 +232,8 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
         real_routes.get_service = lambda: service
         pool = [f"{126.9 + index * 0.002:.6f}" for index in range(3)] if scenario == "duplicate_keys" else None
         with TestClient(app) as client, ThreadPoolExecutor(max_workers=256) as executor:
+            if server_wait_s:  # 서버 창(시계 10초 단위)과 측정기 창을 맞춘다
+                time.sleep(10 - time.time() % 10 + 0.1)  # 경계에서 0.1초 뒤: 요청이 창 경계에 걸리지 않게
             t0, t0_wall, futures, phase_at, sent = clock(), datetime.now(timezone.utc), [], {}, 0
             elapsed = lambda: clock() - t0  # noqa: E731
             for phase in PHASES:
@@ -245,6 +254,8 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
                     time.sleep(rest)
             state.upstream_s = state.internal_s = 0.0
             rows = [future.result() for future in futures]
+            if server_wait_s:  # 집계자는 창 끝 + 10초 + 5초가 지나야 저장한다
+                time.sleep(server_wait_s)
     finally:
         real_routes.get_service, route_rate_limit.state = saved_service, saved_limit
         for name, value in saved_env.items():
@@ -267,7 +278,7 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
             "phases": list(PHASES), "fault": {"type": fault, "delay_s": fault_delay_s, "ratio": fault_ratio, "phase": "fault",
                                 "ratio_unit": "공급원 호출 또는 통제 정보 조회 1회"},
             "base_provider_delay_s": base_delay_s, "completion_limit_s": COMPLETION_LIMIT_S,
-            "cache_state": "cold", "upstream": "mock_adapter", "code_version": commit,
+            "cache_state": "cold", "route_store": store, "upstream": "mock_adapter", "code_version": commit,
             "festival_id": festival_id, "started_at": t0_wall.isoformat(),
             "client_inflight_peak": inflight["peak"],
             "server_settings": {  # 측정기 동시 요청 수(client_inflight_peak)와 따로 본다
@@ -297,12 +308,16 @@ def main() -> None:
     parser.add_argument("--rps", type=float, default=4.0)
     parser.add_argument("--phase-s", type=float, default=30.0)
     parser.add_argument("--fault-delay-s", type=float, default=2.0)
+    parser.add_argument("--store", choices=("memory", "db"), default="memory")
+    parser.add_argument("--server-wait-s", type=float, default=0.0,
+                        help="W49 서버 지표와 대조할 때: 10초 경계 맞춤 + 끝난 뒤 대기(초, 예: 30)")
     parser.add_argument("--fault-ratio", type=float, default=1.0, help="장애 단계에서 지연을 받을 호출 비율(0~1)")
     parser.add_argument("--seed", type=int, default=4801)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     result = run(fault=args.fault, scenario=args.scenario, rps=args.rps, phase_s=args.phase_s,
-                 fault_delay_s=args.fault_delay_s, seed=args.seed, fault_ratio=args.fault_ratio)
+                 fault_delay_s=args.fault_delay_s, seed=args.seed, fault_ratio=args.fault_ratio, store=args.store,
+                 server_wait_s=args.server_wait_s)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for phase, impact in result["impact_30s"].items():
         if impact:
