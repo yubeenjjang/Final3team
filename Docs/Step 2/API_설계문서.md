@@ -499,7 +499,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 - TMAP `stationID`(6자리)와 서울 `arsId`(5자리)는 공급원별 식별자이다. **정규화한 승차 정류장 이름, 30m 이내 거리(8-4 ⑧), 노선 번호, 바로 다음 정류장으로 확인한 진행 방향**이 모두 맞는 후보가 정확히 하나일 때 연결한다. 일치 후보가 없거나 둘 이상이면 `unknown`이다.
 - 버스 차내 혼잡은 **지역이 붐빈다는 근거로 쓰지 않는다**(버스 승객은 지나가는 사람). 처음부터 다 보여 주지 않고, 사용자가 경로를 고른 뒤 그 경로의 버스에만 보여 준다.
 
-**동작 규칙** — A04의 동기 `ready` 응답은 `X-Route-Access-Token` 헤더로 후보 선택용 토큰을 전달한다(카카오맵 제외). 202 응답은 기존 `route_access_token` 본문 필드를 사용한다. 선택 후 화면은 A05에 `candidate_id`와 조회 토큰을 보내며, 해당 후보의 `mode_evidence.bus_crowding`을 읽는다.
+**동작 규칙** — A04의 동기 `ready` 응답은 `X-Route-Access-Token` 헤더로 후보 선택용 토큰을 전달한다(카카오맵 제외). 202 응답은 기존 `route_access_token` 본문 필드를 사용한다. 선택 후 화면은 A05에 `candidate_id`와 조회 토큰을 보내며, 해당 후보의 `mode_evidence.bus_crowding`과 `mode_evidence.boarding_info`를 읽는다.
 
 **A06 워커 내부 호출** — 워커는 A04/A05를 호출할 도구를 실행마다 만든다. 이 도구는 `X-Assistant-Internal-Token`(서버 설정 `ASSISTANT_INTERNAL_API_TOKEN`), `X-Assistant-Run-ID`, `X-Assistant-Conversation-ID`를 함께 보낸다. API는 유효한 실행 중 챗봇 작업과 대화를 확인하고, 실패하면 403 `FORBIDDEN`을 반환한다.
 
@@ -518,6 +518,8 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `fewest_transfers` | **최소 환승 경로** (FR-R05) | 환승 횟수 |
 
 경로 유형 이름은 기획서와 같게 `less_crowded`·`min_walk`를 쓴다. '최단 거리'는 따로 두지 않는다.
+
+- `accessible`의 승강기 판정에서 다른 운영사와 함께 쓰는 역은 서울교통공사 자료에 지상 엘리베이터가 없으면 해당 역을 `unknown`으로 표시한다.
 
 점수 = 시간·거리·비용·혼잡에 기준별 비율을 곱한 합(낮을수록 좋음). **비율은 실제 응답을 넣어 보고 정한다**(지금은 미정). 점수와 쓴 비율 버전을 응답(`score`, `score_version`)에 남긴다.
 
@@ -668,7 +670,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 | # | 칸 | 명세 |
 |---|---|---|
-| 1 | 호출 목적 | 202로 접수된 귀가 요청의 처리 상태·결과 확인(FR-R14), 사용자가 선택한 귀가 후보의 버스 혼잡 확인. 화면 폴링, Route Agent(`get_route_request_status`) |
+| 1 | 호출 목적 | 202로 접수된 귀가 요청의 처리 상태·결과 확인(FR-R14), 사용자가 선택한 후보의 버스 혼잡·저상버스·대중교통 막차 여부 확인. 화면 폴링, Route Agent(`get_route_request_status`) |
 | 2 | 요청 헤더 | `X-Request-ID`(선택) · 화면 호출은 `X-Route-Access-Token: rrt_…`(필수). A06 워커 호출은 A04와 같은 내부 헤더 3개를 보낸다. |
 | 3 | 경로·쿼리 | `route_request_id`: string, 필수, `^rr_[0-9A-Za-z]{6,26}$` · `candidate_id`: 선택 쿼리, string, 최대 16자, `^c[1-9][0-9]*$`. 화면에서 경로를 선택한 뒤 전달한다. |
 | 4 | 요청 본문 | 없음 |
@@ -720,6 +722,42 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `mode_evidence.bus_crowding.status` | string | `available`은 유효한 관측이 있는 경우. 검증 정보 부족·중복·공급원 실패는 `unknown`, 카카오맵·버스 구간 없음·서울 범위 밖은 `unsupported` |
 | `mode_evidence.bus_crowding.source`·`is_mock` | string·boolean | 공급원 구분 `mock` 또는 `seoul_bus_15000314`와 모의 여부. 구간 정보가 있는 응답에 포함 |
 | `mode_evidence.bus_crowding.legs[]` | array | 버스 구간별 0부터 시작하는 `leg_index`, `status`, 유효한 혼잡 값이 있으면 `arrivals[]`. 도착 순서 `arrival_order`는 1 또는 2이며 `crowding`은 `여유`·`보통`·`혼잡` |
+
+**승차 정보** — `route_status=ready`이고 `candidate_id`를 보낸 A05에서 선택한 후보에만 `mode_evidence.boarding_info`를 담는다. 선택한 시점에 조회하며 경로 저장 결과에는 포함하지 않는다.
+
+| `mode_evidence.boarding_info` 아래 필드 | 타입 | 설명 |
+|---|---|---|
+| `status` | string | 구간 중 `available`이 하나라도 있으면 `available`, 그다음은 `unknown`. 버스·지하철이 없거나 모든 구간이 지원 범위 밖이면 `unsupported` |
+| `is_mock` | boolean | 모의 경로이거나 한 구간이라도 모의 공급원을 사용하면 `true` |
+| `legs[].leg_index`·`mode` | int·string | 후보 `legs[]`의 0부터 시작하는 인덱스와 교통수단(`bus`, `subway`) |
+| `legs[].status`·`source` | string·string | `available`, `unknown`, `unsupported` 중 하나. 공급원은 `seoul_bus_15000314`, `seoul_subway_realtime`, `mock` 중 하나 |
+| `legs[].arrivals[].arrival_order` | int | 승차 구간별 도착 순서(1, 2). `unknown`·`unsupported` 구간은 `arrivals: []` |
+| `legs[].arrivals[].bus_type` | string 또는 null | 버스에만 포함. `general`, `low_floor`, `articulated` 중 하나. 공급원 값이 없거나 유효하지 않으면 null |
+| `legs[].arrivals[].is_last` | boolean 또는 null | 이 차량의 막차 여부. 공급원 값이 없거나 유효하지 않으면 null |
+
+- 버스는 기존 혼잡 조회가 확정한 승차 정류장 행의 `busType1/2`·`isLast1/2`를 사용한다. 혼잡 값이 비어 있어도 승차 정보는 채운다. 승차 정류장 행을 확정하면 `available`, 확인에 실패하면 `unknown`, 서울 범위 밖·카카오맵은 `unsupported`다.
+- 지하철은 `TRANSIT_PROVIDER=real` 및 `SEOUL_SUBWAY_API_KEY` 설정 시 A26과 같은 승차역 캐시(30초)를 사용한다. 선택 후보의 고유 승차역을 한 번씩 조회하고, `subwayId`가 노선과 일치하며 `trainLineNm`의 다음 역 방면이 같은 열차를 도착 순서대로 최대 두 개 제공한다. 키 없음·노선 불명·일치 행 없음·조회 실패·시간 초과는 해당 구간을 `unknown`으로 반환한다.
+- 대응 공급원이 `mock`이거나 미설정이면 외부 조회 없이 1번 버스 `bus_type: "low_floor"`·`is_last: false`, 1번 지하철 `is_last: false`를 제공한다. 모의 경로 후보에도 선택 시 같은 고정값을 제공한다.
+
+```json
+{
+  "mode_evidence": {
+    "boarding_info": {
+      "status": "available",
+      "is_mock": false,
+      "legs": [
+        { "leg_index": 1, "mode": "bus", "status": "available", "source": "seoul_bus_15000314",
+          "arrivals": [
+            { "arrival_order": 1, "bus_type": "low_floor", "is_last": false },
+            { "arrival_order": 2, "bus_type": "general", "is_last": true }
+          ] },
+        { "leg_index": 3, "mode": "subway", "status": "available", "source": "seoul_subway_realtime",
+          "arrivals": [{ "arrival_order": 1, "is_last": false }] }
+      ]
+    }
+  }
+}
+```
 
 - 화면과 Route Agent는 `completed_valid_route=true`일 때만 경로를 안내한다.
 - **`ROUTE_RESULT_EXPIRED` — 현재 동작(코드 기준):** TMAP 경로 결과는 서버 메모리에 **60초**만 둔다. 60초가 지나 A05로 조회하면 `route_status=unavailable`, `error.code=ROUTE_RESULT_EXPIRED`, **`retryable=true`**("경로가 만료됐어요. 다시 조회해 주세요.")이다(`real_routes.py`, 시험 `test_P11_expiry_removes_shared_tmap_body_for_all_ids`).
@@ -2249,6 +2287,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `arrivals[].message` | string | 지하철 `arvlMsg2` / 서울 버스 `arrmsg1` | 공급원 문구 그대로 |
 | `arrivals[].remaining_stops` | int | TAGO `arrprevstationcnt` | 남은 정류장 |
 | `arrivals[].crowding` | string | 서울 버스 `reride_Num1`(`rerdie_Div1`=4일 때: 3 `여유`·4 `보통`·5 `혼잡`) | **서울 버스만**, 교통수단 선택 근거. 짝을 확인할 수 없으면 `unverified`, 서울 버스 이외에는 null |
+| `arrivals[].is_last` | boolean 또는 null | 지하철 `lstcarAt` / 서울 버스 `isLast1` | `1`은 `true`, `0`은 `false`. 미확인·모의·TAGO는 null |
+| `arrivals[].bus_type` | string 또는 null | 서울 버스 `busType1` | `0`은 `general`, `1`은 `low_floor`, `2`는 `articulated`. 미확인·모의·지하철·TAGO는 null |
 | `observed_at` | string | 지하철 `recptnDt` / 수신 시각 | |
 
 - 수도권 노선(인천·경기 역) 포함 여부는 미확인(부평 미호출) → 서울 역만 `ok`로 표시.
