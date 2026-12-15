@@ -43,7 +43,7 @@ def test_export_contains_the_same_deduplicated_sources_as_the_llm(tmp_path: Path
     assert main(["--ids-file", str(ids_file), "--out", str(out), "--question-ids-file", str(question_ids)], engine=engine) == 0
 
     llm = FakeLLM(_full_response({}))
-    result = run_cli(["--ids-file", str(ids_file), "--max-calls", "4", "--dry-run"], llm_client=llm, engine=engine)
+    result = run_cli(["--legacy", "--ids-file", str(ids_file), "--max-calls", "4", "--dry-run"], llm_client=llm, engine=engine)
     index = (out / "index.md").read_text(encoding="utf-8")
     assert set(path.name for path in out.iterdir()) == {"01_fst_FIRST.md", "03_fst_SECOND.md", "index.md"}
     assert "| 2 | fst_MISSING | FESTIVAL_NOT_FOUND |" in index

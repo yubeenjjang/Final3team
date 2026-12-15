@@ -21,6 +21,9 @@ from sqlalchemy import Connection, Engine, Select, select
 
 from api.ingestion.festivals.normalize import KST, TOURAPI_CATEGORIES
 from api.ingestion.festivals.store import FESTIVALS
+from api.jobs import locks
+from api.recommend.five_types import prompt_v17
+from api.recommend.five_types.judgment_v17 import RESPONSE_SCHEMA, verify_judgment
 from api.recommend.five_types.llm import FiveTypesLLMClient, LLMError, OpenAIChatLLMClient, resolve_model
 from api.recommend.five_types.prompt import PROMPT_VERSION, build_system_prompt, build_user_prompt
 from api.recommend.five_types.questions import FIVE_TYPES, RULE_ID
@@ -28,7 +31,7 @@ from api.recommend.five_types.run_records import RunRecorder
 from api.recommend.five_types.sample_ids import read_ids_file
 from api.recommend.five_types.score import TypeDecision, evaluate_festival
 from api.recommend.five_types.sources import FestivalSourceBundle, load_festival_sources
-from api.recommend.five_types.store import save_five_type_decisions
+from api.recommend.five_types.store import FESTIVAL_TAGS, save_five_type_decisions
 from api.recommend.five_types.verify import VerifiedAnswer, verify_answers
 from shared.db.session import service_db_session
 
@@ -37,7 +40,7 @@ def classify_bundle(
     bundle: FestivalSourceBundle,
     llm: FiveTypesLLMClient,
 ) -> dict[str, TypeDecision]:
-    """원문 묶음 1개에 대해 LLM 판정 → 인용 검증 → 점수·상태 계산을 수행한다."""
+    """기존 점수표 실험용으로 원문 묶음 1개를 판정한다."""
     return _classify_bundle(bundle, llm)[2]
 
 
@@ -60,6 +63,7 @@ def public_ids_query(
     seoul_only: bool = False,
     live_on: date | None = None,
     limit: int | None = None,
+    unclassified_only: bool = False,
 ) -> Select:
     """공개된 축제·공연·행사의 festival_id 조회문. live_on을 주면 그날 이후에 끝나는 것만 고른다."""
     unknown = set(classes) - set(TOURAPI_CATEGORIES)
@@ -73,8 +77,18 @@ def public_ids_query(
     ]
     if seoul_only:
         conditions.append(f.region_code == "SEOUL")
+    if unclassified_only and live_on is None:
+        live_on = datetime.now(KST).date()
     if live_on is not None:
         conditions.append(f.end_date >= live_on)
+    if unclassified_only:
+        tags = FESTIVAL_TAGS.c
+        conditions.extend((
+            f.start_date.is_not(None), f.event_status.in_(("ongoing", "upcoming")),
+            ~select(tags.tag_id).where(
+                tags.festival_id == f.festival_id, tags.prompt_version == prompt_v17.PROMPT_VERSION,
+            ).exists(),
+        ))
     query = select(f.festival_id).where(*conditions).order_by(
         f.start_date.desc().nullslast(), f.festival_id.asc(),
     )
@@ -87,10 +101,17 @@ def select_seoul_sample_ids(connection: Connection, limit: int) -> list[str]:
 
 
 def select_public_ids(
-    connection: Connection, *, classes: tuple[str, ...], live_on: date | None,
+    connection: Connection, *, classes: tuple[str, ...] = tuple(TOURAPI_CATEGORIES), live_on: date | None,
+    unclassified_only: bool = False,
 ) -> list[str]:
     """공개된 축제·공연·행사 전체(또는 안 끝난 것)의 festival_id를 고른다."""
-    return list(connection.execute(public_ids_query(classes=classes, live_on=live_on)).scalars().all())
+    return list(connection.execute(public_ids_query(
+        classes=classes, live_on=live_on, unclassified_only=unclassified_only,
+    )).scalars().all())
+
+
+def build_v17_client(model: str | None = None) -> OpenAIChatLLMClient:
+    return OpenAIChatLLMClient(model=resolve_model(model), response_schema=RESPONSE_SCHEMA)
 
 
 def _parse_classes(text: str) -> tuple[str, ...]:
@@ -113,6 +134,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="--public 대상 분류(쉼표 구분, 기본 EV01,EV02,EV03)",
     )
     parser.add_argument("--live-only", action="store_true", help="--public에서 오늘(KST) 이후에 끝나는 것만")
+    parser.add_argument("--unclassified-only", action="store_true", help="--public에서 진행·예정이고 v1.7 판정이 없는 것만")
+    parser.add_argument("--legacy", action="store_true", help="기존 점수표로 분류하거나 실험")
     parser.add_argument("--repeat", type=int, default=1, help="반복 실행 횟수(기본 1)")
     parser.add_argument("--max-calls", type=int, help="반복을 포함한 LLM 호출 상한")
     parser.add_argument("--run-dir", type=Path, help="호출별 기록을 저장할 새 디렉터리 또는 빈 디렉터리")
@@ -132,12 +155,16 @@ def _run_with_connection(
     skip_empty_sources: bool = False,
     max_calls: int | None = None,
     recorder: RunRecorder | None = None,
+    legacy: bool = True,
 ) -> dict[str, Any]:
     started_at = datetime.now(KST)
     runs: list[dict[str, Any]] = []
     total_inserted = 0
     total_skipped = 0
     calls = 0
+    failures = 0
+    prompt_version = PROMPT_VERSION if legacy else prompt_v17.PROMPT_VERSION
+    rule_id = RULE_ID if legacy else prompt_v17.RULE_ID
 
     for run_index in range(1, repeat + 1):
         festivals_output: list[dict[str, Any]] = []
@@ -154,11 +181,19 @@ def _run_with_connection(
             calls += 1
             started = perf_counter()
             try:
-                raw, verified, decisions_by_type, elapsed_ms = _classify_bundle(bundle, llm)
+                if legacy:
+                    raw, verified, decisions_by_type, elapsed_ms = _classify_bundle(bundle, llm)
+                else:
+                    raw = llm.judge(system_prompt="", user_prompt=prompt_v17.build_prompt(bundle))
+                    decisions_by_type = verify_judgment(raw, bundle)
+                    verified = None
+                    elapsed_ms = round((perf_counter() - started) * 1000, 3)
             except LLMError as exc:
-                if recorder is None:
+                if recorder is None and legacy:
                     raise
-                recorder.record(bundle, run_index, round((perf_counter() - started) * 1000, 3), error=exc)
+                if recorder is not None:
+                    recorder.record(bundle, run_index, round((perf_counter() - started) * 1000, 3), error=exc)
+                failures += 1
                 festivals_output.append({"festival_id": festival_id, "error": "LLM_ERROR"})
                 continue
             decisions = {tag: decisions_by_type[tag].as_dict() for tag in FIVE_TYPES}
@@ -171,7 +206,7 @@ def _run_with_connection(
                     connection,
                     ordered_decisions,
                     model=llm.model,
-                    prompt_version=PROMPT_VERSION,
+                    prompt_version=prompt_version,
                 )
                 total_inserted += summary.inserted
                 total_skipped += summary.skipped
@@ -190,17 +225,28 @@ def _run_with_connection(
             break
 
     return {
-        "rule_id": RULE_ID,
-        "prompt_version": PROMPT_VERSION,
+        "rule_id": rule_id,
+        "prompt_version": prompt_version,
         "model": llm.model,
         "dry_run": dry_run,
         "repeat": repeat,
         "started_at": started_at.isoformat(),
         "ended_at": datetime.now(KST).isoformat(),
         "target_count": len(festival_ids),
+        **({} if legacy else {"calls": calls, "failures": failures}),
         "db": None if dry_run else {"inserted": total_inserted, "skipped": total_skipped},
         "runs": runs,
     }
+
+
+def classify_v17_batch(
+    connection: Connection, festival_ids: list[str], *, max_calls: int, llm: FiveTypesLLMClient,
+) -> dict[str, int]:
+    result = _run_with_connection(
+        connection, festival_ids=festival_ids, repeat=1, dry_run=False, llm=llm,
+        skip_empty_sources=True, max_calls=max_calls, legacy=False,
+    )
+    return {"calls": result["calls"], "failures": result["failures"], **result["db"]}
 
 
 def run_cli(
@@ -219,6 +265,8 @@ def run_cli(
         parser.error("--max-calls는 0 이상이어야 합니다.")
     if not args.public and (args.live_only or args.classes != tuple(TOURAPI_CATEGORIES)):
         parser.error("--classes·--live-only는 --public과 함께 씁니다.")
+    if args.unclassified_only and (not args.public or args.legacy or args.repeat != 1):
+        parser.error("--unclassified-only는 v1.7 --public 단일 회차에만 쓸 수 있습니다.")
 
     selected_ids = None
     if args.ids_file is not None:
@@ -240,17 +288,28 @@ def run_cli(
         check_call_limit(selected_ids)
 
     def run(connection: Connection) -> dict[str, Any]:
+        if not args.legacy and not args.dry_run and not connection.scalar(locks.FIVE_TYPES):
+            parser.error("5유형 판정 작업이 이미 실행 중입니다.")
         festival_ids = selected_ids
         if festival_ids is None:
             if args.public:
-                live_on = datetime.now(KST).date() if args.live_only else None
-                festival_ids = select_public_ids(connection, classes=args.classes, live_on=live_on)
+                live_on = datetime.now(KST).date() if args.live_only or args.unclassified_only else None
+                festival_ids = select_public_ids(
+                    connection, classes=args.classes, live_on=live_on, unclassified_only=args.unclassified_only,
+                )
             else:
                 festival_ids = select_seoul_sample_ids(connection, args.seoul_sample)
-            check_call_limit(festival_ids)
-        llm = llm_client or OpenAIChatLLMClient(model=resolve_model(args.model))
+            if not args.unclassified_only:
+                check_call_limit(festival_ids)
+        llm = llm_client or (
+            OpenAIChatLLMClient(model=resolve_model(args.model)) if args.legacy else build_v17_client(args.model)
+        )
         recording = (
-            RunRecorder(args.run_dir, festival_ids=festival_ids, repeat=args.repeat, model=llm.model)
+            RunRecorder(
+                args.run_dir, festival_ids=festival_ids, repeat=args.repeat, model=llm.model,
+                prompt_version=PROMPT_VERSION if args.legacy else prompt_v17.PROMPT_VERSION,
+                rule_id=RULE_ID if args.legacy else prompt_v17.RULE_ID,
+            )
             if args.run_dir is not None else nullcontext()
         )
         with recording as recorder:
@@ -263,6 +322,7 @@ def run_cli(
                 skip_empty_sources=args.ids_file is not None or args.public,
                 max_calls=args.max_calls,
                 recorder=recorder,
+                legacy=args.legacy,
             )
 
     if engine is not None:
@@ -282,8 +342,8 @@ def run_cli(
 
 
 def main(argv: list[str] | None = None) -> int:
-    run_cli(argv)
-    return 0
+    result = run_cli(argv)
+    return int(bool(result.get("failures")))
 
 
 if __name__ == "__main__":
