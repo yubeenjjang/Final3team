@@ -944,3 +944,60 @@ def test_rollback_handoff_and_trusted_agent_source(healing_db, make_incident):
     detail = healing.incident_detail(iid)
     assert detail.final_mode == "unresolved" and detail.responder_type == "agent"
     assert detail.recovery_attempts[0]["rollback_reason"] == "거절 증가"
+
+
+def test_admin_incident_list_filters_runtime_and_paginates(client, healing_db):
+    engine, headers, _ = healing_db
+    ids = [f"inc_{uuid4().hex[:20]}" for _ in range(3)]
+    detected_at = datetime.now(timezone.utc) - timedelta(minutes=5)
+    with engine.begin() as db:
+        for incident_id, status, test_mode in zip(ids, ("open", "closed", "open"), (False, False, True), strict=True):
+            db.execute(text("""
+                INSERT INTO public.incident_logs
+                    (incident_id, failure_domain, detection_rule, detected_at, injected_test,
+                     status, closed_at, before_metrics)
+                VALUES (:id, 'internal_route', 'fixture', :at, :test_mode, :status,
+                        CASE WHEN :status = 'closed' THEN :at ELSE NULL END, '{}')
+            """), {"id": incident_id, "at": detected_at, "test_mode": test_mode, "status": status})
+
+    params = {"from": (detected_at - timedelta(seconds=1)).isoformat(),
+              "to": (detected_at + timedelta(seconds=1)).isoformat(), "test_mode": "false"}
+    route = f"{ADMIN}/incidents"
+    assert client.get(route).status_code == 401
+    assert client.get(route, headers=headers("user")).status_code == 403
+    response = client.get(route, headers=headers(), params={**params, "active_only": "true"})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "private, no-store"
+    assert "x-mock" not in response.headers
+    assert [item["incident_id"] for item in response.json()["items"]] == [ids[0]]
+    response = client.get(route, headers=headers(), params={**params, "page": 2, "page_size": 1})
+    assert response.status_code == 200
+    assert response.json()["total"] == 2 and len(response.json()["items"]) == 1
+    assert client.get(route, headers=headers(), params={"from": "2000-01-01T00:00:00Z"}).status_code == 422
+
+
+def test_admin_management_queries_use_admin_role_and_limited_fields(client, healing_db, monkeypatch, tmp_path):
+    engine, headers, actors = healing_db
+    nickname = f"qa{uuid4().hex[:8]}"
+    with engine.begin() as db:
+        db.execute(text("UPDATE public.profiles SET display_name = :name WHERE user_id = :id"),
+                   {"id": actors["user"], "name": nickname})
+    for env_name in ("ROUTE_QUOTA_FILE", "CROWD_QUOTA_FILE", "FESTIVAL_INFO_QUOTA_FILE"):
+        monkeypatch.setenv(env_name, str(tmp_path / env_name))
+
+    route = f"{ADMIN}/members"
+    assert client.get(route).status_code == 401
+    assert client.get(route, headers=headers("operator")).status_code == 403
+    response = client.get(route, headers=headers("admin"), params={"q": nickname, "status": "active"})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "private, no-store"
+    assert "x-mock" not in response.headers
+    member, = response.json()["items"]
+    assert member["user_id"] == str(actors["user"])
+    assert member["display_name"] == nickname
+    assert not {"email", "password_hash"} & member.keys()
+
+    for path in ("companions", "audit-logs", "providers"):
+        response = client.get(f"{ADMIN}/{path}", headers=headers("admin"))
+        assert response.status_code == 200, response.text
+        assert response.headers["cache-control"] == "private, no-store"

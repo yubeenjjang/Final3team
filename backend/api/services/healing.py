@@ -15,7 +15,7 @@ from ulid import ULID
 from api.errors import ApiError
 from api.repositories import healing as store
 from api.schemas.healing import (
-    ActiveAction, AllowedAction, AllowedActions, DetectionInput, IncidentDetail, MetricPoint,
+    ActiveAction, AllowedAction, AllowedActions, DetectionInput, IncidentDetail, IncidentPage, IncidentQuery, MetricPoint,
     MetricsQuery, MetricsResult, RecoveryPlanInput, RouteMetricInput, StopCondition, Window,
 )
 
@@ -200,6 +200,38 @@ def record_detection(
             store.link_metrics(db, incident_id, [row["metric_id"] for row in rows])
         store.append_event(db, incident_id, None, "open", at, "detector", None, "detected")
     return incident_id
+
+
+def list_incidents(query: IncidentQuery) -> IncidentPage:
+    end = query.to_at or now()
+    start = query.from_at or (end - timedelta(days=7))
+    if end < start or end - start > timedelta(days=31):
+        raise ApiError(422, "VALIDATION_ERROR", "사건 조회 기간을 시간 순서대로 31일 이내로 지정해 주세요.")
+
+    filters = """
+        WHERE i.detected_at >= :start AND i.detected_at <= :end
+          AND (CAST(:domain AS text) IS NULL OR i.failure_domain = :domain)
+          AND (CAST(:status AS text) IS NULL OR i.status = :status)
+          AND (NOT :active_only OR i.status <> 'closed')
+          AND (CAST(:simulation AS text) IS NULL OR i.simulation_id = :simulation)
+          AND (CAST(:test_mode AS boolean) IS NULL OR i.injected_test = :test_mode)
+    """
+    params = dict(start=start, end=end, domain=query.failure_domain, status=query.status, active_only=query.active_only,
+                  simulation=query.simulation_id, test_mode=query.test_mode)
+    direction = "ASC" if query.sort == "detected_at" else "DESC"
+    with store.transaction(read_only=True) as db:
+        total = store.row(db, "SELECT count(*) AS count FROM public.incident_logs i " + filters, **params)
+        items = store.rows(db, """
+            SELECT i.incident_id, i.failure_domain, i.status, i.detection_rule, i.detected_at,
+                   i.closed_at, i.simulation_id, s.comparison_arm, i.injected_test AS test_mode,
+                   o.final_mode, o.mttr_s
+            FROM public.incident_logs i
+            LEFT JOIN public.load_simulations s USING (simulation_id)
+            LEFT JOIN public.incident_outcomes o USING (incident_id)
+        """ + filters + f"""
+            ORDER BY i.detected_at {direction}, i.incident_id {direction} LIMIT :size OFFSET :offset
+        """, **params, size=query.page_size, offset=(query.page - 1) * query.page_size)
+    return IncidentPage(items=items, total=total["count"], page=query.page, page_size=query.page_size)
 
 
 def incident_detail(incident_id: str) -> IncidentDetail:

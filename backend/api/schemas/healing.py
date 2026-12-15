@@ -10,6 +10,8 @@ SIMULATION_PATTERN = r"^sim_[0-9A-Za-z]{6,26}$"
 IncidentId = Annotated[str, StringConstraints(pattern=INCIDENT_PATTERN)]
 SimulationId = Annotated[str, StringConstraints(pattern=SIMULATION_PATTERN)]
 Phase = Literal["live", "baseline", "fault", "after_action"]
+FailureDomain = Literal["internal_route", "route_upstream", "agent", "crowd_upstream", "ingestion"]
+IncidentStatus = Literal["open", "diagnosing", "recovering", "validating", "closed"]
 Window = Literal["10s", "1m", "5m", "15m"]
 Action = Literal[
     "singleflight_enable", "bounded_queue_adjust", "valid_cache_serve",
@@ -83,6 +85,40 @@ class MetricsQuery(InputModel):
     window: Window = "5m"
     from_at: AwareDatetime | None = Field(default=None, alias="from")
     to_at: AwareDatetime | None = Field(default=None, alias="to")
+
+
+class IncidentQuery(InputModel):
+    failure_domain: FailureDomain | None = None
+    status: IncidentStatus | None = None
+    active_only: bool = False
+    from_at: AwareDatetime | None = Field(default=None, alias="from")
+    to_at: AwareDatetime | None = Field(default=None, alias="to")
+    simulation_id: SimulationId | None = None
+    test_mode: bool | None = None
+    sort: Literal["detected_at", "-detected_at"] = "-detected_at"
+    page: int = Field(default=1, ge=1, le=2**31 - 1)
+    page_size: int = Field(default=20, ge=1, le=100)
+
+
+class IncidentItem(BaseModel):
+    incident_id: str
+    failure_domain: FailureDomain
+    status: IncidentStatus
+    detection_rule: str
+    detected_at: datetime
+    closed_at: datetime | None
+    simulation_id: str | None
+    comparison_arm: str | None
+    test_mode: bool
+    final_mode: str | None
+    mttr_s: int | None
+
+
+class IncidentPage(BaseModel):
+    items: list[IncidentItem]
+    total: int
+    page: int
+    page_size: int
 
 
 class MetricSummary(BaseModel):

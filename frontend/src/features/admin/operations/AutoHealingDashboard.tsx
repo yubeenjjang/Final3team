@@ -13,6 +13,7 @@ export function AutoHealingDashboard({historyOnly = false}:{historyOnly?:boolean
   const [runs,setRuns] = useState<Run[]>([]);
   const [sourceRun,setRun] = useState<Run|null>(null);
   const [playback,setPlayback] = useState<{id:string; step:number}|null>(null);
+  const [selected,setSelected] = useState(0);
   // Presentation timing is separate from backend execution and measured duration.
   useEffect(() => {
     if (historyOnly || !playback || sourceRun?.id !== playback.id) return;
@@ -31,7 +32,6 @@ export function AutoHealingDashboard({historyOnly = false}:{historyOnly?:boolean
     trace:sourceRun.trace.slice(0,playback.step+1).map((event,index) => index === playback.step ? {...event,status:"running",output:undefined,duration_ms:undefined} : event),
   } : sourceRun;
   const [scenario,setScenario] = useState("A1");
-  const [selected,setSelected] = useState(0);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   useEffect(() => {
