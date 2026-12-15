@@ -170,6 +170,65 @@ def test_match_seoul_metro_station_returns_none_for_non_seoul_metro(station: str
 # 3. 후보 판정 4상태 + 지하철 없음 + 문구 원칙
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize(("station", "line", "other_lines"), [
+    ("도곡", "3호선", "수인분당선"),
+    ("김포공항", "5호선", "9호선, 공항철도, 김포골드라인, 서해선"),
+    ("여의도", "5호선", "9호선"),
+    ("효창공원앞", "6호선", "경의중앙선"),
+    ("강남구청", "7호선", "수인분당선"),
+    ("보문", "6호선", "우이신설선"),
+])
+def test_shared_station_without_elevator_is_unverified(station, line, other_lines):
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(
+        1, [{"mode": "subway", "line": line, "stops": [{"name": f"{station}역"}]}],
+    ))
+    assert result["accessible_status"] == "unverified"
+    assert result["elevator_status"] == [{
+        "station": station, "line": line, "role": "board", "status": "unknown", "exits": [], "maintenance_exits": [],
+    }]
+    assert result["unverified_segments"][-1] == {
+        "type": "subway_station",
+        "reason": f"{station}역은 다른 운영사 노선({other_lines})과 같이 쓰는 역이라 지상 엘리베이터를 확인하지 못했어요.",
+    }
+
+
+@pytest.mark.parametrize(("line", "board", "alight", "station_status", "candidate_status"), [
+    ("5호선", "공덕", "여의도", "unknown", "partially_verified"),
+    ("6호선", "합정", "연신내", "maintenance", "blocked"),
+    ("2호선", "신답", "용답", "none", "blocked"),
+    ("2호선", "신도림", "도림천", "none", "blocked"),
+    ("4호선", "미아", "미아사거리", "none", "blocked"),
+    ("5호선", "목동", "신정", "none", "blocked"),
+    ("5호선", "강동", "길동", "none", "blocked"),
+    ("8호선", "단대오거리", "신흥", "none", "blocked"),
+])
+def test_available_station_combines_with_alight_status(line, board, alight, station_status, candidate_status):
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(
+        1, [{"mode": "subway", "line": line, "stops": [{"name": board}, {"name": alight}]}],
+    ))
+    assert [entry["status"] for entry in result["elevator_status"]] == ["available", station_status]
+    assert result["accessible_status"] == candidate_status
+
+
+@pytest.mark.parametrize(("alight", "exits", "description"), [
+    ("강변", ["1번 출입구"], "강변역 1번 출입구"),
+    ("강변", ["구의 방면4-2", "1번 출구"], "강변역 1번 출구"),
+    ("강변", ["구의 방면   4-2"], "강변역 승강장 구의 방면 4-2 쪽 엘리베이터"),
+    ("광화문", ["서대문 방면1-1, 종로3가 방면8-4"], "광화문역 승강장 서대문 방면 1-1 쪽 엘리베이터"),
+    ("몽촌토성", ["대합실(B1, 4번 출입구 화장실 앞)"], "몽촌토성역 엘리베이터 위치: 대합실(B1, 4번 출입구 화장실 앞)"),
+])
+def test_alight_reason_formats_location_without_changing_exits(alight, exits, description):
+    catalog = ma.MetroElevatorCatalog({"stations": [
+        {"station": "승차", "line": "2호선", "elevators": [{"exit": "2번 출입구", "available": True}]},
+        {"station": alight, "line": "2호선", "elevators": [{"exit": value, "available": True} for value in exits]},
+    ]})
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(
+        1, [{"mode": "subway", "line": "2호선", "stops": [{"name": "승차"}, {"name": alight}]}],
+    ), catalog=catalog)
+    assert result["elevator_status"][-1]["exits"] == exits
+    assert result["accessibility_reason"].endswith(f" · {description}")
+
+
 def test_evaluate_candidate_four_statuses_and_no_subway() -> None:
     # verified: 시청(1) → 서울역 환승(1→4) → 충무로(4)
     verified = ma.evaluate_candidate_accessibility(_subway_candidate(
@@ -244,19 +303,19 @@ def test_evaluate_candidate_four_statuses_and_no_subway() -> None:
     assert "망원역" in blocked_maint["accessibility_reason"]
     assert "점검" in blocked_maint["accessibility_reason"]
 
-    # blocked (지상 엘리베이터 없음): 여의도 5호선
+    # blocked (지상 엘리베이터 없음): 신정 5호선
     blocked_none = ma.evaluate_candidate_accessibility(_subway_candidate(
         5,
         [
             {"mode": "walk", "duration_min": 3},
-            {"mode": "subway", "line": "수도권5호선", "stops": [{"name": "공덕"}, {"name": "여의도"}]},
+            {"mode": "subway", "line": "수도권5호선", "stops": [{"name": "목동"}, {"name": "신정"}]},
             {"mode": "walk", "duration_min": 3},
         ],
         transfers=0,
         walk_m=200,
     ))
     assert blocked_none["accessible_status"] == "blocked"
-    assert "여의도역" in blocked_none["accessibility_reason"]
+    assert "신정역" in blocked_none["accessibility_reason"]
     assert "지상 엘리베이터가 없어요" in blocked_none["accessibility_reason"]
 
     # 버스만 후보: 지하철 없음 → partially_verified + 도보·환승 점수
