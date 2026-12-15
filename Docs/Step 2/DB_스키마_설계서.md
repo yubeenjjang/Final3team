@@ -876,6 +876,7 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | claim_token | TEXT / NOT NULL, UNIQUE, `ict_` + 대문자 ULID(26자) | 선점·재선점마다 발급하는 저장 권한 토큰 |
 | | fencing_seq | BIGINT / NOT NULL, 1 이상 | 첫 선점은 1, 만료·해제 후 재선점마다 1 증가. 호출의 `max_attempts` 이상이면 Agent 자동 선점에서 제외한다. |
 | | claimed_at / lease_expires_at | TIMESTAMPTZ / NOT NULL, `lease_expires_at > claimed_at` | 선점 및 만료 시각 |
+| | hold_until | TIMESTAMPTZ / NOT NULL, `lease_expires_at <= hold_until` | 선점 1회의 총 유지 시각 상한. 최초 선점과 재선점 때마다 `claimed_at + max_hold`로 기록한다. |
 | | released_at / release_reason | TIMESTAMPTZ / TEXT, NULL 허용 | 최초 해제 시각·사유. 재선점할 때 둘 다 NULL로 초기화한다. |
 | | retry_not_before | TIMESTAMPTZ / NULL 허용 | 최초 해제 시각 + `retry_after`(기본 5분, 0초~1시간). 이 시각부터 다시 선점할 수 있다. 해제 재호출 때 보존하고 재선점할 때 NULL로 초기화한다. |
 | | updated_at | TIMESTAMPTZ / NOT NULL | 선점·갱신·해제의 마지막 변경 시각 |
