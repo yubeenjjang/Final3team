@@ -66,11 +66,14 @@ class HealingContractTests(unittest.TestCase):
         self.assertEqual("singleflight_enable", selected["action"])
         self.assertEqual("policy-v1", selected["policy_version"])
 
+        unique_diagnosis = diagnosis_for(0.1)
+        self.assertEqual("defer", unique_diagnosis["decision"])
+        self.assertEqual("unsupported_cause", unique_diagnosis["reason"])
         unique = propose_from_a18(
-            diagnosis_for(0.1), self.a18, judge,
+            unique_diagnosis, self.a18, judge,
             independent_singleflight_toggle=True)
         self.assertEqual("defer", unique["decision"])
-        self.assertEqual("singleflight_prerequisite_missing", unique["reason"])
+        self.assertEqual("invalid_handoff", unique["reason"])
 
         no_toggle = propose_from_a18(duplicate, self.a18, judge)
         self.assertEqual("defer", no_toggle["decision"])

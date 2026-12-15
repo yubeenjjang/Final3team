@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
+from agents.notice_evidence import present_notice
+
 
 ToolCall = Callable[[str, Mapping[str, Any]], Mapping[str, Any]]
 ALLOWED_TOOLS = frozenset({"search_festivals", "get_festival", "get_crowd", "get_official_notices"})
@@ -126,13 +128,16 @@ class FestivalAgent:
                 return self._end("unavailable", "공식 공지 목록을 확인할 수 없습니다.", trace, used)
             if not items:
                 return self._end("answered", "확인할 수 있는 공식 공지가 없습니다." + mock, trace + ["empty_result"], used)
-            required = ("notice_id", "title", "source", "published_at", "effective_from", "effective_to")
-            if any(not isinstance(item, dict) or not all(item.get(key) for key in required) for item in items):
+            try:
+                presentations = [present_notice(item, stale=status == "stale") for item in items]
+            except (TypeError, ValueError):
                 return self._end("unavailable", "공식 공지의 출처나 효력 시각을 확인할 수 없습니다.", trace, used)
             prefix = "오래된 자료입니다. " if status == "stale" else ""
-            summaries = ", ".join(f"{item['title']} (출처 {item['source']}, 게시 {item['published_at']}, 효력 {item['effective_from']}~{item['effective_to']})" for item in items)
-            evidence = [{key: item[key] for key in required} for item in items]
-            return self._end("answered", f"{prefix}공식 공지: {summaries}.{mock}", trace + ["stale" if status == "stale" else "answer"], used, evidence)
+            summaries = "\n".join(text for text, _ in presentations[:10])
+            evidence = [record for _, record in presentations]
+            if len(presentations) > 10:
+                summaries += f"\n나머지 공지 {len(presentations) - 10}건은 공지 목록에서 확인해 주세요."
+            return self._end("answered", f"{prefix}공식 공지 조회 결과:\n{summaries}\n조회한 귀가 경로와 통제 대상의 일치 여부는 별도 확인이 필요합니다.{mock}", trace + ["stale" if status == "stale" else "answer"], used, evidence)
         if request.intent == "detail":
             evidence = self._evidence(data)
             if not self._valid_evidence(evidence):
