@@ -28,7 +28,7 @@ from api.errors import ApiError
 from api.schemas.bingo import BOARD_ID_PATTERN, BingoBoard, BingoCard, BingoCell, BingoCreate, BingoMine
 from api.schemas.festivals import FESTIVAL_ID_PATTERN, FestivalDetail
 from api.schemas.onsite import GlowResponse, OnsiteFestival, OnsiteFestivals
-from api.services import bingo_rules, onsite_glow
+from api.services import bingo_rules, mock_festival_info, onsite_glow, seoul_crowd
 from api.services.festival_lookup import find_festival
 from api.services.mock_auth import authenticated_access
 from shared.db.session import service_db_session
@@ -65,6 +65,25 @@ async def get_glow(festival_id: FestivalId, response: Response) -> GlowResponse:
         beat_ms=onsite_glow.BEAT_MS,
         palette=onsite_glow.palette_for(festival_id),
     )
+
+
+# ---------------------------------------------------------------- 빙고: 혼잡하면 경쟁형 미션 빼기(A-11)
+CALM_LEVELS = frozenset({"여유", "보통"})
+
+
+async def _crowded(festival_id: str) -> bool:
+    """판을 만들 때 쓸 혼잡 판정. 외부 API는 부르지 않는다(실제 모드는 메모리 캐시만).
+
+    '여유'·'보통'이 확인될 때만 False. '약간 붐빔' 이상이거나 모르면(서울 밖, 캐시 없음, 오류) True.
+    """
+    try:
+        if seoul_crowd.uses_real_crowd():
+            result = await seoul_crowd.get_service().get_crowd(festival_id, cache_only=True)
+        else:
+            result = await mock_festival_info.get_crowd(festival_id, None)
+    except Exception:
+        return True
+    return not (result.status == "ok" and result.areas and result.areas[0].congest_level in CALM_LEVELS)
 
 
 # ---------------------------------------------------------------- 빙고: 로그인 사용자와 저장소 고르기
@@ -124,9 +143,9 @@ async def create_bingo(
     if not _onsite_now(festival):
         raise ApiError(409, "BINGO_NOT_ONGOING", "빙고는 축제가 진행 중일 때만 시작할 수 있어요.")
     room_id = body.room_id if body else None
-    # 혼잡도 연동(A-11)은 아직 하지 않는다: crowded=False. 규칙 함수는 준비돼 있다.
+    crowded = await _crowded(festival_id)
     board, created = await run_in_threadpool(
-        _run, user_id, lambda store: store.create(festival_id, room_id, crowded=False))
+        _run, user_id, lambda store: store.create(festival_id, room_id, crowded=crowded))
     response.status_code = 201 if created else 200
     return _view(board, user_id)
 
