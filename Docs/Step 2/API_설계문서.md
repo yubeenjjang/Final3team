@@ -224,7 +224,7 @@
 | **A35** | POST | `/api/v1/auth/logout` | user | 로그아웃(Refresh 폐기, `jti` 차단) | — | 최종 |
 | **A36** | GET | `/api/v1/me/festival-preferences` | user | 내 축제 취향·온보딩 상태 조회. 취향 값 5개: `family_relaxed`(가족 + 한가로운) · `friends_activity`(친구 + 액티비티) · `couple_photo`(연인 + 포토존) · `pet`(반려견과 함께하는 축제) · `solo`(혼자 즐기기), 복수 선택 | 기획서 최신본 5.18 (신규 필수: 맞춤 추천) | 최종 |
 | **A37** | PUT | `/api/v1/me/festival-preferences` | user | 취향 선택·변경·건너뛰기 저장 (7-2-2) | 〃 | 최종 |
-| **A38** | GET | `/api/v1/festivals/recommended` | 선택(취향 계정 기준) | 맞춤 추천(필터·페이지·`recommendation_reason`, **규칙 기반**, 실제 축제 DB에 있는 것만) | 〃 | 최종 |
+| **A38** | GET | `/api/v1/festivals/recommended` | 선택(취향 계정 기준) | 맞춤 추천(저장된 5유형 판정·페이지·`recommendation_reason`) | 〃 | 최종 |
 | **A39** | GET | `/api/v1/festivals/popular` | 없음 | 실제 참여 지표(상세 조회·관심 추가) 기반 인기 | 〃 | 최종 |
 | **A43–A50** | — | `/api/v1/users/search`, `/api/v1/friend-requests`(+`/{id}/{action}`), `/api/v1/me/friend-requests`, `/api/v1/me/friends`(+`/{user_id}`), `/api/v1/me/blocks/{user_id}` | user | **친구 검색(닉네임 정확히 일치, 친구 코드 없음)·신청·수락·거절·취소·목록·삭제·차단·차단 해제** (7-2-3) | FR-COM12–14 | 최종 |
 | **A51** | POST | `/api/v1/assistant/visit-course` (결과는 A06-1) | 없음(선택 로그인) | **AI 방문 코스**: 동행 유형·시간에 맞춘 축제 안 코스, 코드가 실존·운영 시각·동선 검증 (7-3) | FR-P01·P03 | 최종 |
@@ -2406,47 +2406,22 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 기획서 FR-REC01–16·FR-COM12–14와 취향 5개·권한 기준안을 기준으로 한다. DB는 04 문서 마이그레이션 005(시험 T29–T33).
 
-#### 7-2-1. 축제를 5가지 취향으로 분류하는 방법 (규칙 후보 → LLM 검증)
+#### 7-2-1. 축제를 5가지 취향으로 분류하는 방법
 
-**원칙(FR-REC09):** 공식 원문에 근거가 있는 태그만 추천에 쓴다. 반려견 동반 가능, '한가로움' 같은 속성을 추측으로 붙이지 않는다. 근거가 없으면 그 취향으로 분류하지 않는다(추천에서 빠질 뿐, 축제 검색에는 그대로 나옴).
+서버는 공식 원문을 기준표 v1.7과 함께 LLM에 전달한다. 한 축제에서 다섯 유형 각각을 `충분`·`일부`·`거의 없음`·`알 수 없음` 중 하나로 판정한다. 유형별로 그 동행이 누릴 구체적인 프로그램이나 경험이 축제의 중심인지 확인한다.
 
-**① 취향 → 태그 연결표** (축제에는 *태그*를 붙이고, 취향은 태그 조합으로 찾음)
-
-| 취향 (`scenario`) | 필요한 태그 | 태그 뜻 | 후보 규칙이 보는 공식 원문 (TourAPI) |
-|---|---|---|---|
-| `family_relaxed` 가족 + 한가로운 | `family_program` **그리고** `relaxed` | 가족·어린이 대상 프로그램 / 붐비지 않는 관람형 | `program`·`subevent`·`overview`의 "가족·어린이·체험"; `relaxed`는 원문 "산책·휴식·여유" **또는** 방문 집중 예측(A29) 하위 30% |
-| `friends_activity` 친구 + 액티비티 | `activity` | 직접 참여하는 체험·공연·경연 | "체험·참여·경연·공연·만들기·레이스" |
-| `couple_photo` 연인 + 포토존 | `photo_spot` | 포토존·야경·조명 | "포토존·야경·빛·조명·일루미네이션" |
-| `pet` 반려견과 함께하는 축제 | `pet_allowed` | 반려견 동반 가능이 **명시** | "반려견·애견·펫 동반 가능" — 원문(`overview`·`program`·`subevent`·`agelimit`)에 있을 때만(DB가 예측 데이터 근거를 거부, T30c) |
-| `solo` 혼자 즐기기 | `solo_friendly` | 혼자 관람·참여해도 되는 관람형·전시·야시장 | "관람·전시·야시장·1인" |
-
-**② 처리 순서** (축제 수집 뒤 워커 주기 작업 `classify_festival_tags`, 요청 때 실행하지 않음)
-
-| 단계 | 누가 | 하는 일 | 결과 (`festival_tags.status`) |
-|---|---|---|---|
-| 1 후보 | 규칙 코드 | 위 표의 키워드 규칙(`rule_id`, 예 `kw_photo_v1`)으로 태그 후보와 **원문 문장 위치**를 찾음 | `candidate` |
-| 2 검증 | **LLM** | 후보 1개마다 *"이 원문 문장이 이 태그의 근거가 되는가?"*만 판단. 입력 = 태그 정의 + 원문 필드 원문 그대로, 출력 = `{decision: accept·reject·insufficient, evidence_quote, evidence_field}`(JSON 스키마 고정, temperature 0) | — |
-| 3 코드 확인 | 코드 | **`evidence_quote`가 해당 원문 필드에 글자 그대로 들어 있는지** 확인(LLM이 근거를 지어내면 여기서 걸림 → `insufficient`). 반려견 동반은 원문 필드만 허용 | `verified`·`rejected`·`insufficient` |
-| 4 사용 | 추천 API | `verified`만 점수·추천 이유에 씀 | — |
-| 다시 분류 | 워커 | 원문이 바뀌면(`festival_sources.raw_checksum` 변경) 그 축제만 다시. 예전 태그는 `revoked` | 새 행 |
-| 관리자 | 운영자(선택) | 잘못된 태그를 `revoked`로 내릴 수 있음(필수 승인 단계는 없음) | `revoked` |
-
-- **LLM 비용 상한:** 새로 들어오거나 바뀐 축제만, 하루 최대 300건(초기값 `TAG_LLM_DAILY_MAX`, 8-4). 축제당 후보만 보내므로 전국 첫 분류도 며칠에 나눠 처리. 모델은 팀 LLM 결정을 따르고 `model`·`prompt_version`을 행마다 남긴다.
-- **LLM이 실패하면**(시간 초과·형식 오류) 후보는 `candidate`로 남고 추천에 쓰지 않는다 — 추천이 줄어들 뿐 틀린 추천은 나오지 않는다.
-- **원문이 짧아 근거가 없는 축제가 많으면** 그 취향 추천이 비어 보일 수 있다 → 화면은 '전체 축제 보기'로 안내(FR-REC15). 실제 비율은 수집 뒤 확인.
-
-**③ 점수 (A38, FR-REC08)** — 가중치는 초기값 `REC_WEIGHTS_VERSION = rec-0.1`
-
-`점수 = 0.5 × 태그 일치 + 0.2 × 날짜 적합 + 0.2 × 정보 완성도 + 0.1 × 관심 저장 보정`
-
-| 항목 | 계산 (0–1) |
+| 취향과 DB 태그 | ‘충분’을 판단할 때 확인하는 근거 |
 |---|---|
-| 태그 일치 | 고른 취향마다 필요한 태그를 모두 가진 비율(여러 취향을 고르면 가장 높은 값). 취향 `pet`(반려견과 함께하는 축제)을 고르면 그 취향 점수는 `pet_allowed`가 검증된 축제만 1, 없으면 0 — 반려견은 **별도 칸 없이 취향 값 하나**(기획서 FR-REC03) |
-| 날짜 적합 | 진행 중 1.0, 14일 안 시작 0.7, 30일 안 0.4, 그 뒤 0.1. 종료·취소·비공개는 **후보에서 제외** |
-| 정보 완성도 | 대표 이미지·소개·장소 좌표·입장료 중 있는 비율 |
-| 관심 저장 보정 | 최근 7일 관심 추가 수의 순위 백분위 |
+| `family_relaxed` 가족 | 축제의 중심인 어린이 프로그램·공간 또는 아이도 참여할 수 있는 공동 제작 체험 |
+| `friends_activity` 친구 | 성인 대상, 참여형 놀이·경연, 먹거리나 공연을 주제로 한 축제, 공동 참여 체험 |
+| `couple_photo` 연인 | 둘이 보고 걷고 사진 찍을 볼거리 또는 중심 일정인 야간 탐방 |
+| `pet` 반려견 | 공식 동반 허용과 반려견이 함께 할 중심 프로그램 |
+| `solo` 혼자 | 내용이 명시된 전시·해설, 개인이 몰입하는 활동, 감상 중심 축제 또는 1인 대상 프로그램 |
 
-동점이면 시작일 → `festival_id` 순으로 고정한다(같은 요청이면 같은 순서).
+- `충분`인 유형마다 추천 또는 보류 한 건을 기록한다. 같은 경험이 여러 유형의 기준을 각각 충족하면 모두 추천할 수 있다.
+- 서버는 활동·중심·판단 인용을 공백 정리 후 공식 원문에서 확인한다. 원문과 불일치한 인용이 있으면 해당 유형을 제외한다. JSON 형식·유형·단계·추천과 보류의 관계가 올바른 응답에서만 판정 행을 저장한다.
+- 정기 작업 `classify_five_types`는 축제 수집 다음 순서에 KST 매일 06시 회차로 실행한다. 공개된 진행·예정 축제·공연·행사(EV01~03) 중 v1.7 판정이 없는 행사가 대상이다. 기본은 꺼져 있으며 `FIVE_TYPES_AUTO=true`와 `OPENAI_API_KEY` 설정이 필요하다. `FIVE_TYPES_DAILY_MAX_CALLS` 기본값은 30이다. 모델은 `FIVE_TYPES_MODEL`로 바꿀 수 있으며 기본값은 `gpt-6.2-sol`이다.
+- A38은 저장된 판정을 사용한다. 축제에 v1.7 판정이 있으면 v1.7만 사용하고, 유형별 최신 판정이 `recommended`인 경우에만 노출한다. v1.7 판정이 없는 축제는 기존 추천·조건부 판정을 사용할 수 있다.
 
 #### 7-2-2. 추천 API (A36–A41)
 
@@ -2454,7 +2429,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 |---|---|---|---|---|
 | **A36** `GET /api/v1/me/festival-preferences` | — | `{scenarios[], onboarding_status, updated_at}` (행이 없으면 `onboarding_status:"pending"`) | user, 본인만(RLS, T29e) | 401 |
 | **A37** `PUT /api/v1/me/festival-preferences` | `{scenarios: [5개 중 0–5개], skip: bool}` — 반려견은 `scenarios`에 `pet`으로 | 200 A36과 같은 모양 | user. `skip=true` 또는 빈 배열 → `skipped`(FR-REC04), 1개 이상 → `completed`. 바꾸면 다음 A38부터 다시 계산(FR-REC05) | 401 / 422(모르는 값 — DB도 거부, T29a) |
-| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. `recommendation_reason`은 **검증된 태그의 근거 문장으로 만든 고정 문구**(요청 때 LLM 안 씀). 예: "공식 안내에 '야간 포토존 운영'이 있어요". 일치 축제가 없으면 `items:[]`, `fallback:"all_festivals"`(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
+| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. KST 기준 진행 중인 축제를 먼저, 예정 축제는 시작일이 가까운 순으로 정렬하고 `festival_id`로 순서를 확정한다. `recommendation_reason`은 확인된 인용을 사용한 고정 문구다. 예: "공식 안내에 '야간 포토존 운영'이 있어요". 일치 축제가 없으면 `items:[]`, `fallback:"all_festivals"`(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
 | **A39** `GET /api/v1/festivals/popular` | `region` · `page` | `{items[] {…카드 필드, views_7d, favorites_7d}, window:"7d", fallback}` | 공개. 최근 7일 `festival_engagement_daily` 합. **사람 1명 하루 1회**만 셈(Redis `eng:{festival_id}:{day}`에 세션 HMAC 집합 → 하루 끝에 숫자만 DB로, 테스트·봇 User-Agent 제외). 지표가 20건 미만이면 `fallback:"recent"`로 A41 목록 | 422 |
 | **A40** `GET /api/v1/festivals/discover` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) · `seed`(선택) | `{items[] {…A02 카드 필드}, seed, total, page, page_size, is_mock}` | 공개. A41과 같은 공개 조건으로 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `md5(seed \|\| ':' \|\| festival_id)` 오름차순, 동률이면 `festival_id` 오름차순. 다음 페이지에 응답의 `seed`를 보내 같은 순서를 유지한다(FR-REC11). 범위를 넘으면 `items: []` | 422 `VALIDATION_ERROR` |
 | **A41** `GET /api/v1/festivals/recent` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) | `{items[] {…A02 카드 필드, published_at}, total, page, page_size, is_mock}` | 공개. 승인·게시된 축제 중 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `festivals.published_at` 최신순(KST로 응답), 같은 시각이면 `festival_id` 오름차순. 재수집해도 최초 공개일 유지(FR-REC13) | 422 |
@@ -2498,10 +2473,10 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `items[].event_status` | 응답 | string | 예 | `upcoming`·`ongoing`. A40·A41은 `needs_review` 포함 |
 | `items[].thumbnail_url` | 응답 | string 또는 null | 예 | 카드 이미지 URL |
 | `items[].image_credit` | 응답 | string 또는 null | 예 | 이미지 출처(4-2절) |
-| `items[].score` | 응답 | number | A38 예 | 추천 규칙으로 계산한 점수 |
+| `items[].score` | 응답 | int 또는 null | A38 예 | v1.7 판정은 null, 옛 판정만 있으면 저장된 점수. 정렬에는 사용하지 않는다. |
 | `items[].applied_tags` | 응답 | array<string> | A38 예 | 적용한 검증 태그(`festival_tags.tag`, 7-2-1절) |
 | `items[].recommendation_reason` | 응답 | array<string> | A38 예 | 검증된 근거 문장으로 만든 고정 추천 문구 |
-| `score_version` | 응답 | string | A38 예 | 추천 점수 규칙 버전 |
+| `score_version` | 응답 | string | A38 예 | 응답에 적용하는 판정 계약 버전 `five-types-v1.7` |
 | `total` | 응답 | int | A38·A40·A41 예 | 필터 적용 후 전체 건수 |
 | `page` | 응답 | int | A38·A40·A41 예 | 응답 페이지 번호 |
 | `page_size` | 응답 | int | A38·A40·A41 예 | 적용한 페이지 크기 |
@@ -3261,7 +3236,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | `CHAT_RATE_USER` / `CHAT_RATE_ROOM` | 초당 5개 / 초당 20개 | WebSocket 전송 제한 | 도배 방지 | 초기값 |
 | `WS_TICKET_TTL_S` | 30초 | WebSocket 연결 표 | 1회용 표 | 초기값 |
 | `CHAT_REDIS_RECENT` | 방당 최근 100개(24시간) | Redis 최근 메시지 | 빠른 조회(DB 7-0) | 확정 |
-| `TAG_LLM_DAILY_MAX` / `REC_WEIGHTS_VERSION` | 하루 300건 / `rec-0.1` | 축제 태그 LLM 검증 상한(7-2-1) / 추천 점수 가중치 묶음 | LLM 비용 상한 / 가중치 바꾸면 버전 올림 | 초기값 |
+| `FIVE_TYPES_AUTO` / `FIVE_TYPES_DAILY_MAX_CALLS` | 꺼짐 / 30회 | v1.7 정기 판정 활성화 및 KST 하루 호출 상한(7-2-1) | OpenAI 키 없으면 건너뜀 | 기본값 |
 | `TREND_CRAWL_SCHEDULE` / `TREND_STALE_H` | 6시간마다 / 12시간 | A42 수집 주기·신선도 기준 | 실패·한도 초과·12시간 초과는 출처별로 적용. 두 출처 모두 점수를 낼 수 없으면 마지막 성공 목록을 `stale`로 표시(7-1) | 확정 |
 | `TREND_SCORE_WEIGHTS` | `naver_datalab: 0.6`, `visitkorea: 0.4` | A42 최종 점수 | 두 점수가 있을 때 가중합. 한쪽만 있으면 해당 점수 그대로 사용 | 확정 |
 | `TREND_MIN_RELATIVE` | 0.01 | A42 최근 7일 검색 신호 하한 | 같은 요청의 기준점('축제') 최근 7일 평균 대비 1% 미만은 `no_signal` | 확정 |
