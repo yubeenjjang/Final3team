@@ -53,6 +53,12 @@ uv run --python 3.14 --with-requirements backend/api/requirements.txt \
 
 이 교차 검증은 함수·DB 연결의 재현 근거를 보강한다. main 병합·전용 워커·HTTP 권한 경계·실제 적용·5분 정상 복귀의 검증을 대신하지 않는다.
 
+## main 병합 후 재시험
+
+저장·제출 API가 main `aa88150`에 병합된 뒤, dayoung에 반영한 커밋 `f462a23` 전체를 git archive로 별도 시험 경로에 풀어 위와 같은 두 시험 파일을 실행했다. 이전처럼 API 파일을 별도 브랜치에서 덮어씌우지 않았다. 일회용 PostgreSQL 17·001~035에서 **13 passed**, 라이브러리 경고 1건·pytest-asyncio 안내를 확인했다. [재시험 로그](Agent_backend_main_retest_2026-12-15.txt).
+
+이는 최신 main API와 개인 브랜치 Agent·시험을 합친 결과다. Agent 변경이 전부 main에 병합됐거나 순수 main 전체 회귀가 통과했다는 뜻은 아니다. 기존 13건의 재실행이므로 통과 수를 합산하지 않는다. 시험 후 일회용 DB는 정지했다. 전용 워커 코드는 yubeen `9d6138a`에서 아직 확인되지 않았다.
+
 ## 아직 확인하지 않은 범위
 
 고정 Diagnosis·Recovery와 합성 A-2 사건·모의 정책을 사용했다. 내부 서비스 신원 UUID 인자와 DB 기록은 확인했지만 서비스 계정 발급·인증·네트워크 권한 경계를 확인한 것은 아니다. HTTP 자동 제출 엔드포인트·운영자 화면을 호출하지 않았다.
