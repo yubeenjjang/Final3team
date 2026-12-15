@@ -30,6 +30,7 @@ from api.providers.route_base import (
 from api.providers.tmap import SERVICE_ENDED_NOTICE, TmapClient
 from api.repositories.route_store import TOKEN_TTL, RouteStore, stored_candidates, token_hash
 from api.schemas.festivals import FestivalDetail
+from api.healing import metrics as route_metrics
 from api.schemas.routes import Endpoint, FestivalEndpoint, RouteDirection, RoutePreference, RouteRequest, RouteStatus
 from api.services.festival_lookup import find_festival
 from api.services.metro_accessibility import (
@@ -427,10 +428,27 @@ class RealRouteService:
         return "user", self._private_hash("place", value)
 
     async def _process(self, record: _RouteRecord) -> ProviderResult | None:
+        observation = route_metrics.current_observation() if record.direction == "return" else None
+        if observation is None:
+            return await self._process_route(record)
+        observation.emit("start", at=observation.started + observation.elapsed_ms() / 1000)
+        try:
+            return await self._process_route(record)
+        finally:
+            cached = record.cached is not None and record.cached.result is not None
+            elapsed = observation.elapsed_ms()
+            observation.emit(
+                "finish", at=observation.started + elapsed / 1000, ms=elapsed,
+                valid=cached, status="ready" if cached else record.failure.status if record.failure else None,
+                key=record.route_key if (record.route_key or "").startswith("v2:") else None,
+            )
+
+    async def _process_route(self, record: _RouteRecord) -> ProviderResult | None:
         try:
             async with asyncio.timeout_at(record.deadline):
                 if self._store is not None:
-                    await asyncio.to_thread(self._store.start, record.route_id, self._now())
+                    with route_metrics.timed("internal"):
+                        await asyncio.to_thread(self._store.start, record.route_id, self._now())
                 query = await self._resolve_query(record)
                 result = await self._find_route(record, query)
         except TimeoutError:
@@ -462,7 +480,8 @@ class RealRouteService:
                 result.db_route_ids.add(record.route_id)
                 self._db_match_results[record.route_id] = result
             try:
-                await asyncio.to_thread(self._persist_result, record, result)
+                with route_metrics.timed("internal"):
+                    await asyncio.to_thread(self._persist_result, record, result)
             except DBPoolTimeout:
                 result = _DB_BUSY
             except ApiError:
@@ -600,6 +619,9 @@ class RealRouteService:
         cached = self._cache.get(key)
         if cached is not None and self._live_result(cached) is not None:
             record.source_type = "cache"
+            observation = route_metrics.current_observation()
+            if observation is not None:
+                observation.emit("cache")
             return cached
         flight = self._flights.get(key)
         if flight is None:
@@ -607,6 +629,9 @@ class RealRouteService:
             self._flights[key] = flight
         else:
             record.source_type = "shared"
+            observation = route_metrics.current_observation()
+            if observation is not None:
+                observation.emit("shared")
         outcome = await asyncio.shield(flight)
         if isinstance(outcome, str):
             return await self._fallback(record, query, outcome)
@@ -615,7 +640,8 @@ class RealRouteService:
     def _query_car(self, query: RouteQuery) -> ProviderResult:
         if not self._quota.try_acquire("kakao"):
             raise ProviderError("quota", "kakao")
-        return self._kakao().query_car(query)
+        with route_metrics.timed("upstream"):
+            return self._kakao().query_car(query)
 
     async def _fetch_tmap(self, key: str, query: RouteQuery) -> _PrimaryResult:
         try:
@@ -670,7 +696,8 @@ class RealRouteService:
         if clock() >= deadline:
             raise TimeoutError
         provider = self._tmap() if name == "tmap" else self._kakao()
-        return provider.query(query)
+        with route_metrics.timed("upstream"):
+            return provider.query(query)
 
     def _cache_result(self, key: str, result: ProviderResult) -> _CachedRoute:
         cached = _CachedRoute(key, self._now() + timedelta(seconds=_CACHE_TTL_S), result)

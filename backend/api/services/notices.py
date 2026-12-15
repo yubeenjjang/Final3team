@@ -9,8 +9,8 @@ from pydantic import ValidationError
 
 from api.errors import ApiError
 from api.providers.route_base import KST
-from api.schemas.festival_info import Notice, NoticeType
-from api.schemas.notices import ApprovalStatus, NoticeCreate, NoticeUpdate
+from api.schemas.festival_info import Notice, NoticeGeometry, NoticeType
+from api.schemas.notices import ApprovalStatus, NoticeCreate, NoticeUpdate, validate_source_time
 
 Action = Literal["create", "update", "approve", "reject", "end"]
 SOURCE_ID = "admin_manual"
@@ -18,6 +18,7 @@ NO_CONTROL_VERSION = "none"
 CONTROL_CHANGED_CODE = "ROUTE_CONTROL_CHANGED"
 CONTROL_CHANGED_MESSAGE = "공식 교통통제가 바뀌었어요. 경로를 다시 조회해 주세요."
 _CONTROL_TITLES_LIMIT = 3
+_GEOMETRY_FIELDS = {"targets", "source_published_at"}
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class NoticeRecord:
     published_at: datetime | None = None
     ended_at: datetime | None = None
     control_version: str | None = None
+    geometry: object = None
 
     @property
     def effective_end(self) -> datetime | None:
@@ -42,7 +44,8 @@ class NoticeRecord:
         )
 
     def public(self) -> Notice:
-        return Notice(
+        return Notice.from_geometry(
+            self.geometry,
             notice_id=self.notice_id, type=self.type, title=self.title, content=self.content,
             effective_from=self.effective_from, effective_to=self.effective_end,
             source=SOURCE_ID, source_url=self.source_url, published_at=self.published_at,
@@ -85,10 +88,12 @@ def control_version(revision: int) -> str:
 
 
 def new_record(notice_id: str, payload: NoticeCreate) -> NoticeRecord:
+    metadata = NoticeGeometry(targets=payload.targets or [], source_published_at=payload.source_published_at)
     return NoticeRecord(
         notice_id=notice_id,
-        **payload.model_dump(exclude={"source_url"}),
+        **payload.model_dump(exclude={"source_url", *_GEOMETRY_FIELDS}),
         source_url=str(payload.source_url),
+        geometry=metadata.model_dump(mode="json"),
     )
 
 
@@ -97,9 +102,19 @@ def apply_change(
 ) -> NoticeRecord:
     if action == "update":
         assert patch is not None
-        changes = patch.model_dump(exclude_unset=True)
+        changes = patch.model_dump(exclude_unset=True, exclude=_GEOMETRY_FIELDS)
         if "source_url" in changes:
             changes["source_url"] = str(changes["source_url"])
+        fields = patch.model_fields_set
+        metadata = NoticeGeometry.read(before.geometry)
+        if fields & _GEOMETRY_FIELDS:
+            metadata = NoticeGeometry(
+                targets=(patch.targets or []) if "targets" in fields else metadata.targets,
+                source_published_at=(
+                    patch.source_published_at if "source_published_at" in fields else metadata.source_published_at
+                ),
+            )
+            changes["geometry"] = metadata.model_dump(mode="json")
         after = replace(
             before, **changes, approval_status="pending", published_at=None,
             ended_at=None, control_version=None,
@@ -107,6 +122,10 @@ def apply_change(
         if after.effective_from is not None and after.effective_to is not None:
             if after.effective_from >= after.effective_to:
                 raise ApiError(422, "VALIDATION_ERROR", "효력 종료는 시작 이후여야 합니다.")
+        try:
+            validate_source_time(metadata.source_published_at, after.effective_to, now)
+        except ValueError as exc:
+            raise ApiError(422, "VALIDATION_ERROR", str(exc)) from None
         return after
 
     if action == "end":
@@ -123,8 +142,11 @@ def apply_change(
 
     assert action == "approve"
     try:
+        metadata = NoticeGeometry.read(before.geometry)
         NoticeCreate.model_validate({
-            name: getattr(before, name) for name in NoticeCreate.model_fields
+            **{name: getattr(before, name) for name in NoticeCreate.model_fields.keys() - _GEOMETRY_FIELDS},
+            "targets": metadata.targets,
+            "source_published_at": metadata.source_published_at,
         })
     except ValidationError:
         raise ApiError(422, "VALIDATION_ERROR", "공지 본문, 출처 URL과 효력 기간을 확인해 주세요.") from None
