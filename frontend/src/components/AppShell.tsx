@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
-import { MockBadge } from "./MockBadge";
 import { AssistantLauncher } from "./AssistantLauncher";
 
 export interface AppShellProps {
@@ -33,7 +32,6 @@ export function AppShell({ children }: AppShellProps) {
         {immersive ? null : <Header />}
         <main className={immersive ? "min-w-0 flex-1" : "app-main flex-1"}>{children}</main>
         {isChatRoom || isAdmin ? null : <AssistantLauncher />}
-        {isAdmin ? null : <MockBadge />}
         {immersive ? null : <BottomNav />}
       </div>
     </div>
