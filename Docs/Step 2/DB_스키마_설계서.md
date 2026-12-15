@@ -572,6 +572,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `route_cache_entries`, `route_query_metrics` | operator 이상(service 경유) | service | service | service |
 | `load_simulations` | operator 이상(service 경유) | **service** — A20이 operator 이상·시험 환경(`APP_ENV≠prod`)을 확인한 뒤 기록 | service(종료·결과 위치) | 금지 |
 | `incident_logs` | **operator·admin**(정책 `incident_logs_select_operator`) | service | service(**`status`·`closed_at`만 — 트리거로 강제**) | **금지(트리거)** |
+| `incident_agent_claims` (036) | `noldaga_app`의 operator·admin 및 service | service | service(사건 ID 제외) | 권한 없음 |
 | `incident_events`, `incident_diagnostics`, `recovery_plans`, `incident_outcomes`, `agent_runs` | operator 이상(service 경유) | service — `recovery_plans`는 A19가 operator/service 권한 확인 뒤 기록 | **금지**(추가만, 트리거) | **금지** |
 | `recovery_attempts` | operator 이상(service 경유) | service | 결과 칸만 **`pending`일 때 1회**(트리거) | **금지** |
 | `official_notices` | 공개: `approval_status='approved'`이며 공개 축제에 연결됐거나 공통 공지인 행(023) | service | service(공지 관리) | 금지 |
@@ -870,6 +871,13 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | incident_id | TEXT / FK incident_logs, NOT NULL | 예약 대상 사건. `reserved`·`claimed` 상태는 사건당 동시에 한 건. |
 | | status | TEXT / `reserved`·`claimed`·`applied`·`failed`·`cancelled` | 예약·선점·실제 적용 기록 완료·적용 전 확인된 실패·선점 전 취소. |
 | | reserved_at / claimed_at / completed_at | TIMESTAMPTZ / reserved_at NOT NULL | 예약·선점·예약 완료(적용 기록, 확인된 실패 또는 취소) 시각. |
+| **incident_agent_claims (036)** | incident_id | TEXT / PK, FK incident_logs | Agent 워커의 사건 선점 한 줄. 재선점은 같은 줄을 갱신한다. |
+| | worker_id | TEXT / NOT NULL, 1~200자 | 선점한 워커 ID |
+| | claim_token | TEXT / NOT NULL, UNIQUE, `ict_` + 대문자 ULID(26자) | 선점·재선점마다 발급하는 저장 권한 토큰 |
+| | fencing_seq | BIGINT / NOT NULL, 1 이상 | 첫 선점은 1, 재선점마다 1 증가 |
+| | claimed_at / lease_expires_at | TIMESTAMPTZ / NOT NULL, `lease_expires_at > claimed_at` | 선점 및 만료 시각 |
+| | released_at / release_reason | TIMESTAMPTZ / TEXT, NULL 허용 | 최초 해제 시각·사유. 재선점할 때 둘 다 NULL로 초기화한다. |
+| | updated_at | TIMESTAMPTZ / NOT NULL | 선점·갱신·해제의 마지막 변경 시각 |
 | **recovery_attempts** | attempt_id | TEXT / PK, CHECK `^ra_` | 조치 실행 1회. 결과 칸(`after_metrics`·`validation_result`·`stop_reason`·`rollback_reason`·`validated_at`·`action_disabled_at`)은 **`pending`일 때 한 번만** 채움(트리거), 삭제 금지 |
 | | plan_id / incident_id | TEXT / FK NOT NULL | |
 | | action | TEXT / NOT NULL, recovery_plans.action과 같은 6개 값 | |
