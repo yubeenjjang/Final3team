@@ -1,0 +1,60 @@
+"""A06 adapter with server-owned authorized tools and existing RAG priority."""
+
+from agents.conversation_memory import ConversationMemory
+from agents.rag.assistant_chat import run_with_knowledge
+from agents.user_handoff import classify_a06_message, run_user_handoff
+from agents.user_handoff import prepare_user_handoff
+from agents.roles.supervisor import SupervisorRequest
+from api.jobs.assistant_runner import AgentResult
+
+
+class SupervisorWorkerRunner:
+    """Caller supplies a scoped Supervisor; this adapter never creates credentials.
+
+    The existing runner handles ordinary Festival questions. Route context must
+    have been authorized by the server before the job reaches this boundary.
+    """
+
+    def __init__(self, supervisor, festival, *, destination_for=None):
+        self.supervisor = supervisor
+        self.festival = festival
+        self.destination_for = destination_for
+
+    def run(self, job, step):
+        return run_with_knowledge(job, step, _Dispatch(self))
+
+    def _dispatch(self, job, step):
+        context = job.query.context
+        lane = classify_a06_message(job.query.message,
+                                    route_request_id=context.route_request_id)
+        memory = ConversationMemory(festival_id=context.festival_id)
+        intent = prepare_user_handoff(job.query.message, memory,
+                                      route_request_id=context.route_request_id)
+        # Preserve the existing Festival runner's search filters and evidence.
+        if lane != "supervisor" or intent is None or intent.intent not in {"route", "route_status"}:
+            return self.festival.run(job, step)
+        step("supervisor")
+        if context.route_request_id:
+            result = self.supervisor.run(
+                SupervisorRequest("route_status", route_request_id=context.route_request_id),
+                ConversationMemory(festival_id=context.festival_id),
+            )
+            return AgentResult(answer=result.answer, route_request_id=result.route_request_id)
+        destination = (self.destination_for(job) if self.destination_for
+                       else getattr(context, "destination", None))
+        if destination is not None and hasattr(destination, "model_dump"):
+            destination = destination.model_dump(exclude_none=True)
+        result = run_user_handoff(
+            self.supervisor, job.query.message,
+            ConversationMemory(festival_id=context.festival_id),
+            destination=destination, route_request_id=context.route_request_id,
+        )
+        return AgentResult(answer=result.answer, route_request_id=result.route_request_id)
+
+
+class _Dispatch:
+    def __init__(self, owner):
+        self.owner = owner
+
+    def run(self, job, step):
+        return self.owner._dispatch(job, step)

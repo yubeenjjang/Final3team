@@ -1,0 +1,946 @@
+"""일회용 PostgreSQL 035와 모의 A-2. 외부 공급원이나 모델을 호출하지 않습니다."""
+
+import asyncio
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from threading import Barrier
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+
+from agents.a19_plan import build_a19_select_payload
+from api.auth import state
+from api.auth.tokens import issue_access_token
+from api.errors import ApiError
+from api.main import app
+from api.schemas.healing import DetectionInput, RouteMetricInput
+from api.services import healing
+from shared.db import session as sessions
+
+pytestmark = pytest.mark.db
+ADMIN = "/api/v1/admin"
+R2 = "bounded_queue_adjust"
+R1 = "singleflight_enable"
+
+
+@pytest.fixture
+def healing_db(monkeypatch, use_user_db):
+    engine = create_engine(os.environ["TEST_DB_URL"], hide_parameters=True)
+    app_url = make_url(os.environ["TEST_DB_APP_URL"]).set(drivername="postgresql+psycopg")
+    user_engine = use_user_db(app_url)
+    monkeypatch.setattr(sessions, "_service_engine", lambda: engine)
+    monkeypatch.setattr(state, "get_auth_state", lambda: state.MemoryAuthState())
+    monkeypatch.setenv("AUTH_PROVIDER", "db")
+    monkeypatch.setenv("JWT_SECRET", uuid4().hex + uuid4().hex)
+    actors = {role: uuid4() for role in ("user", "operator", "admin")}
+    with engine.begin() as db:
+        for role, uid in actors.items():
+            db.execute(text("INSERT INTO public.users(user_id,email,password_hash) VALUES (:uid,:email,'!')"),
+                       dict(uid=uid, email=f"{uid}@example.test"))
+            db.execute(text("INSERT INTO public.profiles (user_id, role) VALUES (:uid, :role)"),
+                       dict(uid=uid, role=role))
+
+    def headers(role="operator", **extra):
+        token = issue_access_token(actors[role], "admin", datetime.now(timezone.utc), 300)
+        return {"Authorization": f"Bearer {token}", **extra}
+
+    yield engine, headers, actors
+    # Append-only operational rows are isolated by simulation ID. The test DB is discarded.
+    asyncio.run(user_engine.dispose())
+    engine.dispose()
+
+
+def metric(at, phase="fault", *, p95=4200, queue=12):
+    healthy = phase in {"baseline", "after_action"}
+    return RouteMetricInput(
+        phase=phase, window_at=at, p95_ms=p95, p50_ms=1700, internal_p95_ms=p95 - 400, upstream_p95_ms=400,
+        queue_depth_max=queue, inflight_max=20, offered_requests=20, accepted_count=20 if healthy else 19,
+        valid_completed_count=19 if healthy else 18, rejections=0 if healthy else 1,
+        timeouts=0 if healthy else 1, errors=0, unique_route_keys=18,
+        duplicate_ratio=0.1, backend_execution_count=19, shared_request_count=0, cache_hits=0, is_mock=True,
+    )
+
+
+def live_metric(at, **kwargs):
+    return metric(at, "live", **kwargs).model_copy(update={"is_mock": False})
+
+
+@pytest.fixture
+def make_simulation(healing_db):
+    engine, _, _ = healing_db
+
+    def create():
+        sid = f"sim_{uuid4().hex[:20]}"
+        start = datetime.now(timezone.utc).replace(second=0, microsecond=0) - timedelta(minutes=15)
+        with engine.begin() as db:
+            db.execute(text("""
+                INSERT INTO public.load_simulations
+                    (simulation_id, idempotency_key, comparison_arm, scenario, concurrency,
+                     offered_requests, duration_s, unique_route_keys, cache_state, code_version, started_at)
+                VALUES (:sid, :sid, 'A1', 'unique_keys', 20, 60, 600, 54, 'cold', 'test', :started)
+            """), dict(sid=sid, started=start - timedelta(minutes=1)))
+        return sid, start
+
+    return create
+
+
+def detection_window(start, *, normal=True):
+    return DetectionInput(
+        from_at=start, to_at=start + timedelta(seconds=30), sample_count=54, p95_ms=4375,
+        threshold_exceeded_for_s=30, sample_status="valid", upstream_status="normal" if normal else "degraded",
+    )
+
+
+@pytest.fixture
+def make_incident(make_simulation):
+    def create(*, empty=False, normal=True):
+        sid, start = make_simulation()
+        detection = detection_window(start, normal=normal)
+        iid = healing.record_detection(
+            detection=detection, detection_rule="p95_ms > 3000 for 30s", simulation_id=sid, test_mode=True,
+            detected_at=detection.to_at, metrics=[] if empty else [
+                metric(start - timedelta(seconds=10), "baseline", p95=1400),
+                metric(start, p95=3800), metric(start + timedelta(seconds=10), p95=4900),
+                metric(start + timedelta(seconds=20), p95=4250, queue=13),
+            ], metrics_baseline={"p95_ms": 1400, "valid_route_rate": 0.95, "rejections": 0, "timeouts": 0},
+            metrics_before={"valid_route_rate": 0.9},
+        )
+        return iid, sid, start
+
+    return create
+
+
+def urls(iid):
+    detail = f"{ADMIN}/incidents/{iid}"
+    return detail, detail + "/allowed-actions", detail + "/recovery-plans"
+
+
+def plan_body(refs, **patch):
+    return {"decision": "select", "action": R2, "reasons": ["내부 큐 대기 확인"],
+            "rejected_actions": [{"action": R1, "reason": "독립 토글 준비 전"}], "evidence_refs": refs, **patch}
+
+
+def refs_for(iid):
+    return healing.incident_detail(iid).detection["evidence_refs"]
+
+
+def detect_live(start, refs):
+    detection = detection_window(start)
+    return healing.record_detection(detection=detection, metric_ids=refs, detected_at=detection.to_at,
+                                    detection_rule="p95_ms > 3000 for 30s")
+
+
+def test_record_route_metric_is_retry_safe_and_visible_to_a16(client, healing_db, monkeypatch):
+    engine, headers, _ = healing_db
+    start = datetime(2025, 1, 10, tzinfo=timezone.utc)
+    end = start + timedelta(seconds=10)
+    monkeypatch.setattr(healing, "now", lambda: end)
+    item = live_metric(start, p95=4381.123456789012).model_copy(update={"duplicate_ratio": 1 / 3})
+    ref = healing.record_route_metric(item)
+    assert ref.startswith("rqm_") and healing.record_route_metric(item) == ref
+    same_at = start.astimezone(timezone(timedelta(hours=9)))
+    assert healing.record_route_metric(item.model_copy(update={"window_at": same_at})) == ref
+    with pytest.raises(ValueError, match="다른 지표 값"):
+        healing.record_route_metric(item.model_copy(update={"upstream_p95_ms": None}))
+    with pytest.raises(ValueError, match="다른 지표 값"):
+        healing.record_route_metric(item.model_copy(update={"duplicate_ratio": 0.334}))
+    with engine.connect() as db:
+        stored = db.execute(text("""
+            SELECT incident_id, simulation_id, is_mock FROM public.route_query_metrics
+            WHERE window_at = :start AND phase = 'live' AND simulation_id IS NULL
+        """), {"start": start}).one()
+    assert tuple(stored) == (None, None, False)
+    response = client.get(ADMIN + "/route-metrics", headers=headers(), params={
+        "from": start.isoformat(), "to": end.isoformat(), "window": "10s", "phase": "live",
+    })
+    assert response.status_code == 200
+    series = response.json()["series"]
+    assert len(series) == 1 and series[0]["metric_id"] == ref
+    assert series[0]["p95_ms"] == item.p95_ms and series[0]["duplicate_ratio"] == 0.3333
+
+
+def test_record_route_metric_concurrent_retries_store_one_row(healing_db, monkeypatch):
+    engine, _, _ = healing_db
+    start = datetime(2025, 1, 11, tzinfo=timezone.utc)
+    monkeypatch.setattr(healing, "now", lambda: start + timedelta(seconds=10))
+    item = live_metric(start)
+    gate = Barrier(2)
+
+    def save():
+        gate.wait(timeout=5)
+        return healing.record_route_metric(item)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first, second = executor.submit(save), executor.submit(save)
+        assert first.result(timeout=10) == second.result(timeout=10)
+    with engine.connect() as db:
+        assert db.scalar(text("""
+            SELECT count(*) FROM public.route_query_metrics
+            WHERE phase = 'live' AND simulation_id IS NULL AND window_at = :at
+        """), {"at": start}) == 1
+
+
+@pytest.mark.parametrize(("offset", "message"), [
+    (0, "완료된"), (10, "완료된"), (-11, "10초 경계"), (-19.999999, "10초 경계"),
+], ids=["open-window", "future", "non-boundary", "fractional"])
+def test_record_route_metric_rejects_invalid_windows(monkeypatch, offset, message):
+    at = datetime(2025, 1, 12, tzinfo=timezone.utc)
+    monkeypatch.setattr(healing, "now", lambda: at + timedelta(seconds=9))
+    item = live_metric(at).model_copy(update={"window_at": at + timedelta(seconds=offset)})
+    with pytest.raises(ValueError, match=message):
+        healing.record_route_metric(item)
+
+
+def test_live_detection_links_existing_rows_and_keeps_evidence_in_range(healing_db):
+    engine, _, _ = healing_db
+    start = datetime(2025, 1, 13, tzinfo=timezone.utc)
+    rows = [live_metric(start + timedelta(seconds=offset)) for offset in (-10, 0, 10, 20)]
+    earlier, *refs = [healing.record_route_metric(row) for row in rows]
+    iid = detect_live(start, [*reversed(refs), earlier])
+    assert refs_for(iid) == refs
+    assert healing.record_route_metric(rows[-1]) == refs[-1]
+    with engine.connect() as db:
+        linked = db.scalars(text("""
+            SELECT metric_id FROM public.route_query_metrics WHERE incident_id = :iid ORDER BY window_at
+        """), {"iid": iid}).all()
+    assert [f"rqm_{mid}" for mid in linked] == [earlier, *refs]
+    with pytest.raises(ValueError, match="이미 다른 사건"):
+        detect_live(start, refs)
+    assert refs_for(iid) == refs
+
+
+def test_only_one_concurrent_detection_can_claim_saved_rows(healing_db):
+    start = datetime(2025, 1, 14, tzinfo=timezone.utc)
+    refs = [healing.record_route_metric(live_metric(start + timedelta(seconds=offset))) for offset in (0, 10, 20)]
+    gate = Barrier(2)
+
+    def detect(ids):
+        gate.wait(timeout=5)
+        return detect_live(start, ids)
+
+    incidents = []
+    errors = []
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [executor.submit(detect, ids) for ids in (refs, refs[::-1])]
+        for job in futures:
+            error = job.exception(timeout=10)
+            if error is None:
+                incidents.append(job.result())
+            else:
+                errors.append(error)
+    assert len(incidents) == len(errors) == 1
+    assert isinstance(errors[0], ValueError) and "이미 다른 사건" in str(errors[0])
+    assert refs_for(incidents[0]) == refs
+
+
+@pytest.mark.parametrize(("phase", "is_mock", "use_simulation", "message"), [
+    (None, False, False, "찾을 수 없어요"),
+    ("fault", False, False, "시험 ID·분류"),
+    ("live", True, False, "시험 ID·분류"),
+    ("live", False, True, "시험 ID·분류"),
+], ids=["missing", "wrong-phase", "wrong-mock", "wrong-simulation"])
+def test_live_detection_rejects_invalid_saved_rows(healing_db, make_simulation, phase, is_mock,
+                                                   use_simulation, message):
+    engine, _, _ = healing_db
+    sid, _ = make_simulation()
+    start = datetime(2025, 1, 15, tzinfo=timezone.utc)
+    refs = ["rqm_9223372036854775807"]
+    if phase is not None:
+        # A legacy or manually inserted row may bypass the normal write validation.
+        with healing.store.transaction() as db:
+            item = metric(start, phase).model_copy(update={"is_mock": is_mock})
+            mid = healing.store.add_metric(db, item, sid if use_simulation else None)
+        refs = [f"rqm_{mid}"]
+    with pytest.raises(ValueError, match=message):
+        detect_live(start, refs)
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM public.incident_logs WHERE detected_at = :at"),
+                         {"at": start + timedelta(seconds=30)}) == 0
+
+
+def test_purge_unlinked_route_metrics_preserves_linked_and_non_live_rows(healing_db, make_simulation, monkeypatch):
+    engine, _, _ = healing_db
+    sid, _ = make_simulation()
+    start = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    refs = [healing.record_route_metric(live_metric(start + timedelta(seconds=offset)))
+            for offset in (-10, 0, 30)]
+    iid = detect_live(start, refs[1:2])
+    simulated = healing.record_route_metric(metric(start, "baseline"), simulation_id=sid, test_mode=True)
+    monkeypatch.setattr(healing, "now", lambda: start + timedelta(days=1, seconds=30))
+    assert healing.purge_unlinked_route_metrics(timedelta(days=1)) == 1
+    assert healing.purge_unlinked_route_metrics(timedelta(days=1)) == 0
+    with engine.connect() as db:
+        found = db.execute(text("""
+            SELECT metric_id, incident_id FROM public.route_query_metrics WHERE metric_id = ANY(:ids)
+        """), {"ids": [int(ref[4:]) for ref in [*refs, simulated]]}).all()
+    assert {f"rqm_{mid}": incident_id for mid, incident_id in found} == {
+        refs[1]: iid, refs[2]: None, simulated: None,
+    }
+
+
+def add_diagnosis_case(db, sid, start, metric_ids, evidence_ids):
+    iid = f"inc_{uuid4().hex[:20]}"
+    detection = detection_window(start)
+    snapshot = {"detection": {**detection.model_dump(mode="json", by_alias=True),
+                              "evidence_refs": [f"rqm_{mid}" for mid in evidence_ids]}}
+    healing.store.add_incident(db, iid, "internal_route", sid, True, "test", detection.to_at, snapshot)
+    healing.store.link_metrics(db, iid, metric_ids)
+    return iid
+
+
+def counts(engine, iid):
+    with engine.connect() as db:
+        return tuple(db.execute(text("""
+            SELECT (SELECT count(*) FROM public.recovery_plans WHERE incident_id = :iid),
+                   (SELECT count(*) FROM public.recovery_reservations WHERE incident_id = :iid),
+                   (SELECT count(*) FROM public.recovery_attempts WHERE incident_id = :iid)
+        """), {"iid": iid}).one())
+
+
+def request_plan(client, headers, url, body, *, role="operator", key=None, trace="req_first"):
+    return client.post(url, json=body, headers=headers(
+        role, **{"Idempotency-Key": str(key or uuid4()), "X-Request-ID": trace}))
+
+
+def assert_error(response, status, code):
+    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+
+
+def test_a2_end_to_end(client, healing_db, make_incident, monkeypatch):
+    engine, headers, actors = healing_db
+    iid, sid, start = make_incident()
+    detail_url, allowed_url, plan_url = urls(iid)
+    metrics_url = ADMIN + "/route-metrics"
+    auth = headers()
+    first = client.get(detail_url, headers=auth).json()
+    assert first["status"] == "open" and first["comparison_arm"] == "A1" and first["final_mode"] is None
+    assert first["metrics_baseline"]["p95_ms"] == 1400
+    assert first["metrics_before"]["p95_ms"] == 4375 and first["diagnosis"] is None
+    fault = client.get(metrics_url, params={"incident_id": iid, "simulation_id": sid,
+                                            "phase": "fault", "window": "10s"}, headers=auth).json()
+    assert [p["p95_ms"] for p in fault["series"]] == [3800, 4900, 4250]
+    assert fault["evidence_refs"] == first["detection"]["evidence_refs"]
+    assert "impact_30s" not in first and "impact_30s" not in first["detection"]
+    assert "impact_30s" not in fault and "impact_30s" not in fault["series"][-1]
+    inputs = healing.build_diagnosis_input(iid)
+    assert inputs["metric_id"] == fault["series"][-1]["metric_id"] != fault["series"][1]["metric_id"]
+    assert inputs["evidence_refs"] == [inputs["metric_id"]]
+    assert inputs["queue_depth"] == 13 and inputs["upstream_status"] == "normal" and inputs["p95_ms"] == 4375
+    assert inputs["sample_count"] == 54 and inputs["internal_p95_ms"] == 3850
+    diagnosis_run, recovery_run = (f"ar_{uuid4().hex[:20]}" for _ in range(2))
+    with engine.begin() as db:
+        for name, run in (("diagnosis", diagnosis_run), ("recovery", recovery_run)):
+            db.execute(text("""
+                INSERT INTO public.agent_runs(agent_run_id,incident_id,agent_name,status,started_at,ended_at)
+                VALUES (:run,:iid,:name,'ok',:at,:at)
+            """), dict(run=run, iid=iid, name=name, at=start + timedelta(seconds=32)))
+    clock = [start + timedelta(seconds=33)]
+    monkeypatch.setattr(healing, "now", lambda: clock[0])
+    diag_id = healing.record_diagnosis(
+        iid, verified_facts={"queue_depth": 13}, hypotheses=["내부 용량 포화"], unknowns=[],
+        evidence_refs=inputs["evidence_refs"], affected_features=["return_route"], agent_run_id=diagnosis_run,
+    )
+    assert client.get(detail_url, headers=auth).json()["diagnosis"]["diagnostic_id"] == diag_id
+    allowed = client.get(allowed_url, headers=auth).json()
+    assert [item["action"] for item in allowed["allowed"]] == [R2]
+    assert next(item["reason"] for item in allowed["not_allowed"] if item["action"] == R1) == "독립 토글 준비 전"
+    assert allowed["limits"] == {"attempts_used": 0, "max_active_actions": 1, "max_attempts_per_incident": 3}
+    diagnosis = {"incident_id": iid, "decision": "diagnosed", "cause": "capacity",
+                 "evidence_refs": [inputs["metric_id"], diag_id]}
+    proposal = {"incident_id": iid, "decision": "select", "action": R2, "policy_version": allowed["policy_version"],
+                "evidence_refs": diagnosis["evidence_refs"], "reason": "내부 큐 증가",
+                "rejected_actions": [{"action": R1, "reason": "독립 토글 준비 전"}]}
+    body = build_a19_select_payload(diagnosis, allowed, proposal)
+    key = uuid4()
+    submitted = request_plan(client, headers, plan_url, body, key=key)
+    assert submitted.status_code == 202
+    receipt = submitted.json()
+    attempt_id = receipt["attempt_id"]
+    reserved = client.get(detail_url, headers=auth).json()
+    assert reserved["status"] == "recovering" and reserved["recovery_attempts"] == []
+    assert reserved["recovery_plans"][0]["attempt_id"] == attempt_id
+    assert reserved["recovery_plans"][0]["reservation_status"] == "reserved"
+    assert reserved["recovery_plans"][0]["request_id"] == "req_first"
+    assert counts(engine, iid) == (1, 1, 0)
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT submitted_by FROM public.recovery_plans WHERE plan_id = :pid"),
+                         {"pid": receipt["plan_id"]}) == actors["operator"]
+
+    clock[0] += timedelta(seconds=1)
+    with pytest.raises(ApiError) as not_claimed:
+        healing.record_application(attempt_id, enabled_at=clock[0])
+    assert not_claimed.value.code == "ATTEMPT_NOT_CLAIMED"
+    assert healing.healing_service.claim_reservation(attempt_id)["status"] == "claimed"
+    restarted = healing.HealingService(healing.MockA2Policy())
+    assert restarted.claim_reservation(attempt_id) is None
+    assert healing.get_reservation(attempt_id)["action_enabled_at"] is None
+    assert counts(engine, iid) == (1, 1, 0)
+    enabled = start + timedelta(seconds=40)
+    clock[0] = enabled
+    # The simulated executor confirms the action by ID before recording the applied state.
+    simulated_applied = {attempt_id: enabled}
+    applied = healing.record_application(attempt_id, enabled_at=simulated_applied[attempt_id])
+    assert restarted.claim_reservation(attempt_id) is None
+    assert healing.get_reservation(attempt_id)["action_enabled_at"] == enabled
+    assert healing.record_application(attempt_id, enabled_at=enabled) == applied
+    active = client.get(allowed_url, headers=auth).json()
+    assert active["active_actions"][0]["attempt_id"] == attempt_id and active["limits"]["attempts_used"] == 1
+
+    validated = enabled + timedelta(minutes=5)
+    clock[0] = validated
+    post_action = [
+        metric(start + timedelta(seconds=sec), "after_action", p95=1800, queue=3)
+        for sec in range(40, 340, 10)
+    ]
+    healing.record_validation(
+        attempt_id, validated_at=validated, result="improved", stop_reason="improved",
+        after_metrics={"p95_ms": 1800, "valid_route_rate": 0.95, "duration_s": 300, "rejections": 0, "timeouts": 0},
+        metrics=post_action,
+    )
+    validating = client.get(detail_url, headers=auth).json()
+    assert validating["status"] == "validating" and validating["recovery_attempts"][0]["attempt_id"] == attempt_id
+    assert validating["recovery_attempts"][0]["validation_result"] == "improved"
+    healing.record_rollback(attempt_id, disabled_at=validated, reason="time_limit")
+    healing.close_incident(
+        iid, attempt_id=attempt_id, closed_at=validated, final_mode="normal_recovered",
+        offered_requests=600, verified_route_count=570, ui_data_mode="normal",
+    )
+    final = client.get(detail_url, headers=auth).json()
+    assert final["status"] == "closed" and final["final_mode"] == "normal_recovered"
+    assert final["recovery_plans"][0]["attempt_id"] == final["recovery_attempts"][0]["attempt_id"] == attempt_id
+    assert final["recovery_plans"][0]["reservation_status"] == "applied"
+    assert final["recovery_attempts"][0]["action_disabled_at"] is not None
+    assert final["metrics_after"]["p95_ms"] == 1800 and len(final["metrics_after"]["evidence_refs"]) == 30
+    assert [event["note"] for event in final["status_history"] if event["ref_id"] == attempt_id] == [
+        "reserved", "claimed", "applied", "validated", "disabled", "closed",
+    ]
+    assert {item["agent_run_id"] for item in final["agent_runs"]} == {diagnosis_run, recovery_run}
+    assert_error(client.get(allowed_url, headers=auth), 409, "INCIDENT_CLOSED")
+    assert_error(request_plan(client, headers, plan_url, body), 409, "INCIDENT_CLOSED")
+    clock[0] = validated + timedelta(days=30)
+    replay = request_plan(client, headers, plan_url, body, key=key, trace="req_late")
+    assert replay.status_code == 202 and replay.json() == receipt
+    assert_error(request_plan(client, headers, plan_url, body, role="admin", key=key), 409, "IDEMPOTENCY_CONFLICT")
+    assert counts(engine, iid) == (1, 1, 1)
+
+
+def test_metrics_filters_empty_missing_ids_and_aggregation(client, healing_db, make_incident):
+    _, headers, _ = healing_db
+    iid, sid, start = make_incident()
+    other, other_sid, _ = make_incident()
+    url = ADMIN + "/route-metrics"
+    auth = headers("admin")
+    assert_error(client.get(urls("inc_Missing")[0], headers=auth), 404, "INCIDENT_NOT_FOUND")
+    assert_error(client.get(url, params={"incident_id": "inc_Missing"}, headers=auth), 404, "INCIDENT_NOT_FOUND")
+    assert_error(client.get(url, params={"simulation_id": "sim_Missing"}, headers=auth), 404, "SIMULATION_NOT_FOUND")
+    assert_error(client.get(url, params={"incident_id": other, "simulation_id": sid}, headers=auth), 422,
+                 "VALIDATION_ERROR")
+    assert_error(client.get(url, params={"from": (start - timedelta(days=2)).isoformat(),
+                                          "to": start.isoformat()}, headers=auth), 422, "VALIDATION_ERROR")
+    result = client.get(url, params={"incident_id": iid, "phase": "after_action"}, headers=auth).json()
+    assert result["series"] == result["evidence_refs"] == []
+    assert all(value is None for value in result["summary"].values())
+    for window in ("1m", "5m", "15m"):
+        result = client.get(url, params={"simulation_id": other_sid, "phase": "fault", "window": window},
+                            headers=auth).json()
+        assert result["p95_aggregation"] == "max_of_windows" and len(result["series"]) == 1
+        point = result["series"][0]
+        assert (point["offered_requests"], point["valid_route_rate"], point["p95_ms"]) == (60, 0.9, 4900)
+        assert point["p50_ms"] is point["metric_id"] is point["unique_route_keys"] is point["duplicate_ratio"] is None
+        assert result["evidence_refs"] == refs_for(other)
+    result = client.get(url, params={"incident_id": iid, "window": "10s", "from": start.isoformat(),
+                                    "to": (start + timedelta(seconds=19)).isoformat()}, headers=auth).json()
+    assert result["evidence_refs"] == refs_for(iid)[:1]
+
+
+@pytest.mark.parametrize("id_param", ["incident_id", "simulation_id"])
+def test_metrics_caps_long_default_period(client, healing_db, make_incident, monkeypatch, id_param):
+    _, headers, _ = healing_db
+    iid, sid, start = make_incident()
+    end = start + timedelta(hours=30)
+    monkeypatch.setattr(healing, "now", lambda: end)
+    url = ADMIN + "/route-metrics"
+    params = {id_param: iid if id_param == "incident_id" else sid}
+    cutoff = end - timedelta(hours=24)
+    with healing.store.transaction() as db:
+        recent = healing.store.add_metric(db, metric(cutoff), sid, iid)
+
+    response = client.get(url, params=params, headers=headers())
+    assert response.status_code == 200
+    result = response.json()
+    assert datetime.fromisoformat(result["from"]) == cutoff
+    assert datetime.fromisoformat(result["to"]) == end
+    assert result["evidence_refs"] == [f"rqm_{recent}"]
+
+    for bounds in ({"from": start.isoformat()}, {"to": end.isoformat()},
+                   {"from": start.isoformat(), "to": end.isoformat()}):
+        assert_error(client.get(url, params={**params, **bounds}, headers=headers()), 422, "VALIDATION_ERROR")
+
+
+def test_http_auth_and_reservation_rls(client, healing_db, make_incident):
+    engine, headers, actors = healing_db
+    iid, _, _ = make_incident()
+    detail, allowed, plans = urls(iid)
+    params = {"Idempotency-Key": str(uuid4())}
+    body = plan_body(refs_for(iid))
+    for url in (detail, allowed, ADMIN + "/route-metrics"):
+        assert_error(client.get(url), 401, "UNAUTHORIZED")
+        assert_error(client.get(url, headers=headers("user")), 403, "FORBIDDEN")
+    assert_error(client.post(plans, json=body, headers=params), 401, "UNAUTHORIZED")
+    assert_error(client.post(plans, json=body, headers=headers("user", **params)), 403, "FORBIDDEN")
+    assert counts(engine, iid) == (0, 0, 0)
+    response = request_plan(client, headers, plans, body, role="admin")
+    assert response.status_code == 202
+    app_engine = create_engine(os.environ["TEST_DB_APP_URL"], hide_parameters=True)
+    try:
+        for role, visibility in (("user", 0), ("operator", 1), ("admin", 1)):
+            with app_engine.begin() as db:
+                db.execute(text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(actors[role])})
+                assert db.scalar(text("SELECT count(*) FROM public.recovery_reservations WHERE incident_id = :iid"),
+                                 {"iid": iid}) == visibility
+                assert not db.scalar(text("SELECT has_table_privilege('public.recovery_reservations', 'INSERT')"))
+    finally:
+        app_engine.dispose()
+
+
+def test_rejections_and_decisions_without_execution(client, healing_db, make_incident):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    other, _, _ = make_incident()
+    _, _, url = urls(iid)
+    refs = refs_for(iid)
+    with engine.connect() as db:
+        baseline_id = db.scalar(text("SELECT metric_id FROM public.route_query_metrics WHERE incident_id = :iid "
+                                     "AND phase = 'baseline'"), {"iid": iid})
+    for invalid in ([], ["rqm_9223372036854775808"], ["rqm_00001"], [f"rqm_{baseline_id}"], refs_for(other),
+                    [refs[0], "diag_Missing"], ["diag_abc\x00def"]):
+        assert_error(request_plan(client, headers, url, plan_body(invalid)), 400, "EVIDENCE_REQUIRED")
+    assert_error(request_plan(client, headers, url, plan_body(refs, action=R1, rejected_actions=[])),
+                 403, "ACTION_NOT_ALLOWED")
+    assert_error(request_plan(client, headers, url, plan_body(
+        refs, stop_condition={"max_minutes": 6, "rollback_if": "거절 증가"},
+    )), 409, "POLICY_LIMIT_EXCEEDED")
+    assert counts(engine, iid) == (0, 0, 0)
+    for decision in ("defer", "reject"):
+        response = request_plan(client, headers, url, plan_body(refs, decision=decision, action=None))
+        assert response.status_code == 201 and response.json()["attempt_id"] is None
+    assert counts(engine, iid) == (2, 0, 0)
+    assert any(item["note"] == "ACTION_NOT_ALLOWED" for item in healing.incident_detail(iid).status_history)
+    no_rows, _, _ = make_incident(empty=True)
+    assert healing.build_diagnosis_input(no_rows) is None
+    assert_error(request_plan(client, headers, urls("inc_Missing")[2], plan_body(refs)), 404, "INCIDENT_NOT_FOUND")
+
+
+@pytest.mark.parametrize("phase", ["baseline", "after_action"])
+def test_a16_returns_comparison_metric_refs_but_a19_rejects_them(client, healing_db, make_incident, phase):
+    engine, headers, _ = healing_db
+    iid, sid, start = make_incident()
+    with healing.store.transaction() as db:
+        metric_id = healing.store.add_metric(db, metric(start + timedelta(seconds=20), phase), sid, iid)
+    ref = f"rqm_{metric_id}"
+    metrics = client.get(ADMIN + "/route-metrics", params={"incident_id": iid, "phase": phase}, headers=headers())
+    assert metrics.status_code == 200
+    assert ref in metrics.json()["evidence_refs"]
+    diagnosis = healing.build_diagnosis_input(iid)
+    assert diagnosis["metric_id"] == refs_for(iid)[-1] and diagnosis["phase"] == "fault"
+    assert_error(request_plan(client, headers, urls(iid)[2], plan_body([diagnosis["metric_id"], ref])),
+                 400, "EVIDENCE_REQUIRED")
+    assert counts(engine, iid) == (0, 0, 0)
+
+
+def test_diagnosis_impact_aggregates_three_windows(healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, start = make_incident()
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.route_query_metrics
+            SET offered_requests = 40, accepted_count = 36, valid_completed_count = 30,
+                rejections = 4, timeouts = 5, errors = 1, unique_route_keys = 4, duplicate_ratio = 0.9
+            WHERE incident_id = :iid AND window_at = :start
+        """), dict(iid=iid, start=start))
+    refs = refs_for(iid)
+    inputs = healing.build_diagnosis_input(iid)
+    detection = inputs["detection"]
+    assert inputs["metric_id"] == refs[-1] and inputs["evidence_refs"] == [refs[-1]]
+    assert (inputs["offered_requests"], inputs["valid_completed_count"], inputs["rejections"],
+            inputs["timeouts"], inputs["duplicate_ratio"]) == (20, 18, 1, 1, 0.1)
+    assert inputs["impact_30s"] == {
+        "from": detection["from"], "to": detection["to"], "complete": True, "metric_ids": refs,
+        "offered_requests": 80, "accepted_count": 74, "valid_completed_count": 66,
+        "rejections": 6, "timeouts": 7, "errors": 1,
+        "valid_completed_rate": 0.825, "error_rate": 0.175,
+        "duplicate_ratio_lower_bound": 0.5,
+        "duplicate_ratio_rule": "1 - sum(unique_route_keys)/sum(offered_requests)",
+    }
+
+
+def test_diagnosis_baseline_aggregates_preceding_live_windows(healing_db, make_simulation):
+    sid, _ = make_simulation()
+    start = datetime(2025, 1, 16, tzinfo=timezone.utc)
+    refs = []
+    for offset, p95, queue, inflight, upstream in [
+        (-30, 700, 1, 4, 120), (-20, 600, 3, 5, 180), (-10, 500, 2, 6, None),
+    ]:
+        item = live_metric(start + timedelta(seconds=offset), p95=p95, queue=queue).model_copy(update={
+            "inflight_max": inflight, "upstream_p95_ms": upstream,
+        })
+        refs.append(healing.record_route_metric(item))
+    healing.record_route_metric(live_metric(start - timedelta(seconds=40), p95=9000))
+    healing.record_route_metric(live_metric(start - timedelta(seconds=20), p95=9000), simulation_id=sid)
+    impact_refs = [healing.record_route_metric(live_metric(start + timedelta(seconds=offset)))
+                   for offset in (0, 10, 20)]
+    iid = detect_live(start, [*impact_refs, refs[-1]])
+
+    inputs = healing.build_diagnosis_input(iid)
+    assert inputs["baseline_30s"] == {
+        "from": (start - timedelta(seconds=30)).isoformat(), "to": inputs["detection"]["from"],
+        "metric_ids": refs, "complete": True,
+        "offered_requests": 60, "accepted_count": 57, "valid_completed_count": 54,
+        "rejections": 3, "timeouts": 3, "errors": 0, "valid_completed_rate": 0.9, "error_rate": 0.1,
+        "p95_ms": 700, "internal_p95_ms": 300, "upstream_p95_ms": 180, "queue_depth_max": 3, "inflight_max": 6,
+    }
+    assert inputs["impact_30s"]["metric_ids"] == impact_refs and inputs["impact_30s"]["complete"] is True
+    assert inputs["evidence_refs"] == impact_refs[-1:]
+    assert inputs["detection_rule"] == healing.incident_detail(iid).detection_rule == "p95_ms > 3000 for 30s"
+    assert inputs["threshold_exceeded_for_s"] == inputs["detection"]["threshold_exceeded_for_s"] == 30
+    assert inputs["inflight_max"] == 20 and inputs["configured_concurrency_limit"] is None
+    assert inputs["configured_concurrency_limit_reason"]
+
+
+@pytest.mark.parametrize("has_window", [True, False], ids=["partial", "empty"])
+def test_diagnosis_baseline_reports_only_observed_values(healing_db, has_window):
+    start = datetime(2025, 1, 17 if has_window else 18, tzinfo=timezone.utc)
+    foreign = healing.record_route_metric(live_metric(start - timedelta(seconds=30)))
+    detect_live(start - timedelta(seconds=40), [foreign])
+    refs = []
+    if has_window:
+        item = live_metric(start - timedelta(seconds=20)).model_copy(update={
+            "offered_requests": 0, "accepted_count": 0, "valid_completed_count": 0, "rejections": 0,
+            "timeouts": 0, "errors": 0, "unique_route_keys": 0, "p95_ms": None, "internal_p95_ms": None,
+            "upstream_p95_ms": None, "queue_depth_max": None, "inflight_max": 0,
+        })
+        refs.append(healing.record_route_metric(item))
+    iid = detect_live(start, [healing.record_route_metric(live_metric(start + timedelta(seconds=20)))])
+
+    baseline = healing.build_diagnosis_input(iid)["baseline_30s"]
+    assert datetime.fromisoformat(baseline["from"]) == start - timedelta(seconds=30)
+    assert datetime.fromisoformat(baseline["to"]) == start
+    assert baseline["complete"] is False and baseline["metric_ids"] == refs
+    for key in ("offered_requests", "accepted_count", "valid_completed_count", "rejections", "timeouts", "errors",
+                "inflight_max"):
+        assert baseline[key] == (0 if has_window else None)
+    for key in ("valid_completed_rate", "error_rate", "p95_ms", "internal_p95_ms", "upstream_p95_ms", "queue_depth_max"):
+        assert baseline[key] is None
+
+
+def test_diagnosis_baseline_reads_only_baseline_phase_for_simulation(make_simulation):
+    sid, start = make_simulation()
+    past = start - timedelta(seconds=30)
+    refs = [healing.record_route_metric(metric(past + timedelta(seconds=offset), "baseline", p95=1500),
+                                        simulation_id=sid, test_mode=True) for offset in (0, 10, 20)]
+    healing.record_route_metric(metric(past, "fault", p95=9000), simulation_id=sid, test_mode=True)
+    impact_ref = healing.record_route_metric(metric(start + timedelta(seconds=20)), simulation_id=sid, test_mode=True)
+    iid = healing.record_detection(detection=detection_window(start), metric_ids=[refs[0], impact_ref],
+                                   detection_rule="simulated", simulation_id=sid, test_mode=True)
+
+    assert refs_for(iid) == [impact_ref]
+    baseline = healing.build_diagnosis_input(iid)["baseline_30s"]
+    assert baseline["metric_ids"] == refs and baseline["complete"] is True
+    assert baseline["p95_ms"] == 1500 and baseline["offered_requests"] == 60
+
+
+def test_diagnosis_impact_filters_phase_evidence_incident_and_window(make_simulation, make_incident):
+    sid, start = make_simulation()
+    other, other_sid, _ = make_incident(empty=True)
+    last_window = start + timedelta(seconds=20)
+    with healing.store.transaction() as db:
+        last = healing.store.add_metric(db, metric(last_window), sid)
+        first = healing.store.add_metric(db, metric(start), sid)
+        middle = healing.store.add_metric(db, metric(start + timedelta(seconds=10)), sid)
+        baseline = healing.store.add_metric(db, metric(last_window, "baseline"), sid)
+        after = healing.store.add_metric(db, metric(last_window, "after_action"), sid)
+        foreign = healing.store.add_metric(db, metric(last_window), other_sid, other)
+        outside = healing.store.add_metric(db, metric(start + timedelta(seconds=30)), sid)
+        unreferenced = healing.store.add_metric(db, metric(last_window, "live"), sid)
+        iid = add_diagnosis_case(
+            db, sid, start, [first, middle, last, baseline, after, outside, unreferenced],
+            [baseline, after, foreign, outside, last, middle, first],
+        )
+
+    refs = [f"rqm_{mid}" for mid in (first, middle, last)]
+    inputs = healing.build_diagnosis_input(iid)
+    assert inputs["metric_id"] == refs[-1] and inputs["evidence_refs"] == [refs[-1]]
+    impact = inputs["impact_30s"]
+    assert impact["complete"] is True and impact["metric_ids"] == refs
+    assert impact["offered_requests"] == 60
+
+
+def test_diagnosis_impact_reports_partial_totals_for_missing_window(make_simulation):
+    sid, start = make_simulation()
+    with healing.store.transaction() as db:
+        ids = [healing.store.add_metric(db, metric(start + timedelta(seconds=offset)), sid) for offset in (0, 20)]
+        iid = add_diagnosis_case(db, sid, start, ids, ids)
+
+    impact = healing.build_diagnosis_input(iid)["impact_30s"]
+    assert impact["complete"] is False and impact["metric_ids"] == [f"rqm_{mid}" for mid in ids]
+    assert (impact["offered_requests"], impact["accepted_count"], impact["valid_completed_count"],
+            impact["rejections"], impact["timeouts"], impact["errors"]) == (40, 38, 36, 2, 2, 0)
+    assert impact["valid_completed_rate"] == 0.9 and impact["error_rate"] == 0.1
+    assert impact["duplicate_ratio_lower_bound"] == pytest.approx(0.1)
+
+
+def test_diagnosis_impact_counts_both_rows_in_a_duplicate_window(make_simulation):
+    sid, start = make_simulation()
+    with healing.store.transaction() as db:
+        ids = [healing.store.add_metric(db, metric(start + timedelta(seconds=offset)), sid) for offset in (0, 20)]
+        duplicate = healing.store.add_metric(db, metric(start + timedelta(seconds=20), "live"), sid)
+        iid = add_diagnosis_case(db, sid, start, [*ids, duplicate], [duplicate, *ids])
+    duplicate_ref = f"rqm_{duplicate}"
+
+    inputs = healing.build_diagnosis_input(iid)
+    assert inputs["metric_id"] == duplicate_ref and inputs["evidence_refs"] == [duplicate_ref]
+    impact = inputs["impact_30s"]
+    assert impact["complete"] is False and impact["metric_ids"] == [f"rqm_{mid}" for mid in (*ids, duplicate)]
+    assert impact["offered_requests"] == 60
+
+
+def test_diagnosis_impact_zero_offered_has_no_ratios(healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, _ = make_incident()
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.route_query_metrics
+            SET offered_requests = 0, accepted_count = 0, valid_completed_count = 0, rejections = 0,
+                timeouts = 0, errors = 0, unique_route_keys = 0, duplicate_ratio = NULL
+            WHERE incident_id = :iid AND phase = 'fault'
+        """), dict(iid=iid))
+
+    impact = healing.build_diagnosis_input(iid)["impact_30s"]
+    assert impact["complete"] is True and impact["offered_requests"] == 0
+    assert impact["valid_completed_rate"] is impact["error_rate"] is impact["duplicate_ratio_lower_bound"] is None
+
+
+@pytest.mark.parametrize("unique_keys", [100, -100])
+def test_diagnosis_impact_out_of_range_lower_bound_is_null(healing_db, make_incident, unique_keys):
+    engine, _, _ = healing_db
+    iid, _, start = make_incident()
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.route_query_metrics SET unique_route_keys = :unique_keys
+            WHERE incident_id = :iid AND window_at = :start
+        """), dict(iid=iid, start=start, unique_keys=unique_keys))
+
+    impact = healing.build_diagnosis_input(iid)["impact_30s"]
+    assert impact["complete"] is True and impact["valid_completed_rate"] == 0.9
+    assert impact["duplicate_ratio_lower_bound"] is None
+
+
+def test_a19_rejects_real_diagnosis_from_another_incident(client, healing_db, make_incident):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    other, _, _ = make_incident()
+    diagnostic_id = healing.record_diagnosis(
+        other, verified_facts={"queue_depth": 13}, hypotheses=[], unknowns=[], evidence_refs=refs_for(other),
+    )
+    assert healing.incident_detail(other).diagnosis["diagnostic_id"] == diagnostic_id
+
+    body = plan_body([*refs_for(iid), diagnostic_id])
+    assert_error(request_plan(client, headers, urls(iid)[2], body), 400, "EVIDENCE_REQUIRED")
+    assert counts(engine, iid) == (0, 0, 0)
+
+
+def test_a19_rejection_audit_identifies_submitter(client, healing_db, make_incident):
+    engine, headers, actors = healing_db
+    iid, _, _ = make_incident()
+    agent_id = f"ar_{uuid4().hex[:20]}"
+    with engine.begin() as db:
+        db.execute(text("""
+            INSERT INTO public.agent_runs(agent_run_id,incident_id,agent_name,status,started_at,ended_at)
+            VALUES (:run,:iid,'recovery','ok',now(),now())
+        """), dict(run=agent_id, iid=iid))
+    body = plan_body(refs_for(iid), action=R1, rejected_actions=[])
+    assert_error(request_plan(client, headers, urls(iid)[2], body, trace="req_operator"), 403, "ACTION_NOT_ALLOWED")
+    with pytest.raises(ApiError) as error:
+        healing.healing_service.submit_plan(
+            iid, healing.RecoveryPlanInput.model_validate(body), idempotency_key=uuid4(),
+            submitted_by=actors["operator"], request_id="req_agent", agent_run_id=agent_id,
+        )
+    assert (error.value.status, error.value.code) == (403, "ACTION_NOT_ALLOWED")
+    history = healing.incident_detail(iid).status_history
+    assert [(event["ref_id"], event["actor"]) for event in history if event["note"] == "ACTION_NOT_ALLOWED"] == [
+        ("req_operator", "operator"), ("req_agent", "recovery_agent"),
+    ]
+    assert counts(engine, iid) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("same_key", (True, False))
+def test_concurrent_submissions(healing_db, make_incident, same_key):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    body = plan_body(refs_for(iid))
+    _, _, url = urls(iid)
+    first_key = uuid4()
+    keys = (first_key, first_key if same_key else uuid4())
+    gate = Barrier(2)
+
+    def submit(index):
+        gate.wait(timeout=10)
+        with TestClient(app) as client:
+            return request_plan(client, headers, url, body, key=keys[index], trace=f"req_{index}")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = list(pool.map(submit, range(2)))
+    if same_key:
+        assert first.status_code == second.status_code == 202
+        assert first.json() == second.json()
+        with TestClient(app) as client:
+            assert_error(request_plan(client, headers, url, {**body, "reasons": ["다른 근거"]}, key=first_key),
+                         409, "IDEMPOTENCY_CONFLICT")
+    else:
+        assert sorted((first.status_code, second.status_code)) == [202, 409]
+        assert_error(next(response for response in (first, second) if response.status_code == 409),
+                     409, "DUPLICATE_PLAN")
+    assert counts(engine, iid) == (1, 1, 0)
+
+
+def test_concurrent_claims_assign_reservation_to_one_executor(client, healing_db, make_incident):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    response = request_plan(client, headers, urls(iid)[2], plan_body(refs_for(iid)))
+    assert response.status_code == 202
+    attempt_id = response.json()["attempt_id"]
+    gate = Barrier(2)
+
+    def claim():
+        executor = healing.HealingService(healing.MockA2Policy())
+        gate.wait(timeout=10)
+        return executor.claim_reservation(attempt_id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(claim) for _ in range(2)]
+        results = [future.result(timeout=10) for future in futures]
+
+    assert results.count(None) == 1
+    winner = next(result for result in results if result is not None)
+    assert winner["attempt_id"] == attempt_id and winner["status"] == "claimed"
+    assert healing.get_reservation(attempt_id)["status"] == "claimed"
+    events = healing.incident_detail(iid).status_history
+    assert [event["note"] for event in events if event["ref_id"] == attempt_id] == ["reserved", "claimed"]
+    assert counts(engine, iid) == (1, 1, 0)
+
+
+class NewPolicy(healing.MockA2Policy):
+    def evaluate(self, *args, **kwargs):
+        return super().evaluate(*args, **kwargs).model_copy(update={"policy_version": "w48-v2"})
+
+
+def test_attempt_budget_and_policy_recheck(client, healing_db, make_incident):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    _, allowed_url, url = urls(iid)
+    body = plan_body(refs_for(iid))
+    reservation = request_plan(client, headers, url, body)
+    assert reservation.status_code == 202
+    cancelled = reservation.json()["attempt_id"]
+
+    assert healing.HealingService(NewPolicy()).claim_reservation(cancelled) is None
+    assert healing.get_reservation(cancelled)["status"] == "cancelled"
+    for _ in range(3):
+        reserved = request_plan(client, headers, url, body)
+        assert reserved.status_code == 202
+        attempt_id = reserved.json()["attempt_id"]
+        claim = healing.healing_service.claim_reservation(attempt_id)
+        healing.record_application_failure(attempt_id, failed_at=claim["claimed_at"])
+    assert client.get(allowed_url, headers=headers()).json()["limits"]["attempts_used"] == 3
+    assert_error(request_plan(client, headers, url, body), 409, "POLICY_LIMIT_EXCEEDED")
+    assert counts(engine, iid) == (4, 4, 0)
+
+
+@pytest.mark.parametrize(("status", "note"), [("cancelled", "POLICY_CHANGED"), ("failed", "application_failed")])
+def test_can_close_after_unapplied_retry(client, healing_db, make_incident, status, note):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    url = urls(iid)[2]
+    body = plan_body(refs_for(iid))
+    response = request_plan(client, headers, url, body)
+    assert response.status_code == 202
+    first_id = response.json()["attempt_id"]
+    enabled = healing.healing_service.claim_reservation(first_id)["claimed_at"]
+    healing.record_application(first_id, enabled_at=enabled)
+    healing.record_rollback(first_id, disabled_at=enabled, reason="재검증 후 효과 없음")
+    healing.record_validation(first_id, validated_at=enabled, result="no_effect", stop_reason="no_effect",
+                              after_metrics={"p95_ms": 4375})
+    assert healing.incident_detail(iid).status == "validating"
+
+    response = request_plan(client, headers, url, body)
+    assert response.status_code == 202
+    second_id = response.json()["attempt_id"]
+    assert healing.incident_detail(iid).status == "recovering"
+    if status == "cancelled":
+        assert healing.HealingService(NewPolicy()).claim_reservation(second_id) is None
+    else:
+        claim = healing.healing_service.claim_reservation(second_id)
+        healing.record_application_failure(second_id, failed_at=claim["claimed_at"])
+
+    reservation = healing.get_reservation(second_id)
+    assert reservation["status"] == status
+    detail = healing.incident_detail(iid)
+    assert detail.status == "validating"
+    event = detail.status_history[-1]
+    assert (event["from"], event["to"], event["note"], event["ref_id"]) == ("recovering", "validating", note, second_id)
+    healing.close_incident(iid, attempt_id=first_id, closed_at=reservation["completed_at"], final_mode="unresolved",
+                           offered_requests=60, verified_route_count=54, ui_data_mode="degraded")
+    detail = healing.incident_detail(iid)
+    assert detail.status == "closed" and detail.final_mode == "unresolved"
+    assert detail.status_history[-1]["ref_id"] == first_id
+    assert counts(engine, iid) == (2, 2, 1)
+
+
+def test_invalid_application_time_is_not_a_store_error(client, healing_db, make_incident):
+    engine, headers, _ = healing_db
+    iid, _, _ = make_incident()
+    response = request_plan(client, headers, urls(iid)[2], plan_body(refs_for(iid)))
+    assert response.status_code == 202
+    attempt_id = response.json()["attempt_id"]
+    claim = healing.healing_service.claim_reservation(attempt_id)
+    with pytest.raises(ValueError, match="예약 선점 전"):
+        healing.record_application(attempt_id, enabled_at=claim["claimed_at"] - timedelta(seconds=1))
+    assert healing.get_reservation(attempt_id)["status"] == "claimed"
+    assert counts(engine, iid) == (1, 1, 0)
+
+
+def test_rollback_handoff_and_trusted_agent_source(healing_db, make_incident):
+    engine, _, actors = healing_db
+    iid, _, _ = make_incident()
+    agent_id = f"ar_{uuid4().hex[:20]}"
+    with engine.begin() as db:
+        db.execute(text("""
+            INSERT INTO public.agent_runs(agent_run_id,incident_id,agent_name,status,started_at,ended_at)
+            VALUES (:run,:iid,'recovery','ok',now(),now())
+        """), dict(run=agent_id, iid=iid))
+    receipt = healing.healing_service.submit_plan(
+        iid, healing.RecoveryPlanInput.model_validate(plan_body(refs_for(iid))),
+        idempotency_key=uuid4(), submitted_by=actors["operator"], request_id="req_agent", agent_run_id=agent_id,
+    )
+    aid = receipt["attempt_id"]
+    claim = healing.healing_service.claim_reservation(aid)
+    assert receipt["decided_by"] == "recovery_agent"
+    enabled = claim["claimed_at"]
+    healing.record_application(aid, enabled_at=enabled)
+    validated = enabled + timedelta(seconds=30)
+    with pytest.raises(ApiError, match="원복") as exc:
+        healing.record_validation(aid, validated_at=validated, result="worse", stop_reason="worse",
+                                  after_metrics={"p95_ms": 5200})
+    assert exc.value.code == "ROLLBACK_NOT_RECORDED"
+    healing.record_rollback(aid, disabled_at=validated, reason="거절 증가")
+    healing.record_validation(aid, validated_at=validated, result="worse", stop_reason="worse",
+                              after_metrics={"p95_ms": 5200})
+    healing.close_incident(iid, attempt_id=aid, closed_at=validated, final_mode="unresolved",
+                           offered_requests=60, verified_route_count=43, ui_data_mode="degraded")
+    detail = healing.incident_detail(iid)
+    assert detail.final_mode == "unresolved" and detail.responder_type == "agent"
+    assert detail.recovery_attempts[0]["rollback_reason"] == "거절 증가"

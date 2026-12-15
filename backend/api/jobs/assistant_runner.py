@@ -1,13 +1,17 @@
 """Festival Agent boundary. A runner receives only an authorized, redacted query."""
 
+from __future__ import annotations
+
 import asyncio
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from importlib import import_module
 from inspect import iscoroutine
-from typing import Annotated, Literal, Protocol
+from typing import TYPE_CHECKING, Annotated, Literal, Protocol
+from urllib.request import Request
 
 from httpx2 import TimeoutException
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, field_validator
@@ -16,6 +20,9 @@ from api.schemas.assistant import AssistantRequest
 from api.schemas.festivals import FESTIVAL_ID_PATTERN
 from api.schemas.routes import ROUTE_REQUEST_ID_PATTERN
 from api.services import assistant, mock_assistant
+
+if TYPE_CHECKING:
+    from agents.tools import Transport
 
 Code = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]{1,63}$")]
 Ref = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_.:-]{1,150}$")]
@@ -131,6 +138,147 @@ class AssistantRunner:
         return run_with_knowledge(job, step, self._festival)
 
 
+_ROUTE_ERROR_CODES = frozenset({
+    "FORBIDDEN", "VALIDATION_ERROR", "FESTIVAL_NOT_FOUND", "IDEMPOTENCY_CONFLICT", "RATE_LIMITED",
+    "ROUTE_REQUEST_NOT_FOUND", "ROUTE_NO_RESULT", "ROUTE_TIMEOUT", "ROUTE_RESULT_EXPIRED",
+    "ROUTE_ACCESS_EXPIRED", "ROUTE_OVERLOADED", "ROUTE_UPSTREAM_ERROR", "ROUTE_SECONDARY_SYNC_ONLY",
+})
+
+
+def _route_error_code(error: object) -> str:
+    code = error.get("code") if isinstance(error, dict) else None
+    return code if isinstance(code, str) and code in _ROUTE_ERROR_CODES else "TOOL_HTTP_ERROR"
+
+
+def _route_metadata(status: int, body: object) -> dict | None:
+    if status == 401:
+        return {"error": {"code": "ROUTE_ACCESS_EXPIRED"}}
+    if not isinstance(body, dict):
+        return None
+    if status >= 400:
+        return {"error": {"code": _route_error_code(body.get("error"))}}
+
+    metadata = {}
+    route_id = body.get("route_request_id")
+    if isinstance(route_id, str) and re.fullmatch(ROUTE_REQUEST_ID_PATTERN, route_id):
+        metadata["route_request_id"] = route_id
+    route_status = body.get("route_status")
+    if route_status in ("queued", "processing", "ready", "unavailable", "timed_out", "rejected"):
+        metadata["route_status"] = route_status
+    for key in ("completed_valid_route", "is_mock"):
+        if isinstance(body.get(key), bool):
+            metadata[key] = body[key]
+    if body.get("provider") in ("tmap", "kakao", "mock_adapter"):
+        metadata["provider"] = body["provider"]
+    queried_at = body.get("queried_at")
+    if isinstance(queried_at, str):
+        try:
+            metadata["queried_at"] = datetime.fromisoformat(queried_at).isoformat()
+        except ValueError:
+            pass
+    if body.get("error"):
+        metadata["error"] = {"code": _route_error_code(body["error"])}
+    return metadata
+
+
+class ScopedSupervisorRunner:
+    def __init__(self, festival: AgentRunner, *, transport: Transport | None = None) -> None:
+        self._festival = festival
+        self._transport = transport
+
+    def _run_without_route(self, job: RunInput, step: Callable[[str], None]) -> AgentResult:
+        from agents.conversation_memory import ConversationMemory
+        from agents.user_handoff import classify_a06_message, prepare_user_handoff
+
+        message, context = job.query.message, job.query.context
+        if classify_a06_message(message, route_request_id=context.route_request_id) == "supervisor":
+            intent = prepare_user_handoff(
+                message, ConversationMemory(festival_id=context.festival_id),
+                route_request_id=context.route_request_id,
+            )
+            if intent is not None and intent.intent in {"route", "route_status"}:
+                step("supervisor")
+                return AgentResult(answer=assistant.ROUTE_CHECK_ANSWER)
+        return self._festival.run(job, step)
+
+    def run(self, job: RunInput, step: Callable[[str], None]) -> AgentResult:
+        from api.services.assistant_internal import (
+            CONVERSATION_ID_HEADER, INTERNAL_TOKEN_ENV, INTERNAL_TOKEN_HEADER, RUN_ID_HEADER,
+        )
+
+        token = os.environ.get(INTERNAL_TOKEN_ENV, "").strip()
+        conversation_id = job.query.conversation_id
+        if not token or not conversation_id:
+            return AssistantRunner(FestivalAgentRunner(self._run_without_route)).run(job, step)
+
+        from agents.roles.festival import FestivalAgent
+        from agents.roles.route import RouteAgent
+        from agents.roles.supervisor import SupervisorAgent
+        from agents.supervisor_runner import SupervisorWorkerRunner
+        from agents.tools import FESTIVAL_TOOLS, ROUTE_TOOLS, ToolExecutor, _http_transport
+
+        base_url = os.environ.get("ASSISTANT_INTERNAL_API_BASE", "http://127.0.0.1:8000/api/v1").rstrip("/")
+        return_url = base_url + "/routes/return"
+        send = self._transport if self._transport is not None else _http_transport
+        internal_headers = {
+            INTERNAL_TOKEN_HEADER: token, RUN_ID_HEADER: job.run_id, CONVERSATION_ID_HEADER: conversation_id,
+        }
+
+        def scoped_transport(request: Request, timeout_s: float):
+            url, method = request.full_url, request.get_method()
+            is_return_route = (method == "POST" and url == return_url) or (
+                method == "GET" and url.startswith(return_url + "/")
+            )
+            if not is_return_route:
+                return send(request, timeout_s)
+            for name, value in internal_headers.items():
+                request.add_unredirected_header(name, value)
+            status, _, body = send(request, timeout_s)
+            return status, {}, _route_metadata(status, body)
+
+        festival_tools = ToolExecutor(base_url, FESTIVAL_TOOLS, transport=scoped_transport)
+        route_tools = ToolExecutor(base_url, ROUTE_TOOLS, transport=scoped_transport)
+        used_tools: list[UsedTool] = []
+        is_mock = False
+
+        def call_route(name, args):
+            nonlocal is_mock
+            if name == "get_route_request_status":
+                # The shared executor's A05 path requires a public route token.
+                # A06 uses the authenticated run to authorize A05 at the server.
+                response = _get_internal_route_status(route_tools.transport, return_url,
+                                                      args["route_request_id"], route_tools.timeout_s)
+            else:
+                response = route_tools.execute(name, args, operation_id=job.run_id)
+            if name in assistant.ROUTE_TOOLS:
+                used_tools.append(UsedTool(tool=name, ok=response["ok"],
+                                           error_code=(response.get("error") or {}).get("code")))
+                is_mock = is_mock or response.get("is_mock") is True
+            return response
+
+        supervisor = SupervisorAgent(FestivalAgent(festival_tools.execute), RouteAgent(call_route))
+        result = SupervisorWorkerRunner(supervisor, self._festival).run(job, step)
+        if used_tools:
+            return result.model_copy(update={"used_tools": result.used_tools + used_tools,
+                                             "is_mock": result.is_mock or is_mock})
+        return result
+
+
+def _get_internal_route_status(transport: Transport, return_url: str, route_id: str, timeout_s: float) -> dict:
+    if not re.fullmatch(ROUTE_REQUEST_ID_PATTERN, route_id):
+        return {"ok": False, "error": {"code": "VALIDATION_ERROR"}}
+    request = Request(f"{return_url}/{route_id}", headers={"Accept": "application/json"})
+    try:
+        status, _, body = transport(request, timeout_s)
+    except OSError:
+        return {"ok": False, "error": {"code": "TOOL_TIMEOUT"}}
+    if body is None:
+        return {"ok": False, "error": {"code": "TOOL_INVALID_RESPONSE"}}
+    if status >= 400:
+        return {"ok": False, "error": body["error"]}
+    return {"ok": True, "data": body, "is_mock": body.get("is_mock") is True}
+
+
 def _festival_runner() -> AgentRunner:
     configured = os.environ.get("ASSISTANT_FESTIVAL_RUNNER")
     module_name, _, function = (configured or "agents.festival_agent:run").partition(":")
@@ -152,3 +300,7 @@ def _festival_runner() -> AgentRunner:
 
 def get_runner() -> AgentRunner:
     return AssistantRunner(_festival_runner())
+
+
+def get_supervisor_runner() -> AgentRunner:
+    return ScopedSupervisorRunner(_festival_runner())

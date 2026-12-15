@@ -91,17 +91,16 @@ def _register_route(
     body: dict[str, object],
     scenario: str,
     festival: FestivalDetail,
+    *,
+    run_id: str | None = None,
 ) -> RouteRecord:
     with route_lock:
         _validate_endpoints(request, festival)
 
-        submitted_body = json.dumps(body, sort_keys=True)
         request_key = (direction, request.request_id)
-        existing_id = route_request_keys.get(request_key)
-        if existing_id is not None:
-            existing = route_requests[existing_id]
-            if existing.body != submitted_body:
-                raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
+        submitted_body = json.dumps(body, sort_keys=True)
+        existing = _route_replay(request_key, submitted_body, run_id)
+        if existing is not None:
             return existing
 
         final_status = _FINAL_STATUSES.get(scenario)
@@ -111,6 +110,7 @@ def _register_route(
         route_id = _new_id("rr_")
         while route_id in route_requests:
             route_id = _new_id("rr_")
+        submitted_at = datetime.now(_KST)
         record = RouteRecord(
             route_request_id=route_id,
             access_token=_random_id("rrt_", 24),
@@ -120,12 +120,28 @@ def _register_route(
             body=submitted_body,
             scenario=scenario,
             status="queued" if scenario.startswith("async_") else final_status,
-            updated_at=_now(),
+            submitted_at=submitted_at,
+            updated_at=submitted_at.isoformat(),
             control_version=control_reader().snapshot(festival.festival_id).version,
+            run_id=run_id,
         )
         route_requests[route_id] = record
         route_request_keys[request_key] = route_id
         return record
+
+
+def _route_replay(
+    request_key: tuple[RouteDirection, str], submitted_body: str, run_id: str | None,
+) -> RouteRecord | None:
+    existing_id = route_request_keys.get(request_key)
+    if existing_id is None:
+        return None
+    existing = route_requests[existing_id]
+    if existing.run_id != run_id:
+        raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
+    if existing.body != submitted_body:
+        raise ApiError(409, "IDEMPOTENCY_CONFLICT", "이미 다른 본문에 사용한 요청 ID입니다.")
+    return existing
 
 
 async def create_route(
@@ -133,9 +149,16 @@ async def create_route(
     request: RouteRequest,
     body: dict[str, object],
     scenario: str,
+    *,
+    run_id: str | None = None,
 ) -> tuple[int, dict[str, object]]:
+    if run_id is not None:
+        with route_lock:
+            existing = _route_replay((direction, request.request_id), json.dumps(body, sort_keys=True), run_id)
+        if existing is not None:
+            return _submission_response(existing, internal=True)
     festival = await _route_festival(request.festival_id)
-    return await run_in_threadpool(_create_route, direction, request, body, scenario, festival)
+    return await run_in_threadpool(_create_route, direction, request, body, scenario, festival, run_id=run_id)
 
 
 def _create_route(
@@ -144,23 +167,36 @@ def _create_route(
     body: dict[str, object],
     scenario: str,
     festival: FestivalDetail,
+    *,
+    run_id: str | None = None,
 ) -> tuple[int, dict[str, object]]:
-    record = _register_route(direction, request, body, scenario, festival)
-    control = control_reader().snapshot(record.festival.festival_id)
-    if record.control_version != control.version:
-        return 200, _control_changed(record, control)
+    record = _register_route(direction, request, body, scenario, festival, run_id=run_id)
+    return _submission_response(record, internal=run_id is not None)
+
+
+def _submission_response(record: RouteRecord, *, internal: bool) -> tuple[int, dict[str, object]]:
+    if not internal:
+        control = control_reader().snapshot(record.festival.festival_id)
+        if record.control_version != control.version:
+            return 200, _control_changed(record, control)
+        if record.scenario in ("sync_ready", "sync_bus_ready", "sync_secondary"):
+            return 200, _ready_payload(record, control)
     if record.scenario == "overloaded":
         raise ApiError(503, "ROUTE_OVERLOADED", "경로 요청이 많아요. 잠시 후 다시 시도해 주세요.", True)
-    if record.scenario in ("sync_ready", "sync_bus_ready", "sync_secondary"):
-        return 200, _ready_payload(record, control)
-    return 202, {
+    return 202, _accepted_payload(record, internal=internal)
+
+
+def _accepted_payload(record: RouteRecord, *, internal: bool) -> dict[str, object]:
+    body: dict[str, object] = {
         "route_request_id": record.route_request_id,
         "route_status": "queued",
-        "status_url": f"/api/v1/routes/{direction}/{record.route_request_id}",
-        "route_access_token": record.access_token,
+        "status_url": f"/api/v1/routes/{record.direction}/{record.route_request_id}",
         "retry_after_s": _RETRY_AFTER_S,
         "is_mock": True,
     }
+    if not internal:
+        body["route_access_token"] = record.access_token
+    return body
 
 
 async def _route_festival(festival_id: str) -> FestivalDetail:
@@ -170,32 +206,41 @@ async def _route_festival(festival_id: str) -> FestivalDetail:
     return festival
 
 
-async def create_ready_route(festival_id: str, destination_query: str) -> tuple[str, str]:
+async def create_ready_route(
+    festival_id: str, destination_query: str | PlaceEndpoint, *, run_id: str | None = None,
+) -> tuple[str, str]:
     request = ReturnRouteRequest(
         request_id=_new_id("req_"),
         festival_id=festival_id,
-        destination=PlaceEndpoint(query=destination_query),
+        destination=PlaceEndpoint(query=destination_query) if isinstance(destination_query, str) else destination_query,
     )
     festival = await _route_festival(festival_id)
     record = await run_in_threadpool(
-        _register_route, "return", request, request.model_dump(mode="json"), "sync_ready", festival,
+        _register_route, "return", request, request.model_dump(mode="json"), "sync_ready", festival, run_id=run_id,
     )
     return record.route_request_id, record.access_token
-
-
-def verify_return_route_token(route_id: str, token: str | None) -> None:
-    with route_lock:
-        route = route_requests.get(route_id)
-        if (
-            not token or route is None or route.direction != "return"
-            or not secrets.compare_digest(token.encode(), route.access_token.encode())
-        ):
-            raise ApiError(403, "FORBIDDEN", "이 경로에 접근할 수 없어요.")
 
 
 def return_selection_token(route_id: str) -> str:
     with route_lock:
         return route_requests[route_id].access_token
+
+
+def assistant_return_id(request_key: str, run_id: str) -> str | None:
+    with route_lock:
+        route_id = route_request_keys.get(("return", request_key))
+        if route_id is not None and route_requests[route_id].run_id == run_id:
+            return route_id
+    return None
+
+
+def peek_return_route(route_id: str) -> dict[str, object]:
+    with route_lock:
+        record = route_requests[route_id]
+        control = control_reader().snapshot(record.festival.festival_id)
+        if record.control_version != control.version:
+            return _control_changed(record, control)
+        return _status_payload(record, control)
 
 
 def get_route(
