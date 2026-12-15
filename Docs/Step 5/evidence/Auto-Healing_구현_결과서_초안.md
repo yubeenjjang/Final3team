@@ -2,7 +2,7 @@
 
 ## 1. 문서 기준과 결론
 
-문서 작성 시 확인한 main은 `3f83785`, Agent 개인 브랜치는 `dayoung 8fe0ded`이다. 이 문서는 결과서 검토 초안이며 제출·접수 완료를 뜻하지 않는다. 문서의 고정 링크는 제출본 커밋 확정 후 기재한다. 시험 실행 커밋은 아래 각 증빙의 기준을 유지하며, 서로 다른 커밋의 통과 수를 합산하지 않는다.
+문서 갱신 시 확인한 main은 `3f83785`, Agent 개인 브랜치는 `dayoung 3d37e6e`이다. 이 문서는 결과서 검토 초안이며 제출·접수 완료를 뜻하지 않는다. 문서의 고정 링크는 제출본 커밋 확정 후 기재한다. 시험 실행 커밋은 아래 각 증빙의 기준을 유지하며, 서로 다른 커밋의 통과 수를 합산하지 않는다.
 
 **현재 확인한 범위는 요청 계측·장애 사건 저장, Diagnosis 입력 전달·제안 준비, 정책 차단·A19 예약의 개별 및 부분 연결이다. 실제 모델을 포함한 사건 감지부터 자동 조치·재검증·5분 정상 복귀까지의 전체 연속 실행 완료를 주장하지 않는다.**
 
@@ -112,8 +112,52 @@ gpt-4o-mini와 같은 격리 DB의 합성 A-2 사건을 사용했다. 실제 요
 | Agent → A19 예약 | 248059e, PostgreSQL 001~035, 고정 판단 | 4.4 pytest 명령 | 운영자 시험 제출·예약 |
 | 모델 2회 | 각 Agent/API 조합, 실제 모델·합성 사건 | 4.5 원출력 | 모델 보류, 제출 없음 |
 | 신규 워커 진입점 | 8fe0ded, Python 3.14, 저장 콜백 모의 | 4.6 pytest 명령 | 호출·변환·저장 실패 차단 |
+| 워커 진입점 → 실행 이력 → 예약 | 8fe0ded + 3d37e6e 보존 시험, PostgreSQL 001~035 | 후속 DB 증빙의 pytest 명령 | 시험용 DB 저장 콜백·운영자 신원 |
 
 서버 계측 시험의 임시 실행기는 저장소에 보존하지 않았으므로 동일 명령으로 즉시 재실행 가능한 산출물로 취급하지 않는다. 다음 통합 시험은 실행기·manifest·원시 자료를 함께 보존한다. 시험별 warning과 실패 이력은 원증빙을 유지한다.
+
+### 5.1 수용 시험 추적표
+
+판정은 [수용 테스트 설계서](../놀다가_수용_테스트_설계서.md)의 전체 합격 조건에 대한 것이다. 단위·DB 시험의 개별 통과와 수용 시험 전체 합격을 구분한다.
+
+| 수용 시험 | 현재 근거·실행 시험 | 판정 | 추가로 필요한 확인 |
+|---|---|---|---|
+| MA-02 관측 인계·정책 차단 | 4.3 서버 계측, test_actual_db_to_agent, test_actual_db_blocks_unsafe_plans | 부분 확인 | 실제 자동 제출 경로의 예산·시간·ID 검사 및 근거 부족 차단 |
+| HEAL-TC-04 멱등·중복 | test_worker_saved_recovery_id_is_accepted_by_a19, test_actual_db_blocks_unsafe_plans | 부분 확인 | 새 키·진행 중 계획의 DUPLICATE_PLAN과 HTTP 409를 최신 연동 경로에서 확인 |
+| HEAL-TC-05 안전·권한 | test_actual_db_blocks_unsafe_plans, test_worker_failed_record_save_keeps_db_without_plan, 워커 진입점 단위 시험 | 부분 확인 | 서버 시간/시도 한도·타 사건/미완료 ID·자동 신원의 ID 누락 거부를 통합 경로에서 확인 |
+| MA-03 응답 유실·적용 1건 | 정상 응답 재제출에서 같은 계획·예약 1건 유지 | 아직 전체 합격 아님 | 응답 유실 주입, 같은 attempt_id 유지, 실제 적용 정확히 1건 |
+| HEAL-TC-06 재시작·정책 철회 | 4.2 과거 모의 상태 기록, 4.6 정책 철회 단위 시험 | 부분 근거 | 실제 실행기 재시작 후 정책 재검사·적용 건수 |
+| HEAL-TC-08 타임라인 | 4.2 합성 상태 전이·DB 이력 | 부분 근거 | 한 자동 사건의 감지→진단→예약→적용→재검증·원복과 관리자 화면 일치 |
+| MA-04 복구 효과 | 이번 서버 지연 시험은 조치하지 않음 | 미실행 | 같은 부하 전후 효과·5분 정상·원복·최종 결과 |
+| W51 비교·AI 기여 | 관리자 예비 모의 및 실제 모델 보류 기록만 존재 | 정식 비교 미실행 | B0/B1/M1의 동일 조건·seed·전체 표본·비용·실패·전환 결과 |
+
+### 5.2 보존된 코드의 재실행 안내
+
+아래는 `3d37e6e` 또는 해당 변경을 포함한 개인 브랜치에서 실행한다. 다른 커밋에서 다시 실행하면 새 실행 기준과 결과를 별도로 기록한다. pytest는 외부 모델·공급원을 모의로 사용한다.
+
+```sh
+# 저장 콜백 모의: Agent 실행 결과 변환·실패 차단
+uv run --python 3.14 --with-requirements backend/api/requirements.txt \
+  --with-requirements backend/requirements-dev.txt python -m pytest \
+  backend/tests/agents/test_healing_worker_adapter.py \
+  backend/tests/agents/test_healing_service_adapter.py \
+  backend/tests/agents/test_healing_flow.py \
+  backend/tests/agents/test_healing_input.py -q --tb=short
+
+# 일회용 PostgreSQL 001~035의 TEST_DB_URL·TEST_DB_APP_URL 설정 후 실행
+# 두 URL은 postgresql+psycopg 드라이버로 지정. 공용 DB를 지정하지 않는다.
+uv run --python 3.14 --with-requirements backend/api/requirements.txt \
+  --with-requirements backend/requirements-dev.txt python -m pytest \
+  backend/tests/api/test_a2_agent_local.py -q --tb=short
+```
+
+첫 묶음의 보존 결과는 44건·하위 시험 5건, 두 번째는 5건이다. DB 설정이 없으면 DB 시험은 건너뛰므로 통과로 세지 않는다. 재실행 환경의 라이브러리·경고·실패를 함께 보존한다. 고정 시각 자료를 사용하는 더 넓은 DB 시험은 기존 데이터를 재사용할 때 충돌할 수 있으므로 일회용 환경을 새로 준비한다. 위 두 묶음과 실제 서버 계측 220건은 서로 다른 실행이며 합산하지 않는다.
+
+### 5.3 다음 연속 시험의 필수 증빙
+
+다음 자동 연결 시험에서는 실행 시작 전에 코드 커밋·정책 버전·공급원/모델 모드·부하 조건·seed·실행 명령을 기록한다. 사건 ID → 감지 구간의 metric_id 목록 → Diagnosis/Recovery agent_run_id → plan_id → attempt_id → 적용·재검증·종료 이력을 한 실행에 연결한다. 응답 유실 위치와 재전송 키 재사용 여부, 저장 실패와 보류 결과도 포함한다.
+
+개인정보·인증값·목적지 원문·저장이 제한된 공급원 응답은 공개 증빙에 넣지 않는다. 제출자 유형과 권한 검사 결과만 남긴다. 동일 부하의 요청별 완료 제한, 거절·오류·시간 초과·미완료를 포함한 분모, 원시 지표 경로를 함께 보존한다. 이 절은 다음 시험의 기록 요건이며 아직 생성되지 않은 증빙을 뜻하지 않는다.
 
 ## 6. 현재 판정과 후속 검증
 
