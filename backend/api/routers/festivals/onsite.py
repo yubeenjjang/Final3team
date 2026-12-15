@@ -5,6 +5,7 @@
 - A91 현장 모드용 내 빙고판 목록: GET /festivals/{festival_id}/bingo/mine
 - A92 앱 머리 "● 현장" 알약용 진행 중인 내 축제: GET /me/onsite-festivals
 """
+import os
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -25,7 +26,7 @@ from api.repositories.bingo import (
 from api.routers.festivals.catalog import get_festival
 from api.errors import ApiError
 from api.schemas.bingo import BOARD_ID_PATTERN, BingoBoard, BingoCard, BingoCell, BingoCreate, BingoMine
-from api.schemas.festivals import FESTIVAL_ID_PATTERN
+from api.schemas.festivals import FESTIVAL_ID_PATTERN, FestivalDetail
 from api.schemas.onsite import GlowResponse, OnsiteFestival, OnsiteFestivals
 from api.services import bingo_rules, onsite_glow
 from api.services.festival_lookup import find_festival
@@ -40,6 +41,18 @@ T = TypeVar("T")
 memory = MemoryBingo()
 
 
+def _demo_festival_ids() -> frozenset[str]:
+    """시연용 축제(ONSITE_DEMO_FESTIVAL_IDS, 쉼표 구분). 운영(APP_ENV=prod)에서는 항상 비어 있다."""
+    if os.environ.get("APP_ENV", "").strip().lower() == "prod":
+        return frozenset()
+    return frozenset(i.strip() for i in os.environ.get("ONSITE_DEMO_FESTIVAL_IDS", "").split(",") if i.strip())
+
+
+def _onsite_now(festival: FestivalDetail) -> bool:
+    """현장 기능을 열지: 진행 중인 축제, 또는 운영이 아닐 때 시연용으로 지정한 축제."""
+    return festival.event_status == "ongoing" or festival.festival_id in _demo_festival_ids()
+
+
 @router.get("/festivals/{festival_id}/glow")
 async def get_glow(festival_id: FestivalId, response: Response) -> GlowResponse:
     """A90 응원봉 모드: 진행 중 여부, 서버 시각, 박자 길이, 축제 팔레트."""
@@ -47,7 +60,7 @@ async def get_glow(festival_id: FestivalId, response: Response) -> GlowResponse:
     response.headers["Cache-Control"] = "no-store"  # 시각 동기화 응답은 캐시하면 안 된다
     return GlowResponse(
         festival_id=festival_id,
-        onsite_available=festival.event_status == "ongoing",
+        onsite_available=_onsite_now(festival),
         server_now_ms=time.time_ns() // 1_000_000,
         beat_ms=onsite_glow.BEAT_MS,
         palette=onsite_glow.palette_for(festival_id),
@@ -108,7 +121,7 @@ async def create_bingo(
 ) -> BingoBoard:
     """A86 판 만들기. 진행 중인 판이 있으면 그 판을 돌려준다(200), 새로 만들면 201."""
     festival = await get_festival(festival_id)
-    if festival.event_status != "ongoing":
+    if not _onsite_now(festival):
         raise ApiError(409, "BINGO_NOT_ONGOING", "빙고는 축제가 진행 중일 때만 시작할 수 있어요.")
     room_id = body.room_id if body else None
     # 혼잡도 연동(A-11)은 아직 하지 않는다: crowded=False. 규칙 함수는 준비돼 있다.
@@ -194,7 +207,7 @@ async def my_onsite_festivals(user_id: BingoUser, response: Response) -> OnsiteF
     items: list[OnsiteFestival] = []
     for candidate in await run_in_threadpool(_candidates, user_id):
         festival = await find_festival(candidate.festival_id)
-        if festival is None or festival.event_status != "ongoing":
+        if festival is None or not _onsite_now(festival):
             continue
         items.append(OnsiteFestival(
             festival_id=festival.festival_id, name=festival.name, reasons=candidate.reasons,
