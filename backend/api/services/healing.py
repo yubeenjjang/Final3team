@@ -16,7 +16,7 @@ from ulid import ULID
 from api.errors import ApiError
 from api.repositories import healing as store
 from api.schemas.healing import (
-    ActiveAction, AllowedAction, AllowedActions, DetectionInput, IncidentDetail, IncidentPage, IncidentQuery, MetricPoint,
+    ActiveAction, AllowedAction, AllowedActions, CrowdDetectionInput, DetectionInput, IncidentDetail, IncidentPage, IncidentQuery, MetricPoint,
     MetricsQuery, MetricsResult, RecoveryPlanInput, RouteMetricInput, StopCondition, Window,
 )
 
@@ -158,9 +158,9 @@ def _stored_detection_metrics(db: Session, refs: Sequence[str], *, at: datetime,
 
 
 def record_detection(
-    *, detection: DetectionInput, detection_rule: str,
+    *, detection: DetectionInput | CrowdDetectionInput, detection_rule: str,
     metrics: Sequence[RouteMetricInput] | None = None, metric_ids: Sequence[str] | None = None,
-    failure_domain: Literal["internal_route", "route_upstream"] = "internal_route",
+    failure_domain: Literal["internal_route", "route_upstream", "crowd_upstream"] = "internal_route",
     detected_at: datetime | None = None, simulation_id: str | None = None, test_mode: bool = False,
     metrics_before: dict | None = None, metrics_baseline: dict | None = None,
 ) -> str:
@@ -170,6 +170,8 @@ def record_detection(
     원본 행을 전달할 수도 있습니다. 관측창에 포함된 fault/live 행을 감지 근거로 저장합니다.
     """
     at = detected_at or now()
+    if isinstance(detection, CrowdDetectionInput) != (failure_domain == "crowd_upstream"):
+        raise ValueError("감지 도메인과 관측 유형이 일치해야 합니다.")
     if (metrics is None) == (metric_ids is None):
         raise ValueError("metrics 또는 metric_ids 중 하나를 전달해 주세요.")
     if metrics is not None and not test_mode:
@@ -481,14 +483,33 @@ class MockA2Policy:
             and detection.get("upstream_status") == "normal"
             and (detection.get("p95_ms") or 0) > 3000 and detection.get("threshold_exceeded_for_s", 0) >= 30
         )
+        a1 = (
+            incident["injected_test"] and incident["failure_domain"] == "internal_route"
+            and simulation is not None and simulation["scenario"] == "duplicate_keys"
+            and simulation["code_version"] == "local-live-trial"
+            and detection.get("sample_status") == "valid"
+            and detection.get("upstream_status") == "normal"
+            and (detection.get("p95_ms") or 0) > 3000 and detection.get("threshold_exceeded_for_s", 0) >= 30
+        )
+        crowd = (incident["injected_test"] and incident["failure_domain"] == "crowd_upstream"
+                 and simulation is not None and simulation["code_version"] == "local-crowd-trial"
+                 and bool(detection.get("failures")) and bool(incident["before_metrics"].get("metrics_baseline")))
         allowed = []
         denied = {
-            "singleflight_enable": "독립 토글 준비 전",
+            "singleflight_enable": "격리된 A-1 시험에서만 병합을 전환할 수 있습니다.",
             "safe_degrade": "현재 유효 경로 제공을 유지할 수 있음" if a2 else "이번 사건의 허용 범위 밖",
             "valid_cache_serve": "이번 사건의 허용 범위 밖",
             "fallback_provider_switch": "외부 공급원 장애 근거 없음",
             "rollback": "활성 조치의 원복은 실행기가 처리함" if active else "켜진 조치 없음",
         }
+        if crowd:
+            denied.pop("valid_cache_serve")
+            allowed.append(AllowedAction(action="valid_cache_serve", preconditions={"fresh_cache": True},
+                                         limits={"max_minutes": 5}, rollback_if=_ROLLBACK))
+        if a1:
+            denied.pop("singleflight_enable")
+            allowed.append(AllowedAction(action="singleflight_enable", preconditions={"upstream_p95_normal": True},
+                                         limits={"max_minutes": 5}, rollback_if=_ROLLBACK))
         if a2:
             allowed.append(AllowedAction(action="bounded_queue_adjust", preconditions={"upstream_p95_normal": True},
                                          limits={"max_minutes": 5}, rollback_if=_ROLLBACK))
@@ -752,9 +773,20 @@ def record_rollback(attempt_id: str, *, disabled_at: datetime, reason: str) -> N
         _event(db, incident, incident["status"], disabled_at, "disabled", attempt_id)
 
 
+def record_local_injection_release(incident_id: str, *, at: datetime,
+                                   reason: Literal["manual", "automatic", "completed", "failed"]) -> None:
+    """Record injection release separately from recovery and validation."""
+    with store.transaction() as db:
+        incident = _require_incident(db, incident_id, lock=True)
+        simulation = store.simulation(db, incident["simulation_id"])
+        if not incident["injected_test"] or not simulation or simulation["code_version"] not in {"local-live-trial", "local-crowd-trial"}:
+            raise ValueError("Only an isolated local trial can record injection release")
+        _event(db, incident, incident["status"], at, f"injection_released_{reason}")
+
+
 def close_incident(
     incident_id: str, *, attempt_id: str, closed_at: datetime,
-    final_mode: Literal["normal_recovered", "unresolved"], offered_requests: int,
+    final_mode: Literal["normal_recovered", "valid_cache", "unresolved"], offered_requests: int,
     verified_route_count: int, ui_data_mode: str,
 ) -> None:
     """같은 사건에서 재검증을 완료한 시도로 모의 A-2의 종료 결과를 한 번 기록합니다."""
@@ -766,7 +798,9 @@ def close_incident(
             return
         if (incident["status"] != "validating" or attempt_id != store.latest_validation(db, incident_id)
                 or attempt["validated_at"] is None or closed_at < attempt["validated_at"]
-                or (final_mode == "normal_recovered" and attempt["validation_result"] != "improved")
+                or (final_mode in {"normal_recovered", "valid_cache"} and attempt["validation_result"] != "improved")
+                or (final_mode == "valid_cache" and (incident["failure_domain"] != "crowd_upstream"
+                                                   or attempt["action"] != "valid_cache_serve"))
                 or (final_mode == "unresolved" and attempt["action_disabled_at"] is None)):
             raise ApiError(409, "VALIDATION_REQUIRED", "이 사건의 조치·재검증 결과를 확인해 주세요.")
         if not 0 <= verified_route_count <= offered_requests:

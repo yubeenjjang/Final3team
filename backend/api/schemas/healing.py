@@ -46,6 +46,22 @@ class DetectionInput(InputModel):
         return self
 
 
+class CrowdDetectionInput(InputModel):
+    from_at: AwareDatetime = Field(alias="from")
+    to_at: AwareDatetime = Field(alias="to")
+    sample_count: Count
+    p95_ms: Duration | None
+    failures: dict[Literal["connect", "server_error", "timeout", "rate_limited", "stale", "unavailable"], Count]
+
+    @model_validator(mode="after")
+    def check_observation(self):
+        if self.to_at - self.from_at != timedelta(seconds=30):
+            raise ValueError("혼잡도 장애 관측창은 30초입니다.")
+        if not 0 < sum(self.failures.values()) <= self.sample_count:
+            raise ValueError("실패 건수와 관측 표본 수를 확인해 주세요.")
+        return self
+
+
 class RouteMetricInput(InputModel):
     phase: Phase
     window_at: AwareDatetime

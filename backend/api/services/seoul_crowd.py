@@ -161,6 +161,15 @@ class SeoulCrowdService:
                 error=SourceError(code="SOURCE_RESULT_ERROR", message="서울시 혼잡 정보를 가져오지 못했어요.", retryable=True),
             )
 
+    async def get_trial_area(self, area: SeoulArea, *, fallback: NearbyCrowdArea | None = None) -> NearbyCrowdArea:
+        """Exercise the normal provider path, serving a scoped fallback only while it is fresh."""
+        current = await self.get_area(area, bypass_cache=True)
+        if current.status == "ok" or fallback is None or fallback.status != "ok" or fallback.data is None:
+            return current
+        if fallback.area_code != area.code or not timedelta(0) <= as_kst(self._now()) - fallback.data.observed_at <= _STALE_AFTER:
+            return current
+        return fallback.model_copy(update={"last_success_used": True, "latest_fetch_failed": True})
+
     async def _area_result(self, area: SeoulArea, distance: float, *, bypass_cache: bool = False,
                            cancel_orphaned_on_cancel: bool = False,
                            metrics: dict[str, object] | None = None) -> NearbyCrowdArea:

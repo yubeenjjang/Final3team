@@ -47,6 +47,24 @@ def summarize_route_impact(incident: Mapping[str, Any]) -> dict[str, Any]:
             "rejections": supplied["rejections"], "timeouts": supplied["timeouts"]}
 
 
+def diagnose_crowd_failure(incident_id: str, metric_id: str, failures: Mapping[str, int],
+                           sample_count: int, judge: Judge) -> dict[str, Any]:
+    """Evaluate observed provider and response failures without the injection configuration."""
+    kinds = {"connect", "server_error", "timeout", "rate_limited", "stale", "unavailable"}
+    facts = {"crowd_failures": dict(failures), "sample_count": sample_count}
+    base = {"incident_id": incident_id, "facts": facts, "evidence_refs": [metric_id]}
+    if (not failures or failures.keys() - kinds or any(type(value) is not int or value < 0 for value in failures.values())
+            or not 0 < sum(failures.values()) <= sample_count):
+        return {**base, "decision": "defer", "reason": "invalid_metric"}
+    try:
+        result = judge({"incident_id": incident_id, "metric_id": metric_id, "facts": facts})
+    except Exception:
+        return {**base, "decision": "defer", "reason": "judge_unavailable"}
+    if not isinstance(result, Mapping) or result.get("cause") != "crowd_upstream" or result.get("evidence_refs") != [metric_id]:
+        return {**base, "decision": "defer", "reason": "unsupported_cause"}
+    return {**base, "decision": "diagnosed", "cause": "crowd_upstream", "reason": str(result.get("reason", ""))[:300]}
+
+
 def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[str, Any]:
     incident_id = incident.get("incident_id")
     metric_id = incident.get("metric_id")
