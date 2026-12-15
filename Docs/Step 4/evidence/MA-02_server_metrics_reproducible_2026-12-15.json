@@ -1,0 +1,1438 @@
+{
+  "mode": "execute",
+  "code_commit": "c94df42cae305c76a2dce4cfc118b3028e3bea5b",
+  "source_sha256": {
+    "backend/agents/evaluate_server_metrics.py": "b1fb94349582c79d875e616326f75ff7bf7d58255563a415a73ae4216235151d",
+    "backend/api/healing/metrics.py": "bc03890bfd92e76bc0213f3324b253ccdad88cbfe96ef26df33f22b7613ad3a4",
+    "backend/agents/healing_input.py": "5712cd18d758f192183d85f391f9f345c930b364a58e0de0a0e8a0a38de96203",
+    "backend/agents/healing_service_adapter.py": "832118251f742f3fefdeb68c38581b0dfe49be9f68cb8715c3569f7e9433d7c4",
+    "Docs/Step 2/db/001_schema_v0.3.1.sql": "2fc4e841389b90689c73bcb8851325893cd4243d6f614ac4f1f93c548da57b38",
+    "Docs/Step 2/db/002_assistant_runs.sql": "d9097222c3540c0000c22bf64a1c312f5954ec62efaba92b2db4b3169427ec89",
+    "Docs/Step 2/db/002_assistant_runs_down.sql": "6694bd0ce0851dffd7c6836ff665ee32e706125d3967bae1b113e65bd9ef431c",
+    "Docs/Step 2/db/003_festival_images.sql": "9e4e1c6a554035e0843f9dd3f9967f5849a76b29d5d356aa437c15b4356e1ec1",
+    "Docs/Step 2/db/003_festival_images_down.sql": "b872d473bba1145d092919d6d48fa0f641fcbb5842d4ae3843fca903eb275051",
+    "Docs/Step 2/db/004_trends_and_privacy.sql": "c9cc4bc58941b123bd74946958b2583ed244b9a6e20e89b95d671d6fbeed025a",
+    "Docs/Step 2/db/004_trends_and_privacy_down.sql": "3d745148c246905243d495c1f8414f45dd0ad54bb3a1f38aef24ec8736c11a55",
+    "Docs/Step 2/db/005_recommend_and_friends.sql": "852e049872699542d08bce8d9b5a34e33714b825d567ae1ffcb4edf3180170ba",
+    "Docs/Step 2/db/005_recommend_and_friends_down.sql": "c6a5bfb3146994c2f3a43665def9401c559da9dd9759526cf1d4caf4f5d64c70",
+    "Docs/Step 2/db/006_visit_course_and_notices.sql": "a875c85387911e03eda2b6fcdbb8d7727d941c7f3a1e8a341691e0da0a36f164",
+    "Docs/Step 2/db/006_visit_course_and_notices_down.sql": "efc55d8c8bdc1da305bd0393a12eef224a4b45a4d82f5d8f49c1c1934d13d265",
+    "Docs/Step 2/db/007_companion_chat_notifications.sql": "fc7231f21a9365aeb81efb3f6a39dbda8731d3bbe02a87e09d8370af632dd2f4",
+    "Docs/Step 2/db/007_companion_chat_notifications_down.sql": "40fdf67efcbabf949d67bbddb2d21eaa05c3b746882d75896887fb551f7ffcf0",
+    "Docs/Step 2/db/008_review_fixes.sql": "18991e19b22de75f2639c9ed29414ef94a1a4c6b8b2af2b8a0da1fd1c3420fa4",
+    "Docs/Step 2/db/008_review_fixes_down.sql": "f0b4b7feec2a0bea5c9c859e124c751c9de055c2ef924c77a3a7b1c590179b64",
+    "Docs/Step 2/db/009_precheck.sql": "1f933fedb61b8ee5c85a9a34936a7a5dfd471ff5f3d9b960f00325504701c1d2",
+    "Docs/Step 2/db/009_scenario_v1.sql": "4e819637ba55bec6fffed66fbb2c0b81c5b4d4dfe16759edac7a946761dbb8b0",
+    "Docs/Step 2/db/009_scenario_v1_down.sql": "887b8ce8f843b224064a8dd705ee1e21f4b2b497d9777ad32257e6ebba9c10f1",
+    "Docs/Step 2/db/010_festival_sources_public.sql": "66b9934be222233c390a009fe7f971edbbf0f5f7c71bcafd40eaea9419dc160e",
+    "Docs/Step 2/db/010_festival_sources_public_down.sql": "1c4fafaf29742c1b4d07f6aeb281c53658057799137c8e1ecf03a787af3b1ccf",
+    "Docs/Step 2/db/011_route_access_token.sql": "a61fc4107972c3d69128b6a0440fd018d1881391216570562a8d3c5ac16c5b63",
+    "Docs/Step 2/db/011_route_access_token_down.sql": "8b86f2721af99651e09046ac2fcb8c07ae27872796aae431edbc95b7e68e9dcc",
+    "Docs/Step 2/db/012_route_backup_evidence.sql": "8bb11dbecf4ab0437030a7798b92689d73e85f0dcb69ff7555abc53d9d3e11f3",
+    "Docs/Step 2/db/012_route_backup_evidence_down.sql": "6512e7ef94f78ddf0fe79b39daabe065a955956b2515282234feb7c37b338acb",
+    "Docs/Step 2/db/013_route_purge_evidence.sql": "eacf43c35a4df2bccbd3786739bad8c62798a18327292cf2ce7cff59889e0ee7",
+    "Docs/Step 2/db/013_route_purge_evidence_down.sql": "e26eefbaa30ec3b0a25a34bac2887dfd27b50d25097fdc6e4bc27688acf46d96",
+    "Docs/Step 2/db/014_tourapi_festival_class.sql": "a89d7101e769098bd5b4a6e55dc6aef973a8b3864998c189bdb42ad0d007aeab",
+    "Docs/Step 2/db/014_tourapi_festival_class_down.sql": "551902f694d91f74c575dc8c939193ba6fff92990943e1230ecf4a0e5f415768",
+    "Docs/Step 2/db/015_friendships_request_unique.sql": "72b4d96877effb66e056f92cce5b1b4f6efe8997c980f7e5d3cc2e22a07cadb1",
+    "Docs/Step 2/db/015_friendships_request_unique_down.sql": "b30039040f6ea78b15f07317618137d3414f1ee01147820c2707a54081a8e773",
+    "Docs/Step 2/db/016_direct_room_key_partial_unique.sql": "704471d1ac5455ee202a427c4ee9f7dbde4f4d282ef8581b4bc4b5d73e48c2ff",
+    "Docs/Step 2/db/016_direct_room_key_partial_unique_down.sql": "a9b10eeaae41552a569bd7b6db376dcb417904d34c30d48f3cc98584ff5a5c55",
+    "Docs/Step 2/db/017_festival_trends_signal.sql": "5f36def664929723bfbdfb1331c98af9352ea7f794d898144a8c18b40ac67f36",
+    "Docs/Step 2/db/017_festival_trends_signal_down.sql": "d4cb83948fe0af0a721bfba290646657000bac8a437d10ff5902d1e434e90157",
+    "Docs/Step 2/db/018_festival_publication.sql": "7a1e0196c9f91992547b6e5c9666cde4570256204c94f8e9e9eeb29dc3f86027",
+    "Docs/Step 2/db/018_festival_publication_down.sql": "7af65f74aad67a1f64c36ba7d858f287a156940953aefbb07e30cc69257603e7",
+    "Docs/Step 2/db/019_admin-review.sql": "105015f3ba6b193fd7fde59afa247de7c76479f65f3827310bf61bb0bddb985d",
+    "Docs/Step 2/db/019_admin-review_down.sql": "97fd321cb907b26f5cbda3820d5908dcf4fd206a9fc5ef027deaf22df4ccced7",
+    "Docs/Step 2/db/020_companions.sql": "77e2a66817405cf864373640f45b9b8dff809c1308ac2e6691021a6df782fb08",
+    "Docs/Step 2/db/020_companions_down.sql": "bf80c4ac8738f29b348f71e79931a482f376026d1df281895ce376308a58526d",
+    "Docs/Step 2/db/021_chat.sql": "5b3ff72c5397a8d9665b18b33a8b52bcc3e616711b000055e6521b421ed18d7e",
+    "Docs/Step 2/db/021_chat_down.sql": "33b18c48c77ecbc7d0de20c0e4503e7f14013866be649fd604d662595b7e3ff3",
+    "Docs/Step 2/db/022_notify.sql": "ebd45533d6627e174d9b5fbd2bee5920f08e2edc98631028c8c9bb0559f84f4d",
+    "Docs/Step 2/db/022_notify_down.sql": "d99ff904e7958681f14214a0ec5722c396741b3262465c256cc2fa7e42085837",
+    "Docs/Step 2/db/023_notice.sql": "db7d64cb5becc14eddbbfbdbd360b1ee99acbf084211da8ce40cc0fe59d636d8",
+    "Docs/Step 2/db/023_notice_down.sql": "21106cc0381faa7fb56874d1cf1fd5ec5984aed1bf3a6d7c97afc6c0978a10f3",
+    "Docs/Step 2/db/024_admin-festivals.sql": "1e69417191e7d2f69023ff75b306c9b2ee608f226753332545b8ce1dc6af09c6",
+    "Docs/Step 2/db/024_admin-festivals_down.sql": "c3d68ee0336eaa2b42abfe0098fb94495bb4be220a681f832b1e63e6f0280ddd",
+    "Docs/Step 2/db/025_assistant.sql": "3f65962073716bd1c0365798f4b8085f822ccb02523c29acf2a9cfdabab3f10d",
+    "Docs/Step 2/db/025_assistant_down.sql": "0aa4fd27692868c220e3208dfdaae674f0a2f0d7443840cd348ddffb31718c57",
+    "Docs/Step 2/db/026_jobs.sql": "a81496e9b692ebc3b7769a594ff80e206c4c16a3f107ed38e953b83b7c6d136c",
+    "Docs/Step 2/db/026_jobs_down.sql": "56965b0e3c3c804f282be3217e083897f04a9556dcd8b692116b17f5a90dba33",
+    "Docs/Step 2/db/027_src2.sql": "2b69b4913c7545d1d49fc8cd7a9cf1a1cc7e3c004d6b4d57fb5fb87f012f2349",
+    "Docs/Step 2/db/027_src2_down.sql": "edcc8fa119efcd1d8d59d5beadeb21b7767787fd00ada812ff8e28c227ed8c73",
+    "Docs/Step 2/db/028_review-fix.sql": "259aab583cf3e51537bf16359f4e84609e30939ccc61cda057cfa27d8728d8cb",
+    "Docs/Step 2/db/028_review-fix_down.sql": "9ed5a99aa8e3ab085683c7afb73b1c0f8302ec166e9972096eeffb6ea1e84ad6",
+    "Docs/Step 2/db/029_rag-review.sql": "c8120597f0195c6a8722a4109086e11cf439da5b637a4b8dd8964e355f966aa7",
+    "Docs/Step 2/db/029_rag-review_down.sql": "cf482de745f495a3138f15797650b9fa7b9703c32c087250a1155de7dd6d9691",
+    "Docs/Step 2/db/030_five_types.sql": "77dda4aecc46f950819fac36e978b9eaa2b938aa0d05e5e0a555727593a310b4",
+    "Docs/Step 2/db/030_five_types_down.sql": "4b0f1f7d10eaff3b9ac5c25809bdb6baae914a2e131b9f186074868138519175",
+    "Docs/Step 2/db/031_public_events.sql": "c33b66e829850ad64c280d2334fd4873104977d1e58a8c8c1b2866b52852af41",
+    "Docs/Step 2/db/031_public_events_down.sql": "f8804772e96d09749648d4ffab3ea4a4ac704ab088502725ce683df1805913fc",
+    "Docs/Step 2/db/032_five_types_visible.sql": "69bd005fe4d98485a5ca41af453e47df069344220ee7f1ac01c2d432053178f0",
+    "Docs/Step 2/db/032_five_types_visible_down.sql": "ef636b16f501cb04db669b825e1c9a41f2962169ff3f16343f5738bfa9cc2e19",
+    "Docs/Step 2/db/033_rag_document_provenance.sql": "145cf3cdf6a2b70a5a45bff84116b7cabdd76d5e109a29ee0bd775e425a2e389",
+    "Docs/Step 2/db/033_rag_document_provenance_down.sql": "7f698a7143d7de2bcb0c8a872495c154116b4a56afb5dcbf0a149080d0c216e1",
+    "Docs/Step 2/db/034_festival_bingo.sql": "ea2e79a7fb37aa3e3f3971cb0b87b79f08773834144c088d809013ba5733abc3",
+    "Docs/Step 2/db/034_festival_bingo_down.sql": "104e1b92629775e08851b0cfc4640aad2f9e30736b19ccf290829c0d29d5ad70",
+    "Docs/Step 2/db/035_recovery_reservations.sql": "458ed9d100c5a9eba74e1fce46602e11fe37e862c8823cb3762f1fe9213462e3",
+    "Docs/Step 2/db/035_recovery_reservations_down.sql": "709c22eb3fec0e01813920e5956354d2264850fc997e90d74006b69e3e79d0b7"
+  },
+  "settings": {
+    "baseline_s": 40,
+    "fault_s": 70,
+    "collection_wait_s": 35,
+    "offered_rps": 2,
+    "provider_delay_s": 3.5,
+    "threshold_ms": 3000,
+    "route_rate_limit_per_min": 1000,
+    "destination_step_degrees": 0.001
+  },
+  "scope": "server telemetry and fixed uncertain diagnosis; no automatic worker or recovery",
+  "migration_count": 35,
+  "requests": [
+    {
+      "index": 0,
+      "http_status": 200,
+      "response_ms": 44.284
+    },
+    {
+      "index": 1,
+      "http_status": 200,
+      "response_ms": 14.085
+    },
+    {
+      "index": 2,
+      "http_status": 200,
+      "response_ms": 13.333
+    },
+    {
+      "index": 3,
+      "http_status": 200,
+      "response_ms": 13.565
+    },
+    {
+      "index": 4,
+      "http_status": 200,
+      "response_ms": 13.095
+    },
+    {
+      "index": 5,
+      "http_status": 200,
+      "response_ms": 13.36
+    },
+    {
+      "index": 6,
+      "http_status": 200,
+      "response_ms": 12.685
+    },
+    {
+      "index": 7,
+      "http_status": 200,
+      "response_ms": 14.958
+    },
+    {
+      "index": 8,
+      "http_status": 200,
+      "response_ms": 12.497
+    },
+    {
+      "index": 9,
+      "http_status": 200,
+      "response_ms": 12.428
+    },
+    {
+      "index": 10,
+      "http_status": 200,
+      "response_ms": 12.601
+    },
+    {
+      "index": 11,
+      "http_status": 200,
+      "response_ms": 12.172
+    },
+    {
+      "index": 12,
+      "http_status": 200,
+      "response_ms": 12.478
+    },
+    {
+      "index": 13,
+      "http_status": 200,
+      "response_ms": 13.599
+    },
+    {
+      "index": 14,
+      "http_status": 200,
+      "response_ms": 13.348
+    },
+    {
+      "index": 15,
+      "http_status": 200,
+      "response_ms": 11.974
+    },
+    {
+      "index": 16,
+      "http_status": 200,
+      "response_ms": 12.369
+    },
+    {
+      "index": 17,
+      "http_status": 200,
+      "response_ms": 12.941
+    },
+    {
+      "index": 18,
+      "http_status": 200,
+      "response_ms": 12.207
+    },
+    {
+      "index": 19,
+      "http_status": 200,
+      "response_ms": 12.339
+    },
+    {
+      "index": 20,
+      "http_status": 200,
+      "response_ms": 12.141
+    },
+    {
+      "index": 21,
+      "http_status": 200,
+      "response_ms": 13.137
+    },
+    {
+      "index": 22,
+      "http_status": 200,
+      "response_ms": 13.381
+    },
+    {
+      "index": 23,
+      "http_status": 200,
+      "response_ms": 12.433
+    },
+    {
+      "index": 24,
+      "http_status": 200,
+      "response_ms": 12.603
+    },
+    {
+      "index": 25,
+      "http_status": 200,
+      "response_ms": 12.192
+    },
+    {
+      "index": 26,
+      "http_status": 200,
+      "response_ms": 12.532
+    },
+    {
+      "index": 27,
+      "http_status": 200,
+      "response_ms": 12.629
+    },
+    {
+      "index": 28,
+      "http_status": 200,
+      "response_ms": 12.94
+    },
+    {
+      "index": 29,
+      "http_status": 200,
+      "response_ms": 12.799
+    },
+    {
+      "index": 30,
+      "http_status": 200,
+      "response_ms": 13.618
+    },
+    {
+      "index": 31,
+      "http_status": 200,
+      "response_ms": 13.542
+    },
+    {
+      "index": 32,
+      "http_status": 200,
+      "response_ms": 12.597
+    },
+    {
+      "index": 33,
+      "http_status": 200,
+      "response_ms": 13.714
+    },
+    {
+      "index": 34,
+      "http_status": 200,
+      "response_ms": 12.673
+    },
+    {
+      "index": 35,
+      "http_status": 200,
+      "response_ms": 13.123
+    },
+    {
+      "index": 36,
+      "http_status": 200,
+      "response_ms": 13.259
+    },
+    {
+      "index": 37,
+      "http_status": 200,
+      "response_ms": 12.539
+    },
+    {
+      "index": 38,
+      "http_status": 200,
+      "response_ms": 15.524
+    },
+    {
+      "index": 39,
+      "http_status": 200,
+      "response_ms": 13.231
+    },
+    {
+      "index": 40,
+      "http_status": 200,
+      "response_ms": 13.071
+    },
+    {
+      "index": 41,
+      "http_status": 200,
+      "response_ms": 12.233
+    },
+    {
+      "index": 42,
+      "http_status": 200,
+      "response_ms": 13.293
+    },
+    {
+      "index": 43,
+      "http_status": 200,
+      "response_ms": 13.28
+    },
+    {
+      "index": 44,
+      "http_status": 200,
+      "response_ms": 11.8
+    },
+    {
+      "index": 45,
+      "http_status": 200,
+      "response_ms": 12.327
+    },
+    {
+      "index": 46,
+      "http_status": 200,
+      "response_ms": 12.873
+    },
+    {
+      "index": 47,
+      "http_status": 200,
+      "response_ms": 12.619
+    },
+    {
+      "index": 48,
+      "http_status": 200,
+      "response_ms": 12.852
+    },
+    {
+      "index": 49,
+      "http_status": 200,
+      "response_ms": 13.584
+    },
+    {
+      "index": 50,
+      "http_status": 200,
+      "response_ms": 18.772
+    },
+    {
+      "index": 51,
+      "http_status": 200,
+      "response_ms": 13.416
+    },
+    {
+      "index": 52,
+      "http_status": 200,
+      "response_ms": 14.231
+    },
+    {
+      "index": 53,
+      "http_status": 200,
+      "response_ms": 13.566
+    },
+    {
+      "index": 54,
+      "http_status": 200,
+      "response_ms": 13.351
+    },
+    {
+      "index": 55,
+      "http_status": 200,
+      "response_ms": 15.459
+    },
+    {
+      "index": 56,
+      "http_status": 200,
+      "response_ms": 13.032
+    },
+    {
+      "index": 57,
+      "http_status": 200,
+      "response_ms": 13.959
+    },
+    {
+      "index": 58,
+      "http_status": 200,
+      "response_ms": 12.657
+    },
+    {
+      "index": 59,
+      "http_status": 200,
+      "response_ms": 13.018
+    },
+    {
+      "index": 60,
+      "http_status": 200,
+      "response_ms": 14.445
+    },
+    {
+      "index": 61,
+      "http_status": 200,
+      "response_ms": 12.506
+    },
+    {
+      "index": 62,
+      "http_status": 200,
+      "response_ms": 14.252
+    },
+    {
+      "index": 63,
+      "http_status": 200,
+      "response_ms": 13.679
+    },
+    {
+      "index": 64,
+      "http_status": 200,
+      "response_ms": 12.615
+    },
+    {
+      "index": 65,
+      "http_status": 200,
+      "response_ms": 14.018
+    },
+    {
+      "index": 66,
+      "http_status": 200,
+      "response_ms": 13.885
+    },
+    {
+      "index": 67,
+      "http_status": 200,
+      "response_ms": 13.317
+    },
+    {
+      "index": 68,
+      "http_status": 200,
+      "response_ms": 13.657
+    },
+    {
+      "index": 69,
+      "http_status": 200,
+      "response_ms": 13.17
+    },
+    {
+      "index": 70,
+      "http_status": 200,
+      "response_ms": 16.431
+    },
+    {
+      "index": 71,
+      "http_status": 200,
+      "response_ms": 15.015
+    },
+    {
+      "index": 72,
+      "http_status": 200,
+      "response_ms": 14.63
+    },
+    {
+      "index": 73,
+      "http_status": 200,
+      "response_ms": 14.449
+    },
+    {
+      "index": 74,
+      "http_status": 200,
+      "response_ms": 14.492
+    },
+    {
+      "index": 75,
+      "http_status": 200,
+      "response_ms": 13.012
+    },
+    {
+      "index": 76,
+      "http_status": 200,
+      "response_ms": 13.853
+    },
+    {
+      "index": 77,
+      "http_status": 200,
+      "response_ms": 14.717
+    },
+    {
+      "index": 78,
+      "http_status": 200,
+      "response_ms": 12.592
+    },
+    {
+      "index": 79,
+      "http_status": 200,
+      "response_ms": 12.867
+    },
+    {
+      "index": 80,
+      "http_status": 202,
+      "response_ms": 3005.943
+    },
+    {
+      "index": 81,
+      "http_status": 202,
+      "response_ms": 3006.065
+    },
+    {
+      "index": 82,
+      "http_status": 202,
+      "response_ms": 3006.265
+    },
+    {
+      "index": 83,
+      "http_status": 202,
+      "response_ms": 3005.616
+    },
+    {
+      "index": 84,
+      "http_status": 202,
+      "response_ms": 3007.159
+    },
+    {
+      "index": 85,
+      "http_status": 202,
+      "response_ms": 3007.365
+    },
+    {
+      "index": 86,
+      "http_status": 202,
+      "response_ms": 3006.543
+    },
+    {
+      "index": 87,
+      "http_status": 202,
+      "response_ms": 3006.263
+    },
+    {
+      "index": 88,
+      "http_status": 202,
+      "response_ms": 3008.05
+    },
+    {
+      "index": 89,
+      "http_status": 202,
+      "response_ms": 3006.16
+    },
+    {
+      "index": 90,
+      "http_status": 202,
+      "response_ms": 3006.282
+    },
+    {
+      "index": 91,
+      "http_status": 202,
+      "response_ms": 3006.782
+    },
+    {
+      "index": 92,
+      "http_status": 202,
+      "response_ms": 3009.232
+    },
+    {
+      "index": 93,
+      "http_status": 202,
+      "response_ms": 3007.493
+    },
+    {
+      "index": 94,
+      "http_status": 202,
+      "response_ms": 3008.188
+    },
+    {
+      "index": 95,
+      "http_status": 202,
+      "response_ms": 3007.265
+    },
+    {
+      "index": 96,
+      "http_status": 202,
+      "response_ms": 3007.598
+    },
+    {
+      "index": 97,
+      "http_status": 202,
+      "response_ms": 3008.866
+    },
+    {
+      "index": 98,
+      "http_status": 202,
+      "response_ms": 3008.076
+    },
+    {
+      "index": 99,
+      "http_status": 202,
+      "response_ms": 3007.246
+    },
+    {
+      "index": 100,
+      "http_status": 202,
+      "response_ms": 3005.452
+    },
+    {
+      "index": 101,
+      "http_status": 202,
+      "response_ms": 3006.992
+    },
+    {
+      "index": 102,
+      "http_status": 202,
+      "response_ms": 3005.188
+    },
+    {
+      "index": 103,
+      "http_status": 202,
+      "response_ms": 3006.125
+    },
+    {
+      "index": 104,
+      "http_status": 202,
+      "response_ms": 3005.785
+    },
+    {
+      "index": 105,
+      "http_status": 202,
+      "response_ms": 3006.402
+    },
+    {
+      "index": 106,
+      "http_status": 202,
+      "response_ms": 3006.387
+    },
+    {
+      "index": 107,
+      "http_status": 202,
+      "response_ms": 3007.248
+    },
+    {
+      "index": 108,
+      "http_status": 202,
+      "response_ms": 3005.94
+    },
+    {
+      "index": 109,
+      "http_status": 202,
+      "response_ms": 3005.475
+    },
+    {
+      "index": 110,
+      "http_status": 202,
+      "response_ms": 3008.103
+    },
+    {
+      "index": 111,
+      "http_status": 202,
+      "response_ms": 3005.655
+    },
+    {
+      "index": 112,
+      "http_status": 202,
+      "response_ms": 3006.326
+    },
+    {
+      "index": 113,
+      "http_status": 202,
+      "response_ms": 3004.993
+    },
+    {
+      "index": 114,
+      "http_status": 202,
+      "response_ms": 3006.351
+    },
+    {
+      "index": 115,
+      "http_status": 202,
+      "response_ms": 3005.694
+    },
+    {
+      "index": 116,
+      "http_status": 202,
+      "response_ms": 3007.074
+    },
+    {
+      "index": 117,
+      "http_status": 202,
+      "response_ms": 3005.984
+    },
+    {
+      "index": 118,
+      "http_status": 202,
+      "response_ms": 3008.187
+    },
+    {
+      "index": 119,
+      "http_status": 202,
+      "response_ms": 3006.618
+    },
+    {
+      "index": 120,
+      "http_status": 202,
+      "response_ms": 3009.111
+    },
+    {
+      "index": 121,
+      "http_status": 202,
+      "response_ms": 3006.062
+    },
+    {
+      "index": 122,
+      "http_status": 202,
+      "response_ms": 3005.832
+    },
+    {
+      "index": 123,
+      "http_status": 202,
+      "response_ms": 3005.995
+    },
+    {
+      "index": 124,
+      "http_status": 202,
+      "response_ms": 3006.244
+    },
+    {
+      "index": 125,
+      "http_status": 202,
+      "response_ms": 3005.734
+    },
+    {
+      "index": 126,
+      "http_status": 202,
+      "response_ms": 3006.753
+    },
+    {
+      "index": 127,
+      "http_status": 202,
+      "response_ms": 3007.359
+    },
+    {
+      "index": 128,
+      "http_status": 202,
+      "response_ms": 3006.418
+    },
+    {
+      "index": 129,
+      "http_status": 202,
+      "response_ms": 3006.205
+    },
+    {
+      "index": 130,
+      "http_status": 202,
+      "response_ms": 3006.337
+    },
+    {
+      "index": 131,
+      "http_status": 202,
+      "response_ms": 3005.951
+    },
+    {
+      "index": 132,
+      "http_status": 202,
+      "response_ms": 3006.848
+    },
+    {
+      "index": 133,
+      "http_status": 202,
+      "response_ms": 3005.951
+    },
+    {
+      "index": 134,
+      "http_status": 202,
+      "response_ms": 3006.674
+    },
+    {
+      "index": 135,
+      "http_status": 202,
+      "response_ms": 3007.34
+    },
+    {
+      "index": 136,
+      "http_status": 202,
+      "response_ms": 3008.223
+    },
+    {
+      "index": 137,
+      "http_status": 202,
+      "response_ms": 3005.689
+    },
+    {
+      "index": 138,
+      "http_status": 202,
+      "response_ms": 3005.797
+    },
+    {
+      "index": 139,
+      "http_status": 202,
+      "response_ms": 3006.351
+    },
+    {
+      "index": 140,
+      "http_status": 202,
+      "response_ms": 3007.153
+    },
+    {
+      "index": 141,
+      "http_status": 202,
+      "response_ms": 3005.615
+    },
+    {
+      "index": 142,
+      "http_status": 202,
+      "response_ms": 3005.866
+    },
+    {
+      "index": 143,
+      "http_status": 202,
+      "response_ms": 3007.148
+    },
+    {
+      "index": 144,
+      "http_status": 202,
+      "response_ms": 3006.178
+    },
+    {
+      "index": 145,
+      "http_status": 202,
+      "response_ms": 3005.605
+    },
+    {
+      "index": 146,
+      "http_status": 202,
+      "response_ms": 3006.025
+    },
+    {
+      "index": 147,
+      "http_status": 202,
+      "response_ms": 3006.208
+    },
+    {
+      "index": 148,
+      "http_status": 202,
+      "response_ms": 3007.595
+    },
+    {
+      "index": 149,
+      "http_status": 202,
+      "response_ms": 3005.691
+    },
+    {
+      "index": 150,
+      "http_status": 202,
+      "response_ms": 3006.448
+    },
+    {
+      "index": 151,
+      "http_status": 202,
+      "response_ms": 3006.395
+    },
+    {
+      "index": 152,
+      "http_status": 202,
+      "response_ms": 3006.927
+    },
+    {
+      "index": 153,
+      "http_status": 202,
+      "response_ms": 3005.198
+    },
+    {
+      "index": 154,
+      "http_status": 202,
+      "response_ms": 3007.127
+    },
+    {
+      "index": 155,
+      "http_status": 202,
+      "response_ms": 3008.137
+    },
+    {
+      "index": 156,
+      "http_status": 202,
+      "response_ms": 3009.257
+    },
+    {
+      "index": 157,
+      "http_status": 202,
+      "response_ms": 3009.143
+    },
+    {
+      "index": 158,
+      "http_status": 202,
+      "response_ms": 3007.05
+    },
+    {
+      "index": 159,
+      "http_status": 202,
+      "response_ms": 3007.755
+    },
+    {
+      "index": 160,
+      "http_status": 202,
+      "response_ms": 3008.629
+    },
+    {
+      "index": 161,
+      "http_status": 202,
+      "response_ms": 3008.368
+    },
+    {
+      "index": 162,
+      "http_status": 202,
+      "response_ms": 3005.952
+    },
+    {
+      "index": 163,
+      "http_status": 202,
+      "response_ms": 3006.685
+    },
+    {
+      "index": 164,
+      "http_status": 202,
+      "response_ms": 3005.799
+    },
+    {
+      "index": 165,
+      "http_status": 202,
+      "response_ms": 3005.794
+    },
+    {
+      "index": 166,
+      "http_status": 202,
+      "response_ms": 3005.614
+    },
+    {
+      "index": 167,
+      "http_status": 202,
+      "response_ms": 3005.601
+    },
+    {
+      "index": 168,
+      "http_status": 202,
+      "response_ms": 3005.645
+    },
+    {
+      "index": 169,
+      "http_status": 202,
+      "response_ms": 3006.225
+    },
+    {
+      "index": 170,
+      "http_status": 202,
+      "response_ms": 3005.356
+    },
+    {
+      "index": 171,
+      "http_status": 202,
+      "response_ms": 3006.725
+    },
+    {
+      "index": 172,
+      "http_status": 202,
+      "response_ms": 3005.582
+    },
+    {
+      "index": 173,
+      "http_status": 202,
+      "response_ms": 3005.153
+    },
+    {
+      "index": 174,
+      "http_status": 202,
+      "response_ms": 3006.402
+    },
+    {
+      "index": 175,
+      "http_status": 202,
+      "response_ms": 3005.886
+    },
+    {
+      "index": 176,
+      "http_status": 202,
+      "response_ms": 3005.698
+    },
+    {
+      "index": 177,
+      "http_status": 202,
+      "response_ms": 3005.499
+    },
+    {
+      "index": 178,
+      "http_status": 202,
+      "response_ms": 3005.016
+    },
+    {
+      "index": 179,
+      "http_status": 202,
+      "response_ms": 3006.157
+    },
+    {
+      "index": 180,
+      "http_status": 202,
+      "response_ms": 3007.061
+    },
+    {
+      "index": 181,
+      "http_status": 202,
+      "response_ms": 3005.976
+    },
+    {
+      "index": 182,
+      "http_status": 202,
+      "response_ms": 3007.092
+    },
+    {
+      "index": 183,
+      "http_status": 202,
+      "response_ms": 3006.496
+    },
+    {
+      "index": 184,
+      "http_status": 202,
+      "response_ms": 3005.485
+    },
+    {
+      "index": 185,
+      "http_status": 202,
+      "response_ms": 3007.259
+    },
+    {
+      "index": 186,
+      "http_status": 202,
+      "response_ms": 3005.39
+    },
+    {
+      "index": 187,
+      "http_status": 202,
+      "response_ms": 3006.326
+    },
+    {
+      "index": 188,
+      "http_status": 202,
+      "response_ms": 3005.277
+    },
+    {
+      "index": 189,
+      "http_status": 202,
+      "response_ms": 3007.517
+    },
+    {
+      "index": 190,
+      "http_status": 202,
+      "response_ms": 3005.663
+    },
+    {
+      "index": 191,
+      "http_status": 202,
+      "response_ms": 3005.559
+    },
+    {
+      "index": 192,
+      "http_status": 202,
+      "response_ms": 3005.952
+    },
+    {
+      "index": 193,
+      "http_status": 202,
+      "response_ms": 3007.193
+    },
+    {
+      "index": 194,
+      "http_status": 202,
+      "response_ms": 3005.853
+    },
+    {
+      "index": 195,
+      "http_status": 202,
+      "response_ms": 3005.777
+    },
+    {
+      "index": 196,
+      "http_status": 202,
+      "response_ms": 3005.813
+    },
+    {
+      "index": 197,
+      "http_status": 202,
+      "response_ms": 3007.048
+    },
+    {
+      "index": 198,
+      "http_status": 202,
+      "response_ms": 3006.099
+    },
+    {
+      "index": 199,
+      "http_status": 202,
+      "response_ms": 3005.929
+    },
+    {
+      "index": 200,
+      "http_status": 202,
+      "response_ms": 3005.767
+    },
+    {
+      "index": 201,
+      "http_status": 202,
+      "response_ms": 3006.862
+    },
+    {
+      "index": 202,
+      "http_status": 202,
+      "response_ms": 3005.955
+    },
+    {
+      "index": 203,
+      "http_status": 202,
+      "response_ms": 3005.733
+    },
+    {
+      "index": 204,
+      "http_status": 202,
+      "response_ms": 3006.303
+    },
+    {
+      "index": 205,
+      "http_status": 202,
+      "response_ms": 3007.39
+    },
+    {
+      "index": 206,
+      "http_status": 202,
+      "response_ms": 3006.213
+    },
+    {
+      "index": 207,
+      "http_status": 202,
+      "response_ms": 3005.867
+    },
+    {
+      "index": 208,
+      "http_status": 202,
+      "response_ms": 3005.755
+    },
+    {
+      "index": 209,
+      "http_status": 202,
+      "response_ms": 3007.264
+    },
+    {
+      "index": 210,
+      "http_status": 202,
+      "response_ms": 3005.473
+    },
+    {
+      "index": 211,
+      "http_status": 202,
+      "response_ms": 3005.931
+    },
+    {
+      "index": 212,
+      "http_status": 202,
+      "response_ms": 3005.976
+    },
+    {
+      "index": 213,
+      "http_status": 202,
+      "response_ms": 3006.609
+    },
+    {
+      "index": 214,
+      "http_status": 202,
+      "response_ms": 3007.17
+    },
+    {
+      "index": 215,
+      "http_status": 202,
+      "response_ms": 3006.572
+    },
+    {
+      "index": 216,
+      "http_status": 202,
+      "response_ms": 3006.615
+    },
+    {
+      "index": 217,
+      "http_status": 202,
+      "response_ms": 3008.627
+    },
+    {
+      "index": 218,
+      "http_status": 202,
+      "response_ms": 3007.511
+    },
+    {
+      "index": 219,
+      "http_status": 202,
+      "response_ms": 3008.239
+    }
+  ],
+  "windows": [
+    {
+      "metric_id": 2,
+      "window_at": "2026-12-15 01:16:10+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "11.188",
+      "internal_p95_ms": "3.873",
+      "upstream_p95_ms": "0.067",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 3,
+      "window_at": "2026-12-15 01:16:20+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "12.771",
+      "internal_p95_ms": "4.225",
+      "upstream_p95_ms": "0.068",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 4,
+      "window_at": "2026-12-15 01:16:30+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "11.649",
+      "internal_p95_ms": "4.376",
+      "upstream_p95_ms": "0.066",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 5,
+      "window_at": "2026-12-15 01:16:40+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "3518.294",
+      "internal_p95_ms": "6.8",
+      "upstream_p95_ms": "3505.056",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 6,
+      "window_at": "2026-12-15 01:16:50+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "3513.843",
+      "internal_p95_ms": "6.065",
+      "upstream_p95_ms": "3500.575",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 7,
+      "window_at": "2026-12-15 01:17:00+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "3514.371",
+      "internal_p95_ms": "6.71",
+      "upstream_p95_ms": "3500.318",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 8,
+      "window_at": "2026-12-15 01:17:10+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "3518.801",
+      "internal_p95_ms": "5.131",
+      "upstream_p95_ms": "3505.903",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 9,
+      "window_at": "2026-12-15 01:17:20+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "3519.602",
+      "internal_p95_ms": "5.532",
+      "upstream_p95_ms": "3507.462",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 10,
+      "window_at": "2026-12-15 01:17:30+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "3513.667",
+      "internal_p95_ms": "4.585",
+      "upstream_p95_ms": "3500.145",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 11,
+      "window_at": "2026-12-15 01:17:40+00:00",
+      "offered_requests": 20,
+      "valid_completed_count": 20,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": "3515.185",
+      "internal_p95_ms": "5.657",
+      "upstream_p95_ms": "3501.244",
+      "cache_hits": 0,
+      "backend_execution_count": 20
+    },
+    {
+      "metric_id": 12,
+      "window_at": "2026-12-15 01:17:50+00:00",
+      "offered_requests": 0,
+      "valid_completed_count": 0,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": null,
+      "internal_p95_ms": null,
+      "upstream_p95_ms": null,
+      "cache_hits": 0,
+      "backend_execution_count": 0
+    },
+    {
+      "metric_id": 13,
+      "window_at": "2026-12-15 01:18:00+00:00",
+      "offered_requests": 0,
+      "valid_completed_count": 0,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": null,
+      "internal_p95_ms": null,
+      "upstream_p95_ms": null,
+      "cache_hits": 0,
+      "backend_execution_count": 0
+    }
+  ],
+  "responses": {
+    "200": 80,
+    "202": 140
+  },
+  "incident_count": 1,
+  "incident_id": "inc_01M9VMDGA4H63X8C6E5XDJY928",
+  "detection": {
+    "to": "2026-12-15T01:17:20Z",
+    "from": "2026-12-15T01:16:50Z",
+    "p95_ms": 3517.869,
+    "sample_count": 60,
+    "evidence_refs": [
+      "rqm_6",
+      "rqm_7",
+      "rqm_8"
+    ],
+    "sample_status": "valid",
+    "upstream_status": "unknown",
+    "threshold_exceeded_for_s": 30
+  },
+  "impact_30s": {
+    "from": "2026-12-15T01:16:50Z",
+    "to": "2026-12-15T01:17:20Z",
+    "complete": true,
+    "metric_ids": [
+      "rqm_6",
+      "rqm_7",
+      "rqm_8"
+    ],
+    "offered_requests": 60,
+    "accepted_count": 60,
+    "valid_completed_count": 60,
+    "rejections": 0,
+    "timeouts": 0,
+    "errors": 0,
+    "valid_completed_rate": 1.0,
+    "error_rate": 0.0,
+    "duplicate_ratio_lower_bound": 0.0,
+    "duplicate_ratio_rule": "1 - sum(unique_route_keys)/sum(offered_requests)"
+  },
+  "baseline_30s": {
+    "from": "2026-12-15T01:16:20+00:00",
+    "to": "2026-12-15T01:16:50+00:00",
+    "complete": true,
+    "health_status": "unverified_pre_detection_window",
+    "p95_aggregation": "max_of_10s_windows_not_raw_30s",
+    "metric_ids": [
+      "rqm_3",
+      "rqm_4",
+      "rqm_5"
+    ],
+    "offered_requests": 60,
+    "accepted_count": 60,
+    "valid_completed_count": 60,
+    "rejections": 0,
+    "timeouts": 0,
+    "errors": 0,
+    "p95_ms": 3518.294,
+    "internal_p95_ms": 6.8,
+    "upstream_p95_ms": 3505.056,
+    "queue_depth_max": null,
+    "inflight_max": 8,
+    "valid_completed_rate": 1.0,
+    "error_rate": 0.0
+  },
+  "agent_called": true,
+  "agent_decision": "defer",
+  "agent_reason": "cause_uncertain",
+  "recovery_record_counts": {
+    "recovery_plans": 0,
+    "recovery_reservations": 0,
+    "recovery_attempts": 0
+  },
+  "passed": true
+}

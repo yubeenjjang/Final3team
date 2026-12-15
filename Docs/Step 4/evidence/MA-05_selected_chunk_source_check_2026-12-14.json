@@ -1,0 +1,29 @@
+{
+  "scope": "offline mapping of live selected section IDs with fixture provenance; not actual DB approval or A06 response",
+  "cases": [
+    {
+      "case_id": "R1",
+      "section_id": "K04-06",
+      "reference_urls": [
+        "https://cyberbureau.police.go.kr/prevention/prevention15.jsp?mid=020315",
+        "https://ecrm.police.go.kr/minwon/main"
+      ]
+    },
+    {
+      "case_id": "R2",
+      "section_id": "K04-06",
+      "reference_urls": [
+        "https://cyberbureau.police.go.kr/prevention/prevention15.jsp?mid=020315",
+        "https://ecrm.police.go.kr/minwon/main"
+      ]
+    },
+    {
+      "case_id": "R3",
+      "section_id": "K04-06",
+      "reference_urls": [
+        "https://cyberbureau.police.go.kr/prevention/prevention15.jsp?mid=020315",
+        "https://ecrm.police.go.kr/minwon/main"
+      ]
+    }
+  ]
+}

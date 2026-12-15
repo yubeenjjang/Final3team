@@ -264,6 +264,34 @@ def test_run_requires_selection_instead_of_using_first_search_result_for_crowd(m
     assert [tool["tool"] for tool in result["used_tools"]] == ["search_festivals"]
 
 
+def test_exact_festival_search_preserves_verified_selection(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
+    fake_client = FakeClient([
+        response({"choices": [{"message": {"tool_calls": [{
+            "id": "call_search", "type": "function",
+            "function": {"name": "search_festivals", "arguments": '{"q":"청계천의 빛"}'},
+        }]}}]}),
+        response({"choices": [{"message": {"content": "청계천의 빛 축제를 찾았습니다."}}]}),
+    ])
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: fake_client)
+
+    def execute(name, args):
+        return {"ok": True, "data": {"items": [
+            {"festival_id": "fst_light", "name": "청계천의 빛"},
+            {"festival_id": "fst_other", "name": "다른 축제"},
+        ]}}
+
+    monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *_args: SimpleNamespace(execute=execute))
+    job = SimpleNamespace(query=AssistantRequest(
+        request_id="assistant-test-exact-selection", message="청계천의 빛 축제 알려줘",
+    ))
+
+    result = festival_agent.run(job, lambda _: None)
+
+    assert result["selected_festival_id"] == "fst_light"
+    assert result["is_mock"] is False
+
+
 def test_run_enforces_four_actual_tool_calls_including_empty_search_retries(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
     messages = [
