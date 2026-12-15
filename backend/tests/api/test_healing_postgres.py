@@ -2,8 +2,10 @@
 
 import asyncio
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from threading import Barrier
 from uuid import uuid4
 
@@ -308,6 +310,247 @@ def request_plan(client, headers, url, body, *, role="operator", key=None, trace
 
 def assert_error(response, status, code):
     assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+
+
+def agent_record(incident_id, **patch):
+    started = datetime.now(timezone.utc) - timedelta(seconds=10)
+    return {
+        "incident_id": incident_id, "agent_name": "recovery", "status": "ok",
+        "started_at": started.isoformat(), "ended_at": (started + timedelta(seconds=2)).isoformat(),
+        **patch,
+    }
+
+
+def test_agent_run_receipt_is_committed_and_only_metadata_is_saved(healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, _ = make_incident()
+    record = agent_record(
+        iid, model="fixture-model", prompt_version="v1", tokens_in=12, tokens_out=4, cost_usd=Decimal("0.001"),
+        outcome={"decision": "select", "cause": "capacity"}, raw_response="model text",
+        question="question text", destination="destination text", exception_message="error text",
+        input_ref="input text", output_ref="output text", tool_calls=[{"raw": "tool text"}], run_id="run_Test01",
+    )
+    receipt = healing.record_agent_run(record)
+    run_id = receipt["agent_run_id"]
+    assert re.fullmatch(r"ar_[0-9A-Za-z]{6,26}", run_id)
+    assert receipt == {"incident_id": iid, "agent_name": "recovery", "status": "ok", "agent_run_id": run_id}
+    with engine.connect() as db:
+        row = db.execute(text("SELECT * FROM public.agent_runs WHERE incident_id = :iid"),
+                         {"iid": iid}).mappings().one()
+    assert row["agent_run_id"] == run_id
+    assert row["started_at"] == datetime.fromisoformat(record["started_at"])
+    assert row["ended_at"] == datetime.fromisoformat(record["ended_at"])
+    assert all(row[key] == record[key] for key in ("model", "prompt_version", "tokens_in", "tokens_out", "cost_usd"))
+    assert row["input_ref"] is row["output_ref"] is row["run_id"] is None
+    assert row["tool_calls"] == []
+    assert not set(row) & {"outcome", "raw_response", "question", "destination", "exception_message"}
+
+
+def test_agent_run_explicit_id_replay_checks_identity(healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, _ = make_incident()
+    other, _, _ = make_incident()
+    record = agent_record(iid)
+    run_id = f"ar_{uuid4().hex[:20]}"
+    first = healing.record_agent_run(record, agent_run_id=run_id)
+    assert first["agent_run_id"] == run_id
+    assert healing.record_agent_run({**record, "model": "late-metadata"}, agent_run_id=run_id) == first
+    for patch in (
+        {"incident_id": other}, {"agent_name": "diagnosis"}, {"status": "failed"},
+        {"started_at": (datetime.fromisoformat(record["started_at"]) - timedelta(seconds=1)).isoformat()},
+        {"ended_at": record["started_at"]},
+    ):
+        with pytest.raises(ApiError) as error:
+            healing.record_agent_run({**record, **patch}, agent_run_id=run_id)
+        assert (error.value.status, error.value.code) == (409, "AGENT_RUN_CONFLICT")
+    with engine.connect() as db:
+        row = db.execute(text("""
+            SELECT model, prompt_version, tokens_in, tokens_out, cost_usd
+            FROM public.agent_runs WHERE incident_id = :iid
+        """), {"iid": iid}).one()
+    assert tuple(row) == (None, None, None, None, None)
+
+
+@pytest.mark.parametrize("patch", [
+    {"agent_name": "festival"}, {"status": "pending"}, {"started_at": "2026-01-01T00:00:00"},
+    {"ended_at": None}, {"ended_at": "no-date"}, {"ended_at": "2026-01-01T00:00:00"},
+    {"ended_at": "2000-01-01T00:00:00Z"}, {"ended_at": "2999-01-01T00:00:00Z"},
+])
+def test_agent_run_invalid_record(patch, make_incident):
+    iid, _, _ = make_incident()
+    with pytest.raises(ApiError) as error:
+        healing.record_agent_run(agent_record(iid, **patch))
+    assert (error.value.status, error.value.code) == (422, "VALIDATION_ERROR")
+    assert healing.incident_detail(iid).agent_runs == []
+
+
+def test_agent_run_unknown_incident_and_invalid_id(healing_db, make_incident):
+    with pytest.raises(ApiError) as error:
+        healing.record_agent_run(agent_record("inc_Missing"))
+    assert (error.value.status, error.value.code) == (404, "INCIDENT_NOT_FOUND")
+    iid, _, _ = make_incident()
+    with pytest.raises(ApiError) as error:
+        healing.record_agent_run(agent_record(iid), agent_run_id="ar_bad")
+    assert (error.value.status, error.value.code) == (422, "VALIDATION_ERROR")
+
+
+def test_agent_run_implicit_replay_is_serialized(make_incident):
+    iid, _, _ = make_incident()
+    record = agent_record(iid)
+    offset = timezone(timedelta(hours=9))
+    same = {**record, **{key: datetime.fromisoformat(record[key]).astimezone(offset).isoformat()
+                         for key in ("started_at", "ended_at")}}
+    gate = Barrier(2, timeout=5)
+
+    def persist(item):
+        gate.wait()
+        return healing.record_agent_run(item)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.map(persist, (record, same))
+    assert first == second
+    assert healing.record_agent_run(record) == first
+    for patch in ({"status": "failed"}, {"ended_at": record["started_at"]}):
+        with pytest.raises(ApiError) as error:
+            healing.record_agent_run({**record, **patch})
+        assert (error.value.status, error.value.code) == (409, "AGENT_RUN_CONFLICT")
+    assert len(healing.incident_detail(iid).agent_runs) == 1
+    next_run = healing.record_agent_run({**record, "started_at": record["ended_at"]})
+    assert next_run["agent_run_id"] != first["agent_run_id"]
+    assert len(healing.incident_detail(iid).agent_runs) == 2
+
+
+def test_agent_diagnosis_replay_is_serialized_and_compares_all_fields(healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, _ = make_incident()
+    run_id = healing.record_agent_run(agent_record(iid, agent_name="diagnosis"))["agent_run_id"]
+    diagnosis = dict(verified_facts={"depth": 13, "normal": True}, hypotheses=["capacity"], unknowns=[],
+                     affected_features=["route"], evidence_refs=refs_for(iid))
+    gate = Barrier(2, timeout=5)
+
+    def persist():
+        gate.wait()
+        return healing.record_diagnosis(iid, agent_run_id=run_id, **diagnosis)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = [future.result() for future in (pool.submit(persist), pool.submit(persist))]
+    assert first == second and re.fullmatch(r"diag_[0-9A-Za-z]{6,26}", first)
+    reordered = {**diagnosis, "verified_facts": {"normal": True, "depth": 13}}
+    assert healing.record_diagnosis(iid, agent_run_id=run_id, **reordered) == first
+    for patch in (
+        {"verified_facts": {"depth": 13, "normal": 1}}, {"hypotheses": []}, {"unknowns": ["noise"]},
+        {"affected_features": []}, {"evidence_refs": diagnosis["evidence_refs"][:1]},
+    ):
+        with pytest.raises(ApiError) as error:
+            healing.record_diagnosis(iid, agent_run_id=run_id, **{**diagnosis, **patch})
+        assert (error.value.status, error.value.code) == (409, "DIAGNOSIS_CONFLICT")
+    with engine.connect() as db:
+        assert db.scalars(text("SELECT diagnostic_id FROM public.incident_diagnostics WHERE incident_id = :iid"),
+                          {"iid": iid}).all() == [first]
+    history = healing.incident_detail(iid).status_history
+    assert [event["ref_id"] for event in history if event["note"] == "diagnosis_recorded"] == [first]
+
+
+@pytest.mark.parametrize("case", ["missing", "empty", "malformed", "foreign", "diagnosis", "failed", "unfinished",
+                                  "missing_service_identity"])
+def test_a19_agent_submission_requires_completed_recovery_and_service_identity(case, healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, _ = make_incident()
+    submitted_by = uuid4()
+    if case in ("missing", "empty", "malformed"):
+        run_id = {"missing": None, "empty": "", "malformed": "bad"}[case]
+    elif case == "unfinished":
+        run_id = f"ar_{uuid4().hex[:20]}"
+        with engine.begin() as db:
+            db.execute(text("""
+                INSERT INTO public.agent_runs (agent_run_id, incident_id, agent_name, status, started_at)
+                VALUES (:rid, :iid, 'recovery', 'ok', now())
+            """), dict(rid=run_id, iid=iid))
+    else:
+        run_incident = make_incident()[0] if case == "foreign" else iid
+        record = agent_record(run_incident, agent_name="diagnosis" if case == "diagnosis" else "recovery",
+                              status="failed" if case == "failed" else "ok")
+        run_id = healing.record_agent_run(record)["agent_run_id"]
+        if case == "missing_service_identity":
+            submitted_by = None
+    with pytest.raises(ApiError) as error:
+        healing.submit_agent_plan(iid, plan_body(refs_for(iid)), agent_run_id=run_id, submitted_by=submitted_by,
+                                  idempotency_key=uuid4(), request_id="req_agent_invalid")
+    assert (error.value.status, error.value.code) == (422, "VALIDATION_ERROR")
+    assert counts(engine, iid) == (0, 0, 0)
+
+
+def test_a19_agent_submission_reserves_and_replays_one_plan(healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, _ = make_incident()
+    run_id = healing.record_agent_run(agent_record(iid))["agent_run_id"]
+    another_run = healing.record_agent_run(agent_record(iid), agent_run_id=f"ar_{uuid4().hex[:20]}")["agent_run_id"]
+    submitted_by, key = uuid4(), uuid4()
+    body = plan_body(refs_for(iid))
+    args = dict(agent_run_id=run_id, submitted_by=submitted_by, idempotency_key=key, request_id="req_agent")
+    receipt = healing.submit_agent_plan(iid, body, **args)
+    assert receipt["decided_by"] == "recovery_agent"
+    assert receipt["execution"] == "scheduled_by_policy_gate"
+    assert healing.get_reservation(receipt["attempt_id"])["status"] == "reserved"
+    replay = {**args, "request_id": "req_agent_retry"}
+    assert healing.submit_agent_plan(iid, healing.RecoveryPlanInput.model_validate(body), **replay) == receipt
+    with pytest.raises(ApiError) as reused_run:
+        healing.submit_agent_plan(iid, body, **{**args, "idempotency_key": uuid4()})
+    assert (reused_run.value.status, reused_run.value.code) == (409, "AGENT_RUN_ALREADY_SUBMITTED")
+    with pytest.raises(ApiError) as reused_key:
+        healing.submit_agent_plan(iid, body, **{**args, "agent_run_id": another_run})
+    assert (reused_key.value.status, reused_key.value.code) == (409, "IDEMPOTENCY_CONFLICT")
+    assert counts(engine, iid) == (1, 1, 0)
+    with engine.connect() as db:
+        assert db.execute(text("""
+            SELECT agent_run_id, submitted_by, request_id FROM public.recovery_plans WHERE incident_id = :iid
+        """), {"iid": iid}).one() == (run_id, submitted_by, "req_agent")
+    assert [event["actor"] for event in healing.incident_detail(iid).status_history
+            if event["note"] == "reserved"] == ["recovery_agent"]
+
+
+def test_a19_agent_run_cannot_submit_two_plans_concurrently(healing_db, make_incident):
+    engine, _, _ = healing_db
+    iid, _, _ = make_incident()
+    run_id = healing.record_agent_run(agent_record(iid))["agent_run_id"]
+    body = {"decision": "defer", "reasons": ["다음 관측 대기"], "evidence_refs": refs_for(iid)}
+    submitted_by = uuid4()
+    gate = Barrier(2, timeout=5)
+
+    def submit(key):
+        gate.wait()
+        try:
+            return healing.submit_agent_plan(iid, body, agent_run_id=run_id, submitted_by=submitted_by,
+                                             idempotency_key=key, request_id="req_agent_concurrent")["decided_by"]
+        except ApiError as error:
+            assert error.status == 409
+            return error.code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = set(pool.map(submit, (uuid4(), uuid4())))
+    assert results == {"recovery_agent", "AGENT_RUN_ALREADY_SUBMITTED"}
+    assert counts(engine, iid) == (1, 0, 0)
+
+
+def test_a19_operator_http_preserves_optional_run_and_separate_key(client, healing_db, make_incident):
+    engine, headers, actors = healing_db
+    iid, _, _ = make_incident()
+    body = plan_body(refs_for(iid))
+    key = uuid4()
+    url = urls(iid)[2]
+    response = request_plan(client, headers, url, body, key=key)
+    assert response.status_code == 202 and response.json()["decided_by"] == "rule_policy"
+    assert request_plan(client, headers, url, body, key=key).json() == response.json()
+    with engine.connect() as db:
+        assert db.execute(text("""
+            SELECT agent_run_id, submitted_by FROM public.recovery_plans WHERE incident_id = :iid
+        """), {"iid": iid}).one() == (None, actors["operator"])
+    run_id = healing.record_agent_run(agent_record(iid))["agent_run_id"]
+    with pytest.raises(ApiError) as collision:
+        healing.submit_agent_plan(iid, body, agent_run_id=run_id, submitted_by=actors["operator"],
+                                  idempotency_key=key, request_id="req_agent_reused_operator_key")
+    assert (collision.value.status, collision.value.code) == (409, "IDEMPOTENCY_CONFLICT")
+    assert counts(engine, iid) == (1, 1, 0)
 
 
 def test_a2_end_to_end(client, healing_db, make_incident, monkeypatch):
