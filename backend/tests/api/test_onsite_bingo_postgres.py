@@ -3,7 +3,10 @@
 동행 방 판은 DB 모드에만 있어서 mock 시험(test_onsite_bingo.py)으로는 확인할 수 없다.
 시험 축제는 내일 열리는 축제라 ONSITE_DEMO_FESTIVAL_IDS로 진행 중으로 만든다(1단계 기능).
 """
+import json
+import random
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 from uuid import UUID
 
@@ -16,6 +19,7 @@ from shared.db import session as sessions
 
 from .test_companions import APPLICATIONS, POSTS
 from .test_companions_postgres import companion_sample  # noqa: F401
+from .test_my_account import register_and_login
 from .test_my_account_postgres import postgres_account  # noqa: F401
 
 pytestmark = pytest.mark.db
@@ -170,3 +174,48 @@ def test_db_A92_onsite_festivals_order_and_limit(client, bingo_room, monkeypatch
         with engine.begin() as db:
             db.execute(text("DELETE FROM public.favorites WHERE festival_id = ANY(:ids)"), {"ids": extra})
             db.execute(text("DELETE FROM public.festivals WHERE festival_id = ANY(:ids)"), {"ids": extra})
+
+
+# ---------------------------------------------------------------- 보존: 축제 끝나고 30일 뒤 삭제
+def test_db_retention_deletes_boards_30_days_after_festival_end(client, postgres_account):
+    from api.jobs import retention
+
+    engine, key, uids = postgres_account
+    owner_id = UUID(register_and_login(client, "rt" + key)[1])
+    uids.append(owner_id)
+    with engine.begin() as db:
+        today = db.scalar(text("SELECT CAST(now() AT TIME ZONE 'Asia/Seoul' AS date)"))
+    cases = {   # 축제 ID → (종료일, 판 만든 날, 지워져야 하나)
+        f"fst_{key}old": (today - timedelta(days=30), today - timedelta(days=31), True),
+        f"fst_{key}new": (today - timedelta(days=29), today - timedelta(days=29), False),
+        f"fst_{key}demo": (today - timedelta(days=60), today - timedelta(days=1), False),  # 끝난 축제로 시연
+    }
+    boards = {fid: f"bgb_{key}{i}" for i, fid in enumerate(cases)}
+    cells = json.dumps(bingo_rules.pick_cells(random.Random(0), solo=True, crowded=False), ensure_ascii=False)
+    try:
+        with engine.begin() as db:
+            for fid, (end, made, _) in cases.items():
+                db.execute(text("""
+                    INSERT INTO public.festivals (festival_id, title, category, region_code, source_class_level2,
+                                                  review_status, published_at, start_date, end_date)
+                    VALUES (:fid, '보존 시험', 'festival', 'SEOUL', 'EV01', 'approved', now(), :end, :end)
+                """), {"fid": fid, "end": end})
+                db.execute(text("""
+                    INSERT INTO public.bingo_boards (board_id, festival_id, owner_id, cells, created_at)
+                    VALUES (:b, :fid, :uid, CAST(:cells AS jsonb), CAST(:made AS timestamp) AT TIME ZONE 'Asia/Seoul')
+                """), {"b": boards[fid], "fid": fid, "uid": owner_id, "cells": cells, "made": made})
+                db.execute(text("INSERT INTO public.bingo_marks (board_id, cell_no, marked_by) VALUES (:b, 0, :uid)"),
+                           {"b": boards[fid], "uid": owner_id})
+
+        with engine.begin() as db:
+            counts = retention.sweep(db, db.scalar(text("SELECT now()")))
+            left = set(db.scalars(text("SELECT festival_id FROM public.bingo_boards WHERE board_id = ANY(:b)"),
+                                  {"b": list(boards.values())}))
+            marks = db.scalar(text("SELECT count(*) FROM public.bingo_marks WHERE board_id = ANY(:b)"),
+                              {"b": list(boards.values())})
+        assert counts["bingo_boards"] >= 1
+        assert left == {fid for fid, (_, _, gone) in cases.items() if not gone}
+        assert marks == len(left)   # 지운 판의 체크 기록도 함께 사라진다
+    finally:
+        with engine.begin() as db:
+            db.execute(text("DELETE FROM public.bingo_boards WHERE board_id = ANY(:b)"), {"b": list(boards.values())})
