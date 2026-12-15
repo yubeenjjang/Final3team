@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from agents.rag import assistant_chat
 from agents.rag.ingest_chat_pack import store_chat_draft
-from agents.rag.search import search_chat_evidence
+from agents.rag.search import search_chat_candidates, search_chat_evidence
 from api.jobs.assistant_queue import PostgresAssistantQueue
 from api.jobs.assistant_runner import AgentResult, get_runner
 from api.jobs.assistant_worker import work_once
@@ -69,7 +69,14 @@ def test_approved_rag_appears_in_a06_with_citations(client, database, monkeypatc
         embed_calls.extend(questions)
         return [[1.0] * 1024], {}
 
+    def choose_passage(question, groups, *, api_key, model):
+        assert list(groups) == ["companion_safety"]
+        passage, = groups["companion_safety"]
+        assert passage["title"] == "동행 안전 안내"
+        return {"companion_safety": 0}
+
     monkeypatch.setattr(assistant_chat, "embed_texts", embed)
+    monkeypatch.setattr(assistant_chat, "select_relevant_candidate", choose_passage)
     root = Path(__file__).resolve().parents[3]
     draft = next((root / "Docs/Step 2/rag/pending").glob("K04_*.md")).read_text(encoding="utf-8")
     section = re.search(r"^## K04-06\. (.+?)^## K04-07", draft, flags=re.M | re.S)
@@ -137,7 +144,8 @@ def test_approved_rag_appears_in_a06_with_citations(client, database, monkeypatc
         assert source["ref"] == str(approved)
         assert source["title"] == "동행 안전 안내" and source["authored_by"] == "team"
         assert source["publisher"] == "놀다가 운영팀"
-        assert source["source_url"] == settings["source_url"]
+        assert source["source_url"] == "https://example.test/official"
+        assert source["references"][0]["url"] == source["source_url"]
         assert source["source_checked_on"] == "2026-12-11"
         assert embed_calls == [question]
         if fixture := os.environ.get("NOLDAGA_RAG_UI_FIXTURE"):
@@ -148,6 +156,8 @@ def test_approved_rag_appears_in_a06_with_citations(client, database, monkeypatc
         assert embed_calls == [question]
         rescue = ask("축제장에서 불이 났어요", "-rescue")
         assert "119" in rescue["answer"] and rescue["evidence"] == []
+        crowd_rescue = ask("인파에 떠밀려서 빠져나가기 어렵고 숨이 막혀요.", "-crowd")
+        assert "119" in crowd_rescue["answer"] and crowd_rescue["evidence"] == []
         assert embed_calls == [question]
 
         with engine.begin() as db:
@@ -192,13 +202,13 @@ def test_rag_search_checks_edition_version_and_common_categories(database):
     other_id = "fst_" + uuid4().hex[:20]
     docs = []
     with engine.begin() as db:
-        for item in (festival_id, other_id):
+        for item, region in ((festival_id, "SEOUL"), (other_id, "BUSAN")):
             db.execute(text("""
                 INSERT INTO public.festivals
                     (festival_id, title, region_code, category, source_class_level2,
                      review_status, published_at, start_date)
-                VALUES (:id, '격리 축제', 'SEOUL', 'festival', 'EV01', 'approved', now(), '2026-12-11')
-            """), {"id": item})
+                VALUES (:id, '격리 축제', :region, 'festival', 'EV01', 'approved', now(), '2026-12-11')
+            """), {"id": item, "region": region})
         current = _row(db, title="해당 회차", category="festival_guide", stored_category="faq",
                        festival=festival_id, edition={"event_year": 2026, "edition_start_date": "2026-12-11"})
         docs.append(current)
@@ -207,8 +217,10 @@ def test_rag_search_checks_edition_version_and_common_categories(database):
         app = _row(db, title="현재 앱 안내", category="app_guide", stored_category="app_guide", app_version="beta-3")
         docs.append(app)
         access = _row(db, title="교통약자 안내", category="accessibility", stored_category="transport_guide")
+        seoul = _row(db, title="서울 교통약자 안내", category="accessibility",
+                     stored_category="transport_guide", edition={"region": "seoul"})
         safety = _row(db, title="축제 안전 안내", category="festival_safety", stored_category="safety")
-        docs.extend((access, safety))
+        docs.extend((access, seoul, safety))
 
     try:
         with closing(engine.raw_connection()) as connection:
@@ -223,6 +235,12 @@ def test_rag_search_checks_edition_version_and_common_categories(database):
             assert search("app_guide", app_version="beta-3")["document_id"] == app
             assert search("app_guide", app_version="beta-2") is None
             assert search("accessibility")["document_id"] == access
+            rows = search_chat_candidates(
+                connection, category="accessibility", query_vector=[1.0] * 1024,
+                as_of=datetime.now(timezone.utc), embedding_model="text-embedding-3-small",
+                embedding_version="isolated-v1", region="seoul",
+            )
+            assert {row["document_id"] for row in rows} == {access, seoul}
             assert search("festival_safety")["document_id"] == safety
     finally:
         with engine.begin() as db:

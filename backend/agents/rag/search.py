@@ -220,6 +220,7 @@ WHERE (
   AND d.source_url LIKE 'https://%%'
   AND c.metadata->>'knowledge_category' = %(category)s
   AND d.category = %(stored_category)s
+  AND (c.metadata->>'region' IS NULL OR c.metadata->>'region' = %(region)s)
   AND (
     (%(category)s = 'festival_guide' AND f.festival_id = %(festival_id)s
       AND {PUBLIC_FESTIVAL_SQL} AND f.published_at <= %(now)s AND f.start_date IS NOT NULL
@@ -320,8 +321,8 @@ def search_chat_evidence(connection, *, category, query_vector, as_of, embedding
 
 
 def search_chat_candidates(connection, *, category, query_vector, as_of, embedding_model,
-                           embedding_version, festival_id=None, app_version=None, max_distance=0.35, limit=5,
-                           local_review_pack=None):
+                           embedding_version, festival_id=None, app_version=None, region=None,
+                           max_distance=0.35, limit=5, local_review_pack=None):
     """Shortlist publishable chunks for a single approved scope."""
     if len(query_vector) != 1024 or not all(math.isfinite(value) for value in query_vector):
         raise ValueError("query_vector must contain 1024 finite values")
@@ -332,7 +333,8 @@ def search_chat_candidates(connection, *, category, query_vector, as_of, embeddi
         cur.execute(CHAT_SEARCH_SQL, {
             "vector": vector, "now": as_of, "category": category,
             "stored_category": CHAT_CATEGORIES[category], "festival_id": festival_id,
-            "app_version": app_version, "model": embedding_model, "version": embedding_version,
+            "app_version": app_version, "region": region,
+            "model": embedding_model, "version": embedding_version,
             "max_distance": max_distance, "limit": limit, "local_review_pack": local_review_pack,
         })
         rows = cur.fetchall()

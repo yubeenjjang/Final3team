@@ -194,6 +194,38 @@ def test_emergency_plain_korean_does_not_require_polite_ending():
     assert "112" in emergency_notice("지금 폭행을 당하고 있어요.")
     assert emergency_notice("지금 위협을 받고 있으면 어떻게 하나요?") is None
     assert emergency_notice("지난주에 위협을 받고 있었어요") is None
+    assert "119" in emergency_notice("인파에 떠밀려서 빠져나가기 어렵고 숨이 막혀요.")
+    assert emergency_notice("인파에 떠밀려서 숨이 막혀오면 어떻게 하나요?") is None
+
+
+def test_app_guide_chunks_link_the_reviewed_public_guide(monkeypatch):
+    from agents.rag import ingest_chat_pack
+    from agents.rag.assistant_chat import _as_evidence
+    from datetime import datetime, timezone
+    from unittest.mock import Mock
+
+    writer = Mock(return_value=("app-guide", True))
+    monkeypatch.setattr(ingest_chat_pack, "store_pending_document", writer)
+    url = "https://example.test/published-guide"
+    source = {"title": "공개 이용 안내", "publisher": "놀다가", "url": url,
+              "checked_at": "2026-12-15T00:00:00+09:00", "recheck_at": "2027-01-15T00:00:00+09:00"}
+    draft = {
+        "metadata": {"approval_status": "pending", "category": "app_guide",
+                     "document_key": "app-guide-ko", "author_type": "team",
+                     "document_version": "fixture-v1", "scope": "app_version"},
+        "chunks": [{"section_id": "K05-03", "content": "찜하기 이용 안내", "source_urls": []}],
+    }
+    review = {"title": "앱 이용 안내", "source_url": url, "app_version": "fixture",
+              "license_status": "verified", "valid_from": source["checked_at"], "basis_sources": [source]}
+    ingest_chat_pack.store_chat_draft(
+        None, draft, review=review, embedding_version="fixture", api_key="fixture",
+        embed=lambda texts, key: ([[1.0] * 1024], None),
+    )
+    saved = writer.call_args.kwargs
+    chunk = saved["chunk_metadata"][0]
+    row = {**saved, "document_id": "app-guide", "chunk_source_urls": chunk["source_urls"]}
+    evidence = _as_evidence(row, "app_guide", datetime.now(timezone.utc))
+    assert evidence.references[0].url == url
 
 
 def test_relevance_rejects_ids_outside_the_approved_shortlist():
