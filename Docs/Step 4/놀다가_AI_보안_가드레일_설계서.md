@@ -268,5 +268,28 @@ SEC-04(남의 결과 열람·내부 토큰 위조)와 SEC-07(긴급 안내 우�
 | 8 | 부하 주입(시험용)을 운영 환경에서 막는 장치를 main에서 찾지 못했다 | WBS W54의 "시험 부하 운영 차단" 항목 | 팀장·백엔드 담당 | 부분: 시험 시나리오 헤더는 `ROUTE_DEMO_SCENARIOS=true`이고 `APP_ENV`가 prod가 아닐 때만 받음(`api/routers/routes/routes.py`). 다만 W49 서버 지표는 시험 부하도 `live`로 저장해 구분 칸이 없음(W106 대조 12/15) |
 | 9 | 대화의 축제와 다른 축제로 경로를 요청할 때 보류하는 코드(G-TOOL-5)를 main에서 찾지 못했다 | A06-TC-03 계약이 코드로 지켜지는지 미확인(SEC-08) | Agent·백엔드 담당 | 축제 조회는 main 구현. 귀가 흐름은 Supervisor 검증이 main에 있으나 기본 꺼짐, 실제 A06→A04 연속 시험 전(G-TOOL-5) |
 | 10 | 에이전트 워커 컨테이너의 외부 네트워크 출구(egress) 제한·읽기 전용 파일시스템이 없다 | 팀 산출물 양식 4절(샌드박싱) 권장 항목. 모델 키가 있는 컨테이너라 필요 여부 판단 필요 | 팀장(인프라) | 미정 |
-| 11 | 관리자 로그인 화면(`frontend/src/app/admin/login/page.tsx`)은 서버의 `APP_ENV`가 `local`이면 `.env`의 `ADMIN_DEV_LOGIN_EMAIL` 값을 입력칸에 채워 응답한다. Docker 구성(`docker/compose/compose.yaml`)은 화면 컨테이너의 `APP_ENV` 기본값이 `local`이다 | 12/15 처음 발견 때(예진님 12/03 화면)는 `ADMIN_DEV_LOGIN_PASSWORD`도 채웠다. R04가 가짜 값으로 빌드해 실행하니 `local`에서 HTML에 4곳, `prod`에서 0곳이었다(SEC-03·SEC-09). main `1f8e1e5`(12/15 통합)부터는 `.env` 비밀번호를 넘기지 않는다. 비밀번호는 `.env`에 이메일이 없을 때만 저장소에 공개된 시연용 고정값(`features/admin/devSession.ts`)을 채운다. 남은 위험은 배포 서버 `.env`에 `APP_ENV`를 적지 않았을 때 관리자 이메일이 보이는 것 | 화면 담당(R01), 팀장(인프라) | 대부분 해결(12/16 코드 확인): 비밀번호는 넘어가지 않음. 배포 서버 `.env`에 `APP_ENV=prod` 명시 필요(알림) |
-| 12 | 복구 실험 경로(`/api/v1/admin/operations/runs`, `api/routers/admin/operations.py`)는 역할 검사 없이 `HEALING_LAB_ENABLED=true`와 공개된 고정 헤더 값으로만 연다 | 기본값은 꺼짐이라 지금은 닫혀 있다(시험 확인). 시연 때 켜면 비로그인 사용자도 복구 실험을 시작할 수 있다(SEC-09) | 화면 담당(R01), 팀장 | W54 발견(12/15), 알림 |
+| 11 | 관리자 로그인 화면(`frontend/src/app/admin/login/page.tsx`)은 서버의 `APP_ENV`가 `local`이면 `.env`의 `ADMIN_DEV_LOGIN_EMAIL` 값을 입력칸에 채워 응답한다. Docker 구성(`docker/compose/compose.yaml`)은 화면 컨테이너의 `APP_ENV` 기본값이 `local`이다 | 12/15 처음 발견 때(예진님 12/03 화면)는 `ADMIN_DEV_LOGIN_PASSWORD`도 채웠다. R04가 가짜 값으로 빌드해 실행하니 `local`에서 HTML에 4곳, `prod`에서 0곳이었다(SEC-03·SEC-09). main `1f8e1e5`(12/15 통합)부터는 `.env` 비밀번호를 넘기지 않는다. 비밀번호는 `.env`에 이메일이 없을 때만 저장소에 공개된 시연용 고정값(`features/admin/devSession.ts`)을 채운다. 남은 위험은 배포 서버 `.env`에 `APP_ENV`를 적지 않았을 때 관리자 이메일이 보이는 것 | 화면 담당(R01), 팀장(인프라) | **해결 방향 확정(12/16 팀장).** 시연 VM은 `APP_ENV=local` 명시·`ADMIN_DEV_LOGIN_EMAIL` 비움, 공개 도메인은 `APP_ENV=prod`, Compose의 api·web `APP_ENV` 기본값은 `prod`로 변경(시연 VM 설정 확인 뒤 적용). 이메일을 비운 `local`의 실제 화면은 아래 B.1 표. 공개 배포 점검은 B.2 |
+| 12 | 복구 실험 경로(`/api/v1/admin/operations/runs`, `api/routers/admin/operations.py`)는 역할 검사 없이 `HEALING_LAB_ENABLED=true`와 공개된 고정 헤더 값으로만 연다 | 기본값은 꺼짐이라 지금은 닫혀 있다(시험 확인). 시연 때 켜면 비로그인 사용자도 복구 실험을 시작할 수 있다(SEC-09) | 화면 담당(R01), 팀장 | 수정은 `yejin` `8107dc8`(관리자 권한 + `APP_ENV=local` + 설정값, 고정 헤더 삭제), main 반영 전. 지금 main은 설정값이 꺼져 있어 닫혀 있음(12/16 로컬 비로그인 403). 공개 배포 점검 B.2 |
+
+### B.1 관리자 로그인 화면이 설정에 따라 보이는 것 (B-11, 12/16 확인)
+
+main `df08351` 화면을 운영 빌드(`next build` → `next start`)로 띄우고, 로그인 화면(`/admin/login`) HTML을 설정 3가지로 받아 확인했다. 이메일은 가짜 값을 썼다.
+
+| `APP_ENV` | `ADMIN_DEV_LOGIN_EMAIL` | 화면에 나오는 것 |
+|---|---|---|
+| `local` | 비움 | "로컬 시연 계정" 안내와 함께 저장소에 공개된 시연용 아이디·비밀번호(`features/admin/devSession.ts`)가 입력칸에 채워진다. 로그인 버튼을 누르면 서버 확인 없이 브라우저에만 시연 세션을 만들어 관리자 화면 틀("로컬 시연" 표시)로 들어간다. 관리자 API는 실제 로그인이 없으므로 401·403으로 막힌다(SEC-09) |
+| `local` | 값 있음 | 그 이메일이 입력칸에 채워진다. 비밀번호 칸은 비어 있고 시연 안내는 없다. 실제 계정으로 로그인해야 한다 |
+| `prod` | 비움 | 빈 입력칸만 나온다. 시연 안내·시연 계정 없음 |
+
+정리: 이메일을 비운 `local`(시연 VM)에서는 실제 관리자 이메일은 나가지 않는다. 대신 누구나 시연용 관리자 화면 틀을 볼 수 있으므로, 화면 틀 자체를 보여 주면 안 되는 공개 서버는 `prod`여야 한다.
+
+### B.2 공개 도메인 배포 전 점검 (12/16 팀장 요청)
+
+| # | 점검 | 확인 방법 | 기대 결과 |
+|---|---|---|---|
+| 1 | api·web 컨테이너의 `APP_ENV` | `docker exec nol-api printenv APP_ENV`, `nol-web`도 같음 | 둘 다 `prod` |
+| 2 | 관리자 로그인 화면 | 공개 주소의 `/admin/login` 열기 | 시연 안내·채워진 아이디·비밀번호 없음(B.1 셋째 줄) |
+| 3 | 시연 기능 꺼짐 | 귀가 요청에 `X-Mock-Scenario` 헤더, 현장 기능 시연 축제(`ONSITE_DEMO_FESTIVAL_IDS`) | 헤더 무시(실제 경로 흐름), 시연 축제가 진행 중으로 바뀌지 않음 |
+| 4 | 복구 실험 경로 꺼짐(B-12) | `HEALING_LAB_ENABLED` 값, 비로그인으로 `GET /api/v1/admin/operations/runs` | `false`(또는 없음), 403. `yejin` `8107dc8` 병합 뒤에는 비로그인 401, 관리자도 `prod`에서는 열리지 않음 |
+| 5 | 관리자 API 권한 | 비로그인·일반 회원으로 관리자 API(SEC-09 17개 경로) | 401/403 |
+
