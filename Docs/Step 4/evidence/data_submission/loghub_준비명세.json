@@ -1,5 +1,5 @@
 {
-  "status": "공통 감지 시험 완료·팀 복구 시험 및 Excel·화면 준비 중",
+  "status": "공통 감지 명세서·결과표·캡처 준비 완료, 팀 복구 시험·화면 미실행",
   "log_replay": {
     "source_url": "https://github.com/logpai/loghub/blob/dd61d0952749ee7963bde24220d1be5ede023033/Proxifier/Proxifier_2k.log_structured.csv",
     "dataset_name": "Loghub Proxifier 2k",
