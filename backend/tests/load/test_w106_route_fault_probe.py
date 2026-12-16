@@ -74,3 +74,31 @@ def test_server_compare_aligns_probe_requests_to_server_windows():
     result = compare(probe, server)
     assert result["windows_compared"] == 1 and result["windows_counts_match"] == 1
     assert result["windows"][0]["p95_ms"]["receipt_minus_ready"] == 3.0
+
+
+def test_keeps_polling_while_result_lookup_says_processing():
+    # DB 저장소에서는 접수(POST)가 202 queued, 결과 조회(GET)는 처리 중이어도 200 processing을 준다.
+    # 첫 조회에서 멈추면 10초 안에 끝난 요청을 시간 초과로 잘못 센다(12/16 W51 시범 실행에서 발견).
+    from threading import Lock
+    from tests.load.w106_route_fault_probe import _one
+
+    class Reply:
+        def __init__(self, code, body):
+            self.status_code, self._body, self.headers = code, body, {}
+
+        def json(self):
+            return self._body
+
+    replies = iter([Reply(200, {"route_status": "processing"}),
+                    Reply(200, {"route_status": "ready", "completed_valid_route": True})])
+
+    class Client:
+        def post(self, *_args, **_kwargs):
+            return Reply(202, {"route_status": "queued", "route_access_token": "t", "route_request_id": "rr_1"})
+
+        def get(self, *_args, **_kwargs):
+            return next(replies)
+
+    row = _one(Client(), lambda: 0.0, {"lat": 37.5, "lng": 126.9}, "fst_000001",
+               {"now": 0, "peak": 0, "lock": Lock()})
+    assert row["route_status"] == "ready" and row["valid_route"] is True

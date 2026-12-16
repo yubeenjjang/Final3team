@@ -103,17 +103,19 @@ def _one(client: TestClient, clock, destination: dict, festival_id: str, infligh
             "request_id": uuid4().hex, "festival_id": festival_id, "destination": destination})
         row["http_status"] = response.status_code
         payload = response.json()
-        status = payload.get("route_status")
-        while response.status_code == 202 and status in {"queued", "processing"}:
+        status, token, status_url = payload.get("route_status"), None, None
+        # 접수는 202, 결과 조회는 처리 중이어도 200을 준다. 둘 다 "아직 처리 중"이므로 계속 조회한다
+        while response.status_code in (200, 202) and status in {"queued", "processing"}:
             if clock() - started >= COMPLETION_LIMIT_S:
                 break
-            token = payload.get("route_access_token") or response.headers.get("X-Route-Access-Token")
+            # 토큰은 접수 응답에만 있을 수 있어 처음 받은 값을 계속 쓴다
+            token = token or payload.get("route_access_token") or response.headers.get("X-Route-Access-Token")
             if not token:
                 row["error"] = "MISSING_ROUTE_TOKEN"
                 break
             time.sleep(0.05)
-            response = client.get(payload.get("status_url") or f"/api/v1/routes/return/{payload['route_request_id']}",
-                                  headers={"X-Route-Access-Token": token})
+            status_url = status_url or payload.get("status_url") or f"/api/v1/routes/return/{payload['route_request_id']}"
+            response = client.get(status_url, headers={"X-Route-Access-Token": token})
             payload = response.json()
             status = payload.get("route_status")
         row["route_status"] = status
