@@ -774,7 +774,7 @@ def test_pg_redis_r2_rollback_before_validation_on_worse_or_timeout_and_close_un
                 assert receipt.validation_result == "worse"
                 assert receipt.stop_reason == "worse"
             else:
-                # 5분 제한 시간 만료까지 p95=3600ms로 미개선 -> 원복 후 no_effect(time_limit)
+                # 6분(360초) 최대 활성 시간 만료까지 p95=3600ms로 미개선 -> 원복 후 no_effect(time_limit)
                 unimproved_windows = [
                     _window_metric(
                         first_slot + timedelta(seconds=10 * idx),
@@ -786,7 +786,7 @@ def test_pg_redis_r2_rollback_before_validation_on_worse_or_timeout_and_close_un
                     )
                     for idx in range(12)
                 ]
-                eval_at = applied.enabled_at + timedelta(minutes=5, seconds=5)
+                eval_at = applied.enabled_at + timedelta(minutes=6, seconds=5)
                 receipt = await coordinator.validate_and_finalize(
                     attempt_id,
                     evaluated_at=eval_at,
@@ -882,7 +882,7 @@ def test_pg_redis_crash_recovery_conflict_failure_and_db_redis_reconciliation(
             # ④ 첫 사건이 만료 원복·종료된 뒤 만약 고아 토글이 다시 생겨도 reconcile_incident가 즉시 제거
             await coordinator.validate_and_finalize(
                 attempt_id,
-                evaluated_at=crash_toggle.state.enabled_at + timedelta(minutes=5, seconds=5),
+                evaluated_at=crash_toggle.state.enabled_at + timedelta(minutes=6, seconds=5),
             )
             assert healing_service_module.incident_detail(incident_id).status == "closed"
             await enable_r2_toggle(

@@ -367,7 +367,7 @@ def test_w48_recovery_policy_allows_r2_on_live_and_unique_test_and_integrates_wi
     assert live_evaluated.policy_version == POLICY_VERSION
     assert [item.action for item in live_evaluated.allowed] == ["bounded_queue_adjust"]
     assert live_evaluated.allowed[0].limits == {
-        "max_minutes": 5,
+        "max_minutes": 6,
         "max_concurrency": 4,
         "queue_max": 50,
     }

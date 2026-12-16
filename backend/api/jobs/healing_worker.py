@@ -31,7 +31,9 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import text
 
+from agents.healing_model import generate_diagnosis, generate_recovery
 from agents.healing_worker_adapter import prepare_healing_job
+from agents.reflection_model import DEFAULT_MODEL as DEFAULT_HEALING_MODEL
 from api.errors import ApiError
 from api.healing.policy import (
     DEFAULT_R2_MAX_CONCURRENCY,
@@ -803,6 +805,61 @@ def _default_offline_judges() -> tuple[Callable[[dict[str, Any]], dict[str, Any]
     return diagnosis_judge, recovery_judge
 
 
+def build_llm_judges(
+    *,
+    api_key: str,
+    model: str = DEFAULT_HEALING_MODEL,
+    urlopen: Any = None,
+) -> tuple[Callable[[dict[str, Any]], dict[str, Any]], Callable[[dict[str, Any]], dict[str, Any]]]:
+    """[D2] `agents.healing_model`의 `generate_diagnosis`/`generate_recovery`를 연결한다.
+
+    - HTTP 호출당 최대 8초, 재시도 1회, 대기 1초, 단계별 17초 기준은 `healing_model.py` 내부 계약을 그대로 따른다.
+    - 워커에서 추가 모델 재시도나 B1 자동 폴백을 수행하지 않는다.
+    """
+    if not api_key or not model:
+        raise RuntimeError("HEALING_JUDGE_MODE=llm 실행에는 OPENAI_API_KEY와 모델명이 필요합니다.")
+
+    def diagnosis_judge(context: dict[str, Any]) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {"api_key": api_key, "model": model}
+        if urlopen is not None:
+            kwargs["urlopen"] = urlopen
+        return generate_diagnosis(context, **kwargs)
+
+    def recovery_judge(context: dict[str, Any]) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {"api_key": api_key, "model": model}
+        if urlopen is not None:
+            kwargs["urlopen"] = urlopen
+        return generate_recovery(context, **kwargs)
+
+    return diagnosis_judge, recovery_judge
+
+
+def resolve_worker_judges(
+    *,
+    app_env: str | None = None,
+    judge_mode: str | None = None,
+    api_key: str | None = None,
+    model: str | None = None,
+    urlopen: Any = None,
+) -> tuple[Callable[[dict[str, Any]], dict[str, Any]], Callable[[dict[str, Any]], dict[str, Any]]]:
+    """운영/시험 모드를 분리하고 `APP_ENV=prod`에서 `mock` 판단기 기동을 차단(Fail-closed)한다."""
+    resolved_env = (app_env if app_env is not None else os.getenv("APP_ENV", "local")).strip().lower()
+    default_mode = "llm" if resolved_env == "prod" else "mock"
+    resolved_mode = (judge_mode if judge_mode is not None else os.getenv("HEALING_JUDGE_MODE", default_mode)).strip().lower()
+
+    if resolved_mode not in {"mock", "llm"}:
+        raise ValueError(f"지원하지 않는 HEALING_JUDGE_MODE입니다: {resolved_mode}")
+    if resolved_env == "prod" and resolved_mode != "llm":
+        raise RuntimeError("운영 환경(APP_ENV=prod)에서는 mock 판단기를 활성화할 수 없습니다.")
+
+    if resolved_mode == "mock":
+        return _default_offline_judges()
+
+    resolved_key = (api_key if api_key is not None else os.getenv("OPENAI_API_KEY", "")).strip()
+    resolved_model = (model if model is not None else os.getenv("OPENAI_MODEL", "")).strip() or DEFAULT_HEALING_MODEL
+    return build_llm_judges(api_key=resolved_key, model=resolved_model, urlopen=urlopen)
+
+
 async def run_worker_forever() -> None:
     redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
     worker_id = os.getenv("HEALING_WORKER_ID", f"nol-healing-worker-{os.getpid()}")
@@ -810,7 +867,7 @@ async def run_worker_forever() -> None:
     identity_raw = os.getenv("HEALING_WORKER_SERVICE_UUID", str(DEFAULT_WORKER_SERVICE_IDENTITY))
     service_identity = UUID(identity_raw)
 
-    diagnosis_judge, recovery_judge = _default_offline_judges()
+    diagnosis_judge, recovery_judge = resolve_worker_judges()
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
