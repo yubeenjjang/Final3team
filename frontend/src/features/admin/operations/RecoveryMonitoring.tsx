@@ -191,7 +191,6 @@ function LocalRecoveryTrialCard() {
   const incident = detail.result?.data?.incident_id === trial?.incident_id ? detail.result?.data : undefined;
   const [duration, setDuration] = useState(180);
   const [warningOnly, setWarningOnly] = useState(false);
-  const [judgeMode, setJudgeMode] = useState<"rules" | "model">("rules");
   const [busy, setBusy] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [error, setError] = useState("");
@@ -216,6 +215,8 @@ function LocalRecoveryTrialCard() {
   const diagnosisSummary = incident?.diagnosis?.hypotheses?.find((value): value is string => typeof value === "string");
   const series = trial?.series ?? [];
   const routeTrial = displayedScenario === "A1" || displayedScenario === "A2";
+  const warningOnlyRequested = (scenario === "A1" || scenario === "A2") && warningOnly;
+  const modelUnavailable = !warningOnlyRequested && trialResource.result?.data?.model_available !== true;
   const warning = trial?.early_warning;
   const warningActive = Boolean(routeTrial && warning && running && !trial?.incident_id && !trial?.warning_cleared);
   const latest = series.at(-1);
@@ -225,13 +226,13 @@ function LocalRecoveryTrialCard() {
   const order = plan?.action ? strategies.find(strategy => strategy.action === plan.action)?.title : undefined;
 
   async function perform(action: "start" | "stop") {
-    if (action === "start" && (!scenario || running || busy)) return;
+    if (action === "start" && (!scenario || running || busy || modelUnavailable)) return;
     setBusy(true);
     setError("");
     try {
       if (action === "start") {
         setShowDetails(false);
-        const started = await apiPost<TrialState>(trialPath, { scenario, duration_s: duration, judge_mode: judgeMode, warning_only: routeTrial && warningOnly });
+        const started = await apiPost<TrialState>(trialPath, { scenario, duration_s: duration, judge_mode: warningOnlyRequested ? "rules" : "model", warning_only: warningOnlyRequested });
         setStartedTrialId(started.trial?.trial_id ?? null);
       } else if (trial) {
         await apiPost(trialPath + "/" + encodeURIComponent(trial.trial_id) + "/stop", {});
@@ -258,7 +259,7 @@ function LocalRecoveryTrialCard() {
           <h2 className="text-lg font-bold">장애 주입 제어</h2>
           <span className="text-xs font-semibold text-slate-600">격리 시험 환경</span>
         </div>
-        <ResourceView {...trialResource}>{({ available, model_available }) => available ? (
+        <ResourceView {...trialResource}>{({ available }) => available ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:items-end">
             <label className="grid gap-1 text-sm font-semibold">장애 유형
               <select className={inputClass} disabled={busy || running} value={running ? displayedScenario : scenario}
@@ -284,16 +285,13 @@ function LocalRecoveryTrialCard() {
                 <option value="full">장애까지 진행</option>
               </select>
             </label>}
-            <label className="grid gap-1 text-sm font-semibold">시험 유형
-              <select className={inputClass} disabled={busy || running} value={judgeMode}
-                onChange={event => setJudgeMode(event.target.value === "model" ? "model" : "rules")}>
-                <option value="rules">자동 발생 · 관측 규칙</option>
-                <option value="model" disabled={!model_available}>자동 발생 · 실제 모델</option>
-              </select>
-            </label>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={secondaryButton} disabled={busy || running || !scenario}
+              <button type="button" className={secondaryButton} disabled={busy || running || !scenario || modelUnavailable}
+                aria-describedby={modelUnavailable && !running ? "trial-model-unavailable" : undefined}
                 onClick={() => void perform("start")}>장애 주입 시작</button>
+              {modelUnavailable && !running && <p id="trial-model-unavailable" className="w-full text-sm text-amber-800">
+                AI 모델 연결이 설정되지 않아 장애까지 진행할 수 없어요.
+              </p>}
               {running && !trial.release_reason && <button type="button" className={secondaryButton} disabled={busy}
                 onClick={() => void perform("stop")}>강제 중단</button>}
             </div>

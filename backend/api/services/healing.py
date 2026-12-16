@@ -505,7 +505,7 @@ class MockA2Policy:
         denied = {
             "bounded_retry": "반복된 서버 오류 관측이 필요합니다.",
             "circuit_breaker": "반복된 호출 제한 관측과 유효한 관측값이 필요합니다.",
-            "singleflight_enable": "격리된 A-1 시험에서만 병합을 전환할 수 있습니다.",
+            "singleflight_enable": "독립 토글 준비 전",
             "safe_degrade": "현재 유효 경로 제공을 유지할 수 있음" if a2 else "이번 사건의 허용 범위 밖",
             "valid_cache_serve": "이번 사건의 허용 범위 밖",
             "fallback_provider_switch": "외부 공급원 장애 근거 없음",
