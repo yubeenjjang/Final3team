@@ -47,6 +47,8 @@ if candidate := job["submission_candidate"]:
 
 ## 실행 결과
 
+후속 대조 정정: 아래 31건은 기존 실행 기록이다. 연결된 출력 파일에 정상 pytest 결과 대신 WSL 실행 오류와 깨진 문자가 저장된 것을 확인했다. 이 출력은 유효 증빙으로 사용하지 않는다. 새 격리 DB에서 재실행하고 정상 원출력을 확보해야 하며, 정정 시점에 DB 재실행을 완료한 것은 아니다.
+
 ```bash
 python -m pytest backend/tests/api/test_healing_agent_claim.py \
   backend/tests/api/test_healing_agent_backend.py \
