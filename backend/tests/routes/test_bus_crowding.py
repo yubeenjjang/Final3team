@@ -4,7 +4,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -75,15 +75,15 @@ def source(monkeypatch, tmp_path):
         "gpsY": str(_LAT), "gpsX": str(_LNG),
     }
 
-    def setup(case, *, delay=0):
+    def setup(case, *, delay=0, last_time="20261216222900", now=lambda: datetime(2026, 12, 16, 22, tzinfo=KST)):
         route = _fixture("100100118")
         route_rows = route["msgBody"]["itemList"]
-        route_rows[14].update(busType1="1", isLast1=0, busType2=0, isLast2="1", lastTm="20230927222000")
-        route_rows[15]["lastTm"] = "20230927235900"
+        route_rows[14].update(busType1="1", isLast1=0, busType2=0, isLast2="1", lastTm=last_time)
+        route_rows[15]["lastTm"] = "20261216223000"
         if case == "boarding_only":
             route_rows[14].update(
                 rerdie_Div1="0", rerdie_Div2="0", busType1="2", isLast1="9", busType2="7", isLast2=None,
-                lastTm="2023092722",
+                lastTm="2026121600",
             )
         stations = [position]
         if case == "distance":
@@ -114,7 +114,7 @@ def source(monkeypatch, tmp_path):
                 return httpx2.Response(403, json=_fixture("오류-키오류"))
             return httpx2.Response(200, json=route)
 
-        client = FestivalSource(transport=httpx2.MockTransport(respond), clock=lambda: clock[0])
+        client = FestivalSource(transport=httpx2.MockTransport(respond), now=now, clock=lambda: clock[0])
         monkeypatch.setattr(bus_crowding, "get_client", lambda: client)
         return calls, clock
 
@@ -137,12 +137,14 @@ def test_only_valid_crowding_code_is_returned_per_arrival():
 
 
 @pytest.mark.parametrize(("stamp", "clock", "next_day"), [
-    ("20230927222000", "22:20", False), ("202309272446", "00:46", True),
-    ("2023092722", None, None), ("00000000000000", None, None), ("20230927226000", None, None),
-    ("20230927222099", None, None), ("invalid", None, None), (None, None, None),
+    ("20261216222900", "22:29", False), ("20261217011600", "01:16", True),
+    ("202612170117", "01:17", True), ("202612162446", "00:46", True),
+    ("2026121600", None, None), ("00000000000000", None, None), ("20261216226000", None, None),
+    ("20261216222999", None, None), ("invalid", None, None), ("", None, None),
+    ("20261215222900", None, None), ("20261218011600", None, None), ("202612172446", None, None),
 ])
 def test_bus_last_time_formats(stamp, clock, next_day):
-    result = seoul_bus._last_departure(stamp)
+    result = seoul_bus._last_departure(stamp, date(2026, 12, 16))
     if clock is None:
         assert result is None
     else:
@@ -216,7 +218,7 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
             {"arrival_order": 1, "bus_type": "low_floor", "is_last": False},
             {"arrival_order": 2, "bus_type": "general", "is_last": True},
         ], "last_service": {"status": "available", "source": _UPSTREAM, "departures": [
-            {"departs_at": "22:20", "next_day": False, "destination": None},
+            {"departs_at": "22:29", "next_day": False, "destination": None},
         ]}}],
     }
     assert body["route_candidates"][1] == ready.json()["route_candidates"][1]
@@ -228,6 +230,31 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
     clock[0] = 60
     assert evidence(routes.client.get(url, headers=headers, params=params).json()) == evidence(body)
     assert len(calls) == 6
+
+
+def test_bus_last_time_uses_current_service_day_on_both_sides_of_four(routes, monkeypatch, source):
+    now = [datetime(2026, 12, 17, 3, 59, 59, tzinfo=KST)]
+    calls, clock = source("success", last_time="20261217011600", now=lambda: now[0])
+    monkeypatch.setattr(routes.tmap, "query", BusRouteProvider("tmap", routes.clock).query)
+    ready = routes.client.post(RETURN, json=BODY)
+    url = f"{RETURN}/{ready.json()['route_request_id']}"
+    headers = {TOKEN: ready.headers[TOKEN]}
+
+    def last_service():
+        response = routes.client.get(url, headers=headers, params={"candidate_id": "c1"})
+        assert response.status_code == 200
+        return boarding(response.json())["legs"][0]["last_service"]
+
+    departure = {"departs_at": "01:16", "destination": None}
+    assert last_service() == {
+        "status": "available", "source": _UPSTREAM, "departures": [{**departure, "next_day": True}],
+    }
+    now[0] += timedelta(seconds=1)
+    clock[0] += 1
+    assert last_service() == {
+        "status": "available", "source": _UPSTREAM, "departures": [{**departure, "next_day": False}],
+    }
+    assert calls == ["getStationByPos", "getStationByUid", "getArrInfoByRouteAll"]
 
 
 def test_boarding_data_uses_matched_row_even_without_crowding(routes, monkeypatch, source):

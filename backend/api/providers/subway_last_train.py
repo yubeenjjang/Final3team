@@ -4,7 +4,7 @@ import asyncio
 import os
 import re
 from collections.abc import Callable
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from time import monotonic
 from typing import Any
@@ -14,7 +14,8 @@ import httpx2
 
 from api.providers.festival_source import FestivalSourceError, MemorySourceCache
 from api.providers.route_base import KST, as_kst, private_transport_logs
-from api.providers.transit_arrivals import LastDeparture, subway_station_key
+from api.providers.transit_arrivals import SERVICE_DAY_START, LastDeparture, subway_station_key
+from api.providers.transit_arrivals import service_day as service_day
 from api.services.metro_accessibility import normalize_station_name
 
 SOURCE = "seoul_subway_last_train"
@@ -22,13 +23,8 @@ TIMEOUT_S = 3
 _BASE = "http://openapi.seoul.go.kr:8088"
 _STATIONS = "SearchSTNBySubwayLineInfo"
 _TIMETABLE = "SearchLastTrainTimeByIDService"
-_DAY_START = time(4)
 _WEEK_TAG = {"weekday": "1", "saturday": "2", "holiday": "3"}
 _DIRECTION_TAG = {"상행": "1", "내선": "1", "하행": "2", "외선": "2"}
-
-
-def service_day(now: datetime) -> date:
-    return (as_kst(now) - timedelta(hours=_DAY_START.hour)).date()
 
 
 def day_type(day: date) -> str:
@@ -98,7 +94,7 @@ class SubwayLastTrain:
         direction_tag = _DIRECTION_TAG.get(direction or "")
         if not key or direction_tag is None:
             return ()
-        expires = datetime.combine(day + timedelta(days=1), _DAY_START, KST)
+        expires = datetime.combine(day + timedelta(days=1), SERVICE_DAY_START, KST)
         day_key = day.isoformat()
 
         async def load_stations() -> dict[tuple[str, str], set[str]]:

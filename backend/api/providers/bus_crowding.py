@@ -10,7 +10,7 @@ from typing import Any
 
 from api.providers.festival_source import FestivalSource
 from api.providers.transit_arrivals import (
-    BusType, LastDeparture, distance_m, last_service_flag, seoul_bus_crowding, seoul_bus_type, seoul_items,
+    BusType, LastDeparture, distance_m, last_service_flag, seoul_bus_crowding, seoul_bus_type, seoul_items, service_day,
 )
 
 MATCH_DISTANCE_M = 30
@@ -120,22 +120,23 @@ def _direction_matches(
     return matches
 
 
-def _last_departure(value: Any) -> LastDeparture | None:
-    stamp = _text(value)
+def _last_departure(stamp: str, day: date) -> LastDeparture | None:
     if not re.fullmatch(r"[0-9]{12}(?:[0-9]{2})?", stamp):
         return None
     try:
-        date.fromisoformat(stamp[:8])
+        day_offset = (date.fromisoformat(stamp[:8]) - day).days
     except ValueError:
         return None
-    hour, minute = int(stamp[8:10]), int(stamp[10:12])
+    if day_offset not in (0, 1):
+        return None
+    hour, minute = int(stamp[8:10]) + 24 * day_offset, int(stamp[10:12])
     if hour >= 48 or minute >= 60 or int(stamp[12:] or "0") >= 60:
         return None
     return LastDeparture.from_service_time(hour, minute, None)
 
 
 async def read_bus_boarding(client: FestivalSource, stop: BoardingStop) -> BusBoarding:
-    async def load() -> BusBoarding:
+    async def load() -> tuple[tuple[BusArrival, ...], str]:
         nearby = await client.request(
             "seoul_bus_station", _NEARBY,
             lambda body: _nearby_stations(seoul_items(body), stop),
@@ -172,7 +173,7 @@ async def read_bus_boarding(client: FestivalSource, stop: BoardingStop) -> BusBo
                 raise rows
             matches.extend(rows)
         if len(matches) != 1:
-            return BusBoarding()
+            return (), ""
         row = matches[0]
         arrivals = tuple(
             BusArrival(
@@ -180,15 +181,16 @@ async def read_bus_boarding(client: FestivalSource, stop: BoardingStop) -> BusBo
             )
             for order in (1, 2)
         )
-        return BusBoarding(arrivals, _last_departure(row.get("lastTm")))
+        return arrivals, _text(row.get("lastTm"))
 
     key = sha256(repr(stop).encode()).hexdigest()
 
-    async def bounded_load() -> BusBoarding:
+    async def bounded_load() -> tuple[tuple[BusArrival, ...], str]:
         async with asyncio.timeout(LOOKUP_TIMEOUT_S):
             return await load()
 
-    return await client.cached("route_bus_crowding", key, CACHE_TTL_S, bounded_load)
+    arrivals, last_time = await client.cached("route_bus_crowding", key, CACHE_TTL_S, bounded_load)
+    return BusBoarding(arrivals, _last_departure(last_time, service_day(client.now())))
 
 
 async def read_bus_arrivals(client: FestivalSource, stop: BoardingStop) -> tuple[BusArrival, ...]:
