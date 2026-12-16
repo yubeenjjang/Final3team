@@ -8,11 +8,12 @@ import os
 from collections import defaultdict
 from contextlib import asynccontextmanager, contextmanager, suppress
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from queue import Empty, Full, Queue
 from threading import Lock
 from time import monotonic, time
+from typing import Literal
 from uuid import uuid4
 
 from redis.asyncio import Redis
@@ -26,6 +27,20 @@ FLUSH_GRACE = 5
 RETENTION = 3600
 MIN_SAMPLES = 30
 SUSTAIN_SECONDS = 30
+# p95(0.95 분위수)를 단일 고지연 이상치 1건과 구분하려면 최소 ceil(1 / (1 - 0.95)) = 20개 이상의
+# 원시 공급원 실행 표본이 필요하다(예: 19개 표본에서는 ceil(19 * 0.95)=19로 최댓값=p95가 됨).
+# 오류율 급증(>=50%)은 더 적은 실패(최소 5회 실행 중 과반 실패)로도 명백한 공급원 장애를 증명한다.
+MIN_UPSTREAM_SAMPLES = 20
+MIN_UPSTREAM_ERROR_SAMPLES = 5
+# Policy basis: API_설계문서 §8-4 ① TMAP 실측 평균 273~314ms, W96 50ms, A-2 정상 기준 400ms,
+# W106 upstream_delay 장애 주입 2,000ms+, 동기 대기 예산 3,000ms(W48 감지 기준).
+DEFAULT_UPSTREAM_NORMAL_MAX_Ratio = 1 / 3
+DEFAULT_UPSTREAM_DEGRADED_MIN_RATIO = 1 / 2
+DEFAULT_UPSTREAM_NORMAL_P95_CAP_MS = 1000.0
+DEFAULT_UPSTREAM_DEGRADED_P95_CAP_MS = 1500.0
+UPSTREAM_NORMAL_MAX_ERROR_RATE = 0.2
+UPSTREAM_DEGRADED_MIN_ERROR_RATE = 0.5
+UpstreamStatus = Literal["normal", "degraded", "unknown"]
 PREFIX = "w49:a04:v1"
 PENDING = f"{PREFIX}:pending"
 DETECTOR_STATE = f"{PREFIX}:detector"
@@ -59,14 +74,17 @@ def percentile(samples: list[float], fraction: float) -> float | None:
     return sorted(samples)[math.ceil(len(samples) * fraction) - 1]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class RequestObservation:
     sink: "Collector"
     id: str
     started: float
     clock: float
+    rejected: bool = False
 
     def emit(self, kind: str, **details) -> None:
+        if kind == "result" and details.get("status") == "rejected":
+            self.rejected = True
         self.sink.emit(self, kind, details)
 
     def elapsed_ms(self) -> float:
@@ -104,7 +122,12 @@ class RouteMetricsMiddleware:
             nonlocal sent
             if message["type"] == "http.response.start":
                 sent = True
-                observation.emit("response", status=message["status"], ms=observation.elapsed_ms())
+                observation.emit(
+                    "response",
+                    status=message["status"],
+                    ms=observation.elapsed_ms(),
+                    rejected=observation.rejected,
+                )
             await send(message)
 
         try:
@@ -135,16 +158,25 @@ def timed(kind: str):
     started = monotonic()
     if kind == "upstream":
         observation.emit("execution")
+    failed = False
     try:
         yield
+    except Exception:
+        failed = True
+        raise
     finally:
-        observation.emit(kind, ms=round((monotonic() - started) * 1000, 3))
+        payload = {"ms": round((monotonic() - started) * 1000, 3)}
+        if kind == "upstream":
+            payload["ok"] = not failed
+        observation.emit(kind, **payload)
 
 
 @dataclass(frozen=True, slots=True)
 class Window:
     metric: RouteMetricInput
     samples: list[float]
+    upstream_samples: list[float] = field(default_factory=list)
+    upstream_errors: int = 0
 
 
 def _peak(spans: list[tuple[float, float]], start: int) -> int:
@@ -168,7 +200,8 @@ def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
         request_id, kind, _ = field.split(":", 2)
         requests[request_id][kind].append(value)
 
-    samples, internal, upstream, keys = [], [], [], []
+    samples, internal, upstream, queue_depths, keys = [], [], [], [], []
+    upstream_errors = 0
     counts = dict(offered_requests=0, accepted_count=0, valid_completed_count=0, rejections=0,
                   errors=0, timeouts=0, backend_execution_count=0, shared_request_count=0, cache_hits=0)
     for phases in requests.values():
@@ -181,11 +214,23 @@ def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
         counts["backend_execution_count"] += len(phases["execution"])
         counts["shared_request_count"] += int(bool(phases["shared"]))
         counts["cache_hits"] += int(bool(phases["cache"]))
-        upstream.extend(sample["ms"] for sample in phases["upstream"])
+        for sample in phases["upstream"]:
+            upstream.append(sample["ms"])
+            if sample.get("ok") is False:
+                upstream_errors += 1
+        for entry in phases["queue"]:
+            depth = entry.get("depth")
+            if type(depth) is int and depth >= 0:
+                queue_depths.append(depth)
         if phases["internal"]:
             internal.append(round(sum(sample["ms"] for sample in phases["internal"]), 3))
         if status >= 400:
-            counts["timeouts" if status in {408, 504} else "errors" if status >= 500 else "rejections"] += 1
+            if status in {408, 504}:
+                counts["timeouts"] += 1
+            elif status == 429 or response.get("rejected") is True:
+                counts["rejections"] += 1
+            else:
+                counts["errors"] += 1
             continue
 
         results = phases["result"] + phases["finish"]
@@ -214,10 +259,109 @@ def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
     return Window(RouteMetricInput(
         phase="live", is_mock=False, window_at=utc(start), **counts, unique_route_keys=len(set(keys)),
         duplicate_ratio=round(1 - len(set(keys)) / offered, 4) if offered and len(keys) == offered else None,
-        queue_depth_max=None, inflight_max=_peak(spans, start) if spans else None,
+        queue_depth_max=max(queue_depths) if queue_depths else None,
+        inflight_max=_peak(spans, start) if spans else None,
         p50_ms=percentile(samples, .50), p95_ms=percentile(samples, .95),
         internal_p95_ms=percentile(internal, .95), upstream_p95_ms=percentile(upstream, .95),
-    ), samples)
+    ), samples, upstream_samples=upstream, upstream_errors=upstream_errors)
+
+
+def _positive_env_float(name: str) -> float | None:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def _positive_env_int(name: str) -> int | None:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def classify_upstream_status(
+    windows: list[dict],
+    threshold: float,
+    *,
+    normal_p95_ms: float | None = None,
+    degraded_p95_ms: float | None = None,
+    min_upstream_samples: int | None = None,
+    min_error_samples: int = MIN_UPSTREAM_ERROR_SAMPLES,
+) -> UpstreamStatus:
+    """30초 감지 구간의 원시 공급원 지연·오류 표본으로 normal/degraded/unknown을 판정한다.
+
+    - 95번째 백분위수(p95)가 최댓값 1건에 지배되지 않도록 지연 기반 정상/저하 판정에는
+      기본 최소 20개(`ceil(1 / (1 - 0.95))`)의 원시 공급원 호출 표본을 요구한다.
+    - 단, 공급원 호출 예외가 최소 `min_error_samples`(기본 5건) 이상 표본에서 50% 이상 발생하면
+      지연 표본이 20개에 도달하기 전이라도 명확한 공급원 장애(`degraded`)로 분리한다.
+    - 근거가 부족하거나(레거시 창·캐시만 응답·표본 미달), 정상 상한과 저하 하한 사이의 모호 구간이면
+      추정하지 않고 'unknown'을 유지한다.
+    """
+    if not windows or any(not isinstance(window, dict) or "upstream_samples" not in window for window in windows):
+        return "unknown"
+
+    upstream_samples: list[float] = []
+    upstream_errors = 0
+    for window in windows:
+        raw_samples = window.get("upstream_samples")
+        raw_errors = window.get("upstream_errors", 0)
+        if not isinstance(raw_samples, list) or type(raw_errors) is not int or raw_errors < 0:
+            return "unknown"
+        for value in raw_samples:
+            if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                return "unknown"
+            upstream_samples.append(float(value))
+        upstream_errors += raw_errors
+
+    total_samples = len(upstream_samples)
+    if total_samples == 0 or upstream_errors > total_samples:
+        return "unknown"
+
+    error_rate = upstream_errors / total_samples
+    if total_samples >= max(1, min_error_samples) and error_rate >= UPSTREAM_DEGRADED_MIN_ERROR_RATE:
+        return "degraded"
+
+    required_samples = (
+        min_upstream_samples
+        if min_upstream_samples is not None
+        else _positive_env_int("ROUTE_UPSTREAM_MIN_SAMPLES") or MIN_UPSTREAM_SAMPLES
+    )
+    if total_samples < max(1, required_samples):
+        return "unknown"
+
+    normal_limit = (
+        normal_p95_ms
+        if normal_p95_ms is not None
+        else _positive_env_float("ROUTE_UPSTREAM_NORMAL_P95_MS")
+        or min(DEFAULT_UPSTREAM_NORMAL_P95_CAP_MS, threshold * DEFAULT_UPSTREAM_NORMAL_MAX_Ratio)
+    )
+    degraded_limit = (
+        degraded_p95_ms
+        if degraded_p95_ms is not None
+        else _positive_env_float("ROUTE_UPSTREAM_DEGRADED_P95_MS")
+        or max(normal_limit, min(DEFAULT_UPSTREAM_DEGRADED_P95_CAP_MS, threshold * DEFAULT_UPSTREAM_DEGRADED_MIN_RATIO))
+    )
+    if degraded_limit < normal_limit:
+        return "unknown"
+
+    upstream_p95 = percentile(upstream_samples, .95)
+    if upstream_p95 is None:
+        return "unknown"
+
+    if upstream_p95 > degraded_limit:
+        return "degraded"
+    if upstream_p95 <= normal_limit and error_rate < UPSTREAM_NORMAL_MAX_ERROR_RATE:
+        return "normal"
+    return "unknown"
 
 
 def detect(windows: list[dict | None], end: int, threshold: float, state: dict) -> tuple[dict, DetectionInput | None]:
@@ -240,10 +384,11 @@ def detect(windows: list[dict | None], end: int, threshold: float, state: dict) 
         return next_state, None
 
     next_state["active"] = True
+    upstream_status = classify_upstream_status(windows, threshold)
     return next_state, DetectionInput(from_at=utc(end - 3 * WINDOW), to_at=utc(end),
                                       sample_count=len(samples), p95_ms=p95,
                                       threshold_exceeded_for_s=sustained, sample_status="valid",
-                                      upstream_status="unknown")
+                                      upstream_status=upstream_status)
 
 
 class Collector:
@@ -332,7 +477,12 @@ class Collector:
                     logger.warning("W49 metric rejected; leaving a gap in detection evidence")
                     await self.redis.zrem(PENDING, member)
                     continue
-                saved = {"id": stored_id, "samples": result.samples}
+                saved = {
+                    "id": stored_id,
+                    "samples": result.samples,
+                    "upstream_samples": result.upstream_samples,
+                    "upstream_errors": result.upstream_errors,
+                }
                 state = json.loads(await self.redis.get(DETECTOR_STATE) or "{}")
                 if self.threshold is not None:
                     if state.get("threshold") != self.threshold:
@@ -342,11 +492,13 @@ class Collector:
                     state, detection = detect([*prior, saved], start + WINDOW, self.threshold, state)
                     state["threshold"] = self.threshold
                     if detection is not None:
+                        domain = "route_upstream" if detection.upstream_status == "degraded" else "internal_route"
                         try:
                             await asyncio.to_thread(
                                 healing.record_detection, detection=detection,
                                 metric_ids=[window["id"] for window in [*prior, saved]],
                                 detection_rule=f"a04_p95_gt_{self.threshold:g}ms_for_30s",
+                                failure_domain=domain,
                             )
                         except ValueError:
                             # A previous collector may have committed before saving its Redis state.

@@ -31,6 +31,14 @@ from api.providers.tmap import SERVICE_ENDED_NOTICE, TmapClient
 from api.repositories.route_store import TOKEN_TTL, RouteStore, stored_candidates, token_hash
 from api.schemas.festivals import FestivalDetail
 from api.healing import metrics as route_metrics
+from api.healing.r2_runtime import (
+    R2DistributedGate,
+    R2QueueTimeoutError,
+    ROUTE_OVERLOADED_CODE,
+    ROUTE_OVERLOADED_MESSAGE,
+    ROUTE_QUEUE_TIMEOUT_CODE,
+    ROUTE_QUEUE_TIMEOUT_MESSAGE,
+)
 from api.schemas.routes import Endpoint, FestivalEndpoint, RouteDirection, RoutePreference, RouteRequest, RouteStatus
 from api.services.festival_lookup import find_festival
 from api.services.metro_accessibility import (
@@ -92,6 +100,12 @@ class _Failure:
 
 _UPSTREAM_ERROR = _Failure(*_FAILURES["async_unavailable"])
 _TIMEOUT = _Failure(*_FAILURES["async_timeout"], status="timed_out")
+_QUEUE_TIMEOUT = _Failure(
+    ROUTE_QUEUE_TIMEOUT_CODE, ROUTE_QUEUE_TIMEOUT_MESSAGE, True, status="timed_out", http_status=504,
+)
+_ROUTE_OVERLOADED = _Failure(
+    ROUTE_OVERLOADED_CODE, ROUTE_OVERLOADED_MESSAGE, True, status="rejected", http_status=503,
+)
 _SECONDARY_ONLY = _Failure(*_FAILURES["async_secondary_sync_only"])
 _QUOTA_EXCEEDED = _Failure(*_FAILURES["async_quota_exceeded"])
 _RESULT_EXPIRED = _Failure("ROUTE_RESULT_EXPIRED", "경로가 만료됐어요. 다시 조회해 주세요.", True)
@@ -186,6 +200,7 @@ class RealRouteService:
         now: Callable[[], datetime] | None = None,
         store: RouteStore | None = None,
         controls: ControlReader | None = None,
+        r2_gate: R2DistributedGate | None = None,
     ) -> None:
         self._tmap = tmap
         self._kakao = kakao
@@ -197,6 +212,7 @@ class RealRouteService:
         self._secret = secret.encode() if secret else _STARTUP_SECRET
         self._store = store
         self._controls = controls
+        self._r2_gate = r2_gate if r2_gate is not None else R2DistributedGate()
         self._records: dict[str, _RouteRecord] = {}
         self._request_keys: dict[str, _RouteRecord] = {}
         self._cache: dict[str, _CachedRoute] = {}
@@ -259,7 +275,13 @@ class RealRouteService:
             return 200, self._ready_payload(record, request, result)
         failure = record.failure
         if failure is not None and failure.http_status != 200:
-            raise ApiError(failure.http_status, failure.code, failure.message, failure.retryable)
+            raise ApiError(
+                failure.http_status,
+                failure.code,
+                failure.message,
+                failure.retryable,
+                retry_after=1 if failure.code == ROUTE_OVERLOADED_CODE else None,
+            )
         return 200, self._status_payload(record)
 
     async def get_route_response(
@@ -449,14 +471,24 @@ class RealRouteService:
                 if self._store is not None:
                     with route_metrics.timed("internal"):
                         await asyncio.to_thread(self._store.start, record.route_id, self._now())
-                query = await self._resolve_query(record)
-                result = await self._find_route(record, query)
+                if record.direction == "return":
+                    async with self._r2_gate.guard_return_route(request_deadline=record.deadline):
+                        query = await self._resolve_query(record)
+                        result = await self._find_route(record, query)
+                else:
+                    query = await self._resolve_query(record)
+                    result = await self._find_route(record, query)
+        except R2QueueTimeoutError:
+            result = _QUEUE_TIMEOUT
         except TimeoutError:
             result = _TIMEOUT
         except DBPoolTimeout:
             result = _DB_BUSY
         except ApiError as error:
-            result = _Failure(error.code, error.message, error.retryable, http_status=error.status)
+            if error.code == ROUTE_OVERLOADED_CODE:
+                result = _ROUTE_OVERLOADED
+            else:
+                result = _Failure(error.code, error.message, error.retryable, http_status=error.status)
         except ProviderError as error:
             result = _PROVIDER_FAILURES.get(error.kind, _UPSTREAM_ERROR)
         except Exception:
