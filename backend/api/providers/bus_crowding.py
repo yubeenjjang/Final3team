@@ -8,7 +8,9 @@ from hashlib import sha256
 from typing import Any
 
 from api.providers.festival_source import FestivalSource
-from api.providers.transit_arrivals import distance_m, seoul_bus_crowding, seoul_items
+from api.providers.transit_arrivals import (
+    BusType, distance_m, last_service_flag, seoul_bus_crowding, seoul_bus_type, seoul_items,
+)
 
 MATCH_DISTANCE_M = 30
 CACHE_TTL_S = 60
@@ -42,6 +44,13 @@ class BoardingStop:
 class SeoulStation:
     ars_id: str
     node_id: str
+
+
+@dataclass(frozen=True)
+class BusArrival:
+    crowding: str | None
+    bus_type: BusType | None
+    is_last: bool | None
 
 
 def _text(value: Any) -> str:
@@ -104,8 +113,8 @@ def _direction_matches(
     return matches
 
 
-async def read_crowding(client: FestivalSource, stop: BoardingStop) -> tuple[str | None, ...]:
-    async def load() -> tuple[str | None, ...]:
+async def read_bus_arrivals(client: FestivalSource, stop: BoardingStop) -> tuple[BusArrival, ...]:
+    async def load() -> tuple[BusArrival, ...]:
         nearby = await client.request(
             "seoul_bus_station", _NEARBY,
             lambda body: _nearby_stations(seoul_items(body), stop),
@@ -143,12 +152,22 @@ async def read_crowding(client: FestivalSource, stop: BoardingStop) -> tuple[str
             matches.extend(rows)
         if len(matches) != 1:
             return ()
-        return tuple(seoul_bus_crowding(matches[0], order) for order in (1, 2))
+        row = matches[0]
+        return tuple(
+            BusArrival(
+                seoul_bus_crowding(row, order), seoul_bus_type(row, order), last_service_flag(row.get(f"isLast{order}")),
+            )
+            for order in (1, 2)
+        )
 
     key = sha256(repr(stop).encode()).hexdigest()
 
-    async def bounded_load() -> tuple[str | None, ...]:
+    async def bounded_load() -> tuple[BusArrival, ...]:
         async with asyncio.timeout(LOOKUP_TIMEOUT_S):
             return await load()
 
     return await client.cached("route_bus_crowding", key, CACHE_TTL_S, bounded_load)
+
+
+async def read_crowding(client: FestivalSource, stop: BoardingStop) -> tuple[str | None, ...]:
+    return tuple(arrival.crowding for arrival in await read_bus_arrivals(client, stop))

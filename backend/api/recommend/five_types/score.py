@@ -49,8 +49,8 @@ class TypeDecision:
     tag: str
     decision: str
     pending_reason: str | None
-    score: int
-    coverage: int
+    score: int | None
+    coverage: int | None
     evidence_field: str | None
     evidence_quote: str | None
     conditions: tuple[str, ...]

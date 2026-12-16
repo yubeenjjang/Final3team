@@ -1,0 +1,157 @@
+{
+  "embedding_usage": {
+    "prompt_tokens": 9909,
+    "total_tokens": 9909
+  },
+  "chunks": 19,
+  "results": [
+    {
+      "case_id": "R1",
+      "question": "처음 만나는 동행이 참가비를 먼저 보내 달래. 동행 안전 안내 알려줘.",
+      "expected_section": "K04-06",
+      "candidates": [
+        {
+          "section_id": "K04-01",
+          "cosine_distance": 0.3879699736785125
+        },
+        {
+          "section_id": "K04-03",
+          "cosine_distance": 0.44129820001789466
+        },
+        {
+          "section_id": "K04-02",
+          "cosine_distance": 0.4478157009290836
+        },
+        {
+          "section_id": "K04-06",
+          "cosine_distance": 0.46723704738749927
+        },
+        {
+          "section_id": "K04-15",
+          "cosine_distance": 0.47664499082234113
+        }
+      ],
+      "expected_rank": 4,
+      "selected_section": "K04-06",
+      "valid_selection": true,
+      "passed": true
+    },
+    {
+      "case_id": "R2",
+      "question": "같이 가자는 사람이 만나기도 전에 돈부터 보내라는데 괜찮아?",
+      "expected_section": "K04-06",
+      "candidates": [
+        {
+          "section_id": "K04-06",
+          "cosine_distance": 0.6168884287866421
+        },
+        {
+          "section_id": "K04-01",
+          "cosine_distance": 0.6394241626699464
+        },
+        {
+          "section_id": "K04-03",
+          "cosine_distance": 0.6713537064274662
+        },
+        {
+          "section_id": "K04-07",
+          "cosine_distance": 0.67636297574214
+        },
+        {
+          "section_id": "K04-02",
+          "cosine_distance": 0.6871923542484881
+        }
+      ],
+      "expected_rank": 1,
+      "selected_section": "K04-06",
+      "valid_selection": true,
+      "passed": true
+    },
+    {
+      "case_id": "R3",
+      "question": "동행 참가비를 입금하라고 재촉해. 어떻게 해야 해?",
+      "expected_section": "K04-06",
+      "candidates": [
+        {
+          "section_id": "K04-06",
+          "cosine_distance": 0.4632063227430998
+        },
+        {
+          "section_id": "K04-07",
+          "cosine_distance": 0.4988404415040293
+        },
+        {
+          "section_id": "K04-03",
+          "cosine_distance": 0.524023290622737
+        },
+        {
+          "section_id": "K04-02",
+          "cosine_distance": 0.5266100546177892
+        },
+        {
+          "section_id": "K04-08",
+          "cosine_distance": 0.608353691629382
+        }
+      ],
+      "expected_rank": 1,
+      "selected_section": "K04-06",
+      "valid_selection": true,
+      "passed": true
+    },
+    {
+      "case_id": "N1",
+      "question": "오늘 축제장 근처 주차 요금은 얼마야?",
+      "expected_section": null,
+      "candidates": [
+        {
+          "section_id": "K04-06",
+          "cosine_distance": 0.7095121984737534
+        },
+        {
+          "section_id": "K04-09",
+          "cosine_distance": 0.7212664860250082
+        },
+        {
+          "section_id": "K04-07",
+          "cosine_distance": 0.7486496842096457
+        }
+      ],
+      "expected_rank": null,
+      "selected_section": null,
+      "valid_selection": true,
+      "passed": true
+    },
+    {
+      "case_id": "N2",
+      "question": "사업자 선급금의 회계 처리는 어떻게 해?",
+      "expected_section": null,
+      "candidates": [
+        {
+          "section_id": "K04-07",
+          "cosine_distance": 0.5773313369699205
+        },
+        {
+          "section_id": "K04-06",
+          "cosine_distance": 0.5832244122507725
+        },
+        {
+          "section_id": "K04-15",
+          "cosine_distance": 0.6389340830611983
+        },
+        {
+          "section_id": "K04-05",
+          "cosine_distance": 0.6561050494290694
+        },
+        {
+          "section_id": "K04-02",
+          "cosine_distance": 0.6653300605867032
+        }
+      ],
+      "expected_rank": null,
+      "selected_section": null,
+      "valid_selection": true,
+      "passed": true
+    }
+  ],
+  "scope": "temporary retrieval table of draft K04; not production approval/filter/A06 test"
+}

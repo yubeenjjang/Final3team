@@ -584,7 +584,7 @@ def test_db_store_idempotent_and_cli_dry_run_and_seoul_sample(
     # 1) CLI --festival-id --dry-run --out: DB 저장 없이 결과 JSON만 기록
     dry_out = tmp_path / "dry.json"
     dry_result = run_cli(
-        ["--festival-id", dance_id, "--dry-run", "--out", str(dry_out)],
+        ["--legacy", "--festival-id", dance_id, "--dry-run", "--out", str(dry_out)],
         llm_client=fake_llm,
         engine=db_engine,
     )
@@ -602,7 +602,7 @@ def test_db_store_idempotent_and_cli_dry_run_and_seoul_sample(
     # 2) CLI --seoul-sample 2 --repeat 2: 첫 회차 10줄 저장, 둘째 회차 같은 키 10줄 건너뜀
     sample_out = tmp_path / "sample.json"
     sample_result = run_cli(
-        ["--seoul-sample", "2", "--repeat", "2", "--out", str(sample_out)],
+        ["--legacy", "--seoul-sample", "2", "--repeat", "2", "--out", str(sample_out)],
         llm_client=fake_llm,
         engine=db_engine,
     )

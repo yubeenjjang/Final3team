@@ -12,7 +12,8 @@ export function RequireAdmin({ children, demoEnabled }: { children: React.ReactN
 
   useEffect(() => {
     const isDemo = getDevAdminSession(demoEnabled);
-    if (!user && !isDemo) router.replace("/admin/login");
+    // The first hydrated render can still have the server's empty snapshot.
+    if (!getAuthUser() && !isDemo) router.replace("/admin/login");
   }, [router, user, demoEnabled]);
 
   if (demo) return children;

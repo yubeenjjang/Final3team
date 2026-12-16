@@ -1,4 +1,4 @@
-"""일회용 PostgreSQL 035와 모의 A-2. 외부 공급원이나 모델을 호출하지 않습니다."""
+"""일회용 PostgreSQL과 모의 A-2. 외부 공급원이나 모델을 호출하지 않습니다."""
 
 import asyncio
 import os
@@ -6,13 +6,15 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from threading import Barrier
+from pathlib import Path
+from threading import Barrier, Event
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 
 from agents.a19_plan import build_a19_select_payload
 from api.auth import state
@@ -75,9 +77,10 @@ def live_metric(at, **kwargs):
 def make_simulation(healing_db):
     engine, _, _ = healing_db
 
-    def create():
+    def create(*, start=None):
         sid = f"sim_{uuid4().hex[:20]}"
-        start = datetime.now(timezone.utc).replace(second=0, microsecond=0) - timedelta(minutes=15)
+        if start is None:
+            start = datetime.now(timezone.utc).replace(second=0, microsecond=0) - timedelta(minutes=15)
         with engine.begin() as db:
             db.execute(text("""
                 INSERT INTO public.load_simulations
@@ -99,12 +102,12 @@ def detection_window(start, *, normal=True):
 
 @pytest.fixture
 def make_incident(make_simulation):
-    def create(*, empty=False, normal=True):
-        sid, start = make_simulation()
+    def create(*, empty=False, normal=True, start=None, failure_domain="internal_route"):
+        sid, start = make_simulation(start=start)
         detection = detection_window(start, normal=normal)
         iid = healing.record_detection(
             detection=detection, detection_rule="p95_ms > 3000 for 30s", simulation_id=sid, test_mode=True,
-            detected_at=detection.to_at, metrics=[] if empty else [
+            failure_domain=failure_domain, detected_at=detection.to_at, metrics=[] if empty else [
                 metric(start - timedelta(seconds=10), "baseline", p95=1400),
                 metric(start, p95=3800), metric(start + timedelta(seconds=10), p95=4900),
                 metric(start + timedelta(seconds=20), p95=4250, queue=13),
@@ -319,6 +322,448 @@ def agent_record(incident_id, **patch):
         "started_at": started.isoformat(), "ended_at": (started + timedelta(seconds=2)).isoformat(),
         **patch,
     }
+
+
+@pytest.fixture
+def make_claim_incident(healing_db, make_incident):
+    engine, _, _ = healing_db
+    epoch = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    incident_ids = []
+
+    def create(*, order=0, domain="route_upstream"):
+        iid, _, _ = make_incident(start=epoch + timedelta(minutes=order), failure_domain=domain)
+        incident_ids.append(iid)
+        return iid
+
+    yield create
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.incident_logs SET status = 'closed', closed_at = now()
+            WHERE incident_id = ANY(:ids) AND status <> 'closed'
+        """), {"ids": incident_ids})
+
+
+def claim_for(worker, *, domain="route_upstream", **kwargs):
+    return healing.claim_incident_for_agent(worker, failure_domains=[domain], **kwargs)
+
+
+def expire_claim(engine, iid):
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.incident_agent_claims
+            SET claimed_at = now() - (lease_expires_at - claimed_at) - interval '1 second',
+                hold_until = now() + (hold_until - lease_expires_at) - interval '1 second',
+                lease_expires_at = now() - interval '1 second'
+            WHERE incident_id = :iid
+        """), {"iid": iid})
+
+
+def diagnosis_args(iid, **extra):
+    return dict(incident_id=iid, verified_facts={"queue": 13}, hypotheses=[], unknowns=[],
+                evidence_refs=refs_for(iid), **extra)
+
+
+def agent_plan_args(iid, run_id, **extra):
+    return dict(incident_id=iid, plan=plan_body(refs_for(iid)), agent_run_id=run_id,
+                submitted_by=uuid4(), idempotency_key=uuid4(), request_id="req_claim", **extra)
+
+
+def assert_claim_error(call, code="INCIDENT_CLAIM_LOST"):
+    with pytest.raises(ApiError) as error:
+        call()
+    assert (error.value.status, error.value.code) == (409, code)
+
+
+def test_incident_claim_eight_workers_take_three_distinct_incidents(make_claim_incident):
+    incident_ids = {make_claim_incident(order=order) for order in range(3)}
+    ready = Barrier(8, timeout=10)
+
+    def claim(worker):
+        ready.wait()
+        return claim_for(f"worker-{worker}")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(claim, range(8)))
+    owned = [receipt for receipt in results if receipt]
+    assert len(owned) == 3
+    assert {receipt["incident_id"] for receipt in owned} == incident_ids
+    assert len({receipt["claim_token"] for receipt in owned}) == 3
+    for receipt in owned:
+        assert receipt["fencing_seq"] == 1 and receipt["reclaimed"] is False
+        assert receipt["lease_expires_at"] - receipt["claimed_at"] == timedelta(seconds=300)
+        assert receipt["hold_until"] - receipt["claimed_at"] == timedelta(minutes=10)
+        detail = healing.incident_detail(receipt["incident_id"])
+        assert detail.status == "open"
+        assert [event["note"] for event in detail.status_history] == ["detected"]
+
+
+def test_incident_claim_filters_and_uses_oldest_detection(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    closed = make_claim_incident(order=0)
+    planned = make_claim_incident(order=1)
+    reserved = make_claim_incident(order=2, domain="internal_route")
+    claimed = make_claim_incident(order=3, domain="internal_route")
+    next_eligible = make_claim_incident(order=4, domain="internal_route")
+    newer = make_claim_incident(order=5)
+    older = make_claim_incident(order=4)
+    with engine.begin() as db:
+        healing.store.set_status(db, closed, "closed", healing.now())
+    plan = healing.RecoveryPlanInput
+    for iid, decision in ((planned, "defer"), (reserved, "select"), (claimed, "select")):
+        body = (plan_body(refs_for(iid)) if decision == "select" else
+                {"decision": "defer", "reasons": ["관측 대기"], "evidence_refs": refs_for(iid)})
+        receipt = healing.healing_service.submit_plan(iid, plan.model_validate(body), idempotency_key=uuid4(),
+                                                      submitted_by=uuid4(), request_id="req_claim_filter")
+        if iid == claimed:
+            assert healing.healing_service.claim_reservation(receipt["attempt_id"])["status"] == "claimed"
+        # Exercise cross-table exclusions independently of the incident status filter.
+        with engine.begin() as db:
+            healing.store.set_status(db, iid, "diagnosing", healing.now())
+    assert healing.claim_incident_for_agent("empty", failure_domains=[]) is None
+    assert claim_for("wrong", domain="crowd_upstream") is None
+    assert claim_for("first")["incident_id"] == older
+    assert claim_for("second")["incident_id"] == newer
+    assert claim_for("idle") is None
+    assert claim_for("next", domain="internal_route")["incident_id"] == next_eligible
+
+
+def test_incident_claim_expiry_reclaims_incomplete_agent_runs(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    iid = make_claim_incident()
+    first = claim_for("A", lease=timedelta(seconds=30))
+    token = first["claim_token"]
+    run = healing.record_agent_run(agent_record(iid), claim_token=token)
+    healing.record_diagnosis(**diagnosis_args(iid), claim_token=token)
+    assert claim_for("B") is None
+    expire_claim(engine, iid)
+    assert_claim_error(lambda: healing.record_agent_run(agent_record(iid), claim_token=token))
+    second = claim_for("B", max_hold=timedelta(hours=1))
+    assert (second["incident_id"], second["worker_id"], second["fencing_seq"], second["reclaimed"]) == (iid, "B", 2, True)
+    assert second["claim_token"] != token
+    assert second["hold_until"] - second["claimed_at"] == timedelta(hours=1)
+    new_run = healing.record_agent_run(agent_record(iid), claim_token=second["claim_token"])
+    assert new_run["agent_run_id"] != run["agent_run_id"]
+    assert healing.incident_detail(iid).status == "diagnosing"
+
+
+def test_incident_claim_renewal_checks_owner_and_expiry(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    iid = make_claim_incident()
+    claim = claim_for("A", lease=timedelta(seconds=30))
+    token = claim["claim_token"]
+    assert_claim_error(lambda: healing.renew_incident_claim(iid, "wrong"))
+    renewed = healing.renew_incident_claim(iid, token)
+    assert renewed["lease_expires_at"] > claim["lease_expires_at"]
+    assert {key: renewed[key] for key in renewed if key != "lease_expires_at"} == {
+        key: value for key, value in claim.items() if key not in {"lease_expires_at", "reclaimed"}
+    }
+    expire_claim(engine, iid)
+    assert_claim_error(lambda: healing.renew_incident_claim(iid, token))
+    next_claim = claim_for("B")
+    assert next_claim["incident_id"] == iid
+    assert_claim_error(lambda: healing.renew_incident_claim(iid, token))
+
+
+def test_incident_claim_repeated_renewal_stops_at_hold_until(make_claim_incident):
+    iid = make_claim_incident()
+    claim = claim_for("A", lease=timedelta(seconds=30), max_hold=timedelta(minutes=1))
+    token = claim["claim_token"]
+    capped = healing.renew_incident_claim(iid, token, lease=timedelta(hours=1))
+    assert claim["lease_expires_at"] < capped["lease_expires_at"] == claim["hold_until"]
+    assert capped["hold_until"] == claim["claimed_at"] + timedelta(minutes=1)
+    for _ in range(3):
+        assert healing.renew_incident_claim(iid, token, lease=timedelta(hours=1)) == capped
+
+
+def test_incident_claim_a19_operator_can_submit_after_hold_limit_expires(client, healing_db, make_claim_incident):
+    engine, headers, _ = healing_db
+    iid = make_claim_incident(domain="internal_route")
+    claim = claim_for("worker", domain="internal_route")
+    capped = healing.renew_incident_claim(iid, claim["claim_token"], lease=timedelta(hours=1))
+    assert capped["lease_expires_at"] == claim["hold_until"]
+
+    body, key = plan_body(refs_for(iid)), uuid4()
+    url = urls(iid)[2]
+    assert_error(request_plan(client, headers, url, body, key=key), 409, "INCIDENT_CLAIMED")
+    assert counts(engine, iid) == (0, 0, 0)
+    expire_claim(engine, iid)
+    response = request_plan(client, headers, url, body, key=key)
+    assert response.status_code == 202
+    assert response.json()["decided_by"] == "rule_policy"
+    assert counts(engine, iid) == (1, 1, 0)
+
+
+@pytest.mark.parametrize("lease,max_hold", [
+    (timedelta(seconds=30), timedelta(seconds=29)),
+    (timedelta(seconds=30), timedelta(hours=1, microseconds=1)),
+    (timedelta(minutes=5), timedelta(minutes=4)),
+    (timedelta(seconds=30), 600),
+])
+def test_incident_claim_rejects_invalid_max_hold(lease, max_hold):
+    with pytest.raises(ApiError) as error:
+        healing.claim_incident_for_agent("worker", lease=lease, max_hold=max_hold)
+    assert (error.value.status, error.value.code) == (422, "VALIDATION_ERROR")
+
+
+def test_incident_claim_release_is_idempotent_until_reclaimed(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    iid = make_claim_incident()
+    token = claim_for("A")["claim_token"]
+    assert_claim_error(lambda: healing.release_incident_claim(iid, "wrong", reason="wrong"))
+    assert healing.release_incident_claim(iid, token, reason="done", retry_after=timedelta(0)) is None
+    healing.release_incident_claim(iid, token, reason="retry")
+    with engine.connect() as db:
+        assert db.execute(text("""
+            SELECT released_at = updated_at, release_reason
+            FROM public.incident_agent_claims WHERE incident_id = :iid
+        """), {"iid": iid}).one() == (True, "done")
+    assert_claim_error(lambda: healing.record_agent_run(agent_record(iid), claim_token=token))
+    next_claim = claim_for("B")
+    assert (next_claim["incident_id"], next_claim["fencing_seq"], next_claim["reclaimed"]) == (iid, 2, True)
+    assert_claim_error(lambda: healing.release_incident_claim(iid, token, reason="late"))
+    with engine.connect() as db:
+        saved = db.execute(text("""
+            SELECT * FROM public.incident_agent_claims WHERE incident_id = :iid
+        """), {"iid": iid}).mappings().one()
+        assert {key: saved[key] for key in next_claim if key != "reclaimed"} == {
+            key: value for key, value in next_claim.items() if key != "reclaimed"
+        }
+        assert saved["released_at"] is None and saved["release_reason"] is None
+
+
+def test_incident_claim_defer_waits_by_default_but_zero_allows_immediate_retry(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    deferred = make_claim_incident()
+    token = claim_for("worker")["claim_token"]
+    healing.release_incident_claim(deferred, token, reason="deferred")
+    healing.release_incident_claim(deferred, token, reason="retry", retry_after=timedelta(0))
+    assert claim_for("worker") is None
+    with engine.connect() as db:
+        assert db.execute(text("""
+            SELECT release_reason, retry_not_before - released_at
+            FROM public.incident_agent_claims WHERE incident_id = :iid
+        """), {"iid": deferred}).one() == ("deferred", timedelta(minutes=5))
+
+    immediate = make_claim_incident(order=1)
+    first = claim_for("worker")
+    assert first["incident_id"] == immediate
+    healing.release_incident_claim(immediate, first["claim_token"], reason="deferred", retry_after=timedelta(0))
+    second = claim_for("worker")
+    assert (second["incident_id"], second["fencing_seq"]) == (immediate, 2)
+
+
+def test_incident_claim_reclaims_after_retry_time_and_clears_it(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    iid = make_claim_incident()
+    first = claim_for("A")
+    healing.release_incident_claim(iid, first["claim_token"], reason="deferred", retry_after=timedelta(hours=1))
+    assert claim_for("B") is None
+    with engine.begin() as db:
+        db.execute(text("""
+            UPDATE public.incident_agent_claims SET retry_not_before = now() - interval '1 second'
+            WHERE incident_id = :iid
+        """), {"iid": iid})
+    second = claim_for("B")
+    assert (second["incident_id"], second["fencing_seq"], second["reclaimed"]) == (iid, 2, True)
+    with engine.connect() as db:
+        assert db.scalar(text("""
+            SELECT retry_not_before IS NULL FROM public.incident_agent_claims WHERE incident_id = :iid
+        """), {"iid": iid})
+
+
+def test_incident_claim_default_attempt_limit_counts_released_claims(make_claim_incident):
+    iid = make_claim_incident()
+    for attempt in range(1, 4):
+        claim = claim_for(f"worker-{attempt}")
+        assert (claim["incident_id"], claim["fencing_seq"]) == (iid, attempt)
+        healing.release_incident_claim(iid, claim["claim_token"], reason="deferred", retry_after=timedelta(0))
+    assert claim_for("worker-4") is None
+
+
+def test_incident_claim_attempt_limit_counts_expired_claims(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    iid = make_claim_incident()
+    first = claim_for("A", max_attempts=2)
+    expire_claim(engine, iid)
+    second = claim_for("B", max_attempts=2)
+    assert (first["fencing_seq"], second["fencing_seq"], second["reclaimed"]) == (1, 2, True)
+    expire_claim(engine, iid)
+    assert claim_for("C", max_attempts=2) is None
+
+
+def test_incident_claim_a19_operator_can_submit_after_last_claim_is_released(client, healing_db, make_claim_incident):
+    engine, headers, _ = healing_db
+    iid = make_claim_incident(domain="internal_route")
+    claim = claim_for("worker", domain="internal_route", max_attempts=1)
+    assert (claim["incident_id"], claim["fencing_seq"]) == (iid, 1)
+    body, key = plan_body(refs_for(iid)), uuid4()
+    url = urls(iid)[2]
+    assert_error(request_plan(client, headers, url, body, key=key), 409, "INCIDENT_CLAIMED")
+    assert counts(engine, iid) == (0, 0, 0)
+
+    healing.release_incident_claim(iid, claim["claim_token"], reason="deferred")
+    response = request_plan(client, headers, url, body, key=key)
+    assert response.status_code == 202
+    assert response.json()["decided_by"] == "rule_policy"
+    assert counts(engine, iid) == (1, 1, 0)
+
+
+@pytest.mark.parametrize("retry_after", [timedelta(microseconds=-1), timedelta(hours=1, microseconds=1), 0])
+def test_incident_claim_rejects_invalid_retry_after(retry_after):
+    with pytest.raises(ApiError) as error:
+        healing.release_incident_claim("inc_unused", "ict_unused", reason="deferred", retry_after=retry_after)
+    assert (error.value.status, error.value.code) == (422, "VALIDATION_ERROR")
+
+
+@pytest.mark.parametrize("max_attempts", [0, 11, True, 3.5])
+def test_incident_claim_rejects_invalid_max_attempts(max_attempts):
+    with pytest.raises(ApiError) as error:
+        healing.claim_incident_for_agent("worker", max_attempts=max_attempts)
+    assert (error.value.status, error.value.code) == (422, "VALIDATION_ERROR")
+
+
+def test_incident_claim_fences_stale_worker_and_preserves_valid_replays(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    iid = make_claim_incident(domain="internal_route")
+    old = claim_for("A", domain="internal_route")["claim_token"]
+    expire_claim(engine, iid)
+    token = claim_for("B", domain="internal_route")["claim_token"]
+    run_record = agent_record(iid, agent_name="diagnosis")
+    diagnosis = diagnosis_args(iid, agent_run_id="ar_notstored")
+    plan = agent_plan_args(iid, "ar_notstored")
+    assert_claim_error(lambda: healing.record_agent_run(run_record, claim_token=old))
+    assert_claim_error(lambda: healing.record_diagnosis(**diagnosis, claim_token=old))
+    assert_claim_error(lambda: healing.submit_agent_plan(**plan, claim_token=old))
+    detail = healing.incident_detail(iid)
+    assert detail.agent_runs == [] and detail.diagnosis is None
+    assert [event["note"] for event in detail.status_history] == ["detected"]
+    assert counts(engine, iid) == (0, 0, 0)
+
+    run = healing.record_agent_run(run_record, claim_token=token)
+    assert healing.record_agent_run(run_record, claim_token=token) == run
+    diagnosis["agent_run_id"] = run["agent_run_id"]
+    diagnostic_id = healing.record_diagnosis(**diagnosis, claim_token=token)
+    assert healing.record_diagnosis(**diagnosis, claim_token=token) == diagnostic_id
+    plan["agent_run_id"] = healing.record_agent_run(agent_record(iid), claim_token=token)["agent_run_id"]
+    receipt = healing.submit_agent_plan(**plan, claim_token=token)
+    assert healing.submit_agent_plan(**plan, claim_token=token) == receipt
+    assert_claim_error(lambda: healing.record_agent_run(run_record, claim_token=old))
+    assert_claim_error(lambda: healing.record_diagnosis(**diagnosis, claim_token=old))
+    assert_claim_error(lambda: healing.submit_agent_plan(**plan, claim_token=old))
+    assert counts(engine, iid) == (1, 1, 0)
+
+
+def test_incident_claim_fences_tokenless_writes_only_while_active(healing_db, make_claim_incident):
+    engine, _, _ = healing_db
+    iid = make_claim_incident(domain="internal_route")
+    recovery_run = healing.record_agent_run(agent_record(iid))["agent_run_id"]
+    plan = agent_plan_args(iid, recovery_run)
+    run_record = agent_record(iid, agent_name="diagnosis")
+    claim = claim_for("worker", domain="internal_route")
+    assert claim["incident_id"] == iid
+    assert_claim_error(lambda: healing.record_agent_run(run_record), "INCIDENT_CLAIMED")
+    assert_claim_error(lambda: healing.record_diagnosis(**diagnosis_args(iid)), "INCIDENT_CLAIMED")
+    assert_claim_error(lambda: healing.submit_agent_plan(**plan), "INCIDENT_CLAIMED")
+    expire_claim(engine, iid)
+    run = healing.record_agent_run(run_record)
+    assert healing.record_diagnosis(**diagnosis_args(iid, agent_run_id=run["agent_run_id"]))
+    assert healing.submit_agent_plan(**plan)["attempt_id"]
+
+
+def test_incident_claim_serializes_late_a19_while_new_worker_submits(healing_db, make_claim_incident, monkeypatch):
+    engine, _, _ = healing_db
+    iid = make_claim_incident(domain="internal_route")
+    old = claim_for("A", domain="internal_route")["claim_token"]
+    old_run = healing.record_agent_run(agent_record(iid), claim_token=old)["agent_run_id"]
+    expire_claim(engine, iid)
+    token = claim_for("B", domain="internal_route")["claim_token"]
+    run = healing.record_agent_run(agent_record(iid), claim_token=token)["agent_run_id"]
+    old_plan = agent_plan_args(iid, old_run, claim_token=old)
+    new_plan = agent_plan_args(iid, run, claim_token=token)
+    writing, late_arrived = Event(), Event()
+    insert, read_incident = healing.store.add_plan, healing.store.incident
+
+    def pause_before_insert(db, params):
+        writing.set()
+        assert late_arrived.wait(timeout=5)
+        insert(db, params)
+
+    def signal_before_incident_lock(db, incident_id, *, lock=False):
+        if writing.is_set():
+            late_arrived.set()
+        return read_incident(db, incident_id, lock=lock)
+
+    monkeypatch.setattr(healing.store, "add_plan", pause_before_insert)
+    monkeypatch.setattr(healing.store, "incident", signal_before_incident_lock)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        winner = pool.submit(healing.submit_agent_plan, **new_plan)
+        assert writing.wait(timeout=5)
+        late = pool.submit(healing.submit_agent_plan, **old_plan)
+        assert winner.result(timeout=5)["attempt_id"]
+        assert_claim_error(lambda: late.result(timeout=5))
+    assert counts(engine, iid) == (1, 1, 0)
+    assert not any(event["note"] == "INCIDENT_CLAIM_LOST" for event in healing.incident_detail(iid).status_history)
+
+
+def test_list_pending_reservations_orders_and_filters_execution_records(make_claim_incident, monkeypatch):
+    first, second, failed = [make_claim_incident(domain="internal_route") for _ in range(3)]
+    attempt_ids = []
+    epoch = datetime(2000, 1, 2, tzinfo=timezone.utc)
+    for index, iid in enumerate((first, second, failed)):
+        at = epoch + timedelta(seconds=index)
+        monkeypatch.setattr(healing, "now", lambda: at)
+        body = healing.RecoveryPlanInput.model_validate(plan_body(refs_for(iid)))
+        receipt = healing.healing_service.submit_plan(iid, body, submitted_by=uuid4(), idempotency_key=uuid4(),
+                                                      request_id="req_pending")
+        attempt_ids.append(receipt["attempt_id"])
+    reserved, claimed, failed = attempt_ids
+    assert healing.healing_service.claim_reservation(claimed) is not None
+    assert healing.healing_service.claim_reservation(failed) is not None
+    healing.record_application_failure(failed, failed_at=epoch + timedelta(minutes=1))
+    pending = healing.list_pending_reservations()
+    assert pending[:2] == [healing.get_reservation(reserved), healing.get_reservation(claimed)]
+    assert failed not in {row["attempt_id"] for row in pending}
+    assert healing.list_pending_reservations(statuses=["claimed"], limit=1) == [pending[1]]
+    assert healing.list_pending_reservations(statuses=["reserved"], limit=1) == [pending[0]]
+    assert healing.list_pending_reservations(statuses=[], limit=1) == []
+
+
+def test_incident_claim_rls_allows_only_operator_and_admin_reads(healing_db, make_claim_incident):
+    _, _, actors = healing_db
+    iid = make_claim_incident()
+    claim_for("worker")
+    app_engine = create_engine(os.environ["TEST_DB_APP_URL"], hide_parameters=True)
+    try:
+        for role, visibility in (("user", 0), ("operator", 1), ("admin", 1)):
+            with app_engine.begin() as db:
+                db.execute(text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(actors[role])})
+                assert db.scalar(text("SELECT count(*) FROM public.incident_agent_claims WHERE incident_id = :iid"),
+                                 {"iid": iid}) == visibility
+                with pytest.raises(DBAPIError) as error:
+                    db.execute(text("UPDATE public.incident_agent_claims SET worker_id = 'blocked'"))
+                assert error.value.orig.sqlstate == "42501"
+                db.rollback()
+    finally:
+        app_engine.dispose()
+
+
+def test_incident_claim_migration_down_refuses_existing_rows(make_claim_incident):
+    owner_url = os.environ.get("TEST_DB_MIGRATION_URL")
+    if not owner_url:
+        pytest.skip("마이그레이션 시험에는 TEST_DB_MIGRATION_URL이 필요합니다.")
+    iid = make_claim_incident()
+    claim_for("worker")
+    owner = create_engine(owner_url, hide_parameters=True)
+    down = Path(__file__).resolve().parents[3] / "Docs" / "Step 2" / "db" / "036_incident_agent_claims_down.sql"
+    try:
+        with pytest.raises(DBAPIError, match="보존해야 하는 사건 선점 기록"):
+            with owner.begin() as db:
+                db.exec_driver_sql(down.read_text(encoding="utf-8"))
+        with owner.connect() as db:
+            assert db.scalar(text("SELECT worker_id FROM public.incident_agent_claims WHERE incident_id = :iid"),
+                             {"iid": iid}) == "worker"
+    finally:
+        owner.dispose()
 
 
 def test_agent_run_receipt_is_committed_and_only_metadata_is_saved(healing_db, make_incident):

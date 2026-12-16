@@ -60,6 +60,13 @@ _FAILURES: dict[str, tuple[str, str, bool]] = {
 Coordinates = tuple[float, float]
 
 
+def mock_boarding_arrivals(mode: str) -> list[dict[str, object]]:
+    arrival: dict[str, object] = {"arrival_order": 1, "is_last": False}
+    if mode == "bus":
+        arrival["bus_type"] = "low_floor"
+    return [arrival]
+
+
 def _now() -> str:
     return datetime.now(_KST).isoformat()
 

@@ -52,6 +52,7 @@ def run_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     directory = tmp_path / "runs"
     cli.run_cli([
+        "--legacy",
         "--ids-file", str(ids_file), "--repeat", "3", "--max-calls", "9", "--dry-run", "--run-dir", str(directory),
         "--out", str(tmp_path / "result.json"),
     ], llm_client=FakeLLM(respond), engine=MagicMock())

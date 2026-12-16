@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: pushMock }),
 }));
 
-describe("F3 AppShell & F5 MockBadge", () => {
+describe("F3 AppShell", () => {
   beforeEach(() => {
     mockPathname = "/";
     resetAuthStateForTest();
@@ -148,7 +148,7 @@ describe("F3 AppShell & F5 MockBadge", () => {
     ).toHaveTextContent("12");
   });
 
-  it("F5 displays mock badge once mock response is observed", () => {
+  it("keeps the global mock data badge hidden after a mock response", () => {
     render(
       <AppShell>
         <div>본문</div>
@@ -161,6 +161,6 @@ describe("F3 AppShell & F5 MockBadge", () => {
       markMockDataDetected();
     });
 
-    expect(screen.getByText("모의 데이터")).toBeInTheDocument();
+    expect(screen.queryByText("모의 데이터")).not.toBeInTheDocument();
   });
 });

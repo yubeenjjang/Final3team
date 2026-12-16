@@ -109,6 +109,54 @@ _NON_SEOUL_LINE_PREFIXES = (
 )
 _LINE_NUMBER_RE = re.compile(r"([1-8])\s*호선")
 _PARENS_RE = re.compile(r"\([^)]*\)")
+_EXIT_NUMBER_RE = re.compile(r"\d+(?:-\d+)?번\s*(?:출입구|출구)")
+
+# 운영사 노선도 기준 수작업 목록, 2026-12 기준, 2단계(KRIC 등 자료)에서 교체 예정.
+_SHARED_STATION_LINES: dict[str, tuple[str, ...]] = {
+    "가산디지털단지": ("코레일 1호선",),
+    "강남": ("신분당선",),
+    "강남구청": ("수인분당선",),
+    "고속터미널": ("9호선",),
+    "공덕": ("공항철도", "경의중앙선"),
+    "김포공항": ("9호선", "공항철도", "김포골드라인", "서해선"),
+    "당산": ("9호선",),
+    "노량진": ("9호선",),
+    "도곡": ("수인분당선",),
+    "도봉산": ("코레일 1호선",),
+    "동작": ("9호선",),
+    "디지털미디어시티": ("공항철도", "경의중앙선"),
+    "모란": ("수인분당선",),
+    "별내": ("경춘선",),
+    "보라매": ("신림선",),
+    "보문": ("우이신설선",),
+    "복정": ("수인분당선",),
+    "부평구청": ("인천1호선",),
+    "상봉": ("경의중앙선", "경춘선"),
+    "서울역": ("공항철도", "경의중앙선", "GTX-A"),
+    "석계": ("코레일 1호선",),
+    "석촌": ("9호선",),
+    "선릉": ("수인분당선",),
+    "성신여대입구": ("우이신설선",),
+    "수서": ("수인분당선", "GTX-A"),
+    "신길": ("코레일 1호선",),
+    "신내": ("경춘선",),
+    "신도림": ("코레일 1호선",),
+    "신림": ("신림선",),
+    "신설동": ("우이신설선",),
+    "양재": ("신분당선",),
+    "여의도": ("9호선",),
+    "연신내": ("GTX-A",),
+    "온수": ("코레일 1호선",),
+    "올림픽공원": ("9호선",),
+    "옥수": ("경의중앙선",),
+    "왕십리": ("경의중앙선", "수인분당선"),
+    "이촌": ("경의중앙선",),
+    "종합운동장": ("9호선",),
+    "창동": ("코레일 1호선",),
+    "청량리": ("경의중앙선", "경춘선", "수인분당선"),
+    "홍대입구": ("공항철도", "경의중앙선"),
+    "효창공원앞": ("경의중앙선",),
+}
 
 # 역명 변경·통합역 별칭
 _STATION_NAME_ALIASES: dict[str, str] = {
@@ -555,6 +603,19 @@ def _station_display_name(name: str) -> str:
     return f"{cleaned}역"
 
 
+def _alight_elevator_location(station: str, exits: list[str]) -> str:
+    station = _station_display_name(station)
+    exit_number = next((location for location in exits if _EXIT_NUMBER_RE.fullmatch(location)), None)
+    if exit_number:
+        return f"{station} {exit_number}"
+    location = exits[0]
+    if "방면" in location:
+        first_direction = next(part.strip() for part in location.split(",") if "방면" in part)
+        platform = re.sub(r"방면\s*(?=\d)", "방면 ", first_direction)
+        return f"{station} 승강장 {platform} 쪽 엘리베이터"
+    return f"{station} 엘리베이터 위치: {location}"
+
+
 def _compute_score(
     status: AccessibleStatus,
     *,
@@ -616,10 +677,10 @@ def _build_reason(
     if not has_subway:
         return f"지하철 구간이 없는 경로예요 · {metric_text} (도보 계단·경사는 확인되지 않았어요)"
     if status == "verified":
-        # 하차역 사용가능 출구가 있으면 함께 안내
+        # 하차역에서 사용 가능한 엘리베이터 위치를 함께 안내한다.
         alight_exit = next(
             (
-                f"{_station_display_name(str(entry['station']))} {entry['exits'][0]}"
+                _alight_elevator_location(str(entry["station"]), entry["exits"])
                 for entry in reversed(elevator_status)
                 if entry["role"] == "alight" and entry["exits"]
             ),
@@ -681,11 +742,22 @@ def evaluate_candidate_accessibility(
                     )
                 unverified_segments.append({"type": "subway_station", "reason": reason})
             else:
+                status: StationElevatorStatus = matched.status
+                shared_lines = _SHARED_STATION_LINES.get(matched.station)
+                if status == "none" and shared_lines:
+                    status = "unknown"
+                    unverified_segments.append({
+                        "type": "subway_station",
+                        "reason": (
+                            f"{_station_display_name(matched.station)}은 다른 운영사 노선({', '.join(shared_lines)})과 "
+                            "같이 쓰는 역이라 지상 엘리베이터를 확인하지 못했어요."
+                        ),
+                    })
                 elevator_status.append({
                     "station": matched.station,
                     "line": matched.line,
                     "role": role,
-                    "status": matched.status,
+                    "status": status,
                     "exits": list(matched.exits),
                     "maintenance_exits": list(matched.maintenance_exits),
                 })

@@ -29,6 +29,8 @@ _COUNTS = (*_IMPACT_COUNTS, "backend_execution_count", "shared_request_count", "
 _MAXIMA = ("queue_depth_max", "inflight_max", "p95_ms", "internal_p95_ms", "upstream_p95_ms")
 _ROLLBACK = "거절이나 시간 초과가 늘거나 유효 완료율이 떨어짐"
 _AGENT_RUN_ID = re.compile(r"ar_[0-9A-Za-z]{6,26}")
+_DEFAULT_CLAIM_LEASE = timedelta(seconds=300)
+_PENDING_RESERVATION_STATUSES = ("reserved", "claimed")
 
 
 def now() -> datetime:
@@ -44,7 +46,10 @@ def _metric_id(row: dict) -> str:
 
 
 def _require_incident(db: Session, incident_id: str, *, lock: bool = False) -> dict:
-    incident = store.incident(db, incident_id, lock=lock)
+    return _incident_or_404(store.incident(db, incident_id, lock=lock))
+
+
+def _incident_or_404(incident: dict | None) -> dict:
     if incident is None:
         raise ApiError(404, "INCIDENT_NOT_FOUND", "사건을 찾을 수 없어요.")
     return incident
@@ -357,6 +362,78 @@ def _check_agent(db: Session, incident_id: str, run_id: str | None, name: str) -
         raise ApiError(422, "VALIDATION_ERROR", "이 사건에 완료된 Agent 실행을 연결해 주세요.")
 
 
+def _claim_lost() -> ApiError:
+    return ApiError(409, "INCIDENT_CLAIM_LOST", "사건 선점이 만료됐거나 다른 워커에 넘어갔어요.")
+
+
+def _lock_incident_for_agent_write(db: Session, incident_id: str, claim_token: str | None) -> dict | None:
+    # Lock the incident even when it has no claim row, so a first claim and an
+    # unclaimed write cannot pass each other. Always lock incident before claim.
+    incident = store.incident(db, incident_id, lock=True)
+    claim = store.lock_incident_claim(db, incident_id) if incident is not None else None
+    active = claim is not None and claim["active"]
+    if claim_token is not None:
+        if not active or claim["claim_token"] != claim_token:
+            raise _claim_lost()
+    elif active:
+        raise ApiError(409, "INCIDENT_CLAIMED", "이 사건은 Agent 워커가 처리 중이에요.")
+    return incident
+
+
+def _validate_claim_lease(lease: timedelta) -> None:
+    if not isinstance(lease, timedelta) or not timedelta(seconds=30) <= lease <= timedelta(hours=1):
+        raise ApiError(422, "VALIDATION_ERROR", "사건 선점 시간은 30초에서 1시간 사이로 지정해 주세요.")
+
+
+def claim_incident_for_agent(
+    worker_id: str, *, lease: timedelta = _DEFAULT_CLAIM_LEASE, failure_domains: Sequence[str] | None = None,
+    max_attempts: int = 3, max_hold: timedelta = timedelta(minutes=10),
+) -> dict | None:
+    """가장 오래된 미처리 사건의 선점을 커밋하고 워커에 넘깁니다."""
+    if not isinstance(worker_id, str) or not 1 <= len(worker_id) <= 200:
+        raise ApiError(422, "VALIDATION_ERROR", "워커 ID는 1~200자로 지정해 주세요.")
+    _validate_claim_lease(lease)
+    if type(max_attempts) is not int or not 1 <= max_attempts <= 10:
+        raise ApiError(422, "VALIDATION_ERROR", "사건 선점 횟수 상한은 1~10 사이의 정수로 지정해 주세요.")
+    if not isinstance(max_hold, timedelta) or not lease <= max_hold <= timedelta(hours=1):
+        raise ApiError(422, "VALIDATION_ERROR", "사건 선점 총 유지 시간은 선점 시간 이상, 1시간 이하로 지정해 주세요.")
+    domains = list(failure_domains) if failure_domains is not None else None
+    with store.transaction() as db:
+        while (incident_id := store.lock_claim_candidate(db, domains, max_attempts)) is not None:
+            claim = store.save_incident_claim(db, incident_id, worker_id, _id("ict"), lease, max_attempts, max_hold)
+            if claim is not None:
+                return claim
+    return None
+
+
+def renew_incident_claim(incident_id: str, claim_token: str, *, lease: timedelta = _DEFAULT_CLAIM_LEASE) -> dict:
+    """유효한 선점의 만료 시각을 총 유지 시간 상한까지 연장합니다."""
+    _validate_claim_lease(lease)
+    if claim_token is None:
+        raise _claim_lost()
+    with store.transaction() as db:
+        _lock_incident_for_agent_write(db, incident_id, claim_token)
+        claim = store.extend_incident_claim(db, incident_id, lease)
+        if claim is None:
+            raise _claim_lost()
+        return claim
+
+
+def release_incident_claim(
+    incident_id: str, claim_token: str, *, reason: str, retry_after: timedelta = timedelta(minutes=5),
+) -> None:
+    """현재 선점 토큰으로 해제합니다. 재호출은 첫 해제 기록을 보존합니다."""
+    if not isinstance(retry_after, timedelta) or not timedelta(0) <= retry_after <= timedelta(hours=1):
+        raise ApiError(422, "VALIDATION_ERROR", "사건 재시도 대기 시간은 0초에서 1시간 사이로 지정해 주세요.")
+    with store.transaction() as db:
+        store.incident(db, incident_id, lock=True)
+        claim = store.lock_incident_claim(db, incident_id)
+        if claim is None or claim["claim_token"] != claim_token:
+            raise _claim_lost()
+        if claim["released_at"] is None:
+            store.release_incident_claim(db, incident_id, reason, retry_after)
+
+
 def _validate_agent_run_id(run_id: str) -> None:
     if not isinstance(run_id, str) or not _AGENT_RUN_ID.fullmatch(run_id):
         raise ApiError(422, "VALIDATION_ERROR", "Agent 실행 ID 형식을 확인해 주세요.")
@@ -372,7 +449,9 @@ def _agent_run_time(record: Mapping, field: str) -> datetime:
     raise ApiError(422, "VALIDATION_ERROR", f"{field}에 시간대가 포함된 ISO 시각을 전달해 주세요.")
 
 
-def record_agent_run(record: Mapping, *, agent_run_id: str | None = None) -> dict:
+def record_agent_run(
+    record: Mapping, *, agent_run_id: str | None = None, claim_token: str | None = None,
+) -> dict:
     """완료된 사건 Agent 실행의 메타데이터를 저장하고 커밋된 영수증을 반환합니다."""
     if not isinstance(record, Mapping):
         raise ApiError(422, "VALIDATION_ERROR", "Agent 실행 기록을 객체로 전달해 주세요.")
@@ -394,7 +473,7 @@ def record_agent_run(record: Mapping, *, agent_run_id: str | None = None) -> dic
                     started_at=started_at, ended_at=ended_at)
     metadata = {key: record.get(key) for key in ("model", "prompt_version", "tokens_in", "tokens_out", "cost_usd")}
     with store.transaction() as db:
-        _require_incident(db, incident_id)
+        _incident_or_404(_lock_incident_for_agent_write(db, incident_id, claim_token))
         saved = None
         if agent_run_id is None:
             store.lock_key(db, f"agent-run:{incident_id}:{agent_name}:{started_at.isoformat()}")
@@ -409,10 +488,11 @@ def record_agent_run(record: Mapping, *, agent_run_id: str | None = None) -> dic
 def record_diagnosis(
     incident_id: str, *, verified_facts: dict, hypotheses: list, unknowns: list,
     evidence_refs: Sequence[str], affected_features: Sequence[str] = (), agent_run_id: str | None = None,
+    claim_token: str | None = None,
 ) -> str:
     """확인한 사실·가설·미확인 항목과 같은 사건 근거를 저장하고 diag_ ID를 돌려줍니다."""
     with store.transaction() as db:
-        incident = _require_incident(db, incident_id, lock=True)
+        incident = _incident_or_404(_lock_incident_for_agent_write(db, incident_id, claim_token))
         params = dict(iid=incident_id, run=agent_run_id, facts=json.dumps(verified_facts),
                       hypotheses=json.dumps(hypotheses), unknowns=json.dumps(unknowns),
                       affected=list(affected_features), refs=list(evidence_refs))
@@ -531,7 +611,7 @@ class HealingService:
 
     def submit_plan(
         self, incident_id: str, plan: RecoveryPlanInput, *, idempotency_key: UUID, submitted_by: UUID,
-        request_id: str, agent_run_id: str | None = None,
+        request_id: str, agent_run_id: str | None = None, claim_token: str | None = None,
     ) -> dict:
         """인증된 제출 주체와 추적 ID를 받아 계획을 기록합니다. 내부 호출만 Agent 실행 ID를 전달합니다."""
         body = plan.model_dump(mode="json")
@@ -539,6 +619,7 @@ class HealingService:
         key = str(idempotency_key)
         with store.transaction() as db:
             store.lock_key(db, key)
+            incident = _lock_incident_for_agent_write(db, incident_id, claim_token)
             existing = store.plan_for_key(db, key)
             if existing is not None:
                 if (existing["incident_id"], existing["submitted_by"], existing["request_body_hash"]) != (
@@ -548,7 +629,7 @@ class HealingService:
                 _check_agent(db, incident_id, agent_run_id, "recovery")
                 return _receipt(existing)
 
-            incident = _require_incident(db, incident_id, lock=True)
+            incident = _incident_or_404(incident)
             try:
                 _check_agent(db, incident_id, agent_run_id, "recovery")
                 if agent_run_id is not None and store.plan_uses_agent_run(db, agent_run_id):
@@ -616,7 +697,7 @@ healing_service = HealingService(MockA2Policy())
 
 def submit_agent_plan(
     incident_id: str, plan: RecoveryPlanInput | dict, *, agent_run_id: str, submitted_by: UUID,
-    idempotency_key: UUID, request_id: str,
+    idempotency_key: UUID, request_id: str, claim_token: str | None = None,
 ) -> dict:
     """신뢰된 워커가 서비스 신원으로 완료된 Recovery 실행의 계획을 제출합니다."""
     _validate_agent_run_id(agent_run_id)
@@ -630,7 +711,7 @@ def submit_agent_plan(
         raise ApiError(422, "VALIDATION_ERROR", "자동 제출의 복구 계획 형식을 확인해 주세요.") from None
     return healing_service.submit_plan(
         incident_id, plan, agent_run_id=agent_run_id, submitted_by=submitted_by,
-        idempotency_key=idempotency_key, request_id=request_id,
+        idempotency_key=idempotency_key, request_id=request_id, claim_token=claim_token,
     )
 
 
@@ -638,6 +719,19 @@ def get_reservation(attempt_id: str) -> dict:
     """실행기가 재시작 후 확인할 예약 상태·조치·기록된 적용 시각을 반환합니다."""
     with store.transaction(read_only=True) as db:
         return _require_reservation(db, attempt_id)[1]
+
+
+def list_pending_reservations(
+    *, statuses: Sequence[str] = _PENDING_RESERVATION_STATUSES, limit: int = 50,
+) -> list[dict]:
+    """예약 순서대로 미처리 조치와 적용 확인 정보를 조회합니다."""
+    selected = list(statuses)
+    if any(status not in _PENDING_RESERVATION_STATUSES for status in selected):
+        raise ApiError(422, "VALIDATION_ERROR", "미처리 예약 상태는 reserved 또는 claimed로 지정해 주세요.")
+    if type(limit) is not int or limit < 1:
+        raise ApiError(422, "VALIDATION_ERROR", "예약 조회 개수는 1개 이상으로 지정해 주세요.")
+    with store.transaction(read_only=True) as db:
+        return store.pending_reservations(db, selected, limit)
 
 
 def record_application(attempt_id: str, *, enabled_at: datetime) -> dict:

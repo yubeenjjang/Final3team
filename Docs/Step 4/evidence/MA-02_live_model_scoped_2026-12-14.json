@@ -1,0 +1,81 @@
+{
+  "model": "gpt-4o-mini",
+  "elapsed_s": 2.920473555015633,
+  "calls": [
+    {
+      "elapsed_s": 2.908908231998794,
+      "usage": {
+        "input_tokens": 453,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 62,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 515
+      },
+      "status": "completed"
+    }
+  ],
+  "result": {
+    "decision": "defer",
+    "reason": "cause_uncertain",
+    "diagnosis": {
+      "incident_id": "inc_01M9S9S013Z2RY05HTFFDWZWA6",
+      "decision": "diagnosed",
+      "cause": "uncertain",
+      "reason": "Insufficient evidence to determine the exact cause of the issue. While there is a moderate duplicate ratio lower bound, other factors such as internal delay and queue depth do not provide a definitive conclusion about capacity or duplicate work.",
+      "facts": {
+        "duplicate_ratio_lower_bound": 0.09999999999999998,
+        "internal_p95_ms": 3850.0,
+        "upstream_p95_ms": 400.0,
+        "queue_depth": 13,
+        "upstream_status": "normal",
+        "sample_count": 54,
+        "offered_requests": 60,
+        "valid_completed_count": 54,
+        "rejections": 3,
+        "timeouts": 3,
+        "detection_p95_ms_30s": 4375.0,
+        "observation_scope": {
+          "detection_window_seconds": 30,
+          "representative_window_seconds": 10,
+          "impact_window_seconds": 30,
+          "internal_upstream_latency_and_queue": "representative_10s",
+          "duplicate_ratio_meaning": "lower_bound_not_exact"
+        }
+      },
+      "evidence_refs": [
+        "rqm_175"
+      ],
+      "impact": {
+        "status": "measured",
+        "severity": "unclassified",
+        "offered_requests": 60,
+        "valid_completed_count": 54,
+        "not_valid_completed_count": 6,
+        "valid_completed_rate": 0.9,
+        "rejections": 3,
+        "timeouts": 3
+      }
+    },
+    "proposal": {
+      "incident_id": "inc_01M9S9S013Z2RY05HTFFDWZWA6",
+      "decision": "defer",
+      "action": null,
+      "policy_version": "w48-v1",
+      "evidence_refs": [
+        "rqm_175"
+      ],
+      "reason": "cause_uncertain"
+    },
+    "a19_body": null
+  },
+  "scope": "real isolated DB and live models; no A19 submission"
+}

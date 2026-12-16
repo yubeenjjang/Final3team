@@ -1,2 +1,5 @@
-import { ManagementPage } from "@/features/admin/management/ManagementPage";
-export default function Page() { return <ManagementPage section="festival-management"/>; }
+import { FestivalsManagement } from "@/features/admin/management/FestivalsManagement";
+
+export default function Page() {
+  return <FestivalsManagement />;
+}

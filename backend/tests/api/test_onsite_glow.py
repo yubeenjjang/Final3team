@@ -47,3 +47,21 @@ def test_B8_same_festival_same_palette(client: TestClient) -> None:
     assert onsite_glow.palette_for(ONGOING) == first
     for palette in onsite_glow.PALETTES:
         assert all(len(color) == 7 and color.startswith("#") for color in palette)
+
+
+# ---------------------------------------------------------------- 시연용 축제 지정 (ONSITE_DEMO_FESTIVAL_IDS)
+def test_demo_unset_keeps_upcoming_unavailable(client: TestClient, monkeypatch) -> None:
+    monkeypatch.delenv("ONSITE_DEMO_FESTIVAL_IDS", raising=False)
+    assert client.get(GLOW.format(UPCOMING)).json()["onsite_available"] is False
+
+
+def test_demo_listed_festival_is_available_outside_prod(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("ONSITE_DEMO_FESTIVAL_IDS", f" fst_999999 , {UPCOMING} ")
+    assert client.get(GLOW.format(UPCOMING)).json()["onsite_available"] is True
+
+
+def test_demo_ignored_in_prod(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setenv("APP_ENV", "prod")
+    monkeypatch.setenv("ONSITE_DEMO_FESTIVAL_IDS", UPCOMING)
+    assert client.get(GLOW.format(UPCOMING)).json()["onsite_available"] is False
