@@ -303,6 +303,7 @@ class IncidentCycleReceipt:
     status: Literal[
         "idle",
         "submitted",
+        "already_submitted_in_db",
         "no_candidate",
         "claim_lost_409",
         "claim_expired",
@@ -546,6 +547,25 @@ class AutoHealingWorker:
             # 이미 만료/재선점된 경우(409 등)는 조용히 무시해 타 워커 선점을 건드리지 않음
             pass
 
+    def _find_db_existing_plan(self, incident_id: str) -> dict[str, Any] | None:
+        """[D3] Redis 유실 + 워커 재시작 시 DB에 이미 커밋된 A19 계획·예약을 조회해 중복 판단·중복 제출을 차단한다."""
+        store = getattr(self.service, "store", None)
+        if store is None:
+            return None
+        with store.transaction(read_only=True) as db:
+            row = db.execute(
+                text(
+                    "SELECT p.plan_id, p.agent_run_id, p.idempotency_key, r.attempt_id, r.status AS reservation_status "
+                    "FROM public.recovery_plans p "
+                    "LEFT JOIN public.recovery_reservations r ON r.plan_id = p.plan_id "
+                    "WHERE p.incident_id = :iid "
+                    "ORDER BY p.created_at DESC "
+                    "LIMIT 1"
+                ),
+                {"iid": incident_id},
+            ).mappings().first()
+            return dict(row) if row is not None else None
+
     async def _run_claimed_incident(
         self,
         incident_id: str,
@@ -554,6 +574,22 @@ class AutoHealingWorker:
     ) -> IncidentCycleReceipt:
         checkpoint = await self.checkpoint_store.load(incident_id)
         reused_checkpoint = False
+
+        # [D3] Redis 체크포인트가 유실(FLUSHDB/재기동)되었더라도 DB에 이미 커밋된 계획·예약이 있으면
+        # 모델을 재호출하거나 새 멱등 키로 중복 제출하지 않고 기존 DB 결정을 그대로 채택한다.
+        if checkpoint is None:
+            existing_plan = await asyncio.to_thread(self._find_db_existing_plan, incident_id)
+            if existing_plan is not None:
+                return IncidentCycleReceipt(
+                    status="already_submitted_in_db",
+                    incident_id=incident_id,
+                    attempt_id=str(existing_plan["attempt_id"]) if existing_plan.get("attempt_id") else None,
+                    agent_run_id=str(existing_plan["agent_run_id"]) if existing_plan.get("agent_run_id") else None,
+                    idempotency_key=str(existing_plan["idempotency_key"]) if existing_plan.get("idempotency_key") else None,
+                    reused_checkpoint=True,
+                    hold_limit_reached=guard.hold_limit_reached,
+                    detail="recovered_from_db_recovery_plans",
+                )
 
         if checkpoint is not None and (
             checkpoint.get("submission_candidate") is not None or checkpoint.get("diagnosis_record") is not None
