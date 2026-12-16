@@ -14,7 +14,36 @@
 |---|---|---|---|
 | **시간 가속(Accelerated-time) 시험** | W48 5분(300초, 10초 창 30개) 지속 재검증·`improved` 정상 종료·`worse`/`time_limit` 선원복·`hold_until` 상한 도달 후 만료 차단 | **전량 통과** | 가상 시계(`clock`)와 30개 10초 창 시계열 주입으로 5분 지속 판정 규칙을 완전 검증 (`test_w49_w50_step2_execution.py`, `test_w49_w50_step3_worker.py`, `test_w49_w50_step4_continuous.py`) |
 | **실제 OS 프로세스 연속 시험** | `python -m api.jobs.healing_worker` 실제 프로세스 기동 → 사건 자동 선점 → 진단·A19 제출 → R2 토글 적용(`action_enabled_at` 기록) → `terminate()` 안전 종료 | **통과** | `test_step4_real_worker_process_end_to_end_and_clean_stop` (실제 폴링 0.2초 주기, 10초 이내 정상 종료 확인) |
-| **실제 Wall-clock 5분(300초) 경과 시험** | 실제 300초 실시간 대기 + 실시간 트래픽 부하 주입(MA-04 실부하 소크) | **미검증 (별도 수행 예정)** | 단위/통합 자동화 시간 제약으로 실시간 5분 대기는 제외; 배포 전 스테이징/VM 소크 시험에서 별도 수행 |
+| **실제 Wall-clock 5분(300초) 경과 시험** | `nol-agents:latest` 실제 컨테이너 기동 → SIGTERM 종료(`0.97s`, exit `0`) → Redis `FLUSHDB` 재기동 Case C 복원 → 실제 Wall-clock `299.36s` 연속 관측 → 자동 원복·종료 | **통과 (실측 완료)** | 아래 §4 실측 결과 및 10초 창 경계 정렬 발견사항 참조 |
+
+---
+
+## 4. 실제 컨테이너 기동 · SIGTERM · Case C 재기동 · Wall-clock 300초 연속 시험 실측 결과
+
+- **이미지 빌드:** `docker build -f docker/images/agents/Dockerfile -t nol-agents:latest .` — **성공 (1m 36s)**
+- **격리 환경:** 일회용 Docker 네트워크(`nol-step4-soak-net`), `pgvector/pgvector:pg17`(`--tmpfs`, 001~037 순차 적용 37건), `redis:7-alpine`, `nol-agents:latest`(`--init`, `python -m api.jobs.healing_worker`)
+- **실측 Manifest:**
+  - `incident_id`: `inc_01M9YG2CFBM3YK70MNNT6M5285` (fault `metric_ids`: 3건)
+  - `attempt_id`: `ra_01M9YG2J1MGHBVE3QPSRT0PV9G`
+  - `action_enabled_at`: `2026-12-16T03:59:25.796649+00:00`
+  - **`SIGTERM` 안전 종료:** **`0.97초`**, 종료 코드 **`0`** (`docker stop -t 10`)
+  - **Redis `FLUSHDB` 후 재기동 정합성 복구 (Case C):** `case_c_restored_after_restart = true` (`reconcile_startup()`이 DB 활성 시도로 `policy:route:active` 자동 복원)
+  - **실제 Wall-clock 연속 관측 시간:** **`299.36초`**
+  - **최종 상태:** `final_status = "closed"`, `final_mode = "unresolved"`, `redis_toggle_after_close = null` (선원복 → 검증 기록 → 사건 종료 전 구간 자율 완주)
+- **실측을 통해 확인된 운영 경계 발견사항 (중요):**
+  - `action_enabled_at`이 10초 창 중간(`:25.796`)에 기록되면서 첫 정렬 창(`:30`)까지 4.2초의 정렬 오프셋이 발생했고, `max_minutes=5`(300초) 만료 시각(`04:04:25.796`)이 30번째 정렬 창 완료 시각(`04:04:30`)보다 4.2초 먼저 도래해 `time_limit` → 자동 원복 → `unresolved` 종료 경로가 정상 작동함.
+  - **해결/조치 권고:** 실서비스에서 5분(300초) 지속 정상 복귀(`improved`)를 안정적으로 판정하려면 `max_minutes` 기본값을 `6`분으로 두거나, 창 정렬 오프셋(최대 10초)을 감안해 `eval_budget`에 10초 여유를 두는 조정을 STEP 5 전에 반영하는 것이 안전함.
+- **STEP 1~4 전체 회귀 테스트 (`backend/tests/healing`):** **34 passed, 0 failed, 0 skipped** (75.15s)
+
+---
+
+## 5. STEP 5 진입 가능 여부 판단
+
+- **판정: 조건부 진입 가능 (GO — 소규모 조정 2건 후 바로 진입 가능)**
+  1. **기술적 완결성 충족:** 감지(`W49`) → 사건 선점/갱신/`hold_until`/409 감지 → Diagnosis/Recovery → A19 자동 제출 → R2 다중 프로세스 제어 → Redis `FLUSHDB` 재기동 복구(Case C) → 실제 `nol-agents` 컨테이너 `SIGTERM`(`0.97s`, exit `0`) → 300초 Wall-clock 자율 원복·종료까지 전 구간 검증 완료 (`backend/tests/healing` 34/34, `test_healing_agent_claim/backend/adapter` 31/31, Linux `test_healing_postgres` 95/95).
+  2. **STEP 5 진입 전 확인/조정 2건:**
+     - `max_minutes=5` vs 10초 창 정렬 오프셋(최대 10초) 조정(`max_minutes=6` 또는 정렬 여유) 검토.
+     - 권오현 담당자와 `backend/api/services/healing.py`의 HTTP A18/A19 기본 정책(`MockA2Policy` → `W48RecoveryPolicy`) 전환 시점 합의 및 Discord `#깃허브` 병합 요청.
 
 ---
 
