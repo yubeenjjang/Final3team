@@ -24,6 +24,17 @@ _BUS_TYPES: dict[str, BusType] = {"0": "general", "1": "low_floor", "2": "articu
 
 
 @dataclass(frozen=True)
+class LastDeparture:
+    departs_at: str
+    next_day: bool
+    destination: str | None
+
+    @classmethod
+    def from_service_time(cls, hour: int, minute: int, destination: str | None) -> "LastDeparture":
+        return cls(f"{hour % 24:02d}:{minute:02d}", hour >= 24, destination)
+
+
+@dataclass(frozen=True)
 class ArrivalReading:
     arrivals: list[TransitArrival]
     observed_at: datetime
