@@ -107,6 +107,7 @@ class OpenAIChatLLMClient:
         base_url: str | None = None,
         timeout: float = 120.0,  # 긴 원문은 응답이 60초 가까이 걸림(12/1 DDP 건축투어 59초·시간 초과 2회)
         http_client: httpx2.Client | None = None,
+        response_schema: dict[str, Any] = RESPONSE_JSON_SCHEMA,
     ) -> None:
         self.model = resolve_model(model)
         self._api_key = api_key if api_key is not None else os.environ.get("OPENAI_API_KEY", "").strip()
@@ -115,20 +116,21 @@ class OpenAIChatLLMClient:
         ).rstrip("/")
         self._timeout = timeout
         self._http_client = http_client
+        self._response_schema = response_schema
 
     def build_payload(self, *, system_prompt: str, user_prompt: str) -> dict[str, Any]:
+        messages = [{"role": "user", "content": user_prompt}]
+        if system_prompt:
+            messages.insert(0, {"role": "system", "content": system_prompt})
         return {
             "model": self.model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
+            "messages": messages,
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {
                     "name": "five_types_judgment",
                     "strict": True,
-                    "schema": RESPONSE_JSON_SCHEMA,
+                    "schema": self._response_schema,
                 },
             },
         }
@@ -167,6 +169,9 @@ class OpenAIChatLLMClient:
         try:
             content = body["choices"][0]["message"]["content"]
             if isinstance(content, str):
+                content = content.strip()
+                if content.startswith("```"):
+                    content = content.split("\n", 1)[1].removesuffix("```").strip()
                 parsed = json.loads(content)
             elif isinstance(content, dict):
                 parsed = content
@@ -176,7 +181,9 @@ class OpenAIChatLLMClient:
             raise LLMError("OpenAI JSON 응답 파싱 실패", usage=usage) from None
 
         parsed = _without_credentials(parsed, self._api_key)
-        if not isinstance(parsed, dict) or not isinstance(parsed.get("answers"), list):
+        if not isinstance(parsed, dict):
+            raise LLMError("OpenAI 응답이 JSON 객체가 아닙니다.", usage=usage, raw_response=parsed)
+        if self._response_schema is RESPONSE_JSON_SCHEMA and not isinstance(parsed.get("answers"), list):
             raise LLMError("OpenAI 응답에 answers 배열이 없습니다.", usage=usage, raw_response=parsed)
         if usage is not None:
             parsed["usage"] = usage
@@ -205,7 +212,7 @@ class FakeLLM:
         if callable(self._responder):
             return self._responder(system_prompt, user_prompt)
         if isinstance(self._responder, Mapping):
-            if "answers" in self._responder:
+            if "answers" in self._responder or "판단" in self._responder:
                 return dict(self._responder)
             for key, value in self._responder.items():
                 if key in user_prompt:

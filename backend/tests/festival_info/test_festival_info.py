@@ -177,6 +177,7 @@ def test_subway_preserves_zero_eta_message_and_unsupported(setup, monkeypatch):
         arrival = body["stations"][0]["arrivals"][0]
         # 공급원에 ETA 0초가 있어도 서울역에서 출발 중이라는 문구를 유지한다.
         assert (arrival["eta_s"], arrival["message"], arrival["direction"]) == (0, "서울 출발", "상행")
+        assert arrival["is_last"] is False and arrival["bus_type"] is None
         now[0] += timedelta(minutes=2)
         assert client.get(_url("transit"), params={"mode": "subway"}).json()["status"] == "stale"
         unsupported = client.get(_url("transit", "fst_000003"), params={"mode": "subway"}).json()
@@ -231,7 +232,7 @@ def test_tago_retries_matches_city_and_uses_radius_and_limit(setup, monkeypatch)
         assert item["station_id"] == station.station_id
         assert item["arrivals"][0] == {
             "line": "부산진구12", "remaining_stops": 0, "eta_s": 8, "direction": None,
-            "message": None, "crowding": None,
+            "message": None, "crowding": None, "is_last": None, "bus_type": None,
         }
     assert len(calls) == 3
 
@@ -258,17 +259,25 @@ def test_seoul_bus_crowding_requires_match_and_ignores_item_count(setup, monkeyp
     def bus_route(request):
         response = _load("seoul_bus_route")
         assert response["msgHeader"]["itemCount"] == 0
+        response["msgBody"]["itemList"][0].update(busType1=1, isLast1="1", busType2="2", isLast2="0")
         if not matched:
             response["msgBody"]["itemList"][0]["arsId"] = "12345"
         return httpx2.Response(200, json=response)
 
-    calls, _, _ = setup({"getStationByUid": "seoul_bus_station_synthetic", "getArrInfoByRouteAll": bus_route})
+    def bus_station(request):
+        response = _load("seoul_bus_station_synthetic")
+        response["msgBody"]["itemList"][0].update(busType1="2", isLast1=0, busType2="1", isLast2="1")
+        return httpx2.Response(200, json=response)
+
+    calls, _, _ = setup({"getStationByUid": bus_station, "getArrInfoByRouteAll": bus_route})
     with TestClient(app) as client:
         body = client.get(_url("transit"), params={"mode": "bus"}).json()
         assert body["status"] == "ok"
         (arrival,) = body["stations"][0]["arrivals"]
         assert arrival["eta_s"] == 162
         assert arrival["crowding"] == ("여유" if matched else "unverified")
+        assert arrival["bus_type"] == ("low_floor" if matched else "articulated")
+        assert arrival["is_last"] is matched
     assert calls[0][1]["arsId"] == "12203"
 
 
@@ -383,11 +392,14 @@ def test_notice_queries_real_repository_filters_and_nullable_fields(setup, monke
             CREATE TABLE official_notices (
                 notice_id TEXT, festival_id TEXT, type TEXT, title TEXT, content TEXT,
                 effective_from TEXT, effective_to TEXT, source_id TEXT, source_url TEXT,
-                published_at TEXT, control_version TEXT, approval_status TEXT, ended_at TEXT
+                published_at TEXT, control_version TEXT, approval_status TEXT, ended_at TEXT, geometry TEXT
             )
         """))
         connection.execute(text("""
-            INSERT INTO official_notices VALUES
+            INSERT INTO official_notices (
+                notice_id, festival_id, type, title, content, effective_from, effective_to, source_id, source_url,
+                published_at, control_version, approval_status, ended_at
+            ) VALUES
                 ('open','fst_000001','operation','열린 공지',NULL,NULL,NULL,'admin_manual',NULL,NULL,NULL,'approved',NULL),
                 ('pending','fst_000001','operation','대기',NULL,NULL,NULL,'admin_manual',NULL,NULL,NULL,'pending',NULL),
                 ('rejected','fst_000001','operation','거절',NULL,NULL,NULL,'admin_manual',NULL,NULL,NULL,'rejected',NULL),
@@ -401,12 +413,21 @@ def test_notice_queries_real_repository_filters_and_nullable_fields(setup, monke
         (notice,) = response.json()["items"]
         assert notice["notice_id"] == "open"
         assert notice["source"] == "admin_manual" and notice["content"] is None
+        assert notice["targets"] == [] and notice["source_published_at"] is None
+        assert notice["verification"] == {
+            "status": "unverified",
+            "missing": ["source_published_at", "effective_from", "effective_to", "source_url"],
+        }
         categories = {"type": "road_closure", "active_only": "false"}
         assert [item["notice_id"] for item in client.get(_url("notices"), params=categories).json()["items"]] == [
             "future", "past",
         ]
         empty = client.get(_url("notices", "fst_000006")).json()
         assert empty["status"] == "ok" and empty["items"] == []
+        monkeypatch.setattr(repository, "approved_notices", AsyncMock(side_effect=RuntimeError("fixture unavailable")))
+        unavailable = client.get(_url("notices")).json()
+        assert unavailable["status"] == "unavailable" and unavailable["items"] == []
+        assert unavailable["error"]["retryable"] is True
     engine.dispose()
 
 

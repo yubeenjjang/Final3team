@@ -1,0 +1,62 @@
+{
+  "source_commit": "ac482e9",
+  "scope": "probe comparison, not server DB or recovery success",
+  "comparison": {
+    "source": "w106_probe",
+    "simulation_id": "sim_BR0W9J2YCJAP8WTECX2O",
+    "recovery_authorized": false,
+    "internal_latency_is_estimate": true,
+    "baseline": {
+      "metric_ids": [
+        "w106:sim_BR0W9J2YCJAP8WTECX2O:baseline:0",
+        "w106:sim_BR0W9J2YCJAP8WTECX2O:baseline:1",
+        "w106:sim_BR0W9J2YCJAP8WTECX2O:baseline:2"
+      ],
+      "max_of_10s_p95_ms": {
+        "p95_ms": 62.51,
+        "internal_p95_ms": 8.61,
+        "upstream_p95_ms": 55.11
+      },
+      "valid_completed_rate": 1.0
+    },
+    "fault": {
+      "metric_ids": [
+        "w106:sim_BR0W9J2YCJAP8WTECX2O:fault:0",
+        "w106:sim_BR0W9J2YCJAP8WTECX2O:fault:1",
+        "w106:sim_BR0W9J2YCJAP8WTECX2O:fault:2"
+      ],
+      "max_of_10s_p95_ms": {
+        "p95_ms": 62.02,
+        "internal_p95_ms": 9.54,
+        "upstream_p95_ms": 12055.08
+      },
+      "valid_completed_rate": 0.7
+    },
+    "latency_delta_ms": {
+      "p95_ms": -0.4899999999999949,
+      "internal_p95_ms": 0.9299999999999997,
+      "upstream_p95_ms": 11999.97
+    },
+    "valid_completed_rate_delta": -0.30000000000000004
+  },
+  "fault_counts": {
+    "from": "2026-12-14T07:19:13.959201+00:00",
+    "to": "2026-12-14T07:19:43.959201+00:00",
+    "complete": true,
+    "metric_ids": [
+      "w106:sim_BR0W9J2YCJAP8WTECX2O:fault:0",
+      "w106:sim_BR0W9J2YCJAP8WTECX2O:fault:1",
+      "w106:sim_BR0W9J2YCJAP8WTECX2O:fault:2"
+    ],
+    "offered_requests": 120,
+    "accepted_count": 120,
+    "valid_completed_count": 84,
+    "rejections": 0,
+    "timeouts": 36,
+    "errors": 0,
+    "valid_completed_rate": 0.7,
+    "error_rate": 0.3,
+    "duplicate_ratio_lower_bound": 0.0,
+    "duplicate_ratio_rule": "1 - sum(unique_route_keys)/sum(offered_requests)"
+  }
+}

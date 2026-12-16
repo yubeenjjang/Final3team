@@ -79,6 +79,11 @@ def main() -> int:
                     collected_at timestamptz NOT NULL DEFAULT now(),
                     approval_status text NOT NULL,
                     checksum text NOT NULL DEFAULT 'sample',
+                    doc_key text,
+                    basis_sources jsonb,
+                    recheck_at timestamptz,
+                    authored_by text NOT NULL DEFAULT 'source',
+                    app_version text,
                     UNIQUE (source_url, checksum)
                 ) ON COMMIT PRESERVE ROWS
             """)

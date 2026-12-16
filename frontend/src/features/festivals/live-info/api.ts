@@ -103,7 +103,7 @@ export function getFestivalNotices(
 }
 
 /** Fetch nearby bus and subway realtime arrivals (A26). */
-export function getFestivalTransit(
+export async function getFestivalTransit(
   festivalId: string,
   signal?: AbortSignal,
 ): Promise<TransitResponse> {
@@ -133,8 +133,39 @@ export function getFestivalTransit(
     });
   }
 
-  return apiGet<TransitResponse>(
-    `/festivals/${encodeURIComponent(festivalId)}/transit`,
-    { query: { mode: "all", radius_m: 500, limit: 6 }, signal },
+  const path = `/festivals/${encodeURIComponent(festivalId)}/transit`;
+  const modes = ["bus", "subway"] as const;
+  const results = await Promise.allSettled(
+    modes.map((mode) =>
+      apiGet<TransitResponse>(path, {
+        query: { mode, radius_m: 500, limit: 3 },
+        signal,
+      }),
+    ),
   );
+  const responses = results.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
+  const available = responses.filter(
+    (response) => response.status !== "unavailable" && response.status !== "unsupported",
+  );
+  const stations = available
+    .flatMap((response) => response.stations ?? [])
+    .sort((first, second) => first.distance_m - second.distance_m);
+  const primary =
+    available.find((response) => response.stations?.length) ??
+    responses.find((response) => response.status === "unavailable") ??
+    available[0] ??
+    responses[0];
+
+  if (!primary) {
+    const failure = results.find((result) => result.status === "rejected");
+    throw failure?.reason;
+  }
+
+  return {
+    ...primary,
+    is_mock: responses.some((response) => response.is_mock),
+    stations,
+  };
 }

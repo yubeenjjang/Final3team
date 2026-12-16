@@ -8,9 +8,9 @@ from api.deps import CurrentUser, require_role
 from api.mocks import notices as mock_notices
 from api.repositories.notices import postgres_store
 from api.schemas.notices import (
-    NOTICE_ID_PATTERN, NoticeCreate, NoticeDecisionResult, NoticeEnd, NoticeResult, NoticeReview, NoticeUpdate,
+    NOTICE_ID_PATTERN, NoticeCreate, NoticeDecisionResult, NoticeEnd, NoticeReview, NoticeUpdate, NoticeWriteResult,
 )
-from api.services.notices import NoticeStore
+from api.services.notices import NoticeRecord, NoticeStore
 
 router = APIRouter(prefix="/admin/notices")
 Operator = Annotated[CurrentUser, Depends(require_role("operator", "admin"))]
@@ -21,16 +21,24 @@ def _store() -> NoticeStore:
     return postgres_store if uses_auth_db() else mock_notices.memory_store
 
 
+def _write_result(record: NoticeRecord) -> NoticeWriteResult:
+    notice = record.public()
+    return NoticeWriteResult(
+        notice_id=record.notice_id, approval_status=record.approval_status, targets=notice.targets,
+        source_published_at=notice.source_published_at, verification=notice.verification,
+    )
+
+
 @router.post("", status_code=201)
-def create_notice(payload: NoticeCreate, operator: Operator) -> NoticeResult:
+def create_notice(payload: NoticeCreate, operator: Operator) -> NoticeWriteResult:
     record = _store().create("ntc_" + str(ULID()), payload, operator.claims.user_id)
-    return NoticeResult(notice_id=record.notice_id, approval_status=record.approval_status)
+    return _write_result(record)
 
 
 @router.patch("/{notice_id}")
-def update_notice(notice_id: NoticeId, payload: NoticeUpdate, operator: Operator) -> NoticeResult:
+def update_notice(notice_id: NoticeId, payload: NoticeUpdate, operator: Operator) -> NoticeWriteResult:
     record = _store().change(notice_id, "update", operator.claims.user_id, patch=payload)
-    return NoticeResult(notice_id=record.notice_id, approval_status=record.approval_status)
+    return _write_result(record)
 
 
 @router.post("/{notice_id}/review")

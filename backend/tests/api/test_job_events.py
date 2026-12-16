@@ -85,10 +85,13 @@ def test_revoked_session_cannot_receive_completed_replay(monkeypatch):
 def test_expired_route_context_returns_auth_error(monkeypatch):
     now = datetime.now(timezone.utc)
     token = "fixture-route-context"
-    row = SimpleNamespace(access_token_hash=assistant.digest(token), submitted_at=now - TOKEN_TTL)
+    row = SimpleNamespace(
+        access_token_hash=assistant.digest(token), submitted_at=now - TOKEN_TTL,
+        conversation_id=None, user_id=None, anonymous_session_hash=None,
+    )
     db = Mock()
     db.execute.return_value.one_or_none.return_value = row
     monkeypatch.setattr(assistant, "now", lambda: now)
     with pytest.raises(ApiError) as error:
-        store._verify_route_context(db, "rr_fixture", token)
+        store._verify_route_context(db, "rr_fixture", None, assistant.RunAccess(None, route_token=token))
     assert (error.value.status, error.value.code) == (401, "UNAUTHORIZED")

@@ -11,6 +11,9 @@ ADMIN = "/api/v1/admin/notices"
 FESTIVAL = "fst_000001"
 PUBLIC = f"/api/v1/festivals/{FESTIVAL}/notices"
 ROUTE = "/api/v1/routes/return"
+ROAD_TARGET = {
+    "kind": "road_segment", "id": "1000000100", "id_system": "its_link", "name": "합성 시험 구간",
+}
 
 
 @pytest.fixture
@@ -104,6 +107,105 @@ def test_notice_validates_role_source_period_and_review(client, setup):
     assert response.json()["approval_status"] == "rejected"
     assert len(store.events) == 2
     assert client.get(PUBLIC, params={"type": "road_closure", "active_only": False}).json()["items"] == []
+
+
+@pytest.mark.parametrize("target_patch", [
+    {"targets": [{"kind": "unknown", "name": "시험"}]},
+    {"targets": [{**ROAD_TARGET, "name": " "}]},
+    {"targets": [{key: value for key, value in ROAD_TARGET.items() if key != "name"}]},
+    {"targets": [{**ROAD_TARGET, "id_system": None}]},
+    {"targets": [{**ROAD_TARGET, "id": None}]},
+    {"targets": [{**ROAD_TARGET, "id_system": "unknown"}]},
+    {"targets": [{**ROAD_TARGET, "id_system": "facility"}]},
+    {"targets": [{**ROAD_TARGET, "lat": 91}]},
+    {"targets": [{**ROAD_TARGET, "lng": -181}]},
+    {"targets": [{**ROAD_TARGET, "source": "extra"}]},
+    {"targets": [ROAD_TARGET] * 51},
+    {"geometry": {"format": "notice_targets_v1"}},
+])
+def test_w93_invalid_target_is_rejected_for_create_and_patch(client, setup, target_patch):
+    store, _, operator, payload = setup
+    assert client.post(ADMIN, json={**payload, **target_patch}, headers=operator).status_code == 422
+    created = client.post(ADMIN, json=payload, headers=operator).json()
+    url = f"{ADMIN}/{created['notice_id']}"
+    assert client.patch(url, json=target_patch, headers=operator).status_code == 422
+    assert [event[0] for event in store.events] == ["create"]
+
+
+@pytest.mark.parametrize("time_kind", ["naive", "numeric", "future", "after_end"])
+def test_w93_invalid_source_time_is_rejected_for_create_and_patch(client, setup, time_kind):
+    store, now, operator, payload = setup
+    value = {
+        "naive": now[0].replace(tzinfo=None).isoformat(),
+        "numeric": "1800000000",
+        "future": (now[0] + timedelta(minutes=6)).isoformat(),
+        "after_end": (now[0] + timedelta(seconds=21)).isoformat(),
+    }[time_kind]
+    if time_kind == "future":
+        payload["effective_to"] = (now[0] + timedelta(hours=1)).isoformat()
+    patch = {"source_published_at": value}
+    assert client.post(ADMIN, json={**payload, **patch}, headers=operator).status_code == 422
+    created = client.post(ADMIN, json=payload, headers=operator).json()
+    assert client.patch(f"{ADMIN}/{created['notice_id']}", json=patch, headers=operator).status_code == 422
+    assert [event[0] for event in store.events] == ["create"]
+
+
+@pytest.mark.parametrize(("notice_type", "targets", "has_source_time", "missing"), [
+    ("road_closure", [ROAD_TARGET], True, []),
+    ("road_closure", [], True, ["targets"]),
+    ("road_closure", [ROAD_TARGET, {"kind": "road_segment", "name": "이름만 있는 구간"}], True, ["target_ids"]),
+    ("road_closure", [ROAD_TARGET], False, ["source_published_at"]),
+    ("operation", [], True, []),
+    ("operation", [{"kind": "road_segment", "name": "이름만 있는 구간"}], False, ["source_published_at"]),
+])
+def test_w93_write_and_public_verification(client, setup, notice_type, targets, has_source_time, missing):
+    _, now, operator, payload = setup
+    source_time = (now[0] - timedelta(hours=1)).isoformat() if has_source_time else None
+    response = client.post(ADMIN, json={
+        **payload, "type": notice_type, "targets": targets, "source_published_at": source_time,
+    }, headers=operator)
+    assert response.status_code == 201
+    created = response.json()
+    verification = {"status": "unverified" if missing else "verified", "missing": missing}
+    assert created["approval_status"] == "pending"
+    assert created["verification"] == verification and created["source_published_at"] == source_time
+    assert len(created["targets"]) == len(targets)
+    notice_id = created["notice_id"]
+    assert client.post(f"{ADMIN}/{notice_id}/review", json={"decision": "approve"}, headers=operator).status_code == 200
+    response = client.get(PUBLIC, params={"type": notice_type, "active_only": False})
+    item = next(item for item in response.json()["items"] if item["notice_id"] == notice_id)
+    assert item["verification"] == verification
+    assert item["targets"] == created["targets"]
+    assert item["source_published_at"] == source_time
+    assert datetime.fromisoformat(item["published_at"]) == now[0]
+
+
+def test_w93_patch_keeps_unset_fields_and_rejects_shortened_period(client, setup):
+    store, now, operator, payload = setup
+    source_time = (now[0] + timedelta(seconds=15)).isoformat()
+    created = client.post(ADMIN, json={
+        **payload, "targets": [ROAD_TARGET], "source_published_at": source_time,
+    }, headers=operator).json()
+    url = f"{ADMIN}/{created['notice_id']}"
+    assert client.post(url + "/review", json={"decision": "approve"}, headers=operator).status_code == 200
+    invalid_end = (now[0] + timedelta(seconds=12)).isoformat()
+    assert client.patch(url, json={"effective_to": invalid_end}, headers=operator).status_code == 422
+    assert len(store.events) == 2
+    changed = client.patch(url, json={"targets": [{**ROAD_TARGET, "name": "수정한 구간"}]}, headers=operator).json()
+    assert changed["approval_status"] == "pending"
+    assert changed["source_published_at"] == source_time
+    assert changed["targets"][0]["name"] == "수정한 구간"
+    assert client.get(PUBLIC, params={"type": "road_closure", "active_only": False}).json()["items"] == []
+    changed_time = client.patch(url, json={"source_published_at": payload["effective_to"]}, headers=operator).json()
+    assert changed_time["targets"] == changed["targets"]
+    assert changed_time["source_published_at"] == payload["effective_to"]
+    assert changed_time["verification"] == {"status": "verified", "missing": []}
+    cleared = client.patch(url, json={"source_published_at": None}, headers=operator).json()
+    assert cleared["targets"] == changed["targets"]
+    assert cleared["verification"] == {"status": "unverified", "missing": ["source_published_at"]}
+    cleared = client.patch(url, json={"targets": None}, headers=operator).json()
+    assert cleared["targets"] == [] and cleared["source_published_at"] is None
+    assert cleared["verification"] == {"status": "unverified", "missing": ["targets", "source_published_at"]}
 
 
 def test_mock_route_replay_observes_common_control_and_keeps_request_id(client, setup):

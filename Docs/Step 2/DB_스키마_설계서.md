@@ -572,6 +572,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `route_cache_entries`, `route_query_metrics` | operator 이상(service 경유) | service | service | service |
 | `load_simulations` | operator 이상(service 경유) | **service** — A20이 operator 이상·시험 환경(`APP_ENV≠prod`)을 확인한 뒤 기록 | service(종료·결과 위치) | 금지 |
 | `incident_logs` | **operator·admin**(정책 `incident_logs_select_operator`) | service | service(**`status`·`closed_at`만 — 트리거로 강제**) | **금지(트리거)** |
+| `incident_agent_claims` (036) | `noldaga_app`의 operator·admin 및 service | service | service(사건 ID 제외) | 권한 없음 |
 | `incident_events`, `incident_diagnostics`, `recovery_plans`, `incident_outcomes`, `agent_runs` | operator 이상(service 경유) | service — `recovery_plans`는 A19가 operator/service 권한 확인 뒤 기록 | **금지**(추가만, 트리거) | **금지** |
 | `recovery_attempts` | operator 이상(service 경유) | service | 결과 칸만 **`pending`일 때 1회**(트리거) | **금지** |
 | `official_notices` | 공개: `approval_status='approved'`이며 공개 축제에 연결됐거나 공통 공지인 행(023) | service | service(공지 관리) | 금지 |
@@ -581,7 +582,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `assistant_runs` | `noldaga_app`: 로그인한 본인 작업만. 비로그인 작업은 조회 토큰 확인 후 service 경유 | service | service | service |
 | `festival_trends` (004·017) | `noldaga_app`: `match_status='matched'`인 행(`trend_ratio`·`signal` 포함), A42는 공개 축제와 대상 기간을 추가로 확인. service: 전체 | service | service | service |
 | `user_festival_preferences` | `noldaga_app`: 본인만 | `noldaga_app`: 본인만, service | `noldaga_app`: 본인만, service | service |
-| `festival_tags` | `noldaga_app`: `status='verified'`인 행. service: 전체 | service | service | service |
+| `festival_tags` | `noldaga_app`: 추천·조건부 행 중 037의 노출 정책을 충족한 행. service: 전체 | service | service | service |
 | `festival_engagement_daily` | `noldaga_app`: 공개(`USING (true)`) | service | service | service |
 | `friend_requests` | `noldaga_app`: 보낸 사람·받은 사람 | service | service | service |
 | `friendships` | `noldaga_app`: 두 친구 당사자 | service | service | service |
@@ -775,7 +776,8 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | control_version | TEXT / NULL | 저장 당시 통제 정보 버전(바뀌면 무효) |
 | | created_at / verified_at / valid_until | TIMESTAMPTZ / valid_until NOT NULL | 생성·검증·만료 |
 | | hit_count | INT / DEFAULT 0 | 사용 횟수 |
-| **route_query_metrics** | metric_id | BIGSERIAL / PK | |
+| **route_query_metrics** | metric_id | BIGSERIAL / PK | A16·A19 참조 형식은 `rqm_…` |
+| | incident_id (035) | TEXT / FK incident_logs, NULL | 사건에 포함한 지표. 연결이 없는 기존 행과 전체 지표는 NULL로 보존한다. |
 | | simulation_id | TEXT / FK load_simulations NULL (운영 중 지표는 NULL) | |
 | | **phase** | TEXT / CHECK IN ('live','baseline','fault','after_action') DEFAULT 'live', `UNIQUE NULLS NOT DISTINCT(simulation_id, phase, window_at)` | 평소·장애·조치 뒤 구간 ([03 문서 5-9](API_설계문서.md#5-9-복구-시험-설계-감지부터-경로-제공-회복까지)). 운영 중 지표(시뮬레이션 없음)도 중복 방지 |
 | | window_at | TIMESTAMPTZ / NOT NULL | 시간창 시작(10초 단위, [API 8-4](API_설계문서.md#8-4-제한값-기준표-단일-기준) (8)) |
@@ -820,7 +822,7 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | simulation_id | TEXT / FK NULL | 시험 중 사건이면 (한 시뮬레이션에 여러 사건 가능) |
 | | injected_test | BOOLEAN / NOT NULL | 장애 주입 시험 여부 |
 | | http_status / upstream_result_code / upstream_result_message | INT / TEXT / TEXT, NULL | 외부 공급원 원본 오류 |
-| | before_metrics | JSONB / NOT NULL | 감지 시점 지표 스냅샷 |
+| | before_metrics | JSONB / NOT NULL | 감지 스냅샷. `detection`의 원시 30초 관측·`upstream_status`·전체 근거 ID와 `metrics_before`·`metrics_baseline`을 함께 보관한다. |
 | | status | TEXT / CHECK IN ('open','diagnosing','recovering','validating','closed') | **현재 상태만**. 바뀔 때마다 `incident_events`에 한 줄 추가 |
 | | closed_at | TIMESTAMPTZ / NULL | |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
@@ -849,17 +851,35 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | evidence_refs | TEXT[] / 최소 1개 | 근거(지표 ID·로그 ID) |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | 진단을 기록한 시각 |
 | **recovery_plans** | plan_id | TEXT / PK, CHECK `^rp_` | |
-| | **idempotency_key** | TEXT / NOT NULL, UNIQUE | 같은 결정이 두 번 기록되지 않게 ([03 문서 5-7](API_설계문서.md#5-7-복구-결정-기록-post-apiv1adminincidentsincident_idrecovery-plans-a19)) |
+| | **idempotency_key** | TEXT / NOT NULL, UNIQUE | 멱등 키 영구 보관 ([03 문서 5-7](API_설계문서.md#5-7-복구-결정-기록-post-apiv1adminincidentsincident_idrecovery-plans-a19)) |
 | | incident_id / agent_run_id | TEXT / FK (B1 규칙 정책이면 agent_run_id NULL) | |
 | | decided_by | TEXT / CHECK IN ('rule_policy','recovery_agent'); `recovery_agent`면 `agent_run_id` NOT NULL | B1 vs A1 구분 |
 | | decision | TEXT / CHECK IN ('select','reject','defer','rollback') | |
-| | action | TEXT / CHECK IN ('singleflight_enable','bounded_queue_adjust','valid_cache_serve','fallback_provider_switch','safe_degrade','rollback') | 선택한 조치. `select`·`rollback`이면 NOT NULL(생략되면 API가 채움, 03 5-7) |
+| | action | TEXT / CHECK IN ('singleflight_enable','bounded_queue_adjust','valid_cache_serve','fallback_provider_switch','safe_degrade','rollback') | DB 제약은 `select`·`rollback`일 때 NOT NULL. 1차 A19 HTTP는 `select`·`reject`·`defer`를 받는다. |
 | | rejected_actions | JSONB / DEFAULT '[]' | 기각한 조치와 이유 |
 | | reasons / evidence_refs | JSONB NOT NULL / TEXT[] NOT NULL, 1개 이상 | 선택 근거 |
 | | stop_condition | JSONB / `select`면 NOT NULL(CHECK) | 중단·원복 조건 |
 | | policy_verdict | TEXT / CHECK IN ('allowed','denied') | 정책 코드 판정 |
 | | denied_reason | TEXT / NULL | |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | 복구 계획을 기록한 시각 |
+| | request_body_hash (035) | TEXT / SHA-256 64자리, NULL | 정규화한 본문 해시. 035 이전 계획은 NULL. |
+| | submitted_by (035) | UUID / NULL | 인증된 제출자의 ID. 035 이전 계획은 NULL. |
+| | request_id (035) | TEXT / NULL | 최초 `X-Request-ID`. 재전송은 원본을 유지한다. |
+| | policy_version (035) | TEXT / NULL | A19 접수 때 판정한 정책 버전. |
+| **recovery_reservations (035)** | attempt_id | TEXT / PK, CHECK `^ra_` | 접수에서 발급하는 예약 ID. 실제 적용 확인 때 `recovery_attempts`의 PK로 재사용한다. |
+| | plan_id | TEXT / UNIQUE FK recovery_plans, NOT NULL | 계획당 예약 한 건. |
+| | incident_id | TEXT / FK incident_logs, NOT NULL | 예약 대상 사건. `reserved`·`claimed` 상태는 사건당 동시에 한 건. |
+| | status | TEXT / `reserved`·`claimed`·`applied`·`failed`·`cancelled` | 예약·선점·실제 적용 기록 완료·적용 전 확인된 실패·선점 전 취소. |
+| | reserved_at / claimed_at / completed_at | TIMESTAMPTZ / reserved_at NOT NULL | 예약·선점·예약 완료(적용 기록, 확인된 실패 또는 취소) 시각. |
+| **incident_agent_claims (036)** | incident_id | TEXT / PK, FK incident_logs | Agent 워커의 사건 선점 한 줄. 재선점은 같은 줄을 갱신한다. |
+| | worker_id | TEXT / NOT NULL, 1~200자 | 선점한 워커 ID |
+| | claim_token | TEXT / NOT NULL, UNIQUE, `ict_` + 대문자 ULID(26자) | 선점·재선점마다 발급하는 저장 권한 토큰 |
+| | fencing_seq | BIGINT / NOT NULL, 1 이상 | 첫 선점은 1, 만료·해제 후 재선점마다 1 증가. 호출의 `max_attempts` 이상이면 Agent 자동 선점에서 제외한다. |
+| | claimed_at / lease_expires_at | TIMESTAMPTZ / NOT NULL, `lease_expires_at > claimed_at` | 선점 및 만료 시각 |
+| | hold_until | TIMESTAMPTZ / NOT NULL, `lease_expires_at <= hold_until` | 선점 1회의 총 유지 시각 상한. 최초 선점과 재선점 때마다 `claimed_at + max_hold`로 기록한다. |
+| | released_at / release_reason | TIMESTAMPTZ / TEXT, NULL 허용 | 최초 해제 시각·사유. 재선점할 때 둘 다 NULL로 초기화한다. |
+| | retry_not_before | TIMESTAMPTZ / NULL 허용 | 최초 해제 시각 + `retry_after`(기본 5분, 0초~1시간). 이 시각부터 다시 선점할 수 있다. 해제 재호출 때 보존하고 재선점할 때 NULL로 초기화한다. |
+| | updated_at | TIMESTAMPTZ / NOT NULL | 선점·갱신·해제의 마지막 변경 시각 |
 | **recovery_attempts** | attempt_id | TEXT / PK, CHECK `^ra_` | 조치 실행 1회. 결과 칸(`after_metrics`·`validation_result`·`stop_reason`·`rollback_reason`·`validated_at`·`action_disabled_at`)은 **`pending`일 때 한 번만** 채움(트리거), 삭제 금지 |
 | | plan_id / incident_id | TEXT / FK NOT NULL | |
 | | action | TEXT / NOT NULL, recovery_plans.action과 같은 6개 값 | |
@@ -879,6 +899,8 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | evidence_refs | TEXT[] / NOT NULL | |
 | | closed_at | TIMESTAMPTZ / NOT NULL | |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
+
+035는 `noldaga_app`에 예약 SELECT만 부여하고 RLS로 운영자·관리자에게 한정한다. `noldaga_service`가 권한 확인 후 계획과 예약을 같은 트랜잭션에서 저장한다. 신규 예약 또는 사건 지표·제출 메타데이터가 존재하면 035 down은 중단한다. 008의 `recovery_attempts` 갱신 트리거와 기존 `comparison_arm` 제약을 유지한다.
 
 **복구 성공률·소요 시간 계산 :** 성공률 = `incident_outcomes JOIN incident_logs`에서 `final_mode='normal_recovered'`인 사건 수 ÷ 닫힌 사건 수 — `incident_logs.injected_test`(시험/실제)별, 필요하면 `load_simulations.comparison_arm`별로 따로 센다. 소요 시간 = `incident_outcomes.mttr_s`, 단계별 시간은 `incident_events.occurred_at` 차이.
 
@@ -973,8 +995,8 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | type | TEXT / CHECK IN ('operation','traffic_control','no_stop','bus_detour','road_closure') | 운영 공지와 교통 통제 4종 |
 | | **title** / content | TEXT / title NOT NULL | 공지 제목·내용(A07 응답) |
 | | source_id | TEXT / FK data_sources, NOT NULL | 출처(TOPIS 등) |
-| | source_url / published_at / effective_from / effective_to | TEXT / TIMESTAMPTZ / NULL | 원문·효력 기간 |
-| | geometry | JSONB / NULL | 구간(형식은 공급원 확인 후) |
+| | source_url / published_at / effective_from / effective_to | TEXT / TIMESTAMPTZ / NULL | 원문 URL·서비스 승인 시각·효력 기간 |
+| | geometry | JSONB / NULL | W93 공지 대상·원문 게시 시각. 아래 `notice_targets_v1` 형식 |
 | | control_version | TEXT / NULL | 승인 또는 수동 종료 당시의 통제 버전 |
 | | ended_at (023) | TIMESTAMPTZ / NULL | 수동 종료 시각. A07 실효 종료는 이 시각과 예정 종료 중 빠른 시각 |
 | | approval_status | TEXT / CHECK IN ('pending','approved','rejected') | 미승인은 경로 차단 규칙에 적용 안 함 |
@@ -990,6 +1012,22 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | festival_id | TEXT / FK festivals, NULL | 축제 주변 연결(반경 계산 결과 저장 시) |
 | | collected_at | TIMESTAMPTZ / NOT NULL | 공급원에서 시설 정보를 수집한 시각 |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
+
+**`official_notices.geometry`의 `notice_targets_v1` 형식**
+
+```json
+{
+  "format": "notice_targets_v1",
+  "source_published_at": "2026-10-04T09:00:00+09:00",
+  "targets": [
+    {"kind": "bus_route", "id": "100100118", "id_system": "seoul_bus", "name": "753"}
+  ]
+}
+```
+
+- `source_published_at`은 시간대가 있는 원문 게시 시각 또는 null이다. `targets`는 0~50개다. 종류·ID 체계·선택 필드는 [API 설계서 A07](API_설계문서.md#a07-공식-공지교통-통제-get-apiv1festivalsfestival_idnotices)을 따른다.
+- A07은 SQL NULL이거나 형식이 다른 기존 `geometry`에서 대상과 원문 게시 시각을 빈 배열과 null로 반환한다. A53은 새 두 칸을 모두 생략하면 기존 `geometry`를 보존한다.
+- 등록·수정·검토 감사 행의 `before_value`·`after_value`에 당시 `geometry`를 기록한다. `verification`은 조회하거나 등록·수정 결과를 반환할 때 계산한다.
 
 **마이페이지 범위** — 필수 범위는 비밀번호 변경(A82)·탈퇴(A80)·관심 축제(A11–A13)이고, 이미 만든 본인 프로필(A78)·내 동행 내역(A79)·축제 취향(A36·A37)도 함께 제공한다(화면에 넣을지는 화면 담당이 결정). 운영 공지·이용약관은 고정 문서 링크(별도 API 없음). [API 설계서 7-2-6](API_설계문서.md#7-2-6-알림신고마이페이지탈퇴비밀번호-변경-a74a80a82)을 따른다.
 
@@ -1096,19 +1134,23 @@ A36·A37은 요청 트랜잭션에 설정된 `app.user_id`의 취향 행만 `nol
 | | onboarding_status | TEXT / `NOT NULL DEFAULT 'pending' CHECK (onboarding_status IN ('pending','completed','skipped'))` | 취향 입력 진행 상태 |
 | | updated_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 취향의 마지막 수정 시각 |
 | | created_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 행 생성 시각 |
-| **festival_tags** (005) | tag_id | BIGSERIAL / `PRIMARY KEY` | 축제 태그 판정 ID |
+| **festival_tags** (005·030·032·037) | tag_id | BIGSERIAL / `PRIMARY KEY` | 축제 태그 판정 ID |
 | | festival_id | TEXT / `NOT NULL REFERENCES festivals(festival_id)` | 분류할 축제 |
-| | tag | TEXT / `NOT NULL CHECK (tag IN ('family_program','relaxed','activity','photo_spot', 'pet_allowed','solo_friendly'))` | 추천 태그 |
+| | tag | TEXT / `NOT NULL CHECK (tag IN ('family_relaxed','friends_activity','couple_photo','pet','solo'))` | 동행 유형 |
 | | status | TEXT / `NOT NULL DEFAULT 'candidate' CHECK (status IN ('candidate','verified','rejected','insufficient','revoked'))` | 태그 검증 상태 |
 | | rule_id | TEXT / `NOT NULL` | 후보를 만든 분류 규칙 ID |
-| | evidence_field | TEXT / NULL, `CHECK (evidence_field IN ('overview','program','subevent','agelimit','playtime','festivaltype','cat3','visit_forecast'))` | 공식 원문에서 근거를 가져온 필드 |
+| | evidence_field | TEXT / NULL, 030의 허용 필드 제약 | 대표 인용의 원문 필드. 반려견 추천은 030의 허용 필드가 필요하다. |
 | | evidence_quote | TEXT / NULL, `CHECK (char_length(evidence_quote) <= 300)` | 공식 원문에서 인용한 근거 문장 |
-| | source_checksum | TEXT / `NOT NULL`, `UNIQUE (festival_id, tag, source_checksum)` | 분류에 사용한 원문의 체크섬 |
+| | source_checksum | TEXT / `NOT NULL`, `UNIQUE (festival_id, tag, source_checksum, rule_id, prompt_version)` | 분류에 사용한 원문 묶음의 체크섬 |
 | | verified_by | TEXT / NULL, `CHECK (verified_by IN ('llm','rule','admin'))` | 검증 주체 |
 | | model | TEXT / NULL | 검증에 사용한 LLM 모델 ID |
 | | prompt_version | TEXT / NULL | 검증에 사용한 프롬프트 버전 |
 | | decided_at | TIMESTAMPTZ / NULL | 검증 판정 시각 |
 | | created_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 행 생성 시각 |
+| | decision | TEXT / NOT NULL | v1.7 추천은 `recommended`, 보류는 `pending`, 제외는 `excluded` |
+| | pending_reason | TEXT / NULL | 보류에만 필요. v1.7 값은 `insufficient_core_evidence` |
+| | score, coverage | INT / NULL, 각각 0~100 | 기존 판정의 점수·충실도. v1.7은 둘 다 NULL |
+| | answers | JSONB / NOT NULL | 유형별 판단·이유·인용 및 추천·보류·제외 상세 |
 | **festival_engagement_daily** (005) | festival_id | TEXT / `NOT NULL REFERENCES festivals(festival_id)` | 지표를 집계한 축제 |
 | | day | DATE / `NOT NULL`, `PRIMARY KEY (festival_id, day)` | 지표의 집계 일자 |
 | | detail_views | INT / `NOT NULL DEFAULT 0 CHECK (detail_views >= 0)` | 중복·봇을 거른 상세 조회 수 |
@@ -1130,7 +1172,8 @@ A36·A37은 요청 트랜잭션에 설정된 `app.user_id`의 취향 행만 `nol
 | | created_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 차단 등록 시각. 차단으로 닫힌 기존 1:1 방은 차단 해제 뒤에도 닫힌 채 유지 |
 
 - `user_festival_preferences`의 행 제약 `CHECK (onboarding_status <> 'completed' OR cardinality(scenarios) >= 1)`.
-- `festival_tags`의 행 제약 `CHECK (status <> 'verified' OR (evidence_quote IS NOT NULL AND evidence_field IS NOT NULL AND verified_by IS NOT NULL AND decided_at IS NOT NULL))`, `CHECK (verified_by <> 'llm' OR (model IS NOT NULL AND prompt_version IS NOT NULL))`, `CHECK (tag <> 'pet_allowed' OR status <> 'verified' OR evidence_field IN ('overview','program','subevent','agelimit'))`.
+- `festival_tags`에서 `verified` 행은 대표 인용·원문 필드·검증 주체·시각이 필요하고, LLM 판정은 모델·프롬프트 버전이 필요하다. `pet`의 추천·조건부·검증 완료 행에는 `overview`·`program`·`subevent`·`agelimit`·`pet_api` 중 하나가 필요하다.
+- 037의 앱 조회 정책은 옛 판정의 보존과 새 판정의 노출을 규정한다. 축제에 v1.7 행이 있으면 그 축제의 옛 버전 행을 가린다. v1.7은 유형마다 가장 최근 판정의 공개 여부를 적용하므로 이후 보류·제외된 유형을 이전 추천에서 다시 가져오지 않는다.
 - `friend_requests`의 행 제약 `CHECK (from_user <> to_user)`, `CHECK (status = 'pending' OR responded_at IS NOT NULL)`. 부분 UNIQUE 인덱스 `uq_friend_requests_pending`은 `status = 'pending'`인 행에서 `(LEAST(from_user, to_user), GREATEST(from_user, to_user))`의 중복을 막는다.
 - `friendships`의 행 제약 `CHECK (user_a < user_b)`. 015의 `UNIQUE (request_id)`는 신청이 연결된 경우에 적용된다. 여러 관계의 `request_id`가 NULL일 수 있다.
 - `user_blocks`의 행 제약 `CHECK (blocker <> blocked)`.
@@ -1346,7 +1389,7 @@ A80은 비밀번호 재확인 뒤 `noldaga_service` 단일 트랜잭션으로 �
 | --- | --- | --- | --- | --- | --- | --- |
 | 목적지·출발지 원문 | **Redis** `route:label:{id}`만(DB 칸 없음, 004) | 24시간 | 키 자동 삭제 | `origin_place_hash`·`destination_place_hash`(HMAC) | 기획서 FR-R15 "원문 장소 장기 보존 금지". DB에 두면 백업(7일)에 남음 | 확정 |
 | 경로 요청 기록·장소 해시 | `route_requests`(`origin_place_hash`·`destination_place_hash` HMAC, 009) | 30일 | 비사건 요청의 행과 연결 결과 삭제, 공유·챗봇의 선택 참조는 NULL(026·002). **사건에 연결된 행**은 장소 해시 두 칸을 NULL로 바꾸고 통계 칸 유지(T28b) | 사건·지표 | 멱등 키 보관([03 8-4](API_설계문서.md#8-4-제한값-기준표-단일-기준) (6))보다 김. 해시도 영구 보관 안 함 | 확정 |
-| 챗봇 질문·답변·방문 코스 결과 | `assistant_runs`(002·006) `message`·`answer`·`result` | 30일 — **탈퇴하면 즉시 삭제** | 세 칸 → NULL, `purged_at` | `run_id`·상태·시각·`error_code` | **저장 전에 연락처·주소 마스킹** | 확정 |
+| 챗봇 질문·답변·방문 코스 결과 | `assistant_runs`(002·006) `message`·`answer`·`result` | 30일 — **탈퇴하면 즉시 삭제** | 세 칸 → NULL, `purged_at` | `run_id`·상태·시각·`error_code` | **저장 전에 연락처·주소·주민등록번호(외국인등록번호 포함) 마스킹** (계좌번호는 은행마다 형식이 다양해 범위 밖) | 확정 |
 | 대화 상태(체크포인트) | LangGraph `langgraph.checkpoints` 등 | 7일 | 그 `thread_id`(`cv_…`) 전체 삭제 | 없음 | 2-1절 | 확정 |
 | 에이전트 입출력 원문 | `agent_runs.input_ref`·`output_ref`가 가리키는 파일 | 30일 | **파일만** 삭제(`agent_runs` 행은 감사 기록이라 수정 금지 — 열면 '만료') | `agent_runs` 행(도구·결과 코드·토큰·비용) | 감사 + 개인정보. **경로 내용 금지**: Route 도구 결과는 `route_request_id`·`provider`·`route_status`만 쓰고 `route_candidates`(TMAP·카카오)는 넣지 않음(체크포인트와 같은 규칙) | 확정 |
 | 도구 호출 인자 | `agent_runs.tool_calls` | 감사 기록과 같음 | — | — | **기록할 때 이미 마스킹**: 출발지·목적지(사용자가 고른 곳) → 해시, 질문 원문·토큰 → 제외 | 설계 고정 |
@@ -1356,7 +1399,7 @@ A80은 비밀번호 재확인 뒤 `noldaga_service` 단일 트랜잭션으로 �
 | 축제 취향 | `user_festival_preferences`(005) | 탈퇴할 때까지 | 탈퇴 시 행 삭제 | 없음 | FR-REC16 본인만 | 설계 고정 |
 | 친구 신청 | `friend_requests`(005) | 대기 중은 응답할 때까지, **거절·취소된 신청은 30일** | 행 삭제 | 없음 | 재신청 판단에 잠시 필요 | 확정 |
 | 친구 관계·차단 | `friendships`·`user_blocks`(005) | 삭제·차단 해제·탈퇴할 때까지 | 행 삭제(차단 해제해도 친구 관계 자동 복원 안 함) | 없음 | 권한 정책(7-1). 1:1 방은 차단 해제 뒤에도 닫힌 채 유지 | 확정 |
-| 축제 태그 | `festival_tags`(005) | 축제가 있는 동안. 원문이 바뀌면 이전 태그 `revoked`로 남김 | — | 근거 문장·모델·프롬프트 버전 | 추천 이유 근거 추적 | 설계 고정 |
+| 축제 태그 | `festival_tags`(005·030·032·037) | 축제가 있는 동안 버전별 판정 이력을 보존 | — | 근거 문장·모델·프롬프트 버전 | 추천 이유 근거 추적 | 설계 고정 |
 | 동행 모집 글·신청·만남 장소 | `companion_posts`·`companion_applications`·`meeting_places`(007) | 동행 종료·취소 뒤 3일(채팅과 같이) — 글의 공개 정보(축제·인원·상태)만 남김 | 만남 장소 행·신청 메시지·글 메모(`memo`) 삭제 | 글 ID·상태·인원(통계) | 동행 단기 보관 | 확정 |
 | 동행방 메시지 | `chat_messages`(`companion` 방) | **동행 종료 뒤 3일** | 본문 NULL·`deleted_at`(순서 번호는 남김, T41a) | 방·순서 | 기획서 '동행 채팅 단기 보관' | 확정 |
 | 친구 채팅 메시지 | `chat_messages`(`direct`·`friend_group`) | **최근 30일** | 30일 지난 메시지 본문 NULL·`deleted_at` | 방·순서 | 기획서 '친구 채팅 기간 제한' | 확정 |
@@ -1442,7 +1485,7 @@ DB 접속 설정은 기존 환경을 사용한다. 저장소 루트에서 `bash 
 | 구분 | 테이블 | 역할 | 저장소·보관(7-0) |
 |---|---|---|---|
 | 추천 005 | `user_festival_preferences` | 사용자별 취향(5가지 `family_relaxed`·`friends_activity`·`couple_photo`·`pet`·`solo` 복수 선택(반려견은 `pet` 값 하나 — 별도 칸 없음, 아기 동반은 범위 밖), 온보딩 `pending`·`completed`·`skipped`), 본인만(RLS) | PostgreSQL |
-| 추천 005 | `festival_tags` | 축제별 태그 6종(`family_program`·`relaxed`·`activity`·`photo_spot`·`pet_allowed`·`solo_friendly`), 규칙 후보 → LLM 검증, **검증되면 근거 문장·필드·모델·프롬프트 버전 필수**, 반려견 동반은 원문 근거만(CHECK), 공개는 `verified`만 ([03 문서 7-2-1](API_설계문서.md#7-2-1-축제를-5가지-취향으로-분류하는-방법-규칙-후보--llm-검증)) | PostgreSQL |
+| 추천 005·030·032·037 | `festival_tags` | 5유형별 최신 판정·근거. 각 축제에 v1.7이 있으면 해당 버전만 추천에 사용한다. 보류·제외는 앱 계정에 비공개다. | PostgreSQL |
 | 추천 005 | `festival_engagement_daily` | 축제별 일자·상세 조회·관심 추가 수(사람 1명 하루 1회, 숫자만 — 인기 A39) | PostgreSQL |
 | 동행 007 | `companion_posts` | 축제·작성자·모집 조건·정원·만남 시각·상태 | PostgreSQL |
 | 동행 007 | `companion_applications` | 신청·승인/거절/취소 | PostgreSQL |
@@ -1508,4 +1551,5 @@ SQL 원문은 아래 파일이 기준이다. 적용 순서는 번호 순이고, 
 | 026 | [`db/026_jobs.sql`](db/026_jobs.sql) | 정기 작업 성공 회차(`scheduled_job_runs`)·경로 요청 30일 보존 외래 키 |
 | 027 | [`db/027_src2.sql`](db/027_src2.sql) | 서울시 문화행사 2차 공급원 근거 칸 |
 | 028 | [`db/028_review-fix.sql`](db/028_review-fix.sql) | 경로 캐시 메타가 결과와 따로 만료되도록 외래 키 조정 |
+| 037 | [`db/037_five_types_v17.sql`](db/037_five_types_v17.sql) | 5유형 v1.7의 점수·충실도 NULL 허용, 보류 사유 추가, 최신 버전 노출 정책. [되돌리기](db/037_five_types_v17_down.sql)는 NULL 행이 남아 있으면 중단 |
 - 004의 `festival_trends` 수집 범위와 컬럼은 6-4절과 017을 따른다. 010의 적용 이유(A03 `source_ref`를 앱 역할로 읽기 위해 공개 축제의 원본 번호 칸만 열고, 3절 (6) 역할 분리를 지킴)는 파일 머리 주석에 있다.

@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from math import asin, cos, radians, sin, sqrt
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 from api.providers.festival_source import (
@@ -19,12 +19,31 @@ _SUBWAY = "http://swopenAPI.seoul.go.kr/api/subway/{key}/json/realtimeStationArr
 _SEOUL_STATION = "http://ws.bus.go.kr/api/rest/stationinfo/getStationByUid"
 _SEOUL_ROUTE = "http://ws.bus.go.kr/api/rest/arrive/getArrInfoByRouteAll"
 _BUS_CROWDING = {"3": "여유", "4": "보통", "5": "혼잡"}
+BusType = Literal["general", "low_floor", "articulated"]
+_BUS_TYPES: dict[str, BusType] = {"0": "general", "1": "low_floor", "2": "articulated"}
 
 
 @dataclass(frozen=True)
 class ArrivalReading:
     arrivals: list[TransitArrival]
     observed_at: datetime
+
+
+@dataclass(frozen=True)
+class SubwayTrain:
+    arrival: TransitArrival
+    next_station: str
+    order: int | None
+
+
+@dataclass(frozen=True)
+class SubwayArrivalReading:
+    trains: list[SubwayTrain]
+    observed_at: datetime
+
+    @property
+    def arrivals(self) -> list[TransitArrival]:
+        return [train.arrival for train in self.trains]
 
 
 def distance_m(lat: float, lng: float, other_lat: float, other_lng: float) -> float:
@@ -37,7 +56,7 @@ def _name(value: str) -> str:
     return "".join(value.split()).casefold()
 
 
-def _subway_name(value: str) -> str:
+def subway_station_key(value: str) -> str:
     name = _name(value)
     # 공식 역명 '역곡'을 유지하고 검색용 접미사만 뺀다.
     return name.removesuffix("역") if len(name) > 1 else name
@@ -69,36 +88,52 @@ def _timestamp(value: Any, now: datetime) -> datetime:
     return observed
 
 
-async def subway_arrivals(client: FestivalSource, name: str) -> ArrivalReading:
-    station_name = _subway_name(name)
+def last_service_flag(value: Any) -> bool | None:
+    return {"0": False, "1": True}.get(str(value).strip())
 
-    def parse(body: dict[str, Any]) -> ArrivalReading:
+
+def _subway_train(row: dict[str, Any]) -> SubwayTrain:
+    heading = _string(row.get("trainLineNm")) or ""
+    # 공급원 문구는 '종착역행 - 다음역방면' 형식이다.
+    next_station, separator, _ = heading.rsplit("-", 1)[-1].partition("방면")
+    order_key = _string(row.get("ordkey")) or ""
+    order = order_key[1:2]
+    return SubwayTrain(
+        arrival=TransitArrival(
+            line=str(row["subwayId"]), direction=_string(row["updnLine"]),
+            eta_s=_integer(row["barvlDt"]), message=_message(row["arvlMsg2"]),
+            is_last=last_service_flag(row.get("lstcarAt")),
+        ),
+        next_station=subway_station_key(next_station) if separator else "",
+        order=int(order) if order.isascii() and order.isdigit() and order != "0" else None,
+    )
+
+
+async def subway_arrivals(client: FestivalSource, name: str, *, retry: bool = True) -> SubwayArrivalReading:
+    station_name = subway_station_key(name)
+
+    def parse(body: dict[str, Any]) -> SubwayArrivalReading:
         now = as_kst(client.now())
         result = body.get("errorMessage", body)
         code = result["code"]
         if code == "INFO-200":
-            return ArrivalReading([], now)
+            return SubwayArrivalReading([], now)
         if code != "INFO-000" or str(result.get("status")) != "200":
             raise FestivalSourceError(retryable=code in {"ERROR-500", "ERROR-600", "ERROR-601"})
         rows = item_list(body.get("realtimeArrivalList"))
-        matching = [row for row in rows if _subway_name(row["statnNm"]) == station_name]
+        matching = [row for row in rows if subway_station_key(_string(row["statnNm"]) or "") == station_name]
         if rows and not matching:
             raise FestivalSourceError("지하철 도착 응답의 역명이 일치하지 않아요.", retryable=False)
-        return ArrivalReading(
-            [
-                TransitArrival(
-                    line=str(row["subwayId"]), direction=_string(row["updnLine"]),
-                    eta_s=_integer(row["barvlDt"]), message=_message(row["arvlMsg2"]),
-                )
-                for row in matching
-            ],
+        return SubwayArrivalReading(
+            [_subway_train(row) for row in matching],
             min((_timestamp(row["recptnDt"], now) for row in matching), default=now),
         )
 
     return await client.cached(
         "seoul_subway", station_name, ARRIVAL_TTL_S,
         lambda: client.request(
-            "seoul_subway", _SUBWAY + quote(station_name, safe=""), parse, key_env="SEOUL_SUBWAY_API_KEY",
+            "seoul_subway", _SUBWAY + quote(station_name, safe=""), parse,
+            key_env="SEOUL_SUBWAY_API_KEY", retry=retry,
         ),
     )
 
@@ -221,6 +256,10 @@ def seoul_bus_crowding(row: dict[str, Any], arrival_order: int = 1) -> str | Non
     return None
 
 
+def seoul_bus_type(row: dict[str, Any], arrival_order: int = 1) -> BusType | None:
+    return _BUS_TYPES.get(str(row.get(f"busType{arrival_order}")).strip())
+
+
 async def seoul_station_rows(client: FestivalSource, ars_id: str) -> tuple[list[dict[str, Any]], datetime]:
     async def load() -> tuple[list[dict[str, Any]], datetime]:
         return await client.request(
@@ -247,4 +286,5 @@ def seoul_bus_arrival(row: dict[str, Any], matched: bool) -> TransitArrival:
     return TransitArrival(
         line=str(row["rtNm"]), direction=_string(row.get("dir")), eta_s=_seoul_eta(message), message=message,
         crowding=(seoul_bus_crowding(row) if matched else None) or "unverified",
+        is_last=last_service_flag(row.get("isLast1")), bus_type=seoul_bus_type(row),
     )

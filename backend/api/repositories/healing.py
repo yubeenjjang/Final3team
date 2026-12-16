@@ -16,6 +16,29 @@ from api.schemas.healing import RouteMetricInput
 from shared.db.session import service_db_session
 
 DETECTION_PHASES = ("fault", "live")
+_CLAIM_ELIGIBLE = """
+    i.status IN ('open', 'diagnosing')
+    AND NOT EXISTS (
+        SELECT 1 FROM public.incident_agent_claims c WHERE c.incident_id = i.incident_id
+          AND (c.fencing_seq >= :max_attempts
+               OR (c.released_at IS NULL AND c.lease_expires_at > statement_timestamp())
+               OR c.retry_not_before > statement_timestamp())
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM public.recovery_plans p WHERE p.incident_id = i.incident_id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM public.recovery_reservations r WHERE r.incident_id = i.incident_id
+          AND r.status IN ('reserved', 'claimed')
+    )
+"""
+_CLAIM_RECEIPT = "incident_id, worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at, hold_until"
+_RESERVATION_DETAILS = """
+    SELECT r.*, p.action, p.stop_condition, p.policy_version, p.decided_by, p.evidence_refs, a.action_enabled_at
+    FROM public.recovery_reservations r
+    JOIN public.recovery_plans p USING (plan_id)
+    LEFT JOIN public.recovery_attempts a USING (attempt_id)
+"""
 _METRIC_INSERT = """
     INSERT INTO public.route_query_metrics
         (incident_id, simulation_id, phase, window_at, offered_requests, accepted_count, valid_completed_count,
@@ -58,6 +81,70 @@ def rows(db: Session, query: str, **params: Any) -> list[dict[str, Any]]:
 def incident(db: Session, incident_id: str, *, lock: bool = False) -> dict[str, Any] | None:
     clause = " FOR UPDATE" if lock else ""
     return row(db, "SELECT * FROM public.incident_logs WHERE incident_id = :iid" + clause, iid=incident_id)
+
+
+def lock_claim_candidate(db: Session, domains: list[str] | None, max_attempts: int) -> str | None:
+    return db.scalar(text(f"""
+        SELECT i.incident_id FROM public.incident_logs i
+        WHERE {_CLAIM_ELIGIBLE}
+          AND (CAST(:domains AS text[]) IS NULL OR i.failure_domain = ANY(CAST(:domains AS text[])))
+        ORDER BY i.detected_at, i.incident_id
+        LIMIT 1 FOR UPDATE OF i SKIP LOCKED
+    """), dict(domains=domains, max_attempts=max_attempts))
+
+
+def save_incident_claim(db: Session, incident_id: str, worker_id: str, claim_token: str,
+                        lease: timedelta, max_attempts: int, max_hold: timedelta) -> dict[str, Any] | None:
+    # Recheck in a fresh statement after taking the incident lock. A submitter
+    # may have committed a plan during the candidate scan without changing incident status.
+    return row(db, f"""
+        INSERT INTO public.incident_agent_claims AS c
+            (incident_id, worker_id, claim_token, fencing_seq, claimed_at, lease_expires_at, hold_until, updated_at)
+        SELECT i.incident_id, :worker, :token, 1, statement_timestamp(),
+               statement_timestamp() + :lease, statement_timestamp() + :max_hold, statement_timestamp()
+        FROM public.incident_logs i WHERE i.incident_id = :iid AND {_CLAIM_ELIGIBLE}
+        ON CONFLICT (incident_id) DO UPDATE SET
+            worker_id = EXCLUDED.worker_id, claim_token = EXCLUDED.claim_token,
+            fencing_seq = c.fencing_seq + 1, claimed_at = EXCLUDED.claimed_at,
+            lease_expires_at = EXCLUDED.lease_expires_at, hold_until = EXCLUDED.hold_until,
+            released_at = NULL, release_reason = NULL,
+            retry_not_before = NULL, updated_at = EXCLUDED.updated_at
+        WHERE c.fencing_seq < :max_attempts
+          AND (c.released_at IS NOT NULL OR c.lease_expires_at <= clock_timestamp())
+          AND (c.retry_not_before IS NULL OR c.retry_not_before <= clock_timestamp())
+        RETURNING {_CLAIM_RECEIPT}, fencing_seq > 1 AS reclaimed
+    """, iid=incident_id, worker=worker_id, token=claim_token, lease=lease, max_attempts=max_attempts, max_hold=max_hold)
+
+
+def lock_incident_claim(db: Session, incident_id: str) -> dict[str, Any] | None:
+    return row(db, """
+        WITH locked AS MATERIALIZED (
+            SELECT claim_token, released_at, lease_expires_at
+            FROM public.incident_agent_claims WHERE incident_id = :iid FOR UPDATE
+        )
+        SELECT claim_token, released_at,
+               released_at IS NULL AND lease_expires_at > clock_timestamp() AS active
+        FROM locked
+    """, iid=incident_id)
+
+
+def extend_incident_claim(db: Session, incident_id: str, lease: timedelta) -> dict[str, Any] | None:
+    return row(db, f"""
+        UPDATE public.incident_agent_claims
+        SET lease_expires_at = LEAST(GREATEST(lease_expires_at, statement_timestamp() + :lease), hold_until),
+            updated_at = statement_timestamp()
+        WHERE incident_id = :iid AND lease_expires_at > statement_timestamp()
+        RETURNING {_CLAIM_RECEIPT}
+    """, iid=incident_id, lease=lease)
+
+
+def release_incident_claim(db: Session, incident_id: str, reason: str, retry_after: timedelta) -> None:
+    db.execute(text("""
+        UPDATE public.incident_agent_claims
+        SET released_at = statement_timestamp(), release_reason = :reason,
+            retry_not_before = statement_timestamp() + :retry_after, updated_at = statement_timestamp()
+        WHERE incident_id = :iid
+    """), dict(iid=incident_id, reason=reason, retry_after=retry_after))
 
 
 def simulation(db: Session, simulation_id: str | None) -> dict[str, Any] | None:
@@ -205,6 +292,12 @@ def plan_for_key(db: Session, key: str) -> dict[str, Any] | None:
     """, key=key)
 
 
+def plan_uses_agent_run(db: Session, agent_run_id: str) -> bool:
+    return db.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM public.recovery_plans WHERE agent_run_id = :run)
+    """), {"run": agent_run_id})
+
+
 def add_plan(db: Session, params: dict[str, Any]) -> None:
     db.execute(text("""
         INSERT INTO public.recovery_plans
@@ -226,13 +319,14 @@ def add_reservation(db: Session, attempt_id: str, plan_id: str, incident_id: str
 
 
 def reservation(db: Session, attempt_id: str) -> dict[str, Any] | None:
-    return row(db, """
-        SELECT r.*, p.action, p.stop_condition, p.policy_version, p.decided_by, p.evidence_refs, a.action_enabled_at
-        FROM public.recovery_reservations r
-        JOIN public.recovery_plans p USING (plan_id)
-        LEFT JOIN public.recovery_attempts a USING (attempt_id)
-        WHERE r.attempt_id = :aid
-    """, aid=attempt_id)
+    return row(db, _RESERVATION_DETAILS + "WHERE r.attempt_id = :aid", aid=attempt_id)
+
+
+def pending_reservations(db: Session, statuses: list[str], limit: int) -> list[dict[str, Any]]:
+    return rows(db, _RESERVATION_DETAILS + """
+        WHERE r.status = ANY(CAST(:statuses AS text[]))
+        ORDER BY r.reserved_at, r.attempt_id LIMIT :limit
+    """, statuses=statuses, limit=limit)
 
 
 def set_reservation_status(db: Session, attempt_id: str, status: str, at: datetime) -> None:
@@ -318,6 +412,20 @@ def plans(db: Session, incident_id: str) -> list[dict[str, Any]]:
     """, iid=incident_id)
 
 
+def diagnosis_for_run(db: Session, params: dict[str, Any]) -> dict[str, Any] | None:
+    return row(db, """
+        SELECT diagnostic_id,
+               verified_facts = CAST(:facts AS jsonb)
+               AND hypotheses = CAST(:hypotheses AS jsonb)
+               AND unknowns = CAST(:unknowns AS jsonb)
+               AND affected_features IS NOT DISTINCT FROM CAST(:affected AS text[])
+               AND evidence_refs = CAST(:refs AS text[]) AS same_content
+        FROM public.incident_diagnostics
+        WHERE incident_id = :iid AND agent_run_id = :run
+        ORDER BY created_at, diagnostic_id LIMIT 1
+    """, **params)
+
+
 def add_diagnosis(db: Session, params: dict[str, Any]) -> None:
     db.execute(text("""
         INSERT INTO public.incident_diagnostics
@@ -333,6 +441,33 @@ def agent_run_matches(db: Session, incident_id: str, run_id: str, agent_name: st
         SELECT EXISTS (SELECT 1 FROM public.agent_runs WHERE agent_run_id = :run AND incident_id = :iid
           AND agent_name = :name AND status = 'ok' AND ended_at IS NOT NULL)
     """), dict(run=run_id, iid=incident_id, name=agent_name))
+
+
+def agent_run_for_start(db: Session, incident_id: str, agent_name: str, started_at: datetime) -> dict | None:
+    return row(db, """
+        SELECT agent_run_id, incident_id, agent_name, status, started_at, ended_at
+        FROM public.agent_runs
+        WHERE incident_id = :iid AND agent_name = :name AND started_at = :started
+        ORDER BY created_at, agent_run_id LIMIT 1
+    """, iid=incident_id, name=agent_name, started=started_at)
+
+
+def add_agent_run(db: Session, params: dict[str, Any]) -> dict:
+    inserted = row(db, """
+        INSERT INTO public.agent_runs
+            (agent_run_id, incident_id, agent_name, status, started_at, ended_at,
+             model, prompt_version, tokens_in, tokens_out, cost_usd)
+        VALUES (:agent_run_id, :incident_id, :agent_name, :status, :started_at, :ended_at,
+                :model, :prompt_version, :tokens_in, :tokens_out, :cost_usd)
+        ON CONFLICT (agent_run_id) DO NOTHING
+        RETURNING agent_run_id, incident_id, agent_name, status, started_at, ended_at
+    """, **params)
+    if inserted is not None:
+        return inserted
+    return row(db, """
+        SELECT agent_run_id, incident_id, agent_name, status, started_at, ended_at
+        FROM public.agent_runs WHERE agent_run_id = :run
+    """, run=params["agent_run_id"])
 
 
 def latest_validation(db: Session, incident_id: str) -> str | None:

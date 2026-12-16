@@ -274,9 +274,28 @@ class MockCompanions:
         post = self.own_post(post_id)
         now = rules.now_utc()
         rules.require_active(post.status, post.meet_at, now)
-        if post.place is None or post.place.model_dump(exclude={"updated_at"}) != request.model_dump():
-            post.place = schema.MeetingPlaceDetail(**request.model_dump(), updated_at=now)
-        return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=post.place.updated_at)
+        values = request.model_dump()
+        if post.place is not None and post.place.model_dump(exclude={"updated_at"}) == values:
+            return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=post.place.updated_at)
+
+        rooms = mock_chat.mock_rooms
+        with store.auth_lock, rooms.lock:
+            room = rooms.rooms[post.room_id]
+            timestamp = mock_chat.now()
+            post.place = schema.MeetingPlaceDetail(**values, updated_at=now)
+            room.messages.append({
+                "message_id": next(rooms.ids), "seq": len(room.messages) + 1,
+                "sender_id": None, "msg_type": "system", "body": "만남 장소가 변경됐어요.",
+                "created_at": timestamp,
+            })
+            for user in store.users_by_email.values():
+                if user.disabled or user.user_id == post.author_id:
+                    continue
+                user_id = UUID(user.user_id)
+                member = room.members.get(user_id)
+                if member is not None and member.status == "joined":
+                    rooms._add_notification(user_id, "meeting_place_changed", "companion_post", post_id, timestamp)
+        return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=now)
 
     def get_meeting_place(self, post_id: str) -> schema.MeetingPlaceDetail | schema.MeetingPlaceUndecided:
         post = self.memory.get_post(post_id)

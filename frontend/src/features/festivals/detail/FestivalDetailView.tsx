@@ -37,7 +37,6 @@ import {
 import { dday, formatFestivalPeriod } from "../explore/dday";
 import { getRegionLabel } from "../explore/regions";
 import { LiveInfoSection } from "../live-info/LiveInfoSection";
-import { OnsiteShortcuts } from "../onsite/OnsiteShortcuts";
 import { getFestivalDetail, type FestivalDetail } from "./api";
 
 export interface FestivalDetailViewProps {
@@ -290,9 +289,6 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
           <span className="h-6 w-1.5 shrink-0 rounded-chip bg-brand" aria-hidden="true" />
           <h1 className="truncate text-[24px] font-black leading-tight tracking-tight text-ink sm:text-[28px]" title={festival.name}>{festival.name}</h1>
         </div>
-        {/* 진행 중이면 내리지 않아도 보이게 제목 바로 아래 */}
-        {festival.event_status === "ongoing" ? <OnsiteShortcuts festivalId={festival.festival_id} /> : null}
-
         <div aria-label="썸네일과 기본 정보" className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)] items-stretch gap-4 md:grid-cols-[340px_minmax(0,1fr)] md:gap-6">
           <div className="relative aspect-square w-full overflow-hidden rounded-card-lg border border-line-light bg-surface-soft/45 shadow-card">
           {showHeroImage && heroImage ? (

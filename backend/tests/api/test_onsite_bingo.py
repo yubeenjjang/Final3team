@@ -142,3 +142,43 @@ def test_A91_mine_lists_my_boards_active_first(client, me) -> None:
     other = register_and_login(client, "bingo_m2")
     assert mine(other[0]).json() == {"boards": []}
     assert client.get("/api/v1/festivals/fst_999999/bingo/mine", headers=me[0]).status_code == 404
+
+
+def test_A92_onsite_festivals_bingo_then_favorites(client, me) -> None:
+    onsite = lambda headers: client.get("/api/v1/me/onsite-festivals", headers=headers)  # noqa: E731
+    assert onsite({}).status_code == 401
+    assert onsite(me[0]).json() == {"items": []}
+
+    # 찜만 했을 때: 진행 중인 축제만 뜨고, 진행 전 축제는 빠진다
+    client.put(f"/api/v1/me/favorites/{UPCOMING}", headers=me[0])
+    client.put(f"/api/v1/me/favorites/{ONGOING}", headers=me[0])
+    items = onsite(me[0]).json()["items"]
+    assert [(i["festival_id"], i["reasons"]) for i in items] == [(ONGOING, ["favorite"])]
+
+    # 빙고를 시작하면 이유에 bingo가 앞에 붙고 진행 칸 수가 온다
+    board_id = create(client, me[0]).json()["board_id"]
+    client.put(f"/api/v1/bingo/{board_id}/cells/0", headers=me[0])
+    item = onsite(me[0]).json()["items"][0]
+    assert item["festival_id"] == ONGOING and item["reasons"] == ["bingo", "favorite"] and item["bingo_done"] == 2
+
+    # 마무리하면 빙고 이유는 빠진다(찜은 남음). 다른 사람에게는 보이지 않는다
+    client.post(f"/api/v1/bingo/{board_id}/close", headers=me[0])
+    assert onsite(me[0]).json()["items"][0]["reasons"] == ["favorite"]
+    other = register_and_login(client, "bingo_m3")
+    assert onsite(other[0]).json() == {"items": []}
+
+
+# ---------------------------------------------------------------- 시연용 축제 지정 (ONSITE_DEMO_FESTIVAL_IDS)
+def test_demo_festival_opens_bingo_and_onsite_pill(client, me, monkeypatch) -> None:
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("ONSITE_DEMO_FESTIVAL_IDS", "fst_999999")  # 목록에 없는 축제 → 그대로 막힘
+    assert create(client, me[0], UPCOMING).status_code == 409
+
+    monkeypatch.setenv("ONSITE_DEMO_FESTIVAL_IDS", UPCOMING)
+    assert create(client, me[0], UPCOMING).status_code == 201
+    client.put(f"/api/v1/me/favorites/{UPCOMING}", headers=me[0])
+    items = client.get("/api/v1/me/onsite-festivals", headers=me[0]).json()["items"]
+    assert [i["festival_id"] for i in items] == [UPCOMING]
+
+    monkeypatch.setenv("APP_ENV", "prod")  # 운영에서는 시연 지정 무시
+    assert client.get("/api/v1/me/onsite-festivals", headers=me[0]).json() == {"items": []}
