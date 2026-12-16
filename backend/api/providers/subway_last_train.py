@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 import httpx2
 
-from api.providers.festival_source import item_list, MemorySourceCache
+from api.providers.festival_source import FestivalSourceError, MemorySourceCache
 from api.providers.route_base import KST, as_kst, private_transport_logs
 from api.providers.transit_arrivals import LastDeparture, subway_station_key
 from api.services.metro_accessibility import normalize_station_name
@@ -48,6 +48,8 @@ def _station_codes(rows: list[dict[str, Any]]) -> dict[tuple[str, str], set[str]
         code = row.get("STATION_CD")
         if name and line and isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9]+", code.strip()):
             codes.setdefault((name, line), set()).add(code.strip())
+    if rows and not codes:
+        raise FestivalSourceError()
     return codes
 
 
@@ -67,6 +69,8 @@ def _departures(
             timed.append((hour * 3600 + minute * 60 + second, LastDeparture.from_service_time(
                 hour, minute, destination.strip(),
             )))
+    if rows and not timed:
+        raise FestivalSourceError()
 
     latest: dict[str | None, LastDeparture] = {}
     for _, departure in sorted(timed, key=lambda item: item[0], reverse=True):
@@ -100,9 +104,12 @@ class SubwayLastTrain:
         async def load_stations() -> dict[tuple[str, str], set[str]]:
             return _station_codes(await self._rows(key, _STATIONS, "1/1000/"))
 
-        codes = await self._stations.cached(
-            _STATIONS, day_key, (expires - as_kst(self.now())).total_seconds(), load_stations,
-        )
+        try:
+            codes = await self._stations.cached(
+                _STATIONS, day_key, (expires - as_kst(self.now())).total_seconds(), load_stations,
+            )
+        except FestivalSourceError:
+            return ()
         matches = codes.get((station, _line_key(line)), set())
         if len(matches) != 1:
             return ()
@@ -113,24 +120,38 @@ class SubwayLastTrain:
             rows = await self._rows(key, _TIMETABLE, f"1/50/{code}/{week_tag}/{direction_tag}/")
             return _departures(rows, code, week_tag, direction_tag)
 
-        return await self._timetables[direction_tag].cached(
-            _TIMETABLE, f"{day_key}/{code}/{week_tag}", (expires - as_kst(self.now())).total_seconds(), load_timetable,
-        )
+        try:
+            return await self._timetables[direction_tag].cached(
+                _TIMETABLE, f"{day_key}/{code}/{week_tag}", (expires - as_kst(self.now())).total_seconds(), load_timetable,
+            )
+        except FestivalSourceError:
+            return ()
 
     async def _rows(self, key: str, service: str, path: str) -> list[dict[str, Any]]:
         url = f"{_BASE}/{quote(key, safe='')}/json/{service}/{path}"
-        with private_transport_logs():
-            try:
+        try:
+            with private_transport_logs():
                 async with asyncio.timeout(TIMEOUT_S):
                     async with httpx2.AsyncClient(transport=self._transport, trust_env=False, timeout=TIMEOUT_S) as http:
                         response = await http.get(url, follow_redirects=False)
-                if response.status_code == 200:
-                    data = response.json()[service]
-                    if data["RESULT"]["CODE"] == "INFO-000":
-                        return item_list(data.get("row"))
-            except (TimeoutError, httpx2.RequestError, httpx2.InvalidURL, ValueError, TypeError, KeyError):
-                pass
-        return []
+            if response.status_code != 200:
+                raise FestivalSourceError(http=True)
+            payload = response.json()
+            if not isinstance(payload, dict):
+                raise ValueError
+            code = payload.get(service, payload)["RESULT"]["CODE"]
+            if code == "INFO-200":
+                return []
+            if code != "INFO-000":
+                raise FestivalSourceError()
+            rows = payload[service]["row"]
+            if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+                raise ValueError
+            return rows
+        except (TimeoutError, httpx2.RequestError, httpx2.InvalidURL):
+            raise FestivalSourceError(http=True) from None
+        except (ValueError, TypeError, KeyError):
+            raise FestivalSourceError() from None
 
 
 @lru_cache(maxsize=1)

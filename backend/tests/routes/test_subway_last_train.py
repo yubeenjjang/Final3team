@@ -46,7 +46,7 @@ def supplier(monkeypatch):
     monkeypatch.setenv("SEOUL_SUBWAY_API_KEY", "synthetic-realtime-key")
     monkeypatch.setenv("TRANSIT_PROVIDER", "real")
 
-    def setup(now, *, station_rows=_STATION_ROWS, timetable=_timetable):
+    def setup(now, *, station_rows=_STATION_ROWS, stations=None, timetable=_timetable):
         calls = []
 
         async def respond(request):
@@ -55,7 +55,7 @@ def supplier(monkeypatch):
             calls.append((service, end, *query))
             await asyncio.sleep(0)
             if service == _STATIONS:
-                return _response(service, station_rows)
+                return _response(service, station_rows) if stations is None else stations()
             assert service == _TIMETABLE
             return timetable(query)
 
@@ -178,3 +178,86 @@ async def test_station_and_timetable_caches_deduplicate_and_expire_at_four(suppl
         (_STATIONS, "1000"), (_TIMETABLE, "50", "0222", "1", "1"), (_TIMETABLE, "50", "0222", "1", "2"),
         (_TIMETABLE, "50", "D07", "1", "1"), (_STATIONS, "1000"), (_TIMETABLE, "50", "0222", "1", "1"),
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["timeout", "network", "http", "json", "missing_rows", "invalid_rows", "result_code"])
+async def test_timetable_failure_is_shared_then_retried(supplier, failure):
+    attempts = 0
+
+    def timetable(query):
+        nonlocal attempts
+        attempts += 1
+        if attempts > 1:
+            return _timetable(query)
+        if failure == "timeout":
+            raise httpx2.ReadTimeout("synthetic timeout")
+        if failure == "network":
+            raise httpx2.ConnectError("synthetic network failure")
+        if failure == "http":
+            return httpx2.Response(503)
+        if failure == "json":
+            return httpx2.Response(200, content=b"invalid JSON")
+        if failure == "missing_rows":
+            return httpx2.Response(200, json={_TIMETABLE: {"RESULT": {"CODE": "INFO-000"}}})
+        if failure == "invalid_rows":
+            return _response(_TIMETABLE, [{}])
+        return _response(_TIMETABLE, code="ERROR-500")
+
+    now = datetime(2026, 12, 15, 22, tzinfo=KST)
+    client, calls = supplier([now], timetable=timetable)
+    day = subway_last_train.service_day(now)
+    first, second = await asyncio.gather(
+        client.departures("강남", "2호선", "내선", day), client.departures("강남", "2호선", "내선", day),
+    )
+    assert first == second == () and attempts == 1
+    recovered = await client.departures("강남", "2호선", "내선", day)
+    assert recovered[0].departs_at == "00:46"
+    assert await client.departures("강남", "2호선", "내선", day) == recovered
+    timetable_call = (_TIMETABLE, "50", "0222", "1", "1")
+    assert calls == [(_STATIONS, "1000"), timetable_call, timetable_call]
+
+
+@pytest.mark.asyncio
+async def test_station_catalog_failure_is_retried(supplier):
+    attempts = 0
+
+    def stations():
+        nonlocal attempts
+        attempts += 1
+        return _response(_STATIONS, [{}] if attempts == 1 else _STATION_ROWS)
+
+    now = datetime(2026, 12, 15, 22, tzinfo=KST)
+    client, calls = supplier([now], stations=stations)
+    day = subway_last_train.service_day(now)
+    assert await client.departures("강남", "2호선", "내선", day) == ()
+    assert calls == [(_STATIONS, "1000")]
+    assert (await client.departures("강남", "2호선", "내선", day))[0].departs_at == "00:46"
+    assert calls == [(_STATIONS, "1000"), (_STATIONS, "1000"), (_TIMETABLE, "50", "0222", "1", "1")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("service", "wrapped"), [(_STATIONS, True), (_TIMETABLE, True), (_TIMETABLE, False)])
+async def test_info_200_is_cached_until_four(supplier, service, wrapped):
+    def no_data():
+        if wrapped:
+            return _response(service, code="INFO-200")
+        return httpx2.Response(200, json={"RESULT": {"CODE": "INFO-200"}})
+
+    now = [datetime(2026, 12, 14, 22, tzinfo=KST)]
+    client, calls = supplier(
+        now, stations=no_data if service == _STATIONS else None,
+        timetable=lambda _: no_data(),
+    )
+
+    async def lookup():
+        return await client.departures("강남", "2호선", "내선", subway_last_train.service_day(now[0]))
+
+    expected_calls = [(_STATIONS, "1000")]
+    if service == _TIMETABLE:
+        expected_calls.append((_TIMETABLE, "50", "0222", "1", "1"))
+    assert await lookup() == () and calls == expected_calls
+    now[0] += timedelta(hours=5, minutes=59, seconds=59)
+    assert await lookup() == () and calls == expected_calls
+    now[0] += timedelta(seconds=1)
+    assert await lookup() == () and calls == expected_calls * 2
