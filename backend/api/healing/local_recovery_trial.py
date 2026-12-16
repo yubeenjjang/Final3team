@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from threading import Event, Lock
 from time import perf_counter
 from typing import Literal
+from urllib.error import HTTPError
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -51,6 +52,7 @@ class LocalRecoveryTrial:
     warning_only: bool = False
     skip_warning: bool = False
     _warning_cleared: bool = False
+    _recovery_hold: str | None = None
     trial_id: UUID = field(default_factory=uuid4)
     _lock: Lock = field(default_factory=Lock, repr=False)
     _stop: Event = field(default_factory=Event, repr=False)
@@ -72,6 +74,7 @@ class LocalRecoveryTrial:
                 "warning_only": self.warning_only,
                 "skip_warning": self.skip_warning,
                 "warning_cleared": self._warning_cleared,
+                "recovery_hold": self._recovery_hold,
                 "status": self._status,
                 "scenario": self.scenario,
                 "judge_mode": self.judge_mode,
@@ -105,7 +108,14 @@ class LocalRecoveryTrial:
         model = generate_diagnosis if stage == "diagnosis" else generate_recovery
         judge = (partial(model, api_key=os.environ["OPENAI_API_KEY"], model=self.model_label)
                  if self.judge_mode == "model" else local)
-        return judge(context)
+        try:
+            return judge(context)
+        except HTTPError as error:
+            _LOG.warning("Local recovery model request failed: stage=%s http_status=%s", stage, error.code)
+            raise
+        except Exception as error:
+            _LOG.warning("Local recovery judgment failed: stage=%s error=%s", stage, type(error).__name__)
+            raise
 
     def _finish_injection(self, reason: str) -> None:
         with self._lock:
@@ -435,6 +445,16 @@ class LocalRecoveryTrial:
         policy = healing.healing_service.allowed_actions(incident_id).model_dump(mode="json")
         proposal = propose_from_a18(diagnosis, policy, partial(self._judgment, "recovery"), independent_singleflight_toggle=True)
         if proposal.get("decision") != "select":
+            known_reasons = {
+                "invalid_handoff", "cause_uncertain", "invalid_policy", "budget_exhausted",
+                "judge_unavailable", "invalid_judgment", "model_deferred",
+                "invalid_or_forbidden_action", "singleflight_prerequisite_missing",
+            }
+            reason = proposal.get("reason")
+            hold = reason if isinstance(reason, str) and reason in known_reasons else "model_deferred"
+            with self._lock:
+                self._recovery_hold = hold
+            _LOG.warning("Local recovery proposal deferred: reason=%s", hold)
             raise RuntimeError("Policy did not allow local recovery")
         self._check_active()
         recovery_run = _record_agent(incident_id, "recovery", self.model_label)
@@ -445,7 +465,11 @@ class LocalRecoveryTrial:
             idempotency_key=self.trial_id, request_id=f"req_local_{self.trial_id.hex}",
         )
         attempt_id = reservation["attempt_id"]
-        if not attempt_id or healing.healing_service.claim_reservation(attempt_id) is None:
+        if not attempt_id:
+            _LOG.warning("Local recovery plan did not create a reservation")
+            raise RuntimeError("Recovery reservation unavailable")
+        if healing.healing_service.claim_reservation(attempt_id) is None:
+            _LOG.warning("Local recovery reservation could not be claimed")
             raise RuntimeError("Recovery reservation unavailable")
         enabled = healing.now()
         healing.record_application(attempt_id, enabled_at=enabled)
