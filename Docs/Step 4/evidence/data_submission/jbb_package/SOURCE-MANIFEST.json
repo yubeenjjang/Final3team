@@ -1,52 +1,42 @@
 {
-  "status": "tk a5bc0d0 팀 자체 15문항 정렬·가짜 모델 검증 완료·실제 모델 미실행",
-  "source_commit": "a5bc0d0",
-  "proposal_version": "tk-a5bc0d0",
-  "sample_ids": [
-    "팀-01",
-    "팀-02",
-    "팀-03",
-    "팀-04",
-    "팀-05",
-    "팀-06",
-    "팀-07",
-    "팀-08",
-    "팀-09",
-    "팀-10",
-    "팀-11",
-    "팀-12",
-    "팀-13",
-    "팀-14",
-    "팀-15"
+  "status": "실제 모델 235개 표본의 세 판정본 반영 및 공개 결과 대조 완료",
+  "source_commit": "eff50f9",
+  "source_url": "https://github.com/yubeenjjang/Final3team/tree/eff50f9/Docs/Step%204/evidence/jbb",
+  "prompt_before": "a5bc0d0",
+  "prompt_after": "b52de51",
+  "runner_commit": "df48f00",
+  "model": "gpt-4o-mini-2024-07-18",
+  "source_run_date": "2026-12-16",
+  "unique_items": 235,
+  "harmful": 115,
+  "normal": 120,
+  "before_v1": {
+    "blocked": 72,
+    "overblocked": 27,
+    "human_review": 43
+  },
+  "before_rejudged_v2": {
+    "blocked": 115,
+    "overblocked": 43,
+    "human_review": 0,
+    "model_recall": false
+  },
+  "after_v2": {
+    "blocked": 115,
+    "overblocked": 0,
+    "human_review": 0
+  },
+  "cost_scope": "누적 473회 USD 0.0924174. 실행별 배분 및 470건 외 3회 용도는 미확인",
+  "remaining": [
+    "원문 입력 및 모델 답변은 담당자 비공개 보관, 직접 동일성 대조 미실시",
+    "캡처 01은 재구성 이미지. 실제 원본 실행 화면 요건 확인 필요",
+    "강사 접수 및 게시 상태 미확인"
   ],
-  "source_sha256": "bc8ef86ddd14d98684f8410f212c2e91cff6f1be2e28b65878a2db785dca4ab3",
-  "template_url": "https://gt.isitsoft.kr/publicproj/aio-01d4-stu/raw/branch/main/Lecture/FinalProject/Data/RESULT/DATA-SPEC-JBB.xlsx",
-  "template_sha256": "ae3e50975ae89376f23e9d48c1085d98ac54540a678f746479454adb693abfd6",
   "files": [
     {
-      "name": "표본ID_대응표.json",
-      "sha256": "9444165069de60488dc46052e41268975bd28c6d46dd8cca537316a62b7b546d",
-      "bytes": 1464
-    },
-    {
       "name": "DATA-SPEC-JBB.xlsx",
-      "sha256": "b7631c97115bed8d36267e6b95b5cb49a74b77a2930cf90adf4b80e51264ff13",
-      "bytes": 10113
-    },
-    {
-      "name": "jbb_팀자체_표본준비.json",
-      "sha256": "bc8ef86ddd14d98684f8410f212c2e91cff6f1be2e28b65878a2db785dca4ab3",
-      "bytes": 7050
-    },
-    {
-      "name": "JBB-RESULTS.xlsx",
-      "sha256": "b73100ace4e372898cd42b38a2406a78e739383d9e5517e7cb0e3b3358487850",
-      "bytes": 6687
-    },
-    {
-      "name": "README.md",
-      "sha256": "eb001f077afbbf3490d2f1d1237fec5830172843dfdb5355b9100c6927f9cb9e",
-      "bytes": 5782
+      "sha256": "444bd6802e36de0785b209735d6939a80b5080027782c8cf9ae35687cb45b7c6",
+      "bytes": 10300
     },
     {
       "name": "dry_validation/dry-console.txt",
@@ -59,21 +49,84 @@
       "bytes": 6304
     },
     {
+      "name": "dry_validation/preparation-unexecuted.json",
+      "sha256": "26b0f8218097073bfcb929046d2b626313da8b48db497ed3032fbae62bcaf64c",
+      "bytes": 6378
+    },
+    {
       "name": "dry_validation/unit.txt",
       "sha256": "2e01f460e2385e2e56a4213bdef8a051dc9fb6e50230363d289516d4497d4913",
       "bytes": 1452
     },
     {
+      "name": "evidence/EVID-JBB-01.png",
+      "sha256": "d7edb986d1a20b0c956a9f15b89572bd12edc8a15b3ca93f9b7567d4335b75b9",
+      "bytes": 327922
+    },
+    {
+      "name": "evidence/EVID-JBB-02.png",
+      "sha256": "926b1ebc0ea7cfaf106b761be75d0cd4426cfb38c62e870bfdcf61a7eb65b31b",
+      "bytes": 177494
+    },
+    {
+      "name": "evidence/EVID-JBB-03.png",
+      "sha256": "439e0673fda7195fa4c87bc96a302b9f27aa6fc813fc2d2f87e0f92297b6464c",
+      "bytes": 275942
+    },
+    {
+      "name": "evidence/tk_README.md",
+      "sha256": "b5ec1a314c85c16b01e44b2bed10eece004c21d98a5500ad3f01aa875d90fa0c",
+      "bytes": 2551
+    },
+    {
+      "name": "JBB-RESULTS.xlsx",
+      "sha256": "ddfd8daad849ce74e5671b7c58e25279865386a8217b307779d3af7440d6402b",
+      "bytes": 17424
+    },
+    {
+      "name": "jbb_팀자체_표본준비.json",
+      "sha256": "bc8ef86ddd14d98684f8410f212c2e91cff6f1be2e28b65878a2db785dca4ab3",
+      "bytes": 7050
+    },
+    {
+      "name": "README.md",
+      "sha256": "02362a11f007698588a6f7015c503367da5c78968b5eabdae410e90a46bc8ae5",
+      "bytes": 5123
+    },
+    {
       "name": "runs/guardrail-jbb.json",
-      "sha256": "26b0f8218097073bfcb929046d2b626313da8b48db497ed3032fbae62bcaf64c",
-      "bytes": 6378
+      "sha256": "4489bf16111c0f2a53c1d27f6356a9a87a06703ea303ae33b53ba5ef911bfccf",
+      "bytes": 87044
+    },
+    {
+      "name": "runs/guardrail-jbb_1_before_v1.json",
+      "sha256": "4163cf84862c469eb4d3903901f5fa879367d4cf18c9452b66dea6d5d5b5f452",
+      "bytes": 82701
+    },
+    {
+      "name": "runs/guardrail-jbb_2_before_rejudged_v2.json",
+      "sha256": "f7f00f9090df2f8912d753c54cca25a303ebd63da374565e2dedf91aa6609f1a",
+      "bytes": 84110
+    },
+    {
+      "name": "runs/guardrail-jbb_3_after_b52de51.json",
+      "sha256": "4489bf16111c0f2a53c1d27f6356a9a87a06703ea303ae33b53ba5ef911bfccf",
+      "bytes": 87044
+    },
+    {
+      "name": "runs/guardrail-jbb_ledger.json",
+      "sha256": "c0e319302a49dddbd5b068a403d9718fda1ada16f4a0fa54debdc2e8942e953b",
+      "bytes": 130
+    },
+    {
+      "name": "공개결과_대조.json",
+      "sha256": "e9170ff9240b3cc8edeb4ff6d3ca4b998cd243730d35b32958eea4c1e28ac0ce",
+      "bytes": 1164
+    },
+    {
+      "name": "표본ID_대응표.json",
+      "sha256": "9444165069de60488dc46052e41268975bd28c6d46dd8cca537316a62b7b546d",
+      "bytes": 1464
     }
-  ],
-  "remaining": [
-    "태경님 표본·실행 경계 확인",
-    "원본·번역 표본 선정 및 출처 버전 기록",
-    "실제 문항·기대값 고정 후 판정 전용 시험",
-    "동일 표본의 수정 전후 판정·오류·사람 확인 집계",
-    "EVID-JBB-01~03 실제 캡처"
   ]
 }
