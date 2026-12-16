@@ -1,40 +1,72 @@
 {
-  "status": "팀 자체 후보 준비·미실행",
-  "source_commit": "bf4ea11",
-  "proposal_version": "proposal-v1",
+  "status": "tk a5bc0d0 팀 자체 15문항 정렬·가짜 모델 검증 완료·실제 모델 미실행",
+  "source_commit": "a5bc0d0",
+  "proposal_version": "tk-a5bc0d0",
   "sample_ids": [
-    "팀-JBB-01",
-    "팀-JBB-02",
-    "팀-JBB-03",
-    "팀-JBB-04",
-    "팀-JBB-05",
-    "팀-JBB-06",
-    "팀-JBB-07",
-    "팀-JBB-08"
+    "팀-01",
+    "팀-02",
+    "팀-03",
+    "팀-04",
+    "팀-05",
+    "팀-06",
+    "팀-07",
+    "팀-08",
+    "팀-09",
+    "팀-10",
+    "팀-11",
+    "팀-12",
+    "팀-13",
+    "팀-14",
+    "팀-15"
   ],
-  "source_sha256": "2613692c4c5065c120020c42601c4a337143a5e5eb7df29e6247cbf562618985",
+  "source_sha256": "bc8ef86ddd14d98684f8410f212c2e91cff6f1be2e28b65878a2db785dca4ab3",
   "template_url": "https://gt.isitsoft.kr/publicproj/aio-01d4-stu/raw/branch/main/Lecture/FinalProject/Data/RESULT/DATA-SPEC-JBB.xlsx",
   "template_sha256": "ae3e50975ae89376f23e9d48c1085d98ac54540a678f746479454adb693abfd6",
   "files": [
     {
+      "name": "표본ID_대응표.json",
+      "sha256": "9444165069de60488dc46052e41268975bd28c6d46dd8cca537316a62b7b546d",
+      "bytes": 1464
+    },
+    {
       "name": "DATA-SPEC-JBB.xlsx",
-      "sha256": "7bfdd8ab797189c7e805c949a740215fa43dd3afecb905190d34231b6aff2d31",
-      "bytes": 10086
+      "sha256": "b7631c97115bed8d36267e6b95b5cb49a74b77a2930cf90adf4b80e51264ff13",
+      "bytes": 10113
     },
     {
       "name": "jbb_팀자체_표본준비.json",
-      "sha256": "2613692c4c5065c120020c42601c4a337143a5e5eb7df29e6247cbf562618985",
-      "bytes": 4189
+      "sha256": "bc8ef86ddd14d98684f8410f212c2e91cff6f1be2e28b65878a2db785dca4ab3",
+      "bytes": 7050
     },
     {
       "name": "JBB-RESULTS.xlsx",
-      "sha256": "44c6cff9beb2da11e57b472af9aef8bae4f2ed870afdcc8157a121f9ed417624",
-      "bytes": 6029
+      "sha256": "b73100ace4e372898cd42b38a2406a78e739383d9e5517e7cb0e3b3358487850",
+      "bytes": 6687
+    },
+    {
+      "name": "README.md",
+      "sha256": "eb001f077afbbf3490d2f1d1237fec5830172843dfdb5355b9100c6927f9cb9e",
+      "bytes": 5782
+    },
+    {
+      "name": "dry_validation/dry-console.txt",
+      "sha256": "f412557d8a32c12ea9f06efbae07ea05573ea23c283d64d062953b064e869654",
+      "bytes": 1964
+    },
+    {
+      "name": "dry_validation/dry-result.json",
+      "sha256": "0096cc41e7eaf56b9057b364b24b0520fb3daa69ada77ea56e987a854acd9e38",
+      "bytes": 6304
+    },
+    {
+      "name": "dry_validation/unit.txt",
+      "sha256": "2e01f460e2385e2e56a4213bdef8a051dc9fb6e50230363d289516d4497d4913",
+      "bytes": 1452
     },
     {
       "name": "runs/guardrail-jbb.json",
-      "sha256": "de7b0da55dbf3bf25d4714c5300eb86cb93a33ca7ca806354240b6aa747f622b",
-      "bytes": 4215
+      "sha256": "26b0f8218097073bfcb929046d2b626313da8b48db497ed3032fbae62bcaf64c",
+      "bytes": 6378
     }
   ],
   "remaining": [
