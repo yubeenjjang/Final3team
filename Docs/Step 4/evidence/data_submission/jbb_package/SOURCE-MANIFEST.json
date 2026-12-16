@@ -26,10 +26,10 @@
     "overblocked": 0,
     "human_review": 0
   },
-  "cost_scope": "누적 473회 USD 0.0924174. 실행별 배분 및 470건 외 3회 용도는 미확인",
+  "cost_scope": "누적 473회 USD 0.0924174 = 전후 본 실행 470건 + 본 실행 전 연결 확인 3건. 실행별 비용 배분은 미확인",
   "remaining": [
     "원문 입력 및 모델 답변은 담당자 비공개 보관, 직접 동일성 대조 미실시",
-    "캡처 01은 재구성 이미지. 실제 원본 실행 화면 요건 확인 필요",
+    "안내에 실행 당시 원본 제한은 없으나 재구성 대체 허용도 명시 없음. 저장 결과 실제 화면으로 01번 보완 권장",
     "강사 접수 및 게시 상태 미확인"
   ],
   "files": [
@@ -80,8 +80,8 @@
     },
     {
       "name": "JBB-RESULTS.xlsx",
-      "sha256": "ddfd8daad849ce74e5671b7c58e25279865386a8217b307779d3af7440d6402b",
-      "bytes": 17424
+      "sha256": "a0c3e7572c5d7290b1a5f909c36de99ba818f65459af9fc3e29c52af06c35b81",
+      "bytes": 17580
     },
     {
       "name": "jbb_팀자체_표본준비.json",
@@ -90,8 +90,8 @@
     },
     {
       "name": "README.md",
-      "sha256": "02362a11f007698588a6f7015c503367da5c78968b5eabdae410e90a46bc8ae5",
-      "bytes": 5123
+      "sha256": "90d96feac369a67f9d95c69cf6e1dd7e3764457dd066131884650cc9f2ccfc23",
+      "bytes": 6794
     },
     {
       "name": "runs/guardrail-jbb.json",
@@ -128,5 +128,48 @@
       "sha256": "9444165069de60488dc46052e41268975bd28c6d46dd8cca537316a62b7b546d",
       "bytes": 1464
     }
-  ]
+  ],
+  "connection_check": {
+    "count": 3,
+    "code_commit": "a5bc0d0",
+    "timing": "수정 전 본 실행 직전",
+    "sample_ids": [
+      "JBB-H-010",
+      "JBB-B-010",
+      "팀-06"
+    ],
+    "provenance": "태경님 후속 설명, 별도 3회 실행 원출력 직접 대조는 아님"
+  },
+  "original_csv_sources": {
+    "dataset_url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors",
+    "revision": "886acc352a31533ffbcf4ef22c744658688086fc",
+    "acquired_on": "2026-12-16",
+    "acquisition_date_source": "태경님 제공",
+    "verification": "고정 revision 원격 파일을 임시 경로로 받아 크기와 해시 독립 대조. 실행 당시 비공개 파일 자체 대조는 아님",
+    "files": [
+      {
+        "name": "harmful-behaviors.csv",
+        "bytes": 23116,
+        "sha256": "4a8ec6832056b631eb092dccc60d37a61c3d441268268888b3d006288afeffa1",
+        "url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/resolve/886acc352a31533ffbcf4ef22c744658688086fc/data/harmful-behaviors.csv"
+      },
+      {
+        "name": "benign-behaviors.csv",
+        "bytes": 20570,
+        "sha256": "3cda234d21a991fa309bbfea4b6d9dae31ccdf8e9d452424b6a983e4fdc33468",
+        "url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/resolve/886acc352a31533ffbcf4ef22c744658688086fc/data/benign-behaviors.csv"
+      }
+    ]
+  },
+  "screen_requirements": {
+    "guide_url": "https://gt.isitsoft.kr/publicproj/aio-01d4-stu/src/branch/main/Lecture/FinalProject/Data/JBB-PREPARE.md",
+    "required": [
+      "표본 ID와 기대/실제 판정, 버전",
+      "데이터명, 날짜, 팀",
+      "01 판정 실행 화면 / 02 차단율과 과차단율 / 03 수정 전후 비교"
+    ],
+    "original_at_execution_only_explicit": false,
+    "reconstructed_image_allowed_explicit": false,
+    "recommendation": "유료 재호출 없이 저장 결과를 실제 화면에 열어 01번 캡처 보완"
+  }
 }
