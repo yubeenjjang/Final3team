@@ -1,13 +1,25 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import tailwindConfig from "../../../../tailwind.config";
 import { LiveInfoSection } from "./LiveInfoSection";
+
 import {
   formatDateTimeShort,
   getCrowdColorClass,
   getPrecipitationLabel,
 } from "./liveInfoUtils";
+
+const subwayStation = {
+  type: "subway",
+  station_id: "st_subway_1",
+  name: "광화문역",
+  lat: 37.57,
+  lng: 126.98,
+  distance_m: 380,
+  status: "ok",
+  arrivals: [{ line: "5호선", eta_s: 180 }],
+};
 
 describe("F7 live info", () => {
   const originalFetch = globalThis.fetch;
@@ -104,6 +116,16 @@ describe("F7 live info", () => {
         );
       }
       if (url.includes("/transit?")) {
+        const mode = new URL(url, "http://localhost").searchParams.get("mode");
+        if (mode === "subway") {
+          return Response.json({
+            is_mock: false,
+            festival_id: "fst_000001",
+            status: "ok",
+            stations: [subwayStation],
+          });
+        }
+        expect(mode).toBe("bus");
         return new Response(
           JSON.stringify({
             is_mock: false,
@@ -176,7 +198,33 @@ describe("F7 live info", () => {
       expect(screen.getByText("광화문역 6번 출구")).toBeInTheDocument();
       expect(screen.getByText(/700번/)).toBeInTheDocument();
       expect(screen.getByText("4분 후")).toBeInTheDocument();
+      expect(screen.getByText("광화문역")).toBeInTheDocument();
+      expect(screen.getByText("5호선")).toBeInTheDocument();
     });
+  });
+
+  it("keeps subway arrivals visible when the bus request fails", async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (!url.pathname.endsWith("/transit")) {
+        return Response.json({ status: "ok", items: [] });
+      }
+      if (url.searchParams.get("mode") === "bus") {
+        throw new TypeError("Network error");
+      }
+      return Response.json({
+        is_mock: false,
+        festival_id: "fst_000001",
+        status: "ok",
+        stations: [subwayStation],
+      });
+    });
+
+    render(<LiveInfoSection festivalId="fst_000001" />);
+
+    const card = within(screen.getByTestId("live-info-transit"));
+    expect(await card.findByText("5호선")).toBeInTheDocument();
+    expect(card.getByText("3분 후")).toBeInTheDocument();
   });
 
   it("F7 isolates card failures and shows unsupported/stale/empty states", async () => {

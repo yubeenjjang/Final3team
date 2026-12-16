@@ -14,3 +14,33 @@
 @media (min-width: 1024px) {
   .workspace { grid-template-columns: minmax(280px, .7fr) minmax(0, 1.3fr); }
 }
+
+.trialSteps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+.trialSteps li, .trialStrategy {
+  display: grid;
+  gap: .25rem;
+  padding: .75rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: .5rem;
+  color: #475569;
+  font-size: .875rem;
+}
+.trialSteps li[data-done="true"], .trialStrategy[data-selected="true"] {
+  border: 1px solid #86efac;
+  background: #f0fdf4;
+  color: #166534;
+}
+.trialSteps li[aria-current="step"] {
+  border: 1px solid #f472b6;
+  background: #fdf2f8;
+  color: #9d174d;
+}
+.trialSteps li span, .trialStrategy span { font-size: .75rem; }
+.trialChart { display: block; width: 100%; min-height: 6rem; max-height: 9rem; }
+@media (min-width: 760px) {
+  .trialSteps { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

@@ -1,2 +1,5 @@
-import { ManagementPage } from "@/features/admin/management/ManagementPage";
-export default function Page() { return <ManagementPage section="reports"/>; }
+import { ReportsManagement } from "@/features/admin/management/ReportsManagement";
+
+export default function Page() {
+  return <ReportsManagement />;
+}

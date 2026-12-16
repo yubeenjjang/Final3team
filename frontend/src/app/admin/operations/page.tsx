@@ -1,5 +1,5 @@
-import { AutoHealingDashboard } from "@/features/admin/operations/AutoHealingDashboard";
+import { RecoveryMonitoring } from "@/features/admin/operations/RecoveryMonitoring";
 
 export default function AdminOperationsPage() {
-  return <AutoHealingDashboard />;
+  return <RecoveryMonitoring />;
 }
