@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getFestivalDetail, type FestivalDetail } from "../../detail/api";
 import { composeFrame, formatStamp, loadPhoto } from "../frame/composeFrame";
+import { WebcamCapture, detectCaptureMode } from "../frame/WebcamCapture";
 import { canShareFiles, canvasToBlob, downloadBlob, readableTextColor, shareBlob } from "../shared/canvasExport";
 import { getGlowConfig, type GlowConfig } from "./api";
 import { IDLE_COLOR, colorAt, effectiveBeatMs } from "./beat";
@@ -30,6 +31,7 @@ export function GlowStickView({ festivalId }: { festivalId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [shotNotice, setShotNotice] = useState<string | null>(null);
   const [shareable] = useState(canShareFiles);
+  const [webcamOpen, setWebcamOpen] = useState(false);
 
   const clockRef = useRef<ServerClock | null>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
@@ -120,26 +122,60 @@ export function GlowStickView({ festivalId }: { festivalId: string }) {
     setPhase("intro");
   };
 
-  const startCapture = () => {
+  /** 찍는 순간의 색과 시각. 화면 색(state)은 0.1초마다 갱신되므로 서버 시각으로 바로 계산한다. */
+  const markMoment = () => {
     const serverMs = clockRef.current?.() ?? Date.now();
-    // 화면 색(state)은 0.1초마다 갱신되므로, 찍는 순간의 색은 서버 시각으로 바로 계산한다.
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const shotColor = config && clockRef.current
       ? colorAt(serverMs, effectiveBeatMs(config.beat_ms, reduced), config.palette)
       : color;
     captureRef.current = { color: shotColor, serverMs };
+  };
+
+  const startCapture = () => {
+    setNotice(null);
+    if (detectCaptureMode() === "webcam") {
+      setWebcamOpen(true);
+      return;
+    }
+    markMoment();
+    inputRef.current?.click();
+  };
+
+  const onWebcamShot = (frame: HTMLCanvasElement) => {
+    markMoment();
+    setWebcamOpen(false);
+    void makeShot(frame);
+  };
+
+  const pickFileInstead = () => {
+    setWebcamOpen(false);
+    markMoment();
     inputRef.current?.click();
   };
 
   const onPhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
+    if (!file) return;
+    setBusy(true);
+    try {
+      const photo = await loadPhoto(file);
+      await makeShot(photo);
+      photo.close?.();
+    } catch {
+      setNotice("사진을 합성하지 못했어요. 다른 사진으로 다시 해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const makeShot = async (photo: CanvasImageSource & { width: number; height: number }) => {
     const captured = captureRef.current;
-    if (!file || !captured || !festival) return;
+    if (!captured || !festival) return;
     setBusy(true);
     setNotice(null);
     try {
-      const photo = await loadPhoto(file);
       await document.fonts?.ready;
       const canvas = composeFrame(
         photo,
@@ -151,7 +187,6 @@ export function GlowStickView({ festivalId }: { festivalId: string }) {
         },
         getComputedStyle(document.body).fontFamily,
       );
-      photo.close?.();
       const blob = await canvasToBlob(canvas);
       setShotNotice(null);
       setShot({ url: URL.createObjectURL(blob), blob });
@@ -272,6 +307,9 @@ export function GlowStickView({ festivalId }: { festivalId: string }) {
         </div>
       ) : null}
 
+      {webcamOpen ? (
+        <WebcamCapture onCapture={onWebcamShot} onCancel={() => setWebcamOpen(false)} onPickFile={pickFileInstead} />
+      ) : null}
       {shot ? (
         <div role="dialog" aria-modal="true" aria-label="포토 프레임 미리보기" className="fixed inset-0 z-[110] flex flex-col items-center justify-center gap-4 bg-black/85 p-5">
           {/* eslint-disable-next-line @next/next/no-img-element -- 기기 안에서 만든 blob URL */}
