@@ -210,6 +210,8 @@ class TransitArrival(BaseModel):
     message: str | None = None
     remaining_stops: int | None = None
     crowding: Literal["여유", "보통", "혼잡", "unverified"] | None = None
+    is_last: bool | None = None
+    bus_type: Literal["general", "low_floor", "articulated"] | None = None
 
 
 class TransitStation(BaseModel):

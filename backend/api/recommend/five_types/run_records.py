@@ -32,15 +32,18 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
 
 
 class RunRecorder:
-    def __init__(self, directory: Path, *, festival_ids: list[str], repeat: int, model: str) -> None:
+    def __init__(
+        self, directory: Path, *, festival_ids: list[str], repeat: int, model: str,
+        prompt_version: str = PROMPT_VERSION, rule_id: str = RULE_ID,
+    ) -> None:
         self.directory = directory
         self.manifest_path = directory / "manifest.json"
         self.manifest: dict[str, Any] = {
             "festival_ids": festival_ids,
             "repeat": repeat,
             "model": model,
-            "prompt_version": PROMPT_VERSION,
-            "rule_id": RULE_ID,
+            "prompt_version": prompt_version,
+            "rule_id": rule_id,
             "planned_calls": len(festival_ids) * repeat,
             "calls": 0,
             "failures": 0,
@@ -88,14 +91,15 @@ class RunRecorder:
             "festival_id": festival_id,
             "run": run_index,
             "model": self.manifest["model"],
-            "prompt_version": PROMPT_VERSION,
-            "rule_id": RULE_ID,
+            "prompt_version": self.manifest["prompt_version"],
+            "rule_id": self.manifest["rule_id"],
             "source_checksum": bundle.source_checksum,
             "decided_at": _now(),
             "elapsed_ms": elapsed_ms,
             "raw_response": raw_response,
             "verification": {qid: asdict(answer) for qid, answer in verified.items()} if verified else None,
-            "citation_counts": count_submitted_evidence(raw_response, bundle) if raw_response is not None else None,
+            "citation_counts": (count_submitted_evidence(raw_response, bundle)
+                                if raw_response is not None and "answers" in raw_response else None),
             "decisions": decisions,
             "usage": usage,
         }

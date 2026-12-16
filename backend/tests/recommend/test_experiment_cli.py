@@ -29,7 +29,7 @@ def test_ids_file_order_comments_and_skip_reasons(tmp_path: Path, sample) -> Non
 
     llm = FakeLLM(_full_response({}))
     out = tmp_path / "result.json"
-    cli.run_cli(["--ids-file", str(ids_file), "--dry-run", "--out", str(out)], llm_client=llm, engine=MagicMock())
+    cli.run_cli(["--legacy", "--ids-file", str(ids_file), "--dry-run", "--out", str(out)], llm_client=llm, engine=MagicMock())
     festivals = json.loads(out.read_text(encoding="utf-8"))["runs"][0]["festivals"]
     assert festivals[0] == {"festival_id": "fst_MISSING", "error": "FESTIVAL_NOT_FOUND"}
     assert festivals[1]["source_checksum"] == sample.source_checksum
@@ -79,7 +79,7 @@ def test_run_dir_saves_repeats_usage_and_skips(tmp_path: Path, sample) -> None:
     run_dir = tmp_path / "runs"
     raw = _full_response({})
     llm = FakeLLM(raw, model="fixture-model")
-    args = ["--ids-file", str(ids_file), "--repeat", "2", "--max-calls", "6", "--dry-run", "--run-dir", str(run_dir)]
+    args = ["--legacy", "--ids-file", str(ids_file), "--repeat", "2", "--max-calls", "6", "--dry-run", "--run-dir", str(run_dir)]
     result = cli.run_cli(args, llm_client=llm, engine=MagicMock())
     assert {path.relative_to(run_dir).as_posix() for path in run_dir.rglob("*.json")} == {
         "manifest.json", "fst_OK/run1.json", "fst_OK/run2.json",
@@ -129,7 +129,7 @@ def test_run_dir_never_records_request_credentials_or_error_body(tmp_path: Path,
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
         cli.run_cli([
-            "--festival-id", sample.festival_id, "--repeat", "3", "--max-calls", "3", "--dry-run", "--run-dir", str(run_dir),
+            "--legacy", "--festival-id", sample.festival_id, "--repeat", "3", "--max-calls", "3", "--dry-run", "--run-dir", str(run_dir),
         ], llm_client=OpenAIChatLLMClient(api_key=key, http_client=http), engine=MagicMock())
     failure = json.loads((run_dir / "fst_OK/run1.json").read_text(encoding="utf-8"))
     assert failure["error"] == "LLM_ERROR" and failure["http_status"] == 400

@@ -177,6 +177,7 @@ def test_subway_preserves_zero_eta_message_and_unsupported(setup, monkeypatch):
         arrival = body["stations"][0]["arrivals"][0]
         # 공급원에 ETA 0초가 있어도 서울역에서 출발 중이라는 문구를 유지한다.
         assert (arrival["eta_s"], arrival["message"], arrival["direction"]) == (0, "서울 출발", "상행")
+        assert arrival["is_last"] is False and arrival["bus_type"] is None
         now[0] += timedelta(minutes=2)
         assert client.get(_url("transit"), params={"mode": "subway"}).json()["status"] == "stale"
         unsupported = client.get(_url("transit", "fst_000003"), params={"mode": "subway"}).json()
@@ -231,7 +232,7 @@ def test_tago_retries_matches_city_and_uses_radius_and_limit(setup, monkeypatch)
         assert item["station_id"] == station.station_id
         assert item["arrivals"][0] == {
             "line": "부산진구12", "remaining_stops": 0, "eta_s": 8, "direction": None,
-            "message": None, "crowding": None,
+            "message": None, "crowding": None, "is_last": None, "bus_type": None,
         }
     assert len(calls) == 3
 
@@ -258,17 +259,25 @@ def test_seoul_bus_crowding_requires_match_and_ignores_item_count(setup, monkeyp
     def bus_route(request):
         response = _load("seoul_bus_route")
         assert response["msgHeader"]["itemCount"] == 0
+        response["msgBody"]["itemList"][0].update(busType1=1, isLast1="1", busType2="2", isLast2="0")
         if not matched:
             response["msgBody"]["itemList"][0]["arsId"] = "12345"
         return httpx2.Response(200, json=response)
 
-    calls, _, _ = setup({"getStationByUid": "seoul_bus_station_synthetic", "getArrInfoByRouteAll": bus_route})
+    def bus_station(request):
+        response = _load("seoul_bus_station_synthetic")
+        response["msgBody"]["itemList"][0].update(busType1="2", isLast1=0, busType2="1", isLast2="1")
+        return httpx2.Response(200, json=response)
+
+    calls, _, _ = setup({"getStationByUid": bus_station, "getArrInfoByRouteAll": bus_route})
     with TestClient(app) as client:
         body = client.get(_url("transit"), params={"mode": "bus"}).json()
         assert body["status"] == "ok"
         (arrival,) = body["stations"][0]["arrivals"]
         assert arrival["eta_s"] == 162
         assert arrival["crowding"] == ("여유" if matched else "unverified")
+        assert arrival["bus_type"] == ("low_floor" if matched else "articulated")
+        assert arrival["is_last"] is matched
     assert calls[0][1]["arsId"] == "12203"
 
 

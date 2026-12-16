@@ -1,5 +1,6 @@
 """A38: 저장된 5유형 판정과 사용자의 취향을 연결한 맞춤 추천."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -8,6 +9,7 @@ from sqlalchemy import text
 from api.auth.tokens import uses_auth_db
 from api.deps import AuthenticatedSession
 from api.errors import ApiError
+from api.ingestion.festivals.normalize import KST
 from api.schemas.festivals import RecommendedFestivalItem, RecommendedFestivalPage
 router = APIRouter()
 
@@ -51,7 +53,8 @@ async def recommended_festivals(
                  festival_id, tag, decision, score, coverage, evidence_quote, status
           FROM public.festival_tags
           WHERE tag = ANY(CAST(:tags AS text[]))
-          ORDER BY festival_id, tag, decided_at DESC, tag_id DESC
+          ORDER BY festival_id, tag, (prompt_version = 'five-types-v1.7') DESC NULLS LAST,
+                   decided_at DESC NULLS LAST, tag_id DESC
         ), matched AS (
           SELECT festival_id, max(score) AS score,
                  array_agg(tag ORDER BY tag) AS applied_tags,
@@ -63,7 +66,7 @@ async def recommended_festivals(
         )
         SELECT f.festival_id, f.title AS name, f.region_code, f.venue_name,
                f.latitude AS lat, f.longitude AS lng, f.start_date, f.end_date,
-               CASE WHEN f.start_date > CURRENT_DATE THEN 'upcoming' ELSE 'ongoing' END AS event_status,
+               CASE WHEN f.start_date > :today THEN 'upcoming' ELSE 'ongoing' END AS event_status,
                f.thumbnail_url, f.image_url, f.last_synced_at, m.score, m.applied_tags, m.reasons,
                EXISTS (SELECT 1 FROM public.festival_sources s
                        WHERE s.festival_id=f.festival_id AND s.source_id='admin'
@@ -71,10 +74,15 @@ async def recommended_festivals(
                count(*) OVER() AS total
         FROM public.festivals f JOIN matched m USING (festival_id)
         WHERE f.review_status='approved' AND f.published_at IS NOT NULL
-          AND f.event_status <> 'cancelled' AND f.end_date >= CURRENT_DATE
-        ORDER BY m.score DESC, f.start_date, f.festival_id
+          AND f.event_status <> 'cancelled' AND f.end_date >= :today
+        ORDER BY CASE WHEN f.start_date <= :today THEN 0 ELSE 1 END,
+                 CASE WHEN f.start_date > :today THEN f.start_date END,
+                 f.festival_id
         OFFSET :offset LIMIT :limit
-    """), {"tags": selected, "offset": (page - 1) * page_size, "limit": page_size})).mappings().all()
+    """), {
+        "tags": selected, "today": datetime.now(KST).date(),
+        "offset": (page - 1) * page_size, "limit": page_size,
+    })).mappings().all()
 
     items = [RecommendedFestivalItem(
         festival_id=row["festival_id"], name=row["name"], region_code=row["region_code"],
