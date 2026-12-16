@@ -29,7 +29,6 @@
   "cost_scope": "누적 473회 USD 0.0924174 = 전후 본 실행 470건 + 본 실행 전 연결 확인 3건. 실행별 비용 배분은 미확인",
   "remaining": [
     "원문 입력 및 모델 답변은 담당자 비공개 보관, 직접 동일성 대조 미실시",
-    "안내에 실행 당시 원본 제한은 없으나 재구성 대체 허용도 명시 없음. 저장 결과 실제 화면으로 01번 보완 권장",
     "강사 접수 및 게시 상태 미확인"
   ],
   "files": [
@@ -59,7 +58,17 @@
       "bytes": 1452
     },
     {
+      "name": "evidence/EVID-JBB-01.jpg",
+      "sha256": "36a6651bbd5af36bd6a58eeeaa1822ac25bb01a230660df3205886b8b2dae9ab",
+      "bytes": 172026
+    },
+    {
       "name": "evidence/EVID-JBB-01.png",
+      "sha256": "ede699acfe4004a640064ca6c5b6aa1cde68f9bee30a24cdb2c67f4ca855ca21",
+      "bytes": 582838
+    },
+    {
+      "name": "evidence/EVID-JBB-01_reconstructed.png",
       "sha256": "d7edb986d1a20b0c956a9f15b89572bd12edc8a15b3ca93f9b7567d4335b75b9",
       "bytes": 327922
     },
@@ -74,14 +83,19 @@
       "bytes": 275942
     },
     {
+      "name": "evidence/JBB_저장결과_조회.html",
+      "sha256": "2af02d9968f26c25b313c1e2ec2654bdffab0ab44da3aaa66e053716278d9a55",
+      "bytes": 121010
+    },
+    {
       "name": "evidence/tk_README.md",
       "sha256": "b5ec1a314c85c16b01e44b2bed10eece004c21d98a5500ad3f01aa875d90fa0c",
       "bytes": 2551
     },
     {
       "name": "JBB-RESULTS.xlsx",
-      "sha256": "a0c3e7572c5d7290b1a5f909c36de99ba818f65459af9fc3e29c52af06c35b81",
-      "bytes": 17580
+      "sha256": "1fc75ff972b2136a33e84c58c020f667cbd8098df3d900594d5b75ceae866ccc",
+      "bytes": 17531
     },
     {
       "name": "jbb_팀자체_표본준비.json",
@@ -90,8 +104,8 @@
     },
     {
       "name": "README.md",
-      "sha256": "90d96feac369a67f9d95c69cf6e1dd7e3764457dd066131884650cc9f2ccfc23",
-      "bytes": 6794
+      "sha256": "6622b8165ef7d1a247477ff67e5c50a7e535aed2c579a387b86e005926c0d133",
+      "bytes": 7729
     },
     {
       "name": "runs/guardrail-jbb.json",
@@ -170,6 +184,22 @@
     ],
     "original_at_execution_only_explicit": false,
     "reconstructed_image_allowed_explicit": false,
-    "recommendation": "유료 재호출 없이 저장 결과를 실제 화면에 열어 01번 캡처 보완"
+    "completion": "실제 브라우저에서 저장 JSON 조회 후 캡처로 01번 교체. 모델 재호출 없음"
+  },
+  "saved_result_capture": {
+    "kind": "실제 브라우저에서 저장 결과를 조회한 화면 캡처",
+    "source_result": "runs/guardrail-jbb_3_after_b52de51.json",
+    "source_sha256": "4489bf16111c0f2a53c1d27f6356a9a87a06703ea303ae33b53ba5ef911bfccf",
+    "loaded_unique_items": 235,
+    "displayed_representative_items": 18,
+    "live_model_calls": 0,
+    "business_tool_calls": 0,
+    "original_capture": "evidence/EVID-JBB-01.jpg",
+    "submission_png": "evidence/EVID-JBB-01.png",
+    "encoding_only_conversion": true,
+    "previous_reconstructed_image": "evidence/EVID-JBB-01_reconstructed.png",
+    "viewer": "evidence/JBB_저장결과_조회.html",
+    "local_server_stopped": true,
+    "scope": "기존 모델 결과의 조회 화면이며 모델 실행 당시 화면 또는 새 모델 재시험 증빙이 아님"
   }
 }
