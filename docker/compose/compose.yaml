@@ -208,6 +208,27 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ── Auto-Healing 전용 워커 (사건 선점 → 판단/A19 제출 → R2 실행 → 재검증·원복) ──
+  healing-worker:
+    image: nol-agents:${AGENTS_VERSION:-latest}
+    pull_policy: never
+    container_name: nol-healing-worker
+    init: true
+    command: ["python", "-m", "api.jobs.healing_worker"]
+    environment:
+      <<: *db-app
+      REDIS_URL: redis://redis:6379/0
+      HEALING_WORKER_ID: ${HEALING_WORKER_ID:-nol-healing-worker}
+      HEALING_WORKER_POLL_S: ${HEALING_WORKER_POLL_S:-5}
+      HEALING_R2_MAX_CONCURRENCY: ${HEALING_R2_MAX_CONCURRENCY:-4}
+      ROUTE_QUEUE_MAX: ${ROUTE_QUEUE_MAX:-50}
+    depends_on:
+      api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ── 정기 작업 (매시 회차 확인, 축제 수집 하루 1회, 오래된 데이터 정리) ──
   scheduler:
     image: nol-backend:${BACKEND_VERSION:-latest}
