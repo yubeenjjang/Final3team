@@ -1,0 +1,41 @@
+{
+  "status": "준비·미실행",
+  "log_replay": {
+    "source_url": null,
+    "dataset_name": null,
+    "dataset_version": null,
+    "file_sha256": null,
+    "normal_sample_ids": [],
+    "fault_sample_ids": [],
+    "window_definition": null,
+    "expected_labels_frozen": false,
+    "actual_results": [],
+    "detection_rate": null,
+    "false_positive_rate": null
+  },
+  "team_recovery": {
+    "scenario_proposal": "귀가 요청 과부하의 R2 조치와 재검증",
+    "incident_id": null,
+    "code_commit": null,
+    "action_limit": "실행 전 A18 최신 정책의 동시 한도·최대 시도·시간 한도를 고정",
+    "success_criterion": "같은 부하에서 유효 완료율·지연·거절·시간 초과를 재측정하고 기존 5분 정상 조건 확인",
+    "failure_end": "악화 시 원복, 근거 부족·한도 초과 시 보류 또는 운영자 인계",
+    "detected_at": null,
+    "normal_verified_at": null,
+    "ended_at": null,
+    "final_mode": null,
+    "recovery_time_s": null,
+    "worker_connected": false
+  },
+  "required_files": [
+    "DATA-SPEC-LOGHUB.xlsx",
+    "표본별 기대·실제 판정 결과표",
+    "Loghub 재생 화면",
+    "같은 사건의 팀 복구 실행·정상 확인 화면"
+  ],
+  "notes": [
+    "기존 W106·합성 A-2를 Loghub 원본으로 표시하지 않음",
+    "예약 성공을 복구 성공으로 집계하지 않음",
+    "실제 원본 선택 전에는 표본 ID·건수·판정을 만들어 넣지 않음"
+  ]
+}
