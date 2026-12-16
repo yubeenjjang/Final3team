@@ -137,7 +137,7 @@ def ephemeral_postgres_urls() -> dict[str, str]:
             raise RuntimeError("일회용 PostgreSQL 준비 시간 초과")
 
         applied = migrate.apply_migrations(admin_dsn)
-        assert len(applied) == 35, f"001~035 순차 적용 예상과 다름: {len(applied)}"
+        assert len(applied) == 37, f"001~037 순차 적용 예상과 다름: {len(applied)}"
 
         with psycopg.connect(admin_dsn, autocommit=True) as conn:
             conn.execute(f"ALTER ROLE noldaga_app WITH LOGIN PASSWORD '{app_pw}'")
