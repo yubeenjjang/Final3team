@@ -26,6 +26,9 @@ _NETWORK_CALLS = {
         "getaddrinfo", "gethostbyname", "gethostbyname_ex", "gethostbyaddr", "getnameinfo",
     },
 }
+# 앱을 프로세스 안에서 부르는 전송(네트워크를 쓰지 않음). 클라이언트에 transport=로 바로 넘길 때만 허용한다.
+_IN_PROCESS_TRANSPORTS = {"httpx.ASGITransport", "httpx2.ASGITransport", "httpx.WSGITransport", "httpx2.WSGITransport"}
+
 _REAL_API_MODULES = {
     "providers/kakao.py", "providers/tmap.py", "providers/tourapi.py",
     "providers/seoul_citydata.py", "providers/seoul_road_traffic.py", "providers/seoul_metro_elevators.py",
@@ -199,13 +202,25 @@ def _network_calls(source: str) -> list[tuple[int, str]]:
             aliases.update(
                 (entry.asname or entry.name, f"{node.module}.{entry.name}") for entry in node.names
             )
+    def resolve(expr: ast.expr) -> str:
+        root, _, rest = _call_path(expr).partition(".")
+        return ".".join(part for part in (aliases.get(root, root), rest) if part)
+
+    def in_process(call: ast.Call) -> bool:
+        return any(
+            keyword.arg == "transport" and isinstance(keyword.value, ast.Call)
+            and resolve(keyword.value.func) in _IN_PROCESS_TRANSPORTS
+            for keyword in call.keywords
+        )
+
     violations = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            root, _, rest = _call_path(node.func).partition(".")
-            path = ".".join(part for part in (aliases.get(root, root), rest) if part)
+            path = resolve(node.func)
             module, _, member = path.rpartition(".")
             if member in _NETWORK_CALLS.get(module, ()):
+                if member in {"Client", "AsyncClient"} and in_process(node):
+                    continue  # 예: httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app))
                 violations.append((node.lineno, path))
     return violations
 
@@ -230,6 +245,25 @@ def test_R5_no_external_calls() -> None:
     "import socket as net\nnet.create_connection(address)",
 ])
 def test_R5_detects_network_calls_in_mock_code(code: str) -> None:
+    assert _network_calls(code)
+
+
+@pytest.mark.parametrize("code", [
+    "import httpx2\nhttpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url='http://testserver')",
+    "import httpx as h\nh.Client(transport=h.WSGITransport(app=app))",
+    "from httpx2 import AsyncClient, ASGITransport\nAsyncClient(transport=ASGITransport(app=app))",
+])
+def test_R5_allows_in_process_app_clients(code: str) -> None:
+    assert not _network_calls(code)
+
+
+@pytest.mark.parametrize("code", [
+    "import httpx2\nhttpx2.AsyncClient(transport=httpx2.AsyncHTTPTransport())",
+    "import httpx2\ntransport = httpx2.ASGITransport(app=app)\nhttpx2.AsyncClient(transport=transport)",
+    "import httpx2\nhttpx2.AsyncClient(transport=httpx2.ASGITransport(app=app))\nhttpx2.get(source_url)",
+    "import requests\nrequests.Session(transport=httpx2.ASGITransport(app=app))",
+])
+def test_R5_still_flags_network_beside_in_process_clients(code: str) -> None:
     assert _network_calls(code)
 
 
