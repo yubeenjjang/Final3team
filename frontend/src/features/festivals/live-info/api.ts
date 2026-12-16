@@ -40,6 +40,8 @@ export interface TransitArrival {
   eta_s?: number | null;
   message?: string | null;
   remaining_stops?: number | null;
+  bus_type?: "general" | "low_floor" | "articulated" | null;
+  is_last?: boolean | null;
   crowding?: "여유" | "보통" | "혼잡" | "unverified" | null;
 }
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Accessibility, ArrowLeftRight, BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront, UsersRound, Zap } from "lucide-react";
 import {
   KakaoMap,
@@ -6,6 +6,7 @@ import {
   type KakaoMapPoint,
   type KakaoMapStyledPolyline,
 } from "@/components/KakaoMap";
+import { getReturnRoute, readRouteAccess } from "./api";
 import type { CrowdObservationV2, ElevatorStatus, ReadyRoute, RouteCandidate, RouteLeg, RoutePoint, RouteStop } from "./api";
 import { recommendationForRoute } from "./routeComparisonFallback";
 import { MAP_PALETTE, SUBWAY_LINE_COLORS } from "@/lib/mapPalette";
@@ -312,6 +313,27 @@ function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: 
   showCrowd: boolean;
   showAccessibilityDetails: boolean;
 }) {
+  const [boardingCandidate, setBoardingCandidate] = useState<RouteCandidate>();
+  const hasBusLeg = candidate.legs.some(leg => leg.mode === "bus");
+  useEffect(() => {
+    if (!hasBusLeg || route.direction === "visit" || !/^c[1-9][0-9]*$/.test(candidate.candidate_id)
+      || candidate.mode_evidence?.boarding_info) return;
+    const access = route.route_access_token
+      ? { id: route.route_request_id, token: route.route_access_token }
+      : readRouteAccess(route.route_request_id);
+    if (!access) return;
+    const controller = new AbortController();
+    void getReturnRoute(access, controller.signal, candidate.candidate_id).then(result => {
+      if (!controller.signal.aborted && result.route_status === "ready") {
+        setBoardingCandidate(result.route_candidates.find(item => item.candidate_id === candidate.candidate_id));
+      }
+    }).catch(() => {
+      // The base itinerary remains available when boarding data cannot be fetched.
+    });
+    return () => controller.abort();
+  }, [candidate.candidate_id, candidate.mode_evidence?.boarding_info, route.direction, route.route_request_id, route.route_access_token, hasBusLeg]);
+  const boarding = candidate.mode_evidence?.boarding_info ??
+    (boardingCandidate?.candidate_id === candidate.candidate_id ? boardingCandidate.mode_evidence?.boarding_info : undefined);
   return (
     <div className="border-t border-line-light bg-surface px-4 pb-4 pt-3" data-testid={`route-detail-${candidate.candidate_id}`}>
       <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-muted">
@@ -329,6 +351,7 @@ function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: 
           const transit = TRANSIT_MODES.has(leg.mode);
           const stops = leg.stops ?? [];
           const firstStop = stops[0];
+          const arrivals = boarding?.legs.find(item => item.leg_index === legIndex)?.arrivals ?? [];
           const lastStop = stops.at(-1);
           const elevators = leg.mode === "subway" ? candidate.elevator_status : undefined;
           const boardElevator = findStopElevator(elevators, firstStop, leg.line, "board");
@@ -358,6 +381,17 @@ function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: 
                   </span>
                 </div>
 
+                {arrivals.some(arrival => arrival.bus_type || arrival.is_last) && (
+                  <ul className="mt-1 flex flex-wrap gap-2 text-xs text-muted" aria-label="탑승 정보">
+                    {arrivals.filter(arrival => arrival.bus_type || arrival.is_last).map(arrival => (
+                      <li className="rounded-chip bg-surface px-2 py-0.5" key={arrival.arrival_order}>
+                        {arrival.arrival_order}번 도착
+                        {arrival.bus_type && " · " + { general: "일반버스", low_floor: "저상버스", articulated: "굴절버스" }[arrival.bus_type]}
+                        {arrival.is_last === true && " · 막차"}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {leg.mode === "walk" ? (
                   <p className="mt-1.5 text-xs leading-relaxed text-muted">
                     <b className="text-ink">{walkStart}</b>에서 <b className="text-ink">{walkEnd}</b>까지 걸어서 이동

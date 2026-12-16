@@ -93,6 +93,16 @@ export interface RouteCandidate {
   unverified_segments?: { type: string; reason: string }[] | null;
   crowd_evidence?: { status?: string; score?: number | null; coverage?: number | null };
   crowd_evidence_v2?: CrowdEvidenceV2 | null;
+  mode_evidence?: { boarding_info?: { legs: BoardingLeg[] } | null } | null;
+}
+
+interface BoardingLeg {
+  leg_index: number;
+  arrivals: {
+    arrival_order: number;
+    bus_type?: "general" | "low_floor" | "articulated" | null;
+    is_last?: boolean | null;
+  }[];
 }
 
 export interface CrowdObservationV2 {
@@ -142,6 +152,7 @@ interface RouteResponse {
 
 export interface ReadyRoute extends RouteResponse {
   route_status: "ready";
+  route_access_token?: string;
   completed_valid_route: boolean;
   route_preference: RoutePreference;
   travel_mode: ReturnRouteRequest["travel_mode"];
@@ -182,25 +193,37 @@ export function submitReturnRoute(
   return submitRoute("return", body, scenario, signal);
 }
 
-export function submitRoute(
+export async function submitRoute(
   direction: RouteDirection,
   body: ReturnRouteRequest,
   scenario: MockScenario,
   signal: AbortSignal,
 ): Promise<RouteSubmission> {
-  return apiPost<RouteSubmission>(`/routes/${direction}`, body, {
+  let responseToken: string | null = null;
+  const route = await apiPost<RouteSubmission>(`/routes/${direction}`, body, {
     headers: scenario ? { "X-Mock-Scenario": scenario } : undefined,
+    onResponseHeaders: headers => { responseToken = headers.get("X-Route-Access-Token"); },
     signal,
     timeoutMs: 10_000,
   });
+  if ("route_access_token" in route && route.route_access_token) {
+    try {
+      storeRouteAccess({ id: route.route_request_id, token: route.route_access_token });
+    } catch {
+      // Results can still be opened with the access token held by the view.
+    }
+  }
+  return direction === "return" && route.route_status === "ready" && responseToken
+    ? { ...route, route_access_token: responseToken } : route;
 }
 
-export function getReturnRoute(access: RouteAccess, signal: AbortSignal): Promise<RouteStatus> {
-  return getRoute("return", access, signal);
+export function getReturnRoute(access: RouteAccess, signal: AbortSignal, candidateId?: string): Promise<RouteStatus> {
+  return getRoute("return", access, signal, candidateId);
 }
 
-export function getRoute(direction: RouteDirection, access: RouteAccess, signal: AbortSignal): Promise<RouteStatus> {
+export function getRoute(direction: RouteDirection, access: RouteAccess, signal: AbortSignal, candidateId?: string): Promise<RouteStatus> {
   return apiGet<RouteStatus>(`/routes/${direction}/${encodeURIComponent(access.id)}`, {
+    query: candidateId ? { candidate_id: candidateId } : undefined,
     headers: { "X-Route-Access-Token": access.token },
     signal,
     timeoutMs: 10_000,

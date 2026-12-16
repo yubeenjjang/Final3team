@@ -31,6 +31,7 @@ _WINDOW = timedelta(seconds=10)
 _OFFERED = 24
 _CAPACITY = 4
 _FAULT_WINDOWS = 6
+_ROUTE_RAMP_SECONDS = (0.65, 1.7)
 _VALIDATION_WINDOWS = 3
 _ACTIONS = {"duplicate_work": "singleflight_enable", "capacity": "bounded_queue_adjust",
             "crowd_upstream": "valid_cache_serve"}
@@ -47,6 +48,8 @@ class LocalRecoveryTrial:
     scenario: TrialScenario = "A2"
     duration_s: int = 120
     judge_mode: Literal["rules", "model"] = "rules"
+    warning_only: bool = False
+    _warning_cleared: bool = False
     trial_id: UUID = field(default_factory=uuid4)
     _lock: Lock = field(default_factory=Lock, repr=False)
     _stop: Event = field(default_factory=Event, repr=False)
@@ -55,6 +58,7 @@ class LocalRecoveryTrial:
     _released_at: datetime | None = None
     _series: list[dict] = field(default_factory=list)
     _incident_id: str | None = None
+    _early_warning: dict | None = None
     _status: str = "running"
     _observed_windows: int = 0
 
@@ -63,6 +67,9 @@ class LocalRecoveryTrial:
             return {
                 "trial_id": self.trial_id,
                 "incident_id": self._incident_id,
+                "early_warning": self._early_warning,
+                "warning_only": self.warning_only,
+                "warning_cleared": self._warning_cleared,
                 "status": self._status,
                 "scenario": self.scenario,
                 "judge_mode": self.judge_mode,
@@ -73,7 +80,7 @@ class LocalRecoveryTrial:
                 "threshold_ms": _THRESHOLD_MS,
                 "validation_windows": _VALIDATION_WINDOWS,
                 "observed_windows": self._observed_windows,
-                "required_windows": 3 if self.scenario.startswith("B") else _FAULT_WINDOWS,
+                "required_windows": 3 if self.warning_only or self.scenario.startswith("B") else _FAULT_WINDOWS + (len(_ROUTE_RAMP_SECONDS) if self.scenario in {"A1", "A2"} else 0),
             }
 
     def stop(self) -> bool:
@@ -162,6 +169,7 @@ class LocalRecoveryTrial:
         if self.scenario not in {"A1", "A2"}:
             self._run_crowd(actor, start, simulation_id)
             return
+        route_windows = len(_ROUTE_RAMP_SECONDS) + (1 if self.warning_only else _FAULT_WINDOWS)
         baseline: list[RouteMetricInput] = []
         with store.transaction() as db:
             db.execute(text("""
@@ -171,11 +179,38 @@ class LocalRecoveryTrial:
                 VALUES (:id, :id, 'A1', :scenario, :concurrency,
                         :offered, :duration, :unique, 'cold', 'local-live-trial', :started)
             """), {
-                "id": simulation_id, "concurrency": _OFFERED, "offered": _OFFERED * _FAULT_WINDOWS,
-                "duration": int(_WINDOW.total_seconds()) * _FAULT_WINDOWS, "started": start,
+                "id": simulation_id, "concurrency": _OFFERED, "offered": _OFFERED * (route_windows - 1) + _CAPACITY if self.warning_only else _OFFERED * route_windows,
+                "duration": int(_WINDOW.total_seconds()) * route_windows, "started": start,
                 "scenario": "duplicate_keys" if self.duplicate else "unique_keys",
                 "unique": 1 if self.duplicate else _OFFERED,
             })
+
+        ramp: list[RouteMetricInput] = []
+        for delay in _ROUTE_RAMP_SECONDS:
+            self._wait_until(start)
+            samples = _sample(recovered=False, duplicate=self.duplicate, overload_delay=delay)
+            row = _metric(start, "fault", samples, duplicate=self.duplicate)
+            start += _WINDOW
+            self._wait_until(start)
+            ramp.append(row)
+            self._observe(row)
+        first_p95, latest_p95 = (row.p95_ms for row in ramp)
+        if first_p95 is not None and latest_p95 is not None and first_p95 + 500 <= latest_p95 < _THRESHOLD_MS:
+            with self._lock:
+                self._early_warning = {"at": healing.now().isoformat(), "from_p95_ms": first_p95, "p95_ms": latest_p95}
+
+        if self.warning_only:
+            self._wait_until(start)
+            samples = _sample(recovered=False, duplicate=self.duplicate, offered=_CAPACITY)
+            eased = _metric(start, "fault", samples, duplicate=self.duplicate)
+            self._wait_until(start + _WINDOW)
+            self._observe(eased)
+            with self._lock:
+                self._warning_cleared = (
+                    self._early_warning is not None and eased.p95_ms is not None
+                    and latest_p95 is not None and eased.p95_ms <= latest_p95 - 500
+                )
+            return
 
         windows: list[dict] = []
         fault: list[RouteMetricInput] = []
@@ -202,16 +237,23 @@ class LocalRecoveryTrial:
             raise RuntimeError("Local overload was not detected")
 
         before_rate = sum(row.valid_completed_count for row in fault[-3:]) / (3 * _OFFERED)
+        detected_at = healing.now()
+        warning = self._early_warning
+        if warning:
+            lead_seconds = max(0, int((detected_at - datetime.fromisoformat(warning["at"])).total_seconds()))
+            warning = {**warning, "lead_seconds": lead_seconds}
         incident_id = healing.record_detection(
+            detected_at=detected_at,
             detection=incident.model_copy(update={"upstream_status": "normal"}),
             detection_rule="로컬 시험 · p95 3,000 ms 초과 30초 지속",
-            metrics=[*baseline, *fault], simulation_id=simulation_id, test_mode=True,
+            metrics=[*ramp, *baseline, *fault], simulation_id=simulation_id, test_mode=True,
             metrics_baseline={"kind": "measured_low_load_control", "p95_ms": max(row.p95_ms for row in baseline),
                               "valid_route_rate": sum(row.valid_completed_count for row in baseline) / (3 * _CAPACITY)},
-            metrics_before={"valid_route_rate": before_rate},
+            metrics_before={"valid_route_rate": before_rate, **({"early_warning": warning} if warning else {})},
         )
         with self._lock:
             self._incident_id = incident_id
+            self._early_warning = warning
 
         facts = healing.build_diagnosis_input(incident_id)
         if facts is None:
@@ -507,7 +549,8 @@ def _trial_festival_id() -> str:
     return festival_id
 
 
-async def _sample_requests(recovered: bool, duplicate: bool, offered: int = _OFFERED) -> Samples:
+async def _sample_requests(recovered: bool, duplicate: bool, offered: int = _OFFERED,
+                           overload_delay: float = 4.2) -> Samples:
     import httpx2
     from api.errors import ApiError
     from api.main import app
@@ -528,8 +571,8 @@ async def _sample_requests(recovered: bool, duplicate: bool, offered: int = _OFF
         peak = max(peak, active)
         overloaded = active > _CAPACITY
         try:
-            await asyncio.sleep(4.2 if overloaded else 0.25)
-            if overloaded and ordinal > offered - 2:
+            await asyncio.sleep(overload_delay if overloaded else 0.25)
+            if overloaded and overload_delay >= 4.2 and ordinal > offered - 2:
                 raise ApiError(503, "ROUTE_OVERLOADED", "격리 시험 공급원의 처리 한도를 넘었습니다.")
             return await load()
         finally:
@@ -577,8 +620,8 @@ async def _sample_requests(recovered: bool, duplicate: bool, offered: int = _OFF
     return Samples(samples, peak, calls, offered, queue_peak)
 
 
-def _sample(*, recovered: bool, duplicate: bool, offered: int = _OFFERED) -> Samples:
-    return asyncio.run(_sample_requests(recovered, duplicate, offered))
+def _sample(*, recovered: bool, duplicate: bool, offered: int = _OFFERED, overload_delay: float = 4.2) -> Samples:
+    return asyncio.run(_sample_requests(recovered, duplicate, offered, overload_delay))
 
 
 def _metric(at: datetime, phase, samples: Samples, *, duplicate: bool) -> RouteMetricInput:

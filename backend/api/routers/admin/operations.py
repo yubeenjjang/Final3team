@@ -23,6 +23,7 @@ class LocalTrialRequest(BaseModel):
     scenario: TrialScenario = "A2"
     duration_s: Literal[30, 90, 120, 180] = 120
     judge_mode: Literal["rules", "model"] = "rules"
+    warning_only: bool = False
 
 
 def require_local_lab(_: TrialAdmin) -> None:
@@ -78,7 +79,10 @@ async def start_local_trial(admin: TrialAdmin, body: LocalTrialRequest):
     async with _lock:
         if any(not task.done() for task in _tasks):
             raise ApiError(409, "HEALING_LAB_BUSY", "다른 시험이 진행 중입니다.")
-        trial = LocalRecoveryTrial(scenario=body.scenario, duration_s=body.duration_s, judge_mode=body.judge_mode)
+        if body.warning_only and body.scenario not in {"A1", "A2"}:
+            raise HTTPException(status_code=422, detail="조짐만 보기는 A-1과 A-2에서 사용할 수 있습니다.")
+        trial = LocalRecoveryTrial(scenario=body.scenario, duration_s=body.duration_s,
+                                   judge_mode=body.judge_mode, warning_only=body.warning_only)
         _latest_trial = trial
         task = asyncio.create_task(asyncio.to_thread(trial.execute, admin.claims.user_id))
         _tasks.add(task)
