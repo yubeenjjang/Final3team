@@ -49,6 +49,10 @@ if candidate := job["submission_candidate"]:
 
 후속 대조 정정: 아래 31건은 기존 실행 기록이다. 연결된 출력 파일에 정상 pytest 결과 대신 WSL 실행 오류와 깨진 문자가 저장된 것을 확인했다. 이 출력은 유효 증빙으로 사용하지 않는다. 새 격리 DB에서 재실행하고 정상 원출력을 확보해야 하며, 정정 시점에 DB 재실행을 완료한 것은 아니다.
 
+재확인 완료: `dayoung bd2d1c5` 코드에서 새 임시 PostgreSQL 컨테이너에 001~037을 적용하고 같은 세 시험 파일을 실행해 **31건 통과·실패 0건·경고 1건(2.38초)**을 확인했다. pytest-asyncio 안내도 있었다. [보존 실행기](Healing_Worker_격리DB_재실행.sh) 자체로 확인한 신규 실행이며 이전 결과와 합산하지 않는다. 출력 파일은 이번 정상 UTF-8 로그로 교체했다. 공용 DB·실제 모델·실제 공급원 호출은 없었고 실행기 종료 시 임시 컨테이너를 정지했다.
+
+저장소 루트의 WSL/Linux에서 `bash "Docs/Step 4/evidence/Healing_Worker_격리DB_재실행.sh"`로 실행한다. Docker·python3·uv가 필요하며 실행기는 `/home/dy/.local/bin/uv`를 사용하므로 다른 환경에서는 해당 경로를 맞춘다. DB 이미지는 `HEALING_TEST_DB_IMAGE`로 지정할 수 있고 기본값은 `pgvector/pgvector:pg17`이다. 이번 실행은 기존 로컬 pgvector 이미지를 이 변수로 지정했다. 임시 DB는 포트를 공개하지 않으며 생성한 컨테이너 안에서만 시험한다.
+
 ```bash
 python -m pytest backend/tests/api/test_healing_agent_claim.py \
   backend/tests/api/test_healing_agent_backend.py \
