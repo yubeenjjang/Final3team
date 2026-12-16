@@ -137,14 +137,14 @@ class DiscoverFestivalPage(FestivalPage):
 
 
 class RecommendedFestivalItem(FestivalListItem):
-    score: int
+    score: int | None
     applied_tags: list[str]
     recommendation_reason: list[str]
 
 
 class RecommendedFestivalPage(BaseModel):
     items: list[RecommendedFestivalItem]
-    score_version: str = "five-types-v1.1"
+    score_version: str = "five-types-v1.7"
     total: int
     page: int
     page_size: int

@@ -118,3 +118,12 @@ def test_existing_route_does_not_hijack_new_festival_question(monkeypatch):
     assert result.answer == "새 축제 검색 결과"
     supervisor.run.assert_not_called()
     festival.run.assert_called_once()
+
+
+def test_mixed_route_weather_question_does_not_fall_back_to_legacy(monkeypatch):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "false")
+    supervisor, festival = Mock(), Mock()
+    result = SupervisorWorkerRunner(supervisor, festival).run(job("귀가 길과 날씨 알려줘"), Mock())
+    assert "한 가지씩" in result.answer
+    supervisor.run.assert_not_called()
+    festival.run.assert_not_called()

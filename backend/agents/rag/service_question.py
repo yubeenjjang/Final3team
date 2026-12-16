@@ -8,7 +8,7 @@ import os
 from contextlib import closing
 from datetime import datetime, timezone
 
-from agents.rag.answer_question import answer_festival_question
+from agents.rag.answer_question import answer_app_guide_question, answer_festival_question
 from api.festival_visibility import PUBLIC_FESTIVAL_SQL
 
 
@@ -41,9 +41,25 @@ def answer_published_festival_question(
     )
 
 
+def answer_current_app_guide_question(
+    connection, *, question: str, as_of: datetime,
+    embedding_version: str, api_key: str, generate=None,
+) -> dict:
+    """Use only the server's configured guide version, never a client value."""
+    app_version = os.environ.get("APP_GUIDE_VERSION", "").strip()
+    if not app_version:
+        raise ValueError("APP_GUIDE_VERSION must be configured on the server")
+    return answer_app_guide_question(
+        connection, app_version=app_version, question=question, as_of=as_of,
+        embedding_version=embedding_version, api_key=api_key, generate=generate,
+    )
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Check a published festival's approved RAG answer")
-    parser.add_argument("--festival-id", required=True)
+    parser = argparse.ArgumentParser(description="Check an approved RAG answer")
+    scope = parser.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--festival-id")
+    scope.add_argument("--app-guide", action="store_true")
     parser.add_argument("--question", required=True)
     parser.add_argument("--embedding-version", required=True)
     args = parser.parse_args()
@@ -66,11 +82,13 @@ def main() -> None:
     })
     try:
         with closing(engine.raw_connection()) as connection:
-            result = answer_published_festival_question(
-                connection, festival_id=args.festival_id, question=args.question,
-                as_of=datetime.now(timezone.utc), embedding_version=args.embedding_version,
-                api_key=key,
-            )
+            common = {"question": args.question, "as_of": datetime.now(timezone.utc),
+                      "embedding_version": args.embedding_version, "api_key": key}
+            if args.app_guide:
+                result = answer_current_app_guide_question(connection, **common)
+            else:
+                result = answer_published_festival_question(
+                    connection, festival_id=args.festival_id, **common)
     except (psycopg.Error, SQLAlchemyError):
         raise SystemExit("RAG service database check failed; inspect DB connection and approved documents") from None
     finally:

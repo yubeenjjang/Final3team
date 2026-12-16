@@ -6,7 +6,7 @@ tool budgets. This module does not call administrative or recovery APIs.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from agents.conversation_memory import ConversationMemory, advance_memory
@@ -18,7 +18,7 @@ from agents.roles.route import RouteAgent, RouteRequest
 class SupervisorRequest:
     intent: str
     festival_id: str | None = None
-    destination: dict[str, Any] | None = None
+    destination: dict[str, Any] | None = field(default=None, repr=False)
     travel_mode: str = "transit"
     route_preference: str = "fastest"
     query: str | None = None

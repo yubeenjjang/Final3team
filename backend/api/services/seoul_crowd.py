@@ -63,7 +63,9 @@ class SeoulCrowdService:
     def _quota(self) -> QuotaGuard:
         return QuotaGuard(now=self._now, crowd=True)
 
-    async def get_crowd(self, festival_id: str, *, bypass_cache: bool = False) -> RealCrowdResponse:
+    async def get_crowd(self, festival_id: str, *, bypass_cache: bool = False,
+                        cache_only: bool = False) -> RealCrowdResponse:
+        """cache_only=True면 메모리 캐시에 있는 값만 쓰고 서울시 API는 부르지 않는다(없으면 unavailable)."""
         festival = await find_festival(festival_id)
         if festival is None:
             raise ApiError(404, "FESTIVAL_NOT_FOUND", "축제를 찾을 수 없습니다.")
@@ -125,7 +127,8 @@ class SeoulCrowdService:
                 selected_codes.add(area.code)
 
         response.nearby_areas = await asyncio.gather(
-            *(self.get_area(area, distance, bypass_cache=bypass_cache) for area, distance in matches)
+            *(self.get_area(area, distance, bypass_cache=bypass_cache, cache_only=cache_only)
+              for area, distance in matches)
         )
         successful = [area for area in response.nearby_areas if area.data is not None]
         if not successful:
@@ -158,11 +161,11 @@ class SeoulCrowdService:
         return response
 
     async def get_area(self, area: SeoulArea, distance: float = 0.0, *, bypass_cache: bool = False,
-                       cancel_orphaned_on_cancel: bool = False,
+                       cache_only: bool = False, cancel_orphaned_on_cancel: bool = False,
                        metrics: dict[str, object] | None = None) -> NearbyCrowdArea:
         """Return a bounded, status-bearing reading for an official Seoul area."""
         try:
-            return await self._area_result(area, distance, bypass_cache=bypass_cache,
+            return await self._area_result(area, distance, bypass_cache=bypass_cache, cache_only=cache_only,
                                            cancel_orphaned_on_cancel=cancel_orphaned_on_cancel, metrics=metrics)
         except Exception:
             return NearbyCrowdArea(
@@ -206,11 +209,11 @@ class SeoulCrowdService:
         return fallback.model_copy(update={"last_success_used": True, "latest_fetch_failed": True})
 
     async def _area_result(self, area: SeoulArea, distance: float, *, bypass_cache: bool = False,
-                           cancel_orphaned_on_cancel: bool = False,
+                           cache_only: bool = False, cancel_orphaned_on_cancel: bool = False,
                            metrics: dict[str, object] | None = None) -> NearbyCrowdArea:
         distance_m = max(0.1, round(distance, 1)) if distance > 0 else 0.0
         center, boundary = build_crowd_geometry(*area_geometry(area))
-        reading, fallback = await self._reading(area.code, bypass_cache=bypass_cache,
+        reading, fallback = await self._reading(area.code, bypass_cache=bypass_cache, cache_only=cache_only,
                                                 cancel_orphaned_on_cancel=cancel_orphaned_on_cancel,
                                                 metrics=metrics)
         if isinstance(reading, SourceError):
@@ -246,7 +249,7 @@ class SeoulCrowdService:
         )
 
     async def _reading(self, area_code: str, *, bypass_cache: bool = False,
-                       cancel_orphaned_on_cancel: bool = False,
+                       cache_only: bool = False, cancel_orphaned_on_cancel: bool = False,
                        metrics: dict[str, object] | None = None) -> tuple[PopulationReading | SourceError, bool]:
         today = as_kst(self._now()).date()
         if today != self._failure_day:
@@ -258,6 +261,10 @@ class SeoulCrowdService:
             if metrics is not None:
                 metrics["cache_hit_count"] = int(metrics.get("cache_hit_count", 0)) + 1
             return cached[1], False
+        if cache_only:  # 외부 호출 없이 끝낸다: 지난 값이 45분 안이면 쓰고, 아니면 모름
+            if cached is not None and timedelta(0) <= as_kst(self._now()) - cached[1].observed_at <= _STALE_AFTER:
+                return cached[1], True
+            return SourceError(code="SOURCE_STALE", message="저장된 혼잡 정보가 없어요.", retryable=True), False
         cooldown = self._failures.get(area_code)
         if not bypass_cache and cooldown and self._clock() < cooldown[1]:
             if cached is not None and timedelta(0) <= as_kst(self._now()) - cached[1].observed_at <= _STALE_AFTER:

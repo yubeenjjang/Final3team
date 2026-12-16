@@ -27,6 +27,8 @@ class SupervisorWorkerRunner:
         context = job.query.context
         lane = classify_a06_message(job.query.message,
                                     route_request_id=context.route_request_id)
+        if lane == "clarify":
+            return AgentResult(answer="확인할 내용을 한 가지씩 말씀해 주세요.")
         memory = ConversationMemory(festival_id=context.festival_id)
         intent = prepare_user_handoff(job.query.message, memory,
                                       route_request_id=context.route_request_id)
@@ -40,10 +42,14 @@ class SupervisorWorkerRunner:
                 ConversationMemory(festival_id=context.festival_id),
             )
             return AgentResult(answer=result.answer, route_request_id=result.route_request_id)
-        destination = (self.destination_for(job) if self.destination_for
-                       else getattr(context, "destination", None))
-        if destination is not None and hasattr(destination, "model_dump"):
-            destination = destination.model_dump(exclude_none=True)
+        try:
+            destination = (self.destination_for(job) if self.destination_for
+                           else getattr(context, "destination", None))
+            if destination is not None and hasattr(destination, "model_dump"):
+                destination = destination.model_dump(exclude_none=True)
+        except Exception:
+            return AgentResult(answer="목적지 정보를 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요.",
+                               error_code="DESTINATION_UNAVAILABLE", retryable=True)
         result = run_user_handoff(
             self.supervisor, job.query.message,
             ConversationMemory(festival_id=context.festival_id),

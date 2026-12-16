@@ -229,6 +229,10 @@ services:
       SEOUL_OPEN_API_KEY: ${SEOUL_OPEN_API_KEY:-}
       KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
       WITHDRAWAL_LOG_PATH: /var/lib/noldaga/withdrawals.jsonl
+      FIVE_TYPES_AUTO: ${FIVE_TYPES_AUTO:-}
+      FIVE_TYPES_DAILY_MAX_CALLS: ${FIVE_TYPES_DAILY_MAX_CALLS:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      FIVE_TYPES_MODEL: ${FIVE_TYPES_MODEL:-}
     volumes:
       - nol-state:/var/lib/noldaga
     depends_on:
