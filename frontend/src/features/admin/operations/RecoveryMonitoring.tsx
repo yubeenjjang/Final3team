@@ -93,7 +93,7 @@ export function RecoveryMonitoring() {
 
 
 type ActionCounts = Partial<Record<"retry_calls" | "blocked_calls" | "half_open_probes" | "half_open_failures", number>>;
-type EarlyWarning = { at: string; from_p95_ms: number; p95_ms: number; lead_seconds?: number };
+type EarlyWarning = { at: string; from_p95_ms?: number; p95_ms?: number; signal?: string; lead_seconds?: number };
 type TrialPoint = { at: string; phase: "fault" | "after_action"; p95_ms: number | null;
   valid_rate: number; provider_calls: number; peak: number; signal?: string | null; action_counts?: ActionCounts };
 type TrialState = {
@@ -111,6 +111,7 @@ type TrialState = {
     threshold_ms: number;
     early_warning?: EarlyWarning | null;
     warning_only?: boolean;
+    skip_warning?: boolean;
     warning_cleared?: boolean;
     expires_at: string | null;
     released_at: string | null;
@@ -119,6 +120,7 @@ type TrialState = {
   } | null;
 };
 const trialPath = "/admin/operations/local-recovery-trial";
+const trialFlows = { warning: "조짐 후 정상화", full: "조짐 후 장애 발생", sudden: "조짐 없이 장애 발생" };
 const trialSteps = [
   { event: "detected", title: "장애 감지", owner: "Backend" },
   { event: "diagnosis_recorded", title: "원인 진단", owner: "Diagnosis" },
@@ -126,14 +128,6 @@ const trialSteps = [
   { event: "applied", title: "복구 실행", owner: "Executor" },
   { event: "validated", title: "복구 결과 검증", owner: "Backend" },
 ];
-const stepDescriptions = [
-  "장애가 계속되는지 요청 결과를 구간별로 확인하고 있어요.",
-  "수집한 오류와 응답 기록을 살펴보고 어디에서 문제가 생겼는지 확인하고 있어요.",
-  "진단 결과를 바탕으로 지금 적용할 수 있는 복구 방법을 고르고 있어요.",
-  "선택한 복구 방법을 시험 환경에 적용하고 있어요.",
-  "복구한 뒤 요청을 다시 보내 서비스가 응답을 유지하는지 확인하고 있어요.",
-];
-
 const trialEndDescriptions = {
   manual: "관리자가 시험을 중단해 장애 주입을 해제했어요.",
   automatic: "최대 주입 시간이 지나 장애 주입을 자동으로 해제했어요.",
@@ -190,19 +184,26 @@ function LocalRecoveryTrialCard() {
   );
   const incident = detail.result?.data?.incident_id === trial?.incident_id ? detail.result?.data : undefined;
   const [duration, setDuration] = useState(180);
-  const [warningOnly, setWarningOnly] = useState(false);
+  const [flow, setFlow] = useState<keyof typeof trialFlows>("full");
   const [busy, setBusy] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [error, setError] = useState("");
   const running = trial?.status === "running";
   const events = incident?.status_history ?? [];
   const finished = new Set(events.map(event => event.note));
+  const recordedSteps = events.flatMap(event => {
+    const step = trialSteps.find(item => item.event === event.note);
+    return step ? [step] : [];
+  }).filter((step, index, steps) => steps.findIndex(item => item.event === step.event) === index);
   const trialId = trial?.trial_id;
-  const confirmedCount = trialSteps.filter(step => finished.has(step.event)).length;
+  const confirmedCount = recordedSteps.length;
   const [playback, setPlayback] = useState<{ id: string; count: number } | null>(null);
   const shownCount = playback?.id === trialId ? (playback?.count ?? 0) : 0;
   const catchingUp = shownCount < confirmedCount;
-  const active = !trial?.warning_only && (running || catchingUp) && shownCount < trialSteps.length ? shownCount : -1;
+  const routeTrial = scenario === "A1" || scenario === "A2" || trial?.scenario === "A1" || trial?.scenario === "A2";
+  const warningOnlyRequested = flow === "warning";
+  const warningOnlyTrial = trial?.warning_only ?? warningOnlyRequested;
+  const activeStep = recordedSteps[shownCount];
   useEffect(() => {
     if (!trialId || !catchingUp) return;
     const timer = window.setTimeout(() => {
@@ -214,15 +215,15 @@ function LocalRecoveryTrialCard() {
   const cacheRecovery = incident?.final_mode === "valid_cache";
   const diagnosisSummary = incident?.diagnosis?.hypotheses?.find((value): value is string => typeof value === "string");
   const series = trial?.series ?? [];
-  const routeTrial = displayedScenario === "A1" || displayedScenario === "A2";
-  const warningOnlyRequested = (scenario === "A1" || scenario === "A2") && warningOnly;
   const modelUnavailable = !warningOnlyRequested && trialResource.result?.data?.model_available !== true;
   const warning = trial?.early_warning;
-  const warningActive = Boolean(routeTrial && warning && running && !trial?.incident_id && !trial?.warning_cleared);
+  const recordedWarning = incident?.metrics_before.early_warning ?? warning;
+  const warningActive = Boolean(warning && running && !trial?.incident_id && !trial?.warning_cleared);
   const latest = series.at(-1);
   const before = series.filter(point => point.phase === "fault").at(-1);
   const after = series.filter(point => point.phase === "after_action").at(-1);
-  const validations = series.filter(point => point.phase === "after_action").length;
+  const validationCount = series.filter(point => point.phase === "after_action").length;
+  const validationResult = incident?.recovery_attempts.find(attempt => attempt.validated_at)?.validation_result;
   const order = plan?.action ? strategies.find(strategy => strategy.action === plan.action)?.title : undefined;
 
   async function perform(action: "start" | "stop") {
@@ -232,7 +233,7 @@ function LocalRecoveryTrialCard() {
     try {
       if (action === "start") {
         setShowDetails(false);
-        const started = await apiPost<TrialState>(trialPath, { scenario, duration_s: duration, judge_mode: warningOnlyRequested ? "rules" : "model", warning_only: warningOnlyRequested });
+        const started = await apiPost<TrialState>(trialPath, { scenario, duration_s: duration, judge_mode: warningOnlyRequested ? "rules" : "model", warning_only: warningOnlyRequested, skip_warning: flow === "sudden" });
         setStartedTrialId(started.trial?.trial_id ?? null);
       } else if (trial) {
         await apiPost(trialPath + "/" + encodeURIComponent(trial.trial_id) + "/stop", {});
@@ -251,7 +252,7 @@ function LocalRecoveryTrialCard() {
         <div className={panelClass}><dt>장애 주입 상태</dt><dd className="font-bold">{trial?.release_reason ? releaseLabels[trial.release_reason] : running ? "주입 중" : "대기 중"}</dd></div>
         <div className={panelClass}><dt>진행 중 시험 사건</dt><dd className="font-bold">{incident && incident.status !== "closed" ? "1건" : "0건"}</dd></div>
         <div className={panelClass}><dt>최근 시험 결과</dt><dd className="font-bold">{label(incident?.final_mode, outcomes)}</dd></div>
-        <div className={panelClass}><dt>Agent 상태</dt><dd className="font-bold">{trial?.warning_cleared ? "조짐 해제" : warningActive ? "장애 조짐" : running && trial?.warning_only ? "응답 시간 관찰" : active >= 0 ? trialSteps[active].title : "대기 중"}</dd></div>
+        <div className={panelClass}><dt>Agent 상태</dt><dd className="font-bold">{trial?.warning_cleared ? "조짐 해제" : warningActive ? "장애 조짐" : running && trial?.warning_only ? "응답 시간 관찰" : activeStep ? activeStep.title : "대기 중"}</dd></div>
       </dl>
 
       <section aria-label="장애 주입 제어" className={panelClass}>
@@ -277,14 +278,16 @@ function LocalRecoveryTrialCard() {
                 {[30, 90, 120, 180].map(seconds => <option key={seconds} value={seconds}>{seconds}초</option>)}
               </select>
             </label>
-            {routeTrial && <label className="grid gap-1 text-sm font-semibold">시험 범위
+            <label className="grid gap-1 text-sm font-semibold">시험 흐름
               <select className={inputClass} disabled={busy || running}
-                value={(running ? trial?.warning_only : warningOnly) ? "warning" : "full"}
-                onChange={event => setWarningOnly(event.target.value === "warning")}>
-                <option value="warning">조짐만 보기</option>
-                <option value="full">장애까지 진행</option>
+                value={running ? trial?.warning_only ? "warning" : trial?.skip_warning ? "sudden" : "full" : flow}
+                onChange={event => {
+                  setFlow(event.target.value as keyof typeof trialFlows);
+                  setStartedTrialId(null);
+                }}>
+                {Object.entries(trialFlows).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
               </select>
-            </label>}
+            </label>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={secondaryButton} disabled={busy || running || !scenario || modelUnavailable}
                 aria-describedby={modelUnavailable && !running ? "trial-model-unavailable" : undefined}
@@ -299,7 +302,7 @@ function LocalRecoveryTrialCard() {
         ) : <p className="text-sm text-slate-600">로컬 시험이 비활성 상태입니다.</p>}</ResourceView>
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
         {trial && <p role="status" className="text-sm text-slate-700">
-          {faultTypes[trial.scenario]} · {trial.judge_mode === "model" ? "실제 모델" : "관측 규칙"} · {trial.incident_id ? "사건 ID " + trial.incident_id : trial.warning_only ? "조짐만 보기" : "감지 전"}
+          {faultTypes[trial.scenario]} · {trial.judge_mode === "model" ? "실제 모델" : "관측 규칙"} · {trial.incident_id ? "사건 ID " + trial.incident_id : trial.warning_only ? trialFlows.warning : trial.skip_warning ? trialFlows.sudden : trialFlows.full}
           {trial.expires_at && running && !trial.release_reason && " · 해제 예정 " + displayTime(trial.expires_at)}
           {trial.released_at && " · 해제 " + displayTime(trial.released_at)}
         </p>}
@@ -307,63 +310,80 @@ function LocalRecoveryTrialCard() {
 
       <section aria-label="실시간 Agent 협업 흐름" className={panelClass}>
         <h2 className="text-lg font-bold">실시간 Agent 협업 흐름</h2>
-        <ol aria-label="서버에 저장된 복구 단계" className={dashboardStyles.trialSteps}>
-          {routeTrial && (
-            <li className={warning && !trial?.warning_cleared ? "!border-amber-500 !bg-amber-50 !text-amber-900" : undefined}
+        <ol aria-label="서버에 저장된 복구 단계" className={dashboardStyles.trialSteps + " !grid-cols-2 md:!grid-cols-3 xl:!grid-cols-6"}>
+          {(() => {
+            const leadSeconds = recordedWarning?.lead_seconds;
+            const warningResult = trial?.warning_cleared ? "조짐 해제"
+              : trial?.incident_id && !recordedWarning ? "조짐 관측 기록 없음"
+                : warningOnlyTrial && trial?.release_reason && !recordedWarning ? "조짐 미관측"
+                  : recordedWarning ? leadSeconds != null && trial?.incident_id ? `감지 ${leadSeconds}초 전 조짐 발견` : "조짐 발견"
+                    : running && !trial?.skip_warning ? "관찰 중" : "대기";
+            const warningRecorded = Boolean(recordedWarning || trial?.warning_cleared);
+            return <li data-done={warningRecorded} className={warningActive ? "!border-amber-500 !bg-amber-50 !text-amber-900" : undefined}
               aria-current={warningActive ? "step" : undefined}>
-              <strong>장애 조짐</strong><span>{warning ? "응답 지연 증가 확인" : "응답 지연 관찰"}</span>
-              <span>{warning?.lead_seconds != null ? `감지 ${warning.lead_seconds}초 전` : trial?.warning_cleared ? "조짐 해제" : warning ? "조짐 발견" : "대기"}</span>
-            </li>
-          )}
-          {!(trial?.warning_only ?? (routeTrial && warningOnly)) && trialSteps.map((step, index) => (
-            <li key={step.event} aria-current={!warningActive && index === active ? "step" : undefined} data-done={index < shownCount}>
-              <strong>{step.title}</strong><span>{step.owner}</span>
-              <span>{index < shownCount ? "기록 완료" : index === active ? (finished.has(step.event) ? "결과 확인" : "진행 중") : "대기"}</span>
-            </li>
-          ))}
+              <strong>장애 조짐</strong><span>{recordedWarning?.signal ? label(recordedWarning.signal, providerSignals) : recordedWarning ? "응답 지연 증가 확인" : "장애 전 신호 관찰"}</span>
+              <span>{warningResult}</span>
+            </li>;
+          })()}
+          {trialSteps.map(step => {
+            const wasShown = recordedSteps.slice(0, shownCount).includes(step);
+            const isActive = !warningActive && step === activeStep;
+            const status = isActive ? "결과 확인" : wasShown ? "기록 완료"
+              : warningOnlyTrial || (trial?.release_reason && !finished.has(step.event)) ? "미실행" : "대기";
+            return <li key={step.event} aria-current={isActive ? "step" : undefined} data-done={wasShown}>
+              <strong>{step.title}</strong><span>{step.owner}</span><span>{status}</span>
+            </li>;
+          })}
         </ol>
         {!trial && !scenario && <p className="text-sm text-slate-700">장애 유형을 선택하고 장애 주입 시작을 눌러 주세요.</p>}
         {!trial && scenario && <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-700" role="status">
           <p className="font-semibold">시험 시작 전 · {faultTypes[scenario]}</p>
           <p className="mt-1">{scenarioPreviews[scenario]}</p>
-          <p className="mt-1">{routeTrial ? "시작하면 먼저 응답 지연에 장애 조짐이 있는지 살펴봐요." : "시작하면 장애 신호가 나타나는지 관찰해요."}</p>
+          <p className="mt-1">{flow === "sudden" ? "사전 관측 구간 없이 장애를 주입하고 감지 기준을 확인해요." : "장애 감지 전에 조짐이 나타나는지 먼저 살펴봐요."}</p>
         </div>}
         {warningActive && warning && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          응답 시간 p95가 {formatLatency(warning.from_p95_ms)}에서 {formatLatency(warning.p95_ms)}로 늘었어요.
-          {trial?.warning_only ? " 이제 부하를 낮춰 응답 시간이 내려가는지 확인해요." : " p95가 3초를 넘는 상태가 30초 지속되면 장애를 감지하고 진단과 복구를 자동으로 시작해요."}
+          {warning.signal ? `${label(warning.signal, providerSignals)} 신호가 처음 관측됐어요.`
+            : `응답 시간 p95가 ${formatLatency(warning.from_p95_ms)}에서 ${formatLatency(warning.p95_ms)}로 늘었어요.`}
+          {trial?.warning_only ? " 시험 조건을 정상으로 돌린 뒤 조짐이 사라지는지 확인해요." : " 같은 문제가 계속되는지 살펴보고 장애 감지 기준을 충족하면 진단을 시작해요."}
         </p>}
-        {trial?.warning_only && !warningActive && <p role="status" className="rounded-lg bg-slate-50 p-4 text-sm">
-          {trial.warning_cleared ? "응답 시간이 내려가 장애 조짐이 해제됐어요. 장애 사건과 복구 조치 없이 시험이 끝났어요."
-            : trial.release_reason === "completed" ? "시험을 마쳤어요. 이번 측정에서는 조짐 해제를 확인하지 못했어요."
-              : trial.release_reason ? trialEndDescriptions[trial.release_reason] : "응답 시간의 초기 변화를 측정하고 있어요."}
+        {trial && warningOnlyTrial && !warningActive && <p role="status" className="rounded-lg bg-slate-50 p-4 text-sm">
+          {trial.warning_cleared ? "시험 조건을 정상으로 돌린 뒤 장애 조짐이 해제됐어요. 장애 사건과 복구 조치 없이 시험이 끝났어요."
+            : trial.release_reason === "completed" ? recordedWarning
+              ? "관찰을 마쳤지만 조짐이 해제됐는지는 확인하지 못했어요."
+              : "관찰 구간에서 조짐이 확인되지 않아 시험을 마쳤어요."
+              : trial.release_reason ? trialEndDescriptions[trial.release_reason] : "장애 조짐이 나타나는지 관찰하고 있어요."}
         </p>}
         {trial && !trial.warning_only && !warningActive && <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-700" role="status" aria-atomic="true">
           <p className="font-semibold text-slate-900">
-            {active >= 0 ? trialSteps[active].title : trial.release_reason === "completed" ? "시험 완료"
-              : trial.release_reason ? "시험 종료" : "시험 결과 정리 중"}
+            {activeStep ? activeStep.title : trial.release_reason === "completed" ? "시험 완료"
+              : trial.release_reason ? "시험 종료" : trial.incident_id ? "서버 기록 대기" : "장애 감지 기준 확인 중"}
           </p>
           <p className="mt-1">
-            {active >= 0 ? (finished.has(trialSteps[active].event)
-              ? ["장애 신호를 확인했어요.", diagnosisSummary ?? "수집한 기록을 바탕으로 원인을 확인했어요.",
-                order ? order + " 전략을 선택했어요." : "복구 전략을 선택했어요.",
-                "선택한 복구 방법을 시험 환경에 적용했어요.", cacheRecovery ? "저장된 혼잡 정보로 유효한 응답을 제공했어요." : "재검증 결과를 기록했어요."][active]
-              : stepDescriptions[active])
-              : trial.release_reason ? trialEndDescriptions[trial.release_reason] : "서버가 시험 결과를 저장하고 있어요."}
+            {activeStep?.event === "detected" ? "관측 결과가 장애 감지 기준을 충족해 서버가 사건을 기록했어요."
+              : activeStep?.event === "diagnosis_recorded" ? diagnosisSummary ?? "수집한 기록을 바탕으로 원인을 확인했어요."
+              : activeStep?.event === "reserved" ? order ? order + " 전략을 선택했어요." : "복구 전략을 선택했어요."
+              : activeStep?.event === "applied" ? "선택한 복구 방법을 시험 환경에 적용했어요."
+              : activeStep?.event === "validated" ? validationResult
+                ? "복구 후 재검증 결과는 ‘" + label(validationResult, validations) + "’이에요."
+                : "서버에 재검증 결과가 기록됐어요."
+              : trial.release_reason ? trialEndDescriptions[trial.release_reason]
+              : trial.incident_id ? "서버에 다음 단계가 기록되면 표시해요."
+              : "요청 결과를 관찰하며 장애 감지 기준을 확인하고 있어요."}
           </p>
           {catchingUp && <p className="mt-1">확인된 결과를 단계별로 보여주고 있어요.</p>}
-          {active === 0 && <p className="mt-1">
+          {(activeStep?.event === "detected" || (running && !trial.incident_id)) && <p className="mt-1">
             {trial.required_windows}개 관측 구간 중 {trial.observed_windows}개를 확인했어요.
             {latest?.signal && " 최근에 확인한 문제는 " + label(latest.signal, providerSignals) + "입니다."}
           </p>}
-          {active === 4 && <p className="mt-1">
-            {trial.validation_windows}개 재검증 구간 중 {validations}개를 확인했어요.
+          {activeStep?.event === "validated" && <p className="mt-1">
+            {trial.validation_windows}개 재검증 구간 중 {validationCount}개를 확인했어요.
           </p>}
-          {(active === 3 || active === 4) && order && <p className="mt-1">선택한 복구 방법은 {order}입니다.</p>}
-          {active >= 0 && <p className="mt-2 font-medium">
-            다음 단계는 {trialSteps[active + 1]?.title ?? "결과 저장 및 장애 주입 해제"}입니다.
+          {(activeStep?.event === "applied" || activeStep?.event === "validated") && order && <p className="mt-1">선택한 복구 방법은 {order}입니다.</p>}
+          {activeStep && (running || recordedSteps[shownCount + 1]) && <p className="mt-2 font-medium">
+            {recordedSteps[shownCount + 1] ? "다음 기록은 ‘" + recordedSteps[shownCount + 1].title + "’이에요." : "다음 단계는 서버 기록이 확인되면 표시해요."}
           </p>}
-          {active === -1 && trial.release_reason && <>
-            <p className="mt-1">마지막 완료 단계는 {trialSteps[shownCount - 1]?.title ?? "감지 전"}입니다.</p>
+          {!activeStep && trial.release_reason && <>
+            <p className="mt-1">마지막 완료 단계는 {recordedSteps[shownCount - 1]?.title ?? "감지 전"}입니다.</p>
             {incident?.final_mode && <p className="mt-1 font-medium">{cacheRecovery
               ? "저장된 혼잡 정보로 응답을 유지했어요. 장애 주입 중 원래 API의 연결 실패는 이력에 남아 있어요."
               : "최종 결과는 " + label(incident.final_mode, outcomes) + "입니다."}</p>}

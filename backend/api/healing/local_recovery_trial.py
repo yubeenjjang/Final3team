@@ -49,6 +49,7 @@ class LocalRecoveryTrial:
     duration_s: int = 120
     judge_mode: Literal["rules", "model"] = "rules"
     warning_only: bool = False
+    skip_warning: bool = False
     _warning_cleared: bool = False
     trial_id: UUID = field(default_factory=uuid4)
     _lock: Lock = field(default_factory=Lock, repr=False)
@@ -69,6 +70,7 @@ class LocalRecoveryTrial:
                 "incident_id": self._incident_id,
                 "early_warning": self._early_warning,
                 "warning_only": self.warning_only,
+                "skip_warning": self.skip_warning,
                 "warning_cleared": self._warning_cleared,
                 "status": self._status,
                 "scenario": self.scenario,
@@ -80,7 +82,7 @@ class LocalRecoveryTrial:
                 "threshold_ms": _THRESHOLD_MS,
                 "validation_windows": _VALIDATION_WINDOWS,
                 "observed_windows": self._observed_windows,
-                "required_windows": 3 if self.warning_only or self.scenario.startswith("B") else _FAULT_WINDOWS + (len(_ROUTE_RAMP_SECONDS) if self.scenario in {"A1", "A2"} else 0),
+                "required_windows": 3 if self.warning_only else (3 if self.scenario.startswith("B") else _FAULT_WINDOWS) + (0 if self.skip_warning else 2),
             }
 
     def stop(self) -> bool:
@@ -169,7 +171,8 @@ class LocalRecoveryTrial:
         if self.scenario not in {"A1", "A2"}:
             self._run_crowd(actor, start, simulation_id)
             return
-        route_windows = len(_ROUTE_RAMP_SECONDS) + (1 if self.warning_only else _FAULT_WINDOWS)
+        ramp_delays = () if self.skip_warning else _ROUTE_RAMP_SECONDS
+        route_windows = len(ramp_delays) + (1 if self.warning_only else _FAULT_WINDOWS)
         baseline: list[RouteMetricInput] = []
         with store.transaction() as db:
             db.execute(text("""
@@ -186,7 +189,7 @@ class LocalRecoveryTrial:
             })
 
         ramp: list[RouteMetricInput] = []
-        for delay in _ROUTE_RAMP_SECONDS:
+        for delay in ramp_delays:
             self._wait_until(start)
             samples = _sample(recovered=False, duplicate=self.duplicate, overload_delay=delay)
             row = _metric(start, "fault", samples, duplicate=self.duplicate)
@@ -194,7 +197,7 @@ class LocalRecoveryTrial:
             self._wait_until(start)
             ramp.append(row)
             self._observe(row)
-        first_p95, latest_p95 = (row.p95_ms for row in ramp)
+        first_p95, latest_p95 = (row.p95_ms for row in ramp) if ramp else (None, None)
         if first_p95 is not None and latest_p95 is not None and first_p95 + 500 <= latest_p95 < _THRESHOLD_MS:
             with self._lock:
                 self._early_warning = {"at": healing.now().isoformat(), "from_p95_ms": first_p95, "p95_ms": latest_p95}
@@ -203,7 +206,7 @@ class LocalRecoveryTrial:
             self._wait_until(start)
             samples = _sample(recovered=False, duplicate=self.duplicate, offered=_CAPACITY)
             eased = _metric(start, "fault", samples, duplicate=self.duplicate)
-            self._wait_until(start + _WINDOW)
+            self._check_active()
             self._observe(eased)
             with self._lock:
                 self._warning_cleared = (
@@ -270,6 +273,30 @@ class LocalRecoveryTrial:
         compound = self.scenario == "C"
         probe = CrowdTrialProbe("B2" if compound else self.scenario, transient=self.scenario == "B2")
         asyncio.run(probe.warm())
+        if not self.skip_warning:
+            probe.fault_active = False
+            self._wait_until(start)
+            baseline = asyncio.run(probe.observe())
+            self._wait_until(start + _WINDOW)
+            self._observe(_crowd_metric(start, "fault", baseline))
+            start += _WINDOW
+            probe.fault_active = True
+            observation = asyncio.run(probe.observe())
+            self._wait_until(start + _WINDOW)
+            self._observe(_crowd_metric(start, "fault", observation), observation["signal"])
+            if baseline["valid"] and not baseline["signal"] and observation["signal"]:
+                with self._lock:
+                    self._early_warning = {"at": healing.now().isoformat(), "signal": observation["signal"]}
+            start += _WINDOW
+            if self.warning_only:
+                probe.fault_active = False
+                recovered = asyncio.run(probe.observe())
+                self._check_active()
+                self._observe(_crowd_metric(start, "fault", recovered), recovered["signal"])
+                with self._lock:
+                    self._warning_cleared = bool(self._early_warning and recovered["valid"] and not recovered["signal"])
+                return
+
         count = _FAULT_WINDOWS if compound else 3
         with store.transaction() as db:
             db.execute(text("""
@@ -317,14 +344,19 @@ class LocalRecoveryTrial:
             route_p95_ms=route_detection.p95_ms if route_detection else None,
             route_threshold_seconds=route_detection.threshold_exceeded_for_s if route_detection else None,
         )
+        detected_at = healing.now()
+        warning = self._early_warning
+        if warning:
+            warning = {**warning, "lead_seconds": max(0, int((detected_at - datetime.fromisoformat(warning["at"])).total_seconds()))}
         incident_id = healing.record_detection(
-            detection=detection, failure_domain="crowd_upstream", metrics=fault,
+            detected_at=detected_at, detection=detection, failure_domain="crowd_upstream", metrics=fault,
             detection_rule="로컬 복합 장애 관측" if compound else "혼잡 조회 실패 또는 오래된 관측 30초",
-            simulation_id=simulation_id, test_mode=True, metrics_before={"valid_route_rate": before_rate},
+            simulation_id=simulation_id, test_mode=True, metrics_before={"valid_route_rate": before_rate, **({"early_warning": warning} if warning else {})},
             metrics_baseline={"fresh_crowd_observation": probe.baseline.data.observed_at.isoformat()},
         )
         with self._lock:
             self._incident_id = incident_id
+            self._early_warning = warning
         evidence = healing.incident_detail(incident_id).detection["evidence_refs"][-1]
         diagnosis = diagnose_crowd_failure(incident_id, evidence, detection.failures, detection.sample_count,
                                            partial(self._judgment, "diagnosis"), route_p95_ms=detection.route_p95_ms)
