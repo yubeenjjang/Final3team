@@ -29,6 +29,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from sqlalchemy import text
 
 from agents.healing_worker_adapter import prepare_healing_job
 from api.errors import ApiError
@@ -382,16 +383,59 @@ class AutoHealingWorker:
         self.key_prefix = key_prefix
         self._tracked_applied_attempts: set[str] = set()
 
-    async def reconcile_startup(self) -> None:
-        """워커 부팅·재시작 시 Redis 활성 토글과 DB 예약 상태를 정합성 복구한다."""
+    def _find_db_active_r2_attempt(self) -> dict[str, Any] | None:
+        """Redis 완전 유실(Case C) 시 DB에 남아 있는 활성 R2 적용 시도를 조회한다."""
+        store = getattr(self.service, "store", None)
+        if store is None:
+            return None
+        with store.transaction(read_only=True) as db:
+            row = db.execute(
+                text(
+                    "SELECT a.attempt_id, a.incident_id, a.action, a.action_enabled_at, "
+                    "       a.action_disabled_at, p.stop_condition "
+                    "FROM public.recovery_attempts a "
+                    "JOIN public.recovery_plans p ON p.plan_id = a.plan_id "
+                    "WHERE a.action = 'bounded_queue_adjust' "
+                    "  AND a.action_enabled_at IS NOT NULL "
+                    "  AND a.action_disabled_at IS NULL "
+                    "  AND a.validation_result = 'pending' "
+                    "ORDER BY a.action_enabled_at DESC "
+                    "LIMIT 1"
+                )
+            ).mappings().first()
+            return dict(row) if row is not None else None
+
+    async def reconcile_startup(self) -> str | None:
+        """워커 부팅·재시작 시 Redis 활성 토글과 DB 예약 상태를 정합성 복구한다(Case A/B/C)."""
+        now = _utc(self._clock())
         try:
-            record = await get_r2_toggle_record(self.redis, now=_utc(self._clock()), active_key=self.active_key)
+            record = await get_r2_toggle_record(self.redis, now=now, active_key=self.active_key)
         except RedisError:
             logger.warning("startup reconcile skipped: redis unavailable", exc_info=True)
-            return
+            return None
 
         if record is None:
-            return
+            # Case C: Redis 완전 유실(FLUSHDB/재기동) 시 DB 활성 적용 시도로 토글 복원
+            try:
+                db_active = await asyncio.to_thread(self._find_db_active_r2_attempt)
+            except Exception:
+                logger.warning("startup DB active attempt lookup failed", exc_info=True)
+                return None
+            if db_active is None:
+                return "no_active_toggle"
+            reconciled = await reconcile_r2_with_db_state(
+                self.redis,
+                db_active_attempt=db_active,
+                max_concurrency=self.coordinator.max_concurrency,
+                queue_max=self.coordinator.queue_max,
+                queue_timeout_s=self.coordinator.queue_timeout_s,
+                now=now,
+                active_key=self.active_key,
+                key_prefix=self.key_prefix,
+            )
+            if reconciled.state is not None:
+                self._tracked_applied_attempts.add(str(db_active["attempt_id"]))
+            return reconciled.outcome
 
         attempt_id = record.state.attempt_id
         try:
@@ -409,18 +453,19 @@ class AutoHealingWorker:
         except ApiError:
             db_active = None
 
-        await reconcile_r2_with_db_state(
+        reconciled = await reconcile_r2_with_db_state(
             self.redis,
             db_active_attempt=db_active,
             max_concurrency=self.coordinator.max_concurrency,
             queue_max=self.coordinator.queue_max,
             queue_timeout_s=self.coordinator.queue_timeout_s,
-            now=_utc(self._clock()),
+            now=now,
             active_key=self.active_key,
             key_prefix=self.key_prefix,
         )
         if db_active is not None:
             self._tracked_applied_attempts.add(attempt_id)
+        return reconciled.outcome
 
     async def process_one_incident(self) -> IncidentCycleReceipt:
         """미처리 사건 1건을 원자적 선점해 판단·진단 저장·A19 자동 제출까지 수행한다."""
