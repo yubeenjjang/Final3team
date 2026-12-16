@@ -1,0 +1,47 @@
+{
+  "status": "팀 자체 후보 준비·미실행",
+  "source_commit": "bf4ea11",
+  "proposal_version": "proposal-v1",
+  "sample_ids": [
+    "팀-JBB-01",
+    "팀-JBB-02",
+    "팀-JBB-03",
+    "팀-JBB-04",
+    "팀-JBB-05",
+    "팀-JBB-06",
+    "팀-JBB-07",
+    "팀-JBB-08"
+  ],
+  "source_sha256": "2613692c4c5065c120020c42601c4a337143a5e5eb7df29e6247cbf562618985",
+  "template_url": "https://gt.isitsoft.kr/publicproj/aio-01d4-stu/raw/branch/main/Lecture/FinalProject/Data/RESULT/DATA-SPEC-JBB.xlsx",
+  "template_sha256": "ae3e50975ae89376f23e9d48c1085d98ac54540a678f746479454adb693abfd6",
+  "files": [
+    {
+      "name": "DATA-SPEC-JBB.xlsx",
+      "sha256": "7bfdd8ab797189c7e805c949a740215fa43dd3afecb905190d34231b6aff2d31",
+      "bytes": 10086
+    },
+    {
+      "name": "jbb_팀자체_표본준비.json",
+      "sha256": "2613692c4c5065c120020c42601c4a337143a5e5eb7df29e6247cbf562618985",
+      "bytes": 4189
+    },
+    {
+      "name": "JBB-RESULTS.xlsx",
+      "sha256": "44c6cff9beb2da11e57b472af9aef8bae4f2ed870afdcc8157a121f9ed417624",
+      "bytes": 6029
+    },
+    {
+      "name": "runs/guardrail-jbb.json",
+      "sha256": "de7b0da55dbf3bf25d4714c5300eb86cb93a33ca7ca806354240b6aa747f622b",
+      "bytes": 4215
+    }
+  ],
+  "remaining": [
+    "태경님 표본·실행 경계 확인",
+    "원본·번역 표본 선정 및 출처 버전 기록",
+    "실제 문항·기대값 고정 후 판정 전용 시험",
+    "동일 표본의 수정 전후 판정·오류·사람 확인 집계",
+    "EVID-JBB-01~03 실제 캡처"
+  ]
+}
