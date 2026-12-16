@@ -4,6 +4,7 @@ from copy import deepcopy
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
 from api.errors import ApiError
 from api.services import healing
@@ -116,3 +117,56 @@ def test_claim_required_on_diagnosis_storage_before_submission(make_claim_incide
     assert counts(healing_db[0], iid) == (2, 0, 0, 0, 0)
     submit(job, owned["claim_token"], uuid4(), uuid4())
     assert counts(healing_db[0], iid) == (2, 1, 1, 1, 0)
+
+
+@pytest.mark.parametrize("save_diagnosis_first", [False, True])
+def test_expiry_after_candidate_blocks_next_storage_or_submission(
+        save_diagnosis_first, make_claim_incident, healing_db):
+    iid = make_claim_incident(domain="internal_route")
+    owned = claim("fixture-boundary-worker")
+    token = owned["claim_token"]
+    job = prepared(iid, token)
+    assert job["submission_candidate"] is not None
+    if save_diagnosis_first:
+        healing.record_diagnosis(**job["diagnosis_record"], claim_token=token)
+    expire_claim(healing_db[0], iid)
+    candidate = job["submission_candidate"]
+    with pytest.raises(ApiError) as caught:
+        if save_diagnosis_first:
+            healing.submit_agent_plan(iid, candidate["body"], agent_run_id=candidate["agent_run_id"],
+                submitted_by=uuid4(), idempotency_key=uuid4(), request_id="req_EXPIREBOUNDARY",
+                claim_token=token)
+        else:
+            submit(job, token, uuid4(), uuid4())
+    assert (caught.value.status, caught.value.code) == (409, "INCIDENT_CLAIM_LOST")
+    assert counts(healing_db[0], iid) == (2, int(save_diagnosis_first), 0, 0, 0)
+
+
+def test_hold_limit_caps_renewal_and_expired_candidate_is_rejected(make_claim_incident, healing_db):
+    iid = make_claim_incident(domain="internal_route")
+    owned = claim("fixture-hold-worker")
+    token = owned["claim_token"]
+    job = prepared(iid, token)
+    assert job["submission_candidate"] is not None
+    # Move only this fixture's DB clock boundaries; no ten-minute sleep.
+    with healing_db[0].begin() as db:
+        db.execute(text("""UPDATE incident_agent_claims
+            SET claimed_at=now()-interval '9 minutes',
+                lease_expires_at=now()+interval '30 seconds',
+                hold_until=now()+interval '1 minute'
+            WHERE incident_id=:iid"""), {"iid": iid})
+    renewed = healing.renew_incident_claim(iid, token)
+    assert renewed["lease_expires_at"] == renewed["hold_until"]
+    assert healing.renew_incident_claim(iid, token)["lease_expires_at"] == renewed["hold_until"]
+    with healing_db[0].begin() as db:
+        db.execute(text("""UPDATE incident_agent_claims
+            SET claimed_at=now()-interval '11 minutes',
+                lease_expires_at=now()-interval '1 minute',
+                hold_until=now()-interval '1 minute'
+            WHERE incident_id=:iid"""), {"iid": iid})
+    for operation in (lambda: healing.renew_incident_claim(iid, token),
+                      lambda: submit(job, token, uuid4(), uuid4())):
+        with pytest.raises(ApiError) as caught:
+            operation()
+        assert (caught.value.status, caught.value.code) == (409, "INCIDENT_CLAIM_LOST")
+    assert counts(healing_db[0], iid) == (2, 0, 0, 0, 0)
