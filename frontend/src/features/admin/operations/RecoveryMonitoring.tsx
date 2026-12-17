@@ -481,15 +481,15 @@ function TrialLatencyChart({ series, thresholdMs }: { series: TrialPoint[]; thre
   }));
   return (
     <svg className={dashboardStyles.trialChart} viewBox="0 0 320 100" role="img" aria-label="구간별 p95 응답 시간 변화">
-      <path d="M 14 10 V 86 H 306" fill="none" stroke="#cbd5e1" />
+      <path d="M 14 10 V 86 H 306" fill="none" stroke="var(--color-line-strong)" />
       {thresholdMs != null && <g>
         <line x1="14" x2="306" y1={86 - thresholdMs / max * 70} y2={86 - thresholdMs / max * 70}
-          stroke="#b45309" strokeDasharray="5 3" />
-        <text x="306" y={82 - thresholdMs / max * 70} textAnchor="end" fontSize="9" fill="#92400e">3초 감지 기준</text>
+          stroke="var(--color-crowd-orange)" strokeDasharray="5 3" />
+        <text x="306" y={82 - thresholdMs / max * 70} textAnchor="end" fontSize="9" fill="var(--color-ink)">3초 감지 기준</text>
       </g>}
-      <polyline points={points.map(point => point.x + "," + point.y).join(" ")} fill="none" stroke="#475569" strokeWidth="2" />
+      <polyline points={points.map(point => point.x + "," + point.y).join(" ")} fill="none" stroke="var(--color-muted)" strokeWidth="2" />
       {points.map(point => <circle key={point.at} cx={point.x} cy={point.y} r="4"
-        fill={point.phase === "after_action" ? "#059669" : "#db2777"}>
+        fill={point.phase === "after_action" ? "var(--color-crowd-green)" : "var(--color-brand)"}>
         <title>{displayTime(point.at)} · {formatLatency(point.p95_ms)}</title>
       </circle>)}
     </svg>

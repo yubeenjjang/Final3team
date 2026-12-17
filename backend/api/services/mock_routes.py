@@ -67,6 +67,16 @@ def mock_boarding_arrivals(mode: str) -> list[dict[str, object]]:
     return [arrival]
 
 
+def mock_last_service(mode: str) -> dict[str, object]:
+    evidence: dict[str, object] = {"status": "available", "source": "mock"}
+    if mode == "bus":
+        evidence["departures"] = [{"departs_at": "23:10", "next_day": False, "destination": None}]
+    else:
+        evidence["day_type"] = "weekday"
+        evidence["departures"] = [{"departs_at": "00:12", "next_day": True, "destination": "(모의) 종착역"}]
+    return evidence
+
+
 def _now() -> str:
     return datetime.now(_KST).isoformat()
 
