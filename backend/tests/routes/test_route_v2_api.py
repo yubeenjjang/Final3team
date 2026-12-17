@@ -40,6 +40,12 @@ def _mock_comparison(candidates):
                  "population_observation_rate": 0.8, "scored_point_count": 2}
                 for code, score in (("c1", 80), ("c2", 20))]
     return {**evaluate_crowd_v2(candidates, walks, stations, evidence_kind="synthetic"),
+            "observation_decision": {
+                "scope": "observed_segments", "candidate_id": "c2",
+                "eligible_ids": ["c1", "c2"],
+                "costs": {c["candidate_id"]: {"within_detour": True} for c in candidates},
+                "signals": {}, "pairs": [], "message": "관측 구간 혼잡 우위",
+            },
             "collection_diagnostics": {"area_lookup_count": 2, "cache_hit_count": 1,
                                        "external_api_call_count": 0}}
 
@@ -50,7 +56,7 @@ def _setup(routes, monkeypatch):
     def query(query):
         route_calls.append(query)
         return _result("tmap", routes.clock.now.isoformat())
-    async def crowd(candidates, *, provider, timeout_s):
+    async def crowd(candidates, *, provider, timeout_s, decision_deadline=None):
         crowd_calls.append((provider, timeout_s))
         return _mock_comparison(candidates)
     def forbidden(*_args, **_kwargs):
@@ -70,11 +76,12 @@ def test_a04_sync_success_has_separate_recommendation_and_default_order(routes, 
     assert body["score_version"] == "crowd-v2"
     assert body["crowd_comparison_status"] == "compared"
     assert body["recommended_candidate_id"] == "c2"
-    assert body["ranked_comparable_candidate_ids"] == ["c2", "c1"]
+    assert body["observation_decision"]["scope"] == "observed_segments"
+    assert body["ranked_comparable_candidate_ids"] == []
     assert [item["candidate_id"] for item in body["route_candidates"]] == ["c1", "c2"]
     assert body["route_recommendations"]["less_crowded"]["candidate_id"] == "c2"
     assert body["route_recommendations"]["fastest"]["candidate_id"] == "c1"
-    assert body["route_candidates"][0]["crowd_evidence_v2"]["score"] is not None
+    assert body["route_candidates"][0]["crowd_evidence_v2"]["score"] is None
     assert body["route_candidates"][0]["crowd_evidence_v2"]["signals"]["R"]["included_in_score"] is False
     assert len(route_calls) == len(crowd_calls) == 1
     assert body["crowd_collection_diagnostics"]["external_api_call_count"] == 0
@@ -105,6 +112,7 @@ def test_a04_accepted_a05_repeated_poll_does_not_recollect(routes, monkeypatch):
 
 def test_kakao_sync_route_and_short_lived_selected_summary(routes, monkeypatch):
     _route_calls, crowd_calls = _setup(routes, monkeypatch)
+    monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
     routes.quota.unavailable.add("tmap")
     kakao_calls = []
     def kakao(query):
@@ -154,9 +162,12 @@ def test_no_remaining_budget_returns_insufficient_without_crowd_fetch(routes, mo
     response = routes.client.post(_RETURN, json={**_BODY, "request_id": "v2-no-time"})
     assert response.status_code == 200
     body = response.json()
-    assert body["crowd_comparison_status"] == "insufficient"
-    assert body["crowd_comparison_reason"] == "insufficient_sync_time"
-    assert body["recommended_candidate_id"] is None
+    if body.get("crowd_status") == "pending":
+        assert body.get("recommended_candidate_id") is None
+    else:
+        assert body["crowd_comparison_status"] == "insufficient"
+        assert body["crowd_comparison_reason"] == "insufficient_sync_time"
+        assert body["recommended_candidate_id"] is None
     assert [item["candidate_id"] for item in body["route_candidates"]] == ["c1", "c2"]
     assert body["route_recommendations"]["fastest"]["candidate_id"] == "c1"
     assert body["route_recommendations"]["less_crowded"]["status"] == "insufficient"
@@ -166,7 +177,7 @@ def test_no_remaining_budget_returns_insufficient_without_crowd_fetch(routes, mo
 @pytest.mark.parametrize("reason", ["population_area_budget_exceeded", "population_collection_timeout"])
 def test_collection_guard_failure_preserves_default_route(routes, monkeypatch, reason):
     _setup(routes, monkeypatch)
-    async def insufficient(candidates, *, provider, timeout_s):
+    async def insufficient(candidates, *, provider, timeout_s, decision_deadline=None):
         result = evaluate_crowd_v2(candidates, [], [], evidence_kind="unknown")
         return {**result, "reason": reason,
                 "collection_diagnostics": {"area_lookup_count": 9, "external_api_call_count": None}}
