@@ -54,6 +54,7 @@ from api.healing.validation import (
 )
 from api.schemas.healing import MetricsQuery
 from api.schemas.healing import RecoveryPlanInput
+from api.repositories import healing as healing_store
 from api.services import healing as healing_module
 
 logger = logging.getLogger(__name__)
@@ -980,21 +981,10 @@ class AutoHealingWorker:
                     "closed_at": closed_at,
                 },
             )
-            db.execute(
-                text(
-                    "UPDATE public.incident_logs "
-                    "SET status = 'closed', closed_at = :closed_at "
-                    "WHERE incident_id = :iid"
-                ),
-                {"iid": incident_id, "closed_at": closed_at},
-            )
-            db.execute(
-                text(
-                    "INSERT INTO public.incident_events "
-                    "  (incident_id, from_status, to_status, changed_at, note) "
-                    "VALUES (:iid, 'open', 'closed', :closed_at, 'natural_recovery_5m_without_action')"
-                ),
-                {"iid": incident_id, "closed_at": closed_at},
+            healing_store.set_status(db, incident_id, "closed", closed_at)
+            healing_store.append_event(
+                db, incident_id, "open", "closed", closed_at,
+                "rule_policy", None, "natural_recovery_5m_without_action",
             )
             return True
 
