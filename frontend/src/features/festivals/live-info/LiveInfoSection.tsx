@@ -387,6 +387,8 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
                           <span className="min-w-0 truncate font-semibold text-ink">
                             {arrival.line}
                             {arrival.direction ? ` · ${arrival.direction}` : ""}
+                            {arrival.bus_type && " · " + { general: "일반버스", low_floor: "저상버스", articulated: "굴절버스" }[arrival.bus_type]}
+                            {arrival.is_last === true && " · 막차"}
                           </span>
                           <span className="shrink-0 font-extrabold text-brand">
                             {formatArrivalTime(arrival.eta_s, arrival.message)}

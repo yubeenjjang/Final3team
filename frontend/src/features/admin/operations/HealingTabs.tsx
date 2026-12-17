@@ -11,6 +11,7 @@ const tabs = [
 
 export function HealingTabs() {
   const pathname = usePathname();
+  if (pathname === "/admin/operations/api-status") return null;
   return (
     <nav aria-label="Auto-Healing 관리" className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
       {tabs.map(({ path, label }) => (

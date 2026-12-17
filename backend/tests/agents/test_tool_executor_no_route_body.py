@@ -157,3 +157,35 @@ def test_festival_tool_response_is_passed_through_unchanged() -> None:
     result = executor.execute("get_festival", {"festival_id": "fst_000001"})
     assert result["ok"] is True
     assert result["data"]["note"] == BODY_MARK
+
+
+
+def test_selected_subway_tool_requests_only_static_evidence() -> None:
+    transport = FakeTransport()
+    executor = _route_executor(transport)
+    _request_route(executor)
+    result = executor.execute("get_route_request_status",
+                              {"route_request_id": ROUTE_ID, "candidate_id": "c2"}, trace_id=TRACE_ID)
+    assert result["ok"]
+    assert transport.requests[-1].full_url.endswith("?candidate_id=c2&subway_only=true")
+    assert transport.requests[-1].get_header("X-route-access-token") == TOKEN
+    assert TOKEN not in _text(result)
+
+
+def test_synchronous_kakao_token_is_read_from_header_and_stays_private():
+    def transport(request, timeout_s):
+        if request.get_method() == "POST":
+            body = _route_body()
+            del body["route_access_token"]
+            body["provider"] = "kakao"
+            return 200, {"x-route-access-token": TOKEN}, body
+        assert request.get_header("X-route-access-token") == TOKEN
+        assert request.full_url.endswith("?candidate_id=c1&subway_only=true")
+        return 200, {}, {"route_status": "ready", "subway_onboard_reference": {"status": "partial"}}
+
+    executor = _route_executor(transport)
+    submitted = _request_route(executor)
+    assert TOKEN not in _text(submitted)
+    result = executor.execute("get_route_request_status", {"route_request_id": ROUTE_ID, "candidate_id": "c1"})
+    assert result["data"]["subway_onboard_reference"]["status"] == "partial"
+    assert TOKEN not in _text(result)

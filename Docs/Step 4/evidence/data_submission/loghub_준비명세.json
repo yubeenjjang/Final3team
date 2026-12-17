@@ -1,0 +1,53 @@
+{
+  "status": "공통 감지 명세서·결과표·캡처 준비 완료, 팀 복구 시험·화면 미실행",
+  "log_replay": {
+    "source_url": "https://github.com/logpai/loghub/blob/dd61d0952749ee7963bde24220d1be5ede023033/Proxifier/Proxifier_2k.log_structured.csv",
+    "dataset_name": "Loghub Proxifier 2k",
+    "dataset_version": "dd61d0952749ee7963bde24220d1be5ede023033",
+    "file_sha256": "5aa88821bb217d82c3a964cbe9fdb0d67f235b0538ac164ef0a87e0ced4f2715",
+    "normal_sample_ids": [
+      "NOLDAGA-LH-01",
+      "NOLDAGA-LH-02",
+      "NOLDAGA-LH-03",
+      "NOLDAGA-LH-04"
+    ],
+    "fault_sample_ids": [
+      "NOLDAGA-LH-05",
+      "NOLDAGA-LH-06",
+      "NOLDAGA-LH-07",
+      "NOLDAGA-LH-08"
+    ],
+    "window_definition": "원본 연속 10행·공식 템플릿, 30초 창 아님",
+    "expected_labels_frozen": true,
+    "actual_results": [
+      "loghub_감지결과.json"
+    ],
+    "detection_rate": 1.0,
+    "false_positive_rate": 0.0
+  },
+  "team_recovery": {
+    "scenario_proposal": "귀가 요청 과부하의 R2 조치와 재검증",
+    "incident_id": null,
+    "code_commit": null,
+    "action_limit": "실행 전 A18 최신 정책의 동시 한도·최대 시도·시간 한도를 고정",
+    "success_criterion": "같은 부하에서 유효 완료율·지연·거절·시간 초과를 재측정하고 기존 5분 정상 조건 확인",
+    "failure_end": "악화 시 원복, 근거 부족·한도 초과 시 보류 또는 운영자 인계",
+    "detected_at": null,
+    "normal_verified_at": null,
+    "ended_at": null,
+    "final_mode": null,
+    "recovery_time_s": null,
+    "worker_connected": false
+  },
+  "required_files": [
+    "DATA-SPEC-LOGHUB.xlsx",
+    "표본별 기대·실제 판정 결과표",
+    "Loghub 재생 화면",
+    "같은 사건의 팀 복구 실행·정상 확인 화면"
+  ],
+  "notes": [
+    "기존 W106·합성 A-2를 Loghub 원본으로 표시하지 않음",
+    "예약 성공을 복구 성공으로 집계하지 않음",
+    "실제 원본 선택 전에는 표본 ID·건수·판정을 만들어 넣지 않음"
+  ]
+}

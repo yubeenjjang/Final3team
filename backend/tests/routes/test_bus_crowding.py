@@ -3,8 +3,8 @@ import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import asdict, dataclass
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.providers import bus_crowding as seoul_bus
+from api.providers import bus_crowding as seoul_bus, subway_last_train
 from api.providers.festival_source import FestivalSource
 from api.providers.route_base import KST
 from api.providers.transit_arrivals import seoul_bus_crowding
@@ -29,10 +29,11 @@ _KEY = "synthetic-key-for-log-test"
 _LAT, _LNG = 37.59, 126.91
 _AREA = {"crowd_areas": [], "traffic_incidents": []}
 _UPSTREAM = "seoul_bus_15000314"
+_UNKNOWN_LAST_BUS = {"status": "unknown", "source": _UPSTREAM, "departures": []}
 
 
 def _fixture(suffix):
-    return json.loads((_FIXTURES / f"2026-11-19_seoul-bus_{suffix}.json").read_text())
+    return json.loads((_FIXTURES / f"2026-11-19_seoul-bus_{suffix}.json").read_text(encoding="utf-8"))
 
 
 def _items(rows):
@@ -65,6 +66,7 @@ class BusRouteProvider(FakeProvider):
 @pytest.fixture
 def source(monkeypatch, tmp_path):
     monkeypatch.setenv("BUS_CROWD_PROVIDER", "real")
+    monkeypatch.delenv("SEOUL_BUS_LOCATION_API_KEY", raising=False)
     monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", _KEY)
     monkeypatch.setenv("FESTIVAL_INFO_QUOTA_FILE", str(tmp_path / "quota.json"))
     calls = []
@@ -74,12 +76,16 @@ def source(monkeypatch, tmp_path):
         "gpsY": str(_LAT), "gpsX": str(_LNG),
     }
 
-    def setup(case, *, delay=0):
+    def setup(case, *, delay=0, last_time="20261216222900", now=lambda: datetime(2026, 12, 16, 22, tzinfo=KST)):
         route = _fixture("100100118")
         route_rows = route["msgBody"]["itemList"]
-        route_rows[14].update(busType1="1", isLast1=0, busType2=0, isLast2="1")
+        route_rows[14].update(busType1="1", isLast1=0, busType2=0, isLast2="1", lastTm=last_time)
+        route_rows[15]["lastTm"] = "20261216223000"
         if case == "boarding_only":
-            route_rows[14].update(rerdie_Div1="0", rerdie_Div2="0", busType1="2", isLast1="9", busType2="7", isLast2=None)
+            route_rows[14].update(
+                rerdie_Div1="0", rerdie_Div2="0", busType1="2", isLast1="9", busType2="7", isLast2=None,
+                lastTm="2026121600",
+            )
         stations = [position]
         if case == "distance":
             position["gpsY"] = str(_LAT + 0.00031)  # 약 34m
@@ -109,7 +115,7 @@ def source(monkeypatch, tmp_path):
                 return httpx2.Response(403, json=_fixture("오류-키오류"))
             return httpx2.Response(200, json=route)
 
-        client = FestivalSource(transport=httpx2.MockTransport(respond), clock=lambda: clock[0])
+        client = FestivalSource(transport=httpx2.MockTransport(respond), now=now, clock=lambda: clock[0])
         monkeypatch.setattr(bus_crowding, "get_client", lambda: client)
         return calls, clock
 
@@ -129,6 +135,25 @@ def test_only_valid_crowding_code_is_returned_per_arrival():
     assert seoul_bus_crowding(reading, 1) == "혼잡"
     assert seoul_bus_crowding(reading, 2) is None
     assert seoul_bus_crowding({**reading, "reride_Num1": "0"}, 1) is None
+
+
+@pytest.mark.parametrize(("stamp", "clock", "next_day"), [
+    ("20261216222900", "22:29", False), ("20261217011600", "01:16", True),
+    ("202612170117", "01:17", True), ("202612162446", "00:46", True),
+    ("2026121600", None, None), ("00000000000000", None, None), ("20261216226000", None, None),
+    ("20261216222999", None, None), ("invalid", None, None), ("", None, None),
+    ("20261215222900", None, None), ("20261218011600", None, None), ("202612172446", None, None),
+])
+def test_bus_last_time_formats(stamp, clock, next_day):
+    result = seoul_bus._last_departure(stamp, date(2026, 12, 16))
+    if clock is None:
+        assert result is None
+    else:
+        assert asdict(result) == {"departs_at": clock, "next_day": next_day, "destination": None}
+
+
+def test_selected_route_uses_shared_festival_source_cache():
+    assert bus_crowding.get_client() is real_festival_info.get_service().source
 
 
 @pytest.mark.parametrize(("case", "expected_calls"), [
@@ -151,9 +176,10 @@ def test_selection_with_no_unique_crowding_keeps_route(routes, monkeypatch, sour
         )
     body = response.json()
     assert response.status_code == 200 and body["route_status"] == "ready"
-    assert evidence(body)["status"] == "unknown"
+    assert evidence(body)["status"] == ("failed" if case == "key_error" else "unknown")
     assert boarding(body)["legs"] == [{
         "leg_index": 1, "mode": "bus", "status": "unknown", "source": _UPSTREAM, "arrivals": [],
+        "last_service": _UNKNOWN_LAST_BUS,
     }]
     assert len(calls) == expected_calls
     assert _KEY not in caplog.text and "serviceKey=" not in caplog.text
@@ -185,9 +211,12 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
     assert concurrent.json() == selected.json()
     assert selected.status_code == 200 and "no-store" in selected.headers["Cache-Control"]
     body = selected.json()
+    assert body["traffic_incidents_reference"]["status"] == "unsupported"
+    fetched_at = evidence(body)["legs"][0]["fetched_at"]
+    assert fetched_at is not None
     assert evidence(body) == {
         "status": "available", "source": _UPSTREAM, "is_mock": False,
-        "legs": [{"leg_index": 1, "status": "available", "arrivals": [
+        "legs": [{"leg_index": 1, "status": "available", "fetched_at": fetched_at, "arrivals": [
             {"arrival_order": 1, "crowding": "보통"}, {"arrival_order": 2, "crowding": "여유"},
         ]}],
     }
@@ -196,7 +225,9 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
         "legs": [{"leg_index": 1, "mode": "bus", "status": "available", "source": _UPSTREAM, "arrivals": [
             {"arrival_order": 1, "bus_type": "low_floor", "is_last": False},
             {"arrival_order": 2, "bus_type": "general", "is_last": True},
-        ]}],
+        ], "last_service": {"status": "available", "source": _UPSTREAM, "departures": [
+            {"departs_at": "22:29", "next_day": False, "destination": None},
+        ]}}],
     }
     assert body["route_candidates"][1] == ready.json()["route_candidates"][1]
     assert all(candidate["area_evidence"] == _AREA for candidate in body["route_candidates"])
@@ -205,8 +236,36 @@ def test_sync_selection_enriches_only_selected_candidate_and_caches_60_seconds(r
     assert evidence(routes.client.get(url, headers=headers, params=params).json()) == evidence(body)
     assert len(calls) == 3
     clock[0] = 60
-    assert evidence(routes.client.get(url, headers=headers, params=params).json()) == evidence(body)
+    refreshed = evidence(routes.client.get(url, headers=headers, params=params).json())
+    assert refreshed["legs"][0]["arrivals"] == evidence(body)["legs"][0]["arrivals"]
+    # The source fixture freezes wall time; refreshed calls prove TTL expiry.
+    assert refreshed["legs"][0]["fetched_at"] == fetched_at
     assert len(calls) == 6
+
+
+def test_bus_last_time_uses_current_service_day_on_both_sides_of_four(routes, monkeypatch, source):
+    now = [datetime(2026, 12, 17, 3, 59, 59, tzinfo=KST)]
+    calls, clock = source("success", last_time="20261217011600", now=lambda: now[0])
+    monkeypatch.setattr(routes.tmap, "query", BusRouteProvider("tmap", routes.clock).query)
+    ready = routes.client.post(RETURN, json=BODY)
+    url = f"{RETURN}/{ready.json()['route_request_id']}"
+    headers = {TOKEN: ready.headers[TOKEN]}
+
+    def last_service():
+        response = routes.client.get(url, headers=headers, params={"candidate_id": "c1"})
+        assert response.status_code == 200
+        return boarding(response.json())["legs"][0]["last_service"]
+
+    departure = {"departs_at": "01:16", "destination": None}
+    assert last_service() == {
+        "status": "available", "source": _UPSTREAM, "departures": [{**departure, "next_day": True}],
+    }
+    now[0] += timedelta(seconds=1)
+    clock[0] += 1
+    assert last_service() == {
+        "status": "available", "source": _UPSTREAM, "departures": [{**departure, "next_day": False}],
+    }
+    assert calls == ["getStationByPos", "getStationByUid", "getArrInfoByRouteAll"]
 
 
 def test_boarding_data_uses_matched_row_even_without_crowding(routes, monkeypatch, source):
@@ -223,6 +282,7 @@ def test_boarding_data_uses_matched_row_even_without_crowding(routes, monkeypatc
         {"arrival_order": 1, "bus_type": "articulated", "is_last": None},
         {"arrival_order": 2, "bus_type": None, "is_last": None},
     ]
+    assert boarding(body)["legs"][0]["last_service"] == _UNKNOWN_LAST_BUS
     assert calls == ["getStationByPos", "getStationByUid", "getArrInfoByRouteAll"]
 
 
@@ -235,9 +295,11 @@ def test_timeout_preserves_route_and_next_read_can_recover(routes, monkeypatch, 
     headers = {TOKEN: ready.headers[TOKEN]}
     params = {"candidate_id": "c1"}
     failed = routes.client.get(url, headers=headers, params=params).json()
-    assert failed["completed_valid_route"] and evidence(failed)["status"] == "unknown"
+    assert failed["completed_valid_route"] and evidence(failed)["status"] in {"unknown", "timeout"}
     assert boarding(failed)["status"] == "unknown"
-    assert calls == ["getStationByPos"]
+    assert boarding(failed)["legs"][0]["last_service"] == _UNKNOWN_LAST_BUS
+    # A short deadline can fire before the first HTTP request is scheduled.
+    assert calls in ([], ["getStationByPos"])
     monkeypatch.setattr(seoul_bus, "LOOKUP_TIMEOUT_S", 1)
     assert evidence(routes.client.get(url, headers=headers, params=params).json())["status"] == "available"
 
@@ -269,6 +331,9 @@ def test_default_mock_for_sync_and_async_routes(monkeypatch, scenario):
         assert boarding(selected) == {"status": "available", "is_mock": True, "legs": [{
             "leg_index": 1, "mode": "bus", "status": "available", "source": "mock",
             "arrivals": [{"arrival_order": 1, "bus_type": "low_floor", "is_last": False}],
+            "last_service": {"status": "available", "source": "mock", "departures": [
+                {"departs_at": "23:10", "next_day": False, "destination": None},
+            ]},
         }]}
 
 
@@ -298,6 +363,7 @@ def test_out_of_seoul_does_not_contact_supplier(routes, monkeypatch):
     assert evidence(selected)["status"] == "unsupported"
     assert boarding(selected) == {"status": "unsupported", "is_mock": False, "legs": [{
         "leg_index": 1, "mode": "bus", "status": "unsupported", "source": _UPSTREAM, "arrivals": [],
+        "last_service": {**_UNKNOWN_LAST_BUS, "status": "unsupported"},
     }]}
 
 
@@ -317,10 +383,13 @@ def _transit_source(monkeypatch, tmp_path, respond):
     monkeypatch.setenv("TRANSIT_PROVIDER", "real")
     monkeypatch.setenv("SEOUL_SUBWAY_API_KEY", "synthetic-subway-key")
     monkeypatch.setenv("FESTIVAL_INFO_QUOTA_FILE", str(tmp_path / "quota.json"))
+    now = lambda: datetime(2026, 12, 15, 22, 0, 5, tzinfo=KST)
     service = real_festival_info.FestivalInfoService(FestivalSource(
-        transport=httpx2.MockTransport(respond), now=lambda: datetime(2026, 12, 15, 22, 0, 5, tzinfo=KST),
+        transport=httpx2.MockTransport(respond), now=now,
     ))
     monkeypatch.setattr(real_festival_info, "get_service", lambda: service)
+    last_train_client = subway_last_train.SubwayLastTrain(now=now)
+    monkeypatch.setattr(subway_last_train, "get_client", lambda: last_train_client)
 
 
 def test_selected_subway_uses_direction_and_line_and_shares_a26_cache(routes, monkeypatch, tmp_path, source):
@@ -377,6 +446,7 @@ def test_selected_subway_uses_direction_and_line_and_shares_a26_cache(routes, mo
     assert result["legs"][1] == {
         "leg_index": 2, "mode": "subway", "status": "available", "source": "seoul_subway_realtime",
         "arrivals": [{"arrival_order": 1, "is_last": False}, {"arrival_order": 2, "is_last": True}],
+        "last_service": {"status": "unknown", "source": subway_last_train.SOURCE, "day_type": "weekday", "departures": []},
     }
     assert result["legs"][2]["arrivals"] == [{"arrival_order": 1, "is_last": None}]
     assert sorted(subway_calls) == ["서울", "시청"]
@@ -443,8 +513,13 @@ async def test_boarding_lookup_is_skipped_when_unsupported_or_mock(monkeypatch, 
     result = boarding(await bus_crowding.selected_candidate(body, "c1", None))
     assert result["status"] == expected
     assert result["is_mock"] is (expected == "available")
+    if provider == "kakao":
+        assert result["legs"][0]["last_service"] == {**_UNKNOWN_LAST_BUS, "status": "unsupported"}
     if expected == "available":
         assert result["legs"] == [{
             "leg_index": 0, "mode": "subway", "status": "available", "source": "mock",
             "arrivals": [{"arrival_order": 1, "is_last": False}],
+            "last_service": {"status": "available", "source": "mock", "day_type": "weekday", "departures": [
+                {"departs_at": "00:12", "next_day": True, "destination": "(모의) 종착역"},
+            ]},
         }]

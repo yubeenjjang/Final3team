@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BoardingAnswer } from "./BoardingAnswer";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -15,7 +16,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { storeRouteAccess } from "@/features/routes/return/api";
 import { AssistantSources } from "./AssistantSources";
@@ -53,14 +54,20 @@ export function AssistantHub() {
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
   const nextTurnId = useRef(0);
+  const composer = useRef<HTMLFormElement | null>(null);
+  const pendingReply = useRef<HTMLDivElement | null>(null);
   const conversationEnd = useRef<HTMLDivElement | null>(null);
   const running = turns.some((turn) => turn.status === "running");
   const latestTurn = turns[turns.length - 1];
 
   useEffect(() => () => activeRequest.current?.abort(), []);
-  useEffect(() => {
-    conversationEnd.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
-  }, [turns]);
+  useLayoutEffect(() => {
+    const target = pendingReply.current ?? conversationEnd.current;
+    if (!target) return;
+    const composerHeight = composer.current?.getBoundingClientRect().height ?? 0;
+    target.style.scrollMarginBottom = `${composerHeight + 12}px`;
+    target.scrollIntoView?.({ block: "end", behavior: "instant" });
+  }, [latestTurn]);
 
   async function runQuery(rawQuestion: string, retryTurnId?: number) {
     const message = rawQuestion.trim();
@@ -128,7 +135,8 @@ export function AssistantHub() {
         </div>
       </header>
 
-      <main className="flex-1 px-5 pb-28 pt-7 md:px-10 md:pt-10">
+      <main className="flex-1 px-5 pb-[calc(7rem+var(--safe-area-bottom))] pt-7 md:px-10 md:pt-10">
+        <BoardingAnswer />
         <section className="relative overflow-hidden rounded-panel bg-gradient-to-br from-surface via-surface to-brand-soft/75 px-1 pb-5">
           <div className="relative z-10 max-w-[520px]">
             <h1 className="text-[30px] font-black tracking-[-0.045em] text-ink md:text-4xl">
@@ -151,7 +159,10 @@ export function AssistantHub() {
                 <div className="ml-auto max-w-[88%] rounded-[22px] rounded-br-md bg-brand-soft px-4 py-3 text-sm font-semibold leading-6 text-ink">
                   {turn.question}
                 </div>
-                <div className="flex items-start gap-2.5">
+                <div
+                  ref={turn === latestTurn && turn.status === "running" ? pendingReply : undefined}
+                  className="flex items-start gap-2.5"
+                >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand text-surface">
                     <Bot size={20} aria-hidden="true" />
                   </span>
@@ -242,6 +253,7 @@ export function AssistantHub() {
       </main>
 
       <form
+        ref={composer}
         onSubmit={submit}
         className="assistant-chat-composer fixed inset-x-0 bottom-0 z-20 mx-auto flex items-center gap-2 border-t border-line-light bg-surface/95 px-4 pb-[calc(14px+var(--safe-area-bottom))] pt-3 backdrop-blur md:px-8"
       >

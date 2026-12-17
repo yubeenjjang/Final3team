@@ -12,7 +12,7 @@ from api.providers.quota import QuotaGuard
 @pytest.fixture(autouse=True)
 def configure_quota(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ROUTE_QUOTA_FILE", str(tmp_path / "quota.json"))
-    for env in ("ROUTE_TMAP_DAILY_LIMIT", "ROUTE_KAKAO_DAILY_LIMIT", "ROUTE_KAKAO_LOCAL_DAILY_LIMIT"):
+    for env in ("ROUTE_TMAP_DAILY_LIMIT", "ROUTE_KAKAO_DAILY_LIMIT", "ROUTE_KAKAO_WALK_DAILY_LIMIT", "ROUTE_KAKAO_LOCAL_DAILY_LIMIT"):
         monkeypatch.delenv(env, raising=False)
 
 
@@ -29,6 +29,7 @@ def test_P8_limit_persists_and_counters_are_separate(monkeypatch: pytest.MonkeyP
     assert guard.status() == {
         "tmap": {"used": 2, "limit": 2},
         "kakao": {"used": 1, "limit": 1000},
+        "kakao_walk": {"used": 0, "limit": 100},
         "kakao_local": {"used": 1, "limit": 1},
     }
 
@@ -37,6 +38,7 @@ def test_P8_defaults() -> None:
     assert QuotaGuard().status() == {
         "tmap": {"used": 0, "limit": 10},
         "kakao": {"used": 0, "limit": 1000},
+        "kakao_walk": {"used": 0, "limit": 100},
         "kakao_local": {"used": 0, "limit": 1000},
     }
 

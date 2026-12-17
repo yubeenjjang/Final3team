@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from itertools import pairwise
 from math import cos, radians, sin, sqrt
 from pathlib import Path
@@ -33,6 +33,29 @@ class AreaClassification:
 class SeoulAreaCatalog:
     areas: tuple[SeoulArea, ...]
     source_url: str
+
+    @cached_property
+    def _bounds(self):
+        # Immutable catalog order is also the tie order in the exact classifier.
+        boxes = []
+        for area in self.areas:
+            points = [p for polygon in area.polygons for ring in polygon for p in ring]
+            if points:
+                ys, xs = zip(*points)
+                boxes.append((min(ys), max(ys), min(xs), max(xs), area))
+        return tuple(boxes)
+
+    def candidates_for(self, a: Point, b: Point, margin_m: float = 0) -> tuple[SeoulArea, ...]:
+        """Conservative bounding-box index. Exact intersections and depth still decide."""
+        lat_scale, lng_scale = _lat_lng_scales(a[0])
+        if lng_scale <= 0:
+            return self.areas
+        margin = margin_m + _DISTANCE_TOLERANCE_M
+        dy, dx = margin / lat_scale, margin / lng_scale
+        south, north = min(a[0], b[0])-dy, max(a[0], b[0])+dy
+        west, east = min(a[1], b[1])-dx, max(a[1], b[1])+dx
+        return tuple(area for lo, hi, left, right, area in self._bounds
+                     if hi >= south and lo <= north and right >= west and left <= east)
 
     def get(self, code: str) -> SeoulArea | None:
         return next((area for area in self.areas if area.code == code), None)

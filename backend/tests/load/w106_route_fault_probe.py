@@ -6,7 +6,10 @@
 
 - 실제 경로 API 코드(접수·중복 병합·캐시·한도)를 프로세스 안에서 띄우고, 공급원만 시험용으로 바꾼다.
   외부 API(TMAP·카카오)는 부르지 않는다. 방식은 W96 측정기(`tests/w96_internal_probe.py`)를 따른다.
-- 장애 종류: `upstream_delay`(시험용 공급원 응답 지연), `internal_delay`(서버 안쪽 단계 지연).
+- 장애 종류: `upstream_delay`(시험용 공급원 응답 지연), `internal_delay`(서버 안쪽 단계 지연),
+  `internal_contention`(R2 대기열 조정이 감싸는 내부 처리 구간 `_resolve_query`에서, 들어온 순간의 동시 처리 수가
+  용량을 넘는 만큼 느려지는 공유 자원. 지연 = 기본 지연 × max(1, 동시 처리 수 ÷ 용량). W51 R2 효과 비교용, 12/16 유빈님 확인).
+  `internal_delay`는 접수·결과 조회 단계(`_control_snapshot`)에 걸려 R2 밖이라 R2 효과 비교에 쓰지 않는다.
 - 지표는 **측정기가 본 관측값**이다. 서버가 DB에 남기는 10초 지표(W49)가 생기면 그것이 정식 근거이고,
   이 결과는 그 값과 대조하는 용도로 쓴다.
 
@@ -49,6 +52,7 @@ class FaultState:
     def __init__(self, ratio: float = 1.0, seed: int = 0) -> None:
         self.upstream_s = 0.0
         self.internal_s = 0.0
+        self.contention_s = 0.0  # internal_contention의 기본 지연. 0이면 경합 없음
         self.ratio, self._rng, self._lock = ratio, random.Random(seed), Lock()
 
     def hit(self) -> bool:
@@ -104,17 +108,19 @@ def _one(client: TestClient, clock, destination: dict, festival_id: str, infligh
             "request_id": uuid4().hex, "festival_id": festival_id, "destination": destination})
         row["http_status"] = response.status_code
         payload = response.json()
-        status = payload.get("route_status")
-        while response.status_code == 202 and status in {"queued", "processing"}:
+        status, token, status_url = payload.get("route_status"), None, None
+        # 접수는 202, 결과 조회는 처리 중이어도 200을 준다. 둘 다 "아직 처리 중"이므로 계속 조회한다
+        while response.status_code in (200, 202) and status in {"queued", "processing"}:
             if clock() - started >= COMPLETION_LIMIT_S:
                 break
-            token = payload.get("route_access_token") or response.headers.get("X-Route-Access-Token")
+            # 토큰은 접수 응답에만 있을 수 있어 처음 받은 값을 계속 쓴다
+            token = token or payload.get("route_access_token") or response.headers.get("X-Route-Access-Token")
             if not token:
                 row["error"] = "MISSING_ROUTE_TOKEN"
                 break
             time.sleep(0.05)
-            response = client.get(payload.get("status_url") or f"/api/v1/routes/return/{payload['route_request_id']}",
-                                  headers={"X-Route-Access-Token": token})
+            status_url = status_url or payload.get("status_url") or f"/api/v1/routes/return/{payload['route_request_id']}"
+            response = client.get(status_url, headers={"X-Route-Access-Token": token})
             payload = response.json()
             status = payload.get("route_status")
         row["route_status"] = status
@@ -192,14 +198,21 @@ def impact_30s(windows: list[dict], window_s: float) -> dict | None:
     }
 
 
+FAULTS = ("upstream_delay", "internal_delay", "internal_contention")
+
+
 def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s: float = 30.0,
         window_s: float = 10.0, base_delay_s: float = 0.05, fault_delay_s: float = 2.0,
         seed: int = 4801, festival_id: str = "fst_000001", fault_ratio: float = 1.0,
-        store: str = "memory", server_wait_s: float = 0.0) -> dict:
+        store: str = "memory", server_wait_s: float = 0.0, contention_capacity: int = 4,
+        phase_lengths: dict[str, float] | None = None) -> dict:
     """store="db"면 경로 요청을 DB에 저장한다(서버 internal 지연이 그 구간을 잰다).
     server_wait_s>0이면 시작을 시계 10초 경계에 맞추고, 끝난 뒤 W49 집계자가 창을 저장할 때까지 기다린다."""
-    if fault not in ("upstream_delay", "internal_delay"):
-        raise ValueError("장애 종류는 upstream_delay 또는 internal_delay입니다")
+    if fault not in FAULTS:
+        raise ValueError(f"장애 종류는 {', '.join(FAULTS)} 중 하나입니다")
+    lengths = {phase: float((phase_lengths or {}).get(phase) or phase_s) for phase in PHASES}
+    if not 1 <= contention_capacity <= 64 or any(length < 3 * window_s for length in lengths.values()):
+        raise ValueError("경합 용량 1~64, 단계마다 창 3개 이상의 길이가 필요합니다")
     if scenario not in ("unique_keys", "duplicate_keys"):
         raise ValueError("시나리오는 unique_keys 또는 duplicate_keys입니다")
     if not (0 < rps <= 50 and window_s > 0 and phase_s >= 3 * window_s and 0 <= base_delay_s <= 1
@@ -229,7 +242,21 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
                 await asyncio.sleep(state.internal_s)
             return await original_resolve(record)
 
-        service._resolve_query = slow_resolve
+        service._control_snapshot = slow_snapshot
+        original_resolve, contention = slow_resolve, {"active": 0, "peak": 0}
+
+        async def contended_resolve(record):  # R2 관문 안쪽: 동시 처리 수가 용량을 넘을수록 느려진다
+            if not state.contention_s:
+                return await original_resolve(record)
+            contention["active"] += 1  # 이벤트 루프 하나에서만 바뀌므로 잠금이 필요 없다
+            contention["peak"] = max(contention["peak"], contention["active"])
+            try:
+                await asyncio.sleep(state.contention_s * max(1.0, contention["active"] / contention_capacity))
+            finally:
+                contention["active"] -= 1
+            return await original_resolve(record)
+
+        service._resolve_query = contended_resolve
         real_routes.get_service = lambda: service
         pool = [f"{126.9 + index * 0.002:.6f}" for index in range(3)] if scenario == "duplicate_keys" else None
         with TestClient(app) as client, ThreadPoolExecutor(max_workers=256) as executor:
@@ -241,9 +268,10 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
                 injected = fault_delay_s if phase == "fault" else 0.0
                 state.upstream_s = injected if fault == "upstream_delay" else 0.0
                 state.internal_s = injected if fault == "internal_delay" else 0.0
-                start = elapsed()
-                phase_at[phase] = (start, start + phase_s)
-                for index in range(int(phase_s * rps)):  # 열린 부하: 응답을 기다리지 않고 일정 간격으로 보낸다
+                state.contention_s = injected if fault == "internal_contention" else 0.0
+                start, length = elapsed(), lengths[phase]
+                phase_at[phase] = (start, start + length)
+                for index in range(int(length * rps)):  # 열린 부하: 응답을 기다리지 않고 일정 간격으로 보낸다
                     wait = start + index / rps - elapsed()
                     if wait > 0:
                         time.sleep(wait)
@@ -251,9 +279,9 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
                     futures.append(executor.submit(_one, client, elapsed, {"lat": 37.5, "lng": round(lng, 6)},
                                                    festival_id, inflight))
                     sent += 1
-                if (rest := start + phase_s - elapsed()) > 0:
+                if (rest := start + length - elapsed()) > 0:
                     time.sleep(rest)
-            state.upstream_s = state.internal_s = 0.0
+            state.upstream_s = state.internal_s = state.contention_s = 0.0
             rows = [future.result() for future in futures]
             if server_wait_s:  # 집계자는 창 끝 + 10초 + 5초가 지나야 저장한다
                 time.sleep(server_wait_s)
@@ -275,9 +303,14 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
     return {
         "manifest": {
             "tool": "w106_route_fault_probe", "simulation_id": sim_id, "comparison_arm": "B0",
-            "scenario": scenario, "seed": seed, "offered_rps": rps, "phase_s": phase_s, "window_s": window_s,
+            "scenario": scenario, "seed": seed, "offered_rps": rps, "phase_s": phase_s, "phase_lengths_s": lengths,
+            "window_s": window_s,
             "phases": list(PHASES), "fault": {"type": fault, "delay_s": fault_delay_s, "ratio": fault_ratio, "phase": "fault",
-                                "ratio_unit": "공급원 호출 또는 R2 보호 구간의 내부 경로 준비 1회"},
+                                "ratio_unit": "공급원 호출 또는 R2 보호 구간의 내부 경로 준비·통제 정보 조회 1회",
+                                **({"contention_capacity": contention_capacity,
+                                    "contention_peak": contention["peak"],
+                                    "model": "지연 = delay_s × max(1, 진입 시 동시 처리 수 ÷ 용량), _resolve_query 앞"}
+                                   if fault == "internal_contention" else {})},
             "base_provider_delay_s": base_delay_s, "completion_limit_s": COMPLETION_LIMIT_S,
             "cache_state": "cold", "route_store": store, "upstream": "mock_adapter", "code_version": commit,
             "festival_id": festival_id, "started_at": t0_wall.isoformat(),
@@ -304,11 +337,15 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--fault", choices=("upstream_delay", "internal_delay"), required=True)
+    parser.add_argument("--fault", choices=FAULTS, required=True)
     parser.add_argument("--scenario", choices=("unique_keys", "duplicate_keys"), default="unique_keys")
     parser.add_argument("--rps", type=float, default=4.0)
     parser.add_argument("--phase-s", type=float, default=30.0)
     parser.add_argument("--fault-delay-s", type=float, default=2.0)
+    parser.add_argument("--contention-capacity", type=int, default=4, help="internal_contention 공유 자원 용량")
+    for phase in PHASES:
+        parser.add_argument(f"--{phase.replace('_', '-')}-s", type=float, default=None,
+                            help=f"{phase} 단계 길이(초). 없으면 --phase-s")
     parser.add_argument("--store", choices=("memory", "db"), default="memory")
     parser.add_argument("--server-wait-s", type=float, default=0.0,
                         help="W49 서버 지표와 대조할 때: 10초 경계 맞춤 + 끝난 뒤 대기(초, 예: 30)")
@@ -318,7 +355,8 @@ def main() -> None:
     args = parser.parse_args()
     result = run(fault=args.fault, scenario=args.scenario, rps=args.rps, phase_s=args.phase_s,
                  fault_delay_s=args.fault_delay_s, seed=args.seed, fault_ratio=args.fault_ratio, store=args.store,
-                 server_wait_s=args.server_wait_s)
+                 server_wait_s=args.server_wait_s, contention_capacity=args.contention_capacity,
+                 phase_lengths={phase: getattr(args, f"{phase}_s") for phase in PHASES})
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for phase, impact in result["impact_30s"].items():
         if impact:

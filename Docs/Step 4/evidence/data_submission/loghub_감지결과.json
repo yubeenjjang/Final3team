@@ -1,0 +1,75 @@
+{
+  "rule_version": "proxifier-connect-errors-v1",
+  "scope": "offline official-template replay, not W49 or team recovery",
+  "results": [
+    {
+      "sample_id": "NOLDAGA-LH-01",
+      "expected": "normal",
+      "actual": "normal",
+      "connection_error_count": 0,
+      "matched": true
+    },
+    {
+      "sample_id": "NOLDAGA-LH-02",
+      "expected": "normal",
+      "actual": "normal",
+      "connection_error_count": 0,
+      "matched": true
+    },
+    {
+      "sample_id": "NOLDAGA-LH-03",
+      "expected": "normal",
+      "actual": "normal",
+      "connection_error_count": 0,
+      "matched": true
+    },
+    {
+      "sample_id": "NOLDAGA-LH-04",
+      "expected": "normal",
+      "actual": "normal",
+      "connection_error_count": 0,
+      "matched": true
+    },
+    {
+      "sample_id": "NOLDAGA-LH-05",
+      "expected": "fault_candidate",
+      "actual": "fault_candidate",
+      "connection_error_count": 3,
+      "matched": true
+    },
+    {
+      "sample_id": "NOLDAGA-LH-06",
+      "expected": "fault_candidate",
+      "actual": "fault_candidate",
+      "connection_error_count": 10,
+      "matched": true
+    },
+    {
+      "sample_id": "NOLDAGA-LH-07",
+      "expected": "fault_candidate",
+      "actual": "fault_candidate",
+      "connection_error_count": 2,
+      "matched": true
+    },
+    {
+      "sample_id": "NOLDAGA-LH-08",
+      "expected": "fault_candidate",
+      "actual": "fault_candidate",
+      "connection_error_count": 2,
+      "matched": true
+    }
+  ],
+  "summary": {
+    "fault_samples": 4,
+    "detected": 4,
+    "normal_samples": 4,
+    "false_positives": 0,
+    "errors": 0,
+    "unexecuted": 0
+  },
+  "team_recovery_executed": false,
+  "manifest_sha256": "33cabac777b03c761851eedbade243fce8350c3052e13ba90ff66f3fdbd418d9",
+  "code_version": "dayoung bf4ea11 이후 Loghub 실행기 작업본",
+  "executed_at": "2026-12-16T04:02:26.047250+00:00",
+  "replay_code_sha256": "3e6ad9bab1205f5f14162c3f71e972e5811a21f44ed69b60eb4b730cb9b16e0b"
+}

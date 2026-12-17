@@ -30,7 +30,7 @@ def build_a19_select_payload(
         diagnosis.get("decision") != "diagnosed" or
         not isinstance(diagnosis.get("cause"), str) or
         diagnosis.get("cause") not in
-        {"duplicate_work", "capacity", "route_upstream"}):
+        {"duplicate_work", "capacity", "route_upstream", "crowd_upstream"}):
         raise ValueError("invalid diagnosis for A19")
     evidence_refs = diagnosis.get("evidence_refs")
     if (not isinstance(evidence_refs, list) or not evidence_refs or

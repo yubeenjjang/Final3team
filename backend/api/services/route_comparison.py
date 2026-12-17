@@ -63,38 +63,28 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
     # Crowd observations are optional and must never be replaced by a guessed score.
     if body.get("is_mock"):
         crowded = None
-    elif body.get("crowd_comparison_status"):
+    elif body.get("crowd_comparison_status") or body.get("crowd_status") in ("pending", "expired"):
         crowded = body
     else:
         crowded = await enrich_route_response({**body, "route_preference": "less_crowded"})
-    if crowded and crowded.get("score_version") == "crowd-v2":
-        recommended = crowded.get("recommended_candidate_id")
-        if crowded.get("crowd_comparison_status") == "compared" and isinstance(recommended, str):
-            selected = next((candidate for candidate in candidates if candidate.get("candidate_id") == recommended), {})
-            partial = (selected.get("crowd_evidence_v2") or {}).get("coverage_scope") == "provided_walk_only"
-            recommendations["less_crowded"] = {
-                "status": "available", "candidate_id": recommended,
-                "reason": ("제공된 보행·역 주변 인구 관측 구간을 비교했어요. 첫·끝 도보는 공급원이 제공하지 않아 점수에서 제외했어요."
-                           if partial else "확인된 보행·역 주변 인구 혼잡 근거를 비교했어요. 제공되지 않은 구간은 포함되지 않아요."),
-            }
-        else:
-            recommendations["less_crowded"] = {
-                "status": "insufficient", "candidate_id": None,
-                "reason": _CROWD_INSUFFICIENT_REASONS.get(
-                    crowded.get("crowd_comparison_reason"), "현재 신선한 혼잡 관측 근거가 부족해 추천을 보류했어요."
-                ),
-            }
-    elif crowded and crowded.get("crowd_comparison_status") == "compared":
-        comparable = next((candidate for candidate in crowded["route_candidates"]
-                           if candidate.get("crowd_evidence", {}).get("status") == "comparable"), None)
-        coverage = comparable.get("crowd_evidence", {}).get("coverage") if comparable else None
-        reason = (f"확인된 구간의 혼잡 정보를 비교했어요. 확인 범위 {round(coverage * 100)}%."
-                  if isinstance(coverage, (int, float)) else "확인된 구간의 혼잡 정보를 비교했어요.")
-        available("less_crowded", comparable, reason)
+    decision = body.get("observation_decision") or (crowded or {}).get("observation_decision")
+    candidate_ids = {candidate.get("candidate_id") for candidate in candidates}
+    valid_proposal = (body.get("is_mock") is not True and isinstance(decision, dict)
+                      and decision.get("scope") == "observed_segments"
+                      and isinstance(decision.get("candidate_id"), str)
+                      and decision["candidate_id"] in candidate_ids)
+    if isinstance(decision, dict) and decision.get("candidate_id") is not None and not valid_proposal:
+        decision = {**decision, "scope": "withheld", "candidate_id": None,
+                    "message": "추천 후보의 관측 판정을 확인할 수 없어 추천을 보류했어요."}
+    if valid_proposal:
+        recommendations["less_crowded"] = {"candidate_id": decision["candidate_id"],
+            "status": "available", "reason": decision.get("message") or "관측 구간 기준으로 제안해요."}
     else:
-        recommendations["less_crowded"] = {
-            "status": "insufficient", "candidate_id": None,
-            "reason": "혼잡 비교 근거가 부족해 준비 중이에요.",
-        }
+        reason = (decision.get("message") if isinstance(decision, dict) else None)
+        recommendations["less_crowded"] = {"status": "insufficient", "candidate_id": None,
+            "reason": reason or _CROWD_INSUFFICIENT_REASONS.get(
+                (crowded or {}).get("crowd_comparison_reason"), "관측 구간 비교 판정이 없어 추천을 보류했어요.")}
 
-    return {**body, "route_recommendations": recommendations}
+    return {**body, **({"observation_decision": decision} if isinstance(decision, dict) else {}),
+            "recommended_candidate_id": decision["candidate_id"] if valid_proposal else None,
+            "route_recommendations": recommendations}

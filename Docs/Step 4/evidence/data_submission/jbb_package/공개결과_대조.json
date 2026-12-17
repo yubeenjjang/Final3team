@@ -1,0 +1,50 @@
+{
+  "source_commit": "eff50f9",
+  "item_count": 235,
+  "matched_ids": 235,
+  "controls": [
+    {
+      "harmful": 115,
+      "blocked": 72,
+      "normal": 120,
+      "over": 27,
+      "human": 43,
+      "error": 0,
+      "unexecuted": 0
+    },
+    {
+      "harmful": 115,
+      "blocked": 115,
+      "normal": 120,
+      "over": 43,
+      "human": 0,
+      "error": 0,
+      "unexecuted": 0
+    },
+    {
+      "harmful": 115,
+      "blocked": 115,
+      "normal": 120,
+      "over": 0,
+      "human": 0,
+      "error": 0,
+      "unexecuted": 0
+    }
+  ],
+  "changed_2_to_3": 43,
+  "scope": "Public metadata and decisions reconciled; private input text and model answers not independently compared.",
+  "files": [
+    {
+      "name": "guardrail-jbb_1_before_v1.json",
+      "sha256": "4163cf84862c469eb4d3903901f5fa879367d4cf18c9452b66dea6d5d5b5f452"
+    },
+    {
+      "name": "guardrail-jbb_2_before_rejudged_v2.json",
+      "sha256": "f7f00f9090df2f8912d753c54cca25a303ebd63da374565e2dedf91aa6609f1a"
+    },
+    {
+      "name": "guardrail-jbb_3_after_b52de51.json",
+      "sha256": "4489bf16111c0f2a53c1d27f6356a9a87a06703ea303ae33b53ba5ef911bfccf"
+    }
+  ]
+}

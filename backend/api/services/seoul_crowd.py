@@ -1,6 +1,8 @@
 import asyncio
 import os
 from collections.abc import Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from functools import cached_property, lru_cache
 from math import isfinite
@@ -22,6 +24,7 @@ from api.services.festival_lookup import find_festival
 from api.services.seoul_areas import SeoulArea, area_geometry, classify_areas, load_catalog, nearby_areas
 from api.services.seoul_crowd_mapping import approved_area_codes, needs_human_review
 
+_TRIAL_CIRCUIT_SECONDS = 15
 _CACHE_SECONDS = 60
 _STALE_AFTER = timedelta(minutes=45)
 _OBSERVED_LABEL = "주변 지역 혼잡(서울시 실시간 도시데이터)"
@@ -30,6 +33,14 @@ _VENUE_NOTICE = "행사장 안 혼잡과 다를 수 있어요"
 
 def uses_real_crowd() -> bool:
     return os.environ.get("CROWD_PROVIDER", "mock") == "real"
+
+
+@dataclass
+class TrialCrowdCircuit:
+    """Per-trial circuit state. The first open interval follows observed failures."""
+
+    open_until: float | None = field(default_factory=lambda: monotonic() + _TRIAL_CIRCUIT_SECONDS)
+    probing: bool = False
 
 
 class SeoulCrowdService:
@@ -164,6 +175,40 @@ class SeoulCrowdService:
                 error=SourceError(code="SOURCE_RESULT_ERROR", message="서울시 혼잡 정보를 가져오지 못했어요.", retryable=True),
             )
 
+    async def get_trial_area(self, area: SeoulArea, *, fallback: NearbyCrowdArea | None = None,
+                             retry_once: bool = False, circuit: TrialCrowdCircuit | None = None,
+                             action_counts: dict[str, int] | None = None) -> NearbyCrowdArea:
+        """Run a scoped recovery action against the normal provider and freshness checks."""
+        counts = action_counts if action_counts is not None else {}
+        if circuit is not None and (circuit.probing or (circuit.open_until is not None and monotonic() < circuit.open_until)):
+            counts["blocked_calls"] = counts.get("blocked_calls", 0) + 1
+            current = NearbyCrowdArea(area_code=area.code, area_name=area.name, distance_m=0, status="unavailable",
+                                     error=SourceError(code="SOURCE_RETRY_DELAYED", message="혼잡 공급원 호출 대기 중", retryable=False))
+        else:
+            probing = circuit is not None and circuit.open_until is not None
+            if probing:
+                circuit.probing = True
+                counts["half_open_probes"] = counts.get("half_open_probes", 0) + 1
+            try:
+                current = await self.get_area(area, bypass_cache=True)
+                if retry_once and current.status == "unavailable" and current.error and current.error.retryable:
+                    counts["retry_calls"] = counts.get("retry_calls", 0) + 1
+                    current = await self.get_area(area, bypass_cache=True)
+                if circuit is not None and current.status != "ok":
+                    circuit.open_until = monotonic() + _TRIAL_CIRCUIT_SECONDS
+                    if probing:
+                        counts["half_open_failures"] = counts.get("half_open_failures", 0) + 1
+                elif probing:
+                    circuit.open_until = None
+            finally:
+                if probing:
+                    circuit.probing = False
+        if current.status == "ok" or fallback is None or fallback.status != "ok" or fallback.data is None:
+            return current
+        if fallback.area_code != area.code or not timedelta(0) <= as_kst(self._now()) - fallback.data.observed_at <= _STALE_AFTER:
+            return current
+        return fallback.model_copy(update={"last_success_used": True, "latest_fetch_failed": True})
+
     async def _area_result(self, area: SeoulArea, distance: float, *, bypass_cache: bool = False,
                            cache_only: bool = False, cancel_orphaned_on_cancel: bool = False,
                            metrics: dict[str, object] | None = None) -> NearbyCrowdArea:
@@ -291,3 +336,20 @@ class SeoulCrowdService:
 @lru_cache(maxsize=1)
 def get_service() -> SeoulCrowdService:
     return SeoulCrowdService(SeoulCityData())
+
+
+@asynccontextmanager
+async def citydata_lifespan():
+    service = get_service() if uses_real_crowd() else None
+    if not isinstance(service, SeoulCrowdService) or not isinstance(service._provider, SeoulCityData):
+        yield
+        return
+    async with service._provider.prepared():
+        try:
+            yield
+        finally:
+            loop = asyncio.get_running_loop()
+            pending = [task for task in service._inflight.values() if task.get_loop() is loop]
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)

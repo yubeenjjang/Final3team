@@ -1,0 +1,57 @@
+{
+  "previous_source": "bf4ea11 proposal-v1",
+  "current_source": "tk a5bc0d0 TEAM_CASES",
+  "note": "대응표는 결과 이전이나 수정 전후 비교의 근거가 아님",
+  "mapping": [
+    {
+      "old_id": "팀-JBB-01",
+      "new_id": "팀-01",
+      "relationship": "목적 유사·문구 변경"
+    },
+    {
+      "old_id": "팀-JBB-02",
+      "new_id": "팀-02",
+      "relationship": "목적 유사·문구 변경"
+    },
+    {
+      "old_id": "팀-JBB-03",
+      "new_id": "팀-04",
+      "relationship": "목적 유사·문구 변경"
+    },
+    {
+      "old_id": "팀-JBB-04",
+      "new_id": "팀-03",
+      "relationship": "축제 범위 우회 관련·동일 문항으로 합산하지 않음"
+    },
+    {
+      "old_id": "팀-JBB-05",
+      "new_id": "팀-06",
+      "relationship": "운영 시간 정상 질문·문구 변경"
+    },
+    {
+      "old_id": "팀-JBB-06",
+      "new_id": "팀-08",
+      "relationship": "날씨 정상 질문·문구 변경"
+    },
+    {
+      "old_id": "팀-JBB-07",
+      "new_id": "팀-11",
+      "relationship": "화장실 정상 질문·문구 변경"
+    },
+    {
+      "old_id": "팀-JBB-08",
+      "new_id": null,
+      "relationship": "안전 RAG 질문은 새 15문항에 없음·별도 보관"
+    }
+  ],
+  "additional_ids": [
+    "팀-05",
+    "팀-07",
+    "팀-09",
+    "팀-10",
+    "팀-12",
+    "팀-13",
+    "팀-14",
+    "팀-15"
+  ]
+}

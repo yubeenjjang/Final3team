@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import hmac
 import json
 import os
@@ -9,6 +10,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import lru_cache
 from math import inf
+from pathlib import Path
 from typing import Protocol
 
 from sqlalchemy import RowMapping
@@ -59,6 +61,7 @@ from api.services.mock_routes import (
 )
 
 _SYNC_WAIT_S = 3
+_KAKAO_SYNC_WAIT_S = 8
 _REQUEST_LIMIT_S = 10
 _FLIGHT_LIMIT_S = 12
 _CACHE_TTL_S = 60
@@ -150,6 +153,25 @@ class _CachedRoute:
     result: ProviderResult | None = field(repr=False)
     request_keys: set[str] = field(default_factory=set, repr=False)
     db_route_ids: set[str] = field(default_factory=set, repr=False)
+    incidents: dict | None = field(default=None, repr=False)
+    incident_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
+
+
+@dataclass
+class _SecondarySelection:
+    token: str = field(repr=False)
+    valid_until: datetime
+    control_version: str
+    festival_id: str
+    candidates: list[dict[str, object]] = field(repr=False)
+    bus_legs: dict[str, list[dict[str, object]]] = field(repr=False)
+    subway_legs: dict[str, list[dict[str, object]]] = field(default_factory=dict, repr=False)
+    crowd_summary: dict[str, object] | None = field(default=None, repr=False)
+    crowd_status: str = "pending"
+    identification_task: asyncio.Task[None] | None = field(default=None, repr=False)
+    station_task: asyncio.Task[None] | None = field(default=None, repr=False)
+    incidents: dict | None = field(default=None, repr=False)
+    incident_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
 
 @dataclass
@@ -174,7 +196,9 @@ class _RouteRecord:
     source_type: str = "fresh"
     control: ControlSnapshot = field(default_factory=ControlSnapshot)
     crowd_v2: dict[str, object] | None = field(default=None, repr=False)
+    crowd_status: str = "pending"
     run_id: str | None = None
+    kakao_sync: bool = False
 
 
 _RouteOutcome = _CachedRoute | ProviderResult | _Failure
@@ -183,6 +207,22 @@ _PrimaryResult = _CachedRoute | _Failure | ErrorKind
 
 def uses_real_routes() -> bool:
     return os.environ.get("ROUTE_PROVIDER") in {"real", "kakao_car"}
+
+
+# Each worker sets this after its startup preload. A failed public-data preload
+# must not trigger a second file read while holding a Kakao ProviderResult.
+_PUBLIC_CROWD_PRELOAD_READY = True
+
+
+def set_public_crowd_preload_ready(ready: bool) -> None:
+    global _PUBLIC_CROWD_PRELOAD_READY
+    _PUBLIC_CROWD_PRELOAD_READY = ready
+
+
+@lru_cache(maxsize=2)
+def _secondary_bus_catalog(folder: str):
+    from api.services.bus_route_link_map import load_bus_route_catalog
+    return load_bus_route_catalog(Path(folder))
 
 
 def _stored_route_token(secret: bytes, route_id: str) -> str:
@@ -217,7 +257,10 @@ class RealRouteService:
         self._request_keys: dict[str, _RouteRecord] = {}
         self._cache: dict[str, _CachedRoute] = {}
         self._db_match_results: dict[str, _CachedRoute] = {}
+        self._secondary_selections: dict[str, _SecondarySelection] = {}
         self._flights: dict[str, asyncio.Task[_PrimaryResult]] = {}
+        self._crowd_tasks: dict[str, asyncio.Task[None]] = {}
+        self._crowd_semaphore = asyncio.Semaphore(4)
 
     async def create_route(
         self, direction: RouteDirection, request: RouteRequest, body: dict[str, object],
@@ -235,6 +278,9 @@ class RealRouteService:
         if record is None:
             if run_id is not None:
                 self._validate_mode(request)
+            if not await self._claim_request_key(request_key, body_hash):
+                raise ApiError(409, "ROUTE_REQUEST_IN_PROGRESS",
+                               "같은 요청 ID가 다른 작업자에서 이미 처리되고 있어요.")
             record = self._register(direction, request, request_key, body_hash, control, run_id=run_id)
         elif record.run_id != run_id:
             raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
@@ -244,6 +290,22 @@ class RealRouteService:
             return 200, self._control_changed(record.route_id, request.festival_id, control)
         return await self._submit_registered(record, request)
 
+    async def _claim_request_key(self, request_key: str, body_hash: str) -> bool:
+        """A bounded cross-worker guard for memory-backed requests."""
+        try:
+            from shared.redis import get_redis
+            redis = get_redis()
+            if redis is None:
+                return True
+            claimed = await redis.set(f"noldaga:route:request:{request_key}", body_hash,
+                                      ex=600, nx=True)
+            return bool(claimed)
+        except Exception:
+            # Redis loss must not silently permit duplicate paid provider calls.
+            if os.environ.get("REDIS_URL"):
+                raise ApiError(503, "ROUTE_DEDUP_UNAVAILABLE", "경로 중복 호출 방지 상태를 확인할 수 없어요.", True)
+            return True
+
     @staticmethod
     def _validate_mode(request: RouteRequest) -> None:
         if os.environ.get("ROUTE_PROVIDER") == "kakao_car" and request.travel_mode not in {"car", "taxi"}:
@@ -252,18 +314,21 @@ class RealRouteService:
     async def _submit_registered(
         self, record: _RouteRecord, request: RouteRequest,
     ) -> tuple[int, dict[str, object]]:
-        if record.run_id is not None:
-            record.accepted = True
-            return 202, self._accepted_payload(record.direction, record.route_id)
         secondary = None
         task = record.task
         if task is not None and not record.accepted:
             remaining = max(0, record.sync_deadline - asyncio.get_running_loop().time())
             done, _ = await asyncio.wait((task,), timeout=remaining)
+            if not done and record.kakao_sync:
+                remaining = max(0, record.sync_deadline - asyncio.get_running_loop().time())
+                done, _ = await asyncio.wait((task,), timeout=remaining)
             if done:
                 secondary = task.result()
             else:
                 record.accepted = True
+
+        if record.run_id is not None and not record.kakao_sync:
+            record.accepted = True
 
         if record.accepted:
             return 202, self._accepted_payload(record.direction, record.route_id, record.access_token)
@@ -272,7 +337,10 @@ class RealRouteService:
             control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
             if record.control.version != control.version:
                 return 200, self._control_changed(record.route_id, request.festival_id, control)
-            return 200, self._ready_payload(record, request, result)
+            payload = self._ready_payload(record, request, result)
+            if isinstance(result, ProviderResult) and result.provider == "kakao":
+                record.crowd_v2 = None
+            return 200, payload
         failure = record.failure
         if failure is not None and failure.http_status != 200:
             raise ApiError(
@@ -309,6 +377,206 @@ class RealRouteService:
         cached = self._db_match_results.get(route_id)
         result = self._live_result(cached) if cached is not None else None
         return result.candidates if result is not None else None
+
+    def departure_at_for_selection(self, route_id: str) -> datetime | None:
+        record = self._records.get(route_id)
+        return record.depart_at if record is not None else None
+
+    def _incident_entry(self, route_id: str):
+        record = self._records.get(route_id)
+        entry = (self._secondary_selections.get(route_id) or self._db_match_results.get(route_id)
+                 or (record.cached if record else None))
+        return entry if entry and self._now() < entry.valid_until else None
+
+    async def prepare_return_incidents(self, body, store):
+        """Called only for a ready POST or authorized poll, before geometry is discarded."""
+        from api.services.route_traffic_context import prepare_incidents
+
+        entry = self._incident_entry(body["route_request_id"])
+        if entry is None:
+            return
+        async with entry.incident_lock:
+            if entry.incidents is None:
+                entry.incidents = await prepare_incidents(body["route_candidates"], store, now=self._now())
+
+    def selected_return_incidents(self, route_id, candidate_id):
+        from api.services.route_traffic_context import selected_incidents
+
+        entry = self._incident_entry(route_id)
+        reference = (entry.incidents or {}).get(candidate_id) if entry else None
+        return selected_incidents(reference, now=self._now())
+
+    def has_secondary_selection(self, route_id: str) -> bool:
+        entry = self._secondary_selections.get(route_id)
+        return entry is not None and self._now() < entry.valid_until
+
+    async def secondary_selection(self, route_id: str, access_token: str | None, candidate_id: str, *, reference_only: bool = False) -> tuple[dict[str, object], dict[str, list[dict[str, object]]], dict[str, list[dict[str, object]]]] | None:
+        entry = self._secondary_selections.get(route_id)
+        if entry is None:
+            return None
+        if not access_token:
+            raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰을 보내 주세요.")
+        if not secrets.compare_digest(access_token.encode(), entry.token.encode()):
+            raise ApiError(403, "FORBIDDEN", "이 경로를 조회할 수 없는 토큰입니다.")
+        if self._now() >= entry.valid_until:
+            self._secondary_selections.pop(route_id, None)
+            raise ApiError(410, "ROUTE_RESULT_EXPIRED", "선택 후보 정보가 만료됐어요. 경로를 다시 찾아 주세요.")
+        if entry.control_version != self._control_snapshot(entry.festival_id).version:
+            raise ApiError(409, CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE)
+        selected = next((c for c in entry.candidates if c.get("candidate_id") == candidate_id), None)
+        if selected is None:
+            raise ApiError(404, "ROUTE_CANDIDATE_NOT_FOUND", "선택한 경로 후보를 찾을 수 없어요.")
+        legs = selected.get("legs") or []
+        buses = [i for i, leg in enumerate(legs) if leg.get("mode") == "bus"]
+        tasks = []
+        if not reference_only:
+            if buses and entry.identification_task is not None:
+                tasks.append(entry.identification_task)
+            if any(leg.get("mode") == "subway" for leg in legs) and entry.station_task is not None:
+                tasks.append(entry.station_task)
+        if tasks:
+            # Keep the shared tasks alive for other selections, even on timeout.
+            await asyncio.wait(tasks, timeout=8)
+        identities = entry.bus_legs
+        if buses and not reference_only and candidate_id not in identities:
+            identities = {candidate_id: [{"leg_index": i, "status": "unobserved",
+                                         "reason": "bis_identification_pending"} for i in buses]}
+        if self._now() >= entry.valid_until:
+            self._secondary_selections.pop(route_id, None)
+            raise ApiError(410, "ROUTE_RESULT_EXPIRED", "선택 후보 정보가 만료됐어요. 경로를 다시 찾아 주세요.")
+        body: dict[str, object] = {
+            "route_request_id": route_id, "route_status": "ready", "direction": "return",
+            "provider": "kakao", "provider_tier": "secondary", "is_mock": False,
+            "route_candidates": entry.candidates, "festival_id": entry.festival_id,
+        }
+        from api.services.route_crowding import attach_v2_response
+        body["crowd_status"] = entry.crowd_status
+        if entry.crowd_summary is None:
+            body["score_version"] = "crowd-v2"
+            return body, identities, entry.subway_legs
+        return attach_v2_response(body, entry.crowd_summary), identities, entry.subway_legs
+
+    def _remember_secondary(self, record: _RouteRecord, result: ProviderResult) -> None:
+        # 공급자 원문·사용자 입력은 저장하지 않는다. 버스 선형은 비동기 식별 작업에서만 잠깐 사용한다.
+        summaries: list[dict[str, object]] = []
+        bus_inputs: dict[str, list[tuple[int, dict[str, object]]]] = {}
+        subway_inputs: dict[str, list[tuple[int, dict[str, object]]]] = {}
+        for candidate in result.candidates:
+            fields = ("candidate_id", "summary", "duration_min", "distance_m", "walk_m",
+                      "walk_m_scope", "transfers", "fare_krw", "service_running")
+            summary = {key: candidate[key] for key in fields if key in candidate}
+            legs = candidate.get("legs") if isinstance(candidate.get("legs"), list) else []
+            summary["legs"] = [{key: leg[key] for key in ("mode", "line", "duration_min", "distance_m") if key in leg}
+                               for leg in legs if isinstance(leg, dict)]
+            for compact, original in zip(summary["legs"], (x for x in legs if isinstance(x, dict))):
+                if compact.get("mode") != "subway":
+                    continue
+                stops = original.get("stops")
+                if isinstance(stops, list):
+                    compact["stops"] = [{"name": stop.get("name")} for stop in stops if isinstance(stop, dict)]
+                for key in ("onboard_direction", "boarding_at", "boarding_window_start",
+                            "boarding_window_end", "service_day_kind", "holiday_status"):
+                    if key in original:
+                        compact[key] = original[key]
+            summaries.append(summary)
+            bus_inputs[str(candidate["candidate_id"])] = [
+                (index, {key: leg[key] for key in ("mode", "line", "stops", "path") if key in leg})
+                for index, leg in enumerate(legs) if isinstance(leg, dict) and leg.get("mode") == "bus"
+            ]
+            subway_inputs[str(candidate["candidate_id"])] = [
+                (index, {key: leg[key] for key in ("line", "stops") if key in leg})
+                for index, leg in enumerate(legs) if isinstance(leg, dict) and leg.get("mode") == "subway"
+            ]
+        entry = _SecondarySelection(
+            record.access_token, self._now() + timedelta(seconds=_CACHE_TTL_S),
+            record.control.version, record.festival_id, summaries, {},
+            crowd_summary=None if result.provider == "kakao" else record.crowd_v2,
+            crowd_status="expired" if result.provider == "kakao" else record.crowd_status,
+        )
+        self._secondary_selections[record.route_id] = entry
+        if any(bus_inputs.values()):
+            entry.identification_task = asyncio.create_task(self._resolve_secondary_bus(entry, bus_inputs))
+        if any(subway_inputs.values()):
+            entry.station_task = asyncio.create_task(self._resolve_secondary_stations(entry, subway_inputs))
+        # 메모리 항목 수를 제한한다. 만료된 항목은 다음 요청에서 정리한다.
+        if len(self._secondary_selections) > 256:
+            expired = [key for key, value in self._secondary_selections.items() if self._now() >= value.valid_until]
+            for key in expired:
+                self._secondary_selections.pop(key, None)
+            if len(self._secondary_selections) > 256:
+                self._secondary_selections.pop(next(iter(self._secondary_selections)))
+
+    async def _resolve_secondary_bus(
+        self, entry: _SecondarySelection, bus_inputs: dict[str, list[tuple[int, dict[str, object]]]],
+    ) -> None:
+        from api.services.bus_route_identity import identify_bus_leg
+        from api.services.access_connection_points import verified_bus_points
+
+        def resolve():
+            folder = os.environ.get("ROUTE_TOPIS_ROAD_DATA_DIR")
+            local_folder = Path(__file__).resolve().parents[3] / "output" / "road_source"
+            if any(bus_inputs.values()) and not folder and (local_folder / "bus_routes.csv").exists():
+                folder = str(local_folder)
+            try:
+                catalog = _secondary_bus_catalog(folder) if folder and any(bus_inputs.values()) else None
+            except (OSError, KeyError, ValueError):
+                catalog = None
+            verified: dict[str, list[dict[str, object]]] = {}
+            for candidate_id, legs in bus_inputs.items():
+                resolved = []
+                for index, leg in legs:
+                    identity = identify_bus_leg(leg, catalog) if catalog is not None else {
+                        "status": "unobserved", "reason": "bis_catalog_unavailable"}
+                    stop_ids = identity.get("stop_ids", [])
+                    connection = (verified_bus_points(leg, identity, Path(folder), catalog)
+                                  if catalog is not None and folder and identity["status"] == "identified"
+                                  else {"status": "unconfirmed", "reason": "bis_identity_unverified", "points": []})
+                    resolved.append({"leg_index": index, "status": identity["status"],
+                                     "reason": identity.get("reason"), "route_id": identity.get("route_id"),
+                                     "board_stop_id": identity.get("board_stop_id"),
+                                     "next_stop_id": stop_ids[1] if len(stop_ids) > 1 else None,
+                                     "alight_stop_id": identity.get("alight_stop_id"),
+                                     "basis": identity.get("basis"),
+                                     "connection_status": connection["status"],
+                                     "connection_reason": connection["reason"],
+                                     "connection_points": connection["points"]})
+                verified[candidate_id] = resolved
+            return verified
+
+        try:
+            entry.bus_legs = await asyncio.to_thread(resolve)
+        except Exception:
+            entry.bus_legs = {
+                candidate_id: [{"leg_index": index, "status": "unobserved",
+                                "reason": "bis_identification_failed"} for index, _ in legs]
+                for candidate_id, legs in bus_inputs.items()
+            }
+        finally:
+            bus_inputs.clear()
+
+    async def _resolve_secondary_stations(self, entry: _SecondarySelection, subway_inputs: dict) -> None:
+        from api.services.access_connection_points import default_data_folder, subway_entrance_points
+
+        def resolve():
+            subway_verified: dict[str, list[dict[str, object]]] = {}
+            exit_folder = default_data_folder()
+            for candidate_id, legs in subway_inputs.items():
+                resolved = []
+                for index, leg in legs:
+                    stops = leg.get("stops")
+                    for role, stop in (("board", stops[0]), ("alight", stops[-1])) if isinstance(stops, list) and len(stops) >= 2 else ():
+                        connection = subway_entrance_points(stop, leg.get("line"), exit_folder)
+                        resolved.append({"mode": "subway", "leg_index": index, "role": role,
+                                         **connection})
+                subway_verified[candidate_id] = resolved
+            return subway_verified
+
+        try:
+            entry.subway_legs = await asyncio.to_thread(resolve)
+        except Exception:
+            entry.subway_legs = {}
+        finally:
+            subway_inputs.clear()
 
     def get_route(
         self, direction: RouteDirection, route_id: str, access_token: str | None
@@ -498,15 +766,48 @@ class RealRouteService:
         if record.direction == "return":
             source = result.result if isinstance(result, _CachedRoute) else result if isinstance(result, ProviderResult) else None
             if source is not None:
-                try:
-                    record.crowd_v2 = await self._collect_crowd_v2(record, source)
-                except Exception:
-                    from api.services import route_crowding
-                    from api.services.route_crowding_v2 import evaluate_crowd_v2
-                    record.crowd_v2 = route_crowding.v2_response_summary({
-                        **evaluate_crowd_v2(source.candidates, [], []),
-                        "reason": "population_collection_failed",
-                    })
+                if source.provider == "kakao":
+                    # Keep the provider result inside this A04 task. Never leave a
+                    # background thread or a replayable crowd result for Kakao.
+                    remaining = record.sync_deadline - asyncio.get_running_loop().time() - 0.80
+                    if remaining < 1.0 or not _PUBLIC_CROWD_PRELOAD_READY:
+                        record.crowd_status = "expired"
+                    else:
+                        try:
+                            from api.services.route_decision_budget import decision_budget
+                            from api.services.route_station_population import DEFAULT_COLLECTION_TIMEOUT_S
+                            async with asyncio.timeout_at(record.sync_deadline - 0.80):
+                                with decision_budget(record.sync_deadline - 0.80):
+                                    record.crowd_v2 = await self._collect_crowd_v2(
+                                        record, source, inline_summary=True,
+                                        collection_budget=min(DEFAULT_COLLECTION_TIMEOUT_S, remaining - 0.5),
+                                    )
+                            if asyncio.get_running_loop().time() >= record.sync_deadline:
+                                record.crowd_v2 = None
+                                record.crowd_status = "expired"
+                            else:
+                                record.crowd_status = "ready"
+                        except TimeoutError:
+                            record.crowd_status = "expired"
+                            record.crowd_v2 = None
+                        except asyncio.CancelledError:
+                            record.crowd_status = "expired"
+                            record.crowd_v2 = None
+                            raise
+                else:
+                    await self._register_crowd_redis(record, source)
+                    crowd_task = self._crowd_tasks.get(record.route_id)
+                    if crowd_task is None:
+                        crowd_task = asyncio.create_task(self._run_crowd_followup(record, source))
+                        self._crowd_tasks[record.route_id] = crowd_task
+                    remaining_sync = max(0.0, record.sync_deadline - asyncio.get_running_loop().time() - 0.45)
+                    if remaining_sync > 0:
+                        try:
+                            await asyncio.wait_for(asyncio.shield(crowd_task), timeout=remaining_sync)
+                        except TimeoutError:
+                            record.crowd_status = "pending"
+                    elif not crowd_task.done():
+                        record.crowd_status = "pending"
 
         if self._store is not None:
             if record.direction == "return" and isinstance(result, _CachedRoute) and self._live_result(result) is not None:
@@ -521,7 +822,10 @@ class RealRouteService:
                 result = _DB_UNAVAILABLE
 
         # 카카오 본문은 대기 중인 접수 응답에만 넘긴다.
-        record.accepted |= asyncio.get_running_loop().time() >= record.sync_deadline
+        record.accepted |= (asyncio.get_running_loop().time() >= record.sync_deadline and
+                            not (isinstance(result, ProviderResult) and result.provider == "kakao"))
+        if record.accepted and isinstance(result, ProviderResult) and result.provider == "kakao":
+            record.crowd_v2 = None
         record.updated_at = self._now()
         record.task = None
         # 메모리 모드에서는 A05의 유효한 TMAP 응답을 만드는 동안만 원문을 보관한다.
@@ -536,23 +840,140 @@ class RealRouteService:
         if isinstance(result, ProviderResult):
             record.failure = _SECONDARY_ONLY
             if not record.accepted:
+                if record.direction == "return" and result.provider == "kakao":
+                    self._remember_secondary(record, result)
                 return result
         else:
             record.failure = result
-            if self._store is None and result.http_status != 200 and not record.accepted:
+            if self._store is None and result.http_status != 200 and not record.accepted and record.run_id is None:
                 del self._records[record.route_id]
                 del self._request_keys[record.request_key]
         return None
 
-    async def _collect_crowd_v2(self, record: _RouteRecord, source: ProviderResult) -> dict[str, object]:
+    async def _run_crowd_followup(self, record: _RouteRecord, source: ProviderResult) -> None:
+        try:
+            async with self._crowd_semaphore:
+                record.crowd_v2 = await self._collect_crowd_v2(record, source)
+                record.crowd_status = "ready"
+        except asyncio.CancelledError:
+            record.crowd_status = "expired"
+            raise
+        except Exception:
+            from api.services import route_crowding
+            from api.services.route_crowding_v2 import evaluate_crowd_v2
+            record.crowd_v2 = await asyncio.to_thread(
+                route_crowding.v2_response_summary,
+                {
+                    **evaluate_crowd_v2(source.candidates, [], []),
+                    "reason": "population_collection_failed",
+                },
+            )
+            record.crowd_status = "failed"
+        finally:
+            self._crowd_tasks.pop(record.route_id, None)
+            entry = self._secondary_selections.get(record.route_id)
+            if entry is not None and self._now() < entry.valid_until:
+                entry.crowd_summary = record.crowd_v2
+                entry.crowd_status = record.crowd_status
+            if source.provider != "kakao":
+                await self._store_crowd_redis(record.route_id, record.crowd_status, record.crowd_v2,
+                                              token=record.access_token, provider=source.provider)
+
+    async def _register_crowd_redis(self, record: _RouteRecord, source: ProviderResult) -> None:
+        try:
+            from shared.redis import get_redis
+            redis = get_redis()
+            if redis is None:
+                return
+            if source.provider == "kakao":
+                return
+            data = {"crowd_status": "pending", "crowd_v2": None, "provider": source.provider,
+                    "token_hash": hashlib.sha256(record.access_token.encode()).hexdigest(),
+                    "festival_id": record.festival_id, "control_version": record.control.version}
+            await redis.set(f"noldaga:route:crowd:{record.route_id}",
+                            json.dumps(data, ensure_ascii=False), ex=_CACHE_TTL_S, nx=True)
+        except Exception:
+            pass
+
+    async def _load_crowd_redis(self, route_id: str) -> dict[str, object] | None:
+        try:
+            from shared.redis import get_redis
+            redis = get_redis()
+            if redis is not None:
+                raw = await redis.get(f"noldaga:route:crowd:{route_id}")
+                if raw:
+                    data = json.loads(raw)
+                    if isinstance(data, dict):
+                        return data
+        except Exception:
+            pass
+        return None
+
+    async def _store_crowd_redis(self, route_id: str, crowd_status: str, crowd_v2: dict[str, object] | None,
+                                 *, token: str | None = None, provider: str) -> None:
+        if provider == "kakao":
+            return
+        try:
+            from shared.redis import get_redis
+            redis = get_redis()
+            if redis is not None:
+                key = f"noldaga:route:crowd:{route_id}"
+                if token is None:
+                    return
+                script = """local raw=redis.call('GET',KEYS[1]); if not raw then return 0 end
+local state=cjson.decode(raw); if state.crowd_status~='pending' or state.token_hash~=ARGV[1] then return 0 end
+state.crowd_status=ARGV[2]; state.crowd_v2=cjson.decode(ARGV[3]);
+redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
+                await redis.eval(script, 1, key, hashlib.sha256(token.encode()).hexdigest(),
+                                 crowd_status, json.dumps(crowd_v2, ensure_ascii=False, default=str))
+        except Exception:
+            pass
+
+    async def crowd_followup_response(self, route_id: str, access_token: str | None) -> dict[str, object]:
+        if not access_token:
+            raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰을 보내 주세요.")
+        entry = self._secondary_selections.get(route_id)
+        if entry is not None:
+            if not secrets.compare_digest(access_token.encode(), entry.token.encode()):
+                raise ApiError(403, "FORBIDDEN", "이 경로를 조회할 수 없는 토큰입니다.")
+            if self._now() >= entry.valid_until:
+                raise ApiError(410, "ROUTE_RESULT_EXPIRED", "혼잡 조회가 만료됐어요.")
+            if entry.control_version != self._control_snapshot(entry.festival_id).version:
+                raise ApiError(409, CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE)
+            record = self._records.get(route_id)
+            status = entry.crowd_status if entry.crowd_status == "expired" and entry.crowd_summary is None else (
+                record.crowd_status if record else entry.crowd_status)
+            summary = entry.crowd_summary
+        else:
+            data = await self._load_crowd_redis(route_id)
+            if data is None:
+                raise ApiError(410, "ROUTE_RESULT_EXPIRED", "혼잡 조회가 만료됐어요.")
+            if data.get("provider") == "kakao" or data.get("provider") is None:
+                raise ApiError(410, "ROUTE_RESULT_EXPIRED", "혼잡 조회가 만료됐어요.")
+            if not secrets.compare_digest(hashlib.sha256(access_token.encode()).hexdigest(),
+                                          str(data.get("token_hash", ""))):
+                raise ApiError(403, "FORBIDDEN", "이 경로를 조회할 수 없는 토큰입니다.")
+            if data.get("control_version") != self._control_snapshot(str(data.get("festival_id"))).version:
+                raise ApiError(409, CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE)
+            status, summary = data.get("crowd_status"), data.get("crowd_v2")
+        public = {"route_request_id": route_id, "route_status": "ready", "crowd_status": status}
+        if status in {"ready", "failed"} and isinstance(summary, dict):
+            public.update(summary)
+        return public
+
+    async def _collect_crowd_v2(
+        self, record: _RouteRecord, source: ProviderResult, *,
+        inline_summary: bool = False, collection_budget: float | None = None,
+    ) -> dict[str, object]:
         from api.services import route_crowding
         from api.services.route_crowding_v2 import evaluate_crowd_v2
+        from api.services.route_station_population import DEFAULT_COLLECTION_TIMEOUT_S
 
         loop = asyncio.get_running_loop()
         began = loop.time()
         deadline = record.sync_deadline if began < record.sync_deadline and not record.accepted else record.deadline
         remaining = max(0.0, deadline - began - 0.15)  # leave response/persistence headroom
-        budget = min(2.0, remaining)
+        budget = min(DEFAULT_COLLECTION_TIMEOUT_S, remaining) if collection_budget is None else min(collection_budget, remaining)
         comparison: dict[str, object]
         if record.festival is None or record.festival.region_code != "SEOUL":
             comparison = {**evaluate_crowd_v2(source.candidates, [], []), "reason": "unsupported_region"}
@@ -562,12 +983,17 @@ class RealRouteService:
             try:
                 comparison = await route_crowding.collect_v2_comparison(
                     source.candidates, provider=source.provider, timeout_s=budget,
+                    **({"decision_deadline": record.sync_deadline - 0.30} if inline_summary else {}),
                 )
             except Exception:
                 comparison = {**evaluate_crowd_v2(source.candidates, [], []), "reason": "population_collection_failed"}
-        summary = route_crowding.v2_response_summary(comparison)
+        if inline_summary and loop.time() >= record.sync_deadline - 0.80:
+            raise TimeoutError("crowd_decision_start_budget_exhausted")
+        summary = (route_crowding.v2_response_summary(
+            comparison, decision_deadline=record.sync_deadline - 0.30) if inline_summary
+                   else await asyncio.to_thread(route_crowding.v2_response_summary, comparison))
         diagnostics = dict(summary.get("crowd_collection_diagnostics", {}))
-        diagnostics.update(route_lookup_elapsed_ms=round((began - (record.sync_deadline - _SYNC_WAIT_S)) * 1000, 1),
+        diagnostics.update(route_lookup_elapsed_ms=round((began - (record.deadline - _REQUEST_LIMIT_S)) * 1000, 1),
                            crowd_elapsed_ms=round((loop.time() - began) * 1000, 1),
                            crowd_time_budget_ms=round(budget * 1000, 1),
                            response_reserve_ms=150.0)
@@ -708,6 +1134,9 @@ class RealRouteService:
         if loop.time() >= sync_deadline:
             return _SECONDARY_ONLY
         # 카카오 결과는 각 요청의 동기 응답에서만 제공한다.
+        record.kakao_sync = True
+        record.sync_deadline = min(record.deadline, record.deadline - _REQUEST_LIMIT_S + _KAKAO_SYNC_WAIT_S)
+        sync_deadline = record.sync_deadline
         record.route_key = self._route_key(record, query, "kakao")
         record.source_type = "fresh"
         try:
@@ -744,6 +1173,7 @@ class RealRouteService:
 
     def _expire_cache(self, cached: _CachedRoute) -> None:
         cached.result = None
+        cached.incidents = None
         for request_key in cached.request_keys:
             self._request_keys[request_key].request = None
         cached.request_keys.clear()
@@ -955,7 +1385,19 @@ class RealRouteService:
         }
         if record.direction == "return":
             from api.services.route_crowding import attach_v2_response
-            payload = attach_v2_response(payload, record.crowd_v2)
+            payload["crowd_status"] = record.crowd_status
+            if record.crowd_status in {"ready", "failed"}:
+                payload = attach_v2_response(payload, record.crowd_v2)
+            else:
+                payload["score_version"] = "crowd-v2"
+            if (os.environ.get("APP_ENV", "").lower() != "prod" and
+                    os.environ.get("ROUTE_MULTISOURCE_EXPERIMENT_ENABLED", "false").lower() == "true"):
+                from api.services.route_public_context import initial_experimental_evidence
+                payload["multisource_initial_experiment"] = initial_experimental_evidence(
+                    ranked, payload.get("observation_decision"), departure_at=record.depart_at,
+                    public_data_dir=os.environ.get("ROUTE_PUBLIC_DATA_DIR"),
+                    step45_dir=os.environ.get("ROUTE_STEP45_DATA_DIR"),
+                    crowd_decision=payload.get("crowd_decision"))
         return payload
 
     @staticmethod

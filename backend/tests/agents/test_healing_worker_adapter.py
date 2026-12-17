@@ -144,3 +144,33 @@ def test_policy_revocation_after_recovery_blocks_candidate_even_with_saved_runs(
     assert len(records) == 2
     assert result["reason"] == "a18_recheck_rejected"
     assert result["submission_candidate"] is result["a19_body"] is None
+
+@pytest.mark.parametrize("change", ["version", "exhausted", "other_incident", "active_limit"])
+def test_policy_changes_during_judgment_block_worker_candidate(change):
+    from copy import deepcopy
+
+    args, records = setup_job()
+    backend = args["service"].healing_service
+    initial = backend.allowed_actions.return_value
+    fresh_policy = deepcopy(initial.model_dump.return_value)
+    if change == "version":
+        fresh_policy["policy_version"] = "v2"
+    elif change == "exhausted":
+        fresh_policy["limits"]["attempts_used"] = 3
+    elif change == "other_incident":
+        fresh_policy["incident_id"] = "inc_other"
+    else:
+        fresh_policy["active_actions"] = [{"action": "bounded_queue_adjust"}]
+    fresh = Mock()
+    fresh.model_dump.return_value = fresh_policy
+    backend.allowed_actions.side_effect = [initial, fresh]
+
+    result = prepare_healing_job("inc_case", **args)
+
+    assert backend.allowed_actions.call_count == 2
+    assert len(records) == 2
+    assert all(record["status"] == "ok" for record in records)
+    assert result["decision"] == "defer"
+    assert result["reason"] == "a18_recheck_rejected"
+    assert result["submission_candidate"] is result["a19_body"] is None
+    backend.submit_plan.assert_not_called()

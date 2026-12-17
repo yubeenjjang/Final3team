@@ -9,6 +9,20 @@ from agents.roles.supervisor import SupervisorAgent, SupervisorResult
 from agents.user_handoff import classify_a06_message, prepare_user_handoff, run_user_handoff
 
 
+def test_route_preference_from_explicit_crowd_request():
+    memory = ConversationMemory(festival_id=FESTIVAL)
+    for message in ("혼잡 적은 귀가 경로 알려줘", "덜 붐비는 길 알려줘"):
+        assert classify_a06_message(message) == "supervisor"
+        request = prepare_user_handoff(message, memory)
+        assert request is not None
+        assert request.intent == "route"
+        assert request.route_preference == "less_crowded"
+
+    ordinary = prepare_user_handoff("일반 귀가 경로 알려줘", memory)
+    assert ordinary is not None
+    assert ordinary.route_preference == "fastest"
+
+
 FESTIVAL = "fst_123456"
 STAMP = "2026-12-09T10:00:00+09:00"
 

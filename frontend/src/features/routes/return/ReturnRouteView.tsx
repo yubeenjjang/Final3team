@@ -6,8 +6,9 @@ import { ArrowDownUp, House, LoaderCircle, MapPinned } from "lucide-react";
 import { KakaoMap } from "@/components/KakaoMap";
 import { TabPageHero } from "@/components/TabPageHero";
 import { ApiError } from "@/lib/api/client";
+import { takeBoardingView } from "./boardingReturn";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
-import { MOCK_SCENARIOS, readRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type RouteDirection, type RouteStatus } from "./api";
+import { MOCK_SCENARIOS, readRouteAccess, storeRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type RouteDirection, type RouteStatus } from "./api";
 import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
@@ -19,7 +20,7 @@ const DEFAULT_RETURN_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
 type ViewState =
   | { kind: "input" }
   | { kind: "pending" }
-  | { kind: "ready"; route: ReadyRoute; fromLink: boolean }
+  | { kind: "ready"; route: ReadyRoute; fromLink: boolean; restoredCandidate?: string }
   | { kind: "failed"; message: string; notices?: string[]; retry?: "submit" | "input" | RouteAccess };
 
 function isFailedRoute(response: RouteStatus): response is FailedRoute {
@@ -183,6 +184,12 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
   const routeAccess = useRef<RouteAccess | undefined>(undefined);
 
   useEffect(() => {
+    const restored = takeBoardingView();
+    if (restored && (!routeId || restored.route.route_request_id === routeId)) {
+      setState({kind:"ready", route:restored.route, fromLink:restored.fromLink, restoredCandidate:restored.candidate});
+      setLookingUp(false);
+      return;
+    }
     const previous = routeAccess.current;
     const access = readRouteAccess(routeId) ?? (previous?.id === routeId ? previous : undefined);
     routeAccess.current = access;
@@ -270,6 +277,9 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
       }
 
       const access = { id: submitted.route_request_id, token: submitted.route_access_token };
+      if (direction === "return") {
+        try { storeRouteAccess(access); } catch { /* Route lookup still works for this request. */ }
+      }
       const next = await lookupRoute(access, signal, false, direction, submitted.retry_after_s);
       if (!signal.aborted) setState(next);
     } catch (error) {
@@ -289,7 +299,7 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
         </div>
       ) : null}
       {state.kind === "ready" ? (
-        <ReturnRouteResults key={state.route.route_request_id} route={state.route} fromLink={state.fromLink} onEdit={showInput} />
+        <ReturnRouteResults restoredCandidate={state.restoredCandidate} key={state.route.route_request_id} route={state.route} fromLink={state.fromLink} onEdit={showInput} />
       ) : (
         <div className="space-y-3 px-4">
           {!lookingUp ? (

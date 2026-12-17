@@ -1,0 +1,22 @@
+{
+  "source": "seoul_topis_TrafficInfo",
+  "received_at": "2026-12-10T03:18:43.8123394+00:00",
+  "http_status": 200,
+  "result_code": "INFO-000",
+  "rows": [
+    {
+      "fields": {
+        "link_id": "1240021600",
+        "prcs_trv_time": "47",
+        "prcs_spd": "21.6"
+      },
+      "field_names": [
+        "link_id",
+        "prcs_spd",
+        "prcs_trv_time"
+      ]
+    }
+  ],
+  "call_count_this_probe": 1,
+  "sanitized_fields_only": true
+}

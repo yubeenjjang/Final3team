@@ -8,6 +8,22 @@ from typing import Any
 
 
 Judge = Callable[[dict[str, Any]], Mapping[str, Any]]
+_BASELINE_METRICS = (
+    "offered_requests", "valid_completed_rate", "error_rate", "p95_ms",
+    "internal_p95_ms", "upstream_p95_ms", "queue_depth_max", "inflight_max",
+)
+
+
+def _baseline_facts(value: Any) -> dict[str, int | float] | None:
+    if not isinstance(value, Mapping) or value.get("complete") is not True:
+        return None
+    metrics = {
+        key: observed for key in _BASELINE_METRICS
+        if type(observed := value.get(key)) in (int, float) and math.isfinite(observed) and observed >= 0
+    }
+    if not metrics.get("offered_requests") or "p95_ms" not in metrics:
+        return None
+    return metrics
 
 _IMPACT_COUNTS = ("offered_requests", "valid_completed_count", "rejections", "timeouts")
 
@@ -31,6 +47,28 @@ def summarize_route_impact(incident: Mapping[str, Any]) -> dict[str, Any]:
             "rejections": supplied["rejections"], "timeouts": supplied["timeouts"]}
 
 
+def diagnose_crowd_failure(incident_id: str, metric_id: str, failures: Mapping[str, int],
+                           sample_count: int, judge: Judge, *, route_p95_ms: float | None = None) -> dict[str, Any]:
+    """Evaluate observed provider and response failures without the injection configuration."""
+    kinds = {"connect", "server_error", "timeout", "rate_limited", "stale", "unavailable"}
+    facts = {"crowd_failures": dict(failures), "sample_count": sample_count}
+    if route_p95_ms is not None:
+        if type(route_p95_ms) not in (int, float) or not math.isfinite(route_p95_ms) or route_p95_ms < 0:
+            return {"incident_id": incident_id, "decision": "defer", "reason": "invalid_metric"}
+        facts["route_p95_ms"] = route_p95_ms
+    base = {"incident_id": incident_id, "facts": facts, "evidence_refs": [metric_id]}
+    if (not failures or failures.keys() - kinds or any(type(value) is not int or value < 0 for value in failures.values())
+            or not 0 < sum(failures.values()) <= sample_count):
+        return {**base, "decision": "defer", "reason": "invalid_metric"}
+    try:
+        result = judge({"incident_id": incident_id, "metric_id": metric_id, "facts": facts})
+    except Exception:
+        return {**base, "decision": "defer", "reason": "judge_unavailable"}
+    if not isinstance(result, Mapping) or result.get("cause") != "crowd_upstream" or result.get("evidence_refs") != [metric_id]:
+        return {**base, "decision": "defer", "reason": "unsupported_cause"}
+    return {**base, "decision": "diagnosed", "cause": "crowd_upstream", "reason": str(result.get("reason", ""))[:300]}
+
+
 def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[str, Any]:
     incident_id = incident.get("incident_id")
     metric_id = incident.get("metric_id")
@@ -45,9 +83,18 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
 
     # Route bodies, addresses, tokens, and upstream text stay out of the judge.
     allowed = ("duplicate_ratio", "duplicate_ratio_lower_bound", "internal_p95_ms", "upstream_p95_ms",
-               "queue_depth", "upstream_status", "sample_count", "baseline_30s",
+               "queue_depth", "inflight_max", "upstream_status", "sample_count",
                "threshold_exceeded_for_s", "configured_concurrency_limit", *_IMPACT_COUNTS)
     facts = {key: incident[key] for key in allowed if key in incident}
+    baseline = _baseline_facts(incident.get("baseline_30s"))
+    if baseline is not None:
+        facts["baseline_30s"] = baseline
+    p95 = incident.get("p95_ms")
+    if p95 is not None:
+        if type(p95) not in (int, float) or not math.isfinite(p95) or p95 < 0:
+            return {"incident_id": incident_id, "decision": "defer",
+                    "reason": "invalid_metric", "evidence_refs": [metric_id]}
+        facts["p95_ms"] = p95
     # Only the trusted snapshot adapter adds these observation labels. Copy a
     # fixed schema rather than forwarding arbitrary caller metadata to a model.
     scope = incident.get("observation_scope")
@@ -59,7 +106,6 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
         "queue_depth_measurement": "unavailable",
         "duplicate_ratio_meaning": "lower_bound_not_exact",
     }:
-        p95 = incident.get("p95_ms")
         if type(p95) not in (int, float) or not math.isfinite(p95) or p95 < 0:
             return {"incident_id": incident_id, "decision": "defer",
                     "reason": "invalid_metric", "evidence_refs": [metric_id]}

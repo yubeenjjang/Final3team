@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
@@ -29,7 +30,7 @@ from api.auth.state import enforce_login_limit
 from api.auth.tokens import uses_auth_db
 from api.providers import traffic_incidents
 from api.request_logs import (
-    ADMIN_REVIEW_PATH, RECOMMENDED_FESTIVALS_PATH, REPORT_PATHS, admin_festival_endpoint, admin_notice_endpoint, admin_rag_document_endpoint, assistant_endpoint, auth_endpoint, chat_endpoint, companion_endpoint, friends_endpoint,
+    ADMIN_REVIEW_PATH, RECOMMENDED_FESTIVALS_PATH, REPORT_PATHS, admin_festival_endpoint, admin_notice_endpoint, admin_operation_endpoint, admin_rag_document_endpoint, assistant_endpoint, auth_endpoint, chat_endpoint, companion_endpoint, friends_endpoint,
     me_endpoint, private_endpoint, request_logger,
 )
 from api.realtime import chat_socket, job_events
@@ -43,9 +44,13 @@ from api.routers.festivals.catalog import uses_festival_db
 from api.routers.routes import routes
 from api.services.assistant import uses_assistant_db
 from api.services import real_festival_info
+from api.services.real_routes import set_public_crowd_preload_ready, uses_real_routes
 from api.healing import metrics as route_metrics
-from api.services.seoul_crowd import uses_real_crowd
+from api.services.route_step47_multisource_selection import SDOT_LOAD_ERRORS, prewarm_sdot
+from api.services.seoul_crowd import citydata_lifespan, uses_real_crowd
 from ulid import ULID
+
+_logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def _api_lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incidents.UticSnapshotStore] | None]:
@@ -57,20 +62,57 @@ async def _api_lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incide
             if attempt < 2:
                 await asyncio.sleep(0.5)
 
-    if not traffic_incidents.utic_enabled():
-        yield
-        return
+    if uses_real_routes():
+        public_crowd_preload_ready = True
+        try:
+            await run_in_threadpool(prewarm_sdot)
+        except SDOT_LOAD_ERRORS as error:
+            public_crowd_preload_ready = False
+            _logger.warning("S-DoT startup preload unavailable (%s)", type(error).__name__)
+        try:
+            from api.services.route_step49_kakao_adapter import resolve_bis_catalog
+            if await run_in_threadpool(resolve_bis_catalog) is None:
+                public_crowd_preload_ready = False
+                _logger.warning("BIS startup preload unavailable")
+        except (OSError, ValueError, KeyError) as error:
+            public_crowd_preload_ready = False
+            _logger.warning("BIS startup preload unavailable (%s)", type(error).__name__)
+        try:
+            from api.services.subway_onboard_reference import prewarm_subway_reference
+            await run_in_threadpool(prewarm_subway_reference)
+        except (OSError, ValueError, KeyError, UnicodeError) as error:
+            public_crowd_preload_ready = False
+            _logger.warning("Subway reference startup preload unavailable (%s)", type(error).__name__)
+        try:
+            from api.services.route_step46_open_data import (
+                LINE9_PRIORITY_FILENAME, load_line9_2026, resolve_step45_dir,
+            )
+            line9_path = resolve_step45_dir() / LINE9_PRIORITY_FILENAME
+            if line9_path.is_file():
+                await run_in_threadpool(load_line9_2026, str(line9_path))
+            else:
+                public_crowd_preload_ready = False
+                _logger.warning("Line 9 startup preload unavailable")
+        except (OSError, ValueError, KeyError) as error:
+            public_crowd_preload_ready = False
+            _logger.warning("Line 9 startup preload unavailable (%s)", type(error).__name__)
+        set_public_crowd_preload_ready(public_crowd_preload_ready)
 
-    store = traffic_incidents.MemoryUticSnapshotStore()
-    worker = asyncio.create_task(
-        traffic_incidents.refresh_utic(real_festival_info.get_service().source, store), name="utic-refresh",
-    )
-    try:
-        yield {"utic_store": store}
-    finally:
-        worker.cancel()
-        with suppress(asyncio.CancelledError):
-            await worker
+    async with citydata_lifespan():
+        if not traffic_incidents.utic_enabled():
+            yield
+            return
+
+        store = traffic_incidents.MemoryUticSnapshotStore()
+        worker = asyncio.create_task(
+            traffic_incidents.refresh_utic(real_festival_info.get_service().source, store), name="utic-refresh",
+        )
+        try:
+            yield {"utic_store": store}
+        finally:
+            worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker
 
 
 @asynccontextmanager
@@ -116,6 +158,7 @@ async def add_response_headers(
     private_response = (
         is_assistant or companion_endpoint(request.url.path) is not None
         or endpoint in REPORT_PATHS or endpoint == RECOMMENDED_FESTIVALS_PATH
+        or request.url.path.startswith("/api/v1/admin/")
     )
     try:
         if endpoint == "/api/v1/auth/login" and request.method == "POST" and uses_auth_db():
@@ -191,7 +234,7 @@ def _auth_data_endpoint(path: str) -> str | None:
     normalized = path.rstrip("/")
     if normalized in REPORT_PATHS or normalized in (ADMIN_REVIEW_PATH, RECOMMENDED_FESTIVALS_PATH):
         return normalized
-    return admin_festival_endpoint(path) or admin_notice_endpoint(path) or admin_rag_document_endpoint(path) or auth_endpoint(path) or me_endpoint(path) or friends_endpoint(path) or companion_endpoint(path) or chat_endpoint(path)
+    return admin_festival_endpoint(path) or admin_notice_endpoint(path) or admin_rag_document_endpoint(path) or admin_operation_endpoint(path) or auth_endpoint(path) or me_endpoint(path) or friends_endpoint(path) or companion_endpoint(path) or chat_endpoint(path)
 
 
 def _serves_real_data(request: Request) -> bool:
@@ -209,13 +252,13 @@ def _serves_real_data(request: Request) -> bool:
     )
 
 
-from api.routers.admin import healing as admin_healing, operations as admin_operations
+from api.routers.admin import healing as admin_healing, management as admin_management, operations as admin_operations
 app.include_router(admin_operations.router, prefix="/api/v1")
 
 for module in (health, recommendations, catalog, routes, chatbot, agent_jobs, job_events, auth):
     app.include_router(module.router, prefix="/api/v1")
 for module in (
     info, onsite, favorites, users, friends, companions, chat, notifications, chat_socket, festival_review, reports,
-    admin_reports, notices, admin_festivals, admin_rag_documents, admin_healing,
+    admin_reports, notices, admin_festivals, admin_rag_documents, admin_healing, admin_management,
 ):
     app.include_router(module.router, prefix="/api/v1")
