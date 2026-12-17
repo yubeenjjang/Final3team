@@ -8,6 +8,7 @@ from api.deps import CurrentUser, require_role
 from api.errors import ApiError
 from api.healing import executor
 from api.healing.local_recovery_trial import LocalRecoveryTrial, TrialScenario
+from api.services.api_integration_status import IntegrationStatus, list_integrations
 
 TrialAdmin = Annotated[CurrentUser, Depends(require_role("admin"))]
 
@@ -15,6 +16,11 @@ router = APIRouter(prefix='/admin/operations')
 _tasks = set()
 _lock = asyncio.Lock()
 _latest_trial: LocalRecoveryTrial | None = None
+
+@router.get("/api-status", response_model=list[IntegrationStatus])
+def api_status(_: TrialAdmin) -> list[IntegrationStatus]:
+    return list_integrations()
+
 
 class ScenarioRequest(BaseModel):
     scenario: Literal['A1', 'A2'] = 'A1'

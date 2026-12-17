@@ -7,6 +7,7 @@ const tabs = [
   { path: "/admin/operations", label: "실시간 복구 현황" },
   { path: "/admin/operations/simulation", label: "모의 시험" },
   { path: "/admin/operations/incidents", label: "시험 및 복구 기록" },
+  { path: "/admin/operations/api-status", label: "API 연동 상태" },
 ];
 
 export function HealingTabs() {
