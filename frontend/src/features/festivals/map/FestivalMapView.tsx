@@ -151,7 +151,7 @@ export function FestivalMapView({
   const [crowdLayerEnabled, setCrowdLayerEnabled] = useState(true);
   const [roadLayerEnabled, setRoadLayerEnabled] = useState(false);
   const [incidentLayerEnabled, setIncidentLayerEnabled] = useState(false);
-  const [roadCrowdMap, setRoadCrowdMap] = useState<CrowdMapResponse | null>(null);
+  const [roadCrowdMap, setRoadCrowdMap] = useState<CrowdMapResponse | "error" | null>(null);
   const [incidents, setIncidents] = useState<TrafficIncidentResponse | "error" | null>(null);
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [festivalMenuOpen, setFestivalMenuOpen] = useState(false);
@@ -309,7 +309,7 @@ export function FestivalMapView({
     const controller = new AbortController();
     getCrowdMap(selected.festival_id, { population: false, roads: true }, controller.signal)
       .then((value) => { if (!controller.signal.aborted) setRoadCrowdMap(value); })
-      .catch(() => { if (!controller.signal.aborted) setRoadCrowdMap(null); });
+      .catch(() => { if (!controller.signal.aborted) setRoadCrowdMap("error"); });
     return () => controller.abort();
   }, [roadLayerEnabled, selected]);
 
@@ -634,7 +634,8 @@ export function FestivalMapView({
         strokeWeight: selectedCrowdZone ? 3 : 2,
       }))
     : [];
-  const oldCrowdAreas: KakaoMapArea[] = crowdPolygons(roadCrowdMap).map((polygon) => ({
+  const roadResponse = roadCrowdMap === "error" ? null : roadCrowdMap;
+  const oldCrowdAreas: KakaoMapArea[] = crowdPolygons(roadResponse).map((polygon) => ({
     id: `population-${polygon.areaCode}`, label: `${polygon.name} 혼잡도 ${polygon.level}`,
     paths: polygon.rings.map((ring) => ring.map(([lat, lng]) => ({ lat, lng }))),
     fillColor: polygon.level === "붐빔" ? MAP_PALETTE.areaRed : polygon.level === "약간 붐빔" ? MAP_PALETTE.areaOrange : polygon.level === "보통" ? MAP_PALETTE.areaYellow : MAP_PALETTE.areaGreen,
@@ -642,7 +643,7 @@ export function FestivalMapView({
   }));
   const overlayAreas = selectedCrowdZone ? crowdMapAreas : [...crowdMapAreas, ...oldCrowdAreas];
   const mapCrowdStatus = selectedCrowdZone ?? (crowd?.available ? crowd : null);
-  const roadStyledLines: KakaoMapStyledPolyline[] = roadLines(roadCrowdMap).map((road) => ({
+  const roadStyledLines: KakaoMapStyledPolyline[] = roadLines(roadResponse).map((road) => ({
     id: road.linkId, path: road.path,
     strokeColor: road.level === "정체" ? MAP_PALETTE.areaRed : road.level === "서행" ? MAP_PALETTE.roadAmber : MAP_PALETTE.roadGreen,
     strokeWeight: road.level === "정체" ? 5 : road.level === "서행" ? 4 : 3, strokeOpacity: 0.95,
@@ -677,6 +678,18 @@ export function FestivalMapView({
     incidentMessage = "이 지역의 돌발상황 정보를 확인할 수 없어요.";
   } else if (incidentEntries.length === 0) {
     incidentMessage = "축제장 주변 2 km 이내에 현재 확인된 돌발상황이 없어요.";
+  }
+  let roadMessage: string;
+  if (roadCrowdMap === null) {
+    roadMessage = "도로 소통 정보를 확인하고 있어요.";
+  } else if (roadCrowdMap === "error") {
+    roadMessage = "도로 소통 정보를 불러오지 못했어요.";
+  } else {
+    const status = roadResponse?.layers.road_traffic?.status;
+    if (status === "stale") roadMessage = "최근 도로 소통 정보를 확인할 수 없어요.";
+    else if (status !== "ok") roadMessage = "이 지역의 도로 소통 정보를 확인할 수 없어요.";
+    else if (roadStyledLines.length === 0) roadMessage = "표시할 도로 구간이 없어요.";
+    else roadMessage = `도로 소통 ${roadStyledLines.length}개 구간 표시 중`;
   }
   const crowdLabel = crowd?.available ? crowd.level : crowd?.reason ?? "정보 없음";
 
@@ -1006,7 +1019,10 @@ export function FestivalMapView({
             <div className="absolute right-3 top-3 z-10 flex flex-wrap justify-end gap-1.5" role="group" aria-label="혼잡 지도 레이어">
               {([
                 ["인파", crowdLayerEnabled, () => setCrowdLayerEnabled((value) => !value)],
-                ["도로", roadLayerEnabled, () => setRoadLayerEnabled((value) => !value)],
+                ["도로", roadLayerEnabled, () => {
+                  setRoadCrowdMap(null);
+                  setRoadLayerEnabled((value) => !value);
+                }],
                 ["돌발", incidentLayerEnabled, toggleIncidentLayer],
               ] as const).map(([label, active, toggle]) => (
                 <button key={label} type="button" aria-pressed={active} onClick={toggle}
@@ -1015,6 +1031,14 @@ export function FestivalMapView({
                 </button>
               ))}
             </div>
+            {roadLayerEnabled || incidentLayerEnabled ? (
+              <div role="status" className="absolute right-3 top-12 z-10 max-w-60 space-y-1 rounded-card bg-surface/95 px-3 py-2 text-xs leading-4 text-ink shadow-card">
+                {roadLayerEnabled ? <p>{roadMessage}</p> : null}
+                {incidentLayerEnabled ? (
+                  <p>{incidentMessage || `돌발상황 ${incidentEntries.length}건 표시 중`}</p>
+                ) : null}
+              </div>
+            ) : null}
             <span className="absolute left-3 top-3 z-10 rounded-chip bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-ink shadow-card backdrop-blur-sm">
               {facilitiesLoading
                 ? "주변 시설 확인 중"
@@ -1079,9 +1103,6 @@ export function FestivalMapView({
               <h2 id="map-incident-heading" className="text-base font-black text-ink">
                 주변 돌발상황{incidentEntries.length > 0 ? ` (${incidentEntries.length}건)` : ""}
               </h2>
-              {incidentMessage ? (
-                <p role="status" className="mt-2 text-sm text-muted">{incidentMessage}</p>
-              ) : null}
               {selectedIncident ? (
                 <article aria-label="돌발상황 상세" className="mt-3 rounded-card border border-brand/35 bg-brand-soft/35 p-3">
                   <p className="text-sm font-bold text-ink">
