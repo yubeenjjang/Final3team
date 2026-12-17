@@ -734,10 +734,23 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `legs[].arrivals[].arrival_order` | int | 승차 구간별 도착 순서(1, 2). `unknown`·`unsupported` 구간은 `arrivals: []` |
 | `legs[].arrivals[].bus_type` | string 또는 null | 버스에만 포함. `general`, `low_floor`, `articulated` 중 하나. 공급원 값이 없거나 유효하지 않으면 null |
 | `legs[].arrivals[].is_last` | boolean 또는 null | 이 차량의 막차 여부. 공급원 값이 없거나 유효하지 않으면 null |
+| `legs[].last_service` | object | 해당 승차 구간의 막차 시각 정보. 이 객체의 상태는 구간 및 전체 승차 정보 상태에 영향을 주지 않는다 |
+| `legs[].last_service.status` | string | 시각을 확인하면 `available`, 확인 불가·키 없음·시간 초과는 `unknown`, 카카오맵·서울 범위 밖은 `unsupported` |
+| `legs[].last_service.source` | string | `seoul_bus_15000314`, `seoul_subway_last_train`, `mock` 중 하나 |
+| `legs[].last_service.day_type` | string | 지하철 운행일 유형. `weekday`, `saturday`, `holiday` 중 하나. 버스는 생략 |
+| `legs[].last_service.departures` | array | 버스는 1개, 지하철은 다른 종착역별 최대 3개. `unknown`·`unsupported`는 빈 배열 |
+| `legs[].last_service.departures[].departs_at`·`next_day` | string·boolean | KST `HH:MM`. 운행일 다음 날 시각이면 `next_day: true`. 공급원이 24시 이상으로 표기한 시각은 `00:46`처럼 변환 |
+| `legs[].last_service.departures[].destination` | string 또는 null | 지하철은 공급원 종착역명. 버스는 null |
 
 - 버스는 기존 혼잡 조회가 확정한 승차 정류장 행의 `busType1/2`·`isLast1/2`를 사용한다. 혼잡 값이 비어 있어도 승차 정보는 채운다. 승차 정류장 행을 확정하면 `available`, 확인에 실패하면 `unknown`, 서울 범위 밖·카카오맵은 `unsupported`다.
 - 지하철은 `TRANSIT_PROVIDER=real` 및 `SEOUL_SUBWAY_API_KEY` 설정 시 A26과 같은 승차역 캐시(30초)를 사용한다. 선택 후보의 고유 승차역을 한 번씩 조회하고, `subwayId`가 노선과 일치하며 `trainLineNm`의 다음 역 방면이 같은 열차를 도착 순서대로 최대 두 개 제공한다. 키 없음·노선 불명·일치 행 없음·조회 실패·시간 초과는 해당 구간을 `unknown`으로 반환한다.
 - 버스 공급원이 `mock`이거나 미설정이면 1번 버스 `bus_type: "low_floor"`·`is_last: false`를 제공한다. 지하철은 A26과 동일하게 `TRANSIT_PROVIDER`가 `real` 이외의 값(빈 값·미설정 포함)이면 1번 지하철 `is_last: false`를 제공한다. 모의 경로 후보에도 선택 시 같은 고정값을 제공한다.
+- 버스 막차는 승차 정류장의 막차 통과 시각을 제공한다. 같은 `getArrInfoByRouteAll` 행의 정류장별 값 `lastTm`이 14자리 또는 12자리이면 날짜와 시·분을 읽는다. 운행일은 KST 04:00에 바뀌며, 날짜는 운행일과 같거나 그 다음 날이어야 한다. 10자리처럼 시·분이 갖춰지지 않은 값, 유효하지 않은 시각, 범위를 벗어난 날짜는 `unknown`이다.
+- 지하철 막차는 `TRANSIT_PROVIDER=real`에서 `SEOUL_OPEN_API_KEY`로 서울 열린데이터 `SearchSTNBySubwayLineInfo`의 승차역 이름·노선(`LINE_NUM`)에 맞는 `STATION_CD`를 찾고 `SearchLastTrainTimeByIDService` 시간표를 조회한다. 승차 정보에서 이미 맞춘 실시간 열차의 방향을 사용한다. 상행·내선은 `INOUT_TAG=1`, 하행·외선은 `INOUT_TAG=2`다. 일치하는 열차를 찾지 못하거나 방향을 모르면 `unknown`이다.
+- 서울 열린데이터 막차 시간표에 있는 노선(12/16 확인 범위 1~9호선)만 제공한다. 신분당선·경의중앙선·우이신설선 등 자료가 없는 노선은 `unknown`이다.
+- 지하철 운행일은 KST 04:00에 바뀐다. 00:00부터 04:00 전까지는 전날 운행일을 적용한다. `WEEK_TAG`는 월~금 1, 토요일 2, 일요일 3이다. 공휴일은 평일로 처리될 수 있다. 역 코드표와 `(STATION_CD, WEEK_TAG, INOUT_TAG)`별 시간표는 정상 결과와 자료 없음(`INFO-200`)을 다음 KST 04:00까지 메모리에 캐시한다. 같은 조회의 동시 요청은 결과를 공유한다. 공급원 실패 시 해당 요청은 `unknown`을 받고 다음 요청에서 다시 조회한다.
+- 지하철은 `LEFTTIME`이 늦은 순으로 종착역이 서로 다른 최대 3개를 제공한다. 사용자는 종착역을 보고 하차역까지 가는지 판단한다. 공식 시간표 기준이며 연장 운행은 공지를 확인한다.
+- 모의 경로 및 모의 공급원은 고정 막차 시각을 제공한다. 버스는 `23:10`, 지하철은 `weekday`의 다음 날 `00:12`이며 종착역 이름은 `(모의) 종착역`이다.
 
 ```json
 {
@@ -750,9 +763,18 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
           "arrivals": [
             { "arrival_order": 1, "bus_type": "low_floor", "is_last": false },
             { "arrival_order": 2, "bus_type": "general", "is_last": true }
-          ] },
+          ], "last_service": {
+            "status": "available", "source": "seoul_bus_15000314",
+            "departures": [{ "departs_at": "22:29", "next_day": false, "destination": null }]
+          } },
         { "leg_index": 3, "mode": "subway", "status": "available", "source": "seoul_subway_realtime",
-          "arrivals": [{ "arrival_order": 1, "is_last": false }] }
+          "arrivals": [{ "arrival_order": 1, "is_last": false }], "last_service": {
+            "status": "available", "source": "seoul_subway_last_train", "day_type": "weekday",
+            "departures": [
+              { "departs_at": "00:46", "next_day": true, "destination": "서울대입구" },
+              { "departs_at": "00:33", "next_day": true, "destination": "신도림" }
+            ]
+          } }
       ]
     }
   }
