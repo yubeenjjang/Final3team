@@ -85,7 +85,7 @@
 | ③ | 장애가 끝난 직후 생긴 사건의 정상 복구가 조치 덕분인지 알 수 없다 | 재검증 결과에 `recovery_kind`를 남김(`action_assisted_recovery`, `unclear_causality_post_fault_r2` 등) | 장애 종료 직후 사건에 `unclear_causality_post_fault_r2` 표시 |
 | ④ | DB 시험 `worse_rejection` 입력이 원복 기준의 경계값(정확히 0.70, 0.30)이라 원복이 안 났다 | 기준은 그대로 두고 시험 입력을 유효 13건·거절 7건(유효율 0.65)으로 바꿈. 경계값은 따로 시험 | (시험 파일만 변경) |
 
-본 실행 코드는 `fd2cf41`이다. 그 뒤 `0e5950d`·`5ace75d`가 나왔지만 Agent 경로·시험 파일만 바꿨고, B1이 지나가는 복구·워커·서비스 코드는 같다.
+본 실행 코드는 `fd2cf41`이다. 그 뒤 `0e5950d`·`5ace75d`가 나왔지만 Agent 경로·시험 파일만 바꿨고, B1이 지나가는 복구·워커·서비스 코드는 같다. 보류 사건 자연 종료만 `1732048`에서 고쳐 따로 재검증했다(4.5).
 
 ## 4. 본 실행 결과 (2026-12-17)
 
@@ -96,7 +96,7 @@
 | 고유 | B0 | 3 | 0.166 (0.166~0.167) | 47 / 48 | 39 | 6.71초 | 감지만 6건(조치 없음) |
 | 고유 | **B1** | 3 | **0.827 (0.822~0.840)** | **12 / 48** | **0** | **2.58초** | 미복구 3, 장애 종료 직후 복구 3(4.3) |
 | 반복 | B0 | 2 | 0.168 (0.167~0.168) | 47 / 48 | 39 | 6.66초 | 감지만 4건 |
-| 반복 | B1 | 2 | 0.168 (0.167~0.168) | 47 / 48 | 39 | 6.66초 | R2 불가(4.4), 4건이 열린 채 남음(4.5) |
+| 반복 | B1 | 2 | 0.168 (0.167~0.168) | 47 / 48 | 39 | 6.66초 | R2 불가(4.4), 4건이 열린 채 남음(4.5, `1732048`에서 해결) |
 | – | A1 | 미실행 | | | | | |
 
 **판정.** 본 실행 전에 정한 초안 기준은 "두 경로 모두에서 B1이 B0보다 아래 세 가지를 만족하면 R2가 효과 있음"이다. 이 기준은 팀(유빈님)과 아직 확정하지 않았다.
@@ -167,13 +167,25 @@
 
 버그가 아니라 W48 정책 범위의 결과다. 반복 경로를 B1 비교에 넣으려면 싱글플라이트 조치를 열거나, 반복 경로에서도 R2를 허락하도록 정책을 바꿔야 한다.
 
-### 4.5 새로 찾은 문제: 보류 사건 자연 종료 실패
+### 4.5 새로 찾은 문제: 보류 사건 자연 종료 실패 → `1732048`에서 해결
 
 반복 경로 B1에서 R2를 못 쓴 사건은 보류됐다. 5분 정상 뒤 "조치 없이 정상 복귀"로 닫혀야 하는데, 닫히지 않고 열린 채로 남았다.
 
 - 워커 오류("tick failed")가 4801 회차에서 29번 났다. 앱 로그에는 "저장소 연결 불가"(`HEALING_STORE_UNAVAILABLE`)로만 보인다.
 - DB 로그의 원래 오류는 `column "changed_at" of relation "incident_events" does not exist`다. 자연 종료 기록을 넣는 SQL이 없는 칸 `changed_at`을 쓴다. 실제 칸 이름은 `occurred_at`이다. 또 `actor` 칸은 비울 수 없고 기본값도 없는데(`detector`·`service`·`rule_policy`·`recovery_agent`·`operator` 중 하나) 이 SQL은 넣지 않는다. 칸 이름만 고치면 다음 오류가 난다.
-- 고유 경로에서는 보류 사건이 생기지 않아 이 코드를 지나가지 않았다. 최신 yubeen `5ace75d`에도 같은 SQL이 있다(`healing_worker.py` 994행).
+- 고유 경로에서는 보류 사건이 생기지 않아 이 코드를 지나가지 않았다. `5ace75d`까지 같은 SQL이 남아 있었다(`healing_worker.py` 994행).
+
+**해결과 재검증(12/17~18).** 유빈님이 `1732048`(12/17 23:36)에서 자연 종료 기록을 공용 저장 함수로 바꿨다. 이제 `actor=rule_policy`와 `occurred_at`을 넣고, 사건 상태 변경과 이벤트 기록을 한 트랜잭션에서 처리한다. 같은 DB·부하 도구로 반복 경로 B1을 1회 다시 돌렸다(seed 4801, 장애 120초 + 장애 후 420초, 서버 창 60개 빈틈 없음). 480초 본 실행은 다시 돌리지 않았다.
+
+| 확인 항목 | 결과 |
+|---|---|
+| 사건 | `inc_01MA28045C4MFCWNBBDZ3YRXWR`(p95 감지), `inc_01MA281BN9AEJ5XYQ1D2BSTCA5`(안전 신호 감지). 둘 다 `b1_deferred:policy_rejected`로 보류, R2 0건 |
+| 종료 | 둘 다 `closed`. 장애가 끝나고 5분 30~40초 뒤 |
+| 종료 이벤트 | 사건마다 `open → closed` 1건, `actor=rule_policy`, `occurred_at`은 종료 시각, 메모 `natural_recovery_5m_without_action` |
+| 워커 오류 | `tick failed` 0건, 워커 오류 줄 0, DB 오류 로그 0 |
+| 최종 결과 | `final_mode=normal_recovered`, `responder_type=rule`, MTTR null |
+
+최종 결과의 `final_mode`는 조치로 복구한 사건과 같은 `normal_recovered`다. 그래서 자연 회복과 조치 복구는 MTTR(null 여부)과 종료 이벤트 메모로 구분한다. 원자료는 `runs/chk_b1_duplicate_keys_4801.*`다.
 
 ### 4.6 무효로 뺀 회차
 
@@ -209,6 +221,7 @@ python3 b1_aggregate.py                               # 4.2 표와 군별 요약
 | `smoke/*.recovery_plans.json`, `*.recovery_attempts.json` | B1 계획(`decided_by=rule_policy`)과 R2 적용·원복 시각, 재검증 결과 |
 | `smoke/*.incident_outcomes.json` | 사건 최종 결과(종료 방식, MTTR) |
 | `runs/main_*` | 본 실행 유효 10회 원자료. 파일 종류는 `smoke/`와 같다 |
+| `runs/chk_b1_duplicate_keys_4801.*` | 4.5 자연 종료 재검증 원자료(`1732048`) |
 | `runs/main_summary.json` | `b1_aggregate.py`가 만든 회차별 집계 |
 | `../scripts/b1_trial.sh` | 1회 실행 스크립트. 일회용 DB·Redis는 `../scripts/setup.sh`로 띄운다 |
 | `../scripts/b1_main_batch.sh` | 본 실행 12회 일괄 실행 |
