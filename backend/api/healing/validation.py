@@ -31,6 +31,8 @@ RECOVERY_SUSTAIN_SLOTS = RECOVERY_SUSTAIN_SECONDS // METRIC_SLOT_S
 MIN_ABORT_EVAL_SLOTS = COHORT_SLOTS  # 최소 30초(연속 3개 창) 관측 후 조기 악화 판정
 # STEP 5-6-1: 비안전성 성능 악화는 표본 중복 없는 연속 2개 30초 코호트(60초 = 6개 창) 확인 후 원복
 DEFAULT_WORSE_CONSECUTIVE_COHORTS = 2
+# STEP 5-11: R2 적용 직후 초기 대기열 정리·안정화 구간(잠정 20초 = 10초 창 2개)
+PROVISIONAL_STABILIZATION_SECONDS = 20
 # 잠정 기준(실측 재검증 대상): B1 실측 유효 완료율(~80%) 기반 보호 효과 최소 하한 및 최대 허용 하락폭
 PROVISIONAL_MIN_EFFECTIVE_VALID_RATE = 0.70
 PROVISIONAL_MAX_R2_SHED_VALID_DROP = 0.30
@@ -402,6 +404,7 @@ def evaluate_r2_validation(
     min_cohort_samples: int = MIN_COHORT_VALID_SAMPLES,
     worse_rate_margin: float = 0.05,
     worse_consecutive_cohorts: int = DEFAULT_WORSE_CONSECUTIVE_COHORTS,
+    stabilization_seconds: int = PROVISIONAL_STABILIZATION_SECONDS,
     min_effective_valid_rate: float = MIN_EFFECTIVE_VALID_RATE,
     max_r2_shed_valid_drop: float = PROVISIONAL_MAX_R2_SHED_VALID_DROP,
     r2_shed_by_window: Mapping[int, int] | None = None,
@@ -469,11 +472,50 @@ def evaluate_r2_validation(
     total_summary = _summarize_windows(deduped, r2_shed_by_window=r2_shed_by_window)
     required_slots = sustain_seconds // METRIC_SLOT_S
 
-    # 1) 최근 연속 30초(3개 창) 조기 악화(worse) 검사
+    # STEP 5-11: R2 실제 적용 시각(enabled_utc) 기준 초기 안정화 구간(기본 20초) 분리.
+    # - 전체 서비스 통계(total_summary)에는 초기 창을 그대로 포함한다.
+    # - 안정화 구간(post_stab < 30초) 동안에는 실제 안전성 위반(실제 시간 초과/오류/일반 거절 급증, 완료 0건)만 즉시 원복하고,
+    #   초기 대기열 정리로 인한 일시 완료율 저하(valid_route_rate)만으로는 불필요한 worse 원복을 하지 않는다.
+    # - 안정화 이후(window_at >= enabled_utc + stabilization_seconds) 완전한 30초 창부터 전체 원복 기준을 적용한다.
+    stabilized_at = enabled_utc + timedelta(seconds=max(0, int(stabilization_seconds)))
+    post_stab = [row for row in deduped if _utc(_row_field(row, "window_at")) >= stabilized_at]
+
+    if len(deduped) >= MIN_ABORT_EVAL_SLOTS and len(post_stab) < MIN_ABORT_EVAL_SLOTS:
+        recent_three = deduped[-MIN_ABORT_EVAL_SLOTS:]
+        if _is_contiguous(recent_three, slot_delta):
+            recent_summary = _summarize_windows(recent_three, r2_shed_by_window=r2_shed_by_window)
+            safety_reason = _detect_actual_safety_violation(
+                recent_summary,
+                fault_ref=fault_ref,
+                recovery_ref=recovery_ref,
+                margin=worse_rate_margin,
+            )
+            if safety_reason is not None:
+                after_payload = {
+                    **total_summary,
+                    "sustained_healthy_s": 0,
+                    "reference_source": recovery_ref.source,
+                    "assessment_state": "service_degraded",
+                    "validation_detail": safety_reason,
+                }
+                return ValidationOutcome(
+                    decision="worse",
+                    stop_reason="worse",
+                    rollback_required=True,
+                    rollback_reason=safety_reason,
+                    sustained_healthy_s=0,
+                    evaluated_windows=len(deduped),
+                    offered_requests=total_summary["offered_requests"],
+                    valid_completed_count=total_summary["valid_completed_count"],
+                    after_metrics=after_payload,
+                    assessment_state="service_degraded",
+                )
+
+    # 1) 안정화 이후 최근 연속 30초(3개 창) 조기 악화(worse) 검사
     # - 안전성 위반(실제 시간 초과/오류/일반 거절 급증, 유효 완료 0건, 과도 차단)은 즉시 원복
     # - 비안전성 성능 악화는 동일 표본 중복 없이 연속 worse_consecutive_cohorts개 비중첩 30초 코호트 확인 후 원복
-    if len(deduped) >= MIN_ABORT_EVAL_SLOTS:
-        recent_three = deduped[-MIN_ABORT_EVAL_SLOTS:]
+    if len(post_stab) >= MIN_ABORT_EVAL_SLOTS:
+        recent_three = post_stab[-MIN_ABORT_EVAL_SLOTS:]
         if _is_contiguous(recent_three, slot_delta):
             recent_summary = _summarize_windows(recent_three, r2_shed_by_window=r2_shed_by_window)
             worse_match = _classify_worse_against_fault(
@@ -489,12 +531,12 @@ def evaluate_r2_validation(
                 worse_reason, is_severe = worse_match
                 confirmed = is_severe or worse_consecutive_cohorts <= 1
                 required_non_overlapping = MIN_ABORT_EVAL_SLOTS * worse_consecutive_cohorts
-                if not confirmed and len(deduped) >= required_non_overlapping:
+                if not confirmed and len(post_stab) >= required_non_overlapping:
                     confirmed = True
                     for cohort_idx in range(1, worse_consecutive_cohorts):
-                        end_idx = len(deduped) - cohort_idx * MIN_ABORT_EVAL_SLOTS
+                        end_idx = len(post_stab) - cohort_idx * MIN_ABORT_EVAL_SLOTS
                         start_idx = end_idx - MIN_ABORT_EVAL_SLOTS
-                        prior_cohort = deduped[start_idx:end_idx]
+                        prior_cohort = post_stab[start_idx:end_idx]
                         if not _is_contiguous(prior_cohort, slot_delta):
                             confirmed = False
                             break
@@ -863,6 +905,182 @@ def _classify_worse_against_fault(
             return f"R2 적용 후 유효 완료율 하락({base_valid:.3f} -> {valid_rate:.3f})", False
 
     return None
+
+
+def _detect_actual_safety_violation(
+    summary: Mapping[str, Any],
+    *,
+    fault_ref: ReferenceRates,
+    recovery_ref: ReferenceRates,
+    margin: float,
+) -> str | None:
+    """안정화 구간에서도 즉시 원복해야 하는 실제 안전성 위반(완료 0건·실제 시간 초과·실제 오류·일반 거절 급증)을 검사한다."""
+    offered = _int_or_zero(summary.get("offered_requests"))
+    if offered < MIN_COHORT_VALID_SAMPLES:
+        return None
+    if _int_or_zero(summary.get("valid_completed_count")) == 0:
+        return "R2 적용 후 유효 완료 건수 0건(서비스 중단)"
+    non_r2_rej_rate = _float_or_none(summary.get("non_r2_rejection_rate")) or 0.0
+    to_rate = _float_or_none(summary.get("timeout_rate")) or 0.0
+    actual_err_rate = _float_or_none(summary.get("actual_error_rate"))
+    if actual_err_rate is None and offered > 0:
+        actual_err_rate = _int_or_zero(summary.get("errors")) / offered
+    actual_err_rate = actual_err_rate or 0.0
+
+    base_rej = (
+        fault_ref.rejection_rate
+        if fault_ref.rejection_rate is not None
+        else (recovery_ref.rejection_rate if recovery_ref.rejection_rate is not None else 0.0)
+    )
+    if non_r2_rej_rate - base_rej > margin + RATE_EPSILON:
+        return f"R2 적용 후 일반 시스템 거절률 증가({base_rej:.3f} -> {non_r2_rej_rate:.3f})"
+
+    base_to = (
+        fault_ref.timeout_rate
+        if fault_ref.timeout_rate is not None
+        else (recovery_ref.timeout_rate if recovery_ref.timeout_rate is not None else 0.0)
+    )
+    if to_rate - base_to > margin + RATE_EPSILON:
+        return f"R2 적용 후 실제 처리 시간 초과율 증가({base_to:.3f} -> {to_rate:.3f})"
+
+    base_actual_err = (
+        fault_ref.actual_error_rate
+        if fault_ref.actual_error_rate is not None
+        else (recovery_ref.actual_error_rate if recovery_ref.actual_error_rate is not None else 0.0)
+    )
+    if actual_err_rate - base_actual_err > margin + RATE_EPSILON:
+        return f"R2 적용 후 실제 오류율 증가({base_actual_err:.3f} -> {actual_err_rate:.3f})"
+
+    return None
+
+
+def evaluate_deferred_incident_recovery(
+    metrics: Sequence[Any],
+    *,
+    since_at: datetime,
+    evaluated_at: datetime,
+    detection_rule: str | None = None,
+    threshold_ms: float | None = None,
+    incident_before_metrics: Mapping[str, Any] | None = None,
+    sustain_seconds: int = RECOVERY_SUSTAIN_SECONDS,
+    min_cohort_samples: int = MIN_COHORT_VALID_SAMPLES,
+    max_rejection_rate_allowance: float = 0.0,
+    max_timeout_rate_allowance: float = 0.0,
+    min_valid_rate_floor: float = 0.95,
+) -> ValidationOutcome:
+    """STEP 5-11: 복구 조치 없이 보류된 사건의 5분 연속 자연 정상 복귀 여부를 판정한다.
+
+    - 관측 창 누락, 표본 부족(< 30), 장애 재발 시 정상 유지 시간을 누적하지 않고 초기화한다.
+    - 최신 시점까지 5분(300초 = 연속 10초 창 30개) 연속 정상 기준을 충족할 때만
+      `decision="improved"`, `after_metrics["recovery_kind"]="natural_recovery_without_action"`을 반환한다.
+    """
+    if sustain_seconds < COHORT_SECONDS or sustain_seconds % METRIC_SLOT_S != 0:
+        raise ValueError("sustain_seconds는 30초 이상의 10초 배수여야 합니다.")
+
+    since_utc = _utc(since_at)
+    evaluated_utc = _utc(evaluated_at)
+    p95_limit = (
+        float(threshold_ms)
+        if threshold_ms is not None
+        else parse_detection_threshold_ms(detection_rule, default=DEFAULT_DETECTION_P95_MS)
+    )
+    recovery_ref = extract_reference_rates(incident_before_metrics=incident_before_metrics)
+    slot_delta = timedelta(seconds=METRIC_SLOT_S)
+    eligible = sorted(
+        [
+            row
+            for row in metrics
+            if _utc(_row_field(row, "window_at")) >= since_utc
+            and _utc(_row_field(row, "window_at")) + slot_delta <= evaluated_utc
+        ],
+        key=lambda item: _utc(_row_field(item, "window_at")),
+    )
+    deduped: list[Any] = []
+    for row in eligible:
+        w_at = _utc(_row_field(row, "window_at"))
+        if deduped and _utc(_row_field(deduped[-1], "window_at")) == w_at:
+            deduped[-1] = row
+        else:
+            deduped.append(row)
+
+    total_summary = _summarize_windows(deduped)
+    required_slots = sustain_seconds // METRIC_SLOT_S
+    best_streak_slots = 0
+    last_failure_detail = "insufficient_windows"
+    current_run: list[Any] = []
+    for row in deduped:
+        w_at = _utc(_row_field(row, "window_at"))
+        if current_run and w_at - _utc(_row_field(current_run[-1], "window_at")) != slot_delta:
+            current_run = [row]
+        else:
+            current_run.append(row)
+        if len(current_run) >= COHORT_SLOTS:
+            ok, detail = _cohort_healthy(
+                current_run[-COHORT_SLOTS:],
+                threshold_ms=p95_limit,
+                recovery_ref=recovery_ref,
+                min_cohort_samples=min_cohort_samples,
+                max_rejection_rate_allowance=max_rejection_rate_allowance,
+                max_timeout_rate_allowance=max_timeout_rate_allowance,
+                min_valid_rate_floor=min_valid_rate_floor,
+            )
+            if not ok:
+                last_failure_detail = detail
+                current_run = []
+                continue
+            if len(current_run) > best_streak_slots:
+                best_streak_slots = len(current_run)
+
+    sustained_s = best_streak_slots * METRIC_SLOT_S if best_streak_slots >= COHORT_SLOTS else 0
+    trailing_healthy = (
+        len(current_run) >= required_slots
+        and bool(deduped)
+        and current_run[-1] is deduped[-1]
+    )
+    if trailing_healthy:
+        recovered_rows = current_run[-required_slots:]
+        recovered_summary = _summarize_windows(recovered_rows)
+        after_payload = {
+            **recovered_summary,
+            "sustained_healthy_s": len(recovered_rows) * METRIC_SLOT_S,
+            "reference_source": recovery_ref.source,
+            "assessment_state": "normal_recovered",
+            "recovery_kind": "natural_recovery_without_action",
+            "close_reason": "natural_recovery_5m_without_action",
+            "validation_detail": "sustained_5m_natural_recovery",
+        }
+        return ValidationOutcome(
+            decision="improved",
+            stop_reason="improved",
+            rollback_required=False,
+            rollback_reason=None,
+            sustained_healthy_s=len(recovered_rows) * METRIC_SLOT_S,
+            evaluated_windows=len(deduped),
+            offered_requests=recovered_summary["offered_requests"],
+            valid_completed_count=recovered_summary["valid_completed_count"],
+            after_metrics=after_payload,
+            assessment_state="normal_recovered",
+        )
+
+    return ValidationOutcome(
+        decision="pending",
+        stop_reason=None,
+        rollback_required=False,
+        rollback_reason=None,
+        sustained_healthy_s=sustained_s,
+        evaluated_windows=len(deduped),
+        offered_requests=total_summary["offered_requests"],
+        valid_completed_count=total_summary["valid_completed_count"],
+        after_metrics={
+            **total_summary,
+            "sustained_healthy_s": sustained_s,
+            "reference_source": recovery_ref.source,
+            "assessment_state": "insufficient_evidence",
+            "recovery_kind": "natural_recovery_without_action",
+            "validation_detail": last_failure_detail,
+        },
+        assessment_state="insufficient_evidence",
+    )
 
 
 def _detect_worse_against_fault(

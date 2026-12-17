@@ -169,12 +169,12 @@ def test_actual_error_surge_triggers_immediate_worse_rollback() -> None:
 
 
 def test_overshedding_low_p95_is_not_success_and_rolls_back() -> None:
-    """과도한 차단(유효 완료율 < 50%)으로 p95만 낮아진 경우는 성공이 아니라 즉시 원복한다."""
-    metrics = [_metric(offset, offered=100, valid=40, rejections=60, timeouts=0, p95_ms=1100.0) for offset in (0, 10, 20)]
+    """과도한 차단(유효 완료율 < 하한)으로 p95만 낮아진 경우는 안정화 이후 성공이 아니라 즉시 원복한다."""
+    metrics = [_metric(offset, offered=100, valid=40, rejections=60, timeouts=0, p95_ms=1100.0) for offset in (0, 10, 20, 30, 40)]
     outcome = evaluate_r2_validation(
         metrics,
         enabled_at=_t(0),
-        evaluated_at=_t(30),
+        evaluated_at=_t(50),
         detection_rule="a04_p95_gt_3000ms_for_30s",
         incident_before_metrics=_b1_before_snapshot(),
         min_effective_valid_rate=MIN_EFFECTIVE_VALID_RATE,
@@ -225,12 +225,12 @@ def test_transient_p95_spike_does_not_immediately_rollback_until_consecutive() -
     assert res_once.decision == "pending"
     assert res_once.rollback_required is False
 
-    # 60초(비중첩 2개 30초 코호트: [0,10,20] 및 [30,40,50]) 지속 악화 시 원복
-    sustained_spike = [_metric(offset, offered=80, valid=75, rejections=5, p95_ms=11000.0) for offset in (0, 10, 20, 30, 40, 50)]
+    # 안정화(20초) 이후 60초(비중첩 2개 30초 코호트: [20,30,40] 및 [50,60,70]) 지속 악화 시 원복
+    sustained_spike = [_metric(offset, offered=80, valid=75, rejections=5, p95_ms=11000.0) for offset in (0, 10, 20, 30, 40, 50, 60, 70)]
     res_twice = evaluate_r2_validation(
         sustained_spike,
         enabled_at=_t(0),
-        evaluated_at=_t(60),
+        evaluated_at=_t(80),
         incident_before_metrics=_b1_before_snapshot(),
     )
     assert res_twice.decision == "worse"
@@ -239,13 +239,13 @@ def test_transient_p95_spike_does_not_immediately_rollback_until_consecutive() -
 
 
 def test_counterexample_valid_rate_100_to_51_with_p95_9s_to_2s_rolls_back() -> None:
-    """STEP 5-6-1 반례: p95가 9초 -> 2초로 개선되어도 유효 완료율이 100% -> 51%로 급락하면
+    """STEP 5-6-1 반례: p95가 9초 -> 2초로 개선되어도 안정화 이후 유효 완료율이 100% -> 51%로 급락하면
     보호 효과로 오판하지 않고 즉시 worse 원복한다."""
-    metrics = [_metric(offset, offered=100, valid=51, rejections=49, timeouts=0, p95_ms=2000.0) for offset in (0, 10, 20)]
+    metrics = [_metric(offset, offered=100, valid=51, rejections=49, timeouts=0, p95_ms=2000.0) for offset in (0, 10, 20, 30, 40)]
     outcome = evaluate_r2_validation(
         metrics,
         enabled_at=_t(0),
-        evaluated_at=_t(30),
+        evaluated_at=_t(50),
         detection_rule="a04_p95_gt_3000ms_for_30s",
         incident_before_metrics=_b1_before_snapshot(),
     )

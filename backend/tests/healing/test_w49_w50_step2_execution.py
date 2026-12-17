@@ -592,15 +592,15 @@ def test_w48_validation_requires_5_minutes_and_evaluates_completion_and_rejectio
     assert effective.rollback_required is False
     assert effective.assessment_state == "protection_effective"
 
-    # 3-b) 과도한 차단(20건 중 12건 거절 = 60%, 유효 완료율 40% < 50% 하한)은 즉시 worse 판정 & 원복 요구!
+    # 3-b) 과도한 차단(20건 중 12건 거절 = 60%, 유효 완료율 40% < 하한)은 안정화 이후 즉시 worse 판정 & 원복 요구!
     high_rejection = [
         _window_metric(t0 + timedelta(seconds=10 * i), p95_ms=1100.0, offered=20, valid=8, rejections=12, timeouts=0)
-        for i in range(3)
+        for i in range(5)
     ]
     worse_rej = evaluate_r2_validation(
         high_rejection,
         enabled_at=t0,
-        evaluated_at=t0 + timedelta(seconds=30),
+        evaluated_at=t0 + timedelta(seconds=50),
         incident_before_metrics=before_snap,
     )
     assert worse_rej.decision == "worse" and worse_rej.stop_reason == "worse"
