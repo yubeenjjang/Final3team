@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from ulid import ULID
 
 from api.errors import ApiError
+from api.healing.policy import W48RecoveryPolicy
 from api.repositories import healing as store
 from api.schemas.healing import (
     ActiveAction, AllowedAction, AllowedActions, DetectionInput, IncidentDetail, MetricPoint,
@@ -694,7 +695,9 @@ class HealingService:
             return {**reservation, "status": "claimed", "claimed_at": at}
 
 
-healing_service = HealingService(MockA2Policy())
+# A18, A19, and reservation claims share the W48 policy in the HTTP process.
+# MockA2Policy remains available for tests that explicitly construct it.
+healing_service = HealingService(W48RecoveryPolicy())
 
 
 def submit_agent_plan(

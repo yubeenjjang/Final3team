@@ -10,8 +10,7 @@
 4. 만료·재선점·해제로 409를 받은 작업은 저장·제출을 중단하되, 다른 선점자의 작업은 해제하지 않는다.
 5. 같은 선점 내 일시 오류나 프로세스 재시작 뒤에도 기존 판단·실행 ID(`agent_run_id`)·
    `diagnosis_record`·`idempotency_key`를 체크포인트에서 복원해 재사용한다(모델 재호출·중복 제출 방지).
-6. W48 정책(`W48RecoveryPolicy`)은 `W48HealingServiceFacade`를 통해 주입하여
-   `backend/api/services/healing.py`의 기존 `MockA2Policy` 단위 시험과 충돌 없이 동작한다.
+6. HTTP와 워커는 같은 W48 정책을 사용한다. 워커의 판단·R2 실행 한도는 동일한 정책 설정에서 가져온다.
 """
 
 from __future__ import annotations
@@ -86,8 +85,7 @@ class ClaimLostError(RuntimeError):
 class W48HealingServiceFacade:
     """`W48RecoveryPolicy`를 주입한 내부 Healing 서비스 파사드.
 
-    `backend/api/services/healing.py`의 전역 `healing_service = HealingService(MockA2Policy())`를
-    수정하지 않고, 전용 워커에서만 `W48RecoveryPolicy`로 A18/A19/예약 선점을 일관되게 수행한다.
+    HTTP와 동일한 W48 정책을 사용하며, 워커의 조치 실행 설정과 같은 한도를 주입한다.
     """
 
     def __init__(
@@ -1002,6 +1000,7 @@ async def run_worker_forever() -> None:
             pass
 
     async with Redis.from_url(redis_url, decode_responses=True) as redis:
+        policy = W48RecoveryPolicy()
         worker = AutoHealingWorker(
             worker_id=worker_id,
             redis=redis,
@@ -1009,6 +1008,9 @@ async def run_worker_forever() -> None:
             recovery_judge=recovery_judge,
             decision_mode=decision_mode,
             allow_b1_fallback=decision_mode == "agent",
+            service=W48HealingServiceFacade(policy=policy),
+            max_concurrency=policy.max_concurrency,
+            queue_max=policy.queue_max,
             service_identity=service_identity,
         )
         await worker.reconcile_startup()
