@@ -771,7 +771,7 @@ def test_pg_redis_r2_rollback_before_validation_on_worse_or_timeout_and_close_un
             first_slot = datetime.fromtimestamp(first_slot_epoch, tz=timezone.utc)
 
             if failure_case == "worse_rejection":
-                # p95는 1400ms이나 거절률이 30%로 급증 -> 30초 만에 즉시 원복(worse)
+                # p95는 1400ms이나 거절률이 30%로 급증 -> 20초 안정화 후 30초 관측으로 원복(worse)
                 bad_windows = [
                     _window_metric(
                         first_slot + timedelta(seconds=10 * idx),
@@ -781,9 +781,9 @@ def test_pg_redis_r2_rollback_before_validation_on_worse_or_timeout_and_close_un
                         rejections=6,
                         timeouts=0,
                     )
-                    for idx in range(3)
+                    for idx in range(5)
                 ]
-                eval_at = first_slot + timedelta(seconds=30)
+                eval_at = first_slot + timedelta(seconds=50)
                 receipt = await coordinator.validate_and_finalize(
                     attempt_id,
                     evaluated_at=eval_at,
