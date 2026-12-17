@@ -60,7 +60,7 @@ ToolCall = Callable[[str, Mapping[str, Any]], Mapping[str, Any]]
 @dataclass(frozen=True)
 class RouteRequest:
     festival_id: str
-    destination: dict[str, Any]
+    destination: dict[str, Any] = field(repr=False)
     travel_mode: str = "transit"
     route_preference: str = "fastest"
 
@@ -88,12 +88,16 @@ class RouteAgent:
             return RouteResult("clarification_needed", "어느 축제에서 출발하시는지 알려주세요.")
         if not isinstance(request.destination, dict) or not request.destination:
             return RouteResult("clarification_needed", "돌아갈 목적지를 알려주세요.")
-        response = self.call_tool("request_return_route", {
-            "festival_id": request.festival_id,
-            "destination": request.destination,
-            "travel_mode": request.travel_mode,
-            "route_preference": request.route_preference,
-        })
+        try:
+            response = self.call_tool("request_return_route", {
+                "festival_id": request.festival_id,
+                "destination": request.destination,
+                "travel_mode": request.travel_mode,
+                "route_preference": request.route_preference,
+            })
+        except Exception:
+            return RouteResult("unavailable", _failure_message("TOOL_UNAVAILABLE"),
+                               evidence={"error_code": "TOOL_UNAVAILABLE"}, used_tools=["request_return_route"])
         return self._interpret(response, "request_return_route")
 
     def check_status(self, route_request_id: str, candidate_id: str | None = None, *, comparison_slot: str | None = None) -> RouteResult:
@@ -102,7 +106,14 @@ class RouteAgent:
         args = {"route_request_id": route_request_id}
         if candidate_id is not None:
             args["candidate_id"] = candidate_id
-        response = self.call_tool("get_route_request_status", args)
+        try:
+            response = self.call_tool("get_route_request_status", args)
+        except Exception:
+            return RouteResult("unavailable", _failure_message("TOOL_UNAVAILABLE"),
+                               evidence={"error_code": "TOOL_UNAVAILABLE"}, used_tools=["get_route_request_status"])
+        if not isinstance(response, Mapping):
+            return RouteResult("unavailable", _failure_message("INVALID_TOOL_RESPONSE"),
+                               evidence={"error_code": "INVALID_TOOL_RESPONSE"}, used_tools=["get_route_request_status"])
         if response.get("ok") is True:
             data = response.get("data")
             if isinstance(data, Mapping) and data.get("route_request_id") != route_request_id:
@@ -113,6 +124,9 @@ class RouteAgent:
     @staticmethod
     def _interpret(response: Mapping[str, Any], tool_name: str, comparison_slot: str | None = None) -> RouteResult:
         used = [tool_name]
+        if not isinstance(response, Mapping):
+            return RouteResult("unavailable", _failure_message("INVALID_TOOL_RESPONSE"),
+                               evidence={"error_code": "INVALID_TOOL_RESPONSE"}, used_tools=used)
         if response.get("ok") is not True:
             error = response.get("error") or {}
             code = error.get("code") if isinstance(error, Mapping) else None
