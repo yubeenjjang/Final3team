@@ -32,3 +32,20 @@ python -m pytest backend/tests/agents/test_rag_public_boundary.py backend/tests/
 ## 남은 확인
 
 수정본 main 병합 후 실제 A06 워커·DB 승인 필터·화면 출처 표시의 연속 확인이 남아 있다. 이번 검토는 수정본의 병합 가능 여부에 대한 Agent 경계 확인이며 운영 배포 완료를 뜻하지 않는다.
+## 후속 격리 PostgreSQL 대조
+
+같은 yejin ddb87f9 코드에서 PostgreSQL 17 pgvector를 tmpfs 일회용 컨테이너로 실행했다. 해당 커밋의 마이그레이션 실행기로 39개 SQL을 적용했다. 시험 전용 사용자 계정 연결을 별도로 설정했으며 공용 DB·저장소 .env·유료 모델은 사용하지 않았다. 컨테이너는 각 실행 종료 때 정리했다.
+
+실행 파일:
+
+```bash
+python -m pytest backend/tests/api/test_assistant_rag_postgres.py backend/tests/agents/test_rag_public_boundary.py -q --tb=short
+```
+
+최종 결과: **12 passed, 1 warning in 2.26s**. API 파일의 4건과 앞서 확인한 경계 8건이다. 12건 전체가 DB 접근 시험이라는 뜻은 아니며 기존 44건과 겹치는 시험이 있으므로 합산하지 않는다.
+
+승인 문서의 A06 큐 처리·권한 확인·출처 전달, 검토 대기 문서의 일반 검색 제외 및 별도 검토용 조회, 회차·버전·공통 문서 검색 조건을 해당 DB 시험에서 확인했다. 임베딩과 모델 청크 선택은 고정 응답이다. 브라우저 렌더링이나 실제 모델 답변을 시험하지 않았다.
+
+초기 준비 중 사용자 계정 URL 미설정으로 실행이 차단됐고, 이를 보완한 첫 실행은 임시 복사본에 K04 문서가 빠져 1건 실패·11건 통과였다. 같은 커밋의 Docs/Step 2/rag를 추가한 새 일회용 DB에서 최종 12건 통과했다. 이 준비 오류를 제품 결함이나 통과 시험 수에 합산하지 않는다.
+
+HTTP·워커 정책 확인은 여전히 main 22b0d36·yubeen dd6a666·ohyun 06373a5 기준 미통일이다. 이 RAG 검증은 해당 선행 작업과 독립적으로 수행했다.
