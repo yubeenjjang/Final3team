@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 
 from api.deps import CurrentUser, require_role
 from api.schemas.healing import (
-    INCIDENT_PATTERN, AllowedActions, IncidentDetail, MetricsQuery, MetricsResult, PlanReceipt,
+    INCIDENT_PATTERN, AllowedActions, IncidentDetail, IncidentPage, IncidentQuery, MetricsQuery, MetricsResult, PlanReceipt,
     RecoveryPlanInput,
 )
 from api.services import healing
@@ -15,6 +15,11 @@ from api.services import healing
 router = APIRouter(prefix="/admin")
 Operator = Annotated[CurrentUser, Depends(require_role("operator", "admin"))]
 IncidentPath = Annotated[str, Path(pattern=INCIDENT_PATTERN)]
+
+
+@router.get("/incidents")
+def list_incidents(query: Annotated[IncidentQuery, Query()], _: Operator) -> IncidentPage:
+    return healing.list_incidents(query)
 
 
 @router.get("/incidents/{incident_id}")

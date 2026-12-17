@@ -59,32 +59,32 @@ async def get_crowd_map(festival_id: str, *, include_population: bool = True,
                                if population_enabled else None)
             road_task = (asyncio.gather(*(seoul_road_traffic.get_service().get_area(area.code) for area in selected))
                          if road_enabled else None)
-            population_readings = await population_task if population_task is not None else []
-            features = []
-            for area, reading in zip(selected, population_readings, strict=True):
-                properties = {
-                    "area_code": area.code, "area_name": area.name, "status": reading.status,
-                    "source": "seoul_citydata", "observed_at": None,
-                    "congest_level": None, "population_min": None, "population_max": None,
-                    "last_success_used": getattr(reading, "last_success_used", False),
-                    "latest_fetch_failed": getattr(reading, "latest_fetch_failed", False),
-                }
-                if reading.data is not None:
-                    properties.update({
-                        "observed_at": reading.data.observed_at.isoformat(),
-                        "congest_level": reading.data.congest_level,
-                        "population_min": reading.data.population_min,
-                        "population_max": reading.data.population_max,
-                    })
-                features.append({"type": "Feature", "geometry": _geometry(area), "properties": properties})
-            if population_enabled:
+            if population_task is not None:
+                population_readings = await population_task
+                features = []
+                for area, reading in zip(selected, population_readings, strict=True):
+                    properties = {
+                        "area_code": area.code, "area_name": area.name, "status": reading.status,
+                        "source": "seoul_citydata", "observed_at": None,
+                        "congest_level": None, "population_min": None, "population_max": None,
+                        "last_success_used": getattr(reading, "last_success_used", False),
+                        "latest_fetch_failed": getattr(reading, "latest_fetch_failed", False),
+                    }
+                    if reading.data is not None:
+                        properties.update({
+                            "observed_at": reading.data.observed_at.isoformat(),
+                            "congest_level": reading.data.congest_level,
+                            "population_min": reading.data.population_min,
+                            "population_max": reading.data.population_max,
+                        })
+                    features.append({"type": "Feature", "geometry": _geometry(area), "properties": properties})
                 layers["population"] = {
-                "status": "ok" if any(f["properties"]["status"] == "ok" for f in features) else
-                          "stale" if any(f["properties"]["status"] == "stale" for f in features) else "unavailable",
-                "features": features,
-                "last_success_used": any(getattr(r, "last_success_used", False) for r in population_readings),
-                "latest_fetch_failed": any(getattr(r, "latest_fetch_failed", False) for r in population_readings),
-            }
+                    "status": "ok" if any(f["properties"]["status"] == "ok" for f in features) else
+                              "stale" if any(f["properties"]["status"] == "stale" for f in features) else "unavailable",
+                    "features": features,
+                    "last_success_used": any(getattr(r, "last_success_used", False) for r in population_readings),
+                    "latest_fetch_failed": any(getattr(r, "latest_fetch_failed", False) for r in population_readings),
+                }
             elif include_population:
                 layers["population"] = {"status": "unavailable", "features": [], "reason": "crowd_provider_not_real"}
             if road_task is not None:

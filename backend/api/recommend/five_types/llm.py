@@ -10,6 +10,8 @@ import httpx2
 DEFAULT_MODEL = "gpt-6.2-sol"
 MODEL_ENV_VAR = "FIVE_TYPES_MODEL"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
+# 12/16 오현 결정 — 3회 반복 시험(Codex high)과 같은 조건. temperature는 계속 보내지 않음.
+REASONING_EFFORT = "high"
 
 RESPONSE_JSON_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -124,6 +126,7 @@ class OpenAIChatLLMClient:
             messages.insert(0, {"role": "system", "content": system_prompt})
         return {
             "model": self.model,
+            "reasoning_effort": REASONING_EFFORT,
             "messages": messages,
             "response_format": {
                 "type": "json_schema",

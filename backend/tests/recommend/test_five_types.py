@@ -324,6 +324,7 @@ def test_llm_model_config_and_openai_http_client_mock(monkeypatch: pytest.Monkey
         result = client.judge(system_prompt="sys", user_prompt="usr")
     assert result == {"answers": []}
     assert captured["body"]["model"] == "gpt-6.2-sol"
+    assert captured["body"]["reasoning_effort"] == "high"
     assert "temperature" not in captured["body"]
     assert captured["body"]["response_format"]["type"] == "json_schema"
     assert captured["body"]["response_format"]["json_schema"]["strict"] is True

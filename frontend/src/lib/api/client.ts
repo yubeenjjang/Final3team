@@ -47,6 +47,7 @@ export interface ApiRequestOptions {
   timeoutMs?: number;
   skipAuth?: boolean;
   skipAuthRefresh?: boolean;
+  onResponseHeaders?: (headers: Headers) => void;
 }
 
 let mockDataDetected = false;
@@ -432,6 +433,7 @@ async function sendRequest<T>(
   }
 
   const data = (await response.json()) as T;
+  options.onResponseHeaders?.(response.headers);
   if (
     data &&
     typeof data === "object" &&

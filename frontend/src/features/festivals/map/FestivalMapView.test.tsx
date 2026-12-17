@@ -368,6 +368,7 @@ describe("FestivalMapView", () => {
         return Response.json({
           items: [
             { facility_id: "toilet_1", category: "toilet", name: "청계광장 화장실", lat: 37.569, lng: 126.978, distance_m: 82 },
+            { facility_id: "toilet_2", category: "toilet", name: "종각역 화장실", lat: 37.57, lng: 126.985, distance_m: 440 },
             { facility_id: "hospital_1", category: "hospital", name: "강북삼성병원", lat: 37.568, lng: 126.968, distance_m: 858 },
           ],
         });
@@ -395,6 +396,17 @@ describe("FestivalMapView", () => {
       .map(([input]) => new URL(String(input), "http://localhost"))
       .find((url) => url.pathname.endsWith("/festivals/fst_map_ended/facilities"));
     expect(facilityUrl?.searchParams.get("categories")).toBe("toilet,parking,hospital,emergency");
+
+    await waitFor(() => expect(screen.getByTitle("종각역 화장실 · 화장실")).toBeInTheDocument());
+    const select = screen.getByRole("button", { name: "청계광장 화장실 지도에서 보기" });
+    fireEvent.click(select);
+    expect(select).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() => expect(screen.queryByTitle("종각역 화장실 · 화장실")).not.toBeInTheDocument());
+    expect(screen.getByTitle("청계광장 화장실 · 화장실")).toBeInTheDocument();
+    expect(screen.getByTitle("지난 겨울 등불축제 축제장")).toBeInTheDocument();
+    fireEvent.click(select);
+    expect(select).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(screen.getByTitle("종각역 화장실 · 화장실")).toBeInTheDocument());
   });
 
   it.each(["incident", "empty", "error"] as const)("shows the incident layer state for %s", async (scenario) => {
@@ -458,6 +470,35 @@ describe("FestivalMapView", () => {
       expect(details).not.toBeInTheDocument();
       await waitFor(() => expect(screen.queryByTitle("통제 · 청계광장 차량 통제")).not.toBeInTheDocument());
     }
+  });
+
+  it.each(["empty", "error"] as const)("shows road layer feedback for %s", async (scenario) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname.endsWith("/crowd-map") && url.searchParams.get("include_roads") === "true") {
+        if (scenario === "error") return new Response(null, { status: 503 });
+        return Response.json({ layers: { population: { features: [] }, road_traffic: { status: "ok", features: [] } } });
+      }
+      if (url.pathname.endsWith("/festivals")) {
+        return Response.json({ items: [{
+          festival_id: "fst_map_roads", name: "청계광장 축제", region_code: "SEOUL",
+          lat: 37.57, lng: 126.98, event_status: "ongoing",
+          start_date: "2026-12-01", end_date: "2026-12-31",
+        }] });
+      }
+      return Response.json({ status: "ok", items: [], areas: [] });
+    }) as unknown as typeof fetch;
+
+    render(<FestivalMapView />);
+    const toggle = await screen.findByRole("button", { name: "도로" });
+    fireEvent.click(toggle);
+    expect(screen.getByText("도로 소통 정보를 확인하고 있어요.")).toBeInTheDocument();
+    const message = await screen.findByText(scenario === "empty"
+      ? "표시할 도로 구간이 없어요." : "도로 소통 정보를 불러오지 못했어요.");
+    expect(message.closest('[role="status"]')).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(message).not.toBeInTheDocument();
   });
 
   it("ignores invalid map query values", () => {

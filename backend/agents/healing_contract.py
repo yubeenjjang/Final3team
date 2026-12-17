@@ -13,7 +13,7 @@ from agents.roles.recovery import propose_route_recovery
 
 
 _ACTIONS = {"singleflight_enable", "bounded_queue_adjust", "valid_cache_serve",
-            "fallback_provider_switch", "safe_degrade", "rollback"}
+            "fallback_provider_switch", "safe_degrade", "rollback", "bounded_retry", "circuit_breaker"}
 
 
 def normalize_a18_policy(data: Mapping[str, Any], *, incident_id: str,

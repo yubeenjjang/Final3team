@@ -10,10 +10,12 @@ SIMULATION_PATTERN = r"^sim_[0-9A-Za-z]{6,26}$"
 IncidentId = Annotated[str, StringConstraints(pattern=INCIDENT_PATTERN)]
 SimulationId = Annotated[str, StringConstraints(pattern=SIMULATION_PATTERN)]
 Phase = Literal["live", "baseline", "fault", "after_action"]
+FailureDomain = Literal["internal_route", "route_upstream", "agent", "crowd_upstream", "ingestion"]
+IncidentStatus = Literal["open", "diagnosing", "recovering", "validating", "closed"]
 Window = Literal["10s", "1m", "5m", "15m"]
 Action = Literal[
     "singleflight_enable", "bounded_queue_adjust", "valid_cache_serve",
-    "fallback_provider_switch", "safe_degrade", "rollback",
+    "fallback_provider_switch", "safe_degrade", "rollback", "bounded_retry", "circuit_breaker",
 ]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00]+$")]
 Count = Annotated[int, Field(ge=0)]
@@ -41,6 +43,26 @@ class DetectionInput(InputModel):
             raise ValueError("감지 관측창은 30초입니다.")
         if self.sample_status == "valid" and (self.sample_count < 30 or self.p95_ms is None):
             raise ValueError("유효 판정에는 완료 표본 30개와 원시 p95가 필요합니다.")
+        return self
+
+
+class CrowdDetectionInput(InputModel):
+    from_at: AwareDatetime = Field(alias="from")
+    to_at: AwareDatetime = Field(alias="to")
+    sample_count: Count
+    p95_ms: Duration | None
+    failures: dict[Literal["connect", "server_error", "timeout", "rate_limited", "stale", "unavailable"], Count]
+    route_p95_ms: Duration | None = None
+    route_threshold_seconds: Count | None = None
+
+    @model_validator(mode="after")
+    def check_observation(self):
+        if self.to_at - self.from_at != timedelta(seconds=30):
+            raise ValueError("혼잡도 장애 관측창은 30초입니다.")
+        if (self.route_p95_ms is None) != (self.route_threshold_seconds is None):
+            raise ValueError("복합 장애의 귀가 지표와 경과 시간이 함께 필요합니다.")
+        if not 0 < sum(self.failures.values()) <= self.sample_count:
+            raise ValueError("실패 건수와 관측 표본 수를 확인해 주세요.")
         return self
 
 
@@ -83,6 +105,40 @@ class MetricsQuery(InputModel):
     window: Window = "5m"
     from_at: AwareDatetime | None = Field(default=None, alias="from")
     to_at: AwareDatetime | None = Field(default=None, alias="to")
+
+
+class IncidentQuery(InputModel):
+    failure_domain: FailureDomain | None = None
+    status: IncidentStatus | None = None
+    active_only: bool = False
+    from_at: AwareDatetime | None = Field(default=None, alias="from")
+    to_at: AwareDatetime | None = Field(default=None, alias="to")
+    simulation_id: SimulationId | None = None
+    test_mode: bool | None = None
+    sort: Literal["detected_at", "-detected_at"] = "-detected_at"
+    page: int = Field(default=1, ge=1, le=2**31 - 1)
+    page_size: int = Field(default=20, ge=1, le=100)
+
+
+class IncidentItem(BaseModel):
+    incident_id: str
+    failure_domain: FailureDomain
+    status: IncidentStatus
+    detection_rule: str
+    detected_at: datetime
+    closed_at: datetime | None
+    simulation_id: str | None
+    comparison_arm: str | None
+    test_mode: bool
+    final_mode: str | None
+    mttr_s: int | None
+
+
+class IncidentPage(BaseModel):
+    items: list[IncidentItem]
+    total: int
+    page: int
+    page_size: int
 
 
 class MetricSummary(BaseModel):

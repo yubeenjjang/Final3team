@@ -1,0 +1,2250 @@
+{
+  "schema_version": "1.3",
+  "generated_on": "2026-12-11",
+  "purpose": "관리/적재 메타데이터. 지식 본문으로 임베딩하지 않음.",
+  "approval_status": "pending",
+  "document_version": "mixed: K01 v1.3-draft; K02-K05 v1.2-draft",
+  "documents": [
+    {
+      "document_key": "festival-guide-global-ko",
+      "file": "K01_전국_축제_공통_이용_가이드_v1.3.pdf",
+      "metadata": {
+        "document_key": "festival-guide-global-ko",
+        "category": "festival_guide",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀 (검토용 초안)",
+        "document_version": "v1.3-draft",
+        "created_at": "2026-12-11",
+        "source_checked_on": "2026-12-11",
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "records": [],
+      "sources": {
+        "S01": {
+          "title": "한국관광공사 · 대한민국 구석구석 전국 축제",
+          "url": "https://korean.visitkorea.or.kr/kfes/main/main.do",
+          "status": "2026-12-11 공개 검색 결과·본문 발췌 확인",
+          "role": "축제 탐색 및 공식 상세정보 확인 경로",
+          "license_status": "pending_review"
+        },
+        "S02": {
+          "title": "한국관광공사 · 축제 정보 등록 및 갱신 FAQ",
+          "url": "https://korean.visitkorea.or.kr/kfes/common/faq.do",
+          "status": "2026-12-11 공개 검색 결과·본문 발췌 확인",
+          "role": "축제 정보 갱신 및 먹거리 정보 제공 방식 참고",
+          "license_status": "pending_review"
+        },
+        "S03": {
+          "title": "한국관광공사 · 열린관광 무장애 편의정보 소개",
+          "url": "https://access.visitkorea.or.kr/main/intro01.do",
+          "status": "2026-12-11 공개 검색 결과·본문 발췌 확인",
+          "role": "접근성과 편의시설 확인 항목 참고",
+          "license_status": "pending_review"
+        },
+        "S04": {
+          "title": "기상청 · 날씨누리 이용안내",
+          "url": "https://www.weather.go.kr/w/forecast/guide.do",
+          "status": "2026-12-11 공개 검색 결과·본문 발췌 확인",
+          "role": "기상정보 확인 경로",
+          "license_status": "pending_review"
+        },
+        "S05": {
+          "title": "한국소비자원 · 소비자상담 절차 안내",
+          "url": "https://www.kca.go.kr/odr/pg/ma/cnsutInfo.do",
+          "status": "2026-12-11 공개 검색 결과·본문 발췌 확인",
+          "role": "1372 소비자상담 안내",
+          "license_status": "pending_review"
+        },
+        "S06": {
+          "title": "한국소비자원 · 피해구제 절차 안내",
+          "url": "https://www.kca.go.kr/odr/pg/ma/pgProcssInfo.do",
+          "status": "2026-12-11 공개 검색 결과·본문 발췌 확인",
+          "role": "소비자 피해구제 절차 및 제외 대상",
+          "license_status": "pending_review"
+        },
+        "S07": {
+          "title": "한국관광공사 · 관광정보 안내서비스 이행표준",
+          "url": "https://kto.visitkorea.or.kr/coding/popup/popCustomerStandard.jsp",
+          "status": "2026-12-11 공개 검색 결과·본문 발췌 확인",
+          "role": "1330 관광안내·통역·불편신고 안내",
+          "license_status": "pending_review"
+        },
+        "S08": {
+          "title": "법제처 생활법령정보 · 관광불편신고",
+          "url": "https://www.easylaw.go.kr/CSA/template/hwp/csm/894/4-1-1-3/parsed/content.view.html",
+          "status": "2026-12-11 공개 검색 결과·본문 발췌 확인",
+          "role": "관광불편신고 절차 참고",
+          "license_status": "pending_review"
+        }
+      },
+      "sections": [
+        {
+          "id": "K01-25",
+          "title": "축제 탐색과 공식 안내 확인",
+          "chapter": "방문 계획과 공식 정보 확인",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 1
+        },
+        {
+          "id": "K01-26",
+          "title": "개최 회차와 운영 시간",
+          "chapter": "방문 계획과 공식 정보 확인",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 1
+        },
+        {
+          "id": "K01-27",
+          "title": "행사 위치와 방문 동선",
+          "chapter": "방문 계획과 공식 정보 확인",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 1
+        },
+        {
+          "id": "K01-28",
+          "title": "준비물과 체류 계획",
+          "chapter": "방문 계획과 공식 정보 확인",
+          "record_key": null,
+          "source_ids": [
+            "S04"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 1
+        },
+        {
+          "id": "K01-29",
+          "title": "무료 관람과 유료 프로그램",
+          "chapter": "입장·예매·비용 관리",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 2
+        },
+        {
+          "id": "K01-30",
+          "title": "사전 예약과 현장 접수",
+          "chapter": "입장·예매·비용 관리",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 2
+        },
+        {
+          "id": "K01-31",
+          "title": "입장권 및 예약 확인",
+          "chapter": "입장·예매·비용 관리",
+          "record_key": null,
+          "source_ids": [],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 2
+        },
+        {
+          "id": "K01-32",
+          "title": "예약 변경·취소·환불",
+          "chapter": "입장·예매·비용 관리",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S06"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 2
+        },
+        {
+          "id": "K01-33",
+          "title": "공연·전시·체험 일정",
+          "chapter": "관람 및 체험 프로그램 이용",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 2
+        },
+        {
+          "id": "K01-34",
+          "title": "연령·신장·건강 상태 등 참가 조건",
+          "chapter": "관람 및 체험 프로그램 이용",
+          "record_key": null,
+          "source_ids": [],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 2
+        },
+        {
+          "id": "K01-35",
+          "title": "어린이와 가족 단위 관람",
+          "chapter": "관람 및 체험 프로그램 이용",
+          "record_key": null,
+          "source_ids": [
+            "S03"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 3
+        },
+        {
+          "id": "K01-36",
+          "title": "반려동물 동반 및 출입 제한",
+          "chapter": "관람 및 체험 프로그램 이용",
+          "record_key": null,
+          "source_ids": [
+            "S03"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 3
+        },
+        {
+          "id": "K01-37",
+          "title": "음식물·주류·촬영 장비 등 반입",
+          "chapter": "반입 물품·편의시설·이동",
+          "record_key": null,
+          "source_ids": [],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 3
+        },
+        {
+          "id": "K01-38",
+          "title": "화장실·물품보관·쉼터·안내소",
+          "chapter": "반입 물품·편의시설·이동",
+          "record_key": null,
+          "source_ids": [
+            "S03"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 3
+        },
+        {
+          "id": "K01-39",
+          "title": "교통약자와 접근 가능한 관람",
+          "chapter": "반입 물품·편의시설·이동",
+          "record_key": null,
+          "source_ids": [
+            "S03"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 3
+        },
+        {
+          "id": "K01-40",
+          "title": "교통·주차·셔틀 및 귀가 준비",
+          "chapter": "반입 물품·편의시설·이동",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 3
+        },
+        {
+          "id": "K01-41",
+          "title": "대기열·관람석·공연 관람 예절",
+          "chapter": "현장 이용수칙과 관람 예절",
+          "record_key": null,
+          "source_ids": [],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 4
+        },
+        {
+          "id": "K01-42",
+          "title": "촬영·사진 공유 및 타인 존중",
+          "chapter": "현장 이용수칙과 관람 예절",
+          "record_key": null,
+          "source_ids": [],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 4
+        },
+        {
+          "id": "K01-43",
+          "title": "먹거리·가격·알레르기 확인",
+          "chapter": "현장 이용수칙과 관람 예절",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 4
+        },
+        {
+          "id": "K01-44",
+          "title": "쓰레기·흡연·음주 및 공용공간 이용",
+          "chapter": "현장 이용수칙과 관람 예절",
+          "record_key": null,
+          "source_ids": [],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 4
+        },
+        {
+          "id": "K01-45",
+          "title": "우천·기상 변화와 운영 변경",
+          "chapter": "변경 공지·불편 신고·방문 후 처리",
+          "record_key": null,
+          "source_ids": [
+            "S04"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 4
+        },
+        {
+          "id": "K01-46",
+          "title": "입장 제한·매진·운영 중단",
+          "chapter": "변경 공지·불편 신고·방문 후 처리",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 5
+        },
+        {
+          "id": "K01-47",
+          "title": "가격 불일치 및 소비자 분쟁",
+          "chapter": "변경 공지·불편 신고·방문 후 처리",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S06",
+            "S07",
+            "S08"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 5
+        },
+        {
+          "id": "K01-48",
+          "title": "분실물·불편 문의 및 관광 지원",
+          "chapter": "변경 공지·불편 신고·방문 후 처리",
+          "record_key": null,
+          "source_ids": [
+            "S07",
+            "S08"
+          ],
+          "stage": null,
+          "origin": "v1.3 전국 공통 가이드 신규 작성",
+          "approval_status": "pending",
+          "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
+          "page_start": 5
+        }
+      ],
+      "page_count": 6,
+      "sha256": "21271145d6110af18ab7791e43d9e8a98d0eabbf8c7a3cf821eba26edb5f7f8c",
+      "supersedes": [
+        "festival-guide-seed-pack"
+      ],
+      "retired_section_ids": [
+        "K01-01",
+        "K01-02",
+        "K01-03",
+        "K01-04",
+        "K01-05",
+        "K01-06",
+        "K01-07",
+        "K01-08",
+        "K01-09",
+        "K01-10",
+        "K01-11",
+        "K01-12",
+        "K01-13",
+        "K01-14",
+        "K01-15",
+        "K01-16",
+        "K01-17",
+        "K01-18",
+        "K01-19",
+        "K01-20",
+        "K01-21",
+        "K01-22",
+        "K01-23",
+        "K01-24"
+      ]
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "file": "K02_교통약자_축제_이용_가이드_v1.2.pdf",
+      "metadata": {
+        "document_key": "accessibility-global-ko",
+        "category": "accessibility",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀 (검토용 초안)",
+        "document_version": "v1.2-draft",
+        "created_at": "2026-12-11",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "facility_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "records": [],
+      "sources": {
+        "S01": {
+          "title": "한국관광공사 열린관광 · 무장애 정보 검색",
+          "url": "https://access.visitkorea.or.kr/",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S02": {
+          "title": "한국관광공사 · 무장애 관광 연계성 강화",
+          "url": "https://access.visitkorea.or.kr/main/intro2_01.do",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S03": {
+          "title": "한국관광공사 열린관광 · 무장애 편의정보 소개",
+          "url": "https://access.visitkorea.or.kr/main/intro01.do",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S04": {
+          "title": "서울특별시 · 교통약자 이동편의 제공",
+          "url": "https://www.seoul.go.kr/policy/view.do?id=54",
+          "status": "동일 정책 페이지 검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S05": {
+          "title": "서울시설공단 · 장애인콜택시 가입안내",
+          "url": "https://www.sisul.or.kr/open_content/calltaxi/introduce/join.jsp",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S06": {
+          "title": "서울시설공단 · 장애인콜택시 이용기준",
+          "url": "https://www.sisul.or.kr/open_content/calltaxi/introduce/receipt.jsp",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S07": {
+          "title": "법제처 생활법령 · 장애인 보조견 지원 (장애인복지법 제40조제3항)",
+          "url": "https://www.easylaw.go.kr/CSP/CnpClsMainBtr.laf?ccfNo=2&cciNo=3&cnpClsNo=2&csmSeq=1003&popMenu=ov",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        }
+      },
+      "sections": [
+        {
+          "id": "K02-01",
+          "title": "이동 요구에 맞는 축제 탐색",
+          "chapter": "방문 준비와 접근성 확인",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 1
+        },
+        {
+          "id": "K02-02",
+          "title": "휠체어 및 보행 보조기 접근성",
+          "chapter": "방문 준비와 접근성 확인",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 1
+        },
+        {
+          "id": "K02-03",
+          "title": "지하철 승강장·환승·출구 이동",
+          "chapter": "대중교통 및 이동 동선",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 1
+        },
+        {
+          "id": "K02-04",
+          "title": "고령자 관람과 휴식",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K02-05",
+          "title": "유모차 반입·이동·대여",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K02-06",
+          "title": "수유실 및 기저귀 교환 시설",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K02-07",
+          "title": "시각장애인 관람 지원",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K02-08",
+          "title": "청각장애인 수어·문자 안내",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K02-09",
+          "title": "임산부 관람 준비",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K02-10",
+          "title": "장애인콜택시·저상버스 등 이동 지원",
+          "chapter": "교통약자 이동지원 및 현장 시설",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S06"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K02-11",
+          "title": "장애인 화장실 및 관람석 접근성",
+          "chapter": "교통약자 이동지원 및 현장 시설",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K02-12",
+          "title": "접근성 정보 부족 및 엘리베이터 장애",
+          "chapter": "교통약자 이동지원 및 현장 시설",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K02-13",
+          "title": "서울 장애인콜택시 이용 자격과 신규 등록",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S06"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K02-14",
+          "title": "저상버스와 승하차 지원",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S04"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K02-15",
+          "title": "장애인 보조견 동반 출입",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S07"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K02-16",
+          "title": "감각 과민·발달장애 방문객의 관람 준비",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 팀 일반 안내",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K02-17",
+          "title": "교통약자 동반 시 비상 대피 계획",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S03"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 팀 일반 안내",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        }
+      ],
+      "page_count": 5,
+      "sha256": "b1e0e0ccd36ada0e420e1ee91d9b7f378fb0c175c41902cc4fa1c61d11423a2d"
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "file": "K03_축제_안전_행동요령_매뉴얼_v1.2.pdf",
+      "metadata": {
+        "document_key": "festival-safety-global-ko",
+        "category": "festival_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀 (검토용 초안)",
+        "document_version": "v1.2-draft",
+        "created_at": "2026-12-11",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "records": [],
+      "sources": {
+        "S01": {
+          "title": "행정안전부·정책브리핑 · 대규모 모임, 인파사고 대비 국민행동요령 (2025-10-23)",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148952859",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S02": {
+          "title": "국민안전24 · 호우 행동요령",
+          "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=heavyRain&menuSn=4",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S03": {
+          "title": "행정안전부 · 다중운집인파 안전관리/행동요령",
+          "url": "https://www.mois.go.kr/frt/sub/a06/b13/crowdSafety/screen.do",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S04": {
+          "title": "국민안전24 · 낙뢰 행동요령",
+          "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=lightningStrike&menuSn=4",
+          "status": "공식 페이지 접속 확인 · 세부 본문 추가 검수",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S05": {
+          "title": "국민안전24 · 폭염 행동요령",
+          "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=heatWave&menuSn=4",
+          "status": "공식 페이지 접속 확인 · 세부 본문 추가 검수",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S06": {
+          "title": "대한민국 정책브리핑 · 폭염대비 체크리스트",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148966911",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S07": {
+          "title": "국민안전24 · 한파 행동요령",
+          "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=coldWave&menuSn=4",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S08": {
+          "title": "국민안전24 · 화재 행동요령",
+          "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=fires&menuSn=4",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S09": {
+          "title": "대한민국 정책브리핑 · 제3회 심폐소생술 가이드라인 개정 발간 소개",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=156742024",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S10": {
+          "title": "119안전신고센터 · 소소심 캠페인",
+          "url": "https://www.119.go.kr/Center119/sense03.do",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S11": {
+          "title": "경찰청 안전Dream · 실종아동찾기 신고·처리 안내",
+          "url": "https://www.safe182.go.kr/cont/homeLogContents.do?contentsNm=report_info_182",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S12": {
+          "title": "경찰청 LOST112 · 유실물 신고절차",
+          "url": "https://www.lost112.go.kr/html.do?html=%2Fprevent%2FlostDeclare&ptitle=%EC%9C%A0%EC%8B%A4%EB%AC%BC%EC%8B%A0%EA%B3%A0%EC%A0%88%EC%B0%A8&sub=F&title=%EC%9C%A0%EC%8B%A4%EB%AC%BC%EC%A2%85%ED%95%A9%EC%95%88%EB%82%B4",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S13": {
+          "title": "교육부·정책브리핑 · 봄철 즐거운 행사, 안전하게 즐기세요 (2026-03-18)",
+          "url": "https://www.korea.kr/multi/visualNewsView.do?newsId=148961026",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S14": {
+          "title": "행정안전부 · 호우·태풍 행동요령 (2026-07-02)",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148967486",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S15": {
+          "title": "질병관리청 국가건강정보포털 · 온열질환 응급처치",
+          "url": "https://health.kdca.go.kr/healthinfo/biz/health/ntcnInfo/healthSourc/thtimtCntnts/thtimtCntntsView.do?thtimt_cntnts_sn=122",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S16": {
+          "title": "질병관리청 건강위해 통합정보시스템 · 한랭질환 주요 특징 및 처치",
+          "url": "https://health.kdca.go.kr/healthhazard/clmtInfo/heatWaveInfo?subtab=warmHeat&tab=heat",
+          "status": "검색 발췌에서 한랭질환 내용 확인 · 경로 재검수",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S17": {
+          "title": "질병관리청 국가건강정보포털 · 심폐소생술",
+          "url": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6226",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S18": {
+          "title": "경찰청 안전Dream · 사전등록 및 신고 방법",
+          "url": "https://www.safe182.go.kr/cont/homeLogContents.do?contentsNm=intro_safeDream_tab2",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S19": {
+          "title": "행정안전부 · 대설 국민행동요령 (2026-11-13)",
+          "url": "https://www.korea.kr/multi/mediaNewsView.do?newsId=148975698&pWise=main&pWiseMain=R2",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S20": {
+          "title": "행정안전부 · 대설 대비 행동요령 (2024-11-27)",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148936760",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S21": {
+          "title": "성평등가족부 · 강풍·풍랑 대비 청소년시설 행동요령 (2026-11-26)",
+          "url": "https://www.korea.kr/multi/visualNewsView.do?newsId=148976552&pWise=sub&pWiseSub=C4",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "시설 대상 지침 중 방문객 관련 내용 참고",
+          "license_status": "pending_review"
+        },
+        "S22": {
+          "title": "식품의약품안전처 · 겨울 식중독, 노로바이러스 (2026-11-23)",
+          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976273",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        }
+      },
+      "sections": [
+        {
+          "id": "K03-01",
+          "title": "혼잡과 기상 위험 사전 확인",
+          "chapter": "축제 방문 전 안전 준비",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S13",
+            "S14"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 1
+        },
+        {
+          "id": "K03-02",
+          "title": "인파 밀집 초기 대응",
+          "chapter": "다중운집 인파사고 예방 및 대응",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S13"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 1
+        },
+        {
+          "id": "K03-03",
+          "title": "군중 압박 및 호흡 공간 확보",
+          "chapter": "다중운집 인파사고 예방 및 대응",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S13"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 1
+        },
+        {
+          "id": "K03-04",
+          "title": "군중 속 넘어짐과 구조 요청",
+          "chapter": "다중운집 인파사고 예방 및 대응",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S13"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K03-05",
+          "title": "호우 및 침수 대응",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S14"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K03-06",
+          "title": "낙뢰 발생 시 대피",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S04"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K03-07",
+          "title": "폭염 예방 및 활동 조절",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S15"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K03-08",
+          "title": "온열질환 의심 및 응급 대응",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S15"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K03-09",
+          "title": "한파와 겨울철 야외 활동",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S07",
+            "S16",
+            "S20"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K03-10",
+          "title": "화재 및 연기 발생 시 대피",
+          "chapter": "화재 및 응급상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S08"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K03-11",
+          "title": "반응 없는 환자 및 응급 신고",
+          "chapter": "화재 및 응급상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S17"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K03-12",
+          "title": "실종 아동 발견·신고 절차: 보호자가 아이를 잃은 경우",
+          "chapter": "미아 및 분실물 대응",
+          "record_key": null,
+          "source_ids": [
+            "S11",
+            "S18"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K03-13",
+          "title": "보호자를 잃은 아동 발견 시 보호",
+          "chapter": "미아 및 분실물 대응",
+          "record_key": null,
+          "source_ids": [
+            "S11",
+            "S18"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K03-14",
+          "title": "휴대전화·지갑 등 분실물 대응",
+          "chapter": "미아 및 분실물 대응",
+          "record_key": null,
+          "source_ids": [
+            "S12"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K03-15",
+          "title": "강풍·태풍과 임시 시설물 안전",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S21",
+            "S14"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K03-16",
+          "title": "대설·결빙과 미끄러짐 예방",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S19",
+            "S20"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K03-17",
+          "title": "공연장·무대 주변과 관람 질서",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S13"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 인파수칙 적용 팀 안내",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K03-18",
+          "title": "놀이기구·체험 시설 이용 전 확인",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [],
+          "stage": null,
+          "origin": "v1.2 추가 · 팀 일반 안내 / 기구별 공식 근거 추가 검수 필요",
+          "approval_status": "pending",
+          "review_note": "공식 세부 근거 미확보: 팀 일반 안내 초안, 운영 검색 전 근거 추가 필요.",
+          "page_start": 4
+        },
+        {
+          "id": "K03-19",
+          "title": "푸드트럭·먹거리 식중독 예방",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S22"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 5
+        },
+        {
+          "id": "K03-20",
+          "title": "행사 중단·통제 시 안전한 이동",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S14"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 5
+        },
+        {
+          "id": "K03-21",
+          "title": "실종 예방 및 치매환자·장애인 실종 대응",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S11",
+            "S18"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 5
+        }
+      ],
+      "page_count": 7,
+      "sha256": "7d7fefe9edad0da51b45b796d72f7b25b0ea32fd8a53c98dfc40f5f14fe08c4a"
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "file": "K04_동행_안전_및_범죄_예방_가이드_v1.2.pdf",
+      "metadata": {
+        "document_key": "companion-safety-global-ko",
+        "category": "companion_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀 (검토용 초안)",
+        "document_version": "v1.2-draft",
+        "created_at": "2026-12-11",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "records": [],
+      "sources": {
+        "S01": {
+          "title": "호주 eSafety Commissioner · Online dating (예방수칙 참고, 국내 신고 제도 근거 아님)",
+          "url": "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
+          "status": "페이지 접속 확인 · 세부 문구 추가 검수",
+          "role": "해외 예방수칙 참고 (국내 법적 권리 근거 아님)",
+          "license_status": "pending_review"
+        },
+        "S02": {
+          "title": "호주 eSafety Commissioner · Meeting for a date or hook up (예방수칙 참고)",
+          "url": "https://www.esafety.gov.au/lgbtiq/learning-lounge/meeting-online/meeting-for-date-or-hook-up",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "해외 예방수칙 참고 (국내 신고·법적 권리 근거 아님)",
+          "license_status": "pending_review"
+        },
+        "I01": {
+          "title": "동행안전_RAG_통합안.md v3(2026-12-09), 3절 및 상황별 대응 원칙. 본문은 놀다가 팀 검수용 예방 안내 초안.",
+          "url": null,
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "내부 근거",
+          "license_status": "internal_review"
+        },
+        "S03": {
+          "title": "법제처 생활법령정보 · 스토킹범죄 신고하기",
+          "url": "https://m.easylaw.go.kr/MOB/CsmInfoRetrieve.laf?ccfNo=2&cciNo=1&cnpClsNo=2&csmSeq=1661",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S04": {
+          "title": "경찰청 사이버안전지킴이 · 로맨스스캠 예방수칙",
+          "url": "https://cyberbureau.police.go.kr/prevention/prevention15.jsp?mid=020315",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S05": {
+          "title": "경찰청 사이버안전지킴이 · 스미싱 예방수칙",
+          "url": "https://cyberbureau.police.go.kr/prevention/prevention3.jsp?mid=020303",
+          "status": "공식 페이지 접속 확인 · 세부 본문 추가 검수",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S06": {
+          "title": "경찰청 · 사이버범죄 신고시스템 ECRM",
+          "url": "https://ecrm.police.go.kr/minwon/main",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S07": {
+          "title": "119안전신고센터 · 소소심 캠페인",
+          "url": "https://www.119.go.kr/Center119/sense03.do",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S08": {
+          "title": "중앙디지털성범죄피해자지원센터 · 지원 안내",
+          "url": "https://d4u.stop.or.kr/ko/support/content/info",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S09": {
+          "title": "법제처 생활법령정보 · 스토킹 신고에 대한 조치",
+          "url": "https://m.easylaw.go.kr/MOB/CsmInfoRetrieve.laf?ccfNo=2&cciNo=2&cnpClsNo=1&csmSeq=1661",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S10": {
+          "title": "중앙디지털성범죄피해자지원센터 · 지원 신청 방법",
+          "url": "https://d4u.stop.or.kr/ko/support/content/guide",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S11": {
+          "title": "중앙디지털성범죄피해자지원센터 · 자주 묻는 질문",
+          "url": "https://d4u.stop.or.kr/ko/faq/questions",
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S12": {
+          "title": "성평등가족부 · 해바라기센터 운영",
+          "url": "https://www.mogef.go.kr/sp/hrp/sp_hrp_f011.do",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S13": {
+          "title": "성평등가족부 · 여성긴급전화 1366 운영 지원",
+          "url": "https://www.mogef.go.kr/sp/hrp/sp_hrp_f002.do",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S14": {
+          "title": "중앙디지털성범죄피해자지원센터 · 온라인 그루밍(아동·청소년)",
+          "url": "https://d4u.stop.or.kr/ko/faq/cases/grooming",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        },
+        "S15": {
+          "title": "중앙디지털성범죄피해자지원센터 · 보호자 대응 가이드",
+          "url": "https://d4u.stop.or.kr/ko/faq/cases/guardian-guide",
+          "status": "이번 공개 본문/검색 발췌 대조",
+          "role": "국내 공식 참고",
+          "license_status": "pending_review"
+        }
+      },
+      "sections": [
+        {
+          "id": "K04-01",
+          "title": "안전한 첫 만남 장소 및 귀가 준비",
+          "chapter": "동행 전 안전한 만남 준비",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02",
+            "I01"
+          ],
+          "stage": "동행 전",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 1
+        },
+        {
+          "id": "K04-02",
+          "title": "일정 변경 압박과 만남 취소",
+          "chapter": "동행 전 안전한 만남 준비",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S01",
+            "I01"
+          ],
+          "stage": "동행 전",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 1
+        },
+        {
+          "id": "K04-03",
+          "title": "본인확인 및 인증 배지의 한계",
+          "chapter": "동행 전 안전한 만남 준비",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "I01"
+          ],
+          "stage": "동행 전",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 1
+        },
+        {
+          "id": "K04-04",
+          "title": "개인정보 및 신분증 보호",
+          "chapter": "개인정보 및 금전 피해 예방",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S05",
+            "S01",
+            "I01"
+          ],
+          "stage": "동행 전·중",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K04-05",
+          "title": "외부 메신저와 의심스러운 앱 설치 요청",
+          "chapter": "개인정보 및 금전 피해 예방",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S06",
+            "S01",
+            "I01"
+          ],
+          "stage": "동행 전·중",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K04-06",
+          "title": "티켓 대리 예매와 선입금 예방",
+          "chapter": "개인정보 및 금전 피해 예방",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S06",
+            "I01"
+          ],
+          "stage": "동행 전",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K04-07",
+          "title": "송금 후 연락 두절 및 피해 대응",
+          "chapter": "개인정보 및 금전 피해 예방",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S06",
+            "I01"
+          ],
+          "stage": "동행 전·중·후",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 2
+        },
+        {
+          "id": "K04-08",
+          "title": "예매 인증 링크·QR코드 피싱 예방",
+          "chapter": "개인정보 및 금전 피해 예방",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S06",
+            "I01"
+          ],
+          "stage": "동행 전",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K04-09",
+          "title": "원치 않는 차량 탑승과 장소 이동",
+          "chapter": "동행 중 위험 상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S02",
+            "I01"
+          ],
+          "stage": "동행 중",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K04-10",
+          "title": "음주 강요 및 의심스러운 음료",
+          "chapter": "동행 중 위험 상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S07",
+            "S01",
+            "I01"
+          ],
+          "stage": "동행 중",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K04-11",
+          "title": "성적 발언과 원치 않는 신체접촉",
+          "chapter": "동행 중 위험 상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S12",
+            "S13",
+            "S03",
+            "I01"
+          ],
+          "stage": "동행 중",
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 3
+        },
+        {
+          "id": "K04-12",
+          "title": "폭언·협박 및 이동 방해",
+          "chapter": "동행 중 위험 상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "I01",
+            "S09"
+          ],
+          "stage": "동행 중",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K04-13",
+          "title": "동행 중단 및 거절",
+          "chapter": "동행 중 위험 상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S01",
+            "I01"
+          ],
+          "stage": "동행 중",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K04-14",
+          "title": "귀갓길 따라오기 및 신변보호",
+          "chapter": "동행 후 스토킹 및 디지털 피해 대응",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S09",
+            "I01"
+          ],
+          "stage": "동행 중·후",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K04-15",
+          "title": "반복 연락과 다른 계정 접근",
+          "chapter": "동행 후 스토킹 및 디지털 피해 대응",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S09",
+            "I01"
+          ],
+          "stage": "동행 후",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 4
+        },
+        {
+          "id": "K04-16",
+          "title": "불법촬영 의심 및 유포 협박",
+          "chapter": "동행 후 스토킹 및 디지털 피해 대응",
+          "record_key": null,
+          "source_ids": [
+            "S10",
+            "S03",
+            "S13",
+            "I01"
+          ],
+          "stage": "동행 중·후",
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 5
+        },
+        {
+          "id": "K04-17",
+          "title": "사진·개인정보 유포 대응",
+          "chapter": "동행 후 스토킹 및 디지털 피해 대응",
+          "record_key": null,
+          "source_ids": [
+            "S08",
+            "S10",
+            "S11",
+            "I01"
+          ],
+          "stage": "동행 후",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 5
+        },
+        {
+          "id": "K04-18",
+          "title": "경찰 신고 및 안전한 증거 보관",
+          "chapter": "피해 신고 및 주변인의 대응",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S06",
+            "S07",
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 5
+        },
+        {
+          "id": "K04-19",
+          "title": "다른 동행자의 위협 상황 발견",
+          "chapter": "피해 신고 및 주변인의 대응",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S07",
+            "I01",
+            "S12",
+            "S13"
+          ],
+          "stage": "동행 중",
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 5
+        },
+        {
+          "id": "K04-20",
+          "title": "허위 프로필과 타인 사칭 의심 상황",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S01",
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 팀 예방수칙",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 6
+        },
+        {
+          "id": "K04-21",
+          "title": "미성년자에 대한 비밀 만남과 성적 요구",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S14",
+            "S10",
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 6
+        },
+        {
+          "id": "K04-22",
+          "title": "원치 않는 영업·권유·가입 강요",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S03",
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 팀 예방수칙",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 6
+        },
+        {
+          "id": "K04-23",
+          "title": "개인정보·사진을 이용한 협박과 금전 요구",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S14",
+            "S10",
+            "S03",
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 6
+        },
+        {
+          "id": "K04-24",
+          "title": "대면 성폭력과 디지털성범죄 지원기관의 구분",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S12",
+            "S13",
+            "S10",
+            "S03",
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 6
+        },
+        {
+          "id": "K04-25",
+          "title": "피해를 알게 된 보호자·지인의 지원",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S15",
+            "S10",
+            "S12",
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 7
+        },
+        {
+          "id": "K04-26",
+          "title": "앱 신고와 경찰 신고의 차이",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S09",
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 팀 운영수칙",
+          "approval_status": "pending",
+          "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
+          "page_start": 7
+        }
+      ],
+      "page_count": 8,
+      "sha256": "811cdc92217746aa2d154e3542abdf006656e5b714911a0fbd8ea326431a22cb"
+    },
+    {
+      "document_key": "app-guide-ko",
+      "file": "K05_놀다가_서비스_이용_매뉴얼_v1.2.pdf",
+      "metadata": {
+        "document_key": "app-guide-ko",
+        "category": "app_guide",
+        "scope": "app_version",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀 (검토용 초안)",
+        "document_version": "v1.2-draft",
+        "created_at": "2026-12-11",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "app_version": null,
+        "valid_from": null,
+        "valid_to": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "records": [],
+      "sources": {
+        "I01": {
+          "title": "NOLDAGA_RAG_구성안.md v1.0, 3.5절·6절·7절; NOLDAGA_RAG_설계안.md v1.0, 1절·4절·6절. 현재 배포 화면 및 정책 재확인 필요.",
+          "url": null,
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "내부 근거",
+          "license_status": "internal_review"
+        },
+        "I02": {
+          "title": "동행안전_RAG_통합안.md v3(2026-12-09), 4절 및 5절. 해당 문서의 코드 점검 기록이며 최신 브랜치를 직접 재검증한 결과는 아님.",
+          "url": null,
+          "status": "기존 출처 · 이번 본문 미재확인",
+          "role": "내부 근거",
+          "license_status": "internal_review"
+        },
+        "I03": {
+          "title": "yejin 브랜치 · 신고 등록 API 및 스키마 (reports.py, 2026-12-11 확인)",
+          "url": null,
+          "status": "GitHub 파일 읽기 확인 · UI·런타임 미시험",
+          "role": "내부 구현 근거",
+          "license_status": "internal_review",
+          "internal_paths": [
+            "https://github.com/yubeenjjang/Final3team/blob/yejin/backend/api/routers/community/reports.py",
+            "https://github.com/yubeenjjang/Final3team/blob/yejin/backend/api/schemas/reports.py",
+            "https://github.com/yubeenjjang/Final3team/blob/yejin/backend/api/repositories/reports.py"
+          ]
+        },
+        "I04": {
+          "title": "yejin 브랜치 · 채팅 보존 작업 및 신고 조회 저장소 (2026-12-11 확인)",
+          "url": null,
+          "status": "GitHub 파일 읽기 확인 · UI·런타임 미시험",
+          "role": "내부 구현 근거",
+          "license_status": "internal_review",
+          "internal_paths": [
+            "https://github.com/yubeenjjang/Final3team/blob/yejin/backend/api/jobs/purge_chat.py",
+            "https://github.com/yubeenjjang/Final3team/blob/yejin/backend/api/repositories/reports.py"
+          ]
+        },
+        "I05": {
+          "title": "yejin 브랜치 · backend/agents/rag/search.py (2026-12-11 확인)",
+          "url": null,
+          "status": "GitHub 파일 읽기 확인 · UI·런타임 미시험",
+          "role": "내부 구현 근거",
+          "license_status": "internal_review",
+          "internal_paths": [
+            "https://github.com/yubeenjjang/Final3team/blob/yejin/backend/agents/rag/search.py"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "id": "K05-01",
+          "title": "서비스 목적 및 제공 범위",
+          "chapter": "서비스 개요와 축제 탐색",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 1
+        },
+        {
+          "id": "K05-02",
+          "title": "취향 기반 축제 추천",
+          "chapter": "서비스 개요와 축제 탐색",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 1
+        },
+        {
+          "id": "K05-03",
+          "title": "관심 축제 저장 및 관리",
+          "chapter": "서비스 개요와 축제 탐색",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 1
+        },
+        {
+          "id": "K05-04",
+          "title": "회원가입·로그인·탈퇴",
+          "chapter": "회원 및 계정 관리",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 1
+        },
+        {
+          "id": "K05-05",
+          "title": "전국 축제 검색과 혼잡도 제공 범위",
+          "chapter": "실시간 혼잡도와 귀갓길",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 2
+        },
+        {
+          "id": "K05-06",
+          "title": "혼잡도 표시 단계 및 해석",
+          "chapter": "실시간 혼잡도와 귀갓길",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 2
+        },
+        {
+          "id": "K05-07",
+          "title": "날씨·혼잡도 조회 제한과 최신성",
+          "chapter": "실시간 혼잡도와 귀갓길",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 2
+        },
+        {
+          "id": "K05-08",
+          "title": "귀갓길 추천 유형별 비교 기준",
+          "chapter": "실시간 혼잡도와 귀갓길",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 2
+        },
+        {
+          "id": "K05-09",
+          "title": "이동 편한 경로와 무장애 이동의 차이",
+          "chapter": "실시간 혼잡도와 귀갓길",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 2
+        },
+        {
+          "id": "K05-10",
+          "title": "동행 모집 및 채팅 이용",
+          "chapter": "동행 모집·채팅·장소 선정",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 2
+        },
+        {
+          "id": "K05-11",
+          "title": "AI 장소 후보 추천과 최종 확정",
+          "chapter": "동행 모집·채팅·장소 선정",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 3
+        },
+        {
+          "id": "K05-12",
+          "title": "동행 취소 및 채팅방 나가기",
+          "chapter": "동행 모집·채팅·장소 선정",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 3
+        },
+        {
+          "id": "K05-13",
+          "title": "동행 상대 및 메시지 신고",
+          "chapter": "신고·차단·본인확인 및 운영 정책",
+          "record_key": null,
+          "source_ids": [
+            "I02",
+            "I03"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 3
+        },
+        {
+          "id": "K05-14",
+          "title": "차단 범위와 공동 동행방",
+          "chapter": "신고·차단·본인확인 및 운영 정책",
+          "record_key": null,
+          "source_ids": [
+            "I02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 3
+        },
+        {
+          "id": "K05-15",
+          "title": "채팅 기록 및 신고 자료 보관",
+          "chapter": "신고·차단·본인확인 및 운영 정책",
+          "record_key": null,
+          "source_ids": [
+            "I02",
+            "I04"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 3
+        },
+        {
+          "id": "K05-16",
+          "title": "본인확인과 인증 배지의 의미",
+          "chapter": "신고·차단·본인확인 및 운영 정책",
+          "record_key": null,
+          "source_ids": [
+            "I02"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 4
+        },
+        {
+          "id": "K05-17",
+          "title": "AI 동행 안전 안내의 목적과 한계",
+          "chapter": "신고·차단·본인확인 및 운영 정책",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "기존 문서 검토",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 4
+        },
+        {
+          "id": "K05-18",
+          "title": "챗봇의 정보원 선택과 답변 범위",
+          "chapter": "AI 챗봇 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "I01",
+            "I05"
+          ],
+          "stage": null,
+          "origin": "v1.2 내용·근거 보완",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 4
+        },
+        {
+          "id": "K05-19",
+          "title": "검색 결과와 관심 축제 정보의 최신성",
+          "chapter": "추가 이용 안내 및 제한사항",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 기획 기반 / 배포 확인 필요",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 4
+        },
+        {
+          "id": "K05-20",
+          "title": "추천 결과 부족과 실시간 데이터 미제공",
+          "chapter": "추가 이용 안내 및 제한사항",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 기획 기반 / 배포 확인 필요",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 4
+        },
+        {
+          "id": "K05-21",
+          "title": "동행 모집글과 참가자의 개인정보 보호",
+          "chapter": "추가 이용 안내 및 제한사항",
+          "record_key": null,
+          "source_ids": [
+            "I01"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 운영 원칙 초안",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 5
+        },
+        {
+          "id": "K05-22",
+          "title": "AI 답변의 참고 출처와 확인 한계",
+          "chapter": "추가 이용 안내 및 제한사항",
+          "record_key": null,
+          "source_ids": [
+            "I05"
+          ],
+          "stage": null,
+          "origin": "v1.2 추가 · 설계/코드 일부 확인 / 실행 검증 필요",
+          "approval_status": "pending",
+          "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
+          "page_start": 5
+        }
+      ],
+      "page_count": 6,
+      "sha256": "00b08c6691e3f253d3e6aea2ee3ba65c251972a98d0dfa30e025584bd6035c64"
+    }
+  ]
+}

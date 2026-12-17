@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Image from "next/image";
 import { apiPatch, apiPost } from "@/lib/api/client";
 import type { FestivalDetail } from "@/features/festivals/detail/api";
 import type { FestivalPage } from "@/features/festivals/explore/api";
@@ -41,14 +43,40 @@ type QueuePage = { items: QueueItem[]; total: number; page_size: number };
 type PublicFilters = { q?: string; region?: string; date_from?: string; date_to?: string };
 
 export function FestivalsManagement() {
-  const [tab, setTab] = useState<"list" | "queue" | "register" | "edit">("list");
-  const [selected, setSelected] = useState<string | null>(null);
+  return <Suspense fallback={<ManagementScreen title="축제·행사 관리">불러오는 중…</ManagementScreen>}>
+    <FestivalManagementContent />
+  </Suspense>;
+}
+
+function FestivalManagementContent() {
+  const search = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [listTab, setListTab] = useState<"list" | "queue" | "register">("list");
   const [notice, setNotice] = useState("");
+  const selected = search.get("edit");
+  const tab = selected === null ? listTab : "edit";
   const tabs = { list: "공개 축제", queue: "수집 검토", register: "새 축제 등록", edit: "축제 수정" };
 
   function edit(id: string) {
-    setSelected(id);
-    setTab("edit");
+    const params = new URLSearchParams(search.toString());
+    params.set("edit", id);
+    router.push(`${pathname}?${params}`);
+  }
+
+  function openTab(next: keyof typeof tabs) {
+    setNotice("");
+    if (next === "edit") {
+      if (tab !== "edit") edit("");
+      return;
+    }
+    setListTab(next);
+    if (tab === "edit") {
+      const params = new URLSearchParams(search.toString());
+      params.delete("edit");
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname);
+    }
   }
 
   return (
@@ -56,16 +84,19 @@ export function FestivalsManagement() {
       <nav className="flex flex-wrap gap-2" aria-label="축제 관리 메뉴">
         {Object.entries(tabs).map(([value, label]) => (
           <button type="button" key={value} className={secondaryButton} aria-pressed={tab === value}
-            onClick={() => { setNotice(""); setTab(value as keyof typeof tabs); }}>{label}</button>
+            onClick={() => openTab(value as keyof typeof tabs)}>{label}</button>
         ))}
       </nav>
       {notice && <p role="status" className="text-sm font-semibold text-emerald-700">{notice}</p>}
-      {tab === "list" && <PublicFestivals onEdit={edit} />}
+      <div hidden={tab !== "list"}><PublicFestivals onEdit={edit} /></div>
       {tab === "queue" && <FestivalQueue onEdit={edit} onSaved={setNotice} />}
       {tab === "register" && <section className={panelClass}>
         <FestivalEditor onSaved={id => { edit(id); setNotice(`검토 대기 상태로 등록했습니다. ${id}`); }} />
       </section>}
-      {tab === "edit" && <FestivalEditPanel key={selected} initialId={selected} onSaved={setNotice} />}
+      {tab === "edit" && <>
+        <button type="button" className={secondaryButton} onClick={() => openTab("list")}>축제 목록으로 돌아가기</button>
+        <FestivalEditPanel key={selected} initialId={selected || null} onSaved={setNotice} />
+      </>}
     </ManagementScreen>
   );
 }
@@ -73,9 +104,7 @@ export function FestivalsManagement() {
 function PublicFestivals({ onEdit }: { onEdit: (id: string) => void }) {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<PublicFilters>({});
-  const [selected, setSelected] = useState<string | null>(null);
   const list = useAdminResource<FestivalPage>("/festivals", { ...filters, page });
-  const detail = useAdminResource<FestivalDetail>(selected ? `/festivals/${encodeURIComponent(selected)}` : null);
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -85,7 +114,6 @@ function PublicFestivals({ onEdit }: { onEdit: (id: string) => void }) {
       date_from: String(data.get("date_from")) || undefined,
       date_to: String(data.get("date_to")) || undefined,
     });
-    setSelected(null);
     setPage(1);
   }
 
@@ -111,22 +139,14 @@ function PublicFestivals({ onEdit }: { onEdit: (id: string) => void }) {
                 <p className="text-sm text-slate-600">{getRegionLabel(item.region_code)} · {item.start_date ?? "미정"} ~ {item.end_date ?? "미정"} · {item.venue_name ?? "장소 미정"}</p>
               </div>
               <div className="flex gap-2">
-                <button type="button" className={secondaryButton} aria-pressed={selected === item.festival_id} onClick={() => setSelected(item.festival_id)}>상세</button>
-                <button type="button" className={secondaryButton} onClick={() => onEdit(item.festival_id)}>수정</button>
+                <button type="button" className={secondaryButton} onClick={() => onEdit(item.festival_id)}>상세·수정</button>
               </div>
             </li>)}
           </ul>
-          <Pagination page={page} hasNext={page * page_size < total} onChange={next => { setPage(next); setSelected(null); }} />
+          <Pagination page={page} hasNext={page * page_size < total} onChange={setPage} />
         </>
       )}</ResourceView>
-      {selected && <div className="space-y-2 rounded-lg bg-slate-50 p-4">
-        <ResourceView {...detail}>{item => <>
-          <h2 className="font-semibold">{item.name}</h2>
-          <p className="text-sm">{item.address ?? "주소 미등록"} · {item.festival_id}</p>
-          {item.homepage_url && <SourceLink url={item.homepage_url}>공식 페이지</SourceLink>}
-          <p className="whitespace-pre-wrap text-sm">{item.overview}</p>
-        </>}</ResourceView>
-      </div>}
+
     </section>
   );
 }
@@ -194,6 +214,7 @@ function FestivalQueue({ onEdit, onSaved }: { onEdit: (id: string) => void; onSa
 function FestivalEditPanel({ initialId, onSaved }: { initialId: string | null; onSaved: (notice: string) => void }) {
   const [id, setId] = useState(initialId);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const detail = useAdminResource<FestivalDetail>(id ? `/festivals/${encodeURIComponent(id)}` : null);
   return (
     <section className={panelClass}>
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
@@ -206,15 +227,80 @@ function FestivalEditPanel({ initialId, onSaved }: { initialId: string | null; o
         </label>
         <button className={secondaryButton} type="submit">수정 대상 선택</button>
       </form>
+      {id && <ResourceView {...detail}>{item => <FestivalSourceDetails item={item} />}</ResourceView>}
       {id && <div className="space-y-3">
         <p className="text-sm font-semibold">수정 대상 {id}</p>
         <p className="text-sm text-slate-600">수정할 항목에만 값을 입력하세요.</p>
         <FestivalEditor key={savedId === id ? `saved-${id}` : id} id={id} onSaved={() => {
           setSavedId(savedId === id ? null : id);
+          detail.reload();
           onSaved(`${id} 변경을 저장했습니다.`);
         }} />
       </div>}
     </section>
+  );
+}
+
+function FestivalSourceDetails({ item }: { item: FestivalDetail }) {
+  const photos = [
+    { title: "대표 사진", url: item.image_url },
+    { title: "썸네일", url: item.thumbnail_url === item.image_url ? null : item.thumbnail_url },
+  ].filter((photo): photo is { title: string; url: string } => Boolean(photo.url));
+  const sourceLabels: Record<string, string> = { tourapi: "한국관광공사 TourAPI", admin: "관리자 등록" };
+  const values = [
+    ["지역", getRegionLabel(item.region_code)],
+    ["장소", item.venue_name],
+    ["주소", item.address],
+    ["행사 기간", `${item.start_date ?? "미정"} ~ ${item.end_date ?? "미정"}`],
+    ["행사 상태", phases[item.event_status]],
+    ["이용 요금", item.fee_text],
+    ["좌표", item.lat != null && item.lng != null ? `${item.lat}, ${item.lng}` : null],
+    ["출처", item.is_mock ? "모의 데이터" : sourceLabels[item.source] ?? item.source],
+    ["출처 참조", item.source_ref],
+    ["마지막 동기화", displayTime(item.last_synced_at)],
+  ];
+  return (
+    <section aria-label="현재 축제 정보" className="space-y-4 rounded-lg bg-slate-50 p-4">
+      <h2 className="text-lg font-bold">{item.name}</h2>
+      {photos.length > 0 ? <div className="flex flex-wrap gap-4">
+        {photos.map(photo => <FestivalPhotoPreview key={photo.url} {...photo} />)}
+      </div> : <p className="text-sm text-slate-600">등록된 사진이 없습니다.</p>}
+      {(item.image_copyright || item.image_credit) && <p className="text-sm text-slate-600">
+        {item.image_copyright?.credit ?? item.image_credit}
+        {item.image_copyright && ` · ${item.image_copyright.type} · ${item.image_copyright.modify_allowed ? "수정 가능" : "수정 불가"}`}
+      </p>}
+      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        {values.map(([title, value]) => <div key={title}>
+          <dt className="font-semibold">{title}</dt>
+          <dd className="break-words">{value || "미등록"}</dd>
+        </div>)}
+      </dl>
+      <div className="space-y-1 text-sm">
+        <h3 className="font-semibold">소개</h3>
+        <p className="whitespace-pre-wrap">{item.overview || "등록된 소개가 없습니다."}</p>
+      </div>
+      {item.homepage_url && <SourceLink url={item.homepage_url}>공식 페이지</SourceLink>}
+    </section>
+  );
+}
+
+function FestivalPhotoPreview({ title, url }: { title: string; url: string }) {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  return (
+    <figure className="w-full max-w-56 space-y-1">
+      <div className="relative aspect-video overflow-hidden rounded-lg bg-slate-200">
+        {failed ? <p className="grid h-full place-items-center text-sm">사진을 불러오지 못했어요.</p>
+          : <Image src={url} alt={title} fill unoptimized className="object-contain"
+            onLoad={event => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
+            onError={() => setFailed(true)} />}
+      </div>
+      <figcaption className="text-sm text-slate-700">
+        <strong>{title}</strong>
+        {size ? <span> · {size.width} × {size.height}px · {size.width === size.height ? "정사각형" : size.width > size.height ? "가로형" : "세로형"}</span>
+          : !failed && <span> · 크기 확인 중</span>}
+      </figcaption>
+    </figure>
   );
 }
 

@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from math import asin, cos, radians, sin, sqrt
 from typing import Any, Literal
 from urllib.parse import quote
@@ -12,6 +12,7 @@ from api.providers.route_base import as_kst
 from api.schemas.festival_info import TransitArrival
 
 ARRIVAL_TTL_S = 30
+SERVICE_DAY_START = time(4)
 _STATION_MATCH_M = 30
 _TAGO_STOP = DATA_GO_KR + "/1613000/BusSttnInfoInqireService/getCrdntPrxmtSttnList"
 _TAGO_ARRIVAL = DATA_GO_KR + "/1613000/ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList"
@@ -21,6 +22,21 @@ _SEOUL_ROUTE = "http://ws.bus.go.kr/api/rest/arrive/getArrInfoByRouteAll"
 _BUS_CROWDING = {"3": "여유", "4": "보통", "5": "혼잡"}
 BusType = Literal["general", "low_floor", "articulated"]
 _BUS_TYPES: dict[str, BusType] = {"0": "general", "1": "low_floor", "2": "articulated"}
+
+
+def service_day(now: datetime) -> date:
+    return (as_kst(now) - timedelta(hours=SERVICE_DAY_START.hour)).date()
+
+
+@dataclass(frozen=True)
+class LastDeparture:
+    departs_at: str
+    next_day: bool
+    destination: str | None
+
+    @classmethod
+    def from_service_time(cls, hour: int, minute: int, destination: str | None) -> "LastDeparture":
+        return cls(f"{hour % 24:02d}:{minute:02d}", hour >= 24, destination)
 
 
 @dataclass(frozen=True)
