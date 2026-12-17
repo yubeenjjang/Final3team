@@ -13,6 +13,7 @@ from api.providers.quota import QuotaGuard
 from api.providers.route_base import private_transport_logs
 from api.providers.transit_arrivals import distance_m
 from api.schemas.festival_info import FacilityCategory, FacilityItem
+from api.services.api_call_status import record_result
 
 _URL = "https://dapi.kakao.com/v2/local/search/category.json"
 _KEYWORD_URL = "https://dapi.kakao.com/v2/local/search/keyword.json"
@@ -54,12 +55,17 @@ async def _search(
 ) -> tuple[list[Any], dict[str, Any]]:
     if not await asyncio.to_thread(quota.try_acquire, "kakao_local"):
         raise ValueError("카카오 장소 일일 조회 한도를 사용했어요.")
-    with private_transport_logs():
-        response = await client.get(url, headers={"Authorization": f"KakaoAK {key}"}, params=params)
-    response.raise_for_status()
-    body = response.json()
-    if not isinstance(body, dict) or not isinstance(body.get("documents"), list):
-        raise ValueError("카카오 장소 결과 형식이 올바르지 않아요.")
+    try:
+        with private_transport_logs():
+            response = await client.get(url, headers={"Authorization": f"KakaoAK {key}"}, params=params)
+        response.raise_for_status()
+        body = response.json()
+        if not isinstance(body, dict) or not isinstance(body.get("documents"), list):
+            raise ValueError("카카오 장소 결과 형식이 올바르지 않아요.")
+    except Exception:
+        await record_result("kakao_places", "failed")
+        raise
+    await record_result("kakao_places", "success")
     return body["documents"], body
 
 

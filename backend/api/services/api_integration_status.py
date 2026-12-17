@@ -87,7 +87,7 @@ def _configured_integrations() -> list[IntegrationStatus]:
         )),
         ("seoul_incident", "서울시 TOPIS", "교통 돌발", _mode(traffic_incidents, seoul_key)),
         ("utic", "UTIC", "전국 교통 돌발", _mode(
-            traffic_incidents and utic_enabled(), "UTIC_API_KEY", disabled="not_configured",
+            utic_enabled(), "UTIC_API_KEY", disabled="not_configured",
         )),
         ("seoul_bus", "서울시 버스", "서울 버스 도착", _mode(public_transit, public_key)),
         ("seoul_elevator", "서울교통공사", "지하철 승강기 가동현황", _mode(
@@ -126,7 +126,10 @@ def list_integrations() -> list[IntegrationStatus]:
             item.observation = status or "unknown"
             item.last_collection_success_at = last_success_at
             item.last_checked_at = checked_at
-    tracked = {item.id: item for item in integrations if item.id in api_call_status.TRACKED and item.mode == "live"}
+    tracked = {
+        item.id: item for item in integrations
+        if item.id in api_call_status.TRACKED and item.mode in ("live", "worker")
+    }
     if tracked:
         try:
             recent = api_call_status.read_results()

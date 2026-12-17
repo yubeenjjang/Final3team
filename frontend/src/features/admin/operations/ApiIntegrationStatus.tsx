@@ -1,6 +1,7 @@
 "use client";
 
-import { getKakaoJsKey } from "@/lib/kakao";
+import { useSyncExternalStore } from "react";
+import { getKakaoJsKey, getKakaoSdkCheckSnapshot, subscribeKakaoSdkCheck } from "@/lib/kakao";
 import { displayTime, panelClass, ResourceView, secondaryButton, useAdminResource } from "../management/ManagementControls";
 
 const modes = {
@@ -21,6 +22,41 @@ const observations = {
   disabled: { label: "사용 안 함", color: "bg-slate-400" },
 };
 
+const requestTiming: Record<string, { label: string; automatic?: true; cadence?: string }> = {
+  tourapi: {
+    label: "예약된 전국 축제 수집 작업이 실행될 때",
+    automatic: true,
+    cadence: "하루 1회 · 오전 6시 이후",
+  },
+  seoul_culture: {
+    label: "예약된 서울 축제 수집 작업이 실행될 때",
+    automatic: true,
+    cadence: "자동 수집을 켜면 하루 1회 · 오전 6시 이후",
+  },
+  utic: {
+    label: "백엔드가 실행되는 동안 주기적으로 전국 교통 돌발 정보를 갱신할 때",
+    automatic: true,
+    cadence: "기본 1분마다",
+  },
+  tmap: { label: "대중교통 귀갓길을 검색할 때" },
+  kakao_mobility: { label: "차량·택시 귀갓길을 검색할 때" },
+  kakao_places: { label: "주변 편의시설을 조회할 때" },
+  seoul_crowd: { label: "인파 혼잡도를 조회하거나 갱신할 때" },
+  seoul_road: { label: "지도에서 도로 레이어를 켤 때" },
+  seoul_incident: { label: "서울 지역의 교통 돌발을 조회할 때" },
+  seoul_bus: { label: "서울 버스 도착 정보를 조회할 때" },
+  seoul_elevator: { label: "지하철 승강기 가동 상태를 조회할 때" },
+  seoul_subway: { label: "지하철 도착 정보를 조회할 때" },
+  tago: { label: "지역 버스 도착 정보를 조회할 때" },
+  bus_crowd: { label: "버스가 포함된 경로의 차내 혼잡도를 조회할 때" },
+  kma: { label: "축제 날씨를 조회할 때" },
+  visit_forecast: { label: "축제 방문 예측을 조회할 때" },
+  openai: { label: "챗봇 질문을 처리할 때" },
+  kakao_map: { label: "이 브라우저에서 지도 화면을 열 때" },
+};
+
+const columns = ["공급원", "사용 기능", "언제 가져오나요?", "사용 방식", "최근 요청 결과", "마지막 수집 성공"];
+
 type Integration = {
   id: string;
   provider: string;
@@ -33,13 +69,17 @@ type Integration = {
 
 export function ApiIntegrationStatus() {
   const { result, reload } = useAdminResource<Integration[]>("/admin/operations/api-status");
+  const sdkCheck = useSyncExternalStore(subscribeKakaoSdkCheck, getKakaoSdkCheckSnapshot, () => null);
+  const [sdkResult, sdkCheckedAt] = (sdkCheck ?? "").split("|");
+  const hasSdkResult = (sdkResult === "success" || sdkResult === "failed")
+    && Number.isFinite(Date.parse(sdkCheckedAt));
   const kakaoMap: Integration = {
     id: "kakao_map",
     provider: "카카오 지도 SDK",
     feature: "브라우저 지도",
     mode: getKakaoJsKey() ? "live" : "not_configured",
-    observation: "unknown",
-    last_checked_at: null,
+    observation: hasSdkResult ? sdkResult : "unknown",
+    last_checked_at: hasSdkResult ? sdkCheckedAt : null,
     last_collection_success_at: null,
   };
 
@@ -48,57 +88,87 @@ export function ApiIntegrationStatus() {
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 id="api-status-title" className="text-lg font-semibold text-slate-900">API 연동 상태</h1>
-          <p className="mt-1 text-sm text-slate-600">사용 설정과 마지막으로 기록된 요청 결과를 표시합니다.</p>
+          <p className="mt-1 text-sm text-slate-600">
+            호출 시점은 실제 API를 켰을 때 기준이며, 저장된 데이터가 있으면 재사용할 수 있습니다.
+          </p>
         </div>
         <button type="button" className={secondaryButton} onClick={reload} disabled={!result}>
           새로고침
         </button>
       </div>
       <ResourceView result={result} reload={reload}>
-        {(integrations) => (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="border-y border-slate-200 bg-slate-50 text-slate-700">
-                <tr>
-                  {["공급원", "사용 기능", "사용 방식", "최근 요청 결과", "마지막 수집 성공"].map((heading) => (
-                    <th key={heading} scope="col" className="px-3 py-2 font-semibold">{heading}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {[...integrations, kakaoMap].map((row) => {
-                  const enabled = row.mode === "live" || row.mode === "worker";
-                  const status = observations[enabled ? row.observation : "disabled"];
-                  const collection = row.id === "tourapi" || row.id === "seoul_culture";
-                  const label = row.observation === "partial" && !collection && enabled
-                    ? "이전 데이터 사용"
-                    : status.label;
-                  return (
-                    <tr key={row.id}>
-                      <th scope="row" className="px-3 py-3 font-medium text-slate-900">{row.provider}</th>
-                      <td className="px-3 py-3 text-slate-700">{row.feature}</td>
-                      <td className="px-3 py-3 text-slate-700">{modes[row.mode]}</td>
-                      <td className="px-3 py-3 text-slate-700">
-                        <span className="inline-flex items-center gap-2">
-                          <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${status.color}`} />
-                          {label}
-                        </span>
-                        {enabled && row.last_checked_at ? (
-                          <span className="block pl-[18px] text-xs text-slate-500">
-                            {displayTime(row.last_checked_at)}
-                          </span>
-                        ) : null}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-slate-700">
-                        {displayTime(row.last_collection_success_at)}
-                      </td>
+        {(integrations) => {
+          const rows = [...integrations, kakaoMap];
+          const sections = [
+            {
+              label: "사용자 요청 없이 자동으로 가져오는 항목",
+              rows: rows.filter(({ id }) => requestTiming[id]?.automatic),
+            },
+            {
+              label: "기능을 사용할 때 가져오는 항목",
+              rows: rows.filter(({ id }) => !requestTiming[id]?.automatic),
+            },
+          ];
+
+          return (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[880px] text-left text-sm">
+                <thead className="border-y border-slate-200 bg-slate-50 text-slate-700">
+                  <tr>
+                    {columns.map((heading) => (
+                      <th key={heading} scope="col" className="px-3 py-2 font-semibold">{heading}</th>
+                    ))}
+                  </tr>
+                </thead>
+                {sections.map((section) => (
+                  <tbody key={section.label} className="divide-y divide-slate-100">
+                    <tr>
+                      <th scope="rowgroup" colSpan={columns.length} className="border-y border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-900">
+                        {section.label} · {section.rows.length}개
+                      </th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                    {section.rows.map((row) => {
+                      const timing = requestTiming[row.id];
+                      const enabled = row.mode === "live" || row.mode === "worker";
+                      const status = observations[enabled ? row.observation : "disabled"];
+                      const collection = row.id === "tourapi" || row.id === "seoul_culture";
+                      const label = row.observation === "partial" && !collection && enabled
+                        ? "이전 데이터 사용"
+                        : status.label;
+                      return (
+                        <tr key={row.id}>
+                          <th scope="row" className="px-3 py-3 font-medium text-slate-900">{row.provider}</th>
+                          <td className="px-3 py-3 text-slate-700">{row.feature}</td>
+                          <td className="px-3 py-3 text-slate-700">
+                            {timing?.label ?? "—"}
+                            {timing?.cadence ? (
+                              <span className="mt-0.5 block text-xs font-medium text-slate-600">{timing.cadence}</span>
+                            ) : null}
+                          </td>
+                          <td className="px-3 py-3 text-slate-700">{modes[row.mode]}</td>
+                          <td className="px-3 py-3 text-slate-700">
+                            <span className="inline-flex items-center gap-2">
+                              <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${status.color}`} />
+                              {label}
+                            </span>
+                            {enabled && row.last_checked_at ? (
+                              <span className="block pl-[18px] text-xs text-slate-500">
+                                {displayTime(row.last_checked_at)}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 text-slate-700">
+                            {displayTime(row.last_collection_success_at)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                ))}
+              </table>
+            </div>
+          );
+        }}
       </ResourceView>
     </section>
   );

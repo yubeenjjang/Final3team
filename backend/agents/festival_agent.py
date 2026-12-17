@@ -14,6 +14,8 @@ from typing import Any, Callable
 
 import httpx2
 
+from api.services.api_call_status import observe_sync_call
+
 from agents.crowd_recheck import _reading
 from agents.crowd_reflection_model import generate_crowd_reflection
 from agents.festival_graph import run_festival_graph
@@ -359,7 +361,8 @@ def _completion(client: httpx2.Client, url: str, headers: dict[str, str], model:
     }
     if tools:
         payload.update({"tools": TOOL_DEFINITIONS, "tool_choice": "auto", "parallel_tool_calls": False})
-    return _message(client.post(url, headers=headers, json=payload))
+    with observe_sync_call("openai"):
+        return _message(client.post(url, headers=headers, json=payload))
 
 
 def run(job, step):
