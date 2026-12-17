@@ -6,10 +6,10 @@ import { displayTime, panelClass, ResourceView, secondaryButton, useAdminResourc
 
 const modes = {
   live: "실제 API 사용",
-  mock: "모의 모드",
+  mock: "모의 사용",
   not_configured: "미설정",
-  unused: "미사용",
-  worker: "별도 작업에서 사용",
+  unused: "미설정",
+  worker: "실제 API 사용",
 };
 
 const observations = {
