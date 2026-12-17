@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from api.main import app
 from api.mocks.store import get_public_mock_festival
+from api.providers import subway_last_train
 from api.schemas.routes import ReturnRouteRequest
 from api.services import real_festival_info
 from api.services.mock_routes import _mock_candidates
@@ -29,7 +30,11 @@ def test_selected_mock_route_has_fixed_subway_boarding_info(monkeypatch):
     monkeypatch.setenv("ROUTE_PROVIDER", "mock")
     monkeypatch.setenv("TRANSIT_PROVIDER", "real")
     monkeypatch.setenv("SEOUL_SUBWAY_API_KEY", "synthetic-subway-key")
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", "synthetic-open-key")
     monkeypatch.setattr(real_festival_info, "get_service", lambda: pytest.fail("모의 후보가 실시간 조회를 시도했어요."))
+    def unexpected(*args):
+        pytest.fail("모의 후보가 막차 시간표 조회를 시도했어요.")
+    monkeypatch.setattr(subway_last_train.SubwayLastTrain, "departures", unexpected)
     url = "/api/v1/routes/return"
     with TestClient(app) as client:
         ready = client.post(url, json={
@@ -46,7 +51,10 @@ def test_selected_mock_route_has_fixed_subway_boarding_info(monkeypatch):
     assert first["mode_evidence"]["boarding_info"] == {
         "status": "available", "is_mock": True, "legs": [
             {"leg_index": index, "mode": "subway", "status": "available", "source": "mock",
-             "arrivals": [{"arrival_order": 1, "is_last": False}]}
+             "arrivals": [{"arrival_order": 1, "is_last": False}], "last_service": {
+                 "status": "available", "source": "mock", "day_type": "weekday",
+                 "departures": [{"departs_at": "00:12", "next_day": True, "destination": "(모의) 종착역"}],
+             }}
             for index in (1, 2)
         ],
     }
