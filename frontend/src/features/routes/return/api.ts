@@ -432,9 +432,13 @@ export async function submitRoute(
   const route = await apiPost<RouteSubmission>(`/routes/${direction}`, body, {
     headers: scenario ? { "X-Mock-Scenario": scenario } : undefined,
     onResponseHeaders: headers => { responseToken = headers.get("X-Route-Access-Token"); },
+    onResponse: response => { responseToken = response.headers.get("X-Route-Access-Token"); },
     signal,
     timeoutMs: 10_000,
   });
+  if (direction === "return" && route.route_status === "ready" && responseToken) {
+    try { storeRouteAccess({ id: route.route_request_id, token: responseToken }); } catch { /* Storage is optional. */ }
+  }
   if ("route_access_token" in route && route.route_access_token) {
     try {
       storeRouteAccess({ id: route.route_request_id, token: route.route_access_token });

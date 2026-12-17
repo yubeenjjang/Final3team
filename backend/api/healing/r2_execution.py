@@ -17,6 +17,7 @@ import asyncio
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+import json
 from typing import Any, Literal
 
 from redis.asyncio import Redis
@@ -484,6 +485,7 @@ class R2RecoveryCoordinator:
             ),
         )
         evaluation_rows: list[Any] = list(stored_series.series) + list(after_action_metrics)
+        r2_shed_by_window = await self._load_r2_shed_counts(evaluation_rows)
 
         diagnosis_input = await asyncio.to_thread(self.service_module.build_diagnosis_input, incident_id)
         before_snapshot = {
@@ -502,6 +504,7 @@ class R2RecoveryCoordinator:
             sustain_seconds=self.sustain_seconds,
             max_evaluation_seconds=eval_budget_s,
             action_expired=action_expired,
+            r2_shed_by_window=r2_shed_by_window,
         )
 
         if outcome.decision == "pending":
@@ -629,6 +632,35 @@ class R2RecoveryCoordinator:
             final_mode=final_mode,
             outcome=outcome,
         )
+
+    async def _load_r2_shed_counts(self, rows: Sequence[Any]) -> dict[int, int] | None:
+        """DB에서 조회한 10초 창에 대해 Redis `w49:a04:v1:saved:<start>`의 `r2_shed_count`를 보강한다."""
+        from api.healing.metrics import Collector
+
+        starts: list[int] = []
+        for row in rows:
+            w_at = row.get("window_at") if isinstance(row, Mapping) else getattr(row, "window_at", None)
+            if isinstance(w_at, datetime):
+                starts.append(int(_utc(w_at).timestamp()))
+        if not starts:
+            return None
+        unique_starts = sorted(set(starts))
+        keys = [Collector.saved(start) for start in unique_starts]
+        try:
+            raw_values = await self.redis.mget(keys)
+        except RedisError:
+            return None
+        mapping: dict[int, int] = {}
+        for start, raw in zip(unique_starts, raw_values):
+            if not raw:
+                continue
+            try:
+                parsed = json.loads(raw)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+            if isinstance(parsed, Mapping) and type(parsed.get("r2_shed_count")) is int:
+                mapping[start] = max(0, int(parsed["r2_shed_count"]))
+        return mapping or None
 
     @staticmethod
     def _outcome_counts(

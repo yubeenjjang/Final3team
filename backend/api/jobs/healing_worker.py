@@ -48,7 +48,11 @@ from api.healing.r2_runtime import (
     get_r2_toggle_record,
     reconcile_r2_with_db_state,
 )
-from api.healing.validation import RECOVERY_SUSTAIN_SECONDS
+from api.healing.validation import (
+    RECOVERY_SUSTAIN_SECONDS,
+    evaluate_deferred_incident_recovery,
+)
+from api.schemas.healing import MetricsQuery
 from api.schemas.healing import RecoveryPlanInput
 from api.services import healing as healing_module
 
@@ -886,11 +890,133 @@ class AutoHealingWorker:
                 self._tracked_applied_attempts.discard(attempt_id)
         return receipts
 
+    def _find_deferred_open_incidents(self, *, limit: int = 20) -> list[dict[str, Any]]:
+        """복구 조치 없이 보류되어 선점 해제된 open 사건을 조회한다(타 워커 선점·활성 조치 사건 제외)."""
+        store = getattr(self.service, "store", None)
+        if store is None:
+            return []
+        with store.transaction(read_only=True) as db:
+            rows = db.execute(
+                text(
+                    "SELECT i.incident_id, i.failure_domain, i.detected_at, i.detection_rule, "
+                    "       i.before_metrics, i.agent_claim_release_reason "
+                    "FROM public.incidents i "
+                    "WHERE i.status = 'open' "
+                    "  AND i.failure_domain = 'internal_route' "
+                    "  AND i.agent_claim_token IS NULL "
+                    "  AND i.agent_claim_release_reason LIKE 'b1_deferred:%' "
+                    "  AND NOT EXISTS (SELECT 1 FROM public.recovery_attempts a WHERE a.incident_id = i.incident_id) "
+                    "  AND NOT EXISTS ("
+                    "      SELECT 1 FROM public.recovery_reservations r "
+                    "      WHERE r.incident_id = i.incident_id AND r.status IN ('reserved', 'claimed', 'applied')"
+                    "  ) "
+                    "ORDER BY i.detected_at ASC "
+                    "LIMIT :lim"
+                ),
+                {"lim": limit},
+            ).mappings().all()
+            return [dict(row) for row in rows]
+
+    def _close_deferred_incident_if_eligible(
+        self,
+        incident_id: str,
+        *,
+        closed_at: datetime,
+        after_metrics: dict[str, Any],
+    ) -> bool:
+        """행 잠금 하에 타 워커 선점·조치가 없음을 재확인한 뒤 보류 사건을 자연 정상 복귀로 종료한다."""
+        store = getattr(self.service, "store", None)
+        if store is None:
+            return False
+        with store.transaction() as db:
+            row = db.execute(
+                text(
+                    "SELECT status, agent_claim_token, agent_claim_release_reason "
+                    "FROM public.incidents WHERE incident_id = :iid FOR UPDATE"
+                ),
+                {"iid": incident_id},
+            ).mappings().first()
+            if (
+                row is None
+                or row["status"] != "open"
+                or row["agent_claim_token"] is not None
+                or not str(row["agent_claim_release_reason"] or "").startswith("b1_deferred:")
+            ):
+                return False
+            has_activity = db.execute(
+                text(
+                    "SELECT 1 FROM public.recovery_attempts WHERE incident_id = :iid "
+                    "UNION ALL "
+                    "SELECT 1 FROM public.recovery_reservations "
+                    "WHERE incident_id = :iid AND status IN ('reserved', 'claimed', 'applied') "
+                    "LIMIT 1"
+                ),
+                {"iid": incident_id},
+            ).first()
+            if has_activity is not None:
+                return False
+            db.execute(
+                text(
+                    "UPDATE public.incidents "
+                    "SET status = 'closed', closed_at = :closed_at, "
+                    "    final_mode = 'normal_recovered', metrics_after = CAST(:after_metrics AS jsonb) "
+                    "WHERE incident_id = :iid"
+                ),
+                {
+                    "iid": incident_id,
+                    "closed_at": closed_at,
+                    "after_metrics": json.dumps(after_metrics, ensure_ascii=False),
+                },
+            )
+            return True
+
+    async def reconcile_deferred_incidents(
+        self,
+        *,
+        evaluated_at: datetime | None = None,
+        sustain_seconds: int = RECOVERY_SUSTAIN_SECONDS,
+    ) -> list[str]:
+        """STEP 5-11: 보류 사건에 대해 5분 연속 정상 복귀가 확인되면 조치 없이 자연 복귀 종료한다."""
+        now = _utc(evaluated_at if evaluated_at is not None else self._clock())
+        candidates = await asyncio.to_thread(self._find_deferred_open_incidents)
+        closed_ids: list[str] = []
+        for item in candidates:
+            incident_id = str(item["incident_id"])
+            detected_at = _utc(item["detected_at"])
+            series_result = await asyncio.to_thread(
+                self.service.route_metrics,
+                MetricsQuery(
+                    phase="live",
+                    window="10s",
+                    from_at=detected_at,
+                    to_at=now,
+                ),
+            )
+            outcome = evaluate_deferred_incident_recovery(
+                series_result.series,
+                since_at=detected_at,
+                evaluated_at=now,
+                detection_rule=item.get("detection_rule"),
+                incident_before_metrics=item.get("before_metrics") if isinstance(item.get("before_metrics"), Mapping) else None,
+                sustain_seconds=sustain_seconds,
+            )
+            if outcome.decision == "improved":
+                closed = await asyncio.to_thread(
+                    self._close_deferred_incident_if_eligible,
+                    incident_id,
+                    closed_at=now,
+                    after_metrics=outcome.after_metrics,
+                )
+                if closed:
+                    closed_ids.append(incident_id)
+        return closed_ids
+
     async def run_once(self) -> WorkerTickReceipt:
-        """사건 선점·제출 → 예약 R2 적용 → 활성 조치 재검증/원복/종료 1회 사이클을 실행한다."""
+        """사건 선점·제출 → 예약 R2 적용 → 활성 조치 재검증/원복/종료 → 보류 사건 자연 복귀 종료 1회 사이클을 실행한다."""
         incident_receipt = await self.process_one_incident()
         executions = await self.process_pending_reservations()
         validations = await self.validate_active_attempts()
+        await self.reconcile_deferred_incidents()
         return WorkerTickReceipt(
             incident=incident_receipt,
             executions=tuple(executions),

@@ -576,20 +576,36 @@ def test_w48_validation_requires_5_minutes_and_evaluates_completion_and_rejectio
     assert improved.rollback_required is False
     assert improved.sustained_healthy_s == 300
 
-    # 3) p95는 낮아졌으나(1100ms) 거절률이 급증(20건 중 5건 거절 = 25%) -> 30초 만에 즉시 worse 판정 & 원복 요구!
-    high_rejection = [
+    # 3) STEP 5-6: p95가 개선(4400ms -> 1100ms)되고 유효 완료율 75%를 유지하는 R2 의도적 차단(25%)은
+    #    불필요한 worse 원복 대신 protection_effective(pending)로 유지한다.
+    moderate_shed = [
         _window_metric(t0 + timedelta(seconds=10 * i), p95_ms=1100.0, offered=20, valid=15, rejections=5, timeouts=0)
         for i in range(3)
     ]
-    worse_rej = evaluate_r2_validation(
-        high_rejection,
+    effective = evaluate_r2_validation(
+        moderate_shed,
         enabled_at=t0,
         evaluated_at=t0 + timedelta(seconds=30),
         incident_before_metrics=before_snap,
     )
+    assert effective.decision == "pending"
+    assert effective.rollback_required is False
+    assert effective.assessment_state == "protection_effective"
+
+    # 3-b) 과도한 차단(20건 중 12건 거절 = 60%, 유효 완료율 40% < 하한)은 안정화 이후 즉시 worse 판정 & 원복 요구!
+    high_rejection = [
+        _window_metric(t0 + timedelta(seconds=10 * i), p95_ms=1100.0, offered=20, valid=8, rejections=12, timeouts=0)
+        for i in range(5)
+    ]
+    worse_rej = evaluate_r2_validation(
+        high_rejection,
+        enabled_at=t0,
+        evaluated_at=t0 + timedelta(seconds=50),
+        incident_before_metrics=before_snap,
+    )
     assert worse_rej.decision == "worse" and worse_rej.stop_reason == "worse"
     assert worse_rej.rollback_required is True
-    assert "거절률 증가" in (worse_rej.rollback_reason or "")
+    assert "유효 완료율" in (worse_rej.rollback_reason or "")
 
     # 4) p95는 낮고 거절은 0이나 유효 완료율이 기준(0.95/0.90) 대비 급락(20건 중 14건 완료 = 0.70, errors=6) -> worse
     low_completion = [
@@ -611,7 +627,10 @@ def test_w48_validation_requires_5_minutes_and_evaluates_completion_and_rejectio
         incident_before_metrics=before_snap,
     )
     assert worse_valid.decision == "worse" and worse_valid.rollback_required is True
-    assert "유효 완료율 하락" in (worse_valid.rollback_reason or "")
+    assert any(
+        token in (worse_valid.rollback_reason or "")
+        for token in ("실제 오류율 증가", "유효 완료율 하락")
+    )
 
     # 5) 5분 만료 시점까지 표본 미달(창당 valid=5 -> 30초 합계 15 < 30)이면 p95가 낮아도 improved 금지 -> no_effect(time_limit)
     low_samples = [

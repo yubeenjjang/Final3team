@@ -651,7 +651,13 @@ class _LocalFallbackLimiter:
                 emit_queue(self._waiting)
                 observation = route_metrics.current_observation()
                 if observation is not None:
-                    observation.emit("result", status="rejected", valid=False, ms=observation.elapsed_ms())
+                    observation.emit(
+                        "result",
+                        status="rejected",
+                        reason="r2_queue_full",
+                        valid=False,
+                        ms=observation.elapsed_ms(),
+                    )
                 raise ApiError(503, ROUTE_OVERLOADED_CODE, ROUTE_OVERLOADED_MESSAGE, True, retry_after=1)
             self._waiting += 1
             emit_queue(self._waiting)
@@ -662,6 +668,15 @@ class _LocalFallbackLimiter:
             try:
                 await asyncio.wait_for(self._semaphore.acquire(), timeout=timeout)
             except TimeoutError:
+                observation = route_metrics.current_observation()
+                if observation is not None:
+                    observation.emit(
+                        "result",
+                        status="rejected",
+                        reason="r2_queue_timeout",
+                        valid=False,
+                        ms=observation.elapsed_ms(),
+                    )
                 raise R2QueueTimeoutError(ROUTE_QUEUE_TIMEOUT_MESSAGE) from None
             finally:
                 self._waiting -= 1
@@ -860,7 +875,13 @@ class R2DistributedGate:
         if tag == "OVERLOADED":
             observation = route_metrics.current_observation()
             if observation is not None:
-                observation.emit("result", status="rejected", valid=False, ms=observation.elapsed_ms())
+                observation.emit(
+                    "result",
+                    status="rejected",
+                    reason="r2_queue_full",
+                    valid=False,
+                    ms=observation.elapsed_ms(),
+                )
             raise ApiError(503, ROUTE_OVERLOADED_CODE, ROUTE_OVERLOADED_MESSAGE, True, retry_after=1)
 
         if tag == "ACQUIRED":
@@ -876,6 +897,15 @@ class R2DistributedGate:
                 while True:
                     remaining = wait_deadline - loop.time()
                     if remaining <= 0:
+                        observation = route_metrics.current_observation()
+                        if observation is not None:
+                            observation.emit(
+                                "result",
+                                status="rejected",
+                                reason="r2_queue_timeout",
+                                valid=False,
+                                ms=observation.elapsed_ms(),
+                            )
                         raise R2QueueTimeoutError(ROUTE_QUEUE_TIMEOUT_MESSAGE)
                     await asyncio.sleep(min(self.poll_interval_s, remaining))
                     try:
