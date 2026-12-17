@@ -43,7 +43,7 @@ def test_admin_sees_modes_and_collection_history(client, actor, monkeypatch):
     monkeypatch.setenv("ASSISTANT_PROVIDER", "db")
     checked_at = datetime(2026, 12, 16, 1, 2, tzinfo=timezone.utc)
     db = Mock()
-    db.execute.return_value.all.return_value = [("tourapi", checked_at, "failed")]
+    db.execute.return_value.all.return_value = [("tourapi", checked_at, "failed", checked_at)]
 
     @contextmanager
     def session():
@@ -100,3 +100,30 @@ def test_route_configuration_controls_provider_usage(monkeypatch, route, bus, ke
     modes = {row.id: row.mode for row in status._configured_integrations()}
     assert modes["tmap"] == tmap_mode
     assert modes["bus_crowd"] == bus_mode
+
+
+@pytest.mark.parametrize("observation", ["success", "partial", "failed", "unknown"])
+def test_admin_reads_last_live_provider_result(client, actor, monkeypatch, observation):
+    actor("admin")
+    monkeypatch.setenv("ROAD_TRAFFIC_PROVIDER", "real")
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", "fixture-key")
+    checked_at = datetime(2026, 12, 17, 1, 2, tzinfo=timezone.utc)
+    db = Mock()
+    db.execute.return_value.all.return_value = []
+
+    @contextmanager
+    def session():
+        yield db
+
+    monkeypatch.setattr(status, "service_db_session", session)
+    monkeypatch.setattr(status.api_call_status, "read_results", lambda: (
+        {} if observation == "unknown" else {"seoul_road": (observation, checked_at)}
+    ))
+    response = client.get(PATH)
+    assert response.status_code == 200
+    road = next(item for item in response.json() if item["id"] == "seoul_road")
+    assert road["observation"] == observation
+    if observation == "unknown":
+        assert road["last_checked_at"] is None
+    else:
+        assert datetime.fromisoformat(road["last_checked_at"]) == checked_at

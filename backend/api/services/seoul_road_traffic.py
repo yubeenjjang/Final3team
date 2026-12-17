@@ -9,6 +9,7 @@ from time import monotonic
 from api.providers.quota import QuotaGuard
 from api.providers.route_base import KST
 from api.providers.seoul_road_traffic import RoadReading, SeoulRoadTraffic
+from .api_call_status import record_result
 
 _CACHE_SECONDS = 60
 _STALE_AFTER = timedelta(minutes=15)
@@ -85,10 +86,16 @@ class SeoulRoadService:
 
     async def _fetch(self, area_code: str) -> RoadReading:
         try:
-            return await self._provider.fetch(area_code, self._quota)
+            reading = await self._provider.fetch(area_code, self._quota)
+            age = datetime.now(KST) - reading.observed_at
+            await record_result("seoul_road", "success" if timedelta(0) <= age <= _STALE_AFTER else "failed")
+            return reading
         except Exception:
             failures = self._failures.get(area_code, (0, 0))[0] + 1
             self._failures[area_code] = (failures, monotonic() + min(300 * (2 ** (failures - 1)), 1200))
+            cached = self._cache.get(area_code)
+            fallback = cached is not None and timedelta(0) <= datetime.now(KST) - cached[1].observed_at <= _STALE_AFTER
+            await record_result("seoul_road", "partial" if fallback else "failed")
             raise
 
 
