@@ -798,6 +798,24 @@ describe("F8 return route flow", () => {
     expect(screen.queryByRole("region", { name: "실제 관측 혼잡 정보" })).not.toBeInTheDocument();
   });
 
+  it("uses the sync response access token to load boarding info for the selected bus route", async () => {
+    await openWithFestival();
+    const candidate = { ...ROUTE.route_candidates[0], legs: [{ mode: "bus", line: "101", duration_min: 18 }] };
+    const route = { ...ROUTE, route_candidates: [candidate] };
+    fetchApi.mockResolvedValueOnce(Response.json(route, { headers: { "X-Route-Access-Token": "rrt_sync" } }));
+    reply({ ...route, route_candidates: [{ ...candidate, mode_evidence: {
+      boarding_info: { legs: [{ leg_index: 0, arrivals: [{ arrival_order: 1, bus_type: "low_floor", is_last: true }] }] },
+    } }] });
+    findRoute();
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /가장 빠른 ·/ }));
+    await flush();
+    expect(screen.getByText("1번 도착 · 저상버스 · 막차")).toBeInTheDocument();
+    const [url, options] = fetchApi.mock.calls.at(-1)!;
+    expect(String(url)).toContain("candidate_id=c1");
+    expect(new Headers(options?.headers).get("X-Route-Access-Token")).toBe("rrt_sync");
+  });
+
   it("uses the same v2 recommendation after A04 acceptance and A05 completion", async () => {
     await openWithFestival();
     const first = ROUTE.route_candidates[0];

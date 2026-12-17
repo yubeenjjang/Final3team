@@ -10,8 +10,14 @@ import { clearDevAdminSession } from "@/features/admin/devSession";
 
 const navGroups = [{ label: "", items: [{ href: "/admin", label: "운영 대시보드", icon: LayoutDashboard }] }, ...adminMenu];
 
+const menuPaths = navGroups.flatMap(({ items }) => items.map(({ href }) => href))
+  .sort((a, b) => b.length - a.length);
+
 export function AdminShell({ children, demo }: { children: React.ReactNode; demo: boolean }) {
   const pathname = usePathname() ?? "/admin";
+  const activeHref = menuPaths.find(
+    (href) => pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`)),
+  );
   const router = useRouter();
 
   async function signOut() {
@@ -33,7 +39,7 @@ export function AdminShell({ children, demo }: { children: React.ReactNode; demo
             {group.label && <h2 className="mb-2 px-3 text-[11px] font-extrabold tracking-wider text-slate-500">{group.label}</h2>}
             <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-1">
               {group.items.map(({ href, label, icon: Icon }) => {
-                const active = pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`));
+                const active = href === activeHref;
                 return (
                   <Link key={href} href={href} aria-current={active ? "page" : undefined}
                     className={`flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-xs font-bold transition ${active ? "bg-rose-500 text-white shadow-lg shadow-rose-950/25" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>

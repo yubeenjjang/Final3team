@@ -1,0 +1,20 @@
+@media (prefers-reduced-motion: no-preference) {
+  .expand {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition: grid-template-rows 180ms ease-out, opacity 150ms ease-out;
+  }
+
+  .expand > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @starting-style {
+    .expand {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+}

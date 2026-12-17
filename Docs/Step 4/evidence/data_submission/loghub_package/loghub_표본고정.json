@@ -1,0 +1,488 @@
+{
+  "dataset": "Loghub Proxifier 2k",
+  "repository": "https://github.com/logpai/loghub",
+  "source_commit": "dd61d0952749ee7963bde24220d1be5ede023033",
+  "source_url": "https://github.com/logpai/loghub/blob/dd61d0952749ee7963bde24220d1be5ede023033/Proxifier/Proxifier_2k.log_structured.csv",
+  "source_sha256": "5aa88821bb217d82c3a964cbe9fdb0d67f235b0538ac164ef0a87e0ced4f2715",
+  "template_file_sha256": "ce04a2a80ed087a0fe319e41411057bed21e6048ddbabe927253019a5edfa1a1",
+  "selection": "first four nonoverlapping ten-row windows without E3-E7, and first four with at least two E3-E6",
+  "window_unit": "ten consecutive rows; not a thirty-second W49 window",
+  "rule": "at least two proxy connection errors among ten events",
+  "label_basis": "E3-E6 are connection failures; E7 cancellation is not included; normal means absence of this signal only",
+  "privacy": "retain official templates and LineId only; omit raw Content Time Program host and account",
+  "team_recovery_executed": false,
+  "samples": [
+    {
+      "sample_id": "NOLDAGA-LH-01",
+      "expected": "normal",
+      "label_source": "team_predeclared_signal_from_official_event_templates_not_original_anomaly_ground_truth",
+      "row_start": 1,
+      "row_end": 10,
+      "events": [
+        {
+          "line_id": 1,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 2,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 3,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 4,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 5,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 6,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 7,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 8,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 9,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 10,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        }
+      ]
+    },
+    {
+      "sample_id": "NOLDAGA-LH-02",
+      "expected": "normal",
+      "label_source": "team_predeclared_signal_from_official_event_templates_not_original_anomaly_ground_truth",
+      "row_start": 11,
+      "row_end": 20,
+      "events": [
+        {
+          "line_id": 11,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 12,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 13,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 14,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 15,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 16,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 17,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 18,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 19,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 20,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        }
+      ]
+    },
+    {
+      "sample_id": "NOLDAGA-LH-03",
+      "expected": "normal",
+      "label_source": "team_predeclared_signal_from_official_event_templates_not_original_anomaly_ground_truth",
+      "row_start": 21,
+      "row_end": 30,
+      "events": [
+        {
+          "line_id": 21,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 22,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 23,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 24,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 25,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 26,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 27,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 28,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 29,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 30,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        }
+      ]
+    },
+    {
+      "sample_id": "NOLDAGA-LH-04",
+      "expected": "normal",
+      "label_source": "team_predeclared_signal_from_official_event_templates_not_original_anomaly_ground_truth",
+      "row_start": 31,
+      "row_end": 40,
+      "events": [
+        {
+          "line_id": 31,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 32,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 33,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 34,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 35,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 36,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 37,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 38,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 39,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 40,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        }
+      ]
+    },
+    {
+      "sample_id": "NOLDAGA-LH-05",
+      "expected": "fault_candidate",
+      "label_source": "team_predeclared_signal_from_official_event_templates_not_original_anomaly_ground_truth",
+      "row_start": 1471,
+      "row_end": 1480,
+      "events": [
+        {
+          "line_id": 1471,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 1472,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 1473,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1474,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1475,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1476,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1477,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1478,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1479,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1480,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        }
+      ]
+    },
+    {
+      "sample_id": "NOLDAGA-LH-06",
+      "expected": "fault_candidate",
+      "label_source": "team_predeclared_signal_from_official_event_templates_not_original_anomaly_ground_truth",
+      "row_start": 1481,
+      "row_end": 1490,
+      "events": [
+        {
+          "line_id": 1481,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1482,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1483,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1484,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1485,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1486,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1487,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1488,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1489,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1490,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        }
+      ]
+    },
+    {
+      "sample_id": "NOLDAGA-LH-07",
+      "expected": "fault_candidate",
+      "label_source": "team_predeclared_signal_from_official_event_templates_not_original_anomaly_ground_truth",
+      "row_start": 1491,
+      "row_end": 1500,
+      "events": [
+        {
+          "line_id": 1491,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1492,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1493,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1494,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 1495,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1496,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 1497,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 1498,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1499,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1500,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        }
+      ]
+    },
+    {
+      "sample_id": "NOLDAGA-LH-08",
+      "expected": "fault_candidate",
+      "label_source": "team_predeclared_signal_from_official_event_templates_not_original_anomaly_ground_truth",
+      "row_start": 1571,
+      "row_end": 1580,
+      "events": [
+        {
+          "line_id": 1571,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1572,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1573,
+          "event_id": "E2",
+          "template": "<*>:<*> open through proxy <*>:<*> HTTPS"
+        },
+        {
+          "line_id": 1574,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1575,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1576,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1577,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1578,
+          "event_id": "E8",
+          "template": "<*> close, <*> bytes<*>sent, <*> bytes<*>received, lifetime <*>"
+        },
+        {
+          "line_id": 1579,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        },
+        {
+          "line_id": 1580,
+          "event_id": "E3",
+          "template": "<*>:<*> error : Could not connect to proxy <*>:<*> - Could not resolve <*> error <*>"
+        }
+      ]
+    }
+  ]
+}

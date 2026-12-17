@@ -56,6 +56,37 @@ class HealingHandoffTests(unittest.TestCase):
         self.assertEqual("defer", proposal["decision"])
         self.assertEqual("unique keys need another action", proposal["reason"])
 
+    def test_uses_only_observed_numeric_baseline_from_complete_window(self):
+        incident = {"incident_id": "inc-1", "metric_id": "metric-1", "sample_count": 54,
+                    "internal_p95_ms": 4100, "upstream_p95_ms": 200}
+        baseline = {"complete": True, "offered_requests": 60, "p95_ms": 1760,
+                    "internal_p95_ms": 1560, "upstream_p95_ms": 200, "inflight_max": 4,
+                    "valid_completed_rate": 1.0, "error_rate": False, "queue_depth_max": None,
+                    "metric_ids": ["private-ref"], "private_address": "not sent"}
+        expected = {key: baseline[key] for key in (
+            "offered_requests", "p95_ms", "internal_p95_ms", "upstream_p95_ms",
+            "inflight_max", "valid_completed_rate",
+        )}
+
+        for values, reference in (
+            (baseline, expected),
+            ({**baseline, "complete": False}, None),
+            ({**baseline, "offered_requests": 0}, None),
+            ({**baseline, "p95_ms": None}, None),
+            (None, None),
+        ):
+            with self.subTest(reference=reference):
+                seen = []
+                def judge(request):
+                    seen.append(request["facts"])
+                    return {"cause": "capacity", "reason": "higher internal latency", "evidence_refs": ["metric-1"]}
+
+                result = diagnose_route_overload({**incident, "baseline_30s": values}, judge)
+                self.assertEqual(len(seen), 1)
+                self.assertEqual(seen[0].get("baseline_30s"), reference)
+                self.assertEqual(result["facts"], seen[0])
+                self.assertEqual(result["evidence_refs"], ["metric-1"])
+
     def test_insufficient_sample_does_not_call_judge(self):
         result = diagnose_route_overload(
             {"incident_id": "inc-1", "metric_id": "metric-1", "sample_count": 29},

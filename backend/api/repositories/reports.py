@@ -195,9 +195,18 @@ class PostgresReports:
         with service_db_session() as db:
             report = _locked_report(db, report_id)
             _start_review(db, report)
-            if report.target_type in _CHAT_TYPES:
-                return _chat_detail(db, admin_id, report)
-            return schema.ReportDetail(report=report, room=None, message=None, access_id=None)
+            detail = (_chat_detail(db, admin_id, report) if report.target_type in _CHAT_TYPES
+                      else schema.ReportDetail(report=report, room=None, message=None, access_id=None))
+            if report.status in {"actioned", "dismissed"}:
+                moderation = db.execute(text("""
+                    SELECT m.action, m.note, r.handled_by, r.handled_at, p.display_name AS handler_name
+                    FROM public.reports r
+                    LEFT JOIN public.report_moderation m USING (report_id)
+                    LEFT JOIN public.profiles p ON p.user_id = r.handled_by
+                    WHERE r.report_id = :id
+                """), {"id": report_id}).mappings().one()
+                detail.moderation = schema.ReportModeration.model_validate(moderation)
+            return detail
 
     def decide(self, admin_id: UUID, decision: schema.ReportDecision) -> schema.ReportResult:
         with service_db_session() as db:

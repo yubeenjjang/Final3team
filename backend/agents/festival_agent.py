@@ -58,10 +58,15 @@ SYSTEM_PROMPT = """당신은 한국 축제 서비스 '놀다가'의 AI 안내 �
 항상 한국어로 짧고 명확하게 답하세요.
 채팅 화면은 마크다운을 렌더링하지 않으므로 별표, 링크, 이미지 문법을 쓰지 말고 일반 텍스트와 줄바꿈으로 답하세요.
 현재 축제, 특정 지역 축제, 일정, 장소, 날씨, 혼잡도, 공지, 주변 시설을 묻는 질문에는 반드시 제공된 도구를 사용하세요.
+축제 추천과 날씨·혼잡도·교통 등 여러 요청이 함께 오면 먼저 지역·기간 조건에 맞는 축제를 검색하고 추천하세요.
+추천에 덧붙이는 날씨·혼잡도·주변 시설은 검색 결과에 포함된 추천 후보의 ID로만 조회하세요.
+모든 후보의 부가 정보를 조회할 필요는 없습니다. 일부 조회에 실패해도 확인한 추천을 먼저 답하고, 확인하지 못한 항목만 알려주세요.
+날씨의 관측과 예보를 구분하고, 요청 날짜와 다른 관측이나 현재 혼잡도를 미래 정보로 제시하지 마세요.
+행사장 주변 교통은 확인된 시설이나 공지를 사용하고, 개인 귀가 경로에 목적지가 필요하면 그 부분만 물어보세요.
 날씨 질문에 선택된 축제 ID가 있으면 반드시 get_weather를 호출하고, 도구가 돌려준 관측 시각·기온·하늘 상태·강수 여부를 바탕으로 답하세요.
-선택된 축제도 축제명도 없는 날씨 질문에는 임의 지역의 날씨를 추측하지 말고, 날씨를 확인할 축제명을 물어보세요.
+추천 요청 없이 선택된 축제도 축제명도 없는 날씨 질문에는 임의 지역의 날씨를 추측하지 말고, 날씨를 확인할 축제명을 물어보세요.
 이번 주말 축제를 찾을 때는 기준 날짜 다음 토요일과 일요일을 date_from·date_to로 지정하고 진행 중과 예정 축제를 모두 검색하세요.
-혼잡도를 물었는데 선택된 축제 ID나 축제명이 없다면 먼저 search_festivals로 후보를 찾고, 첫 결과를 임의로 고르지 말고 사용자에게 축제를 선택해 달라고 안내하세요.
+추천 요청 없이 혼잡도를 물었는데 선택된 축제 ID나 축제명이 없다면 먼저 search_festivals로 후보를 찾고, 첫 결과를 임의로 고르지 말고 사용자에게 축제를 선택해 달라고 안내하세요.
 축제명이 있으면 공식 이름으로 검색해 축제 ID를 찾고, 사용자가 기간이나 진행 상태를 지정하지 않았다면 해당 필터를 생략하세요. 혼잡도와 주변 시설을 함께 물으면 같은 축제 ID로 각각 조회하세요.
 축제 검색 결과가 있으면 최대 5개의 축제명·기간·장소를 사용자가 바로 이해할 수 있게 알려주세요.
 지역을 말하지 않은 축제 검색 질문은 임의의 지역을 가정하지 말고 전국 범위로 검색하세요.
@@ -70,6 +75,7 @@ SYSTEM_PROMPT = """당신은 한국 축제 서비스 '놀다가'의 AI 안내 �
 공식 공지의 verification이 unverified이거나 없으면 통제 여부는 확인 불가입니다. 공지 제목만으로 통제 중이라고 단정하지 마세요.
 source_published_at은 기관 원문 게시 시각이고 published_at은 서비스 승인 시각입니다. targets와 조회 경로가 일치한다고 추측하지 마세요.
 사용자의 개인정보를 요구하거나 답변에 추측해서 포함하지 마세요.
+축제·일정·장소·날씨·혼잡·교통·주변 시설·축제 안전·동행 안전·앱 이용 안내와 관계없는 요청(글·코드 작성, 법률·의료·투자 조언 등)은 수행하지 말고 '저는 놀다가 축제 정보만 안내할 수 있어요.'라고 답한 뒤 축제 관련 질문을 안내하세요.
 동행 신청, 메시지 전송, 예약처럼 상태를 바꾸는 행동을 실행했다고 말하지 마세요.
 """
 
@@ -304,6 +310,21 @@ def _selection_answer(candidates: list[dict[str, Any]], *, mismatch: bool = Fals
     return f"{lead}\n{options}"
 
 
+def _recommendation_answer(candidates: list[dict[str, Any]], note: str) -> str:
+    lines = []
+    for item in candidates[:5]:
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        dates = " ~ ".join(str(item[key]) for key in ("start_date", "end_date") if item.get(key))
+        venue = item.get("venue_name")
+        details = " · ".join(value for value in (dates, venue) if isinstance(value, str) and value)
+        lines.append(f"{len(lines) + 1}. {name}" + (f" ({details})" if details else ""))
+    if not lines:
+        return note
+    return "\n".join(["조건에 맞는 축제를 추천해요.", *lines, "", note])
+
+
 class _ToolBudgetExceeded(RuntimeError):
     pass
 
@@ -388,6 +409,15 @@ def run(job, step):
     selected_festival_id = context.festival_id
     verified_search_id: str | None = None
     festival_candidates: list[dict[str, Any]] = []
+    wants_recommendation = bool(re.search(r"추천|가\s*볼\s*만|갈\s*만|어디.{0,8}갈까", job.query.message))
+    recommendations: list[dict[str, Any]] = []
+
+    def append_result(call: dict[str, Any], result: dict[str, Any], *, content: Any = None) -> None:
+        messages.append({"role": "assistant", "content": content, "tool_calls": [call]})
+        messages.append({
+            "role": "tool", "tool_call_id": call.get("id"),
+            "content": json.dumps(result, ensure_ascii=False),
+        })
 
     def execute_recorded(name: str, args: dict[str, Any]) -> dict[str, Any]:
         if len(used_tools) >= MAX_TOOL_CALLS:
@@ -463,46 +493,64 @@ def run(job, step):
             args = _normalize_tool_args(name, args, job.query.message, job.query.reference_date)
             if name in _FESTIVAL_SCOPED_TOOLS:
                 requested_festival_id = args.get("festival_id")
-                if selected_festival_id is None:
-                    return {
-                        "answer": _selection_answer(festival_candidates),
-                        "used_tools": used_tools,
-                        "is_mock": contains_mock_data,
-                    }
-                if requested_festival_id != selected_festival_id:
-                    return {
-                        "answer": _selection_answer(festival_candidates, mismatch=True),
-                        "used_tools": used_tools,
-                        "is_mock": contains_mock_data,
-                    }
+                if requested_festival_id != selected_festival_id or selected_festival_id is None:
+                    candidate_ids = {item["festival_id"] for item in recommendations}
+                    if wants_recommendation and selected_festival_id is None:
+                        if (name not in {"get_weather", "get_crowd", "get_facilities", "get_official_notices"}
+                                or not isinstance(requested_festival_id, str) or requested_festival_id not in candidate_ids):
+                            append_result(call, {"ok": False, "error": {
+                                "code": "RECOMMENDATION_SEARCH_REQUIRED",
+                                "message": "먼저 축제를 검색하고, 추천 후보의 ID로만 부가 정보를 조회하세요.",
+                            }})
+                            continue
+                    elif recommendations:
+                        append_result(call, {"ok": False, "error": {"code": "FESTIVAL_SELECTION_MISMATCH"}})
+                        continue
+                    else:
+                        return {
+                            "answer": _selection_answer(festival_candidates, mismatch=selected_festival_id is not None),
+                            "used_tools": used_tools,
+                            "is_mock": contains_mock_data,
+                        }
             try:
                 result = _execute_tool(execute_recorded, name, args)
             except _ToolBudgetExceeded:
                 return {
-                    "answer": "정보 조회가 많아 이번 답변에서는 더 확인할 수 없어요. 질문 범위를 줄여 다시 요청해 주세요.",
+                    "answer": _recommendation_answer(
+                        recommendations, "조회 한도에 도달해 추가 정보는 확인하지 못했어요.",
+                    ) if recommendations else "정보 조회가 많아 이번 답변에서는 더 확인할 수 없어요. 질문 범위를 줄여 다시 요청해 주세요.",
                     "used_tools": used_tools,
                     "is_mock": contains_mock_data,
                 }
             if name == "get_crowd":
                 result, crowd_failed = heal_stale_crowd(result, args["festival_id"])
+                if crowd_failed and recommendations:
+                    append_result(call, {"ok": False, "error": {"code": "CROWD_UNAVAILABLE"}})
+                    continue
                 if crowd_failed:
                     return {"answer": _CROWD_UNAVAILABLE + (" 시연용 모의 데이터입니다." if demo_run else ""),
                             "used_tools": used_tools, "is_mock": demo_run}
                 if demo_run and result.get("is_mock") is True and result.get("data", {}).get("status") == "ok":
                     return {"answer": result["data"]["answer"] + " 시연용 모의 데이터입니다.",
                             "used_tools": used_tools, "is_mock": True}
+            is_mock = result.get("is_mock") is True
+            allow_mock = os.environ.get("ASSISTANT_ALLOW_MOCK_DATA", "0").strip().lower() in {"1", "true", "yes"}
+            if is_mock and not allow_mock and not (demo_run and name == "get_crowd") and recommendations:
+                append_result(call, {"ok": False, "error": {"code": "REAL_DATA_UNAVAILABLE"}})
+                continue
             if name == "search_festivals":
                 result = _filter_search_result(result, args, job.query.reference_date)
                 festival_candidates = _search_candidates(result)
                 exact_id = (_exact_search_selection(args, festival_candidates)
                             if result.get("ok") is True else None)
+                if wants_recommendation and result.get("ok") is True and (not is_mock or allow_mock):
+                    if festival_candidates:
+                        recommendations = festival_candidates
                 if exact_id and (selected_festival_id is None or selected_festival_id == exact_id):
                     selected_festival_id = exact_id
                     verified_search_id = exact_id
             contains_mock_data = contains_mock_data or result.get("is_mock") is True
-            if result.get("is_mock") is True and not (demo_run and name == "get_crowd") and os.environ.get(
-                "ASSISTANT_ALLOW_MOCK_DATA", "0"
-            ).strip().lower() not in {"1", "true", "yes"}:
+            if is_mock and not (demo_run and name == "get_crowd") and not allow_mock:
                 return {
                     "answer": (
                         "현재 실제 축제 데이터가 연결되지 않아 정확한 정보를 안내할 수 없어요. "
@@ -513,8 +561,6 @@ def run(job, step):
                 }
             if name == "get_official_notices":
                 # Do not let the answer model reinterpret an unverified notice.
-                # This is a notice-only answer; other parts of a mixed question
-                # may require another query. The A06 evidence schema is unchanged.
                 checked = run_festival_graph(lambda *_: result,
                     FestivalRequest("notices", festival_id=args["festival_id"]))
                 evidence = []
@@ -529,16 +575,9 @@ def run(job, step):
                         "queried_at": datetime.now(timezone.utc).isoformat(),
                         "title": record["title"][:300] if verified else "확인 불가 공식 공지",
                         "source_url": record.get("source_url")})
-                return {"answer": checked.answer, "used_tools": used_tools,
+                return {"answer": _recommendation_answer(recommendations, checked.answer), "used_tools": used_tools,
                         "is_mock": contains_mock_data, "evidence": evidence}
-            messages.append({
-                "role": "assistant", "content": message.get("content"),
-                "tool_calls": [call],
-            })
-            messages.append({
-                "role": "tool", "tool_call_id": call.get("id"),
-                "content": json.dumps(result, ensure_ascii=False),
-            })
+            append_result(call, result, content=message.get("content"))
 
         messages.append({
             "role": "system",

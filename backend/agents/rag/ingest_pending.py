@@ -125,7 +125,12 @@ def store_pending_document(
         raise ValueError("source_url must not point to a private address")
     if not title.strip() or category not in CATEGORIES:
         raise ValueError("title and supported category are required")
-    if not festival_id and category not in {"safety", "app_guide", "transport_guide"}:
+    common_faq = category == "faq" and bool(chunk_metadata) and all(
+        isinstance(item, Mapping) and item.get("scope") == "global"
+        and item.get("knowledge_category") == "festival_common_guide"
+        for item in chunk_metadata
+    )
+    if not festival_id and category not in {"safety", "app_guide", "transport_guide"} and not common_faq:
         raise ValueError("festival ID is required for this category")
     if category == "app_guide" and (festival_id is not None or not app_version or
                                      effective_from is None):

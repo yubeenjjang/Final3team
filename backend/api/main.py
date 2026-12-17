@@ -30,7 +30,7 @@ from api.auth.state import enforce_login_limit
 from api.auth.tokens import uses_auth_db
 from api.providers import traffic_incidents
 from api.request_logs import (
-    ADMIN_REVIEW_PATH, RECOMMENDED_FESTIVALS_PATH, REPORT_PATHS, admin_festival_endpoint, admin_notice_endpoint, admin_rag_document_endpoint, assistant_endpoint, auth_endpoint, chat_endpoint, companion_endpoint, friends_endpoint,
+    ADMIN_REVIEW_PATH, RECOMMENDED_FESTIVALS_PATH, REPORT_PATHS, admin_festival_endpoint, admin_notice_endpoint, admin_operation_endpoint, admin_rag_document_endpoint, assistant_endpoint, auth_endpoint, chat_endpoint, companion_endpoint, friends_endpoint,
     me_endpoint, private_endpoint, request_logger,
 )
 from api.realtime import chat_socket, job_events
@@ -158,6 +158,7 @@ async def add_response_headers(
     private_response = (
         is_assistant or companion_endpoint(request.url.path) is not None
         or endpoint in REPORT_PATHS or endpoint == RECOMMENDED_FESTIVALS_PATH
+        or request.url.path.startswith("/api/v1/admin/")
     )
     try:
         if endpoint == "/api/v1/auth/login" and request.method == "POST" and uses_auth_db():
@@ -233,7 +234,7 @@ def _auth_data_endpoint(path: str) -> str | None:
     normalized = path.rstrip("/")
     if normalized in REPORT_PATHS or normalized in (ADMIN_REVIEW_PATH, RECOMMENDED_FESTIVALS_PATH):
         return normalized
-    return admin_festival_endpoint(path) or admin_notice_endpoint(path) or admin_rag_document_endpoint(path) or auth_endpoint(path) or me_endpoint(path) or friends_endpoint(path) or companion_endpoint(path) or chat_endpoint(path)
+    return admin_festival_endpoint(path) or admin_notice_endpoint(path) or admin_rag_document_endpoint(path) or admin_operation_endpoint(path) or auth_endpoint(path) or me_endpoint(path) or friends_endpoint(path) or companion_endpoint(path) or chat_endpoint(path)
 
 
 def _serves_real_data(request: Request) -> bool:
@@ -251,13 +252,13 @@ def _serves_real_data(request: Request) -> bool:
     )
 
 
-from api.routers.admin import healing as admin_healing, operations as admin_operations
+from api.routers.admin import healing as admin_healing, management as admin_management, operations as admin_operations
 app.include_router(admin_operations.router, prefix="/api/v1")
 
 for module in (health, recommendations, catalog, routes, chatbot, agent_jobs, job_events, auth):
     app.include_router(module.router, prefix="/api/v1")
 for module in (
     info, onsite, favorites, users, friends, companions, chat, notifications, chat_socket, festival_review, reports,
-    admin_reports, notices, admin_festivals, admin_rag_documents, admin_healing,
+    admin_reports, notices, admin_festivals, admin_rag_documents, admin_healing, admin_management,
 ):
     app.include_router(module.router, prefix="/api/v1")

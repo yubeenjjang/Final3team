@@ -1,0 +1,38 @@
+/home/dy/.cache/uv/archive-v0/Llss5QwCu2B_LHIt/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+F.FFF...                                                                 [100%]
+=================================== FAILURES ===================================
+____________ test_public_knowledge_does_not_forward_review_pack[db] ____________
+backend/tests/agents/test_rag_public_boundary.py:28: in test_public_knowledge_does_not_forward_review_pack
+    assert search.call_args.kwargs.get("local_review_pack") is None
+E   AssertionError: assert 'pdf-v13-local-review' is None
+E    +  where 'pdf-v13-local-review' = <built-in method get of dict object at 0x7f941cbdd880>('local_review_pack')
+E    +    where <built-in method get of dict object at 0x7f941cbdd880> = {'category': 'companion_safety', 'query_vector': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, ...], 'as_of': datetime.datetime(2026, 12, 16, 8, 34, 6, 379656, tzinfo=datetime.timezone.utc), 'embedding_model': 'text-embedding-3-small', ...}.get
+E    +      where {'category': 'companion_safety', 'query_vector': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, ...], 'as_of': datetime.datetime(2026, 12, 16, 8, 34, 6, 379656, tzinfo=datetime.timezone.utc), 'embedding_model': 'text-embedding-3-small', ...} = call(<MagicMock name='mock.raw_connection()' id='140274114427072'>, category='companion_safety', query_vector=[0.0, 0....', festival_id=None, app_version='', region=None, max_distance=0.75, limit=5, local_review_pack='pdf-v13-local-review').kwargs
+E    +        where call(<MagicMock name='mock.raw_connection()' id='140274114427072'>, category='companion_safety', query_vector=[0.0, 0....', festival_id=None, app_version='', region=None, max_distance=0.75, limit=5, local_review_pack='pdf-v13-local-review') = <Mock id='140274114425056'>.call_args
+______ test_public_pdf_without_usable_chunk_reference_is_abstained[urls0] ______
+backend/tests/agents/test_rag_public_boundary.py:49: in test_public_pdf_without_usable_chunk_reference_is_abstained
+    assert evidence is None
+E   AssertionError: assert Evidence(type='rag_document', ref='doc_public_pdf', provider='rag', queried_at=datetime.datetime(2026, 12, 16, 8, 34, ..., publisher='시험 기관', authored_by='team', source_url=None, source_checked_on=None, references=[], festival_edition=None) is None
+______ test_public_pdf_without_usable_chunk_reference_is_abstained[urls1] ______
+backend/tests/agents/test_rag_public_boundary.py:49: in test_public_pdf_without_usable_chunk_reference_is_abstained
+    assert evidence is None
+E   AssertionError: assert Evidence(type='rag_document', ref='doc_public_pdf', provider='rag', queried_at=datetime.datetime(2026, 12, 16, 8, 34, ..., publisher='시험 기관', authored_by='team', source_url=None, source_checked_on=None, references=[], festival_edition=None) is None
+______ test_public_pdf_without_usable_chunk_reference_is_abstained[urls2] ______
+backend/tests/agents/test_rag_public_boundary.py:49: in test_public_pdf_without_usable_chunk_reference_is_abstained
+    assert evidence is None
+E   AssertionError: assert Evidence(type='rag_document', ref='doc_public_pdf', provider='rag', queried_at=datetime.datetime(2026, 12, 16, 8, 34, ..., publisher='시험 기관', authored_by='team', source_url=None, source_checked_on=None, references=[], festival_edition=None) is None
+=============================== warnings summary ===============================
+../../../../../../../../home/dy/.cache/uv/archive-v0/Llss5QwCu2B_LHIt/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/Llss5QwCu2B_LHIt/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_rag_public_boundary.py::test_public_knowledge_does_not_forward_review_pack[db]
+FAILED backend/tests/agents/test_rag_public_boundary.py::test_public_pdf_without_usable_chunk_reference_is_abstained[urls0]
+FAILED backend/tests/agents/test_rag_public_boundary.py::test_public_pdf_without_usable_chunk_reference_is_abstained[urls1]
+FAILED backend/tests/agents/test_rag_public_boundary.py::test_public_pdf_without_usable_chunk_reference_is_abstained[urls2]
+4 failed, 4 passed, 1 warning in 1.49s

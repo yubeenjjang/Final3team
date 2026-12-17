@@ -195,29 +195,31 @@ def search_common_safety_evidence(
 
 # Reuse the pgvector ranking from the Festival/app/common search paths while
 # applying the more restrictive publication contract for A06 knowledge packs.
-CHAT_SEARCH_SQL = f"""
+_CHAT_SEARCH_SQL = """
 SELECT d.document_id, d.title, d.source_url, d.publisher, d.authored_by, d.basis_sources,
        d.festival_id, c.chunk_id, c.content, c.embedding <=> %(vector)s::vector AS distance,
-       c.metadata->'source_urls', f.title, f.start_date, f.end_date
+       c.metadata->'source_urls', f.title, f.start_date, f.end_date,
+       c.metadata->>'section_id', c.metadata->>'pdf_section',
+       c.metadata->>'local_review_pack'
 FROM public.rag_chunks AS c
 JOIN public.rag_documents AS d ON d.document_id = c.document_id
 LEFT JOIN public.festivals AS f ON f.festival_id = d.festival_id
-WHERE d.approval_status = 'approved'
-  AND d.approved_at <= %(now)s
-  AND d.recheck_at > %(now)s
+WHERE {publication_filter}
   AND d.effective_from <= %(now)s
   AND (d.effective_to IS NULL OR d.effective_to > %(now)s)
   AND d.authored_by IN ('team', 'source')
   AND (d.authored_by = 'source' OR jsonb_array_length(d.basis_sources) > 0)
   AND d.source_url LIKE 'https://%%'
-  AND c.metadata->>'license_status' = 'verified'
   AND c.metadata->>'knowledge_category' = %(category)s
   AND d.category = %(stored_category)s
+  AND (c.metadata->>'region' IS NULL OR c.metadata->>'region' = %(region)s)
   AND (
     (%(category)s = 'festival_guide' AND f.festival_id = %(festival_id)s
       AND {PUBLIC_FESTIVAL_SQL} AND f.published_at <= %(now)s AND f.start_date IS NOT NULL
       AND c.metadata->>'event_year' = extract(year FROM f.start_date)::text
       AND c.metadata->>'edition_start_date' = f.start_date::text)
+    OR (%(category)s = 'festival_common_guide' AND d.festival_id IS NULL
+      AND c.metadata->>'scope' = 'global')
     OR (%(category)s = 'app_guide' AND d.festival_id IS NULL AND d.app_version = %(app_version)s)
     OR (%(category)s IN ('accessibility', 'festival_safety', 'companion_safety') AND d.festival_id IS NULL)
   )
@@ -227,8 +229,25 @@ ORDER BY distance, c.chunk_id
 LIMIT %(limit)s
 """
 
+CHAT_SEARCH_SQL = _CHAT_SEARCH_SQL.format(
+    publication_filter="""d.approval_status = 'approved'
+      AND d.approved_at <= %(now)s AND d.recheck_at > %(now)s
+      AND c.metadata->>'license_status' = 'verified'""",
+    PUBLIC_FESTIVAL_SQL=PUBLIC_FESTIVAL_SQL,
+)
+
+_CHAT_REVIEW_SEARCH_SQL = _CHAT_SEARCH_SQL.format(
+    publication_filter="""d.approval_status = 'pending'
+      AND d.festival_id IS NULL AND d.authored_by = 'team'
+      AND c.metadata->>'license_status' = 'pending_review'
+      AND c.metadata->>'local_review_pack' = %(local_review_pack)s""",
+    PUBLIC_FESTIVAL_SQL=PUBLIC_FESTIVAL_SQL,
+)
+
+
 CHAT_CATEGORIES = {
     "festival_guide": "faq",
+    "festival_common_guide": "faq",
     "accessibility": "transport_guide",
     "festival_safety": "safety",
     "companion_safety": "safety",
@@ -310,24 +329,47 @@ def search_chat_evidence(connection, *, category, query_vector, as_of, embedding
 
 
 def search_chat_candidates(connection, *, category, query_vector, as_of, embedding_model,
-                           embedding_version, festival_id=None, app_version=None, max_distance=0.35, limit=5):
+                           embedding_version, festival_id=None, app_version=None, region=None,
+                           max_distance=0.35, limit=5):
     """Shortlist publishable chunks for a single approved scope."""
+    return _search_chat_candidates(
+        connection, CHAT_SEARCH_SQL, category=category, query_vector=query_vector,
+        as_of=as_of, embedding_model=embedding_model, embedding_version=embedding_version,
+        festival_id=festival_id, app_version=app_version, region=region,
+        max_distance=max_distance, limit=limit,
+    )
+
+
+def search_chat_review_candidates(connection, *, review_pack: str, **search_options):
+    """Shortlist pending chunks for an internal reviewer with a trusted DB connection."""
+    if not review_pack.strip():
+        raise ValueError("review_pack is required")
+    return _search_chat_candidates(
+        connection, _CHAT_REVIEW_SEARCH_SQL, local_review_pack=review_pack.strip(), **search_options,
+    )
+
+
+def _search_chat_candidates(connection, sql, *, category, query_vector, as_of, embedding_model,
+                            embedding_version, festival_id=None, app_version=None, region=None,
+                            max_distance=0.35, limit=5, local_review_pack=None):
     if len(query_vector) != 1024 or not all(math.isfinite(value) for value in query_vector):
         raise ValueError("query_vector must contain 1024 finite values")
     if not 0 < max_distance <= 1 or not embedding_version or not 1 <= limit <= 10:
         raise ValueError("invalid A06 RAG retrieval configuration")
     vector = "[" + ",".join(str(value) for value in query_vector) + "]"
     with connection.cursor() as cur:
-        cur.execute(CHAT_SEARCH_SQL, {
+        cur.execute(sql, {
             "vector": vector, "now": as_of, "category": category,
             "stored_category": CHAT_CATEGORIES[category], "festival_id": festival_id,
-            "app_version": app_version, "model": embedding_model, "version": embedding_version,
-            "max_distance": max_distance, "limit": limit,
+            "app_version": app_version, "region": region,
+            "model": embedding_model, "version": embedding_version,
+            "max_distance": max_distance, "limit": limit, "local_review_pack": local_review_pack,
         })
         rows = cur.fetchall()
     columns = (
         "document_id", "title", "source_url", "publisher", "authored_by", "basis_sources",
         "festival_id", "chunk_id", "content", "cosine_distance",
         "chunk_source_urls", "festival_title", "edition_start", "edition_end",
+        "section_id", "pdf_section", "local_review_pack",
     )
     return [dict(zip(columns, row, strict=True)) for row in rows]
