@@ -1,0 +1,19 @@
+{
+  "code_commit": "0a776e44",
+  "mode": "real_wallclock_disposable_db_fixed_observation",
+  "incident_id": "inc_01MA1048H7YN7EW1S1BH5DGN1S",
+  "release_reason": "b1_deferred:insufficient_sample",
+  "released_at": "2026-12-17T03:18:27.635193+00:00",
+  "retry_not_before": "2026-12-17T03:23:27.635193+00:00",
+  "wait_elapsed_seconds": 301.009,
+  "reclaimed_at_utc": "2026-12-17T03:23:28.647804+00:00",
+  "reclaimed_same_incident": true,
+  "new_claim_token": true,
+  "agent_runs": 0,
+  "plans": 0,
+  "reservations": 0,
+  "applications": 0,
+  "live_model_calls": 0,
+  "clock_acceleration": false,
+  "success": true
+}
