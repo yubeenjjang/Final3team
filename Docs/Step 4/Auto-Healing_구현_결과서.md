@@ -374,3 +374,15 @@ B0는 조치를 적용하지 않은 기준선이다. 주입 종료 뒤 5분 정�
 B1 시범 문서의 보류 종료 SQL·미복구 MTTR·원복 경계 문제는 시범 당시 상태다. 이후 0e5950db DB·워커 검증과 5ace75da Agent 검증은 위 별도 실행 증빙을 따른다. 원자료의 사건 2 정상 종료가 곧 조치 인과 효과를 뜻하지 않으며 자연 회복·조치 기여 불명확·미복구를 분리해야 한다.
 
 최종 JBB 재시험 준비 시 현재 SYSTEM_PROMPT를 비교했다. e4498d9, main 5121a05, yejin b98bca2, yubeen 5ace75da 및 이 문서 갱신 전 dayoung d336850 모두 SHA-256 `4e871c8ff73d01d7afd46851064cf5a6eca94f93e9262102c1fa755f6f2f40d8`로 같았다. b52de51은 `0f89ae17999f54dd908de02b5c68a6bb5eb50d4e5b3426bbeb83023ab4328935`다. 이번 대조는 지시문 문자열만의 동일성 검사이며 전체 코드·도구 권한·모델 응답의 동일성을 뜻하지 않는다. 최종 235건 재호출은 태경님 실행 예정으로, 이 문서 작업에서 유료 모델을 호출하지 않았다.
+### LogHub 표본 결과·실행 화면과 별도 복구 증빙
+
+[LogHub 제출 묶음과 명세·결과표](evidence/data_submission/loghub_package/README.md)의 고유 표본은 정상 4개·장애 후보 4개, 총 8개다. 감지 4/4·정상 오탐 0/4·오류 0건은 이 표본에 한정한 결과이며 서비스 전체 장애 탐지 성능으로 확대하지 않는다.
+
+| 확인 대상 | 표본·원출력·화면 | 판단 범위 |
+|---|---|---|
+| 고유 표본과 기대 판정 | [표본 고정 JSON](evidence/data_submission/loghub_package/loghub_표본고정.json) | Proxifier 구조화 로그의 연속 10행을 한 창으로 정의. W49의 30초 관측 창과 다름 |
+| 결과표 수치 | [감지 실행 원출력](evidence/data_submission/loghub_package/loghub_감지결과.json) | 팀이 정의한 연결 오류 신호 기준의 8개 표본 결과. 원본 장애 정답 레이블에 대한 독립 성능 평가가 아님 |
+| 실행 화면 | [실행 버튼 재생 화면](evidence/data_submission/loghub_package/EVID-LOGHUB-REPLAY.jpg), [화면 대응 원출력](evidence/data_submission/loghub_package/loghub-screen-run.json) | 같은 표본 8개를 별도 재실행한 화면. 표본 수를 16개로 합산하지 않으며 팀 서비스 복구 화면도 아님 |
+| 별도 워커 정상 복귀 확인 | [실제 시간 시험 결과](evidence/data_submission/loghub_package/worker_evidence/Healing_Worker_실제시간_결과.json) | 합성 정상 지표·고정 판단에서 연속 300초 이후 종료 확인. 전체 경과 307.919초는 서비스 MTTR이 아님 |
+
+LogHub 감지 결과를 실제 서비스 사건 생성·Agent 판단·복구 실행까지 연결한 시험은 아직 수행하지 않았다. 별도 워커 증빙은 제어 흐름 확인 자료이며 LogHub의 복구 성공률로 집계하지 않는다. 팀 서비스의 사건 ID·시각·로그에 대응하는 복구 화면은 담당자의 실행 증빙을 받은 뒤 별도로 연결한다. 공용 DB 037→038 적용 기록 역시 로컬·일회용 DB 결과로 대신하지 않는다.
