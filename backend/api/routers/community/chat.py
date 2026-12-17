@@ -1,19 +1,27 @@
+import asyncio
+from collections import OrderedDict
+from time import monotonic
+
 from typing import Annotated, cast, get_args
 
+import httpx2
 from fastapi import APIRouter, Depends, Path, Query, Response
 from starlette.concurrency import run_in_threadpool
 
 from api.deps import AuthenticatedSession
 from api.errors import ApiError
+from api.providers.kakao_places import search_meeting_places
 from api.realtime import chat_socket as realtime
 from api.repositories import chat as repository
 from api.routers.community import companions
 from api.schemas.chat import (
-    MAX_BIGINT, ROOM_ID_PATTERN, Action, EmptyBody, Invitations, ReadRoom, RenameRoom, RoomCreate, RoomFilter,
+    MAX_BIGINT, ROOM_ID_PATTERN, Action, EmptyBody, Invitations, MeetingPlaceCandidates, MeetingPlaceSearch,
+    ReadRoom, RenameRoom, RoomCreate, RoomFilter,
 )
 from api.services import mock_chat
 from api.services.chat import ChatRooms as ChatRooms
 from api.services.chat import ChatUser
+from api.services.meeting_place_keyword import MeetingPlaceAnalysisUnavailable, meeting_place_keyword
 
 router = APIRouter()
 RoomPath = Annotated[str, Path(pattern=ROOM_ID_PATTERN)]
@@ -66,7 +74,80 @@ async def mark_read(room_id: RoomPath, request: ReadRoom, user: ChatUser) -> Res
     return Response(status_code=204)
 
 
-# Place the literal /read and /invitations POST routes before /{action}.
+# Store candidate results briefly in this API process. Room authorization happens before lookup.
+_place_cache: OrderedDict[tuple, tuple[float, MeetingPlaceCandidates]] = OrderedDict()
+_place_pending: dict[tuple, asyncio.Task[MeetingPlaceCandidates]] = {}
+
+
+async def _map_candidates(query: str) -> MeetingPlaceCandidates:
+    try:
+        items = await search_meeting_places(query)
+    except (httpx2.HTTPError, OSError, ValueError):
+        return MeetingPlaceCandidates(query=query, items=[], unavailable=True)
+    return MeetingPlaceCandidates(query=query, items=items)
+
+
+async def _analyze_message_place(key: tuple, body: str) -> MeetingPlaceCandidates:
+    try:
+        try:
+            query = await meeting_place_keyword(body)
+        except MeetingPlaceAnalysisUnavailable:
+            return MeetingPlaceCandidates(query=None, items=[], unavailable=True)
+        result = await _map_candidates(query) if query else MeetingPlaceCandidates(query=None, items=[])
+        if not result.unavailable:
+            _place_cache[key] = (monotonic() + 180, result)
+            _place_cache.move_to_end(key)
+            if len(_place_cache) > 512:
+                _place_cache.popitem(last=False)
+        return result
+    finally:
+        _place_pending.pop(key, None)
+
+
+async def _message_place(key: tuple, body: str) -> MeetingPlaceCandidates:
+    cached = _place_cache.get(key)
+    if cached and cached[0] > monotonic():
+        return cached[1]
+    task = _place_pending.get(key)
+    if task is None:
+        task = asyncio.create_task(_analyze_message_place(key, body))
+        _place_pending[key] = task
+    return await asyncio.shield(task)
+
+
+@router.post("/chat-rooms/{room_id}/meeting-place/candidates")
+async def meeting_place_candidates(
+    room_id: RoomPath, request: MeetingPlaceSearch, user: ChatUser, auth: AuthenticatedSession,
+) -> MeetingPlaceCandidates:
+    rooms = (
+        await repository.list_rooms(auth[1], user.user_id, "companion") if auth else
+        await run_in_threadpool(companions.memory.list_chat_rooms, user.user_id, "companion")
+    )
+    room = next((item for item in rooms if item["room_id"] == room_id), None)
+    if not room or room["my_status"] != "joined" or not room.get("companion_post_id"):
+        raise repository.forbidden()
+    if room["status"] != "active":
+        raise repository.read_only()
+
+    query = request.query
+    if request.message_seq is not None:
+        if auth:
+            _, denied = await repository.room_access(auth[1], user.user_id, room_id)
+            if denied:
+                raise repository.forbidden()
+            items, _ = await repository.messages(auth[1], room_id, request.message_seq - 1, None, 1)
+        else:
+            items, _ = mock_chat.mock_rooms.messages(user.user_id, room_id, request.message_seq - 1, None, 1)
+        if not items or items[0]["seq"] != request.message_seq or items[0]["msg_type"] != "text":
+            raise ApiError(404, "MESSAGE_NOT_FOUND", "선택한 메시지를 찾을 수 없어요.")
+        item = items[0]
+        return await _message_place((room_id, item["message_id"], item["seq"]), item["body"])
+
+    assert query is not None
+    return await _map_candidates(query)
+
+
+# Keep the action route after the literal POST routes.
 @router.post("/chat-rooms/{room_id}/{action}")
 async def act(room_id: RoomPath, action: Annotated[Action, Depends(room_action)], user: ChatUser) -> dict:
     store = repository.ChatRooms if user.claims else mock_chat.mock_rooms

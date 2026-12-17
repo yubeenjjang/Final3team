@@ -42,6 +42,7 @@ import {
   type RoomStatus,
 } from "./api";
 import { getChatRoomTitle } from "./roomDisplay";
+import { MeetingPlacePanel } from "./MeetingPlacePanel";
 import { CLOSED_DIRECT_HINT } from "./ChatListView";
 
 type ConnectionState = "connecting" | "connected" | "reconnecting" | "closed";
@@ -141,6 +142,9 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
   );
 
   const [room, setRoom] = useState<ChatRoomItem | null>(null);
+  const [suggestionSlot, setSuggestionSlot] = useState<HTMLDivElement | null>(null);
+  const [placeSearchMessage, setPlaceSearchMessage] = useState<{ seq: number } | null>(null);
+  const [placeCandidateSeq, setPlaceCandidateSeq] = useState<number | null>(null);
   const [roomStatus, setRoomStatus] = useState<RoomStatus>("active");
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -167,6 +171,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
 
   const wsRef = useRef<WebSocket | null>(null);
   const lastSeqRef = useRef(0);
+  const firstPlaceMessageSeqRef = useRef(1);
   const senderNamesRef = useRef<Map<string, string>>(new Map());
   const resolvingSendersRef = useRef<Set<string>>(new Set());
   const unresolvableSendersRef = useRef<Set<string>>(new Set());
@@ -210,7 +215,13 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
       setUnsubscribedReason(null);
       let matchedRoom: ChatRoomItem | null = null;
       try {
-        const roomsRes = await listChatRooms("all", controller.signal);
+        const roomsRes = await listChatRooms("all", controller.signal).catch(async (cause: unknown) => {
+          if (controller.signal.aborted || !(cause instanceof ApiError) || (cause.status !== 0 && cause.status < 500)) {
+            throw cause;
+          }
+          await new Promise<void>((resolve) => setTimeout(resolve, 200));
+          return listChatRooms("all", controller.signal);
+        });
         matchedRoom = roomsRes.items.find((item) => item.room_id === roomId) ?? null;
         if (!controller.signal.aborted && matchedRoom) {
           setRoom(matchedRoom);
@@ -235,6 +246,8 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
         setHasMore(historyRes.has_more);
         const latestSeq = merged[merged.length - 1]?.seq ?? 0;
         lastSeqRef.current = latestSeq;
+        firstPlaceMessageSeqRef.current =
+          merged.findLast((message) => message.msg_type === "text")?.seq ?? latestSeq + 1;
         if (latestSeq > 0) {
           void markRoomRead(roomId, latestSeq).catch(() => {});
         }
@@ -346,24 +359,22 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
     [roomId],
   );
 
+  const isClosedDirectRoom = room?.room_type === "direct" && room.status === "closed";
+
   // WebSocket lifecycle: issue ticket -> connect -> subscribe -> reconnect + restore after last_seq
   useEffect(() => {
-    if (loading || error || stopReconnectRef.current) {
-      return;
-    }
-    if (room && room.room_type === "direct" && room.status === "closed") {
-      return;
-    }
+    if (loading || error || stopReconnectRef.current || isClosedDirectRoom) return;
 
     mountedRef.current = true;
+    let disposed = false;
 
     async function connect(isReconnect: boolean) {
-      if (!mountedRef.current || stopReconnectRef.current) return;
+      if (disposed || stopReconnectRef.current) return;
       setConnState(isReconnect ? "reconnecting" : "connecting");
 
       try {
         const { ticket } = await issueWsTicket();
-        if (!mountedRef.current || stopReconnectRef.current) return;
+        if (disposed || stopReconnectRef.current) return;
 
         const wsUrl = getWsUrl("/ws/chat", { ticket });
         const socket = new WebSocket(wsUrl);
@@ -452,6 +463,9 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
           }
 
           if (parsed.type === "unsubscribed" && parsed.room_id === roomId) {
+            // The server also sends "deleted" when the socket's access token expires.
+            // A new ticket revalidates the session before we treat this as loss of access.
+            if (parsed.reason === "deleted") return;
             stopReconnectRef.current = true;
             setUnsubscribedReason(parsed.reason ?? "removed");
             setConnState("closed");
@@ -467,10 +481,10 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
           }
         });
 
-        socket.addEventListener("close", (closeEvent) => {
+        socket.addEventListener("close", () => {
           if (!mountedRef.current || wsRef.current !== socket) return;
           wsRef.current = null;
-          if (stopReconnectRef.current || closeEvent.code === 4403) {
+          if (stopReconnectRef.current) {
             setConnState("closed");
             return;
           }
@@ -485,7 +499,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
           }, delay);
         });
       } catch (cause) {
-        if (!mountedRef.current || stopReconnectRef.current) return;
+        if (disposed || stopReconnectRef.current) return;
         if (handleAuthError(cause)) return;
         setConnState("reconnecting");
         const delay = Math.min(1000 * 2 ** reconnectAttemptRef.current, 8000);
@@ -499,6 +513,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
     void connect(false);
 
     return () => {
+      disposed = true;
       mountedRef.current = false;
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
@@ -509,7 +524,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
         wsRef.current = null;
       }
     };
-  }, [loading, error, roomId, room, me?.userId, isNearLatestMessage, syncMissedAfterSeq, resolveSenderNameFromHistory]);
+  }, [loading, error, roomId, isClosedDirectRoom, me?.userId, isNearLatestMessage, syncMissedAfterSeq, resolveSenderNameFromHistory]);
 
   async function handleLoadOlder() {
     if (loadingMore || !hasMore || messages.length === 0) return;
@@ -637,9 +652,23 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
     }
   }
 
+  const companionPostId = room?.room_id === roomId && room.room_type === "companion" && room.my_status === "joined" && !unsubscribedReason
+    ? room.companion_post_id : null;
+  const placeRevision = companionPostId
+    ? messages.reduce((latest, msg) => msg.msg_type === "system" && msg.body === "만남 장소가 변경됐어요."
+      ? Math.max(latest, msg.seq) : latest, 0)
+    : 0;
+  const canSearchForPlace = Boolean(companionPostId && roomStatus === "active" && !loading);
+
+  // Restore the latest proposal on entry without analyzing the rest of the chat history.
+  const newPlaceMessageSeqs = canSearchForPlace
+    ? messages.filter((message) => message.msg_type === "text" &&
+      message.seq >= firstPlaceMessageSeqRef.current && message.body.trim())
+      .slice(-12).map((message) => message.seq).join(",")
+    : "";
+
   const isClosedDirect =
-    (room?.room_type === "direct" && roomStatus === "closed") ||
-    (room?.room_type === "direct" && unsubscribedReason === "blocked");
+    isClosedDirectRoom || (room?.room_type === "direct" && unsubscribedReason === "blocked");
   const isInputDisabled =
     roomStatus !== "active" ||
     Boolean(unsubscribedReason) ||
@@ -800,6 +829,20 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
       ) : null}
 
       {/* 메시지 영역 */}
+      {companionPostId ? (
+        <MeetingPlacePanel
+          key={companionPostId}
+          roomId={roomId}
+          postId={companionPostId}
+          canEdit={Boolean(room?.can_edit_meeting_place)}
+          active={canSearchForPlace}
+          revision={placeRevision}
+          autoMessageSeqs={newPlaceMessageSeqs}
+          suggestionSlot={suggestionSlot}
+          selectedMessage={placeSearchMessage}
+          onPlaceFound={setPlaceCandidateSeq}
+        />
+      ) : null}
       <div
         ref={messageViewportRef}
         data-testid="chat-message-viewport"
@@ -868,12 +911,23 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
                       </span>
                     ) : null}
                   </div>
+                  {canSearchForPlace && msg.seq === placeCandidateSeq && msg.seq > placeRevision ? (
+                    <button
+                      type="button"
+                      onClick={() => setPlaceSearchMessage({ seq: msg.seq })}
+                      className="mt-0.5 px-1 text-[11px] font-semibold text-muted underline underline-offset-2"
+                    >
+                      이 메시지에서 장소 찾기
+                    </button>
+                  ) : null}
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+
+      <div ref={setSuggestionSlot} className="shrink-0" />
 
       {/* 입력 폼 */}
       <form

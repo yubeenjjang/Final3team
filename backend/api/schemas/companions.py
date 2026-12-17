@@ -150,6 +150,7 @@ class MeetingPlaceDetail(MeetingPlace):
 class MeetingPlaceUpdated(BaseModel):
     post_id: str
     updated_at: datetime
+    notified_room: str | None = Field(default=None, exclude=True)
 
 
 class MeetingPlaceUndecided(BaseModel):

@@ -307,8 +307,20 @@ class CompanionWrites:
         return schema.ApplicationChanged(application_id=application_id, status=status, post_status=post_status)
 
     def set_meeting_place(self, post_id: str, request: schema.MeetingPlace) -> schema.MeetingPlaceUpdated:
-        post = self.own_post(post_id)
+        post = self.locked_post(post_id)
+        # Lock the room before checking membership, matching the room write lock order.
+        room_status = self.db.scalar(text("""
+            SELECT status FROM public.chat_rooms WHERE room_id = :room_id FOR UPDATE
+        """), {"room_id": post.room_id})
+        joined = self.db.scalar(text("""
+            SELECT status = 'joined' AND joined_at IS NOT NULL
+            FROM public.chat_members WHERE room_id = :room_id AND user_id = :actor FOR SHARE
+        """), {"room_id": post.room_id, "actor": self.actor_id})
+        if not joined:
+            raise rules.forbidden()
         rules.require_active(post.status, post.meet_at, rules.now_utc())
+        if room_status != "active":
+            raise rules.post_closed()
         updated_at = self.db.scalar(text("""
             INSERT INTO public.meeting_places (post_id, name, address, lat, lng, guide, updated_by)
             VALUES (:post_id, :name, :address, :lat, :lng, :guide, :actor)
@@ -320,6 +332,7 @@ class CompanionWrites:
                   (EXCLUDED.name, EXCLUDED.address, EXCLUDED.lat, EXCLUDED.lng, EXCLUDED.guide)
             RETURNING updated_at
         """), {**request.model_dump(), "post_id": post_id, "actor": self.actor_id})
+        notified_room = post.room_id if updated_at is not None else None
         if updated_at is None:
             updated_at = self.db.scalar(text("""
                 SELECT updated_at FROM public.meeting_places WHERE post_id = :post_id
@@ -327,7 +340,7 @@ class CompanionWrites:
         else:
             append_system_message(self.db, post.room_id, "만남 장소가 변경됐어요.")
             _notify_members(self.db, post, "meeting_place_changed")
-        return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=updated_at)
+        return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=updated_at, notified_room=notified_room)
 
     def change_post(self, post_id: str, action: schema.PostAction) -> schema.PostChanged:
         post = self.own_post(post_id)

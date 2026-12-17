@@ -60,7 +60,19 @@ def prepare(package: Path) -> list[dict]:
         if not bases:
             raise ValueError(f"no document-level provenance links: {key}")
         chunks = []
+        supersedes = set(document.get("supersedes", []))
+        retired_ids = set(document.get("retired_section_ids", []))
+        if supersedes and not retired_ids:
+            raise ValueError(f"superseded documents need explicit retired section IDs: {key}")
         for i, (match, section) in enumerate(zip(matches, sections, strict=True)):
+            if section.get("approval_status") != "pending":
+                continue
+            if section["id"] in retired_ids:
+                raise ValueError(f"new document reuses retired section ID: {section['id']}")
+            if not section["source_ids"]:
+                # Preserve it in the manifest/PDF for review, but do not make an
+                # unsupported passage eligible for local or production answers.
+                continue
             end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
             block = text[match.end():end]
             footer = FOOTER.search(block)
@@ -72,6 +84,12 @@ def prepare(package: Path) -> list[dict]:
             body = "\n".join(part for part in paragraphs if part)
             if not body:
                 raise ValueError(f"empty PDF section: {match[1]}")
+            if key == "app-guide-ko" and section["id"] == "K05-13":
+                body = re.sub(r"2026년 12월 11일 확인한 yejin 브랜치 코드에는.*?(?=긴급:)", "", body, flags=re.S).strip()
+            if key == "app-guide-ko" and section["id"] == "K05-15":
+                body = re.sub(r"신고를 접수했다는 이유만으로.*?운영 문서를 기준으로 안내해야 한다\.", "", body, flags=re.S).strip()
+            if not body:
+                continue
             source_urls = [ref["url"] for sid in section["source_ids"] for ref in sources[sid]]
             page = section["page_start"]
             if not isinstance(page, int) or not 1 <= page <= len(reader.pages):
@@ -80,11 +98,14 @@ def prepare(package: Path) -> list[dict]:
                 "content": f'{match[1]} {section["title"]}\n- **안내:** {body}',
                 "section_id": section["id"], "source_urls": list(dict.fromkeys(source_urls)),
                 "pdf_section": f'{section["id"]} · PDF {page}쪽',
+                "scope": metadata["scope"], "region": section.get("region")
+                or ("seoul" if section["id"] in {"K02-03", "K02-10", "K02-12", "K02-13", "K02-14"} else None),
             })
         documents.append({
             "metadata": metadata, "title": filename[:-4].split("_", 1)[1].rsplit("_", 1)[0].replace("_", " "),
             "basis_sources": bases, "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),
             "effective_from": effective_from, "chunks": chunks,
+            "supersedes": sorted(supersedes), "retired_section_ids": sorted(retired_ids),
         })
     return documents
 
@@ -113,7 +134,11 @@ def load(documents: list[dict]) -> None:
             if category == "festival_guide" and metadata["scope"] == "global":
                 category = "festival_common_guide"
             content = [row["content"] for row in chunks]
+            if not content:
+                raise ValueError(f"document has no source-backed pending sections: {metadata['document_key']}")
             vectors, _ = embed_texts(content, key)
+            # A pending replacement must leave the current published material available.
+            # The published search checks replacement metadata after approval.
             _, created = store_pending_document(
                 connection,
                 festival_id=None, title=document["title"], category=CHAT_CATEGORIES[category],
@@ -126,7 +151,10 @@ def load(documents: list[dict]) -> None:
                 chunk_metadata=[{
                     "section_id": row["section_id"], "source_urls": row["source_urls"],
                     "pdf_section": row["pdf_section"], "knowledge_category": category,
-                    "document_version": metadata["document_version"], "scope": metadata["scope"],
+                    "document_version": metadata["document_version"], "scope": row.get("scope", metadata["scope"]),
+                    "region": row.get("region"),
+                    "supersedes": document.get("supersedes", []),
+                    "retired_section_ids": document.get("retired_section_ids", []),
                     "license_status": "pending_review", "local_review_pack": PACK,
                     "pdf_sha256": document["sha256"],
                 } for row in chunks],
