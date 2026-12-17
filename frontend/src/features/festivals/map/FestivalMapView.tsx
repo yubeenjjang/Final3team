@@ -454,7 +454,8 @@ export function FestivalMapView({
       selected: selectedFacilityId === facility.facility_id,
     }));
     const clustered: KakaoMapMarker[] = [];
-    const remaining = [...facilityMarkers];
+    const focusedFacilityMarker = facilityMarkers.find((marker) => marker.selected);
+    const remaining = focusedFacilityMarker ? [focusedFacilityMarker] : [...facilityMarkers];
     while (remaining.length) {
       const first = remaining.shift()!;
       const members = [first];

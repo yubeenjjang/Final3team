@@ -368,6 +368,7 @@ describe("FestivalMapView", () => {
         return Response.json({
           items: [
             { facility_id: "toilet_1", category: "toilet", name: "청계광장 화장실", lat: 37.569, lng: 126.978, distance_m: 82 },
+            { facility_id: "toilet_2", category: "toilet", name: "종각역 화장실", lat: 37.57, lng: 126.985, distance_m: 440 },
             { facility_id: "hospital_1", category: "hospital", name: "강북삼성병원", lat: 37.568, lng: 126.968, distance_m: 858 },
           ],
         });
@@ -395,6 +396,17 @@ describe("FestivalMapView", () => {
       .map(([input]) => new URL(String(input), "http://localhost"))
       .find((url) => url.pathname.endsWith("/festivals/fst_map_ended/facilities"));
     expect(facilityUrl?.searchParams.get("categories")).toBe("toilet,parking,hospital,emergency");
+
+    await waitFor(() => expect(screen.getByTitle("종각역 화장실 · 화장실")).toBeInTheDocument());
+    const select = screen.getByRole("button", { name: "청계광장 화장실 지도에서 보기" });
+    fireEvent.click(select);
+    expect(select).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() => expect(screen.queryByTitle("종각역 화장실 · 화장실")).not.toBeInTheDocument());
+    expect(screen.getByTitle("청계광장 화장실 · 화장실")).toBeInTheDocument();
+    expect(screen.getByTitle("지난 겨울 등불축제 축제장")).toBeInTheDocument();
+    fireEvent.click(select);
+    expect(select).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(screen.getByTitle("종각역 화장실 · 화장실")).toBeInTheDocument());
   });
 
   it.each(["incident", "empty", "error"] as const)("shows the incident layer state for %s", async (scenario) => {
