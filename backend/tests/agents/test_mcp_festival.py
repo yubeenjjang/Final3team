@@ -2,6 +2,7 @@
 
 import asyncio
 from copy import deepcopy
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from threading import Thread
@@ -51,15 +52,19 @@ def upstream():
     thread.join(timeout=2)
 
 
-def test_stdio_result_matches_direct_executor_and_preserves_trace(upstream):
+@pytest.mark.parametrize("name,suffix", [
+    ("get_festival", ""), ("get_weather", "/weather"), ("get_crowd", "/crowd"),
+])
+def test_stdio_result_matches_direct_executor_and_preserves_trace(upstream, name, suffix):
     state, url = upstream
+    state["body"].update({"observed_at": "2026-12-18T00:00:00Z", "status": "ok"})
     direct = ToolExecutor(url, FESTIVAL_TOOLS).execute(
-        "get_festival", {"festival_id": "fst_000001"}, trace_id="req_mcp00001")
+        name, {"festival_id": "fst_000001"}, trace_id="req_mcp00001")
     result = McpFestivalExecutor(url).execute(
-        "get_festival", {"festival_id": "fst_000001"}, trace_id="req_mcp00001")
+        name, {"festival_id": "fst_000001"}, trace_id="req_mcp00001")
     assert result == direct
-    assert result["data"] == DETAIL
-    assert state["calls"] == [("/api/v1/festivals/fst_000001", "req_mcp00001")] * 2
+    assert result["data"] == state["body"]
+    assert state["calls"] == [("/api/v1/festivals/fst_000001" + suffix, "req_mcp00001")] * 2
 
 
 @pytest.mark.parametrize("name,args,trace", [
@@ -69,6 +74,9 @@ def test_stdio_result_matches_direct_executor_and_preserves_trace(upstream):
     ("get_festival", {"festival_id": "fst_000001", "url": "https://example.test"}, None),
     ("get_festival", {"festival_id": 1}, None),
     ("get_festival", {"festival_id": "fst_000001"}, "invalid trace"),
+    ("get_crowd", {"festival_id": "fst_000001", "recheck": True}, None),
+    ("get_crowd", {"festival_id": "fst_000001", "recheck": False}, None),
+    ("get_weather", {"festival_id": "fst_000001", "lat": 37.5}, None),
 ])
 def test_invalid_or_mutating_requests_never_reach_http(upstream, name, args, trace):
     state, url = upstream
@@ -77,7 +85,7 @@ def test_invalid_or_mutating_requests_never_reach_http(upstream, name, args, tra
     assert state["calls"] == []
 
 
-def test_mcp_server_exposes_only_detail_and_rejects_untyped_bypass(upstream):
+def test_mcp_server_exposes_only_read_tools_and_rejects_untyped_bypass(upstream):
     state, url = upstream
 
     async def check():
@@ -85,8 +93,10 @@ def test_mcp_server_exposes_only_detail_and_rejects_untyped_bypass(upstream):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 tools = (await session.list_tools()).tools
-                assert [tool.name for tool in tools] == ["get_festival"]
-                assert tools[0].annotations.readOnlyHint is True
+                assert {tool.name for tool in tools} == {"get_festival", "get_weather", "get_crowd"}
+                assert all(tool.annotations.readOnlyHint is True for tool in tools)
+                assert all(set(tool.inputSchema["properties"]) == {"festival_id", "trace_id"}
+                           for tool in tools)
                 for name, args in [("submit_agent_plan", {}),
                                    ("get_festival", {"festival_id": "../admin"}),
                                    ("get_festival", {"festival_id": 123})]:
@@ -95,6 +105,41 @@ def test_mcp_server_exposes_only_detail_and_rejects_untyped_bypass(upstream):
 
     asyncio.run(check())
     assert state["calls"] == []
+
+
+@pytest.mark.parametrize("name", ["get_weather", "get_crowd"])
+@pytest.mark.parametrize("status", ["unsupported", "unavailable", "stale"])
+def test_observation_status_is_not_promoted_to_successful_observation(upstream, name, status):
+    state, url = upstream
+    state["body"] = {"festival_id": "fst_000001", "status": status,
+                     "source": "fixture", "observed_at": None}
+    result = McpFestivalExecutor(url).execute(name, {"festival_id": "fst_000001"})
+    assert result["ok"] is True  # HTTP success is distinct from data availability.
+    assert result["data"] == state["body"]
+
+
+def test_crowd_agent_preserves_observation_evidence_and_area_scope(upstream):
+    state, url = upstream
+    observed = datetime.now(timezone.utc).isoformat()
+    state["body"] = {"festival_id": "fst_000001", "status": "ok",
+                     "source": "seoul_citydata", "observed_at": observed,
+                     "coverage": {"supported": True},
+                     "areas": [{"area_name": "시험 구역", "congest_level": "보통", "observed_at": observed}]}
+    result = FestivalAgent(McpFestivalExecutor(url).execute).run(
+        FestivalRequest("crowd", festival_id="fst_000001"))
+    assert result.outcome == "answered"
+    assert result.evidence[0]["observed_at"] == observed
+    assert result.evidence[0]["source"] == "seoul_citydata"
+    assert "이동 경로의 혼잡을 뜻하지" in result.answer
+    assert state["calls"] == [("/api/v1/festivals/fst_000001/crowd", None)]
+
+
+def test_crowd_agent_does_not_answer_stale_observation(upstream):
+    state, url = upstream
+    state["body"] = {"festival_id": "fst_000001", "status": "stale"}
+    result = FestivalAgent(McpFestivalExecutor(url).execute).run(
+        FestivalRequest("crowd", festival_id="fst_000001"))
+    assert result.outcome == "unavailable"
 
 
 def test_api_timeout_is_fixed_and_does_not_expose_url(upstream):

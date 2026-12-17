@@ -1,12 +1,12 @@
-# MCP 최소 연결 — 축제 상세 조회
+# MCP 조회 연결 — 축제 상세·날씨·혼잡도
 
-현재는 `get_festival` 1개만 공개하는 선택 실행 방식이다. 기존 Agent·Supervisor·워커의 기본 경로를 변경하지 않는다.
+현재는 `get_festival`·`get_weather`·`get_crowd` 3개를 공개하는 선택 실행 방식이다. 기존 Agent·Supervisor·워커의 기본 경로를 변경하지 않는다.
 
 ```text
 FestivalAgent → McpFestivalExecutor.execute
   → MCP ClientSession (stdio 자식 프로세스)
-  → get_festival MCP 도구
-  → 기존 ToolExecutor → 기존 축제 상세 HTTP API
+  → get_festival / get_weather / get_crowd MCP 도구
+  → 기존 ToolExecutor → 기존 축제 상세·날씨·혼잡 HTTP API
   → 기존 ok/data/request_id/is_mock 형식 → FestivalAgent 검증
 ```
 
@@ -29,9 +29,9 @@ result = FestivalAgent(tools.execute).run(
 
 ## 경계
 
-- 공개 도구는 축제 상세 조회 1개다. A04/A05·A19·DB 쓰기·임의 URL 호출 도구를 노출하지 않는다. 읽기 전용 주석과 별개로 서버에 실행 도구를 등록하지 않아 범위를 제한한다.
+- 공개 도구는 축제 상세·날씨·지역 혼잡 조회 3개다. A04/A05·A19·DB 쓰기·임의 URL 호출 도구를 노출하지 않는다. 읽기 전용 주석과 별개로 서버에 실행 도구를 등록하지 않아 범위를 제한한다.
 - 클라이언트와 서버가 축제 ID·추적 ID 형식을 검사한다. 추적 ID는 기존 `X-Request-ID`로 전달한다. 모델 질문·목적지·서비스 토큰은 MCP 인자로 전달하지 않는다.
-- 출처·시각·축제 ID를 변환 없이 반환하며 기존 FestivalAgent가 결과를 검증한다. MCP 자체가 사실 검증을 대신하지 않는다.
+- 출처·시각·축제 ID·상태를 변환 없이 반환한다. 기존 FestivalAgent의 상세·혼잡 결과 검증을 유지한다. 날씨는 도구 전송까지 검증했고 모델 선택·운영 챗봇 분기 연결은 별도다. MCP 자체가 사실 검증을 대신하지 않는다.
 - SDK 초기화·호출의 전체 대기 예산 기본값은 10초, 기존 HTTP 도구의 대기 기본값은 5초다. 시간 초과·연결 오류는 고정 실패 형식으로 반환하며 직접 HTTP로 우회 호출하지 않는다. 프로세스 취소·정리 시간을 포함한 엄격한 벽시계 상한을 보장한 수치는 아니다.
 - 동기 Agent 경계용이다. 실행 중인 비동기 루프에서 직접 호출하면 고정 오류를 반환한다. 비동기 서버에서는 기존 동기 워커/작업 스레드 경계에서 사용해야 한다.
 - 호출마다 세션과 자식 프로세스를 생성한다. 연결 풀·지연·동시 사용자 성능, 원격 MCP HTTP 인증과 운영 활성화는 후속 검증 범위다.
@@ -48,3 +48,15 @@ uv run --python 3.14 \
 ```
 
 시험은 실제 MCP SDK와 stdio 프로세스를 사용한다. HTTP 공급원만 실행 중 만든 로컬 고정 응답이며 외부 축제 API·LLM·DB는 호출하지 않는다. API·화면·Compose·기존 SYSTEM_PROMPT는 수정하지 않았다. 평가 기준에 따른 확대 범위와 운영 워커 활성화는 별도 확정한다.
+
+## 조회 계약
+
+| MCP 도구 | 기존 API 경로 | 허용 인자 |
+|---|---|---|
+| get_festival | GET /festivals/{festival_id} | festival_id, 선택 trace_id |
+| get_weather | GET /festivals/{festival_id}/weather | festival_id, 선택 trace_id |
+| get_crowd | GET /festivals/{festival_id}/crowd | festival_id, 선택 trace_id |
+
+혼잡 강제 재조회(recheck=true), 위치 좌표, 재조회 토큰 등은 클라이언트 인자로 받지 않는다. 서버는 기존 실행기에 festival_id만 전달하므로 재조회 파라미터나 인증 헤더를 추가하지 않는다. 일반 GET이 기존 API의 캐시 갱신·조회 구현을 수행할 수는 있으며, MCP가 새 강제 재조회 권한을 부여한다는 뜻은 아니다.
+
+HTTP가 성공해도 관측 상태가 unsupported/unavailable/stale이면 그대로 반환한다. 관측 불가 상태를 최신 정보로 바꾸지 않는다. 혼잡은 축제 주변 구역 정보이며 전체 귀가 경로 혼잡도와 같다고 설명하지 않는다. 상세·날씨·혼잡 정보를 호출할 때 동일 festival_id를 유지하는 책임은 기존 Agent·대화 검증 경계에 있고 MCP가 사용자의 선택 축제를 새로 결정하지 않는다.

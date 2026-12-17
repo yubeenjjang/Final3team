@@ -17,6 +17,7 @@ from typing import Any, Mapping
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from agents.mcp_tools import READ_ONLY_TOOLS
 from agents.tools import ToolExecutor
 
 
@@ -38,7 +39,7 @@ class McpFestivalExecutor:
 
     def execute(self, name: str, args: Mapping[str, Any], *,
                 trace_id: str | None = None, operation_id: str | None = None) -> dict[str, Any]:
-        if name != "get_festival":
+        if name not in READ_ONLY_TOOLS:
             return ToolExecutor._failure("TOOL_NOT_ALLOWED", "허용되지 않은 도구입니다")
         if (not isinstance(args, Mapping) or set(args) != {"festival_id"}
                 or not isinstance(args["festival_id"], str)
@@ -53,16 +54,16 @@ class McpFestivalExecutor:
         else:
             return ToolExecutor._failure("MCP_SYNC_CONTEXT_REQUIRED", "동기 Agent 실행 문맥이 필요합니다")
         try:
-            return asyncio.run(self._bounded_call(args["festival_id"], trace_id))
+            return asyncio.run(self._bounded_call(name, args["festival_id"], trace_id))
         except TimeoutError:
             return ToolExecutor._failure("TOOL_TIMEOUT", "도구 연결 시간이 초과됐습니다", retryable=True)
         except Exception:
             return ToolExecutor._failure("TOOL_UNAVAILABLE", "축제 정보를 조회할 수 없습니다")
 
-    async def _bounded_call(self, festival_id: str, trace_id: str | None) -> dict[str, Any]:
-        return await asyncio.wait_for(self._call(festival_id, trace_id), self.timeout_s)
+    async def _bounded_call(self, name: str, festival_id: str, trace_id: str | None) -> dict[str, Any]:
+        return await asyncio.wait_for(self._call(name, festival_id, trace_id), self.timeout_s)
 
-    async def _call(self, festival_id: str, trace_id: str | None) -> dict[str, Any]:
+    async def _call(self, name: str, festival_id: str, trace_id: str | None) -> dict[str, Any]:
         arguments = {"festival_id": festival_id}
         if trace_id is not None:
             arguments["trace_id"] = trace_id
@@ -71,7 +72,7 @@ class McpFestivalExecutor:
             async with stdio_client(self.parameters, errlog=errors) as (read, write):
                 async with ClientSession(read, write) as session:
                     await session.initialize()
-                    result = await session.call_tool("get_festival", arguments)
+                    result = await session.call_tool(name, arguments)
         body = result.structuredContent
         if (result.isError or not isinstance(body, dict) or type(body.get("ok")) is not bool
                 or (body["ok"] and not isinstance(body.get("data"), dict))
