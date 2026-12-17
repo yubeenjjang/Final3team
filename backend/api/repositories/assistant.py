@@ -184,7 +184,9 @@ def _read_run_route(row):
     if row["run_kind"] != "chat" or row["purged_at"] is not None:
         return None, None, None
     route_id = row["route_request_id"] or registered_return_id(row["run_id"]) or row["context_route_id"]
-    status, token = return_route_status(route_id, row["used_tools"])
+    status, token = return_route_status(
+        route_id, row["used_tools"], allow_sync_completion=row["run_status"] == "succeeded",
+    )
     return route_id, status, token
 
 

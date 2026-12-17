@@ -208,7 +208,10 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
             **(run.outcome or {}),
         }
         route_id = approved_id or (result.get("route_request_id") if not assistant.uses_assistant_openai() else None)
-        route, token = await run_in_threadpool(return_route_status, route_id, result["used_tools"])
+        route, token = await run_in_threadpool(
+            return_route_status, route_id, result["used_tools"],
+            allow_sync_completion=result["run_status"] == "succeeded",
+        )
         result["answer"] = assistant.route_answer(
             result["answer"], route, registered_id or result.get("route_request_id"), result["used_tools"],
         )

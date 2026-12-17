@@ -48,7 +48,9 @@ class FakeRedis:
     def get(self, key: str) -> str | None:
         return self.values.get(key)
 
-    def set(self, key: str, value: str, *, ex: int) -> bool:
+    def set(self, key: str, value: str, *, ex: int, nx: bool = False) -> bool:
+        if nx and key in self.values:
+            return False
         self.values[key] = value
         self.ttls[key] = ex
         return True
@@ -168,6 +170,7 @@ def test_real_memory_acceptance_replays_after_destination_is_deleted(client, mon
     monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:56379/0")
     redis = FakeRedis()
     monkeypatch.setattr(Redis, "from_url", lambda *_args, **_kwargs: redis)
+    monkeypatch.setattr("shared.redis.get_redis", lambda: None)
     destination = {"lat": 37.55, "lng": 126.97}
     run, _ = _start_memory_run(client, "real-memory-origin", context={"destination": destination})
     assert destination_key(run["run_id"]) in redis.values
@@ -278,7 +281,7 @@ def test_a06_route_context_preserves_masked_non_route_answer(client, monkeypatch
         "run_status": "succeeded", "answer": answer,
         "route_request_id": route_id if status == "clarification_needed" else None,
     })
-    monkeypatch.setattr(assistant_internal, "return_route_status", lambda *_: ({"status": status}, None))
+    monkeypatch.setattr(assistant_internal, "return_route_status", lambda *_, **__: ({"status": status}, None))
     run, access = _start_memory_run(
         client, "context-only-answer", context={"route_request_id": route_id},
         headers={"X-Route-Access-Token": route["route_access_token"]},
@@ -949,3 +952,46 @@ def test_db_route_store_records_run_id_and_enforces_ttl_on_internal_a05(client, 
     expired = client.get(f"{RETURN_ROUTE}/{route_id}", headers=_internal_headers(run_id, cv_id))
     assert expired.status_code == 401
     assert expired.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+
+def test_scoped_supervisor_and_final_a06_preserve_verified_historical_scope(client, monkeypatch):
+    from api.jobs.assistant_runner import _route_metadata
+    from agents.roles.route import RouteAgent
+    from agents.roles.supervisor import SupervisorAgent, SupervisorRequest
+    from agents.conversation_memory import ConversationMemory
+
+    body = {
+        "route_request_id": "rr_01M835BMB1QD1DFYQEN3GR8FVK",
+        "route_status": "ready", "completed_valid_route": True, "is_mock": False,
+        "route_candidates": [{"candidate_id": "c1"}, {"candidate_id": "c2", "path": "private-geometry"}],
+        "crowd_decision": {
+            "schema_version": "crowd-d-v1", "crowd_recommendation_mode": "historical_subway_conditional",
+            "selection_status": "selected", "selected_candidate_id": "c2",
+            "uncompared_eligible_ids": ["c3"],
+        },
+    }
+    scoped = _route_metadata(200, body)
+    assert "route_candidates" not in scoped
+    assert "private-geometry" not in repr(scoped)
+    agent = RouteAgent(lambda *_: {"ok": True, "data": scoped})
+    result = SupervisorAgent(None, agent).run(
+        SupervisorRequest("route_status", route_request_id=body["route_request_id"]), ConversationMemory(),
+    )
+    assert "과거 지하철 통계 기준 2번 경로" in result.answer
+
+    monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, TEST_INTERNAL_TOKEN)
+    run, access = _start_memory_run(client, "crowd-d-final")
+    response = client.post(RETURN_ROUTE, headers=_internal_headers(run["run_id"], run["conversation_id"]),
+                           json={"request_id": "crowd-d-route", "festival_id": "fst_000001",
+                                 "destination": {"query": "서울역"}})
+    assert response.status_code == 202
+    registered_id = response.json()["route_request_id"]
+    body["route_request_id"] = registered_id
+    monkeypatch.setattr(assistant_internal, "_read_return_route", lambda _: (body, "test-token"))
+    ready = client.get(run["status_url"], headers=access).json()
+    assert ready["run_status"] == "succeeded"
+    assert "과거 지하철 통계 기준 2번 경로" in ready["answer"]
+    assert "현재 열차나 전체 경로 혼잡 추천은 아닙니다" in ready["answer"]
+    assert "적격 후보 1개는 비교하지 못했습니다" in ready["answer"]
+    assert "private-geometry" not in repr(ready)

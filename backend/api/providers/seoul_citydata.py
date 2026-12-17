@@ -1,5 +1,7 @@
 import asyncio
+from contextlib import asynccontextmanager, nullcontext
 import os
+from time import perf_counter
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
@@ -40,15 +42,67 @@ class PopulationReading:
 
 
 class SeoulCityData:
-    def __init__(self, *, transport: httpx2.AsyncBaseTransport | None = None) -> None:
+    def __init__(self, *, transport: httpx2.AsyncBaseTransport | None = None, timings: list | None = None) -> None:
+        self._timings = timings
         self._transport = transport
+        self._clients: dict[asyncio.AbstractEventLoop, httpx2.AsyncClient] = {}
+
+    def _new_client(self):
+        return httpx2.AsyncClient(transport=self._transport, trust_env=False, timeout=_TIMEOUT_SECONDS)
+
+    @asynccontextmanager
+    async def prepared(self):
+        """One pool per application event loop. Standalone callers keep per-call ownership."""
+        loop = asyncio.get_running_loop()
+        if loop in self._clients:
+            yield
+            return
+        async with self._new_client() as client:
+            self._clients[loop] = client
+            try:
+                yield
+            finally:
+                self._clients.pop(loop, None)
 
     async def fetch(self, area_code: str, quota: QuotaGuard, *, on_request=None) -> PopulationReading:
+        if self._timings is None:
+            return await self._read(area_code, quota, on_request, None)
+        start = perf_counter()
+        events = {}
+        self._timings.append(events)
+
+        def mark(stage):
+            events[stage] = round((perf_counter() - start) * 1000, 3)
+
+        try:
+            reading = await self._read(area_code, quota, on_request, mark)
+        except asyncio.CancelledError:
+            mark("cancelled")
+            raise
+        except Exception:
+            mark("failed")
+            raise
+        mark("parsed")
+        return reading
+
+    async def _read(self, area_code, quota, on_request, mark):
         key = os.environ.get("SEOUL_OPEN_API_KEY")
         if not key:
             raise CityDataError("서울시 혼잡 조회 키 설정을 확인해 주세요.", retryable=False)
         try:
-            acquired = await asyncio.to_thread(quota.try_acquire, "seoul_citydata")
+            if mark:
+                mark("quota_queued")
+
+                def acquire():
+                    mark("quota_started")
+                    allowed = quota.try_acquire("seoul_citydata")
+                    mark("quota_charged" if allowed else "quota_refused")
+                    return allowed
+
+                acquired = await asyncio.to_thread(acquire)
+                mark("quota_resumed")
+            else:
+                acquired = await asyncio.to_thread(quota.try_acquire, "seoul_citydata")
         except (OSError, ValueError, TypeError, KeyError):
             raise CityDataError("서울시 혼잡 조회 한도를 확인할 수 없어요.", retryable=False) from None
         if not acquired:
@@ -61,12 +115,26 @@ class SeoulCityData:
             try:
                 url = _BASE_URL.copy_with(path=path)
                 async with asyncio.timeout(_TIMEOUT_SECONDS):
-                    async with httpx2.AsyncClient(
-                        transport=self._transport, trust_env=False, timeout=_TIMEOUT_SECONDS
-                    ) as client:
+                    options = {}
+                    if mark:
+                        async def trace(name, info):
+                            # Never collect request URLs, headers or transport payloads.
+                            if name.startswith(("connection.", "http11.", "http2.")):
+                                mark(name)
+
+                        options["extensions"] = {"trace": trace}
+                        mark("client_started")
+                    shared = self._clients.get(asyncio.get_running_loop())
+                    async with (nullcontext(shared) if shared is not None else self._new_client()) as client:
+                        if mark:
+                            mark("client_ready")
                         if on_request is not None:
                             on_request()
-                        response = await client.get(url, follow_redirects=False)
+                        if mark:
+                            mark("dispatch")
+                        response = await client.get(url, follow_redirects=False, **options)
+                        if mark:
+                            mark("response_received")
             except (TimeoutError, httpx2.TimeoutException):
                 raise CityDataError("서울시 혼잡 조회 시간이 초과됐어요.", retryable=True) from None
             except (httpx2.RequestError, httpx2.InvalidURL):

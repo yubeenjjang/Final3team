@@ -1,6 +1,7 @@
 import asyncio
 import os
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from functools import cached_property, lru_cache
 from math import isfinite
@@ -291,3 +292,20 @@ class SeoulCrowdService:
 @lru_cache(maxsize=1)
 def get_service() -> SeoulCrowdService:
     return SeoulCrowdService(SeoulCityData())
+
+
+@asynccontextmanager
+async def citydata_lifespan():
+    service = get_service() if uses_real_crowd() else None
+    if not isinstance(service, SeoulCrowdService) or not isinstance(service._provider, SeoulCityData):
+        yield
+        return
+    async with service._provider.prepared():
+        try:
+            yield
+        finally:
+            loop = asyncio.get_running_loop()
+            pending = [task for task in service._inflight.values() if task.get_loop() is loop]
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)

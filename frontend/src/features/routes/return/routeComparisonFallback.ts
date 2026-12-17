@@ -31,6 +31,24 @@ export function crowdUnavailableReason(reason?: string | null): string {
   }
 }
 
+export function crowdExclusionReason(reason: string): string {
+  switch (reason) {
+    case "insufficient_walk_observation": return "보행 관측 부족";
+    case "insufficient_station_observation": return "역 주변 관측 부족";
+    case "excessive_detour": return "우회 제한 초과";
+    case "unsupported_mode_composition": return "비교 대상 교통수단 구성 아님";
+    case "unobserved_mode_excluded": return "이동수단 혼잡 미관측";
+    case "road_score_unverified": return "도로 혼잡 근거 미확인";
+    case "unknown_walk_coverage": return "전체 보행 범위 불명";
+    case "population_collection_timeout": return "혼잡 조회 시간 초과";
+    case "population_collection_failed": return "혼잡 조회 실패";
+    case "population_area_budget_exceeded": return "관측 구역 예산 초과";
+    case "coverage_gap": return "후보 간 관측률 차이 초과";
+    case "different_access_walk_coverage": return "접근 도보 범위 불일치";
+    default: return "비교 근거 부족";
+  }
+}
+
 function value(candidate: RouteCandidate, field: "duration_min" | "walk_m" | "transfers"): number {
   return candidate[field] ?? Number.POSITIVE_INFINITY;
 }
@@ -46,22 +64,80 @@ function bestBy(candidates: RouteCandidate[], ...fields: ("duration_min" | "walk
   })[0];
 }
 
+export function crowdDecisionCandidate(route: ReadyRoute): RouteCandidate | undefined {
+  const decision = route.crowd_decision;
+  if (route.is_mock || decision?.is_mock || decision?.schema_version !== "crowd-d-v1" ||
+      decision.selection_status !== "selected") return undefined;
+  const mode = decision.crowd_recommendation_mode;
+  if (mode !== "live_observed_advantage" && mode !== "historical_subway_conditional" &&
+      mode !== "live_parity_fastest_fallback") return undefined;
+  if (mode === "live_parity_fastest_fallback" && decision.fastest_candidate_id != null &&
+      decision.fastest_candidate_id !== decision.selected_candidate_id) return undefined;
+  return route.route_candidates.find((candidate) => candidate.candidate_id === decision.selected_candidate_id);
+}
+
+export function buildCrowdDecisionSummary(
+  decision: NonNullable<ReadyRoute["crowd_decision"]>,
+  candidates: RouteCandidate[],
+  selected?: RouteCandidate,
+  isMock = false,
+): string {
+  const indexOf = (cid: string | null | undefined) => {
+    if (!cid) return -1;
+    const idx = candidates.findIndex((c) => c.candidate_id === cid);
+    return idx >= 0 ? idx + 1 : -1;
+  };
+  const selectedNum = indexOf(selected?.candidate_id);
+  const mode = decision.crowd_recommendation_mode;
+
+  if (isMock || decision.is_mock) {
+    return "모의(mock) 경로 응답에서는 혼잡 적음 추천을 제공하지 않아요. 일반 경로 탐색과 선택은 그대로 이용할 수 있어요.";
+  }
+  if (mode === "live_observed_advantage" && selectedNum > 0) {
+    return `${selectedNum}번 경로는 실시간 관측 구간 비교에서 혼잡이 상대적으로 적어요. (전체 경로의 혼잡 우위는 아닙니다.)`;
+  }
+  if (mode === "historical_subway_conditional" && selectedNum > 0) {
+    return `${selectedNum}번 경로는 과거 지하철 통계 기준 조건부 우위예요. 실시간 열차 혼잡이나 전체 경로 우위는 아닙니다.`;
+  }
+  if (mode === "live_parity_fastest_fallback" && selectedNum > 0) {
+    return `실시간 관측 구간의 혼잡도가 동률(여유·보통)이어서 가장 빠른 ${selectedNum}번 경로를 안내해요.`;
+  }
+  if (decision.schema_version === "crowd-d-v1" && mode === "tradeoff_alternatives" && decision.selection_status === "tradeoff_alternatives") {
+    const alts = (decision.pareto_alternatives ?? [])
+      .map((alt) => {
+        const num = indexOf(alt.candidate_id);
+        return num > 0 ? `${num}번` : null;
+      })
+      .filter((v): v is string => Boolean(v));
+    return new Set(alts).size > 1
+      ? `혼잡 근거가 상충해 단일 순위 대신 대안을 병렬 안내해요: ${alts.join(" / ")}.`
+      : "혼잡 근거가 상충해 단일 혼잡 적음 추천을 보류했어요.";
+  }
+  return "현재 비교 가능한 혼잡 근거가 부족해 혼잡 적음 추천을 보류했어요.";
+}
+
 export function recommendationForRoute(route: ReadyRoute, preference: RoutePreference): RouteRecommendation {
   const server = route.route_recommendations?.[preference];
   if (preference === "less_crowded") {
-    const reason = crowdUnavailableReason(route.crowd_comparison_reason);
-    if (route.score_version === "crowd-v2") {
-      const id = route.recommended_candidate_id;
-      const candidate = route.route_candidates.slice(0, 3).find((item) => item.candidate_id === id);
-      if (route.is_mock || route.crowd_evidence_kind !== "observed"
-          || route.crowd_comparison_status !== "compared" || !candidate
-          || server?.status !== "available" || server.candidate_id !== id
-          || candidate.crowd_evidence_v2?.status !== "comparable"
-          || !Number.isFinite(candidate.crowd_evidence_v2.score)) {
-        return { status: "insufficient", candidate_id: null, reason };
+    const crowdDecision = route.crowd_decision;
+    if (crowdDecision) {
+      const selected = crowdDecisionCandidate(route);
+      const summary = buildCrowdDecisionSummary(crowdDecision, route.route_candidates, selected, route.is_mock);
+      if (selected) {
+        return { status: "available", candidate_id: selected.candidate_id, reason: summary };
       }
-      return { status: "available", candidate_id: id!, reason: server.reason };
+      return { status: "insufficient", candidate_id: null, reason: summary };
     }
+    const decision = route.observation_decision;
+    if (decision) {
+      if (!route.is_mock && decision.scope === "observed_segments" && decision.candidate_id &&
+          route.route_candidates.some(c => c.candidate_id === decision.candidate_id)) {
+        return {status: "available", candidate_id: decision.candidate_id, reason: decision.message};
+      }
+      return {status: "insufficient", candidate_id: null, reason: route.is_mock || decision.scope === "observed_segments"
+        ? INSUFFICIENT.less_crowded : decision.message};
+    }
+    const reason = crowdUnavailableReason(route.crowd_comparison_reason);
     return { status: "insufficient", candidate_id: null, reason };
   }
   if (server) return server;
