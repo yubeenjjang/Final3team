@@ -935,16 +935,26 @@ def test_pg_redis_crash_recovery_conflict_failure_and_db_redis_reconciliation(
 
 
 def test_step2_preserves_healing_lab_demo(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    from types import SimpleNamespace
+    from api.deps import get_current_user
+
+    monkeypatch.setenv("APP_ENV", "local")
     monkeypatch.setenv("HEALING_LAB_ENABLED", "true")
     monkeypatch.setattr(healing_lab_executor, "STORE", tmp_path)
     headers = {"x-healing-lab": "noldaga-local-healing-lab"}
-    with TestClient(app) as client:
-        res = client.post("/api/v1/admin/operations/runs", json={"scenario": "A1"}, headers=headers)
-        assert res.status_code == 202
-        rid = res.json()["id"]
-        for _ in range(40):
-            polled = client.get(f"/api/v1/admin/operations/runs/{rid}", headers=headers)
-            if polled.json()["status"] != "running":
-                break
-            time.sleep(0.05)
-        assert polled.json()["status"] == "completed"
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
+        user_id="usr_admin_test", role="admin", roles=("admin",), revocation_checked=True
+    )
+    try:
+        with TestClient(app) as client:
+            res = client.post("/api/v1/admin/operations/runs", json={"scenario": "A1"}, headers=headers)
+            assert res.status_code == 202
+            rid = res.json()["id"]
+            for _ in range(40):
+                polled = client.get(f"/api/v1/admin/operations/runs/{rid}", headers=headers)
+                if polled.json()["status"] != "running":
+                    break
+                time.sleep(0.05)
+            assert polled.json()["status"] == "completed"
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)

@@ -90,3 +90,96 @@ def test_recovery_attribution_distinguishes_action_assisted_from_post_fault_r2()
     )
     assert res_post.decision == "improved"
     assert res_post.after_metrics["recovery_kind"] == "unclear_causality_post_fault_r2"
+
+
+def test_diagnosis_record_baseline_full_numeric_and_invalid_number() -> None:
+    """전체 형식·숫자 전용 형식의 baseline_30s 저장 성공 및 임의 필드 미생성·잘못된 숫자 거부 검증."""
+    import pytest
+    from agents.diagnosis_record import prepare_diagnosis_record
+
+    receipt = {
+        "incident_id": "inc_01TESTBASE01",
+        "agent_name": "diagnosis",
+        "agent_run_id": "ar_01TESTRUN0001",
+        "status": "ok",
+    }
+    base_diag = {
+        "incident_id": "inc_01TESTBASE01",
+        "decision": "diagnosed",
+        "cause": "capacity",
+        "evidence_refs": ["rqm_101"],
+    }
+
+    # 1) 전체 형식: 시각·근거 ID·complete 검증 통과
+    full_res = prepare_diagnosis_record(
+        {
+            **base_diag,
+            "facts": {
+                "sample_count": 60,
+                "offered_requests": 60,
+                "valid_completed_count": 55,
+                "rejections": 0,
+                "timeouts": 0,
+                "baseline_30s": {
+                    "from": "2026-12-17T12:00:00+00:00",
+                    "to": "2026-12-17T12:00:30+00:00",
+                    "complete": True,
+                    "metric_ids": ["rqm_11", "rqm_12", "rqm_13"],
+                    "offered_requests": 50,
+                    "p95_ms": 400.0,
+                    "valid_completed_rate": 1.0,
+                },
+            },
+        },
+        receipt,
+    )
+    full_bl = full_res["verified_facts"]["observations"]["baseline_30s"]
+    assert full_bl["complete"] is True
+    assert full_bl["metric_ids"] == ["rqm_11", "rqm_12", "rqm_13"]
+    assert full_bl["health_status"] == "unverified_pre_detection_window"
+
+    # 2) 숫자 전용 형식: 없는 complete/from/to/metric_ids를 임의 생성하지 않고 health_status 유지
+    num_res = prepare_diagnosis_record(
+        {
+            **base_diag,
+            "facts": {
+                "sample_count": 60,
+                "offered_requests": 60,
+                "valid_completed_count": 55,
+                "rejections": 0,
+                "timeouts": 0,
+                "baseline_30s": {
+                    "offered_requests": 50,
+                    "p95_ms": 400.0,
+                    "valid_completed_rate": 0.98,
+                },
+            },
+        },
+        receipt,
+    )
+    num_bl = num_res["verified_facts"]["observations"]["baseline_30s"]
+    assert num_bl["offered_requests"] == 50
+    assert num_bl["p95_ms"] == 400.0
+    assert num_bl["health_status"] == "unverified_pre_detection_window"
+    assert not any(k in num_bl for k in ("complete", "from", "to", "metric_ids"))
+
+    # 3) 잘못된 숫자(비율 > 1 또는 음수 p95) 거부
+    with pytest.raises(ValueError, match="invalid diagnosis observation"):
+        prepare_diagnosis_record(
+            {
+                **base_diag,
+                "facts": {
+                    "sample_count": 60,
+                    "offered_requests": 60,
+                    "valid_completed_count": 55,
+                    "rejections": 0,
+                    "timeouts": 0,
+                    "baseline_30s": {
+                        "offered_requests": 50,
+                        "p95_ms": 400.0,
+                        "valid_completed_rate": 1.5,
+                    },
+                },
+            },
+            receipt,
+        )

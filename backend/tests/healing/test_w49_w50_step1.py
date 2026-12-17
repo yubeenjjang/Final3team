@@ -796,22 +796,32 @@ def test_r2_enforces_global_concurrency_and_queue_across_multiple_api_processes(
 
 
 def test_healing_lab_operations_demo_remains_intact(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    from types import SimpleNamespace
+    from api.deps import get_current_user
+
+    monkeypatch.setenv("APP_ENV", "local")
     monkeypatch.setenv("HEALING_LAB_ENABLED", "true")
     monkeypatch.setattr(healing_lab_executor, "STORE", tmp_path)
     headers = {"x-healing-lab": "noldaga-local-healing-lab"}
-
-    with TestClient(app) as client:
-        started = client.post("/api/v1/admin/operations/runs", json={"scenario": "A2"}, headers=headers)
-        assert started.status_code == 202
-        run_id = started.json()["id"]
-        for _ in range(40):
-            detail = client.get(f"/api/v1/admin/operations/runs/{run_id}", headers=headers)
-            assert detail.status_code == 200
-            if detail.json()["status"] != "running":
-                break
-            time.sleep(0.05)
-        final = detail.json()
-        assert final["status"] == "completed"
-        assert final["result"]["passed"] is True
-        runs = client.get("/api/v1/admin/operations/runs", headers=headers)
-        assert runs.status_code == 200 and any(item["id"] == run_id for item in runs.json())
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
+        user_id="usr_admin_test", role="admin", roles=("admin",), revocation_checked=True
+    )
+    final = None
+    try:
+        with TestClient(app) as client:
+            started = client.post("/api/v1/admin/operations/runs", json={"scenario": "A2"}, headers=headers)
+            assert started.status_code == 202
+            run_id = started.json()["id"]
+            for _ in range(40):
+                detail = client.get(f"/api/v1/admin/operations/runs/{run_id}", headers=headers)
+                assert detail.status_code == 200
+                if detail.json()["status"] != "running":
+                    break
+                time.sleep(0.05)
+            final = detail.json()
+            assert final["status"] == "completed"
+            assert final["result"]["passed"] is True
+            runs = client.get("/api/v1/admin/operations/runs", headers=headers)
+            assert runs.status_code == 200 and any(item["id"] == run_id for item in runs.json())
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)

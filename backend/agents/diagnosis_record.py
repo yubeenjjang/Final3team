@@ -39,7 +39,23 @@ def _refs(value):
 
 
 def _baseline(value):
-    if not isinstance(value, Mapping) or type(value.get("complete")) is not bool:
+    if not isinstance(value, Mapping):
+        raise ValueError("invalid diagnosis baseline")
+    # Support numeric-only baseline facts produced by diagnose_route_overload._baseline_facts()
+    # without fabricating absent from/to/metric_ids/complete fields.
+    if not any(key in value for key in ("complete", "from", "to", "metric_ids")):
+        clean = {
+            "health_status": "unverified_pre_detection_window",
+            "p95_aggregation": "max_of_10s_windows_not_raw_30s",
+        }
+        for key in sorted(_BASE_COUNTS | _BASE_MEASURES):
+            if key in value:
+                clean[key] = _number(value[key], count=key in _BASE_COUNTS,
+                                     ratio=key in {"valid_completed_rate", "error_rate"})
+        if not clean.get("offered_requests") or "p95_ms" not in clean:
+            raise ValueError("invalid diagnosis baseline")
+        return clean
+    if type(value.get("complete")) is not bool:
         raise ValueError("invalid diagnosis baseline")
     try:
         start, end = (datetime.fromisoformat(value[key]) for key in ("from", "to"))

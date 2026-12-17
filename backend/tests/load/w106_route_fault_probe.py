@@ -235,15 +235,15 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
         secondary = TimedProvider("kakao", base_delay_s, state, clock)
         service = real_routes.RealRouteService(tmap=lambda: primary, kakao=lambda: secondary, quota=LocalQuota(),
                                                store=RouteStore() if store == "db" else None)
-        original_resolve = service._resolve_query
+        original_snapshot = service._control_snapshot
 
-        async def slow_resolve(record):  # R2 guard 안의 내부 경로 준비 단계에 지연을 넣는다
+        def slow_snapshot(festival):  # 서버 안쪽 단계(통제 정보 조회)에 지연을 넣는다
             if state.internal_s and state.hit():
-                await asyncio.sleep(state.internal_s)
-            return await original_resolve(record)
+                time.sleep(state.internal_s)
+            return original_snapshot(festival)
 
         service._control_snapshot = slow_snapshot
-        original_resolve, contention = slow_resolve, {"active": 0, "peak": 0}
+        original_resolve, contention = service._resolve_query, {"active": 0, "peak": 0}
 
         async def contended_resolve(record):  # R2 관문 안쪽: 동시 처리 수가 용량을 넘을수록 느려진다
             if not state.contention_s:
@@ -306,7 +306,7 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
             "scenario": scenario, "seed": seed, "offered_rps": rps, "phase_s": phase_s, "phase_lengths_s": lengths,
             "window_s": window_s,
             "phases": list(PHASES), "fault": {"type": fault, "delay_s": fault_delay_s, "ratio": fault_ratio, "phase": "fault",
-                                "ratio_unit": "공급원 호출 또는 R2 보호 구간의 내부 경로 준비·통제 정보 조회 1회",
+                                "ratio_unit": "공급원 호출 또는 통제 정보 조회 1회",
                                 **({"contention_capacity": contention_capacity,
                                     "contention_peak": contention["peak"],
                                     "model": "지연 = delay_s × max(1, 진입 시 동시 처리 수 ÷ 용량), _resolve_query 앞"}
@@ -324,8 +324,8 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
                 "queue_depth": "미확인(서버만 알 수 있음)",
             },
             "limitations": ("측정기 관측값이며 서버 DB 지표(route_query_metrics)가 아님. internal_p95_ms는 "
-                            "완료 시간에서 같은 목적지의 공급원 호출 시간을 뺀 추정치. internal_delay는 R2 보호 구간의 "
-                            "경로 준비 단계에 들어가며, R2 조치의 적용 범위와 일치함. 지연이 주입값보다 크게 보일 수 "
+                            "완료 시간에서 같은 목적지의 공급원 호출 시간을 뺀 추정치. internal_delay는 서버의 통제 정보 조회 "
+                            "단계 1회마다 들어가며, 접수와 결과 조회에서 각각 거치므로 지연이 주입값보다 크게 보일 수 "
                             "있음. queue_depth는 서버만 알 수 "
                             "있어 비움. 외부 API·DB 저장 미포함"),
         },
