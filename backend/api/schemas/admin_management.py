@@ -1,13 +1,13 @@
 from datetime import datetime
-from typing import Generic, Literal, TypeVar
+from typing import Annotated, Generic, Literal, TypeVar
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 Item = TypeVar("Item")
 MemberStatus = Literal["active", "disabled", "deleted"]
 CompanionStatus = Literal["open", "full", "ended", "cancelled"]
-ActivityKind = Literal["festival", "report", "chat_access", "rag_document", "notice"]
+ActivityKind = Literal["festival", "report", "chat_access", "rag_document", "notice", "member"]
 
 
 class PageQuery(BaseModel):
@@ -47,6 +47,48 @@ class MemberItem(BaseModel):
     status: MemberStatus
     created_at: datetime
     last_login_at: datetime | None
+
+
+class MemberChange(BaseModel):
+    role: Literal["user", "operator", "admin"] | None = None
+    status: Literal["active", "disabled"] | None = None
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    report_id: str | None = Field(default=None, pattern=r"^rpt_[0-9A-Za-z]{6,26}$")
+
+    @model_validator(mode="after")
+    def require_one_change(self):
+        if (self.role is None) == (self.status is None):
+            raise ValueError("역할 또는 계정 상태 중 하나를 변경해 주세요.")
+        if self.report_id and self.status is None:
+            raise ValueError("신고는 계정 상태 변경에 연결할 수 있어요.")
+        return self
+
+
+class MemberReport(BaseModel):
+    report_id: str
+    target_type: str
+    status: str
+    reason: str
+    action: str | None
+    created_at: datetime
+
+
+class MemberEvent(BaseModel):
+    event_id: int
+    actor_id: UUID
+    action: str
+    previous_value: str
+    new_value: str
+    reason: str
+    report_id: str | None
+    created_at: datetime
+
+
+class MemberDetail(BaseModel):
+    member: MemberItem
+    reports: list[MemberReport]
+    open_report_count: int
+    events: list[MemberEvent]
 
 
 class CompanionItem(BaseModel):

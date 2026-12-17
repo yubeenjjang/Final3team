@@ -158,8 +158,14 @@ class MemoryReports:
                         )
             if report.status == "received":
                 report.status = "reviewing"
+            moderation = None
+            stored_decision = self._decisions.get(report_id)
+            if stored_decision is not None:
+                decision, result = stored_decision
+                moderation = schema.ReportModeration(action=decision.action, note=decision.note,
+                                                     handled_by=result.handled_by, handled_at=result.handled_at)
             return schema.ReportDetail(report=report.model_copy(), room=room_view,
-                                       message=message_view, access_id=access_id)
+                                       message=message_view, access_id=access_id, moderation=moderation)
 
     def decide(self, admin_id: UUID, decision: schema.ReportDecision) -> schema.ReportResult:
         with self._lock:

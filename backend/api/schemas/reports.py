@@ -63,11 +63,20 @@ class ReportMessage(BaseModel):
     created_at: datetime
 
 
+class ReportModeration(BaseModel):
+    action: ReportAction | None = None
+    note: str | None = None
+    handled_by: UUID | None = None
+    handler_name: str | None = None
+    handled_at: datetime | None = None
+
+
 class ReportDetail(BaseModel):
     report: ReportSummary
     room: ReportRoom | None
     message: ReportMessage | None
     access_id: int | None
+    moderation: ReportModeration | None = None
 
 
 class ReportResult(ReportCreated):
