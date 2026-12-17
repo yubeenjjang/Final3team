@@ -35,6 +35,7 @@ from agents.healing_model import generate_diagnosis, generate_recovery
 from agents.healing_worker_adapter import prepare_healing_job
 from agents.reflection_model import DEFAULT_MODEL as DEFAULT_HEALING_MODEL
 from api.errors import ApiError
+from api.healing.b1 import prepare_b1_candidate
 from api.healing.policy import (
     DEFAULT_R2_MAX_CONCURRENCY,
     DEFAULT_R2_QUEUE_MAX,
@@ -132,6 +133,16 @@ class W48HealingServiceFacade:
             claim_token=claim_token,
         )
 
+    def submit_rule_plan(self, incident_id: str, plan: RecoveryPlanInput | dict, *,
+                         submitted_by: UUID, idempotency_key: UUID, request_id: str,
+                         claim_token: str) -> dict:
+        """Record B1 as rule_policy, without inventing a Recovery Agent run."""
+        return self.healing_service.submit_plan(
+            incident_id, RecoveryPlanInput.model_validate(plan),
+            submitted_by=submitted_by, idempotency_key=idempotency_key,
+            request_id=request_id, claim_token=claim_token,
+        )
+
     def __getattr__(self, name: str) -> Any:
         return getattr(self._module, name)
 
@@ -197,6 +208,7 @@ class _ClaimGuard:
         *,
         incident_id: str,
         claim_token: str,
+        claimed_at: datetime | None = None,
         lease_expires_at: datetime,
         hold_until: datetime | None,
         service: Any,
@@ -206,6 +218,7 @@ class _ClaimGuard:
     ) -> None:
         self.incident_id = incident_id
         self.claim_token = claim_token
+        self.claimed_at = _utc(claimed_at) if claimed_at is not None else _utc(clock())
         self.lease_expires_at = _utc(lease_expires_at)
         self.hold_until = _utc(hold_until) if hold_until is not None else None
         self.service = service
@@ -307,6 +320,11 @@ class IncidentCycleReceipt:
         "submitted",
         "already_submitted_in_db",
         "no_candidate",
+        "insufficient_sample",
+        "diagnosis_inconclusive",
+        "diagnosis_timeout",
+        "policy_rejected",
+        "rule_submitted",
         "claim_lost_409",
         "claim_expired",
         "diagnosis_missing_for_candidate",
@@ -338,6 +356,8 @@ class AutoHealingWorker:
         redis: Redis,
         diagnosis_judge: Callable[[dict[str, Any]], dict[str, Any]],
         recovery_judge: Callable[[dict[str, Any]], dict[str, Any]],
+        decision_mode: Literal["agent", "b1"] = "agent",
+        allow_b1_fallback: bool = False,
         service: Any | None = None,
         service_identity: UUID = DEFAULT_WORKER_SERVICE_IDENTITY,
         checkpoint_store: WorkerCheckpointStore | None = None,
@@ -359,6 +379,8 @@ class AutoHealingWorker:
         self.redis = redis
         self.diagnosis_judge = diagnosis_judge
         self.recovery_judge = recovery_judge
+        self.decision_mode = decision_mode
+        self.allow_b1_fallback = allow_b1_fallback
         self.service = service or W48HealingServiceFacade(
             policy=W48RecoveryPolicy(max_concurrency=max_concurrency, queue_max=queue_max)
         )
@@ -408,6 +430,22 @@ class AutoHealingWorker:
             ).mappings().first()
             return dict(row) if row is not None else None
 
+    def _find_db_pending_r2_attempt_ids(self) -> list[str]:
+        """Find applied attempts awaiting validation, including expired Redis toggles."""
+        store = getattr(self.service, "store", None)
+        if store is None:
+            return []
+        with store.transaction(read_only=True) as db:
+            rows = db.execute(text(
+                "SELECT a.attempt_id FROM public.recovery_attempts a "
+                "JOIN public.incident_logs i ON i.incident_id = a.incident_id "
+                "WHERE a.action = 'bounded_queue_adjust' "
+                "AND a.action_enabled_at IS NOT NULL "
+                "AND a.validation_result = 'pending' AND i.status <> 'closed' "
+                "ORDER BY a.action_enabled_at, a.attempt_id LIMIT 100"
+            )).scalars().all()
+            return [str(value) for value in rows]
+
     async def reconcile_startup(self) -> str | None:
         """워커 부팅·재시작 시 Redis 활성 토글과 DB 예약 상태를 정합성 복구한다(Case A/B/C)."""
         now = _utc(self._clock())
@@ -436,8 +474,8 @@ class AutoHealingWorker:
                 active_key=self.active_key,
                 key_prefix=self.key_prefix,
             )
-            if reconciled.state is not None:
-                self._tracked_applied_attempts.add(str(db_active["attempt_id"]))
+            # Expiry removes the Redis view, but DB validation/rollback is still due.
+            self._tracked_applied_attempts.add(str(db_active["attempt_id"]))
             return reconciled.outcome
 
         attempt_id = record.state.attempt_id
@@ -454,11 +492,14 @@ class AutoHealingWorker:
                 else None
             )
         except ApiError:
-            db_active = None
+            # A failed DB read is not evidence that the Redis toggle is orphaned.
+            logger.warning("startup reservation lookup failed; preserving Redis toggle", exc_info=True)
+            return None
 
         reconciled = await reconcile_r2_with_db_state(
             self.redis,
             db_active_attempt=db_active,
+            claimed_reservation=(reservation if reservation["status"] == "claimed" and db_active is None else None),
             max_concurrency=self.coordinator.max_concurrency,
             queue_max=self.coordinator.queue_max,
             queue_timeout_s=self.coordinator.queue_timeout_s,
@@ -488,6 +529,7 @@ class AutoHealingWorker:
         guard = _ClaimGuard(
             incident_id=incident_id,
             claim_token=claim_token,
+            claimed_at=claim.get("claimed_at"),
             lease_expires_at=claim["lease_expires_at"],
             hold_until=claim.get("hold_until"),
             service=self.service,
@@ -512,6 +554,10 @@ class AutoHealingWorker:
             )
         except ApiError as exc:
             if exc.status == 409:
+                if exc.code in {"POLICY_LIMIT_EXCEEDED", "POLICY_CHANGED", "ACTIVE_PLAN"}:
+                    await self._safe_release_claim(incident_id, claim_token, reason=f"policy_rejected:{exc.code}")
+                    return IncidentCycleReceipt(status="policy_rejected", incident_id=incident_id,
+                                                detail=exc.code)
                 guard.record_claim_lost(exc)
                 return IncidentCycleReceipt(
                     status="claim_lost_409",
@@ -519,6 +565,10 @@ class AutoHealingWorker:
                     hold_limit_reached=guard.hold_limit_reached,
                     detail=f"{exc.code}: {exc.message}",
                 )
+            if exc.code in {"ACTION_NOT_ALLOWED", "EVIDENCE_REQUIRED"}:
+                await self._safe_release_claim(incident_id, claim_token, reason=f"policy_rejected:{exc.code}")
+                return IncidentCycleReceipt(status="policy_rejected", incident_id=incident_id,
+                                            detail=exc.code)
             await self._safe_release_claim(incident_id, claim_token, reason=f"worker_api_error:{exc.code}")
             return IncidentCycleReceipt(
                 status="failed_released",
@@ -576,6 +626,8 @@ class AutoHealingWorker:
     ) -> IncidentCycleReceipt:
         checkpoint = await self.checkpoint_store.load(incident_id)
         reused_checkpoint = False
+        no_candidate_reason: str | None = None
+        diagnosis_timed_out = False
 
         # [D3] Redis 체크포인트가 유실(FLUSHDB/재기동)되었더라도 DB에 이미 커밋된 계획·예약이 있으면
         # 모델을 재호출하거나 새 멱등 키로 중복 제출하지 않고 기존 DB 결정을 그대로 채택한다.
@@ -592,6 +644,12 @@ class AutoHealingWorker:
                     hold_limit_reached=guard.hold_limit_reached,
                     detail="recovered_from_db_recovery_plans",
                 )
+
+        if self.decision_mode == "b1":
+            if checkpoint is not None:
+                return IncidentCycleReceipt(status="policy_rejected", incident_id=incident_id,
+                                            detail="foreign_checkpoint")
+            return await self._submit_b1(incident_id, claim_token, guard)
 
         if checkpoint is not None and (
             checkpoint.get("submission_candidate") is not None or checkpoint.get("diagnosis_record") is not None
@@ -628,6 +686,11 @@ class AutoHealingWorker:
                 raise ClaimLostError("persist_run 중 선점 상실(409)", original_error=guard.lost_error)
 
             diagnosis_record = job.get("diagnosis_record")
+            no_candidate_reason = job.get("reason")
+            diagnosis_timed_out = any(
+                run.get("agent_name") == "diagnosis" and run.get("status") == "timeout"
+                for run in job.get("agent_runs", ())
+            )
             diagnosis_saved = False
             candidate = job.get("submission_candidate")
             idempotency_key_str = None
@@ -676,11 +739,26 @@ class AutoHealingWorker:
         # 2) 제출 후보가 없으면 정상 종료
         if candidate is None:
             await self.checkpoint_store.delete(incident_id)
+            reason = no_candidate_reason
+            if (self.allow_b1_fallback and reason in {
+                "judge_unavailable", "invalid_judgment", "invalid_or_forbidden_action",
+                "unsupported_cause",
+            }):
+                if (_utc(self._clock()) - guard.claimed_at).total_seconds() >= 300:
+                    return IncidentCycleReceipt(status="no_candidate", incident_id=incident_id,
+                                                detail="b1_fallback_time_budget_exhausted")
+                return await self._submit_b1(incident_id, claim_token, guard)
+            status = ("diagnosis_timeout" if diagnosis_timed_out else
+                      "insufficient_sample" if reason == "insufficient_sample" else
+                      "diagnosis_inconclusive" if reason == "invalid_observation" else
+                      "policy_rejected" if reason in {"a18_recheck_rejected", "policy_refresh_unavailable"} else
+                      "no_candidate")
             return IncidentCycleReceipt(
-                status="no_candidate",
+                status=status,
                 incident_id=incident_id,
                 reused_checkpoint=reused_checkpoint,
                 hold_limit_reached=guard.hold_limit_reached,
+                detail=reason,
             )
 
         # 진단이 필요한 후보인데 diagnosis_record가 없으면 제출하지 않음
@@ -725,6 +803,36 @@ class AutoHealingWorker:
             hold_limit_reached=guard.hold_limit_reached,
         )
 
+    async def _submit_b1(self, incident_id: str, claim_token: str,
+                         guard: _ClaimGuard) -> IncidentCycleReceipt:
+        """Use the same claim and A19 gate, with a rule-owned plan and no Agent run."""
+        guard.ensure_active()
+        observation = await asyncio.to_thread(self.service.build_diagnosis_input, incident_id)
+        if not isinstance(observation, dict):
+            return IncidentCycleReceipt(status="insufficient_sample", incident_id=incident_id)
+        initial = await asyncio.to_thread(self.service.allowed_actions, incident_id)
+        current = await asyncio.to_thread(self.service.allowed_actions, incident_id)
+        result = prepare_b1_candidate(
+            observation, initial.model_dump(mode="json"), current.model_dump(mode="json"),
+        )
+        if result["decision"] != "candidate":
+            status = ("insufficient_sample" if result["reason"] == "insufficient_sample" else
+                      "diagnosis_inconclusive" if result["reason"] == "insufficient_diagnosis" else
+                      "policy_rejected")
+            return IncidentCycleReceipt(status=status, incident_id=incident_id, detail=result["reason"])
+        guard.ensure_active()
+        key = uuid5(NAMESPACE_URL, f"noldaga:healing:b1:{incident_id}")
+        receipt = await asyncio.to_thread(
+            self.service.submit_rule_plan, incident_id, result["a19_body"],
+            submitted_by=self.service_identity, idempotency_key=key,
+            request_id=f"hw_b1_{incident_id}", claim_token=claim_token,
+        )
+        return IncidentCycleReceipt(
+            status="rule_submitted", incident_id=incident_id,
+            attempt_id=str(receipt["attempt_id"]) if receipt.get("attempt_id") else None,
+            idempotency_key=str(key),
+        )
+
     async def process_pending_reservations(self, *, limit: int = 50) -> list[R2ExecutionReceipt]:
         """`reserved`/`claimed` 상태의 R2 예약을 선점·적용·복구한다."""
         pending = await asyncio.to_thread(
@@ -753,6 +861,7 @@ class AutoHealingWorker:
     ) -> list[R2ValidationStepReceipt]:
         """적용된 R2 시도를 재검증하고 필요 시 선원복·검증 기록·사건 종료를 수행한다."""
         targets = set(attempt_ids) if attempt_ids is not None else set(self._tracked_applied_attempts)
+        targets.update(await asyncio.to_thread(self._find_db_pending_r2_attempt_ids))
         try:
             record = await get_r2_toggle_record(self.redis, now=_utc(self._clock()), active_key=self.active_key)
             if record is not None:
@@ -845,7 +954,9 @@ def resolve_worker_judges(
     """운영/시험 모드를 분리하고 `APP_ENV=prod`에서 `mock` 판단기 기동을 차단(Fail-closed)한다."""
     resolved_env = (app_env if app_env is not None else os.getenv("APP_ENV", "local")).strip().lower()
     default_mode = "llm" if resolved_env == "prod" else "mock"
-    resolved_mode = (judge_mode if judge_mode is not None else os.getenv("HEALING_JUDGE_MODE", default_mode)).strip().lower()
+    resolved_mode = (judge_mode if judge_mode is not None else os.getenv("HEALING_JUDGE_MODE", "")).strip().lower()
+    if not resolved_mode:
+        resolved_mode = default_mode
 
     if resolved_mode not in {"mock", "llm"}:
         raise ValueError(f"지원하지 않는 HEALING_JUDGE_MODE입니다: {resolved_mode}")
@@ -867,7 +978,14 @@ async def run_worker_forever() -> None:
     identity_raw = os.getenv("HEALING_WORKER_SERVICE_UUID", str(DEFAULT_WORKER_SERVICE_IDENTITY))
     service_identity = UUID(identity_raw)
 
-    diagnosis_judge, recovery_judge = resolve_worker_judges()
+    decision_mode = os.getenv("HEALING_DECISION_MODE", "agent").strip().lower()
+    if decision_mode not in {"agent", "b1"}:
+        raise ValueError("HEALING_DECISION_MODE must be agent or b1")
+    if decision_mode == "b1":
+        # B1 uses checked service evidence and policy; no model is loaded.
+        diagnosis_judge = recovery_judge = lambda _: None
+    else:
+        diagnosis_judge, recovery_judge = resolve_worker_judges()
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -883,6 +1001,8 @@ async def run_worker_forever() -> None:
             redis=redis,
             diagnosis_judge=diagnosis_judge,
             recovery_judge=recovery_judge,
+            decision_mode=decision_mode,
+            allow_b1_fallback=decision_mode == "agent",
             service_identity=service_identity,
         )
         await worker.reconcile_startup()

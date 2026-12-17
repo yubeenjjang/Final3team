@@ -258,6 +258,14 @@ class R2RecoveryCoordinator:
                 detail="adopted_existing_redis_toggle",
             )
 
+        if current >= claimed_at + timedelta(minutes=self._max_minutes(reservation)):
+            # The original Redis receipt may have passed its safety TTL. Its
+            # application time is unknowable, so a fresh toggle would reset
+            # the W48 budget and falsely count a new recovery attempt.
+            return R2ExecutionReceipt(
+                status="apply_uncertain", attempt_id=attempt_id, incident_id=incident_id,
+                detail="claimed_receipt_expired_without_application_record",
+            )
         return await self._apply_claimed_reservation(reservation, is_recovery=True, now=current)
 
     async def _apply_claimed_reservation(

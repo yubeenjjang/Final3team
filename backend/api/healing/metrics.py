@@ -366,21 +366,43 @@ def classify_upstream_status(
 
 def detect(windows: list[dict | None], end: int, threshold: float, state: dict) -> tuple[dict, DetectionInput | None]:
     # A gap or insufficient evidence breaks the observed duration without clearing an open episode.
-    next_state = {"end": end, "since": None, "active": state.get("active", False)}
+    next_state = {"end": end, "since": None, "active": state.get("active", False),
+                  "safety_active": state.get("safety_active", False)}
     if not all(windows):
         return next_state, None
     samples = [sample for window in windows for sample in window["samples"]]
+    safety_count = sum(window.get("rejections", 0) + window.get("timeouts", 0) for window in windows)
+    new_safety_signal = safety_count > 0 and not state.get("safety_active", False)
+    next_state["safety_active"] = safety_count > 0
     if len(samples) < MIN_SAMPLES:
+        if new_safety_signal:
+            return next_state, DetectionInput(
+                from_at=utc(end - 3 * WINDOW), to_at=utc(end), sample_count=len(samples),
+                p95_ms=None, threshold_exceeded_for_s=0, sample_status="insufficient_sample",
+                upstream_status="unknown",
+            )
         return next_state, None
     p95 = percentile(samples, .95)
     if p95 <= threshold:
         next_state["active"] = False
+        if new_safety_signal:
+            return next_state, DetectionInput(
+                from_at=utc(end - 3 * WINDOW), to_at=utc(end), sample_count=len(samples),
+                p95_ms=p95, threshold_exceeded_for_s=0, sample_status="valid",
+                upstream_status=classify_upstream_status(windows, threshold),
+            )
         return next_state, None
 
     since = state.get("since") if state.get("end") == end - WINDOW else None
     next_state["since"] = end if since is None else since
     sustained = end - next_state["since"]
     if sustained < SUSTAIN_SECONDS or next_state["active"]:
+        if new_safety_signal:
+            return next_state, DetectionInput(
+                from_at=utc(end - 3 * WINDOW), to_at=utc(end), sample_count=len(samples),
+                p95_ms=p95, threshold_exceeded_for_s=0, sample_status="valid",
+                upstream_status=classify_upstream_status(windows, threshold),
+            )
         return next_state, None
 
     next_state["active"] = True
@@ -482,6 +504,8 @@ class Collector:
                     "samples": result.samples,
                     "upstream_samples": result.upstream_samples,
                     "upstream_errors": result.upstream_errors,
+                    "rejections": result.metric.rejections,
+                    "timeouts": result.metric.timeouts,
                 }
                 state = json.loads(await self.redis.get(DETECTOR_STATE) or "{}")
                 if self.threshold is not None:
@@ -497,7 +521,11 @@ class Collector:
                             await asyncio.to_thread(
                                 healing.record_detection, detection=detection,
                                 metric_ids=[window["id"] for window in [*prior, saved]],
-                                detection_rule=f"a04_p95_gt_{self.threshold:g}ms_for_30s",
+                                detection_rule=(
+                                    f"a04_p95_gt_{self.threshold:g}ms_for_30s"
+                                    if detection.threshold_exceeded_for_s >= SUSTAIN_SECONDS
+                                    else "a04_rejections_or_timeouts_safety"
+                                ),
                                 failure_domain=domain,
                             )
                         except ValueError:

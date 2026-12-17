@@ -237,7 +237,9 @@ def incident_detail(incident_id: str) -> IncidentDetail:
         arm = simulation["comparison_arm"] if simulation else None
         return IncidentDetail(
             **incident, comparison_arm=arm,
-            responder_type=outcome["responder_type"] if outcome else {"B0": "none", "B1": "rule", "A1": "agent"}.get(arm),
+            responder_type=(outcome["responder_type"] if outcome else
+                            ("agent" if plans[-1]["decided_by"] == "recovery_agent" else "rule")
+                            if plans else {"B0": "none", "B1": "rule", "A1": "agent"}.get(arm)),
             test_mode=incident["injected_test"], offered_load={
                 key: simulation[key] for key in ("offered_requests", "concurrency", "unique_route_keys")
             } if simulation else None,

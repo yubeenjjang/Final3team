@@ -218,7 +218,8 @@ services:
     environment:
       <<: *db-app
       APP_ENV: ${APP_ENV:-local}
-      HEALING_JUDGE_MODE: ${HEALING_JUDGE_MODE:-mock}
+      HEALING_JUDGE_MODE: ${HEALING_JUDGE_MODE:-}
+      HEALING_DECISION_MODE: ${HEALING_DECISION_MODE:-agent}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       REDIS_URL: redis://redis:6379/0

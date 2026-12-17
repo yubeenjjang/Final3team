@@ -79,6 +79,21 @@ def test_insufficient_sample_or_nonconsecutive_windows_restart_duration():
     assert state["since"] == 120 and outcome is None
 
 
+def test_insufficient_samples_keep_rejection_and_timeout_safety_signal_separate():
+    windows = [{"samples": [4500] * 2, "rejections": 1, "timeouts": 0},
+               {"samples": [], "rejections": 0, "timeouts": 1},
+               {"samples": [], "rejections": 0, "timeouts": 0}]
+    state, detection = metrics.detect(windows, 100, 3000, {})
+    assert detection is not None
+    assert detection.sample_status == "insufficient_sample"
+    assert detection.p95_ms is None and detection.threshold_exceeded_for_s == 0
+    assert state["active"] is False and state["safety_active"] is True
+    state, again = metrics.detect(windows, 110, 3000, state)
+    assert again is None  # latch repeated safety windows
+    state, _ = metrics.detect([{"samples": []}] * 3, 120, 3000, state)
+    assert state["safety_active"] is False
+
+
 def test_middleware_uses_shared_collector_without_waiting_for_storage(monkeypatch):
     class Sink:
         def __init__(self):

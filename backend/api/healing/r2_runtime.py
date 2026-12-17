@@ -611,13 +611,9 @@ async def reconcile_r2_with_db_state(
         and record is not None
         and record.state.attempt_id == claimed_reservation.get("attempt_id")
     ):
-        if record.expired:
-            await disable_r2_toggle(
-                redis,
-                attempt_id=record.state.attempt_id,
-                active_key=active_key,
-                key_prefix=key_prefix,
-            )
+        # Preserve the record until execute_reservation() stores the original
+        # enabled_at and performs the expired-toggle rollback. Removing it here
+        # would make a claimed reservation look unapplied and reset its clock.
         return R2ReconcileResult(
             outcome="adopted_existing_toggle",
             attempt_id=record.state.attempt_id,

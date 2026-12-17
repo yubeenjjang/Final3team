@@ -315,7 +315,7 @@ def test_step4_hw01_to_hw08_full_worker_continuous_suite(
                 recovery_judge=r1,
             )
             rec8 = await w8.process_one_incident()
-            assert rec8.status == "no_candidate" and rec8.incident_id == iid8
+            assert rec8.status == "diagnosis_timeout" and rec8.incident_id == iid8
             cnt8 = _incident_counts(engine, iid8)
             assert cnt8["agent_runs"] == 1  # 실패/timeout 상태 보존
             assert cnt8["recovery_plans"] == 0 and cnt8["recovery_reservations"] == 0

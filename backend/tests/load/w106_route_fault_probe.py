@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import math
 import os
@@ -221,14 +222,14 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
         secondary = TimedProvider("kakao", base_delay_s, state, clock)
         service = real_routes.RealRouteService(tmap=lambda: primary, kakao=lambda: secondary, quota=LocalQuota(),
                                                store=RouteStore() if store == "db" else None)
-        original_snapshot = service._control_snapshot
+        original_resolve = service._resolve_query
 
-        def slow_snapshot(festival):  # 서버 안쪽 단계(통제 정보 조회)에 지연을 넣는다
+        async def slow_resolve(record):  # R2 guard 안의 내부 경로 준비 단계에 지연을 넣는다
             if state.internal_s and state.hit():
-                time.sleep(state.internal_s)
-            return original_snapshot(festival)
+                await asyncio.sleep(state.internal_s)
+            return await original_resolve(record)
 
-        service._control_snapshot = slow_snapshot
+        service._resolve_query = slow_resolve
         real_routes.get_service = lambda: service
         pool = [f"{126.9 + index * 0.002:.6f}" for index in range(3)] if scenario == "duplicate_keys" else None
         with TestClient(app) as client, ThreadPoolExecutor(max_workers=256) as executor:
@@ -276,7 +277,7 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
             "tool": "w106_route_fault_probe", "simulation_id": sim_id, "comparison_arm": "B0",
             "scenario": scenario, "seed": seed, "offered_rps": rps, "phase_s": phase_s, "window_s": window_s,
             "phases": list(PHASES), "fault": {"type": fault, "delay_s": fault_delay_s, "ratio": fault_ratio, "phase": "fault",
-                                "ratio_unit": "공급원 호출 또는 통제 정보 조회 1회"},
+                                "ratio_unit": "공급원 호출 또는 R2 보호 구간의 내부 경로 준비 1회"},
             "base_provider_delay_s": base_delay_s, "completion_limit_s": COMPLETION_LIMIT_S,
             "cache_state": "cold", "route_store": store, "upstream": "mock_adapter", "code_version": commit,
             "festival_id": festival_id, "started_at": t0_wall.isoformat(),
@@ -290,8 +291,8 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
                 "queue_depth": "미확인(서버만 알 수 있음)",
             },
             "limitations": ("측정기 관측값이며 서버 DB 지표(route_query_metrics)가 아님. internal_p95_ms는 "
-                            "완료 시간에서 같은 목적지의 공급원 호출 시간을 뺀 추정치. internal_delay는 서버의 통제 정보 조회 "
-                            "단계 1회마다 들어가며, 접수와 결과 조회에서 각각 거치므로 지연이 주입값보다 크게 보일 수 "
+                            "완료 시간에서 같은 목적지의 공급원 호출 시간을 뺀 추정치. internal_delay는 R2 보호 구간의 "
+                            "경로 준비 단계에 들어가며, R2 조치의 적용 범위와 일치함. 지연이 주입값보다 크게 보일 수 "
                             "있음. queue_depth는 서버만 알 수 "
                             "있어 비움. 외부 API·DB 저장 미포함"),
         },
