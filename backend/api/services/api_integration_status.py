@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api.providers.traffic_incidents import utic_enabled
 from shared.db.session import service_db_session
 
-Mode = Literal["live", "mock", "not_configured", "worker"]
+Mode = Literal["live", "mock", "not_configured", "worker", "unused"]
 Observation = Literal["unknown", "running", "success", "partial", "failed", "unavailable"]
 
 
@@ -59,8 +59,16 @@ def _configured_integrations() -> list[IntegrationStatus]:
     assistant_mode: Mode = (
         "worker" if assistant == "db" else _mode(assistant == "openai", "OPENAI_API_KEY")
     )
+    bus_crowd = os.environ.get("BUS_CROWD_PROVIDER", "mock")
+    bus_crowd_mode: Mode = "unused"
+    if route != "kakao_car":
+        if bus_crowd == "mock":
+            bus_crowd_mode = "mock"
+        elif bus_crowd == "real" and route == "real":
+            bus_crowd_mode = _mode(True, public_key)
+
     integrations = (
-        ("tmap", "TMAP", "대중교통 귀가 경로", _mode(route == "real", "TMAP_APP_KEY")),
+        ("tmap", "TMAP", "대중교통 귀가 경로", _mode(route == "real", "TMAP_APP_KEY", disabled="unused" if route == "kakao_car" else "mock")),
         ("kakao_mobility", "카카오모빌리티", "차량 귀가 경로", _mode(route in {"real", "kakao_car"}, kakao_key)),
         ("kakao_places", "카카오 로컬", "주변 편의시설", _mode(
             os.environ.get("FACILITIES_PROVIDER") == "real", kakao_key,
@@ -85,9 +93,7 @@ def _configured_integrations() -> list[IntegrationStatus]:
         )),
         ("seoul_subway", "서울시 지하철", "지하철 도착", _mode(public_transit, "SEOUL_SUBWAY_API_KEY")),
         ("tago", "TAGO", "지역 버스 도착", _mode(public_transit, public_key)),
-        ("bus_crowd", "공공데이터포털", "버스 차내 혼잡도", _mode(
-            os.environ.get("BUS_CROWD_PROVIDER") == "real", public_key,
-        )),
+        ("bus_crowd", "공공데이터포털", "버스 차내 혼잡도", bus_crowd_mode),
         ("kma", "기상청", "축제 날씨", _mode(os.environ.get("WEATHER_PROVIDER") == "real", public_key)),
         ("visit_forecast", "한국관광공사", "방문 예측", _mode(
             os.environ.get("VISIT_FORECAST_PROVIDER") == "real", public_key,

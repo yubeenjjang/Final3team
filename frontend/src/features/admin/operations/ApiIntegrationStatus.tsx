@@ -7,6 +7,7 @@ const modes = {
   live: "실제 연동 설정",
   mock: "모의 모드",
   not_configured: "미설정",
+  unused: "미사용",
   worker: "별도 작업 환경",
 };
 

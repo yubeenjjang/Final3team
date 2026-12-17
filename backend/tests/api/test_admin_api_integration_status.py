@@ -81,3 +81,22 @@ def test_admin_can_read_modes_when_collection_history_is_unavailable(client, act
     rows = {row["id"]: row for row in response.json()}
     assert rows["tmap"]["mode"] == "mock"
     assert rows["tourapi"]["observation"] == rows["seoul_culture"]["observation"] == "unavailable"
+
+
+@pytest.mark.parametrize(("route", "bus", "key", "tmap_mode", "bus_mode"), [
+    ("kakao_car", "real", "fixture-key", "unused", "unused"),
+    ("kakao_car", "mock", "fixture-key", "unused", "unused"),
+    ("mock", "real", "fixture-key", "mock", "unused"),
+    ("mock", "mock", "", "mock", "mock"),
+    ("real", "real", "fixture-key", "live", "live"),
+    ("real", "real", "", "live", "not_configured"),
+])
+def test_route_configuration_controls_provider_usage(monkeypatch, route, bus, key, tmap_mode, bus_mode):
+    monkeypatch.setenv("ROUTE_PROVIDER", route)
+    monkeypatch.setenv("BUS_CROWD_PROVIDER", bus)
+    monkeypatch.setenv("TMAP_APP_KEY", "fixture-key")
+    monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", key)
+
+    modes = {row.id: row.mode for row in status._configured_integrations()}
+    assert modes["tmap"] == tmap_mode
+    assert modes["bus_crowd"] == bus_mode
