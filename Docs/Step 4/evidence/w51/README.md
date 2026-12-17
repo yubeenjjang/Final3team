@@ -80,4 +80,6 @@ W48 정책 1절은 "표본 미달 창은 거절·시간 초과를 별도 안전 
 | `runs/b0_*.server.json` | 서버가 저장한 10초 창(`route_query_metrics`) |
 | `runs/b0_*.incidents.json` | 서버가 만든 사건(`incident_logs`) |
 | `runs/META.json`, `META2.json` | 코드 커밋과 실행 시작 시각 |
+| `b1/README.md` | **12/17 후속:** B1(규칙 판단 자동 복구) 시범 4회 경과와 B0·B1 본 실행 결과표. 장애를 R2 보호 구간 안의 내부 경합으로 바꿔서 이 문서의 B0 수치와 바로 비교하지 않음 |
+| `scripts/b1_trial.sh` | B0·B1 1회 실행(워커 포함), b1/README.md 4절 조건 |
 | `scripts/` | 다시 돌리는 법: `setup.sh`(일회용 DB·Redis, 임시 비밀번호 생성) → `batch.sh` → `analyze.py` → `teardown.sh`. 저장소 `.env`를 읽지 않도록 이 폴더를 복사한 곳에서 실행 |
