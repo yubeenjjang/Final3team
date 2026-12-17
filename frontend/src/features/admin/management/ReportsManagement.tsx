@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiPost } from "@/lib/api/client";
+import styles from "./InlineDetails.module.css";
 import {
   ManagementScreen, Pagination, ResourceView, SubmitForm, displayTime,
   inputClass, panelClass, secondaryButton, useAdminResource,
@@ -25,15 +26,66 @@ type Report = {
 type ReportDetail = {
   report: Report; room: { room_id: string; name: string | null } | null;
   message: { body: string | null } | null; access_id: number | null;
+  moderation?: {
+    action: string | null; note: string | null; handled_by: string | null;
+    handler_name: string | null; handled_at: string | null;
+  } | null;
 };
 
-export function ReportsManagement() {
+export function ReportsManagement({ initialReportId = null }: { initialReportId?: string | null }) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialReportId);
   const [notice, setNotice] = useState("");
   const list = useAdminResource<{ items: Report[] }>("/admin/reports", { status: status || undefined, page });
   const detail = useAdminResource<ReportDetail>(selected ? "/admin/reports" : null, { report_id: selected });
+
+  const expanded = selected && <div key={selected} className={styles.expand}><div>
+    <section id="report-details" className={panelClass} aria-label="신고 상세">
+        <ResourceView {...detail}>{({ report, room, message, access_id, moderation }) => {
+          const target = targets[report.target_type];
+          return (
+            <>
+              <h2 className="text-lg font-bold">신고 상세</h2>
+              <p className="break-all text-sm">{target.title} · {report.target_id} · {reasons[report.reason]}</p>
+              {room && <p className="text-sm">채팅방 {room.name ?? room.room_id}</p>}
+              {message && <blockquote className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm">{message.body ?? "표시할 메시지 내용이 없습니다."}</blockquote>}
+              {access_id !== null && <p className="text-xs text-slate-600">열람 기록 {access_id}</p>}
+              {report.status === "received" || report.status === "reviewing" ? (
+                <SubmitForm key={report.report_id} label="신고 처리" perform={async fields => {
+                  const result = await apiPost<{ status: "actioned" | "dismissed" }>("/admin/reports", {
+                    report_id: report.report_id, action: fields.get("action"), note: String(fields.get("note")).trim(),
+                  });
+                  setNotice(`${report.report_id} 신고를 ${statuses[result.status]} 처리했습니다.`);
+                  detail.reload();
+                  list.reload();
+                }}>
+                  <label className="block text-sm font-semibold">조치
+                    <select className={`ml-2 ${inputClass}`} name="action" defaultValue="" required>
+                      <option value="" disabled>선택</option>
+                      <option value={target.action}>{target.label}</option>
+                      <option value="dismiss">기각</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-sm font-semibold">처리 사유
+                    <textarea name="note" className={inputClass} required maxLength={500} />
+                  </label>
+                </SubmitForm>
+              ) : <dl className="grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-2">
+                <div><dt className="font-semibold">처리 결과</dt><dd>{statuses[report.status]}</dd></div>
+                <div><dt className="font-semibold">실제 조치</dt><dd>{moderation?.action === "dismiss" ? "기각"
+                  : moderation?.action === target.action ? target.label : moderation?.action ?? "기록 없음"}</dd></div>
+                <div><dt className="font-semibold">처리자</dt><dd className="break-all">{moderation?.handler_name ?? moderation?.handled_by ?? "기록 없음"}</dd></div>
+                <div><dt className="font-semibold">처리 시각</dt><dd>{moderation?.handled_at ? displayTime(moderation.handled_at) : "기록 없음"}</dd></div>
+                <div className="sm:col-span-2"><dt className="font-semibold">처리 사유</dt>
+                  <dd className="whitespace-pre-wrap break-words">{moderation?.note ?? "기록 없음"}</dd>
+                </div>
+              </dl>}
+            </>
+          );
+        }}</ResourceView>
+    </section>
+  </div></div>;
 
   return (
     <ManagementScreen title="신고 관리">
@@ -52,18 +104,23 @@ export function ReportsManagement() {
         </label>
         <ResourceView {...list}>{({ items }) => (
           <>
+            {selected && !items.some(report => report.report_id === selected) && expanded}
             {items.length === 0 && <p className="text-sm text-slate-600">조회된 신고가 없습니다.</p>}
             <ul className="divide-y divide-slate-100">
               {items.map(report => (
-                <li key={report.report_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="font-semibold">{targets[report.target_type].title} · {reasons[report.reason]}</p>
-                    <p className="text-sm text-slate-600">{statuses[report.status]} · {displayTime(report.created_at)} · {report.report_id}</p>
+                <li key={report.report_id} className="space-y-3 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">{targets[report.target_type].title} · {reasons[report.reason]}</p>
+                      <p className="text-sm text-slate-600">{statuses[report.status]} · {displayTime(report.created_at)} · {report.report_id}</p>
+                    </div>
+                    <button type="button" className={secondaryButton} aria-expanded={selected === report.report_id}
+                      aria-controls={selected === report.report_id ? "report-details" : undefined} onClick={() => {
+                        setSelected(selected === report.report_id ? null : report.report_id);
+                        setNotice("");
+                      }}>{selected === report.report_id ? "상세 닫기" : "상세 보기"}</button>
                   </div>
-                  <button type="button" className={secondaryButton} aria-pressed={selected === report.report_id} onClick={() => {
-                    setSelected(report.report_id);
-                    setNotice("");
-                  }}>상세 보기</button>
+                  {selected === report.report_id && expanded}
                 </li>
               ))}
             </ul>
@@ -71,41 +128,7 @@ export function ReportsManagement() {
           </>
         )}</ResourceView>
       </section>
-      {selected && <section className={panelClass} aria-label="신고 상세">
-        <ResourceView {...detail}>{({ report, room, message, access_id }) => {
-          const target = targets[report.target_type];
-          return (
-            <>
-              <h2 className="text-lg font-bold">신고 상세</h2>
-              <p className="break-all text-sm">{target.title} · {report.target_id} · {reasons[report.reason]}</p>
-              {room && <p className="text-sm">채팅방 {room.name ?? room.room_id}</p>}
-              {message && <blockquote className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm">{message.body ?? "표시할 메시지 내용이 없습니다."}</blockquote>}
-              {access_id !== null && <p className="text-xs text-slate-600">열람 기록 {access_id}</p>}
-              {report.status === "received" || report.status === "reviewing" ? (
-                <SubmitForm key={report.report_id} label="신고 처리" perform={async fields => {
-                  const result = await apiPost<{ status: "actioned" | "dismissed" }>("/admin/reports", {
-                    report_id: report.report_id, action: fields.get("action"), note: String(fields.get("note")).trim(),
-                  });
-                  setNotice(`${report.report_id} 신고를 ${statuses[result.status]} 처리했습니다.`);
-                  setSelected(null);
-                  list.reload();
-                }}>
-                  <label className="block text-sm font-semibold">조치
-                    <select className={`ml-2 ${inputClass}`} name="action" defaultValue="" required>
-                      <option value="" disabled>선택</option>
-                      <option value={target.action}>{target.label}</option>
-                      <option value="dismiss">기각</option>
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-sm font-semibold">처리 사유
-                    <textarea name="note" className={inputClass} required maxLength={500} />
-                  </label>
-                </SubmitForm>
-              ) : <p className="text-sm font-semibold">{statuses[report.status]}</p>}
-            </>
-          );
-        }}</ResourceView>
-      </section>}
+
     </ManagementScreen>
   );
 }

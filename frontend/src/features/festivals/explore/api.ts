@@ -5,7 +5,7 @@ import { listMockFestivals } from "./mockFestivals";
 export type FestivalListItem = components["schemas"]["FestivalListItem"];
 export type FestivalPage = components["schemas"]["FestivalPage"];
 export type RecommendedFestivalItem = FestivalListItem & {
-  score: number;
+  score: number | null;
   applied_tags: string[];
   recommendation_reason: string[];
 };

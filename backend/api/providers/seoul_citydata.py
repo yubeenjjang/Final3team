@@ -40,15 +40,19 @@ class PopulationReading:
 
 
 class SeoulCityData:
-    def __init__(self, *, transport: httpx2.AsyncBaseTransport | None = None) -> None:
+    def __init__(self, *, transport: httpx2.AsyncBaseTransport | None = None,
+                 isolated_trial: bool = False) -> None:
+        if isolated_trial and transport is None:
+            raise ValueError("A local trial requires an isolated transport")
         self._transport = transport
+        self._isolated_trial = isolated_trial
 
     async def fetch(self, area_code: str, quota: QuotaGuard, *, on_request=None) -> PopulationReading:
-        key = os.environ.get("SEOUL_OPEN_API_KEY")
+        key = "local-test" if self._isolated_trial else os.environ.get("SEOUL_OPEN_API_KEY")
         if not key:
             raise CityDataError("서울시 혼잡 조회 키 설정을 확인해 주세요.", retryable=False)
         try:
-            acquired = await asyncio.to_thread(quota.try_acquire, "seoul_citydata")
+            acquired = self._isolated_trial or await asyncio.to_thread(quota.try_acquire, "seoul_citydata")
         except (OSError, ValueError, TypeError, KeyError):
             raise CityDataError("서울시 혼잡 조회 한도를 확인할 수 없어요.", retryable=False) from None
         if not acquired:

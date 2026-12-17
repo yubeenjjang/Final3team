@@ -77,7 +77,7 @@ async function listLegacyCompanionFeed(
   const tasks = festivals.flatMap((festival) =>
     statuses.map((status) => ({ festival, status })),
   );
-  const items: CompanionFeedPostItem[] = [];
+  const items = new Map<string, CompanionFeedPostItem>();
   let cursor = 0;
 
   async function worker() {
@@ -90,7 +90,7 @@ async function listLegacyCompanionFeed(
         signal,
       );
       response.items.forEach((post) => {
-        items.push({
+        items.set(post.post_id, {
           ...post,
           festival_id: task.festival.festival_id,
           festival_name: task.festival.name,
@@ -105,7 +105,7 @@ async function listLegacyCompanionFeed(
   await Promise.all(
     Array.from({ length: Math.min(6, tasks.length) }, () => worker()),
   );
-  return items;
+  return [...items.values()];
 }
 
 function getKstDateString(date: Date, dayOffset = 0) {
@@ -156,7 +156,7 @@ export function CompanionsView({
   const [selectedFestivalId, setSelectedFestivalId] = useState(initialFestivalId ?? "");
   const [browseFestivalSearch, setBrowseFestivalSearch] = useState("");
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [regionFilter, setRegionFilter] = useState<RegionFilter>("ALL");
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("all");
   const [conditionFilter, setConditionFilter] = useState<ConditionFilter>("all");

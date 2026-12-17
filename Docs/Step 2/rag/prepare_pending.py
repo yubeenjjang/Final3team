@@ -67,6 +67,9 @@ def prepare(path: Path, category: str) -> list[dict]:
             raise ValueError(f"{path.name}: empty section {section_id}")
         key = metadata["document_key"]
         extra = {}
+        chunk_scope = {}
+        if category == "accessibility" and text.startswith("**적용 지역:** 서울\n"):
+            chunk_scope["region"] = "seoul"
         if category == "festival_guide":
             refs = set(RECORD_REF.findall(text))
             if len(refs) != 1 or not refs <= editions.keys():
@@ -80,6 +83,7 @@ def prepare(path: Path, category: str) -> list[dict]:
             "content": content,
             "checksum": hashlib.sha256(content.encode("utf-8")).hexdigest(),
             "source_urls": list(dict.fromkeys(HTTPS.findall(content))),
+            **chunk_scope,
         }
         record = records.setdefault(
             key, {"metadata": metadata | extra | {"document_key": key}, "chunks": []}

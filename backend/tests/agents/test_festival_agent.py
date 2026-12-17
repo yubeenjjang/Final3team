@@ -471,3 +471,84 @@ def test_run_propagates_http_status_for_worker_retry_policy(monkeypatch):
 
     with pytest.raises(httpx2.HTTPStatusError):
         festival_agent.run(job, lambda _: None)
+
+
+@pytest.mark.parametrize(("tool", "requested_id", "available"), [
+    ("get_weather", "fst_seoul", True),
+    ("get_crowd", "fst_seoul", False),
+    ("get_weather", "fst_unverified", False),
+])
+def test_recommendation_with_extra_information_preserves_verified_candidates(
+    monkeypatch, tool, requested_id, available,
+):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
+    question = (
+        "이번 주말 축제 추천해줘 나는 서울에 있는곳으로 친구랑 갈껀데 "
+        + ("날씨도 알려줘" if tool == "get_weather" else "혼잡도도 알려줘")
+    )
+    completion_messages = [
+        {"tool_calls": [{
+            "id": "search", "type": "function",
+            "function": {"name": "search_festivals", "arguments": '{"region":"서울"}'},
+        }]},
+        {"tool_calls": [{
+            "id": "extra", "type": "function",
+            "function": {"name": tool, "arguments": json.dumps({"festival_id": requested_id})},
+        }]},
+        {"content": "서울빛 축제를 추천해요. " + (
+            "토요일 예보는 맑아요." if available else "추가 정보는 확인하지 못했어요."
+        )},
+    ]
+    fake_client = FakeClient([
+        response({"choices": [{"message": message}]}) for message in completion_messages
+    ])
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: fake_client)
+    calls = []
+
+    def execute(name, args):
+        calls.append(name)
+        if name == "search_festivals":
+            assert args["region"] == "SEOUL"
+            assert (args["date_from"], args["date_to"]) == ("2026-12-19", "2026-12-20")
+            return {"ok": True, "data": {"items": [
+                {"festival_id": "fst_seoul", "name": "서울빛 축제", "venue_name": "광장",
+                 "start_date": "2026-12-18", "end_date": "2026-12-20"},
+            ]}}
+        assert args["festival_id"] == "fst_seoul"
+        if available:
+            return {"ok": True, "data": {"forecast": [{"date": "2026-12-19", "sky": "맑음"}]}}
+        return {"ok": False, "error": {"code": "UPSTREAM_UNAVAILABLE"}}
+
+    monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *args, **kwargs: SimpleNamespace(execute=execute))
+    job = SimpleNamespace(query=AssistantRequest(
+        request_id="assistant-mixed-recommendation", message=question, reference_date="2026-12-17",
+    ))
+    result = festival_agent.run(job, lambda _: None)
+
+    assert calls == (["search_festivals", tool] if requested_id == "fst_seoul" else ["search_festivals"])
+    assert "서울빛 축제를 추천" in result["answer"]
+    assert "축제를 먼저 선택" not in result["answer"]
+    assert "selected_festival_id" not in result
+    tool_result = json.loads(fake_client.calls[-1][1]["json"]["messages"][-1]["content"])
+    if available:
+        assert tool_result["data"]["forecast"][0]["sky"] == "맑음"
+    else:
+        assert tool_result["ok"] is False
+        assert "추가 정보는 확인하지 못했어요" in result["answer"]
+
+
+def test_emergency_in_mixed_recommendation_skips_festival_lookup(monkeypatch):
+    from agents.rag.assistant_chat import run_with_knowledge
+
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+
+    def unexpected_lookup(*args):
+        pytest.fail("긴급 안내 전에 축제를 조회했습니다.")
+
+    job = SimpleNamespace(query=AssistantRequest(
+        request_id="assistant-emergency-recommendation",
+        message="이번 주말 서울 축제 추천해줘. 지금 인파에 떠밀려서 빠져나가기 어렵고 숨이 막혀요.",
+    ))
+    result = run_with_knowledge(job, unexpected_lookup, SimpleNamespace(run=unexpected_lookup))
+    assert "119" in result.answer
+    assert not result.used_tools

@@ -124,6 +124,26 @@ class CrowdResilienceTests(unittest.TestCase):
         facilities.assert_not_awaited()
         self.assertEqual(result["layers"]["population"]["reason"], "layer_disabled")
 
+    def test_road_only_map_skips_population_and_returns_roads(self):
+        festival = SimpleNamespace(region_code="SEOUL", lat=37.57, lng=126.98)
+        road = {"properties": {"link_id": "fixture-road", "observed_at": NOW.isoformat()}}
+        roads = AsyncMock(return_value={"status": "ok", "features": [road]})
+        with patch.object(crowd_map, "find_festival", new=AsyncMock(return_value=festival)), \
+             patch.object(crowd_map, "approved_area_codes", return_value={AREA.code}), \
+             patch.object(crowd_map, "needs_human_review", return_value=True), \
+             patch.object(crowd_map, "load_catalog", return_value=SimpleNamespace(areas=(AREA,), source_url="test")), \
+             patch.object(crowd_map.seoul_crowd, "get_service") as population, \
+             patch.object(crowd_map.seoul_road_traffic, "uses_real_roads", return_value=True), \
+             patch.object(crowd_map.seoul_road_traffic, "get_service", return_value=SimpleNamespace(get_area=roads)):
+            result = asyncio.run(crowd_map.get_crowd_map(
+                "fst_000001", include_population=False, include_roads=True, include_metro_access=False,
+            ))
+        population.assert_not_called()
+        roads.assert_awaited_once_with(AREA.code)
+        self.assertEqual(result["layers"]["population"]["reason"], "layer_disabled")
+        self.assertEqual(result["layers"]["road_traffic"]["status"], "ok")
+        self.assertEqual(result["layers"]["road_traffic"]["features"], [road])
+
     def test_recent_success_survives_temporary_source_failure_only_within_45_minutes(self):
         clock = [0.0]
         current = [NOW]

@@ -25,6 +25,11 @@ _COMPANION_PATH = re.compile(
 
 _ADMIN_NOTICE_PATH = re.compile(r"/api/v1/admin/notices(?:/[^/]+(?:/(review|end))?)?/?")
 _ADMIN_RAG_PATH = re.compile(r"/api/v1/admin/rag-documents(?:/[^/]+(?:/(review))?)?/?")
+_ADMIN_INCIDENT_PATH = re.compile(r"/api/v1/admin/incidents/[^/]+(?:/(allowed-actions|recovery-plans))?/?")
+_ADMIN_OPERATION_PATHS = frozenset(
+    "/api/v1/admin/" + path
+    for path in ("audit-logs", "companions", "incidents", "members", "providers", "route-metrics")
+)
 
 ADMIN_FESTIVALS_PATH = "/api/v1/admin/festivals"
 ADMIN_REVIEW_PATH = ADMIN_FESTIVALS_PATH + "/review-queue"
@@ -123,6 +128,16 @@ def admin_festival_endpoint(path: str) -> str | None:
     return None
 
 
+def admin_operation_endpoint(path: str) -> str | None:
+    normalized = path.rstrip("/")
+    if normalized in _ADMIN_OPERATION_PATHS:
+        return normalized
+    incident = _ADMIN_INCIDENT_PATH.fullmatch(path)
+    if incident:
+        return "/api/v1/admin/incidents/{incident_id}" + ("/" + incident[1] if incident[1] else "")
+    return None
+
+
 def private_endpoint(path: str) -> str | None:
     route = _ROUTE_PATH.fullmatch(path)
     if route:
@@ -133,7 +148,7 @@ def private_endpoint(path: str) -> str | None:
     normalized = path.rstrip("/")
     if normalized in REPORT_PATHS or normalized in (ADMIN_REVIEW_PATH, RECOMMENDED_FESTIVALS_PATH):
         return normalized
-    return admin_festival_endpoint(path) or admin_notice_endpoint(path) or admin_rag_document_endpoint(path) or assistant_endpoint(path) or auth_endpoint(path) or me_endpoint(path) or friends_endpoint(path) or companion_endpoint(path) or chat_endpoint(path)
+    return admin_festival_endpoint(path) or admin_notice_endpoint(path) or admin_rag_document_endpoint(path) or admin_operation_endpoint(path) or assistant_endpoint(path) or auth_endpoint(path) or me_endpoint(path) or friends_endpoint(path) or companion_endpoint(path) or chat_endpoint(path)
 
 
 class _PrivateRequestFilter(logging.Filter):

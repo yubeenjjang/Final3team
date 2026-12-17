@@ -39,13 +39,18 @@ def store_chat_draft(connection, record: dict, *, review: dict, embedding_versio
     if category == "app_guide" and (not app_version or effective_from is None):
         raise ValueError("app guide requires deployment version and effective date")
     if checked_license == "verified":
-        _, _, recheck = prepare_provenance(key, bases)
+        _, checked_sources, recheck = prepare_provenance(key, bases)
         if recheck is None or effective_from is None:
             raise ValueError("verified material needs effective and source review dates")
+        if category == "app_guide" and url not in {source["url"] for source in checked_sources}:
+            raise ValueError("the published app guide URL must be a reviewed basis source")
     chunks = record["chunks"]
     ids = [item["section_id"] for item in chunks]
     if not ids or len(ids) != len(set(ids)):
         raise ValueError("unique question sections are required")
+    if any("region" in item and (category != "accessibility" or item["region"] != "seoul")
+           for item in chunks):
+        raise ValueError("invalid accessibility region")
     content = [item["content"] for item in chunks]
     vectors, _ = embed(content, api_key)
     return store_pending_document(
@@ -58,7 +63,10 @@ def store_chat_draft(connection, record: dict, *, review: dict, embedding_versio
         chunk_metadata=[{
             "section_id": item["section_id"], "knowledge_category": category,
             "document_version": metadata["document_version"], "scope": metadata["scope"],
-            "license_status": checked_license, "source_urls": item["source_urls"], **edition,
+            "license_status": checked_license,
+            "source_urls": item["source_urls"] or ([url] if category == "app_guide" else []),
+            **({"region": item["region"]} if "region" in item else {}),
+            **edition,
         } for item in chunks],
     )
 
