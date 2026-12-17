@@ -1,5 +1,5 @@
 {
-  "status": "공통 감지 자료 작성 완료·팀 복구 미실행",
+  "status": "공통 감지 완료·별도 워커 제어 증빙 연결·실제 서비스 복구 미검증",
   "source_commit": "dd61d0952749ee7963bde24220d1be5ede023033",
   "source_url": "https://github.com/logpai/loghub/blob/dd61d0952749ee7963bde24220d1be5ede023033/Proxifier/Proxifier_2k.log_structured.csv",
   "source_sha256": "5aa88821bb217d82c3a964cbe9fdb0d67f235b0538ac164ef0a87e0ced4f2715",
@@ -10,18 +10,29 @@
   "notes": [
     "원 감지 실행과 화면 재실행은 시각이 다른 별도 실행이며 표본과 규칙은 동일",
     "결과표는 loghub_감지결과.json, 캡처는 loghub-screen-run.json에 대응",
-    "실제 복구 성공률·복구 시간은 미산출"
+    "실제 복구 성공률·복구 시간은 미산출",
+    "별도 워커 제어 증빙은 합성 지표 시험이며 공통 로그 감지와 연속 실행이 아님"
   ],
   "files": [
     {
       "name": "DATA-SPEC-LOGHUB.xlsx",
-      "sha256": "4f25d06d7471f4752e880ea246fb91fd63f78a63d59ab7ea57a451806d04bd28",
-      "bytes": 10146
+      "sha256": "95d089617965f83ac3f1aebd9da2b6491bad982ddb13308283e656fb385cfbd6",
+      "bytes": 10188
     },
     {
       "name": "EVID-LOGHUB-REPLAY.jpg",
       "sha256": "c0a04c7db59e1630d323b6bdc70dbbc5ef4c545b7ea82a881e863b203aca1c6b",
       "bytes": 92142
+    },
+    {
+      "name": "LOGHUB-RESULTS.xlsx",
+      "sha256": "1d88fa9ff3474ddc27c24b90c61b9f64ee072c4e3b19fa640c4d256f75de3ccb",
+      "bytes": 6610
+    },
+    {
+      "name": "loghub-screen-run.json",
+      "sha256": "611eea59fa39e1849ad4647e6cef2cd46eb6f1e1595e4a22b2330a43644e5d68",
+      "bytes": 2019
     },
     {
       "name": "loghub_감지결과.json",
@@ -34,14 +45,63 @@
       "bytes": 16413
     },
     {
-      "name": "LOGHUB-RESULTS.xlsx",
-      "sha256": "246fe11447d6c04d79b1ceb1a3252d28c8e5734964a2ea64bef3532bb542c5ec",
-      "bytes": 5471
+      "name": "README.md",
+      "sha256": "79d6cb4f0fa580062531519f57a356bc31ffea4274cd3ff6de2685bdfb202575",
+      "bytes": 4186
     },
     {
-      "name": "loghub-screen-run.json",
-      "sha256": "611eea59fa39e1849ad4647e6cef2cd46eb6f1e1595e4a22b2330a43644e5d68",
-      "bytes": 2019
+      "name": "worker_evidence/Healing_Worker_dd6a666_재현.md",
+      "sha256": "a7bcc985a5a7311b47a1897659454ab35106b4f56d94d795628857c21d4c7a24",
+      "bytes": 4272
+    },
+    {
+      "name": "worker_evidence/Healing_Worker_dd6a666_재현_출력.txt",
+      "sha256": "52222af685af296f36e8bf67c99f4e1257cef0f380ea1e81c07b471ff3a6657a",
+      "bytes": 1527
+    },
+    {
+      "name": "worker_evidence/Healing_Worker_실제시간_검증.md",
+      "sha256": "1170477b866e673c044f15adcc0f16f740950e506485d15eaae0ff9e5e9fa5a8",
+      "bytes": 3467
+    },
+    {
+      "name": "worker_evidence/Healing_Worker_실제시간_결과.json",
+      "sha256": "000a2edb38eab0c251e7e3473923910d43b2e0303991b3ff2931aeae5ab18eb6",
+      "bytes": 11268
+    },
+    {
+      "name": "worker_evidence/Healing_Worker_실제시간_시험.py",
+      "sha256": "98be430982a4825c3922685b039b5bf42c2db25d69806f9925eaa9181395eadf",
+      "bytes": 6356
+    },
+    {
+      "name": "worker_evidence/Healing_Worker_실제시간_출력.txt",
+      "sha256": "f67e7e3755a0d9a9b5773e582a416cb86ea6fceb02a1e69e3fb4d05fe450984b",
+      "bytes": 9631
     }
-  ]
+  ],
+  "worker_control_evidence": {
+    "code_commit": "dd6a666cdf3167846109fb1424571cc96de88f25",
+    "evidence_commit": "d1982a6",
+    "regression_evidence_commit": "8c41b3d",
+    "regression_passed": 84,
+    "mode": "real_elapsed_time_fixed_judges_synthetic_metrics",
+    "chained_from_loghub": false,
+    "observed_service_metrics": false,
+    "live_model_calls": 0,
+    "route_api_calls": 0,
+    "normal_sustain_seconds": 300,
+    "elapsed_seconds": 307.919,
+    "final_mode": "normal_recovered",
+    "incident_status": "closed",
+    "final_counts": {
+      "agent_runs": 2,
+      "incident_diagnostics": 1,
+      "recovery_plans": 1,
+      "recovery_reservations": 1,
+      "recovery_attempts": 1
+    },
+    "service_recovery_success_rate": null,
+    "service_mttr_seconds": null
+  }
 }
