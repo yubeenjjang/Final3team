@@ -81,11 +81,15 @@ class RequestObservation:
     started: float
     clock: float
     rejected: bool = False
+    r2_shed_reason: str | None = None
     upstream_elapsed_ms: float = 0.0
 
     def emit(self, kind: str, **details) -> None:
         if kind == "result" and details.get("status") == "rejected":
             self.rejected = True
+            reason = details.get("reason")
+            if isinstance(reason, str) and reason.startswith("r2_"):
+                self.r2_shed_reason = reason
         self.sink.emit(self, kind, details)
 
     def elapsed_ms(self) -> float:
@@ -128,6 +132,7 @@ class RouteMetricsMiddleware:
                     status=message["status"],
                     ms=observation.elapsed_ms(),
                     rejected=observation.rejected,
+                    r2_shed_reason=observation.r2_shed_reason,
                 )
             await send(message)
 
@@ -187,6 +192,9 @@ class Window:
     samples: list[float]
     upstream_samples: list[float] = field(default_factory=list)
     upstream_errors: int = 0
+    r2_shed_count: int = 0
+    r2_queue_timeouts: int = 0
+    r2_overloaded: int = 0
 
 
 def _peak(spans: list[tuple[float, float]], start: int) -> int:
@@ -212,6 +220,9 @@ def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
 
     samples, internal, upstream, queue_depths, keys = [], [], [], [], []
     upstream_errors = 0
+    r2_shed_count = 0
+    r2_queue_timeouts = 0
+    r2_overloaded = 0
     counts = dict(offered_requests=0, accepted_count=0, valid_completed_count=0, rejections=0,
                   errors=0, timeouts=0, backend_execution_count=0, shared_request_count=0, cache_hits=0)
     for phases in requests.values():
@@ -235,10 +246,23 @@ def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
         if phases["internal"]:
             internal.append(round(sum(sample["ms"] for sample in phases["internal"]), 3))
         if status >= 400:
-            if status in {408, 504}:
-                counts["timeouts"] += 1
-            elif status == 429 or response.get("rejected") is True:
+            shed_reason = response.get("r2_shed_reason")
+            if shed_reason is None:
+                for entry in phases["result"]:
+                    reason = entry.get("reason")
+                    if isinstance(reason, str) and reason.startswith("r2_"):
+                        shed_reason = reason
+                        break
+            if status == 429 or response.get("rejected") is True or shed_reason is not None:
                 counts["rejections"] += 1
+                if shed_reason is not None:
+                    r2_shed_count += 1
+                    if shed_reason == "r2_queue_timeout":
+                        r2_queue_timeouts += 1
+                    elif shed_reason == "r2_queue_full":
+                        r2_overloaded += 1
+            elif status in {408, 504}:
+                counts["timeouts"] += 1
             else:
                 counts["errors"] += 1
             continue
@@ -273,7 +297,8 @@ def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
         inflight_max=_peak(spans, start) if spans else None,
         p50_ms=percentile(samples, .50), p95_ms=percentile(samples, .95),
         internal_p95_ms=percentile(internal, .95), upstream_p95_ms=percentile(upstream, .95),
-    ), samples, upstream_samples=upstream, upstream_errors=upstream_errors)
+    ), samples, upstream_samples=upstream, upstream_errors=upstream_errors,
+        r2_shed_count=r2_shed_count, r2_queue_timeouts=r2_queue_timeouts, r2_overloaded=r2_overloaded)
 
 
 def _positive_env_float(name: str) -> float | None:
@@ -381,7 +406,13 @@ def detect(windows: list[dict | None], end: int, threshold: float, state: dict) 
     if not all(windows):
         return next_state, None
     samples = [sample for window in windows for sample in window["samples"]]
-    safety_count = sum(window.get("rejections", 0) + window.get("timeouts", 0) for window in windows)
+    # STEP 5-7: R2 의도적 차단(r2_shed_count)은 안전 신호(safety_count)에서 제외하고,
+    # 일반 거절(non_r2_rejections)과 실제 처리 시간 초과(timeouts)만 안전 신호로 유지한다.
+    safety_count = sum(
+        max(0, window.get("rejections", 0) - window.get("r2_shed_count", 0))
+        + window.get("timeouts", 0)
+        for window in windows
+    )
     new_safety_signal = safety_count > 0 and not state.get("safety_active", False)
     next_state["safety_active"] = safety_count > 0
     if len(samples) < MIN_SAMPLES:
@@ -515,6 +546,7 @@ class Collector:
                     "upstream_samples": result.upstream_samples,
                     "upstream_errors": result.upstream_errors,
                     "rejections": result.metric.rejections,
+                    "r2_shed_count": result.r2_shed_count,
                     "timeouts": result.metric.timeouts,
                 }
                 state = json.loads(await self.redis.get(DETECTOR_STATE) or "{}")
@@ -527,27 +559,42 @@ class Collector:
                     state["threshold"] = self.threshold
                     if detection is not None:
                         domain = "route_upstream" if detection.upstream_status == "degraded" else "internal_route"
-                        try:
-                            await asyncio.to_thread(
-                                healing.record_detection, detection=detection,
-                                metric_ids=[window["id"] for window in [*prior, saved]],
-                                detection_rule=(
-                                    f"a04_p95_gt_{self.threshold:g}ms_for_30s"
-                                    if detection.threshold_exceeded_for_s >= SUSTAIN_SECONDS
-                                    else "a04_rejections_or_timeouts_safety"
-                                ),
-                                failure_domain=domain,
-                            )
-                        except ValueError:
-                            # A previous collector may have committed before saving its Redis state.
-                            # Confirm ownership against the existing repository contract.
-                            from api.repositories import healing as store
-                            def linked():
-                                with store.transaction() as db:
-                                    rows = store.lock_metrics(db, [int(window["id"][4:]) for window in [*prior, saved]])
-                                    return len({row["incident_id"] for row in rows}) == 1 and len(rows) == 3 and bool(rows[0]["incident_id"])
-                            if not await asyncio.to_thread(linked):
-                                raise
+                        # STEP 5-7: 동일 장애 영역(internal_route)에 대해 R2 조치가 이미 활성 상태이고
+                        # 실제 시간 초과/일반 거절 안전 신호가 아닌 경우 중복 신규 사건 생성을 억제하고 활성 사건에 연결한다.
+                        linked_active_incident: str | None = None
+                        if domain == "internal_route":
+                            from api.healing.r2_runtime import get_active_r2_toggle
+                            active_r2 = await get_active_r2_toggle(self.redis)
+                            is_safety_rule = detection.threshold_exceeded_for_s < SUSTAIN_SECONDS
+                            if active_r2 is not None and not is_safety_rule:
+                                linked_active_incident = active_r2.incident_id
+                                saved["linked_incident_id"] = linked_active_incident
+                                logger.info(
+                                    "W49 linked internal_route observation to active R2 incident %s",
+                                    linked_active_incident,
+                                )
+                        if linked_active_incident is None:
+                            try:
+                                await asyncio.to_thread(
+                                    healing.record_detection, detection=detection,
+                                    metric_ids=[window["id"] for window in [*prior, saved]],
+                                    detection_rule=(
+                                        f"a04_p95_gt_{self.threshold:g}ms_for_30s"
+                                        if detection.threshold_exceeded_for_s >= SUSTAIN_SECONDS
+                                        else "a04_rejections_or_timeouts_safety"
+                                    ),
+                                    failure_domain=domain,
+                                )
+                            except ValueError:
+                                # A previous collector may have committed before saving its Redis state.
+                                # Confirm ownership against the existing repository contract.
+                                from api.repositories import healing as store
+                                def linked():
+                                    with store.transaction() as db:
+                                        rows = store.lock_metrics(db, [int(window["id"][4:]) for window in [*prior, saved]])
+                                        return len({row["incident_id"] for row in rows}) == 1 and len(rows) == 3 and bool(rows[0]["incident_id"])
+                                if not await asyncio.to_thread(linked):
+                                    raise
                 async with self.redis.pipeline() as pipe:
                     pipe.set(self.saved(start), json.dumps(saved), ex=RETENTION)
                     if self.threshold is not None:

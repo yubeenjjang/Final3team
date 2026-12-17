@@ -29,10 +29,22 @@ MIN_COHORT_VALID_SAMPLES = 30
 RECOVERY_SUSTAIN_SECONDS = 300  # 5분 연속 유지 = 연속 10초 창 30개
 RECOVERY_SUSTAIN_SLOTS = RECOVERY_SUSTAIN_SECONDS // METRIC_SLOT_S
 MIN_ABORT_EVAL_SLOTS = COHORT_SLOTS  # 최소 30초(연속 3개 창) 관측 후 조기 악화 판정
+# STEP 5-6-1: 비안전성 성능 악화는 표본 중복 없는 연속 2개 30초 코호트(60초 = 6개 창) 확인 후 원복
+DEFAULT_WORSE_CONSECUTIVE_COHORTS = 2
+# 잠정 기준(실측 재검증 대상): B1 실측 유효 완료율(~80%) 기반 보호 효과 최소 하한 및 최대 허용 하락폭
+PROVISIONAL_MIN_EFFECTIVE_VALID_RATE = 0.70
+PROVISIONAL_MAX_R2_SHED_VALID_DROP = 0.30
+MIN_EFFECTIVE_VALID_RATE = PROVISIONAL_MIN_EFFECTIVE_VALID_RATE
 RATE_EPSILON = 1e-6
 
 ValidationDecision = Literal["pending", "improved", "no_effect", "worse"]
 StopReason = Literal["improved", "no_effect", "worse", "time_limit"]
+AssessmentState = Literal[
+    "protection_effective",
+    "service_degraded",
+    "insufficient_evidence",
+    "normal_recovered",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +57,8 @@ class ReferenceRates:
     rejection_rate: float | None
     timeout_rate: float | None
     error_rate: float | None
+    actual_error_rate: float | None = None
+    offered_requests: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +72,7 @@ class ValidationOutcome:
     offered_requests: int
     valid_completed_count: int
     after_metrics: dict[str, Any]
+    assessment_state: AssessmentState = "insufficient_evidence"
 
 
 def _utc(dt: datetime) -> datetime:
@@ -113,6 +128,8 @@ def extract_reference_rates(
                 rejection_rate=rejections / offered,
                 timeout_rate=timeouts / offered,
                 error_rate=(rejections + timeouts + errors) / offered,
+                actual_error_rate=errors / offered,
+                offered_requests=offered,
             )
 
     snap_baseline = (
@@ -178,6 +195,8 @@ def extract_fault_rates(
             rejection_rate=rejections / offered,
             timeout_rate=timeouts / offered,
             error_rate=(rejections + timeouts + errors) / offered,
+            actual_error_rate=errors / offered,
+            offered_requests=offered,
         )
 
     snap_before = (
@@ -292,13 +311,40 @@ def _cohort_healthy(
     return True, "healthy"
 
 
-def _summarize_windows(rows: Sequence[Any]) -> dict[str, Any]:
+def _summarize_windows(
+    rows: Sequence[Any],
+    *,
+    r2_shed_by_window: Mapping[int, int] | None = None,
+) -> dict[str, Any]:
     offered = sum(_int_or_zero(_row_field(row, "offered_requests")) for row in rows)
     accepted = sum(_int_or_zero(_row_field(row, "accepted_count")) for row in rows)
     completed = sum(_int_or_zero(_row_field(row, "valid_completed_count")) for row in rows)
     rejections = sum(_int_or_zero(_row_field(row, "rejections")) for row in rows)
     timeouts = sum(_int_or_zero(_row_field(row, "timeouts")) for row in rows)
     errors = sum(_int_or_zero(_row_field(row, "errors")) for row in rows)
+
+    r2_shed_total = 0
+    non_r2_rejections_total = 0
+    r2_shed_known = False
+    for row in rows:
+        row_rej = _int_or_zero(_row_field(row, "rejections"))
+        explicit_shed = _row_field(row, "r2_shed_count")
+        if explicit_shed is None and r2_shed_by_window is not None:
+            w_at = _row_field(row, "window_at")
+            if isinstance(w_at, datetime):
+                explicit_shed = r2_shed_by_window.get(int(_utc(w_at).timestamp()))
+        if explicit_shed is not None and not isinstance(explicit_shed, bool):
+            r2_shed_known = True
+            shed_val = max(0, min(int(explicit_shed), row_rej))
+            r2_shed_total += shed_val
+            non_r2_rejections_total += max(0, row_rej - shed_val)
+        else:
+            # R2 차단 메타가 없는 경우(레거시 창)에는 보수적으로 r2_shed_total에 합산하지 않음
+            pass
+
+    effective_r2_shed = r2_shed_total if r2_shed_known else rejections
+    effective_non_r2_rej = non_r2_rejections_total if r2_shed_known else 0
+
     p95_vals = [
         val
         for val in (_float_or_none(_row_field(row, "p95_ms")) for row in rows)
@@ -314,17 +360,26 @@ def _summarize_windows(rows: Sequence[Any]) -> dict[str, Any]:
         for row in rows
         if _row_field(row, "queue_depth_max") is not None
     ]
+    duration_s = len(rows) * METRIC_SLOT_S
     return {
         "window_count": len(rows),
         "offered_requests": offered,
         "accepted_count": accepted,
         "valid_completed_count": completed,
+        "valid_completed_per_s": round(completed / duration_s, 6) if duration_s > 0 else None,
         "rejections": rejections,
+        "r2_shed_count": effective_r2_shed,
+        "non_r2_rejections": effective_non_r2_rej,
+        "r2_shed_known": r2_shed_known,
         "timeouts": timeouts,
         "errors": errors,
         "valid_route_rate": round(completed / offered, 6) if offered > 0 else None,
         "rejection_rate": round(rejections / offered, 6) if offered > 0 else None,
+        "r2_shed_rate": round(effective_r2_shed / offered, 6) if offered > 0 else None,
+        "non_r2_rejection_rate": round(effective_non_r2_rej / offered, 6) if offered > 0 else None,
         "timeout_rate": round(timeouts / offered, 6) if offered > 0 else None,
+        "actual_error_rate": round(errors / offered, 6) if offered > 0 else None,
+        "actual_failure_rate": round((timeouts + errors) / offered, 6) if offered > 0 else None,
         "error_rate": round((rejections + timeouts + errors) / offered, 6) if offered > 0 else None,
         "p95_ms": max(p95_vals) if p95_vals else None,
         "p50_ms": max(p50_vals) if p50_vals else None,
@@ -346,6 +401,10 @@ def evaluate_r2_validation(
     action_expired: bool = False,
     min_cohort_samples: int = MIN_COHORT_VALID_SAMPLES,
     worse_rate_margin: float = 0.05,
+    worse_consecutive_cohorts: int = DEFAULT_WORSE_CONSECUTIVE_COHORTS,
+    min_effective_valid_rate: float = MIN_EFFECTIVE_VALID_RATE,
+    max_r2_shed_valid_drop: float = PROVISIONAL_MAX_R2_SHED_VALID_DROP,
+    r2_shed_by_window: Mapping[int, int] | None = None,
     max_rejection_rate_allowance: float = 0.0,
     max_timeout_rate_allowance: float = 0.0,
     min_valid_rate_floor: float = 0.95,
@@ -407,45 +466,73 @@ def evaluate_r2_validation(
         else:
             deduped.append(row)
 
-    total_summary = _summarize_windows(deduped)
+    total_summary = _summarize_windows(deduped, r2_shed_by_window=r2_shed_by_window)
     required_slots = sustain_seconds // METRIC_SLOT_S
 
     # 1) 최근 연속 30초(3개 창) 조기 악화(worse) 검사
+    # - 안전성 위반(실제 시간 초과/오류/일반 거절 급증, 유효 완료 0건, 과도 차단)은 즉시 원복
+    # - 비안전성 성능 악화는 동일 표본 중복 없이 연속 worse_consecutive_cohorts개 비중첩 30초 코호트 확인 후 원복
     if len(deduped) >= MIN_ABORT_EVAL_SLOTS:
         recent_three = deduped[-MIN_ABORT_EVAL_SLOTS:]
-        contiguous_recent = all(
-            _utc(_row_field(recent_three[idx], "window_at"))
-            - _utc(_row_field(recent_three[idx - 1], "window_at"))
-            == slot_delta
-            for idx in range(1, MIN_ABORT_EVAL_SLOTS)
-        )
-        if contiguous_recent:
-            recent_summary = _summarize_windows(recent_three)
-            worse_reason = _detect_worse_against_fault(
+        if _is_contiguous(recent_three, slot_delta):
+            recent_summary = _summarize_windows(recent_three, r2_shed_by_window=r2_shed_by_window)
+            worse_match = _classify_worse_against_fault(
                 recent_summary,
                 fault_ref=fault_ref,
                 recovery_ref=recovery_ref,
                 threshold_ms=p95_limit,
                 margin=worse_rate_margin,
+                min_effective_valid_rate=min_effective_valid_rate,
+                max_r2_shed_valid_drop=max_r2_shed_valid_drop,
             )
-            if worse_reason is not None:
-                after_payload = {
-                    **total_summary,
-                    "sustained_healthy_s": 0,
-                    "reference_source": recovery_ref.source,
-                    "validation_detail": worse_reason,
-                }
-                return ValidationOutcome(
-                    decision="worse",
-                    stop_reason="worse",
-                    rollback_required=True,
-                    rollback_reason=worse_reason,
-                    sustained_healthy_s=0,
-                    evaluated_windows=len(deduped),
-                    offered_requests=total_summary["offered_requests"],
-                    valid_completed_count=total_summary["valid_completed_count"],
-                    after_metrics=after_payload,
-                )
+            if worse_match is not None:
+                worse_reason, is_severe = worse_match
+                confirmed = is_severe or worse_consecutive_cohorts <= 1
+                required_non_overlapping = MIN_ABORT_EVAL_SLOTS * worse_consecutive_cohorts
+                if not confirmed and len(deduped) >= required_non_overlapping:
+                    confirmed = True
+                    for cohort_idx in range(1, worse_consecutive_cohorts):
+                        end_idx = len(deduped) - cohort_idx * MIN_ABORT_EVAL_SLOTS
+                        start_idx = end_idx - MIN_ABORT_EVAL_SLOTS
+                        prior_cohort = deduped[start_idx:end_idx]
+                        if not _is_contiguous(prior_cohort, slot_delta):
+                            confirmed = False
+                            break
+                        prior_summary = _summarize_windows(prior_cohort, r2_shed_by_window=r2_shed_by_window)
+                        if (
+                            _classify_worse_against_fault(
+                                prior_summary,
+                                fault_ref=fault_ref,
+                                recovery_ref=recovery_ref,
+                                threshold_ms=p95_limit,
+                                margin=worse_rate_margin,
+                                min_effective_valid_rate=min_effective_valid_rate,
+                                max_r2_shed_valid_drop=max_r2_shed_valid_drop,
+                            )
+                            is None
+                        ):
+                            confirmed = False
+                            break
+                if confirmed:
+                    after_payload = {
+                        **total_summary,
+                        "sustained_healthy_s": 0,
+                        "reference_source": recovery_ref.source,
+                        "assessment_state": "service_degraded",
+                        "validation_detail": worse_reason,
+                    }
+                    return ValidationOutcome(
+                        decision="worse",
+                        stop_reason="worse",
+                        rollback_required=True,
+                        rollback_reason=worse_reason,
+                        sustained_healthy_s=0,
+                        evaluated_windows=len(deduped),
+                        offered_requests=total_summary["offered_requests"],
+                        valid_completed_count=total_summary["valid_completed_count"],
+                        after_metrics=after_payload,
+                        assessment_state="service_degraded",
+                    )
 
     # 2) 연속 정상 유지 구간 탐색 (10초 슬롯 시퀀스 중 모든 30초 슬라이딩 창이 정상인 최장 연속 길이)
     best_streak_slots = 0
@@ -496,6 +583,7 @@ def evaluate_r2_validation(
             **recovered_summary,
             "sustained_healthy_s": len(recovered_rows) * METRIC_SLOT_S,
             "reference_source": recovery_ref.source,
+            "assessment_state": "normal_recovered",
             "validation_detail": "sustained_5m_healthy",
         }
         return ValidationOutcome(
@@ -508,6 +596,7 @@ def evaluate_r2_validation(
             offered_requests=recovered_summary["offered_requests"],
             valid_completed_count=recovered_summary["valid_completed_count"],
             after_metrics=after_payload,
+            assessment_state="normal_recovered",
         )
 
     elapsed_s = (evaluated_utc - enabled_utc).total_seconds()
@@ -522,6 +611,7 @@ def evaluate_r2_validation(
             recovery_ref=recovery_ref,
             threshold_ms=p95_limit,
             margin=worse_rate_margin,
+            min_effective_valid_rate=min_effective_valid_rate,
         )
         if overall_worse is not None:
             return ValidationOutcome(
@@ -537,8 +627,10 @@ def evaluate_r2_validation(
                     **total_summary,
                     "sustained_healthy_s": sustained_s,
                     "reference_source": recovery_ref.source,
+                    "assessment_state": "service_degraded",
                     "validation_detail": overall_worse,
                 },
+                assessment_state="service_degraded",
             )
 
         # 5분 분량의 창(>= required_slots)이 모두 관측되었는데도 정상 기준을 못 넘긴 경우는 no_effect,
@@ -548,6 +640,17 @@ def evaluate_r2_validation(
             f"조치 제한 시간 만료({last_failure_detail})"
             if stop == "time_limit"
             else f"5분 연속 정상 복귀 기준 미달({last_failure_detail})"
+        )
+        pending_state = _assess_pending_state(
+            deduped,
+            slot_delta=slot_delta,
+            fault_ref=fault_ref,
+            recovery_ref=recovery_ref,
+            threshold_ms=p95_limit,
+            margin=worse_rate_margin,
+            min_effective_valid_rate=min_effective_valid_rate,
+            max_r2_shed_valid_drop=max_r2_shed_valid_drop,
+            r2_shed_by_window=r2_shed_by_window,
         )
         return ValidationOutcome(
             decision="no_effect",
@@ -562,10 +665,23 @@ def evaluate_r2_validation(
                 **total_summary,
                 "sustained_healthy_s": sustained_s,
                 "reference_source": recovery_ref.source,
+                "assessment_state": pending_state,
                 "validation_detail": last_failure_detail,
             },
+            assessment_state=pending_state,
         )
 
+    pending_state = _assess_pending_state(
+        deduped,
+        slot_delta=slot_delta,
+        fault_ref=fault_ref,
+        recovery_ref=recovery_ref,
+        threshold_ms=p95_limit,
+        margin=worse_rate_margin,
+        min_effective_valid_rate=min_effective_valid_rate,
+        max_r2_shed_valid_drop=max_r2_shed_valid_drop,
+        r2_shed_by_window=r2_shed_by_window,
+    )
     return ValidationOutcome(
         decision="pending",
         stop_reason=None,
@@ -579,9 +695,174 @@ def evaluate_r2_validation(
             **total_summary,
             "sustained_healthy_s": sustained_s,
             "reference_source": recovery_ref.source,
+            "assessment_state": pending_state,
             "validation_detail": last_failure_detail,
         },
+        assessment_state=pending_state,
     )
+
+
+def _is_contiguous(rows: Sequence[Any], slot_delta: timedelta) -> bool:
+    return all(
+        _utc(_row_field(rows[idx], "window_at")) - _utc(_row_field(rows[idx - 1], "window_at")) == slot_delta
+        for idx in range(1, len(rows))
+    )
+
+
+def _is_p95_improved(
+    p95_ms: float | None,
+    *,
+    fault_ref: ReferenceRates,
+    threshold_ms: float,
+) -> bool:
+    if p95_ms is None:
+        return False
+    if p95_ms <= threshold_ms:
+        return True
+    if fault_ref.p95_ms is not None and p95_ms <= fault_ref.p95_ms * 0.85:
+        return True
+    return False
+
+
+def _assess_pending_state(
+    deduped: Sequence[Any],
+    *,
+    slot_delta: timedelta,
+    fault_ref: ReferenceRates,
+    recovery_ref: ReferenceRates,
+    threshold_ms: float,
+    margin: float,
+    min_effective_valid_rate: float,
+    max_r2_shed_valid_drop: float = PROVISIONAL_MAX_R2_SHED_VALID_DROP,
+    r2_shed_by_window: Mapping[int, int] | None = None,
+) -> AssessmentState:
+    if len(deduped) < MIN_ABORT_EVAL_SLOTS:
+        return "insufficient_evidence"
+    recent = deduped[-MIN_ABORT_EVAL_SLOTS:]
+    if not _is_contiguous(recent, slot_delta):
+        return "insufficient_evidence"
+    summary = _summarize_windows(recent, r2_shed_by_window=r2_shed_by_window)
+    offered = _int_or_zero(summary.get("offered_requests"))
+    completed = _int_or_zero(summary.get("valid_completed_count"))
+    if offered < MIN_COHORT_VALID_SAMPLES or completed <= 0:
+        return "insufficient_evidence"
+    if (
+        _classify_worse_against_fault(
+            summary,
+            fault_ref=fault_ref,
+            recovery_ref=recovery_ref,
+            threshold_ms=threshold_ms,
+            margin=margin,
+            min_effective_valid_rate=min_effective_valid_rate,
+            max_r2_shed_valid_drop=max_r2_shed_valid_drop,
+        )
+        is not None
+    ):
+        return "service_degraded"
+    valid_rate = _float_or_none(summary.get("valid_route_rate"))
+    p95_ms = _float_or_none(summary.get("p95_ms"))
+    if (
+        valid_rate is not None
+        and valid_rate >= min_effective_valid_rate
+        and _is_p95_improved(p95_ms, fault_ref=fault_ref, threshold_ms=threshold_ms)
+    ):
+        return "protection_effective"
+    return "insufficient_evidence"
+
+
+def _classify_worse_against_fault(
+    summary: Mapping[str, Any],
+    *,
+    fault_ref: ReferenceRates,
+    recovery_ref: ReferenceRates,
+    threshold_ms: float,
+    margin: float,
+    min_effective_valid_rate: float = MIN_EFFECTIVE_VALID_RATE,
+    max_r2_shed_valid_drop: float = PROVISIONAL_MAX_R2_SHED_VALID_DROP,
+) -> tuple[str, bool] | None:
+    """조치 후 실제 서비스 악화 여부와 안전성 위반 즉시 원복 여부를 반환한다.
+
+    반환값: `(사유, is_severe_safety_violation)` 또는 `None`.
+    - R2의 의도적 차단(`r2_shed_rate`) 증가만으로는 `worse`를 판정하지 않는다.
+    - 일반 HTTP 429/시스템 거절(`non_r2_rejection_rate`) 급증, 실제 처리 시간 초과율(`timeout_rate`) 급증,
+      실제 오류율(`actual_error_rate`) 급증, 유효 완료 0건, 과도 차단(`valid_route_rate < min_effective_valid_rate`
+      또는 `base_valid - valid_rate > max_r2_shed_valid_drop`)은 즉시 원복 대상이다.
+    - p95 악화 또는 R2 보호 효과 없는 유효 완료율 하락은 비중첩 연속 관측 조건을 거쳐 원복한다.
+    """
+    offered = _int_or_zero(summary.get("offered_requests"))
+    if offered < MIN_COHORT_VALID_SAMPLES:
+        return None
+
+    completed = _int_or_zero(summary.get("valid_completed_count"))
+    if completed == 0:
+        return "R2 적용 후 유효 완료 건수 0건(서비스 중단)", True
+
+    r2_shed_rate = _float_or_none(summary.get("r2_shed_rate"))
+    rej_rate = _float_or_none(summary.get("rejection_rate")) or 0.0
+    if r2_shed_rate is None:
+        r2_shed_rate = rej_rate
+    non_r2_rej_rate = _float_or_none(summary.get("non_r2_rejection_rate")) or 0.0
+    to_rate = _float_or_none(summary.get("timeout_rate")) or 0.0
+    actual_err_rate = _float_or_none(summary.get("actual_error_rate"))
+    if actual_err_rate is None and offered > 0:
+        actual_err_rate = _int_or_zero(summary.get("errors")) / offered
+    actual_err_rate = actual_err_rate or 0.0
+    valid_rate = _float_or_none(summary.get("valid_route_rate"))
+    p95_ms = _float_or_none(summary.get("p95_ms"))
+
+    base_rej = (
+        fault_ref.rejection_rate
+        if fault_ref.rejection_rate is not None
+        else (recovery_ref.rejection_rate if recovery_ref.rejection_rate is not None else 0.0)
+    )
+    if non_r2_rej_rate - base_rej > margin + RATE_EPSILON:
+        return f"R2 적용 후 일반 시스템 거절률 증가({base_rej:.3f} -> {non_r2_rej_rate:.3f})", True
+
+    base_to = (
+        fault_ref.timeout_rate
+        if fault_ref.timeout_rate is not None
+        else (recovery_ref.timeout_rate if recovery_ref.timeout_rate is not None else 0.0)
+    )
+    if to_rate - base_to > margin + RATE_EPSILON:
+        return f"R2 적용 후 실제 처리 시간 초과율 증가({base_to:.3f} -> {to_rate:.3f})", True
+
+    base_actual_err = (
+        fault_ref.actual_error_rate
+        if fault_ref.actual_error_rate is not None
+        else (recovery_ref.actual_error_rate if recovery_ref.actual_error_rate is not None else 0.0)
+    )
+    if actual_err_rate - base_actual_err > margin + RATE_EPSILON:
+        return f"R2 적용 후 실제 오류율 증가({base_actual_err:.3f} -> {actual_err_rate:.3f})", True
+
+    if valid_rate is not None and valid_rate + RATE_EPSILON < min_effective_valid_rate:
+        return f"R2 적용 후 유효 완료율 최소 하한 미달({valid_rate:.3f} < {min_effective_valid_rate:.2f})", True
+
+    base_valid = (
+        fault_ref.valid_completed_rate
+        if fault_ref.valid_completed_rate is not None
+        else recovery_ref.valid_completed_rate
+    )
+    if (
+        valid_rate is not None
+        and base_valid is not None
+        and base_valid - valid_rate > max_r2_shed_valid_drop + RATE_EPSILON
+    ):
+        return f"R2 적용 후 유효 완료율 과도 하락({base_valid:.3f} -> {valid_rate:.3f})", True
+
+    if (
+        p95_ms is not None
+        and fault_ref.p95_ms is not None
+        and p95_ms > max(threshold_ms, fault_ref.p95_ms * 1.15)
+    ):
+        return f"R2 적용 후 완료 지연 p95 악화({fault_ref.p95_ms:.0f}ms -> {p95_ms:.0f}ms)", False
+
+    if valid_rate is not None and base_valid is not None and base_valid - valid_rate > margin + RATE_EPSILON:
+        p95_improved = _is_p95_improved(p95_ms, fault_ref=fault_ref, threshold_ms=threshold_ms)
+        intentional_shed = r2_shed_rate > base_rej + RATE_EPSILON
+        if not (p95_improved and intentional_shed and valid_rate >= min_effective_valid_rate):
+            return f"R2 적용 후 유효 완료율 하락({base_valid:.3f} -> {valid_rate:.3f})", False
+
+    return None
 
 
 def _detect_worse_against_fault(
@@ -591,46 +872,15 @@ def _detect_worse_against_fault(
     recovery_ref: ReferenceRates,
     threshold_ms: float,
     margin: float,
+    min_effective_valid_rate: float = MIN_EFFECTIVE_VALID_RATE,
 ) -> str | None:
-    """조치 후 거절률·시간 초과율 급증 또는 유효 완료율 하락 여부(부작용 `worse`)를 판정한다."""
-    offered = _int_or_zero(summary.get("offered_requests"))
-    if offered < MIN_COHORT_VALID_SAMPLES:
-        return None
-
-    rej_rate = _float_or_none(summary.get("rejection_rate")) or 0.0
-    to_rate = _float_or_none(summary.get("timeout_rate")) or 0.0
-    valid_rate = _float_or_none(summary.get("valid_route_rate"))
-    p95_ms = _float_or_none(summary.get("p95_ms"))
-
-    base_rej = (
-        fault_ref.rejection_rate
-        if fault_ref.rejection_rate is not None
-        else (recovery_ref.rejection_rate if recovery_ref.rejection_rate is not None else 0.0)
+    """조치 후 실제 서비스 악화 여부(`worse`)를 판정한다."""
+    match = _classify_worse_against_fault(
+        summary,
+        fault_ref=fault_ref,
+        recovery_ref=recovery_ref,
+        threshold_ms=threshold_ms,
+        margin=margin,
+        min_effective_valid_rate=min_effective_valid_rate,
     )
-    if rej_rate - base_rej > margin + RATE_EPSILON:
-        return f"R2 적용 후 거절률 증가({base_rej:.3f} -> {rej_rate:.3f})"
-
-    base_to = (
-        fault_ref.timeout_rate
-        if fault_ref.timeout_rate is not None
-        else (recovery_ref.timeout_rate if recovery_ref.timeout_rate is not None else 0.0)
-    )
-    if to_rate - base_to > margin + RATE_EPSILON:
-        return f"R2 적용 후 시간 초과율 증가({base_to:.3f} -> {to_rate:.3f})"
-
-    base_valid = (
-        fault_ref.valid_completed_rate
-        if fault_ref.valid_completed_rate is not None
-        else recovery_ref.valid_completed_rate
-    )
-    if valid_rate is not None and base_valid is not None and base_valid - valid_rate > margin + RATE_EPSILON:
-        return f"R2 적용 후 유효 완료율 하락({base_valid:.3f} -> {valid_rate:.3f})"
-
-    if (
-        p95_ms is not None
-        and fault_ref.p95_ms is not None
-        and p95_ms > max(threshold_ms, fault_ref.p95_ms * 1.15)
-    ):
-        return f"R2 적용 후 완료 지연 p95 악화({fault_ref.p95_ms:.0f}ms -> {p95_ms:.0f}ms)"
-
-    return None
+    return match[0] if match is not None else None
