@@ -11,7 +11,7 @@ from api.deps import Authorization, CurrentUser, get_current_user
 from api.jobs.assistant_queue import AssistantQueue, PostgresAssistantQueue
 from api.mocks.store import auth_lock
 from api.schemas.assistant import RUN_ID_PATTERN, AssistantRequest
-from api.services import assistant, mock_assistant
+from api.services import assistant, assistant_destination, mock_assistant
 from api.services.mock_auth import authenticated_access
 
 router = APIRouter()
@@ -56,7 +56,7 @@ async def submit_run(
     assistant.enforce_rate_limit(request.client.host if request.client else "unknown", access.user_id)
     body = await request.json()
     submit = queue.enqueue if assistant.uses_assistant_db() else mock_assistant.create_run
-    result = await run_in_threadpool(submit, run, body, access)
+    result = await run_in_threadpool(submit, assistant_destination.with_inferred_destination(run), body, access)
     if session_created:
         response.set_cookie(
             assistant.ANONYMOUS_COOKIE, access.session, httponly=True, secure=request.url.scheme == "https",

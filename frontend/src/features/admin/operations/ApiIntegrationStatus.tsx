@@ -55,7 +55,7 @@ const requestTiming: Record<string, { label: string; automatic?: true; cadence?:
   kakao_map: { label: "이 브라우저에서 지도 화면을 열 때" },
 };
 
-const columns = ["공급원", "사용 기능", "언제 가져오나요?", "사용 방식", "최근 요청 결과", "마지막 수집 성공"];
+const columns = ["공급원", "사용 기능", "언제 가져오나요?", "사용 방식", "최근 요청 결과"];
 
 type Integration = {
   id: string;
@@ -135,6 +135,9 @@ export function ApiIntegrationStatus() {
                       const label = row.observation === "partial" && !collection && enabled
                         ? "이전 데이터 사용"
                         : status.label;
+                      const checkedAt = row.last_checked_at ?? (
+                        row.observation === "success" ? row.last_collection_success_at : null
+                      );
                       return (
                         <tr key={row.id}>
                           <th scope="row" className="px-3 py-3 font-medium text-slate-900">{row.provider}</th>
@@ -151,14 +154,16 @@ export function ApiIntegrationStatus() {
                               <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${status.color}`} />
                               {label}
                             </span>
-                            {enabled && row.last_checked_at ? (
+                            {enabled && checkedAt ? (
                               <span className="block pl-[18px] text-xs text-slate-500">
-                                {displayTime(row.last_checked_at)}
+                                {displayTime(checkedAt)}
                               </span>
                             ) : null}
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-slate-700">
-                            {displayTime(row.last_collection_success_at)}
+                            {enabled && row.observation === "failed" && row.last_collection_success_at ? (
+                              <span className="block pl-[18px] text-xs text-slate-500">
+                                마지막 성공 · {displayTime(row.last_collection_success_at)}
+                              </span>
+                            ) : null}
                           </td>
                         </tr>
                       );
