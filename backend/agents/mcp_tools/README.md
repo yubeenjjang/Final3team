@@ -2,6 +2,18 @@
 
 현재는 `get_festival`·`get_weather`·`get_crowd` 3개를 공개하는 선택 실행 방식이다. 기존 Agent·Supervisor·워커의 기본 경로를 변경하지 않는다.
 
+## 기존 워커에서 선택 실행
+
+기존 `ASSISTANT_FESTIVAL_RUNNER` 설정을 아래 값으로 선택하면 API 워커의 기존 실행기 팩토리가 새 진입점을 불러온다. 새 환경변수나 API 변경은 필요 없다.
+
+```dotenv
+ASSISTANT_FESTIVAL_RUNNER=agents.mcp_tools.runner:run
+```
+
+기본값 `agents.festival_agent:run`이면 기존 HTTP 방식이다. 선택 진입점은 축제 상세·날씨·혼잡을 MCP로, 검색·공지·시설은 기존 ToolExecutor로 분기한다. MCP 실패 시 HTTP로 자동 우회하지 않는다. A04/A05의 내부 인증 도구는 API 서버가 계속 구성하며 이 진입점은 경로 인증·목적지·토큰을 받지 않는다. RAG와 긴급 안내는 기존 워커의 바깥 분기에서 우선 처리한다.
+
+실제 활성화는 Agent requirements가 포함된 이미지/환경을 준비한 뒤 담당자가 시험 환경에서 설정해야 한다. 이번 작업은 실행 중인 서비스나 저장소의 기본 설정값을 변경하지 않았다. Supervisor 안의 구조화된 Festival 도구나 Route 도구까지 전부 MCP로 바꾸는 설정은 아니다. 선택 진입점은 기존 Festival 실행 분기에만 적용된다. 기존의 권한 있는 혼잡 재조회 시연 설정과 동시에 사용하면 명시적으로 설정 오류를 반환한다.
+
 ```text
 FestivalAgent → McpFestivalExecutor.execute
   → MCP ClientSession (stdio 자식 프로세스)

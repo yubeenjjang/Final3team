@@ -7,14 +7,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from threading import Thread
 import time
+from unittest.mock import Mock
 
 import pytest
 from mcp import ClientSession
 from mcp.client.stdio import stdio_client
 
 from agents.mcp_tools.client import McpFestivalExecutor
+from agents.mcp_tools import runner as mcp_runner
 from agents.roles.festival import FestivalAgent, FestivalRequest
 from agents.tools import FESTIVAL_TOOLS, ToolExecutor
+from api.jobs.assistant_runner import AgentResult, RunInput, get_runner, get_supervisor_runner
+from api.schemas.assistant import AssistantRequest
 
 
 DETAIL = {"festival_id": "fst_000001", "name": "시험 축제", "source": "tourapi",
@@ -203,3 +207,134 @@ def test_protocol_total_timeout_stops_without_fallback(upstream, monkeypatch):
     result = client.execute("get_festival", {"festival_id": "fst_000001"})
     assert result["error"]["code"] == "TOOL_TIMEOUT"
     assert state["calls"] == []
+
+
+def _worker_job(message, *, destination=None):
+    context = {"festival_id": "fst_000001"}
+    if destination is not None:
+        context["destination"] = destination
+    return RunInput("run_123456", AssistantRequest(
+        request_id="mcp-worker-test", conversation_id="cv_123456",
+        message=message, context=context))
+
+
+def _configure_mcp_worker(monkeypatch, url):
+    monkeypatch.setenv("ASSISTANT_FESTIVAL_RUNNER", "agents.mcp_tools.runner:run")
+    monkeypatch.setenv("ASSISTANT_INTERNAL_API_BASE", url)
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "false")
+    monkeypatch.setenv("ASSISTANT_ALLOW_MOCK_DATA", "true")
+    monkeypatch.setenv("OPENAI_API_KEY", "example")
+    monkeypatch.delenv("ASSISTANT_INTERNAL_API_TOKEN", raising=False)
+
+
+@pytest.mark.parametrize("supervisor", [False, True])
+def test_worker_entrypoint_uses_real_mcp_for_weather(upstream, monkeypatch, supervisor):
+    from agents import festival_agent
+
+    state, url = upstream
+    _configure_mcp_worker(monkeypatch, url)
+    if supervisor:
+        monkeypatch.setenv("ASSISTANT_INTERNAL_API_TOKEN", "example")
+    state["body"].update({"status": "ok", "source": "fixture_weather"})
+    messages = []
+    responses = iter([
+        {"tool_calls": [{"id": "call_weather", "type": "function", "function": {
+            "name": "get_weather", "arguments": '{"festival_id":"fst_000001"}'}}]},
+        {"content": "시험용 날씨 결과입니다."},
+    ])
+
+    def completion(*args, **kwargs):
+        messages.append(deepcopy(args[4]))
+        return next(responses)
+
+    monkeypatch.setattr(festival_agent, "_completion", completion)
+    runner = get_supervisor_runner() if supervisor else get_runner()
+    result = runner.run(_worker_job("선택한 축제 날씨 알려줘"), lambda _: None)
+    assert result.answer == "시험용 날씨 결과입니다."
+    assert [(tool.tool, tool.ok) for tool in result.used_tools] == [("get_weather", True)]
+    assert state["calls"] == [("/api/v1/festivals/fst_000001/weather", None)]
+    tool_result = json.loads(next(item["content"] for item in messages[1] if item["role"] == "tool"))
+    assert tool_result["data"]["source"] == "fixture_weather"
+    assert tool_result["data"]["festival_id"] == "fst_000001"
+
+
+def test_mcp_worker_keeps_emergency_before_models_and_tools(upstream, monkeypatch):
+    state, url = upstream
+    _configure_mcp_worker(monkeypatch, url)
+    monkeypatch.setattr(mcp_runner, "McpReadRoutingExecutor", Mock(side_effect=AssertionError("no tools")))
+    result = get_supervisor_runner().run(_worker_job("지금 위협받고 있어요"), lambda _: None)
+    assert "112" in result.answer
+    assert state["calls"] == []
+
+
+def test_mcp_worker_keeps_approved_rag_before_festival(upstream, monkeypatch):
+    from agents.rag import assistant_chat
+
+    state, url = upstream
+    _configure_mcp_worker(monkeypatch, url)
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+    approved = Mock(return_value=AgentResult(answer="승인된 동행 안전 안내"))
+    monkeypatch.setattr(assistant_chat, "approved_knowledge", approved)
+    monkeypatch.setattr(mcp_runner, "McpReadRoutingExecutor", Mock(side_effect=AssertionError("no tools")))
+    result = get_runner().run(_worker_job("동행 참가비 선입금 안전 수칙 알려줘"), lambda _: None)
+    assert result.answer == "승인된 동행 안전 안내"
+    approved.assert_called_once()
+    assert state["calls"] == []
+
+
+def test_worker_opt_out_keeps_default_executor(upstream, monkeypatch):
+    from agents import festival_agent
+
+    _, url = upstream
+    _configure_mcp_worker(monkeypatch, url)
+    monkeypatch.delenv("ASSISTANT_FESTIVAL_RUNNER")
+    direct = Mock(return_value=Mock())
+    monkeypatch.setattr(festival_agent, "ToolExecutor", direct)
+    monkeypatch.setattr(festival_agent, "_completion", lambda *a, **kw: {"content": "기존 안내"})
+    monkeypatch.setattr(mcp_runner, "McpReadRoutingExecutor", Mock(side_effect=AssertionError("MCP disabled")))
+    assert get_runner().run(_worker_job("날씨 알려줘"), lambda _: None).answer == "기존 안내"
+    direct.assert_called_once()
+
+
+def test_non_mcp_festival_tools_keep_direct_path_and_failures_never_fall_back(upstream, monkeypatch):
+    _, url = upstream
+    executor = mcp_runner.McpReadRoutingExecutor(url, FESTIVAL_TOOLS)
+    direct = Mock(return_value={"ok": True, "data": {"items": []}})
+    failed = Mock(return_value=ToolExecutor._failure("TOOL_TIMEOUT", "시간 초과"))
+    monkeypatch.setattr(executor._direct, "execute", direct)
+    monkeypatch.setattr(executor._mcp, "execute", failed)
+    assert executor.execute("search_festivals", {"region": "SEOUL"})["ok"] is True
+    direct.assert_called_once()
+    direct.reset_mock()
+    assert executor.execute("get_weather", {"festival_id": "fst_000001"})["error"]["code"] == "TOOL_TIMEOUT"
+    direct.assert_not_called()
+
+
+def test_mcp_worker_does_not_intercept_authenticated_routes(upstream, monkeypatch):
+    from agents import tools
+
+    state, url = upstream
+    _configure_mcp_worker(monkeypatch, url)
+    monkeypatch.setenv("ASSISTANT_INTERNAL_API_TOKEN", "example")
+    monkeypatch.setattr(mcp_runner, "McpReadRoutingExecutor", Mock(side_effect=AssertionError("no Festival MCP")))
+    calls = []
+
+    def route(request, timeout):
+        headers = {name.lower(): value for name, value in request.header_items()}
+        calls.append((request.get_method(), headers))
+        return 202, {}, {"route_request_id": "rr_123456", "route_status": "queued"}
+
+    monkeypatch.setattr(tools, "_http_transport", route)
+    result = get_supervisor_runner().run(_worker_job("귀가 길 알려줘", destination={"query": "서울역"}), lambda _: None)
+    assert result.route_request_id == "rr_123456"
+    assert calls[0][0] == "POST"
+    assert calls[0][1]["x-assistant-run-id"] == "run_123456"
+    assert calls[0][1]["x-assistant-conversation-id"] == "cv_123456"
+    assert calls[0][1]["x-assistant-internal-token"] == "example"
+    assert state["calls"] == []
+
+
+def test_mcp_routing_refuses_privileged_demo_configuration(upstream):
+    _, url = upstream
+    with pytest.raises(ValueError, match="함께 설정"):
+        mcp_runner.McpReadRoutingExecutor(url, FESTIVAL_TOOLS, crowd_demo_scenario="recovered")
