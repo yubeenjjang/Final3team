@@ -1,0 +1,261 @@
+[
+ {
+  "run": "b0_duplicate_keys_4801",
+  "scenario": "duplicate_keys",
+  "seed": 4801,
+  "rps": 2.0,
+  "delay_s": 3.5,
+  "phase_s": 330.0,
+  "server_windows": 99,
+  "windows_with_samples": {
+   "baseline": 33,
+   "fault": 33,
+   "after": 33
+  },
+  "min_completed_per_window_fault": 20,
+  "p95_median_ms": {
+   "baseline": 31,
+   "fault": 3540,
+   "after": 30
+  },
+  "client_valid_rate": {
+   "baseline": 1.0,
+   "fault": 1.0,
+   "after_action": 1.0
+  },
+  "client_error_rate": {
+   "baseline": 0.0,
+   "fault": 0.0,
+   "after_action": 0.0
+  },
+  "incidents": 1,
+  "detection_s": 55.1,
+  "incident_status": "open",
+  "detection_rule": "a04_p95_gt_3000ms_for_30s",
+  "first_normal_after_end_s": -0.1,
+  "normal_5min_confirmed": true,
+  "mttr_s": 574.8
+ },
+ {
+  "run": "b0_duplicate_keys_4802",
+  "scenario": "duplicate_keys",
+  "seed": 4802,
+  "rps": 2.0,
+  "delay_s": 3.5,
+  "phase_s": 330.0,
+  "server_windows": 99,
+  "windows_with_samples": {
+   "baseline": 33,
+   "fault": 33,
+   "after": 33
+  },
+  "min_completed_per_window_fault": 20,
+  "p95_median_ms": {
+   "baseline": 29,
+   "fault": 3539,
+   "after": 30
+  },
+  "client_valid_rate": {
+   "baseline": 1.0,
+   "fault": 1.0,
+   "after_action": 1.0
+  },
+  "client_error_rate": {
+   "baseline": 0.0,
+   "fault": 0.0,
+   "after_action": 0.0
+  },
+  "incidents": 1,
+  "detection_s": 55.4,
+  "incident_status": "open",
+  "detection_rule": "a04_p95_gt_3000ms_for_30s",
+  "first_normal_after_end_s": -0.1,
+  "normal_5min_confirmed": true,
+  "mttr_s": 574.5
+ },
+ {
+  "run": "b0_duplicate_keys_4803",
+  "scenario": "duplicate_keys",
+  "seed": 4803,
+  "rps": 2.0,
+  "delay_s": 3.5,
+  "phase_s": 330.0,
+  "server_windows": 99,
+  "windows_with_samples": {
+   "baseline": 33,
+   "fault": 33,
+   "after": 33
+  },
+  "min_completed_per_window_fault": 20,
+  "p95_median_ms": {
+   "baseline": 30,
+   "fault": 3539,
+   "after": 29
+  },
+  "client_valid_rate": {
+   "baseline": 1.0,
+   "fault": 1.0,
+   "after_action": 1.0
+  },
+  "client_error_rate": {
+   "baseline": 0.0,
+   "fault": 0.0,
+   "after_action": 0.0
+  },
+  "incidents": 1,
+  "detection_s": 55.2,
+  "incident_status": "open",
+  "detection_rule": "a04_p95_gt_3000ms_for_30s",
+  "first_normal_after_end_s": -0.1,
+  "normal_5min_confirmed": true,
+  "mttr_s": 574.7
+ },
+ {
+  "run": "b0_heavy_unique_4801",
+  "scenario": "unique_keys",
+  "seed": 4801,
+  "rps": 4.0,
+  "delay_s": 4.0,
+  "phase_s": 330.0,
+  "server_windows": 99,
+  "windows_with_samples": {
+   "baseline": 33,
+   "fault": 7,
+   "after": 33
+  },
+  "min_completed_per_window_fault": 0,
+  "p95_median_ms": {
+   "baseline": 87,
+   "fault": 9850,
+   "after": 88
+  },
+  "client_valid_rate": {
+   "baseline": 1.0,
+   "fault": 0.05,
+   "after_action": 1.0
+  },
+  "client_error_rate": {
+   "baseline": 0.0,
+   "fault": 0.95,
+   "after_action": 0.0
+  },
+  "incidents": 0,
+  "detection_s": null,
+  "incident_status": null,
+  "detection_rule": null,
+  "first_normal_after_end_s": -0.1,
+  "normal_5min_confirmed": true,
+  "mttr_s": null
+ },
+ {
+  "run": "b0_unique_keys_4801",
+  "scenario": "unique_keys",
+  "seed": 4801,
+  "rps": 2.0,
+  "delay_s": 3.5,
+  "phase_s": 330.0,
+  "server_windows": 99,
+  "windows_with_samples": {
+   "baseline": 33,
+   "fault": 33,
+   "after": 33
+  },
+  "min_completed_per_window_fault": 20,
+  "p95_median_ms": {
+   "baseline": 87,
+   "fault": 3593,
+   "after": 89
+  },
+  "client_valid_rate": {
+   "baseline": 1.0,
+   "fault": 1.0,
+   "after_action": 1.0
+  },
+  "client_error_rate": {
+   "baseline": 0.0,
+   "fault": 0.0,
+   "after_action": 0.0
+  },
+  "incidents": 1,
+  "detection_s": 55.8,
+  "incident_status": "open",
+  "detection_rule": "a04_p95_gt_3000ms_for_30s",
+  "first_normal_after_end_s": -0.1,
+  "normal_5min_confirmed": true,
+  "mttr_s": 574.0
+ },
+ {
+  "run": "b0_unique_keys_4802",
+  "scenario": "unique_keys",
+  "seed": 4802,
+  "rps": 2.0,
+  "delay_s": 3.5,
+  "phase_s": 330.0,
+  "server_windows": 99,
+  "windows_with_samples": {
+   "baseline": 33,
+   "fault": 33,
+   "after": 33
+  },
+  "min_completed_per_window_fault": 20,
+  "p95_median_ms": {
+   "baseline": 87,
+   "fault": 3592,
+   "after": 86
+  },
+  "client_valid_rate": {
+   "baseline": 1.0,
+   "fault": 1.0,
+   "after_action": 1.0
+  },
+  "client_error_rate": {
+   "baseline": 0.0,
+   "fault": 0.0,
+   "after_action": 0.0
+  },
+  "incidents": 1,
+  "detection_s": 55.0,
+  "incident_status": "open",
+  "detection_rule": "a04_p95_gt_3000ms_for_30s",
+  "first_normal_after_end_s": -0.1,
+  "normal_5min_confirmed": true,
+  "mttr_s": 574.9
+ },
+ {
+  "run": "b0_unique_keys_4803",
+  "scenario": "unique_keys",
+  "seed": 4803,
+  "rps": 2.0,
+  "delay_s": 3.5,
+  "phase_s": 330.0,
+  "server_windows": 99,
+  "windows_with_samples": {
+   "baseline": 33,
+   "fault": 33,
+   "after": 33
+  },
+  "min_completed_per_window_fault": 20,
+  "p95_median_ms": {
+   "baseline": 88,
+   "fault": 3598,
+   "after": 87
+  },
+  "client_valid_rate": {
+   "baseline": 1.0,
+   "fault": 1.0,
+   "after_action": 1.0
+  },
+  "client_error_rate": {
+   "baseline": 0.0,
+   "fault": 0.0,
+   "after_action": 0.0
+  },
+  "incidents": 1,
+  "detection_s": 54.9,
+  "incident_status": "open",
+  "detection_rule": "a04_p95_gt_3000ms_for_30s",
+  "first_normal_after_end_s": -0.1,
+  "normal_5min_confirmed": true,
+  "mttr_s": 575.0
+ }
+]
