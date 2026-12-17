@@ -81,6 +81,7 @@ class RequestObservation:
     started: float
     clock: float
     rejected: bool = False
+    upstream_elapsed_ms: float = 0.0
 
     def emit(self, kind: str, **details) -> None:
         if kind == "result" and details.get("status") == "rejected":
@@ -156,6 +157,7 @@ def timed(kind: str):
         yield
         return
     started = monotonic()
+    upstream_before = observation.upstream_elapsed_ms
     if kind == "upstream":
         observation.emit("execution")
     failed = False
@@ -165,10 +167,18 @@ def timed(kind: str):
         failed = True
         raise
     finally:
-        payload = {"ms": round((monotonic() - started) * 1000, 3)}
-        if kind == "upstream":
-            payload["ok"] = not failed
-        observation.emit(kind, **payload)
+        elapsed_ms = (monotonic() - started) * 1000
+        if kind == "internal_route":
+            observation.emit("internal", ms=round(max(0.0, elapsed_ms -
+                (observation.upstream_elapsed_ms - upstream_before)), 3))
+        else:
+            payload = {"ms": round(elapsed_ms, 3)}
+            if kind in {"upstream", "shared_upstream_wait"}:
+                observation.upstream_elapsed_ms += elapsed_ms
+            if kind != "shared_upstream_wait":
+                if kind == "upstream":
+                    payload["ok"] = not failed
+                observation.emit(kind, **payload)
 
 
 @dataclass(frozen=True, slots=True)

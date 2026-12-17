@@ -647,6 +647,8 @@ class AutoHealingWorker:
 
         if self.decision_mode == "b1":
             if checkpoint is not None:
+                await self._safe_release_claim(incident_id, claim_token,
+                                               reason="b1_deferred:foreign_checkpoint")
                 return IncidentCycleReceipt(status="policy_rejected", incident_id=incident_id,
                                             detail="foreign_checkpoint")
             return await self._submit_b1(incident_id, claim_token, guard)
@@ -809,13 +811,17 @@ class AutoHealingWorker:
         guard.ensure_active()
         observation = await asyncio.to_thread(self.service.build_diagnosis_input, incident_id)
         if not isinstance(observation, dict):
-            return IncidentCycleReceipt(status="insufficient_sample", incident_id=incident_id)
+            await self._safe_release_claim(incident_id, claim_token, reason="b1_deferred:insufficient_sample")
+            return IncidentCycleReceipt(status="insufficient_sample", incident_id=incident_id,
+                                        detail="insufficient_sample")
         initial = await asyncio.to_thread(self.service.allowed_actions, incident_id)
         current = await asyncio.to_thread(self.service.allowed_actions, incident_id)
         result = prepare_b1_candidate(
             observation, initial.model_dump(mode="json"), current.model_dump(mode="json"),
         )
         if result["decision"] != "candidate":
+            await self._safe_release_claim(incident_id, claim_token,
+                                           reason=f"b1_deferred:{result['reason']}")
             status = ("insufficient_sample" if result["reason"] == "insufficient_sample" else
                       "diagnosis_inconclusive" if result["reason"] == "insufficient_diagnosis" else
                       "policy_rejected")

@@ -472,9 +472,10 @@ class RealRouteService:
                     with route_metrics.timed("internal"):
                         await asyncio.to_thread(self._store.start, record.route_id, self._now())
                 if record.direction == "return":
-                    async with self._r2_gate.guard_return_route(request_deadline=record.deadline):
-                        query = await self._resolve_query(record)
-                        result = await self._find_route(record, query)
+                    with route_metrics.timed("internal_route"):
+                        async with self._r2_gate.guard_return_route(request_deadline=record.deadline):
+                            query = await self._resolve_query(record)
+                            result = await self._find_route(record, query)
                 else:
                     query = await self._resolve_query(record)
                     result = await self._find_route(record, query)
@@ -664,7 +665,11 @@ class RealRouteService:
             observation = route_metrics.current_observation()
             if observation is not None:
                 observation.emit("shared")
-        outcome = await asyncio.shield(flight)
+        if record.source_type == "shared":
+            with route_metrics.timed("shared_upstream_wait"):
+                outcome = await asyncio.shield(flight)
+        else:
+            outcome = await asyncio.shield(flight)
         if isinstance(outcome, str):
             return await self._fallback(record, query, outcome)
         return outcome

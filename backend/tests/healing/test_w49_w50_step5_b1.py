@@ -12,6 +12,7 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 
 from api.healing.b1 import prepare_b1_candidate
+from api.healing.r2_runtime import get_active_r2_toggle
 from api.jobs.healing_worker import AutoHealingWorker
 from api.jobs import healing_worker as worker_module
 from api.services import healing
@@ -85,6 +86,45 @@ def test_dedicated_b1_worker_does_not_create_agent_run():
     assert receipt.status == "rule_submitted" and receipt.agent_run_id is None
     assert service.submitted[0][0]["action"] == "bounded_queue_adjust"
     assert "agent_run_id" not in service.submitted[0][1]
+
+
+def test_b1_insufficient_diagnosis_releases_claim_with_reason():
+    class Service:
+        store = None
+
+        def __init__(self):
+            self.releases = []
+
+        def claim_incident_for_agent(self, *args, **kwargs):
+            return {"incident_id": "inc_case", "claim_token": "claim",
+                    "lease_expires_at": datetime.now(timezone.utc) + timedelta(minutes=5)}
+
+        def build_diagnosis_input(self, incident_id):
+            data = _observation()
+            data["internal_p95_ms"] = 38
+            return data
+
+        def allowed_actions(self, incident_id):
+            return SimpleNamespace(model_dump=lambda **kwargs: _policy())
+
+        def release_incident_claim(self, incident_id, claim_token, *, reason):
+            self.releases.append((incident_id, claim_token, reason))
+
+        def submit_rule_plan(self, *args, **kwargs):
+            pytest.fail("insufficient diagnosis must not submit R2")
+
+    service = Service()
+    worker = AutoHealingWorker(
+        worker_id="b1-defer", redis=None, service=service,
+        checkpoint_store=worker_module.WorkerCheckpointStore(None),
+        diagnosis_judge=lambda _: pytest.fail("B1 called Agent diagnosis"),
+        recovery_judge=lambda _: pytest.fail("B1 called Agent recovery"),
+        decision_mode="b1",
+    )
+    receipt = asyncio.run(worker.process_one_incident())
+    assert receipt.status == "diagnosis_inconclusive"
+    assert receipt.detail == "insufficient_diagnosis"
+    assert service.releases == [("inc_case", "claim", "b1_deferred:insufficient_diagnosis")]
 
 
 def test_diagnosis_timeout_is_distinct_from_no_candidate(monkeypatch):
@@ -190,10 +230,15 @@ def test_b1_disposable_worker_records_rule_without_agent_run(isolated_healing_db
                 recovery_judge=lambda _: pytest.fail("B1 must not call a model"),
                 decision_mode="b1",
             )
-            return await worker.process_one_incident()
+            receipt = await worker.process_one_incident()
+            executions = await worker.process_pending_reservations()
+            active = await get_active_r2_toggle(redis)
+            return receipt, executions, active
 
-    receipt = asyncio.run(run())
+    receipt, executions, active = asyncio.run(run())
     assert receipt.status == "rule_submitted" and receipt.agent_run_id is None
+    assert any(item.status in {"applied", "already_applied"} for item in executions)
+    assert active is not None and active.attempt_id == receipt.attempt_id
     with engine.connect() as db:
         plan = db.execute(text("SELECT decided_by, agent_run_id FROM public.recovery_plans "
                                "WHERE incident_id = :iid"), {"iid": incident_id}).one()
