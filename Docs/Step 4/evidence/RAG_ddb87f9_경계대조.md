@@ -49,3 +49,14 @@ python -m pytest backend/tests/api/test_assistant_rag_postgres.py backend/tests/
 초기 준비 중 사용자 계정 URL 미설정으로 실행이 차단됐고, 이를 보완한 첫 실행은 임시 복사본에 K04 문서가 빠져 1건 실패·11건 통과였다. 같은 커밋의 Docs/Step 2/rag를 추가한 새 일회용 DB에서 최종 12건 통과했다. 이 준비 오류를 제품 결함이나 통과 시험 수에 합산하지 않는다.
 
 HTTP·워커 정책 확인은 여전히 main 22b0d36·yubeen dd6a666·ohyun 06373a5 기준 미통일이다. 이 RAG 검증은 해당 선행 작업과 독립적으로 수행했다.
+## Agent 병합본 bbdf959 추가 확인
+
+예진님 원격 브랜치가 dayoung 변경을 합친 `bbdf959`로 갱신되어 별도 복사본에서 추가 확인했다. RAG 수정 ddb87f9 단독 결과를 새 병합본의 결과로 바꿔 쓰지 않는다.
+
+```bash
+python -m pytest backend/tests/agents/test_supervisor_runner.py backend/tests/agents/test_supervisor_handoff.py backend/tests/agents/test_supervisor_route_sequence.py backend/tests/agents/test_rag_public_boundary.py backend/tests/agents/test_rag_answer_question.py backend/tests/agents/test_rag_safety_dispatch.py backend/tests/agents/test_rag_provenance.py -q --tb=short
+```
+
+**63 passed, 1 warning, 7 subtests passed in 2.44s**. WSL Python 3.14에서 고정 도구·모델 응답을 사용했으며 외부 API·실제 모델·DB·브라우저 호출은 없다. 기존 44건에 Supervisor 진입·인계·경로 연속 질문 시험을 함께 실행한 결과이며 독립 표본처럼 합산하지 않는다. 해당 모의 시험 범위에서 병합으로 인한 회귀는 발견되지 않았다. 실제 A06 워커와 화면의 연속 시연 완료를 뜻하지 않는다.
+
+확인 당시 main은 여전히 22b0d36으로 RAG ddb87f9가 포함되지 않았다. 새 병합본을 개인 브랜치나 main에 임의 병합하지 않았다.
