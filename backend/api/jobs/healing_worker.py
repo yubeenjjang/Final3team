@@ -899,13 +899,15 @@ class AutoHealingWorker:
             rows = db.execute(
                 text(
                     "SELECT i.incident_id, i.failure_domain, i.detected_at, i.detection_rule, "
-                    "       i.before_metrics, i.agent_claim_release_reason "
-                    "FROM public.incidents i "
+                    "       i.before_metrics, c.release_reason "
+                    "FROM public.incident_logs i "
+                    "JOIN public.incident_agent_claims c ON c.incident_id = i.incident_id "
                     "WHERE i.status = 'open' "
                     "  AND i.failure_domain = 'internal_route' "
-                    "  AND i.agent_claim_token IS NULL "
-                    "  AND i.agent_claim_release_reason LIKE 'b1_deferred:%' "
+                    "  AND c.released_at IS NOT NULL "
+                    "  AND c.release_reason LIKE 'b1_deferred:%' "
                     "  AND NOT EXISTS (SELECT 1 FROM public.recovery_attempts a WHERE a.incident_id = i.incident_id) "
+                    "  AND NOT EXISTS (SELECT 1 FROM public.incident_outcomes o WHERE o.incident_id = i.incident_id) "
                     "  AND NOT EXISTS ("
                     "      SELECT 1 FROM public.recovery_reservations r "
                     "      WHERE r.incident_id = i.incident_id AND r.status IN ('reserved', 'claimed', 'applied')"
@@ -931,21 +933,26 @@ class AutoHealingWorker:
         with store.transaction() as db:
             row = db.execute(
                 text(
-                    "SELECT status, agent_claim_token, agent_claim_release_reason "
-                    "FROM public.incidents WHERE incident_id = :iid FOR UPDATE"
+                    "SELECT i.status, i.detected_at, c.released_at, c.release_reason, c.lease_expires_at "
+                    "FROM public.incident_logs i "
+                    "JOIN public.incident_agent_claims c ON c.incident_id = i.incident_id "
+                    "WHERE i.incident_id = :iid "
+                    "FOR UPDATE OF i, c"
                 ),
                 {"iid": incident_id},
             ).mappings().first()
             if (
                 row is None
                 or row["status"] != "open"
-                or row["agent_claim_token"] is not None
-                or not str(row["agent_claim_release_reason"] or "").startswith("b1_deferred:")
+                or row["released_at"] is None
+                or not str(row["release_reason"] or "").startswith("b1_deferred:")
             ):
                 return False
             has_activity = db.execute(
                 text(
                     "SELECT 1 FROM public.recovery_attempts WHERE incident_id = :iid "
+                    "UNION ALL "
+                    "SELECT 1 FROM public.incident_outcomes WHERE incident_id = :iid "
                     "UNION ALL "
                     "SELECT 1 FROM public.recovery_reservations "
                     "WHERE incident_id = :iid AND status IN ('reserved', 'claimed', 'applied') "
@@ -955,18 +962,39 @@ class AutoHealingWorker:
             ).first()
             if has_activity is not None:
                 return False
+            offered = int(after_metrics.get("offered_requests") or 0)
+            verified = min(int(after_metrics.get("valid_completed_count") or 0), offered)
             db.execute(
                 text(
-                    "UPDATE public.incidents "
-                    "SET status = 'closed', closed_at = :closed_at, "
-                    "    final_mode = 'normal_recovered', metrics_after = CAST(:after_metrics AS jsonb) "
-                    "WHERE incident_id = :iid"
+                    "INSERT INTO public.incident_outcomes "
+                    "  (incident_id, final_mode, responder_type, ui_data_mode, "
+                    "   verified_route_count, offered_requests, mttr_s, evidence_refs, closed_at) "
+                    "VALUES (:iid, 'normal_recovered', 'rule', 'normal', "
+                    "        :verified, :offered, NULL, CAST(:refs AS text[]), :closed_at)"
                 ),
                 {
                     "iid": incident_id,
+                    "verified": verified,
+                    "offered": offered,
+                    "refs": ["natural_recovery_without_action"],
                     "closed_at": closed_at,
-                    "after_metrics": json.dumps(after_metrics, ensure_ascii=False),
                 },
+            )
+            db.execute(
+                text(
+                    "UPDATE public.incident_logs "
+                    "SET status = 'closed', closed_at = :closed_at "
+                    "WHERE incident_id = :iid"
+                ),
+                {"iid": incident_id, "closed_at": closed_at},
+            )
+            db.execute(
+                text(
+                    "INSERT INTO public.incident_events "
+                    "  (incident_id, from_status, to_status, changed_at, note) "
+                    "VALUES (:iid, 'open', 'closed', :closed_at, 'natural_recovery_5m_without_action')"
+                ),
+                {"iid": incident_id, "closed_at": closed_at},
             )
             return True
 

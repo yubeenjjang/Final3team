@@ -125,19 +125,30 @@ def ephemeral_postgres_urls() -> dict[str, str]:
     admin_dsn = f"postgresql://postgres:{admin_pw}@127.0.0.1:{port}/noldaga"
     try:
         ready = False
-        for _ in range(45):
+        for _ in range(120):
             try:
                 with psycopg.connect(admin_dsn, connect_timeout=2) as conn:
                     conn.execute("SELECT 1")
                     ready = True
                     break
             except Exception:
-                time.sleep(0.3)
+                time.sleep(0.5)
         if not ready:
             raise RuntimeError("일회용 PostgreSQL 준비 시간 초과")
 
         applied = migrate.apply_migrations(admin_dsn)
-        assert len(applied) == 37, f"001~037 순차 적용 예상과 다름: {len(applied)}"
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parents[3]
+        applied_names = {entry.removeprefix("적용: ").strip() for entry in applied}
+        expected_migrations = {
+            path.name
+            for path in (repo_root / "Docs" / "Step 2" / "db").glob("[0-9][0-9][0-9]_*.sql")
+            if not path.name.endswith("_down.sql") and path.name != "009_precheck.sql"
+        }
+        assert expected_migrations.issubset(applied_names), (
+            f"필수 마이그레이션 미적용: missing={sorted(expected_migrations - applied_names)}"
+        )
 
         with psycopg.connect(admin_dsn, autocommit=True) as conn:
             conn.execute(f"ALTER ROLE noldaga_app WITH LOGIN PASSWORD '{app_pw}'")
@@ -771,19 +782,19 @@ def test_pg_redis_r2_rollback_before_validation_on_worse_or_timeout_and_close_un
             first_slot = datetime.fromtimestamp(first_slot_epoch, tz=timezone.utc)
 
             if failure_case == "worse_rejection":
-                # p95는 1400ms이나 거절률이 30%로 급증 -> 30초 만에 즉시 원복(worse)
+                # p95는 1400ms이나 거절률이 35%(유효 완료율 13/20=0.65 < 0.70)로 급증 -> 20초 안정화 후 30초 관측으로 원복(worse)
                 bad_windows = [
                     _window_metric(
                         first_slot + timedelta(seconds=10 * idx),
                         p95_ms=1400.0,
                         offered=20,
-                        valid=14,
-                        rejections=6,
+                        valid=13,
+                        rejections=7,
                         timeouts=0,
                     )
-                    for idx in range(3)
+                    for idx in range(5)
                 ]
-                eval_at = first_slot + timedelta(seconds=30)
+                eval_at = first_slot + timedelta(seconds=50)
                 receipt = await coordinator.validate_and_finalize(
                     attempt_id,
                     evaluated_at=eval_at,

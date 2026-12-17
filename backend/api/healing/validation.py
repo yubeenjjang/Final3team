@@ -620,12 +620,23 @@ def evaluate_r2_validation(
     )
     if trailing_healthy:
         recovered_rows = current_run[-required_slots:]
-        recovered_summary = _summarize_windows(recovered_rows)
+        recovered_summary = _summarize_windows(recovered_rows, r2_shed_by_window=r2_shed_by_window)
+        # STEP 5-12: 장애 종료 후 R2가 뒤늦게 적용되어 실제 보호 차단·부하 완화 근거가 없는 경우를
+        # 조치 기반 복구 성공(action_assisted_recovery)과 분리한다.
+        first_30s = deduped[:COHORT_SLOTS]
+        first_30s_summary = _summarize_windows(first_30s, r2_shed_by_window=r2_shed_by_window) if first_30s else {}
+        first_p95 = _float_or_none(first_30s_summary.get("p95_ms"))
+        r2_engaged = (
+            _int_or_zero(total_summary.get("r2_shed_count")) > 0
+            or (first_p95 is not None and first_p95 > p95_limit)
+        )
+        recovery_kind = "action_assisted_recovery" if r2_engaged else "unclear_causality_post_fault_r2"
         after_payload = {
             **recovered_summary,
             "sustained_healthy_s": len(recovered_rows) * METRIC_SLOT_S,
             "reference_source": recovery_ref.source,
             "assessment_state": "normal_recovered",
+            "recovery_kind": recovery_kind,
             "validation_detail": "sustained_5m_healthy",
         }
         return ValidationOutcome(

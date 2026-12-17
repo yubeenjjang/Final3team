@@ -846,6 +846,11 @@ def close_incident(
         store.add_outcome(db, dict(
             iid=incident_id, mode=final_mode, responder="agent" if reservation["decided_by"] == "recovery_agent" else "rule",
             ui_mode=ui_data_mode, verified=verified_route_count, offered=offered_requests,
-            mttr=int((closed_at - incident["detected_at"]).total_seconds()), refs=refs, at=closed_at,
+            mttr=(
+                int((closed_at - incident["detected_at"]).total_seconds())
+                if final_mode == "normal_recovered"
+                else None
+            ),
+            refs=refs, at=closed_at,
         ))
         _event(db, incident, "closed", closed_at, "closed", attempt_id)
