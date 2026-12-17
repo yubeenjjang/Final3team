@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from agents.rag import assistant_chat
 from agents.rag.ingest_chat_pack import store_chat_draft
-from agents.rag.search import search_chat_candidates, search_chat_evidence
+from agents.rag.search import search_chat_candidates, search_chat_evidence, search_chat_review_candidates
 from api.jobs.assistant_queue import PostgresAssistantQueue
 from api.jobs.assistant_runner import AgentResult, get_runner
 from api.jobs.assistant_worker import work_once
@@ -63,6 +63,8 @@ def test_approved_rag_appears_in_a06_with_citations(client, database, monkeypatc
     monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
     monkeypatch.setenv("ASSISTANT_RAG_EMBEDDING_VERSION", "isolated-v1")
     monkeypatch.setenv("OPENAI_API_KEY", "isolated-fixture-not-a-key")
+    monkeypatch.setenv("ASSISTANT_RAG_LOCAL_REVIEW_PACK", "fixture-preview")
+    monkeypatch.setenv("DB_HOST", "db")
     embed_calls = []
 
     def embed(questions, key, *, timeout):
@@ -111,7 +113,8 @@ def test_approved_rag_appears_in_a06_with_citations(client, database, monkeypatc
             UPDATE public.rag_documents SET approval_status = 'approved', approved_at = now()
             WHERE document_id = :id
         """), {"id": approved})
-        pending = _row(db, title="미승인 문서", status="pending")
+        pending = _row(db, title="미승인 문서", status="pending", license_status="pending_review",
+                       edition={"local_review_pack": "fixture-preview"})
         expired = _row(db, title="만료 문서", effective=False)
         unlicensed = _row(db, title="이용허락 미확인", license_status="pending_review")
 
@@ -136,6 +139,13 @@ def test_approved_rag_appears_in_a06_with_citations(client, database, monkeypatc
         return payload
 
     try:
+        with closing(engine.raw_connection()) as raw:
+            preview, = search_chat_review_candidates(
+                raw, review_pack="fixture-preview", category="companion_safety",
+                query_vector=[1.0] * 1024, as_of=now,
+                embedding_model="text-embedding-3-small", embedding_version="isolated-v1",
+            )
+            assert preview["document_id"] == pending
         question = "처음 만나는 동행이 참가비를 먼저 보내 달래. 동행 안전 안내 알려줘."
         result = ask(question, "-rag")
         assert "선입금을 하지 말고 공식 예매처" in result["answer"]

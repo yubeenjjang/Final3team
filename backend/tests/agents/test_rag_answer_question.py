@@ -345,44 +345,54 @@ def test_crowd_guidance_respects_symptoms_in_the_question():
     assert _matches_crowd_severity("사람이 몰려 부딪히다가 압박으로 숨이 막혀", severe)
 
 
-def test_pdf_chat_answer_requires_a_valid_passage_and_polite_text():
+def test_pdf_chat_uses_only_the_selected_passage_and_its_approved_source(monkeypatch):
     import io
     import json
-    from agents.rag.relevance import answer_relevant_passages
-    import pytest
+    from unittest.mock import MagicMock
 
-    groups = {"accessibility": [{"content": "K02-06 수유실\n해당 회차 운영 안내에서 확인한다."}]}
+    from agents.rag import assistant_chat, relevance
 
-    def open_response(passage, answer):
-        def fake_open(request, **kwargs):
-            payload = json.loads(request.data)
-            assert "첫 문장에서 질문에 바로 답하고" in payload["input"][0]["content"]
-            body = {"accessibility": {"passage_id": passage, "answer": answer}}
-            return io.BytesIO(json.dumps({"status": "completed", "output": [
-                {"type": "message", "content": [{"type": "output_text", "text": json.dumps(body)}]},
-            ]}).encode())
-        return fake_open
+    category = "accessibility"
+    url = "https://example.test/official"
+    excerpt = "운영 여부는 확인되지 않았습니다.\n방문 전 주최 측에 문의하세요."
+    row = {
+        "document_id": "fixture", "title": "편의시설 안내", "publisher": "팀", "authored_by": "team",
+        "source_url": url, "basis_sources": [{"title": "공식 공지", "url": url}],
+        "pdf_section": "K02-06 · PDF 2쪽", "chunk_source_urls": [url],
+        "content": f"K02-06 수유실\n- **안내:** {excerpt}",
+    }
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture")
+    monkeypatch.setenv("ASSISTANT_RAG_EMBEDDING_VERSION", "fixture")
+    monkeypatch.setattr(assistant_chat, "embed_texts", lambda *args, **kwargs: ([[1.0] * 1024], {}))
+    monkeypatch.setattr(assistant_chat.sessions, "_service_engine", MagicMock())
+    monkeypatch.setattr(assistant_chat, "search_chat_candidates", lambda *args, **kwargs: [row])
 
-    answer = "축제 공식 홈페이지의 해당 회차 운영 안내를 먼저 확인해 보세요."
-    kwargs = {"api_key": "test-only", "model": "test"}
-    assert answer_relevant_passages("어디서 확인해?", groups, urlopen=open_response("passage_A", answer),
-                                    **kwargs) == {"accessibility": (0, answer)}
-    assert answer_relevant_passages("어디서 확인해?", groups, urlopen=open_response(None, None),
-                                    **kwargs) == {}
-    for passage, text in [
-        (None, answer), ("passage_B", answer), ("passage_A", "운영 안내에서 확인한다."),
-        ("passage_A", "https://example.org에서 확인하세요."),
-    ]:
-        with pytest.raises(ValueError):
-            answer_relevant_passages("어디서 확인해?", groups, urlopen=open_response(passage, text), **kwargs)
+    def select(question, groups, **kwargs):
+        def fake_open(request, **_kwargs):
+            schema = json.loads(request.data)["text"]["format"]["schema"]
+            assert schema["properties"][category]["type"] == ["string", "null"]
+            body = {"status": "completed", "output": [{"type": "message", "content": [
+                {"type": "output_text", "text": json.dumps({category: response})},
+            ]}]}
+            return io.BytesIO(json.dumps(body).encode())
+        return relevance.select_relevant_candidate(question, groups, urlopen=fake_open, **kwargs)
 
+    monkeypatch.setattr(assistant_chat, "select_relevant_candidate", select)
+    response = "passage_A"
+    result = assistant_chat.approved_knowledge("수유실이 운영 중인가요?", (category,), None)
+    assert result.answer == excerpt
+    source, = result.evidence
+    assert source.source_url == url
 
-def test_accessibility_confirmation_points_to_the_channels_in_the_passage():
-    from agents.rag.assistant_chat import _facility_verification_answer
+    for urls in (None, [], ["https://example.test/unreviewed"]):
+        row["chunk_source_urls"] = urls
+        result = assistant_chat.approved_knowledge("수유실이 운영 중인가요?", (category,), None)
+        assert result.answer == assistant_chat._NO_EVIDENCE
+        assert not result.evidence
 
-    row = {"content": "축제의 해당 회차 운영 안내, 주최 측에 확인한다. 위치·이용 시간·출입 제한을 함께 살핀다."}
-    answer = _facility_verification_answer("아기랑 가는데 수유 공간은 어디서 확인해?", row)
-    assert answer.startswith("축제 공식 홈페이지의 해당 회차 운영 안내")
-    assert "주최 측" in answer
-    assert _facility_verification_answer("수유실이 있어?", row) is None
-    assert _facility_verification_answer("어디서 확인해?", {"content": "수유 공간을 확인한다."}) is None
+    row["chunk_source_urls"] = [url]
+    response = {"passage_id": "passage_A", "answer": "24시간 무료 운영합니다."}
+    result = assistant_chat.approved_knowledge("수유실이 운영 중인가요?", (category,), None)
+    assert "24시간 무료" not in result.answer
+    assert not result.evidence
+    assert result.used_tools[0].error_code == "RAG_RELEVANCE_UNAVAILABLE"

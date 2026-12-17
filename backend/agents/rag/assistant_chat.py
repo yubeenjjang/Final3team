@@ -19,7 +19,7 @@ from agents.rag.edition_info import (
 )
 from agents.rag.embedding import MODEL, embed_texts
 from agents.rag.safety_question import answer_from_safety_retrieval
-from agents.rag.relevance import answer_relevant_passages, select_relevant_candidate
+from agents.rag.relevance import select_relevant_candidate
 from agents.rag.search import search_chat_candidates
 from agents.safety_gate import emergency_notice
 from api.jobs.assistant_runner import (
@@ -132,9 +132,9 @@ def _as_evidence(row: dict, category: str, as_of: datetime) -> Evidence | None:
     references = None
     edition = None
     pdf_section = row.get("pdf_section")
-    if category == "festival_guide" or row["chunk_source_urls"] is not None:
+    if pdf_section or category == "festival_guide" or row["chunk_source_urls"] is not None:
         references = _chunk_references(row)
-        if not references and not pdf_section:
+        if not references:
             return None
     if category == "festival_guide":
         edition_match = _EDITION_LINE.search(row["content"])
@@ -146,14 +146,10 @@ def _as_evidence(row: dict, category: str, as_of: datetime) -> Evidence | None:
             festival_title=row["festival_title"], edition_number=number,
             starts_on=starts, ends_on=ends,
         )
-    if pdf_section and row.get("local_review_pack"):
-        references = [reference.model_copy(update={"checked_on": None}) for reference in references or []]
     if references:
         source_url = references[0].url
         checked = references[0].checked_on
         checked_on = checked.isoformat() if checked else None
-    elif pdf_section:
-        source_url, checked_on = None, None
     else:
         source_url = _approved_url(row["source_url"])
         checked_on = _checked_date(row["basis_sources"] or [])
@@ -166,21 +162,12 @@ def _as_evidence(row: dict, category: str, as_of: datetime) -> Evidence | None:
     )
 
 
-def _facility_verification_answer(question: str, row: dict) -> str | None:
-    if not re.search(r"어디서.{0,14}(?:확인|알아|찾|보면|봐)|어디에.{0,14}문의", question):
-        return None
-    content = row["content"]
-    if not all(phrase in content for phrase in ("회차 운영 안내", "주최 측", "위치·이용 시간·출입 제한")):
-        return None
-    return (
-        "축제 공식 홈페이지의 해당 회차 운영 안내에서 먼저 확인해 보세요. "
-        "안내에 시설 정보가 없으면 주최 측에 이용 가능한 시설이 있는지와 "
-        "정확한 위치, 이용 시간, 방문객 출입 가능 여부를 문의해 주세요."
-    )
-
-
 def _answer_section(question: str, row: dict, category: str) -> str | None:
-    content = "\n".join(_PUBLIC_NOTE.findall(row["content"]))
+    if row.get("pdf_section"):
+        _, _, body = row["content"].partition("\n- **안내:** ")
+        content = body.strip()
+    else:
+        content = "\n".join(_PUBLIC_NOTE.findall(row["content"]))
     if not content:
         return None
     if category not in ("festival_safety", "companion_safety"):
@@ -207,9 +194,6 @@ def approved_knowledge(question: str, categories: tuple[str, ...], festival_id: 
             return AgentResult(answer=_NO_EVIDENCE)
         if not key or not version:
             return _unavailable("RAG_NOT_CONFIGURED")
-        review_pack = os.environ.get("ASSISTANT_RAG_LOCAL_REVIEW_PACK", "").strip()
-        if os.environ.get("DB_HOST") != "db":
-            review_pack = ""
         distance = float(os.environ.get("ASSISTANT_RAG_MAX_DISTANCE", "0.35"))
     except ValueError:
         return _unavailable("RAG_NOT_CONFIGURED")
@@ -231,7 +215,6 @@ def approved_knowledge(question: str, categories: tuple[str, ...], festival_id: 
                     app_version=app_version,
                     region="seoul" if category == "accessibility" and _SEOUL_ACCESSIBILITY.search(question) else None,
                     max_distance=max(distance, 0.75), limit=5,
-                    local_review_pack=review_pack or None,
                 )
     except (PostgresError, SQLAlchemyError):
         return _unavailable("RAG_SEARCH_UNAVAILABLE")
@@ -249,25 +232,18 @@ def approved_knowledge(question: str, categories: tuple[str, ...], festival_id: 
     candidates = {category: rows for category, rows in shortlists.items() if rows}
     tools = [UsedTool(tool="search_knowledge", ok=True)]
     model = os.environ.get("OPENAI_MODEL") or "gpt-4o-mini"
-    pdf_candidates = {
-        category: [row for row in rows if row.get("pdf_section")]
-        for category, rows in candidates.items() if rows[0].get("pdf_section")
-    }
-    other_candidates = {category: rows for category, rows in candidates.items() if category not in pdf_candidates}
     try:
-        rendered = answer_relevant_passages(question, pdf_candidates, api_key=key, model=model) if pdf_candidates else {}
-        excerpts = select_relevant_candidate(question, other_candidates, api_key=key, model=model) if other_candidates else {}
+        selected = select_relevant_candidate(
+            question, candidates, api_key=key, model=model,
+        ) if candidates else {}
     except (OSError, ValueError):
         return _unavailable("RAG_RELEVANCE_UNAVAILABLE")
 
-    selected = [(category, pdf_candidates[category][index], text) for category, (index, text) in rendered.items()]
-    selected.extend((category, other_candidates[category][index], None) for category, index in excerpts.items())
-    for category, row, text in selected:
+    for category, index in selected.items():
+        row = candidates[category][index]
         try:
-            if text is not None and category == "accessibility":
-                text = _facility_verification_answer(question, row) or text
-            answer = text if text is not None else _answer_section(question, row, category)
-            source = _as_evidence(row, category, as_of) if answer else None
+            source = _as_evidence(row, category, as_of)
+            answer = _answer_section(question, row, category) if source else None
         except ValueError:
             continue
         if answer and source:
