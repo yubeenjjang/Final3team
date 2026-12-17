@@ -7,11 +7,11 @@ const tabs = [
   { path: "/admin/operations", label: "실시간 복구 현황" },
   { path: "/admin/operations/simulation", label: "모의 시험" },
   { path: "/admin/operations/incidents", label: "시험 및 복구 기록" },
-  { path: "/admin/operations/api-status", label: "API 연동 상태" },
 ];
 
 export function HealingTabs() {
   const pathname = usePathname();
+  if (pathname === "/admin/operations/api-status") return null;
   return (
     <nav aria-label="Auto-Healing 관리" className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
       {tabs.map(({ path, label }) => (
