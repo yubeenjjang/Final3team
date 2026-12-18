@@ -129,9 +129,9 @@
 | **운영자 화면 DB 조회** | FastAPI가 운영자 권한을 확인하고 서버 계정 `noldaga_service`를 경유해서만 조회한다(04 문서 3절) |
 | **역할 저장 위치** | 역할은 DB `profiles.role`과 서버가 발급한 JWT로만 판단한다. **요청 본문·대화 내용의 "관리자예요"는 권한으로 인정하지 않는다** (BFCL NLD-27) |
 | **DB 쪽 2차 안전장치** | API 서버는 요청마다 DB에 사용자 ID를 넘기고(`SET LOCAL app.user_id`), DB는 접속 역할·컬럼 권한·RLS로 본인 것만 보이게 막는다(04 문서 3절) |
-| **로그인 없이 쓰는 API** | 축제 목록·상세·공지·시설·지도 표시·날씨·교통·혼잡 조회, 귀가·가는 길 경로 조회·상태 조회, 챗봇 질문, 응원봉(A90) |
+| **로그인 없이 쓰는 API** | 축제 목록·상세·공지·시설·지도 표시·날씨·교통·혼잡 조회, 귀가·가는 길 경로 조회·상태 조회, 챗봇 질문, 응원봉(A90), 축제 지도(A96·A97) |
 | **로그인 필요** (`user`) | 관심 축제 저장·해제·목록, 후기(Should), 취향(A36·A37), 친구(A43–A50), 동행 글 작성·신청(A58–A65), 채팅(A66–A73), 알림(A74·A75), 신고(A76), 비밀번호 변경(A82)·탈퇴(A80), 축제 빙고·현장(A86–A89·A91·A92) — 3절 '권한' 칸이 `user`인 API 전부 |
-| **운영자 이상** (`operator`·`admin`) | `/api/v1/admin/**` — 단 **A23·A55–A56은 `admin`만**(3절 '권한' 칸). A77 신고 조회·처리는 두 역할 모두 허용. 역할 검사는 라우터 의존성 하나(`require_role`)로 |
+| **운영자 이상** (`operator`·`admin`) | `/api/v1/admin/**` — 단 **A23·A55–A56·A98–A108은 `admin`만**(3절 '권한' 칸). A77 신고 조회·처리는 두 역할 모두 허용. 역할 검사는 라우터 의존성 하나(`require_role`)로 |
 | **비로그인 경로 요청 보호** | 상태 조회는 로그인 여부와 관계없이 `route_request_id` + 요청 시 발급한 `route_access_token`(로그인 JWT와 별개)으로 본인만 조회. 짧은 수명(접수 후 10분)은 DB 저장 모드에서 적용(4-4절). IP·세션 단위 요청 수 제한 |
 
 
@@ -240,6 +240,10 @@
 | **A90** | GET | `/api/v1/festivals/{festival_id}/glow` | 없음 | **응원봉 모드**: 진행 중 여부·서버 시각·박자·축제 색 (7-5) | — | 최종 |
 | **A91** | GET | `/api/v1/festivals/{festival_id}/bingo/mine` | user | 이 축제에서 내가 볼 수 있는 빙고판 목록 (7-5) | — | 최종 |
 | **A92** | GET | `/api/v1/me/onsite-festivals` | user | 진행 중인 내 축제(앱 머리 "● 현장" 표시용, 위치 정보 안 씀) (7-5) | — | 최종 |
+| **A96** | GET | `/api/v1/festivals/{festival_id}/crowd-map` | 없음 | **혼잡 지도**: 축제 주변 서울시 관측 구역 인구 혼잡·도로 소통·지하철 출입 레이어(서울만) (7-6) | FR-F02/F14 | 최종 |
+| **A97** | GET | `/api/v1/festivals/{festival_id}/metro-stations` | 없음 | 축제 반경 1km 지하철역과 역 주변 인구 혼잡(서울만) (7-6) | FR-F02/F14 | 최종 |
+| **A98–A103** | GET / GET·PATCH / GET / GET / GET / GET | `/api/v1/admin/members`(+`/{user_id}`), `/api/v1/admin/companions`(+`/{post_id}/reports`), `/api/v1/admin/audit-logs`, `/api/v1/admin/providers` | admin | **관리자 회원·동행·감사 기록·공급원 현황**: 회원 역할·상태 변경과 이력 (7-7) | — | 최종 |
+| **A104–A108** | GET / GET·POST / GET / GET·POST / POST | `/api/v1/admin/operations/api-status`, `/runs`(+`/{run_id}`), `/local-recovery-trial`(+`/{trial_id}/stop`) | admin. A105–A108은 로컬 시험 환경에서만 | **관리자 운영**: 외부 API 연동 상태, Auto-Healing 로컬 모의 시험 실행·조회·중단 (7-7) | FR-O03 | 최종(A105–A108은 시연용) |
 | **A42** | GET | `/api/v1/festivals/trending` | 없음 | **지금 핫한 축제**. 네이버 데이터랩과 대한민국 구석구석 점수를 60:40으로 합산해 정렬(7-1) | FR-REC17 | 최종 |
 | **A81** | GET | `/api/v1/festivals/{festival_id}/posts` | 없음 | **요즘 올라온 글**. 축제 상세에서 네이버 블로그·뉴스·카페의 최신 글 링크와 출처 표시(7-1) | FR-REC18 | 최종 |
 | **A40** | GET | `/api/v1/festivals/discover` | 없음 | 고정 시드 기반 전체 축제 둘러보기 | 〃 | 최종 |
@@ -254,6 +258,7 @@
 | **A29** | GET | `/api/v1/festivals/{festival_id}/visit-forecast` | 없음 | **방문 집중 예측**(향후 30일, 상대값 0–100) + 지역 관광 수요. '실시간 혼잡'과 다른 이름·색으로 표시 | — | 최종 |
 | **A30** | GET | `/api/v1/data-sources` | 없음 | 데이터 공급원별 **지원 지역·실시간 여부·마지막 수집 시각** (화면의 '미지원' 안내·관리자 확인용) | 데이터 조사 | 최종 |
 
+- **예약한 번호(12/18 팀 확인):** A93–A95 = 한태경 빙고 부스 관리(`tk-bingo041`), A109–A111 = 정예진 1:1 채팅 만남 장소(`yejin`). 각 브랜치가 `main`에 병합될 때 이 목록과 상세 절에 행을 더한다. 새 번호는 A112부터.
 - **A36–A42 경로 규칙:** FastAPI에서 `/festivals/recommended`·`/popular`·`/discover`·`/recent`·`/trending` 같은 **고정 경로를 `/festivals/{festival_id}`보다 먼저 등록**하고, `festival_id`는 `^fst_` 형식을 검사한다(라우터 작성 규칙·테스트 항목).
 - **동행·채팅:** A57–A73으로 상세 작성(7-2-4·7-2-5, 채팅은 WebSocket), 권한은 권한 기준안(04 문서 7-1). **채팅 경로 규칙:** `/chat-rooms/{room_id}/invitations`·`/read`·`/messages`를 `/{action}`(A69)보다 **먼저 등록**하고, `action`은 `accept`·`decline`·`leave`만 받음(그 밖은 404 `NOT_FOUND`). **친구는 A43–A50으로 상세 작성(7-2-3).** 친구 검색은 **닉네임 정확히 일치**(닉네임은 겹치지 않음, 친구 코드 없음, 이메일·전화번호 검색 안 함, 009).
 
@@ -3152,6 +3157,39 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 - 모의 모드(`AUTH_PROVIDER` 기본)에서는 판을 메모리에 두고 혼자 하는 판만 된다(동행 방 판은 422 `BINGO_ROOM_NEEDS_DB`).
 - A88 칸 체크 방식 변경(부스 확인 숫자, DB 041)과 관계자 부스 관리 A93–A95는 한태경 브랜치에서 작업 중이다. `main`에 병합되면 이 절에 더한다.
 - 담당: `routers/festivals/onsite.py`·`repositories/bingo.py`·`services/bingo_rules.py`·`services/onsite_glow.py`(한태경), 화면 `features/festivals/onsite/`.
+
+### 7-6. 축제 지도 — 혼잡 지도·지하철역 (A96·A97)
+
+축제 지도 화면에 겹쳐 그리는 서울시 실시간 도시데이터 레이어다. **서울 축제만** 지원하고, 서울 밖이면 `unsupported`로 응답한다. 공급원이 없거나 실패한 레이어는 지우지 않고 `status`와 `reason`으로 남긴다(2-3절 '확인 불가' 규칙).
+
+| API | 요청 | 응답 | 규칙 | 오류 |
+|---|---|---|---|---|
+| **A96** `GET /api/v1/festivals/{festival_id}/crowd-map` | 쿼리 `include_population`·`include_roads`·`include_metro_access`(모두 기본 `true`) | 200 `{festival_id, coverage{scope:"seoul_only", region_code, supported}, center{lat,lng}, source_url, layers{population, road_traffic, metro_access}, is_mock}`. 레이어마다 `status`(`ok`·`stale`·`unavailable`·`unsupported`), `features[]`(GeoJSON Feature), `reason`, `last_success_used`·`latest_fetch_failed` | 축제에 연결이 승인된 서울시 관측 구역만 그림. 인구 레이어 속성: `area_code`·`area_name`·`congest_level`·`population_min/max`·`observed_at`. 도로는 차량 소통이며 관측 구역 주변 링크만(`scope: approved_areas_only`). 실제 공급원이 꺼져 있으면 `unavailable`(`crowd_provider_not_real`) | 404 `FESTIVAL_NOT_FOUND` / 422 |
+| **A97** `GET /api/v1/festivals/{festival_id}/metro-stations` | 경로 | 200 `{status, stations[], radius_m:1000, source, is_mock}`. 역마다 `distance_m`과 `crowd{status, level, reason, area_code, area_name, area_distance_m, matched_areas[], population_min/max, observed_at}` | 축제 반경 1km 역. 역에서 250m 안의 공식 구역 혼잡을 붙임(표시용, 축제 승인 연결과 별개). 구역이 여러 개로 갈리면 `status: multiple` | 404 `FESTIVAL_NOT_FOUND` / 422 |
+
+- 담당: `routers/festivals/info.py`·`services/crowd_map.py`·`services/metro_map.py`(신유빈), 화면 혼잡 지도(정예진).
+
+### 7-7. 관리자 회원·운영 (A98–A108)
+
+모두 **`admin`만** 쓴다(`profiles.role = 'admin'`, `operator`는 403). 목록은 `{items[], page, has_next}` 형식이고 `page`(1부터)·`page_size`(1–100, 기본 20)를 받는다. DB를 읽지 못하면 503 `ADMIN_DATA_UNAVAILABLE`(`retryable: true`).
+
+| API | 요청 | 응답 | 규칙 | 오류 |
+|---|---|---|---|---|
+| **A98** `GET /api/v1/admin/members` | `q`(1–100자), `status`(`active`·`disabled`·`deleted`), 페이지 | 항목 `{user_id, display_name, role, status, created_at, last_login_at}` | 회원 검색·목록 | 401 / 403 / 422 |
+| **A99** `GET`·`PATCH /api/v1/admin/members/{user_id}` | PATCH `{role?, status?, reason, report_id?}` — `role`(`user`·`operator`·`admin`)과 `status`(`active`·`disabled`) 중 **정확히 하나**, `reason` 1–300자 필수, `report_id`는 상태 변경에만 | GET `{member, reports[], open_report_count, events[]}`. PATCH는 바뀐 회원 항목 | 변경마다 `member_management_events`(DB 039)에 전·후 값·사유·신고를 남김. 본인 변경 금지, 마지막 활성 관리자 변경 금지, 탈퇴 회원 변경 금지, 연결 신고는 그 회원 관련만 | 404 `MEMBER_NOT_FOUND` / 409 `SELF_MEMBER_CHANGE`·`LAST_ADMIN`·`MEMBER_DELETED` / 403 `FORBIDDEN`(비활성 관리자) / 422 `UNRELATED_REPORT` |
+| **A100** `GET /api/v1/admin/companions` | `q`, `status`(`open`·`full`·`ended`·`cancelled`), `hidden`, 페이지 | 항목 `{post_id, festival_id, festival_name, author_id, author_name, status, meet_at, capacity, approved_count, memo, hidden_at, created_at}` | 동행 글 관리 목록(숨김 글 포함) | 401 / 403 / 422 |
+| **A101** `GET /api/v1/admin/companions/{post_id}/reports` | 경로 `post_id`, 페이지 | 항목 `{report_id, target_type, status, reason, action, created_at}` | 그 동행 글에 들어온 신고 | 401 / 403 / 422 |
+| **A102** `GET /api/v1/admin/audit-logs` | `kind`(`festival`·`report`·`chat_access`·`rag_document`·`notice`·`member`), 페이지 | 항목 `{record_id, kind, actor_id, target, action, reason, occurred_at}` | 축제 변경·신고 처리·채팅 열람·RAG 승인·공지·회원 변경 이력을 한 목록으로 | 401 / 403 / 422 |
+| **A103** `GET /api/v1/admin/providers` | 없음 | `{sources[{source_id, name, status, is_realtime, last_success_at}], quotas[{provider, used, limit, remaining}], unavailable_quota_groups[], recent_jobs[]}` | 데이터 공급원 상태·호출 한도 사용량·최근 수집 작업 | 401 / 403 |
+| **A104** `GET /api/v1/admin/operations/api-status` | 없음 | 배열 `[{id, provider, feature, mode, observation, last_collection_success_at}]`. `mode`: `live`·`mock`·`not_configured`·`worker`·`unused`, `observation`: `unknown`·`running`·`success`·`partial`·`failed`·`unavailable` | 기능별 외부 API 연동 상태(키 값은 내보내지 않음) | 401 / 403 |
+| **A105** `GET`·`POST /api/v1/admin/operations/runs` | POST `{scenario: A1\|A2}` | GET 실행 기록 목록, POST 202 실행 기록 | GET·POST 모두 **`APP_ENV=local`이고 `HEALING_LAB_ENABLED=true`일 때만**(아니면 403). 동시에 한 시험만 | 403 `HEALING_LAB_DISABLED` / 409(실행 중) |
+| **A106** `GET /api/v1/admin/operations/runs/{run_id}` | 경로 | 실행 기록 | A105와 같은 조건 | 403 / 404 |
+| **A107** `GET`·`POST /api/v1/admin/operations/local-recovery-trial` | POST `{scenario(A1·A2·B1–B5·C, 기본 A2), duration_s(30·90·120·180), judge_mode(rules·model), warning_only, skip_warning}` | GET `{available, model_available, trial}`, POST 202 `{available, trial}` | **GET은 환경과 관계없이 admin이면 응답**(조건이 안 맞으면 `available: false`). **POST는 `APP_ENV=local`·`HEALING_LAB_ENABLED=true`·`ROUTE_PROVIDER=mock`·`DB_HOST=db`(compose DB)일 때만**(실제 공급원 호출 없음). `model`은 OpenAI 키가 있을 때만. 동시에 한 시험만 | 403 `HEALING_LAB_DISABLED` / 409 `HEALING_MODEL_UNAVAILABLE`·`HEALING_LAB_BUSY` / 422(두 흐름 동시 선택) |
+| **A108** `POST /api/v1/admin/operations/local-recovery-trial/{trial_id}/stop` | 경로 UUID | 202 `{accepted: true}` | A107 POST와 같은 4가지 조건. 지금 시험만 중단(장애 주입 해제) | 403 / 404 `HEALING_TRIAL_NOT_FOUND` / 409 `HEALING_TRIAL_NOT_RUNNING` |
+
+- 켜지는 조건 정리: A105·A106 = `APP_ENV=local` + `HEALING_LAB_ENABLED=true` / A107 POST·A108 = 여기에 `ROUTE_PROVIDER=mock` + `DB_HOST=db` / A107 GET = 항상(admin). 조건이 안 맞으면 403 `HEALING_LAB_DISABLED`.
+- A105–A108은 Auto-Healing **시뮬레이터**(관리자 화면 시연용)이며 운영 환경(`APP_ENV=prod`)에서는 열리지 않는다. 장애 유형 목록은 팀 결정(12/18 7개 유형 정리)에 따라 바뀔 수 있다.
+- 담당: `routers/admin/management.py`·`repositories/admin_management.py`·`routers/admin/operations.py`(정예진), 시험 실행 `backend/api/healing/`(신유빈).
 
 ---
 
