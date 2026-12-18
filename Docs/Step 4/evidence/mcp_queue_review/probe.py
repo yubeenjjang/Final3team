@@ -1,5 +1,5 @@
 from datetime import datetime,timezone
-import http.cookiejar,json,time,uuid
+import http.cookiejar,json,time,uuid,os
 from pathlib import Path
 from urllib.request import build_opener,HTTPCookieProcessor,Request
 from urllib.error import HTTPError
@@ -31,7 +31,7 @@ def ask(label,message,fid):
     summary={k:result[k] for k in ('run_id','run_status','used_tools','queued_at','started_at','ended_at','is_mock')}
     summary.update(label=label,observed_states=states,client_elapsed_s=round(time.monotonic()-started,3))
     return summary,result,body,accepted
-summary={'code_commit':'fc0b65c','runner_commit':'f5d2da3','model':'fixed_completion_fixture','api_provider':'mock','started_at':datetime.now(timezone.utc).isoformat(),'cases':[]}
+summary={'code_commit':os.environ.get('MCP_REVIEW_SOURCE_COMMIT','fc0b65c'),'runner_commit':'f5d2da3','model':'fixed_completion_fixture','api_provider':'mock','started_at':datetime.now(timezone.utc).isoformat(),'cases':[]}
 normal,result,body,accepted=ask('weather_success','선택한 축제 날씨 알려줘','fst_000001')
 assert result['answer']=='시험용 날씨 결과를 확인했습니다.'
 assert result['used_tools']==[{'tool':'get_weather','ok':True,'error_code':None}]
