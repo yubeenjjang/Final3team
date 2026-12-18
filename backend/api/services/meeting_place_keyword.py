@@ -18,7 +18,7 @@ class MeetingPlaceAnalysisUnavailable(RuntimeError):
 
 async def meeting_place_keyword(message: str) -> str | None:
     key = os.environ.get("OPENAI_API_KEY", "").strip()
-    if not key:
+    if os.environ.get("ASSISTANT_PROVIDER") not in {"db", "openai"} or not key:
         raise MeetingPlaceAnalysisUnavailable()
     message = _PRIVATE_TOKENS.sub("[가림]", message).strip()
     if not message:

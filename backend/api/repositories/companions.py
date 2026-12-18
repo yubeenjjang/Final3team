@@ -307,7 +307,7 @@ class CompanionWrites:
         return schema.ApplicationChanged(application_id=application_id, status=status, post_status=post_status)
 
     def set_meeting_place(self, post_id: str, request: schema.MeetingPlace) -> schema.MeetingPlaceUpdated:
-        post = self.locked_post(post_id)
+        post = self.own_post(post_id)
         # Lock the room before checking membership, matching the room write lock order.
         room_status = self.db.scalar(text("""
             SELECT status FROM public.chat_rooms WHERE room_id = :room_id FOR UPDATE

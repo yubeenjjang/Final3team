@@ -415,7 +415,7 @@ async def list_rooms(db: AsyncSession, user_id: UUID, selected: RoomFilter) -> l
                peer.peer_display_name, f.title AS festival_name, cp.meet_at,
                CASE WHEN m.status = 'joined' THEN cp.post_id END AS companion_post_id,
                COALESCE(m.status = 'joined' AND m.joined_at IS NOT NULL AND r.status = 'active'
-                        AND cp.status IN ('open','full'), false) AS can_edit_meeting_place
+                        AND cp.author_id = :uid AND cp.status IN ('open','full'), false) AS can_edit_meeting_place
         FROM public.chat_rooms r JOIN public.chat_members m USING (room_id)
         CROSS JOIN LATERAL (
             SELECT max(c.created_at) AS last_message_at, count(*) FILTER (WHERE c.seq > m.last_read_seq AND c.sender_id IS DISTINCT FROM :uid) AS unread_count

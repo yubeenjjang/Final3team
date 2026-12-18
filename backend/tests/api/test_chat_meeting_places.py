@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -7,6 +7,7 @@ from api.errors import ApiError
 from api.routers.community import chat
 from api.schemas.chat import MeetingPlaceSearch
 from api.schemas.companions import MeetingPlace
+from api.services import meeting_place_keyword as keyword_service
 
 pytestmark = pytest.mark.anyio
 
@@ -89,3 +90,19 @@ async def test_non_proposal_does_not_call_map(providers):
     result = await chat.meeting_place_candidates(ROOM, MeetingPlaceSearch(message_seq=4), USER, AUTH)
     assert result.query is None and result.items == [] and not result.unavailable
     providers.search.assert_not_called()
+
+
+@pytest.mark.parametrize("provider", ["mock", None])
+async def test_mock_or_unset_provider_does_not_construct_openai_client(monkeypatch, provider):
+    if provider is None:
+        monkeypatch.delenv("ASSISTANT_PROVIDER", raising=False)
+    else:
+        monkeypatch.setenv("ASSISTANT_PROVIDER", provider)
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture")
+    factory = Mock(side_effect=AssertionError("Network client must not be constructed"))
+    monkeypatch.setattr(keyword_service.httpx2, "AsyncClient", factory)
+
+    with pytest.raises(keyword_service.MeetingPlaceAnalysisUnavailable):
+        await keyword_service.meeting_place_keyword("서울역에서 만날까요?")
+
+    factory.assert_not_called()

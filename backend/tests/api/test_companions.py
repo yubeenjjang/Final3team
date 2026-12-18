@@ -226,7 +226,7 @@ def test_mock_companion_room_list_uses_current_post_details(client, clock):
         "room_id": created["room_id"], "room_type": "companion", "name": None, "status": "active",
         "last_message_at": None, "unread_count": 0, "my_status": "joined",
         "peer_display_name": None, "festival_name": festival_name, "meet_at": MEET_AT,
-        "companion_post_id": created["post_id"], "can_edit_meeting_place": True,
+        "companion_post_id": created["post_id"], "can_edit_meeting_place": False,
     }
 
     changed = (datetime.fromisoformat(MEET_AT) + timedelta(minutes=30)).isoformat()
@@ -311,7 +311,7 @@ def test_blocks_prevent_apply_and_approve_in_either_direction(client, clock, aut
 
 
 
-def test_meeting_place_update_from_chat_is_visible_to_approved_member(client, clock):
+def test_only_author_can_update_meeting_place_visible_to_approved_member(client, clock):
     owner, _, _ = register_and_login(client, "Owner")
     member, _, _ = register_and_login(client, "Member")
     outsider, _, _ = register_and_login(client, "Outsider")
@@ -326,7 +326,8 @@ def test_meeting_place_update_from_chat_is_visible_to_approved_member(client, cl
     assert_error(client.post(candidates, headers=outsider, json={"query": "광화문역"}), 403, "FORBIDDEN")
     assert_error(client.put(place, headers=outsider, json={"name": "광화문역"}), 403, "FORBIDDEN")
     payload = {"name": "광화문역", "address": "서울 종로구"}
-    saved = client.put(place, headers=member, json=payload)
+    assert_error(client.put(place, headers=member, json=payload), 403, "FORBIDDEN")
+    saved = client.put(place, headers=owner, json=payload)
     assert saved.status_code == 200
     assert set(saved.json()) == {"post_id", "updated_at"}
     selected = client.get(place, headers=member).json()
@@ -339,8 +340,10 @@ def test_meeting_place_update_from_chat_is_visible_to_approved_member(client, cl
     assert client.put(place, headers=owner, json=payload).json() == saved.json()
     assert client.get(history, headers=member).json()["items"] == messages
     change = {"name": "명동역", "address": "서울 중구"}
-    assert client.put(place, headers=member, json=change).status_code == 200
+    assert_error(client.put(place, headers=member, json=change), 403, "FORBIDDEN")
+    assert client.put(place, headers=owner, json=change).status_code == 200
+    assert client.get(place, headers=member).json()["name"] == "명동역"
     assert client.get(place, headers=owner).json()["name"] == "명동역"
     assert len(client.get(history, headers=member).json()["items"]) == len(messages) + 1
     assert client.post(f"{detail}/end", headers=owner).status_code == 200
-    assert_error(client.put(place, headers=member, json=payload), 409, "POST_CLOSED")
+    assert_error(client.put(place, headers=owner, json=payload), 409, "POST_CLOSED")

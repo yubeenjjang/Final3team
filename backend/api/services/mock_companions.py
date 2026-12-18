@@ -87,7 +87,7 @@ class MemoryCompanions:
                 if room["my_status"] == "joined":
                     room["companion_post_id"] = post.post_id
                     room["can_edit_meeting_place"] = (
-                        room["status"] == "active" and post.status in {"open", "full"}
+                        post.author_id == str(user_id) and room["status"] == "active" and post.status in {"open", "full"}
                     )
             return rooms
 
@@ -279,7 +279,7 @@ class MockCompanions:
         post = self.memory.get_post(post_id)
         if post.hidden and post.author_id != self.actor_id:
             raise rules.not_found()
-        if self.actor_id not in post.members:
+        if self.actor_id != post.author_id:
             raise rules.forbidden()
         room_status, denied = mock_chat.mock_rooms.room_access(UUID(self.actor_id), post.room_id)
         if denied:
