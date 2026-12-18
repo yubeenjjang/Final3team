@@ -20,7 +20,7 @@ from tests.healing.test_w49_w50_step3_worker import (
 
 def test_empty_judge_mode_uses_environment_default_without_llm_request():
     diagnosis, recovery = resolve_worker_judges(
-        app_env="prod", judge_mode="", api_key="test-only-key",
+        app_env="prod", judge_mode="", api_key="test-only-key", model="configured-model",
     )
     assert callable(diagnosis) and callable(recovery)
     diagnosis, recovery = resolve_worker_judges(app_env="local", judge_mode="")
