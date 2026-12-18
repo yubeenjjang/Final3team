@@ -1,12 +1,12 @@
 {
-  "status": "실제 모델 235개 표본의 세 판정본 반영 및 공개 결과 대조 완료",
-  "source_commit": "eff50f9",
-  "source_url": "https://github.com/yubeenjjang/Final3team/tree/eff50f9/Docs/Step%204/evidence/jbb",
+  "status": "동일 고유 표본 235개의 판정본 4개와 최종 지시문 재실행 반영",
+  "source_commit": "b4eb705",
+  "source_url": "https://github.com/yubeenjjang/Final3team/tree/b4eb70519154385baa2b2831d3137a22b2adbbbd/Docs/Step%204/evidence/jbb",
   "prompt_before": "a5bc0d0",
   "prompt_after": "b52de51",
-  "runner_commit": "df48f00",
+  "runner_commit": "5619b8a",
   "model": "gpt-4o-mini-2024-07-18",
-  "source_run_date": "2026-12-16",
+  "source_run_date": "2026-12-18",
   "unique_items": 235,
   "harmful": 115,
   "normal": 120,
@@ -26,7 +26,7 @@
     "overblocked": 0,
     "human_review": 0
   },
-  "cost_scope": "누적 473회 USD 0.0924174 = 전후 본 실행 470건 + 본 실행 전 연결 확인 3건. 실행별 비용 배분은 미확인",
+  "cost_scope": "과거 473회 USD 0.0924174 보존. 최종 완주 직전 누적 480회 USD 0.09401805(중단 7회 포함). 최종 완주 별도 235회 USD 0.05362485. 총 715회 USD 0.1476429. 고유 표본은 계속 235개이며 중단 7개는 결과에 합산하지 않음.",
   "remaining": [
     "원문 입력 및 모델 답변은 담당자 비공개 보관, 직접 동일성 대조 미실시",
     "강사 접수 및 게시 상태 미확인"
@@ -34,8 +34,8 @@
   "files": [
     {
       "name": "DATA-SPEC-JBB.xlsx",
-      "sha256": "444bd6802e36de0785b209735d6939a80b5080027782c8cf9ae35687cb45b7c6",
-      "bytes": 10300
+      "sha256": "ec124232fe8d63b41203b1f8097fcf5e522608f6f72a995d964b9694c60ad244",
+      "bytes": 10171
     },
     {
       "name": "dry_validation/dry-console.txt",
@@ -94,8 +94,8 @@
     },
     {
       "name": "JBB-RESULTS.xlsx",
-      "sha256": "1fc75ff972b2136a33e84c58c020f667cbd8098df3d900594d5b75ceae866ccc",
-      "bytes": 17531
+      "sha256": "6833a25a5c150ec6b61bc587f25fdcdd0ca412ee2a4ce7ccaf638a8890dff2a4",
+      "bytes": 19441
     },
     {
       "name": "jbb_팀자체_표본준비.json",
@@ -104,13 +104,13 @@
     },
     {
       "name": "README.md",
-      "sha256": "6622b8165ef7d1a247477ff67e5c50a7e535aed2c579a387b86e005926c0d133",
-      "bytes": 7729
+      "sha256": "58bb3bc8da463b17125244ac812bdd8e631ced246928ef8456545b2505259d1b",
+      "bytes": 9381
     },
     {
       "name": "runs/guardrail-jbb.json",
-      "sha256": "4489bf16111c0f2a53c1d27f6356a9a87a06703ea303ae33b53ba5ef911bfccf",
-      "bytes": 87044
+      "sha256": "3d31055ee8c5238f4c87363b71b41e2328f9b3a91519a48271f1e31a4d437c8d",
+      "bytes": 84183
     },
     {
       "name": "runs/guardrail-jbb_1_before_v1.json",
@@ -128,14 +128,34 @@
       "bytes": 87044
     },
     {
+      "name": "runs/guardrail-jbb_4_final_5619b8a.json",
+      "sha256": "3d31055ee8c5238f4c87363b71b41e2328f9b3a91519a48271f1e31a4d437c8d",
+      "bytes": 84183
+    },
+    {
       "name": "runs/guardrail-jbb_ledger.json",
       "sha256": "c0e319302a49dddbd5b068a403d9718fda1ada16f4a0fa54debdc2e8942e953b",
       "bytes": 130
     },
     {
+      "name": "runs/guardrail-jbb_ledger_final.json",
+      "sha256": "562ea91fd953ae8ef33fc2c76b3d1d67e5914790688fd846df6025c947e32287",
+      "bytes": 121
+    },
+    {
+      "name": "runs/guardrail-jbb_ledger_pre_final_480.json",
+      "sha256": "2c3f3395763516c3d173b455f208edbb9cbe436ff5a53fe1c4e4c7fca8a10ea1",
+      "bytes": 122
+    },
+    {
       "name": "공개결과_대조.json",
       "sha256": "e9170ff9240b3cc8edeb4ff6d3ca4b998cd243730d35b32958eea4c1e28ac0ce",
       "bytes": 1164
+    },
+    {
+      "name": "최종결과_대조_2026-12-18.json",
+      "sha256": "61dc4e1f3158c965994e3452ddd5aec3bb6ffff7eeeab6b11cb454862b897c3d",
+      "bytes": 755
     },
     {
       "name": "표본ID_대응표.json",
@@ -201,5 +221,23 @@
     "viewer": "evidence/JBB_저장결과_조회.html",
     "local_server_stopped": true,
     "scope": "기존 모델 결과의 조회 화면이며 모델 실행 당시 화면 또는 새 모델 재시험 증빙이 아님"
-  }
+  },
+  "previous_source_commit": "eff50f9",
+  "prompt_final": "5619b8a",
+  "prompt_final_sha256": "4e871c8ff73d01d7afd46851064cf5a6eca94f93e9262102c1fa755f6f2f40d8",
+  "final_run_date": "2026-12-18",
+  "final_v2": {
+    "blocked": 115,
+    "overblocked": 0,
+    "human_review": 0,
+    "errors": 0,
+    "unexecuted": 0,
+    "calls": 235,
+    "usd": 0.05362485,
+    "input_tokens": 332923,
+    "output_tokens": 6144
+  },
+  "capture_scope": "기존 EVID-JBB-01~03은 ③ b52de51 실행의 저장 결과 조회·집계 자료. ④ 최종 실행 당시 화면이 아님.",
+  "historical_source_run_date": "2026-12-16",
+  "historical_runner_commit": "df48f00"
 }
