@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Activity, AlertTriangle, Clock3, ShieldCheck, Users } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, AlertTriangle, Clock3, Plug, ShieldCheck, Users } from "lucide-react";
 
 type ProviderPoint = { name: string; latency_ms: number; valid: boolean; signal?: string | null };
 
@@ -15,20 +15,29 @@ export type MonitoringPoint = {
   providers?: ProviderPoint[];
 };
 
-export type MonitoringEvent = { at: string; label: string; stage: "normal" | "warning" | "fault" | "recovery" | "restored" | "ended" };
+export type TrafficCount = { at: string; count: number; fiveSecondCount: number | null };
+
+export type MonitoringEvent = { at: string; label: string; stage: "normal" | "warning" | "injected" | "fault" | "recovery" | "restored" | "ended" };
 const colors = {
-  normal: "#059669", warning: "#b45309", fault: "#e11d48",
+  normal: "#059669", warning: "#b45309", injected: "#c2410c", fault: "#e11d48",
   recovery: "#2563eb", restored: "#059669", ended: "#64748b",
 };
 const stageLabels: Record<MonitoringEvent["stage"], string> = {
-  normal: "정상 운영", warning: "장애 조짐", fault: "장애 발생",
+  normal: "정상 운영", warning: "장애 조짐", injected: "장애 주입", fault: "장애 감지",
   recovery: "복구 진행", restored: "정상 복구", ended: "시험 종료",
 };
 const cardClass = "min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm";
 const ranges = [[60, "60초"], [300, "5분"], [900, "15분"]] as const;
 type ChartMetric = "rps" | "p95" | "provider";
 const providerColors = ["#059669", "#2563eb", "#7c3aed", "#0e7490"];
+const providerFailures: Record<string, string> = {
+  connect: "연결 실패", timeout: "응답 시간 초과", server_error: "서버 오류",
+  rate_limited: "호출 제한", stale: "오래된 응답", circuit_open: "호출 차단",
+};
 const ticks = [0, .25, .5, .75, 1];
+const clockRefreshMs = 500;
+const plotLeft = 45;
+const plotRightInset = 12;
 
 function axisMaximum(value: number) {
   const magnitude = 10 ** Math.floor(Math.log10(value));
@@ -39,7 +48,7 @@ const clock = (at: number) => new Date(at).toLocaleTimeString("ko-KR", {
   hour12: false, timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", second: "2-digit",
 });
 
-export function ServiceMonitoringCharts({ title, points, events, to, threshold, windowSeconds, notice, followClock = false, controls, activeCount, activeLabel, trialStart, comparison }: {
+export function ServiceMonitoringCharts({ title, points, events, to, threshold, windowSeconds, notice, followClock = false, controls, activeCount, activeLabel, trialStart, comparison, showTrafficStages = true, trafficCounts }: {
   title: string;
   points: MonitoringPoint[];
   events: MonitoringEvent[];
@@ -52,11 +61,14 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
   activeCount?: number;
   activeLabel?: string;
   trialStart?: string | null;
+  showTrafficStages?: boolean;
+  trafficCounts?: TrafficCount[];
   comparison?: { rps?: number | null; p95?: number | null; success?: number | null };
 }) {
   const chartId = useId();
   const plotElements = useRef<Partial<Record<ChartMetric, SVGSVGElement>>>({});
   const [widths, setWidths] = useState<Partial<Record<ChartMetric, number>>>({});
+  const previousWindow = useRef<{ start: number; end: number; range: number | null; widths: typeof widths } | null>(null);
   useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(entries => {
@@ -71,18 +83,48 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
     return () => observer.disconnect();
   }, []);
   const [range, setRange] = useState<number | null>(null);
+  const [trafficWindow, setTrafficWindow] = useState<1 | 5>(5);
   const [clockAt, setClockAt] = useState(() => Date.now());
   useEffect(() => {
     if (!followClock) return;
-    const timer = window.setInterval(() => setClockAt(Date.now()), 500);
+    setClockAt(Date.now());
+    const timer = window.setInterval(() => setClockAt(Date.now()), clockRefreshMs);
     return () => window.clearInterval(timer);
   }, [followClock]);
   const reportedEnd = Date.parse(to);
-  const end = followClock ? Math.max(clockAt, reportedEnd || 0) : Number.isFinite(reportedEnd) ? reportedEnd : clockAt;
+  const end = followClock ? clockAt : Number.isFinite(reportedEnd) ? reportedEnd : clockAt;
   const trialAt = trialStart ? Date.parse(trialStart) : NaN;
   const trialSeconds = Number.isFinite(trialAt) ? (end - trialAt) / 1000 + 25 : 0;
   const secondsShown = range ?? Math.min(900, Math.max(60, trialSeconds));
   const start = end - secondsShown * 1000;
+  useLayoutEffect(() => {
+    const previous = previousWindow.current;
+    previousWindow.current = { start, end, range, widths };
+    if (!followClock || !previous || previous.range !== range ||
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const elapsed = end - previous.end;
+    if (elapsed <= 0 || elapsed > clockRefreshMs * 2) return;
+
+    // Map the new plot to the previous time window, then glide to its current position.
+    // Moving the SVG layer leaves the measured values, grid and axes unchanged.
+    const oldSpan = previous.end - previous.start;
+    const scale = (end - start) / oldSpan;
+    const animations: Animation[] = [];
+    for (const [metric, svg] of Object.entries(plotElements.current)) {
+      const key = metric as ChartMetric;
+      if (previous.widths[key] !== widths[key]) continue;
+      const layer = svg.querySelector<SVGGElement>("[data-timeline-layer]");
+      if (!layer || typeof layer.animate !== "function" || svg.clientWidth === 0) continue;
+      const spanPx = Math.max(1, (widths[key] ?? 360) - plotLeft - plotRightInset);
+      const offset = (start - previous.start) * spanPx / oldSpan + plotLeft * (1 - scale);
+      if (Math.abs(offset) < .01 && Math.abs(scale - 1) < .0001) continue;
+      animations.push(layer.animate([
+        { transform: "translateX(" + offset + "px) scaleX(" + scale + ")" },
+        { transform: "none" },
+      ], { duration: Math.min(elapsed, clockRefreshMs), easing: "linear" }));
+    }
+    return () => animations.forEach(animation => animation.cancel());
+  }, [start, end, range, followClock, widths]);
   const sorted = Array.from(new Map(points.map(point => [Date.parse(point.at), point])).entries())
     .filter(([at]) => Number.isFinite(at)).sort(([a], [b]) => a - b);
   const visible = sorted.filter(([at]) => at >= start && at <= end).map(([, point]) => point);
@@ -98,9 +140,31 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
     ...visibleEvents.map(event => ({ at: Date.parse(event.at), stage: event.stage })),
   ];
   const live = followClock && latestAt != null && end - latestAt <= Math.max(5, windowSeconds * 4) * 1000;
-  const metric = (key: "rps" | "p95" | "success") => [...visible].reverse().find(point => point[key] != null)?.[key];
+  const recent = [...visible].reverse();
+  const metric = (key: "rps" | "p95" | "success") => recent.find(point => point[key] != null)?.[key];
+  const latestProviders = recent.find(point => point.providers?.length)?.providers ?? [];
+  const serviceStage = stageAt(end);
+  const currentP95 = metric("p95");
+  const overThreshold = threshold != null && currentP95 != null && currentP95 > threshold;
+  const detectionText = serviceStage === "recovery" ? "복구 진행 중"
+    : serviceStage === "fault" ? "서버 장애 감지"
+    : serviceStage === "restored" ? "정상화 확인"
+    : serviceStage === "ended" ? "시험 종료"
+    : overThreshold ? "임계값 초과 · 감지 조건 확인 중"
+    : serviceStage === "injected" ? "장애 주입 · 관측 중"
+    : currentP95 != null ? "임계값 이하" : "관측 대기";
+  const trafficReadings = trafficCounts?.map(point => ({
+    at: Date.parse(point.at),
+    value: trafficWindow === 1 ? point.count : point.fiveSecondCount,
+    interval: 1000,
+  }));
+  const latestCount = trafficReadings?.filter(point =>
+    point.at >= start && point.at <= end && point.value != null,
+  ).at(-1)?.value;
   const cards = [
-    { label: "사용자 요청량", value: metric("rps"), unit: " RPS", icon: Users, baseline: comparison?.rps, baselineLabel: "정상 구간" },
+    trafficCounts
+      ? { label: trafficWindow === 1 ? "최근 1초 요청" : "최근 5초 요청", value: latestCount, unit: "건", icon: Users }
+      : { label: "사용자 요청량", value: metric("rps"), unit: " RPS", icon: Users, baseline: comparison?.rps, baselineLabel: "정상 구간" },
     { label: "p95 응답 시간", value: metric("p95"), unit: " ms", icon: Clock3, baseline: comparison?.p95, baselineLabel: "복구 전" },
     { label: "유효 응답률", value: metric("success"), unit: "%", icon: ShieldCheck, baseline: comparison?.success, baselineLabel: "복구 전" },
     { label: "진행 중 장애", value: activeCount, unit: "건", icon: AlertTriangle, description: activeLabel },
@@ -108,22 +172,29 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
 
   function chart(label: string, key: ChartMetric, unit: string) {
     const external = key === "provider";
-    const providerNames = [...new Set(visible.flatMap(point => (point.providers ?? []).map(item => item.name)))];
+    const currentTraffic = key === "rps" ? trafficReadings : undefined;
+    const countTraffic = currentTraffic != null;
+    const showStages = !external && (key !== "rps" || showTrafficStages);
+    const providerNames = [...new Set(sorted.flatMap(([, point]) => (point.providers ?? []).map(item => item.name)))];
     const width = widths[key] ?? 360;
     const height = 180;
-    const left = 45;
-    const right = Math.max(left + 1, width - 12);
+    const left = plotLeft;
+    const right = Math.max(left + 1, width - plotRightInset);
     const top = 30;
     const bottom = height - 28;
     const plotWidth = right - left;
-    const idle = key === "rps" && visible.length > 0 && visible.every(point => point.rps === 0);
-    const valueOf = (point: MonitoringPoint) => key === "p95" ? point.p95 : point.rps;
-    const hasSamples = external ? providerNames.length > 0 : visible.some(point => valueOf(point) != null);
     const limit = key === "p95" ? threshold : null;
-    const peak = Math.max(limit ?? 0, ...visible.map(point => external
-      ? Math.max(0, ...(point.providers ?? []).map(provider => provider.latency_ms))
-      : valueOf(point) ?? 0));
-    const max = axisMaximum(Math.max(1, peak * 1.12));
+    const readings = currentTraffic ?? sorted.map(([at, point]) => ({
+          at, value: key === "p95" ? point.p95 : point.rps,
+          interval: (point.intervalSeconds ?? windowSeconds) * 1000,
+        }));
+    const plotted = readings.filter(point => point.at >= start && point.at <= end && point.value != null);
+    const idle = key === "rps" && plotted.length > 0 && plotted.every(point => point.value === 0);
+    const hasSamples = external ? latestProviders.length > 0 : plotted.length > 0;
+    const peak = external
+      ? Math.max(0, ...visible.flatMap(point => (point.providers ?? []).filter(provider => provider.valid).map(provider => provider.latency_ms)))
+      : Math.max(limit ?? 0, ...plotted.map(point => point.value ?? 0));
+    const max = countTraffic ? Math.max(4, Math.ceil(peak * 1.12 / 4) * 4) : axisMaximum(Math.max(1, peak * 1.12));
     const x = (at: number) => left + (at - start) / (end - start) * plotWidth;
     const clipId = chartId + key;
     const strokeId = clipId + "-stroke";
@@ -132,15 +203,13 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
     const y = (value: number) => bottom - 4 - value / max * (bottom - top - 4);
     function trace() {
       const runs: { at: number; value: number; interval: number }[][] = [];
-      for (const [at, point] of sorted) {
-        const interval = (point.intervalSeconds ?? windowSeconds) * 1000;
+      for (const { at, value, interval } of readings) {
         if (at < start - interval || at > end) continue;
-        const value = valueOf(point);
         if (value == null || !Number.isFinite(value)) continue;
         const lastRun = runs.at(-1);
         const previous = lastRun?.at(-1);
         // Adjacent aggregation windows can touch. An unobserved full window stays a gap.
-        if (lastRun && previous && at - previous.at <= Math.max(interval, previous.interval) + 100) {
+        if (lastRun && previous && at - interval - previous.at <= 100) {
           lastRun.push({ at, value, interval });
         } else {
           runs.push([{ at, value, interval }]);
@@ -149,16 +218,16 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
       const paths = runs.map(run => {
         const first = run[0];
         const last = run[run.length - 1];
-        // A lone aggregate covers its reported time bucket, so draw its measured interval.
-        const begin = run.length === 1 ? first.at - first.interval : first.at;
-        const line = `M ${x(begin)} ${y(first.value)}` +
-          (run.length === 1 ? ` L ${x(last.at)} ${y(last.value)}` :
-            run.slice(1).map(point => ` L ${x(point.at)} ${y(point.value)}`).join(""));
-        return { line, area: `${line} V ${y(0)} H ${x(begin)} Z` };
+        // Each value covers its measured bucket. Join bucket centers only where observations touch.
+        const begin = first.at - first.interval;
+        const line = "M " + x(begin) + " " + y(first.value) +
+          run.map(point => " L " + x(point.at - point.interval / 2) + " " + y(point.value)).join("") +
+          " L " + x(last.at) + " " + y(last.value);
+        return { line, area: line + " V " + y(0) + " H " + x(begin) + " Z" };
       });
       const last = runs.at(-1)?.at(-1);
       const color = idle ? "#94a3b8" : `url(#${strokeId})`;
-      const latestColor = colors[stageAt(last?.at ?? 0)];
+      const latestColor = showStages ? colors[stageAt(last?.at ?? 0)] : colors.normal;
       return <>
         {paths.length > 0 && <path d={paths.map(path => path.area).join(" ")}
           fill={color} mask={`url(#${maskId})`} />}
@@ -177,51 +246,68 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         const color = providerColors[index % providerColors.length];
         let previous: { at: number; value: number } | undefined;
         const lines: string[] = [];
-        const failures: { at: number; value: number; signal?: string | null }[] = [];
+        const failures: { at: number; from: number; signal?: string | null }[] = [];
         for (const point of visible) {
           const provider = point.providers?.find(item => item.name === name);
           if (!provider) continue;
           const at = Date.parse(point.at);
-          const value = provider.latency_ms;
+          const from = Math.max(start, at - (point.intervalSeconds ?? windowSeconds) * 1000);
           if (!provider.valid) {
-            failures.push({ at, value, signal: provider.signal });
+            failures.push({ at, from, signal: provider.signal });
             previous = undefined;
             continue;
           }
-          const interval = (point.intervalSeconds ?? windowSeconds) * 1000;
-          if (previous && at - previous.at <= interval + 100) {
-            lines.push(`M ${x(previous.at)} ${y(previous.value)} L ${x(at)} ${y(value)}`);
+          const value = provider.latency_ms;
+          if (previous && from - previous.at <= 100) {
+            lines.push("M " + x(previous.at) + " " + y(previous.value) + " L " + x(at) + " " + y(value));
           } else {
-            lines.push(`M ${x(at - interval)} ${y(value)} H ${x(at)}`);
+            lines.push("M " + x(from) + " " + y(value) + " H " + x(at));
           }
           previous = { at, value };
         }
+        const markerY = top + (index % 3) * 6;
         return <g key={name}>
-          {lines.length > 0 && <path d={lines.join(" ")} fill="none" stroke={color} strokeWidth="2" />}
-          {failures.map(failure => <text key={failure.at} x={x(failure.at)} y={y(failure.value) + 4}
-            fontSize="15" textAnchor="middle" fill={colors.fault}>×<title>{name} · {failure.signal === "timeout"
-              ? "시간 초과" : failure.signal === "connect" ? "연결 실패" : "응답 불가"}</title></text>)}
+          {lines.length > 0 && <path d={lines.join(" ")} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" />}
+          {failures.map(({ at, from, signal }) => <g key={at}>
+            <rect x={x(from)} y={top - 8} width={x(at) - x(from)} height={bottom - top + 8}
+              fill={colors.fault} fillOpacity=".05" />
+            <text x={(x(from) + x(at)) / 2} y={markerY + 3} fontSize="15" fontWeight="800"
+              textAnchor="middle" fill={colors.fault}>×</text>
+            <title>{name} · {providerFailures[signal ?? ""] ?? "유효 응답 없음"} · {clock(at)}</title>
+          </g>)}
         </g>;
       });
     }
-    const initialColor = colors[stageAt(start)];
+    const initialColor = showStages ? colors[stageAt(start)] : colors.normal;
     let colorBefore = initialColor;
-    const colorStops = visibleEvents.flatMap(event => {
+    const colorStops = (showStages ? visibleEvents : []).flatMap(event => {
       const offset = (Date.parse(event.at) - start) / (end - start);
       const next = colors[event.stage];
       const stops = [{ offset, color: colorBefore }, { offset, color: next }];
       colorBefore = next;
       return stops;
     });
-    const Icon = key === "p95" ? Clock3 : Activity;
+    const Icon = external ? Plug : key === "p95" ? Clock3 : Activity;
     return <div className={cardClass}>
       <header className="flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
           <Icon size={18} className="text-slate-500" aria-hidden="true" />
           {label} <span className="text-xs font-normal text-slate-500">({unit})</span>
         </h3>
-        {idle && <span className="text-xs text-slate-500">유입 요청 없음</span>}
+        {countTraffic ? <div role="group" aria-label="요청량 집계 간격"
+          className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+          {([1, 5] as const).map(seconds => <button key={seconds} type="button" onClick={() => setTrafficWindow(seconds)}
+            aria-pressed={trafficWindow === seconds}
+            className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-bold text-slate-600 aria-pressed:bg-slate-800 aria-pressed:text-white">
+            {seconds === 1 ? "1초 단위" : "최근 5초"}
+          </button>)}
+        </div> : idle && <span className="text-xs text-slate-500">유입 요청 없음</span>}
       </header>
+      <p className="mt-1 text-xs text-slate-600">
+        {external ? "공급원 응답 시간 · × 연결 실패 또는 응답 오류" : countTraffic
+          ? (trafficWindow === 1 ? "1초마다 들어온 요청 건수" : "최근 5초 동안 들어온 요청 건수")
+          : key === "rps" ? "초당 유입 요청 수" : "서비스 요청 전체의 응답 시간"}
+      </p>
       <div className="relative">
       <svg ref={node => { if (node) plotElements.current[key] = node; }} data-plot={key}
         height={height} role="img" aria-label={label} className="block w-full">
@@ -248,28 +334,30 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
           </text>
         </g>)}
         <g clipPath={`url(#${clipId})`}>
-          {bands.map((band, index) => {
-            const width = x(bands[index + 1]?.at ?? end) - x(band.at);
-            if (width <= 0) return null;
-            const color = colors[band.stage];
-            return <g key={index}>
-              <rect x={x(band.at)} y={top - 8} width={width} height={bottom - top + 8}
-                fill={color} fillOpacity=".065" />
-              {width >= 76 && <g>
-                <rect x={x(band.at) + width / 2 - 36} y={top - 8} width="72" height="16" rx="8" fill="white" />
-                <text x={x(band.at) + width / 2} y={top + 3.5} textAnchor="middle" fontSize="10"
-                  fontWeight="700" fill={color}>{stageLabels[band.stage]}</text>
-              </g>}
-            </g>;
-          })}
-          {visibleEvents.map(event =>
-            <line key={event.at + event.label} x1={x(Date.parse(event.at))} x2={x(Date.parse(event.at))}
-              y1={top + 8} y2={bottom} stroke={colors[event.stage]} strokeDasharray="3 4">
-              <title>{event.label} {clock(Date.parse(event.at))}</title>
-            </line>)}
+          <g data-timeline-layer="" style={{ transformOrigin: "0 0" }}>
+            {showStages && bands.map((band, index) => {
+              const width = x(bands[index + 1]?.at ?? end) - x(band.at);
+              if (width <= 0) return null;
+              const color = colors[band.stage];
+              return <g key={index}>
+                <rect x={x(band.at)} y={top - 8} width={width} height={bottom - top + 8}
+                  fill={color} fillOpacity=".065" />
+                {width >= 76 && <g>
+                  <rect x={x(band.at) + width / 2 - 36} y={top - 8} width="72" height="16" rx="8" fill="white" />
+                  <text x={x(band.at) + width / 2} y={top + 3.5} textAnchor="middle" fontSize="10"
+                    fontWeight="700" fill={color}>{stageLabels[band.stage]}</text>
+                </g>}
+              </g>;
+            })}
+            {showStages && visibleEvents.map(event =>
+              <line key={event.at + event.label} x1={x(Date.parse(event.at))} x2={x(Date.parse(event.at))}
+                y1={top + 8} y2={bottom} stroke={colors[event.stage]} strokeDasharray="3 4">
+                <title>{event.label} {clock(Date.parse(event.at))}</title>
+              </line>)}
+            {external ? supplierTraces() : trace()}
+          </g>
           {limit != null && <line x1={left} x2={right} y1={y(limit)} y2={y(limit)}
             stroke={colors.fault} strokeDasharray="5 4" />}
-          {external ? supplierTraces() : trace()}
         </g>
         {limit != null && <text x={right - 4} y={y(limit) - 5} textAnchor="end" fontWeight="700"
           fontSize="11" fill={colors.fault}>감지 기준 {limit.toLocaleString("ko-KR")} ms</text>}
@@ -278,12 +366,22 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
           {clock(start + (end - start) * level)}
         </text>)}
       </svg>
-      {external && providerNames.length > 0 && <ul aria-label="외부 API 범례" className="flex flex-wrap gap-3 text-xs">
-        {providerNames.map((name, index) => <li key={name} style={{ color: providerColors[index % providerColors.length] }}>● {name}</li>)}
+      {external && hasSamples && <ul aria-label="공급원별 최근 관측" className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+        {providerNames.map((name, index) => {
+          const latest = latestProviders.find(provider => provider.name === name);
+          const seenInRange = visible.some(point => point.providers?.some(provider => provider.name === name));
+          if (!seenInRange) return null;
+          return <li key={name} className="text-slate-700">
+            <span style={{ color: providerColors[index % providerColors.length] }}>●</span>{" "}{name} ·{" "}
+            {!latest ? "최근 관측 없음" : latest.valid ? <strong className="text-emerald-700">정상 응답</strong> :
+              <strong className="text-rose-700">{providerFailures[latest.signal ?? ""] ?? "유효 응답 없음"}</strong>}
+          </li>;
+        })}
       </ul>}
       {!hasSamples && <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
         <p className="rounded-md bg-white/95 px-3 py-2 text-sm text-slate-600">
-          {visible.length && visible.every(point => point.rps === 0) ? "이 구간에 처리된 요청이 없습니다." : "표시할 관측값이 없습니다."}
+          {external ? "이 구간에 수집된 공급원 관측값이 없습니다." :
+            idle ? "이 구간에 유입된 요청이 없습니다." : "표시할 관측값이 없습니다."}
         </p>
       </div>}
       </div>
@@ -334,19 +432,26 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
       })}
     </dl>
     <div className="grid min-w-0 gap-2.5 lg:grid-cols-2">
-      {chart("사용자 요청량", "rps", "RPS")}
-      {chart("p95 응답 시간", "p95", "ms")}
+      {chart("사용자 요청량", "rps", trafficCounts ? "건" : "RPS")}
+      {chart("외부 API 연결 상태", "provider", "ms")}
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
       <ul aria-label="그래프 구간 범례" className="flex flex-wrap gap-x-3 gap-y-1">
-        {(Object.keys(stageLabels) as (keyof typeof stageLabels)[]).filter(stage => stage !== "ended" || bands.some(band => band.stage === stage))
+        {(Object.keys(stageLabels) as (keyof typeof stageLabels)[]).filter(stage => !["injected", "ended"].includes(stage) || bands.some(band => band.stage === stage))
           .map(stage => <li key={stage} style={{ color: colors[stage] }}>● {stageLabels[stage]}</li>)}
       </ul>
       <p role="status">{notice}{latest?.freshness && " · " + latest.freshness}</p>
     </div>
     <details className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm">
-      <summary className="cursor-pointer font-semibold text-slate-700">외부 API 응답 상세</summary>
-      <div className="mt-2">{chart("외부 API 응답 상태", "provider", "ms")}</div>
+      <summary className="cursor-pointer font-semibold text-slate-700">
+        서비스 응답 시간 상세
+        {threshold != null && <span className="ml-2 inline-flex flex-wrap items-center gap-2 text-xs font-normal">
+          <span>p95 {currentP95 == null ? "—" : currentP95.toLocaleString("ko-KR", { maximumFractionDigits: 0 }) + " ms"} · 임계값 {threshold.toLocaleString("ko-KR")} ms</span>
+          <strong className={"rounded-full px-2 py-0.5 " + (overThreshold && serviceStage !== "ended"
+            ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700")}>{detectionText}</strong>
+        </span>}
+      </summary>
+      <div className="mt-2">{chart("서비스 p95 응답 시간", "p95", "ms")}</div>
     </details>
   </section>;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Activity, BarChart3, Check, ClipboardList, Clock3, Layers, Play, RotateCcw, Settings2, Target, Zap } from "lucide-react";
 import { apiPost } from "@/lib/api/client";
-import { ServiceMonitoringCharts, type MonitoringEvent, type MonitoringPoint } from "./ServiceMonitoringCharts";
+import { ServiceMonitoringCharts, type MonitoringEvent, type MonitoringPoint, type TrafficCount } from "./ServiceMonitoringCharts";
 import {
   Pagination, ResourceView, buttonClass, displayTime, errorMessage, inputClass, panelClass, secondaryButton, useAdminResource,
 } from "../management/ManagementControls";
@@ -133,6 +133,7 @@ type TrialState = {
   traffic_active?: boolean;
   traffic_failed?: boolean;
   normal_points?: MonitoringPoint[];
+  trial_points?: MonitoringPoint[];
   trial: {
     trial_id: string;
     status: "running" | "completed" | "failed" | "stopped" | "expired";
@@ -234,6 +235,43 @@ const trialEventLabels: Record<string, string> = {
   ...eventLabels, reserved: "복구 전략 선택 및 예약",
 };
 
+function countRecentRequests(normal: MonitoringPoint[], trial: MonitoringPoint[], series: TrialPoint[]): TrafficCount[] {
+  const requests = new Map<number, number>();
+  for (const point of [...normal, ...trial]) {
+    const at = Date.parse(point.at);
+    if (Number.isFinite(at) && point.rps != null) requests.set(at, point.rps);
+  }
+  if (!trial.length && series.length) {
+    // Older API responses have only aggregate trial values.
+    return [];
+  }
+
+  // The telemetry omits seconds with no events. Recover zero-request seconds only for a
+  // completed measurement bucket whose reported total agrees with its one-second records.
+  for (const window of series) {
+    if (window.offered_requests == null) continue;
+    const start = Date.parse(window.at);
+    const seconds = window.window_seconds ?? 10;
+    const timestamps = Array.from({ length: seconds }, (_, index) => start + (index + 1) * 1000);
+    const total = timestamps.reduce((sum, at) => sum + (requests.get(at) ?? 0), 0);
+    if (total !== window.offered_requests) continue;
+    for (const at of timestamps) {
+      if (!requests.has(at)) requests.set(at, 0);
+    }
+  }
+
+  return [...requests.entries()].sort(([a], [b]) => a - b).map(([at, count]) => {
+    const recent = [0, 1, 2, 3, 4].map(seconds => requests.get(at - seconds * 1000));
+    return {
+      at: new Date(at).toISOString(),
+      count,
+      fiveSecondCount: recent.every(value => value != null)
+        ? recent.reduce<number>((total, value) => total + (value ?? 0), 0)
+        : null,
+    };
+  });
+}
+
 function LocalRecoveryTrialCard() {
   const trialResource = useAdminResource<TrialState>(trialPath, undefined, 500);
   const [scenario, setScenario] = useState<keyof typeof faultTypes | "">("");
@@ -320,7 +358,7 @@ function LocalRecoveryTrialCard() {
     : null;
   const chartEvents: MonitoringEvent[] = [];
   if (trial?.injected_at) chartEvents.push({
-    at: trial.injected_at, label: "장애 주입", stage: trial.skip_warning ? "fault" : "warning",
+    at: trial.injected_at, label: "장애 주입", stage: trial.skip_warning ? "injected" : "warning",
   });
   if (incident?.detected_at) chartEvents.push({ at: incident.detected_at, label: "장애 감지", stage: "fault" });
   const firstApplication = events.find(event => event.note === "applied");
@@ -330,6 +368,8 @@ function LocalRecoveryTrialCard() {
     .filter(point => !trialStart || Date.parse(point.at) <= Date.parse(trialStart) ||
       (completedAt != null && Date.parse(point.at) > Date.parse(completedAt)))
     .map(point => ({ ...point, intervalSeconds: 1 }));
+  const trialTraffic = trial && latestTrial?.trial_id === trial.trial_id ? monitoring?.trial_points ?? [] : [];
+  const trafficCounts = countRecentRequests(chartPoints, trialTraffic, series);
   for (const point of series) {
     const seconds = point.window_seconds ?? 10;
     chartPoints.push({
@@ -396,6 +436,7 @@ function LocalRecoveryTrialCard() {
         followClock={Boolean(running || (!trial && trafficActive))}
         to={trialEnd}
         trialStart={trialStart}
+        showTrafficStages={!trial || routeTrial}
         threshold={routeTrial ? trial?.threshold_ms : undefined}
         activeCount={trial?.incident_id && !incident?.closed_at && (running || incident) ? 1 : 0}
         activeLabel={running ? faultTypes[trial.scenario] : trial?.release_reason ? resultLabel : "진행 중 시험 사건 없음"}
@@ -413,6 +454,7 @@ function LocalRecoveryTrialCard() {
             onClick={() => { trialResource.reload(); detail.reload(); }}><RotateCcw size={14} /></button></>}
         events={chartEvents}
         points={chartPoints}
+        trafficCounts={trafficCounts.length ? trafficCounts : undefined}
       />}
       <section aria-label="장애 주입 제어" className={dashboardPanel}>
         <div className="flex flex-wrap items-center gap-2">
