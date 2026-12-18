@@ -328,6 +328,9 @@ select {
 .festival-map-marker--safety {
   background: #7548ee;
 }
+.festival-map-marker--incident {
+  background: #dc2626;
+}
 .festival-map-marker--route-walk,
 .festival-map-marker--route-bus,
 .festival-map-marker--route-subway,

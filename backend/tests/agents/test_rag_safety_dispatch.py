@@ -49,3 +49,31 @@ def test_emergency_returns_before_unavailable_search_or_legacy(monkeypatch, enab
     search.assert_not_called()
     classify.assert_not_called()
     legacy.run.assert_not_called()
+
+
+@pytest.mark.parametrize(("question", "category"), [
+    ("페인터즈 축제를 갈건데 주말에 날씨가 어떤지 알려주고 축제에 가서 주의 사항도 알려줘", "festival_safety"),
+    ("페인터즈 축제를 갈건데 주말 날씨를 알려주고 축제에서 동행을 만났을때 주의 사항도 알려줘", "companion_safety"),
+])
+def test_weekend_weather_and_precautions_share_one_answer(monkeypatch, question, category):
+    from types import SimpleNamespace
+    from agents.rag import assistant_chat
+    from api.jobs.assistant_runner import AgentResult, RunInput
+    from api.schemas.assistant import AssistantRequest
+
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+    monkeypatch.setattr(assistant_chat, "_festival_guide_question", lambda *_: False)
+
+    def knowledge(_question, categories, festival_id):
+        assert categories == (category,)
+        assert festival_id == "fst_000001"
+        return AgentResult(answer="승인된 주의사항")
+
+    monkeypatch.setattr(assistant_chat, "approved_knowledge", knowledge)
+    festival = SimpleNamespace(run=lambda *_: AgentResult(
+        answer="토요일 예보", selected_festival_id="fst_000001",
+    ))
+    job = RunInput("run_123456", AssistantRequest(request_id="weather-and-safety", message=question))
+    result = assistant_chat.run_with_knowledge(job, lambda _: None, festival)
+    assert result.answer == "토요일 예보\n\n승인된 주의사항"
+    assert result.selected_festival_id == "fst_000001"

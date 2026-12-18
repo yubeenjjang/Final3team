@@ -552,3 +552,61 @@ def test_emergency_in_mixed_recommendation_skips_festival_lookup(monkeypatch):
     result = run_with_knowledge(job, unexpected_lookup, SimpleNamespace(run=unexpected_lookup))
     assert "119" in result.answer
     assert not result.used_tools
+
+
+def test_named_weekend_weather_and_followup_keep_verified_festival(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-weather-key")
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+    calls = []
+
+    def execute(tool, args):
+        calls.append((tool, args))
+        if tool == "search_festivals":
+            return {"ok": True, "data": {"items": [{"festival_id": "fst_000001", "name": "페인터즈"}]}}
+        return {"ok": True, "data": {"data": {"forecast": {"status": "ok", "items": [
+            {"forecast_at": "2026-12-18T12:00:00+09:00", "temperature_c": 42, "precipitation_type": "none"},
+            {"forecast_at": "2026-12-19T12:00:00+09:00", "temperature_c": 3, "precipitation_type": "none"},
+        ]}}}}
+
+    monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *_args: SimpleNamespace(execute=execute))
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: pytest.fail("verified weather needs no model call"))
+    first = AssistantRequest(request_id="weekend-painters", reference_date="2026-12-17",
+                             message="페인터즈 축제를 갈건데 주말 날씨와 축제에 가서 주의사항을 알려줘")
+    answer = festival_agent.run(SimpleNamespace(query=first), lambda _: None)
+    assert answer["selected_festival_id"] == "fst_000001"
+    assert "3°C" in answer["answer"] and "42" not in answer["answer"]
+    assert "2026-12-20 예보는 아직 확인할 수 없어요" in answer["answer"]
+
+    followup = AssistantRequest(request_id="weekend-followup", reference_date="2026-12-17",
+                                message="주말날씨 알려줘", context={"festival_id": answer["selected_festival_id"]})
+    assert festival_agent.run(SimpleNamespace(query=followup), lambda _: None)["answer"] == answer["answer"]
+    assert calls == [
+        ("search_festivals", {"q": "페인터즈", "page_size": 10}),
+        ("get_weather", {"festival_id": "fst_000001"}),
+        ("get_weather", {"festival_id": "fst_000001"}),
+    ]
+
+
+def test_weekend_crowd_request_does_not_present_current_crowd_as_forecast(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-crowd-key")
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: FakeClient(
+        response({"choices": [{"message": {"tool_calls": [{
+            "id": "search", "type": "function",
+            "function": {"name": "search_festivals", "arguments": '{"region":"서울"}'},
+        }]}}]}),
+    ))
+
+    def execute(tool, args):
+        assert tool == "search_festivals"
+        assert (args["date_from"], args["date_to"]) == ("2026-12-19", "2026-12-20")
+        return {"ok": True, "data": {"items": [
+            {"festival_id": "fst_000001", "name": "서울빛 축제", "start_date": "2026-12-19",
+             "end_date": "2026-12-20", "venue_name": "광장"},
+        ]}}
+
+    monkeypatch.setattr(festival_agent, "ToolExecutor", lambda *_args: SimpleNamespace(execute=execute))
+    query = AssistantRequest(request_id="weekend-crowd", reference_date="2026-12-17",
+                             message="서울에 축제를 추천해주고 주말에 혼잡도를 알려줘")
+    result = festival_agent.run(SimpleNamespace(query=query), lambda _: None)
+    assert "서울빛 축제" in result["answer"]
+    assert "주말 혼잡도 예보는 확인할 수 없어요" in result["answer"]

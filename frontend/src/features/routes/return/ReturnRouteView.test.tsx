@@ -727,16 +727,49 @@ describe("F8 return route flow", () => {
     const route = { ...ROUTE, route_candidates: [candidate] };
     fetchApi.mockResolvedValueOnce(Response.json(route, { headers: { "X-Route-Access-Token": "rrt_sync" } }));
     reply({ ...route, route_candidates: [{ ...candidate, mode_evidence: {
-      boarding_info: { legs: [{ leg_index: 0, arrivals: [{ arrival_order: 1, bus_type: "low_floor", is_last: true }] }] },
+      boarding_info: { legs: [{ leg_index: 0, arrivals: [{ arrival_order: 1, bus_type: "low_floor", is_last: true }],
+        last_service: { status: "available", departures: [{ departs_at: "23:10", next_day: false, destination: null }] },
+      }] },
     } }] });
     findRoute();
     await flush();
     fireEvent.click(screen.getByRole("button", { name: /가장 빠른 ·/ }));
     await flush();
     expect(screen.getByText("1번 도착 · 저상버스 · 막차")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "막차 시각" })).toHaveTextContent("막차 23:10");
     const [url, options] = fetchApi.mock.calls.at(-1)!;
     expect(String(url)).toContain("candidate_id=c1");
     expect(new Headers(options?.headers).get("X-Route-Access-Token")).toBe("rrt_sync");
+  });
+
+  it("loads and displays subway last trains per boarding leg, with unavailable states", async () => {
+    await openWithFestival();
+    const candidate = {
+      ...ROUTE.route_candidates[0],
+      legs: [
+        { mode: "subway", line: "2호선", duration_min: 18 },
+        { mode: "subway", line: "3호선", duration_min: 8 },
+        { mode: "subway", line: "4호선", duration_min: 6 },
+      ],
+    };
+    const route = { ...ROUTE, route_candidates: [candidate] };
+    fetchApi.mockResolvedValueOnce(Response.json(route, { headers: { "X-Route-Access-Token": "rrt_sync" } }));
+    reply({ ...route, route_candidates: [{ ...candidate, mode_evidence: { boarding_info: { legs: [
+      { leg_index: 0, arrivals: [], last_service: { status: "available", departures: [
+        { departs_at: "23:56", next_day: false, destination: "성수" },
+        { departs_at: "00:12", next_day: true, destination: "신도림" },
+      ] } },
+      { leg_index: 1, arrivals: [], last_service: { status: "unknown", departures: [] } },
+      { leg_index: 2, arrivals: [], last_service: { status: "unsupported", departures: [] } },
+    ] } } }] });
+    findRoute();
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /가장 빠른 ·/ }));
+    await flush();
+    const times = screen.getByRole("list", { name: "막차 시각" });
+    expect(times).toHaveTextContent("막차 23:56 · 종착역 성수");
+    expect(times).toHaveTextContent("막차 다음 날 00:12 · 종착역 신도림");
+    expect(screen.getAllByText("막차 시각 확인 불가")).toHaveLength(1);
   });
 
   it("uses the same v2 recommendation after A04 acceptance and A05 completion", async () => {
@@ -748,11 +781,13 @@ describe("F8 return route flow", () => {
       crowd_evidence_kind: "observed", recommended_candidate_id: "c2", route_candidates: [first, second],
       route_recommendations: { ...ROUTE.route_recommendations,
         less_crowded: { status: "available", candidate_id: "c2", reason: "관측된 구간을 비교했어요." } } });
+    reply({ ...ROUTE, route_candidates: [second] });
     findRoute();
     await flush(2000);
     fireEvent.click(screen.getByRole("button", { name: /혼잡 적은 · 관측 경로/ }));
     expect(screen.getByTestId("route-detail-c2")).toBeInTheDocument();
-    expect(fetchApi).toHaveBeenCalledTimes(3);
+    expect(fetchApi).toHaveBeenCalledTimes(4);
+    expect(String(fetchApi.mock.calls[3][0])).toContain("candidate_id=c2");
     expect(fetchApi.mock.calls[2][1]?.method).toBe("GET");
   });
 });

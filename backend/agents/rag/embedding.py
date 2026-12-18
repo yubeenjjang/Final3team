@@ -6,6 +6,8 @@ import json
 import math
 import urllib.request
 
+from api.services.api_call_status import observe_sync_call
+
 
 MODEL = "text-embedding-3-small"
 DIMENSIONS = 1024
@@ -24,11 +26,12 @@ def embed_texts(texts: list[str], api_key: str, *, timeout: float = 30) -> tuple
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        body = json.load(response)
-    vectors = [item["embedding"] for item in sorted(body["data"], key=lambda item: item["index"])]
-    if (len(vectors) != len(texts)
-            or any(len(vector) != DIMENSIONS or not all(math.isfinite(value) for value in vector)
-                   for vector in vectors)):
-        raise ValueError("Embedding count, dimension, or values differ from the requested setting")
-    return vectors, body.get("usage", {})
+    with observe_sync_call("openai"):
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = json.load(response)
+        vectors = [item["embedding"] for item in sorted(body["data"], key=lambda item: item["index"])]
+        if (len(vectors) != len(texts)
+                or any(len(vector) != DIMENSIONS or not all(math.isfinite(value) for value in vector)
+                       for vector in vectors)):
+            raise ValueError("Embedding count, dimension, or values differ from the requested setting")
+        return vectors, body.get("usage", {})

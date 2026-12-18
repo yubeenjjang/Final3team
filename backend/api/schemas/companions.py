@@ -83,6 +83,7 @@ class PostList(BaseModel):
 class FeedPostItem(PostItem):
     festival_id: str
     festival_name: str
+    festival_image_url: str | None = None
     festival_thumbnail_url: str | None
     festival_venue_name: str | None
     festival_region_code: str
@@ -150,6 +151,7 @@ class MeetingPlaceDetail(MeetingPlace):
 class MeetingPlaceUpdated(BaseModel):
     post_id: str
     updated_at: datetime
+    notified_room: str | None = Field(default=None, exclude=True)
 
 
 class MeetingPlaceUndecided(BaseModel):

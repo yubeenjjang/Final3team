@@ -2,7 +2,12 @@ import { apiGet, apiPost, createRequestId } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import type { RouteAccess } from "@/features/routes/return/api";
 
-type AssistantRequest = components["schemas"]["AssistantRequest"];
+export type AssistantRouteContext = Pick<components["schemas"]["AssistantContext"], "route_request_id"> & {
+  destination?: components["schemas"]["PlaceEndpoint"];
+};
+type AssistantRequest = components["schemas"]["AssistantRequest"] & {
+  context?: components["schemas"]["AssistantContext"] & AssistantRouteContext;
+};
 interface AssistantSubmission {
   run_id: string;
   conversation_id: string;
@@ -121,6 +126,7 @@ function readSources(evidence: unknown): AssistantSource[] {
 export interface AssistantAnswer {
   text: string;
   route?: RouteAccess;
+  routeRequestId?: string;
   sources?: AssistantSource[];
   conversation: AssistantConversation;
 }
@@ -152,6 +158,7 @@ export async function askAssistant(
   festivalId: string | undefined,
   signal: AbortSignal,
   conversation?: AssistantConversation,
+  routeContext?: AssistantRouteContext,
 ): Promise<AssistantAnswer> {
   const crowdDemoRequestId =
     process.env.NODE_ENV === "development" &&
@@ -165,7 +172,7 @@ export async function askAssistant(
     request_id: crowdDemoRequestId ?? createRequestId(),
     message,
     conversation_id: conversation?.id,
-    context: festivalId ? { festival_id: festivalId } : undefined,
+    context: festivalId || routeContext ? { festival_id: festivalId, ...routeContext } : undefined,
   };
   const { run_id, conversation_id, run_access_token } = await apiPost<AssistantSubmission>(
     "/assistant/query", request, {
@@ -194,6 +201,7 @@ export async function askAssistant(
     if (status === "succeeded") {
       return {
         text: run.answer ?? run.reply ?? run.message ?? "답변을 확인했어요.",
+        routeRequestId: run.route_request_id ?? undefined,
         route: run.route_request_id && run.route_access_token
           ? { id: run.route_request_id, token: run.route_access_token }
           : undefined,

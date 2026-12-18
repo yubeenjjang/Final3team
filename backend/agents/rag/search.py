@@ -232,7 +232,39 @@ LIMIT %(limit)s
 CHAT_SEARCH_SQL = _CHAT_SEARCH_SQL.format(
     publication_filter="""d.approval_status = 'approved'
       AND d.approved_at <= %(now)s AND d.recheck_at > %(now)s
-      AND c.metadata->>'license_status' = 'verified'""",
+      AND c.metadata->>'license_status' = 'verified'
+      AND COALESCE(c.metadata->>'section_approval_status', 'approved') = 'approved'
+      AND NOT EXISTS (
+          SELECT 1
+          FROM public.rag_documents AS replacement
+          JOIN public.rag_chunks AS replacement_chunk
+            ON replacement_chunk.document_id = replacement.document_id
+          WHERE replacement.approval_status = 'approved'
+            AND replacement.approved_at <= %(now)s AND replacement.recheck_at > %(now)s
+            AND replacement.effective_from <= %(now)s
+            AND (replacement.effective_to IS NULL OR replacement.effective_to > %(now)s)
+            AND replacement.authored_by IN ('team', 'source')
+            AND (replacement.authored_by = 'source' OR jsonb_array_length(replacement.basis_sources) > 0)
+            AND replacement.source_url LIKE 'https://%%'
+            AND replacement.category = d.category
+            AND replacement.festival_id IS NOT DISTINCT FROM d.festival_id
+            AND replacement.app_version IS NOT DISTINCT FROM d.app_version
+            AND replacement_chunk.embedding_model = c.embedding_model
+            AND replacement_chunk.embedding_version = c.embedding_version
+            AND replacement_chunk.metadata->>'knowledge_category' = %(category)s
+            AND (replacement_chunk.metadata->>'region' IS NULL
+                 OR replacement_chunk.metadata->>'region' = %(region)s)
+            AND (%(category)s <> 'festival_common_guide'
+                 OR replacement_chunk.metadata->>'scope' = 'global')
+            AND (%(category)s <> 'festival_guide' OR (
+                replacement_chunk.metadata->>'event_year' = extract(year FROM f.start_date)::text
+                AND replacement_chunk.metadata->>'edition_start_date' = f.start_date::text
+            ))
+            AND replacement_chunk.metadata->>'license_status' = 'verified'
+            AND COALESCE(replacement_chunk.metadata->>'section_approval_status', 'approved') = 'approved'
+            AND replacement_chunk.metadata->'supersedes' @> jsonb_build_array(d.doc_key)
+            AND replacement_chunk.metadata->'retired_section_ids' @> jsonb_build_array(c.metadata->>'section_id')
+      )""",
     PUBLIC_FESTIVAL_SQL=PUBLIC_FESTIVAL_SQL,
 )
 
@@ -240,7 +272,8 @@ _CHAT_REVIEW_SEARCH_SQL = _CHAT_SEARCH_SQL.format(
     publication_filter="""d.approval_status = 'pending'
       AND d.festival_id IS NULL AND d.authored_by = 'team'
       AND c.metadata->>'license_status' = 'pending_review'
-      AND c.metadata->>'local_review_pack' = %(local_review_pack)s""",
+      AND c.metadata->>'local_review_pack' = %(local_review_pack)s
+      AND COALESCE(c.metadata->>'section_approval_status', 'pending') = 'pending'""",
     PUBLIC_FESTIVAL_SQL=PUBLIC_FESTIVAL_SQL,
 )
 

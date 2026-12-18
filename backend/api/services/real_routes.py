@@ -31,7 +31,11 @@ from api.providers.tmap import SERVICE_ENDED_NOTICE, TmapClient
 from api.repositories.route_store import TOKEN_TTL, RouteStore, stored_candidates, token_hash
 from api.schemas.festivals import FestivalDetail
 from api.healing import metrics as route_metrics
+from api.healing.r2_runtime import (
+    ROUTE_QUEUE_TIMEOUT_CODE, ROUTE_QUEUE_TIMEOUT_MESSAGE, R2DistributedGate, R2QueueTimeoutError,
+)
 from api.schemas.routes import Endpoint, FestivalEndpoint, RouteDirection, RoutePreference, RouteRequest, RouteStatus
+from api.services.api_call_status import record_sync_result
 from api.services.festival_lookup import find_festival
 from api.services.metro_accessibility import (
     accessibility_notices,
@@ -197,6 +201,7 @@ class RealRouteService:
         self._secret = secret.encode() if secret else _STARTUP_SECRET
         self._store = store
         self._controls = controls
+        self._r2_gate = R2DistributedGate()
         self._records: dict[str, _RouteRecord] = {}
         self._request_keys: dict[str, _RouteRecord] = {}
         self._cache: dict[str, _CachedRoute] = {}
@@ -449,8 +454,16 @@ class RealRouteService:
                 if self._store is not None:
                     with route_metrics.timed("internal"):
                         await asyncio.to_thread(self._store.start, record.route_id, self._now())
-                query = await self._resolve_query(record)
-                result = await self._find_route(record, query)
+                if record.direction == "return":
+                    with route_metrics.timed("internal_route"):
+                        async with self._r2_gate.guard_return_route(request_deadline=record.deadline):
+                            query = await self._resolve_query(record)
+                            result = await self._find_route(record, query)
+                else:
+                    query = await self._resolve_query(record)
+                    result = await self._find_route(record, query)
+        except R2QueueTimeoutError:
+            result = _Failure(ROUTE_QUEUE_TIMEOUT_CODE, ROUTE_QUEUE_TIMEOUT_MESSAGE, True, status="timed_out")
         except TimeoutError:
             result = _TIMEOUT
         except DBPoolTimeout:
@@ -640,8 +653,24 @@ class RealRouteService:
     def _query_car(self, query: RouteQuery) -> ProviderResult:
         if not self._quota.try_acquire("kakao"):
             raise ProviderError("quota", "kakao")
-        with route_metrics.timed("upstream"):
-            return self._kakao().query_car(query)
+        return self._observe_route_query("kakao_mobility", self._kakao().query_car, query)
+
+    @staticmethod
+    def _observe_route_query(
+        integration: str, lookup: Callable[[RouteQuery], ProviderResult], query: RouteQuery,
+    ) -> ProviderResult:
+        try:
+            with route_metrics.timed("upstream"):
+                result = lookup(query)
+        except ProviderError as error:
+            valid_response = error.kind in {"no_result", "service_ended", "too_close"}
+            record_sync_result(integration, "success" if valid_response else "failed")
+            raise
+        except Exception:
+            record_sync_result(integration, "failed")
+            raise
+        record_sync_result(integration, "success")
+        return result
 
     async def _fetch_tmap(self, key: str, query: RouteQuery) -> _PrimaryResult:
         try:
@@ -696,6 +725,8 @@ class RealRouteService:
         if clock() >= deadline:
             raise TimeoutError
         provider = self._tmap() if name == "tmap" else self._kakao()
+        if name == "tmap":
+            return self._observe_route_query("tmap", provider.query, query)
         with route_metrics.timed("upstream"):
             return provider.query(query)
 

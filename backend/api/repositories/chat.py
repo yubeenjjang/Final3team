@@ -13,6 +13,8 @@ from api.auth.tokens import unauthorized
 from api.errors import ApiError
 from api.repositories.notifications import add as add_notifications
 from api.schemas.chat import Action, DirectRoom, GroupRoom, PAGE_SIZE, ROOM_ID_PATTERN, RoomFilter
+from api.schemas.companions import MeetingPlace, MeetingPlaceDetail, MeetingPlaceUndecided
+from api.services.companion_chat import append_system_message
 from shared.db.session import service_db_session
 
 
@@ -336,6 +338,41 @@ class ChatRooms:
             return message_id, seq, True
 
 
+    @staticmethod
+    def set_direct_meeting_place(user_id: UUID, room_id: str, place: MeetingPlace) -> MeetingPlaceDetail:
+        with service_db_session() as db:
+            _check_actor(db, user_id)
+            room = _locked_room(db, room_id)
+            if (room.room_type != "direct" or _member_status(db, room_id, user_id) != "joined"
+                    or not _can_read_direct(db, room_id, user_id, room)):
+                raise forbidden()
+            if room.status != "active":
+                raise read_only()
+            updated_at = db.execute(text("""
+                INSERT INTO public.direct_chat_meeting_places (room_id, name, address, lat, lng, guide)
+                VALUES (:room, :name, :address, :lat, :lng, :guide)
+                ON CONFLICT (room_id) DO UPDATE SET name = EXCLUDED.name, address = EXCLUDED.address,
+                    lat = EXCLUDED.lat, lng = EXCLUDED.lng, guide = EXCLUDED.guide, updated_at = clock_timestamp()
+                RETURNING updated_at
+            """), {"room": room_id, **place.model_dump()}).scalar_one()
+            append_system_message(db, room_id, "만남 장소가 변경됐어요.")
+            return MeetingPlaceDetail(**place.model_dump(), updated_at=updated_at)
+
+
+async def get_direct_meeting_place(
+    db: AsyncSession, room_id: str,
+) -> MeetingPlaceDetail | MeetingPlaceUndecided:
+    row = (await db.execute(text("""
+        SELECT p.name, p.address, p.lat, p.lng, p.guide, p.updated_at
+        FROM public.chat_rooms r
+        LEFT JOIN public.direct_chat_meeting_places p USING (room_id)
+        WHERE r.room_id = :room AND r.room_type = 'direct' AND public.app_chat_can_read(r.room_id)
+    """), {"room": room_id})).mappings().one_or_none()
+    if row is None:
+        raise forbidden()
+    return MeetingPlaceDetail.model_validate(dict(row)) if row["updated_at"] else MeetingPlaceUndecided()
+
+
 async def room_access(db: AsyncSession, user_id: UUID, room_id: str) -> tuple[str, str | None]:
     row = (await db.execute(text("""
         SELECT r.status, m.status AS member_status, public.app_chat_can_read(r.room_id) AS allowed
@@ -375,7 +412,10 @@ async def list_rooms(db: AsyncSession, user_id: UUID, selected: RoomFilter) -> l
     rows = (await db.execute(text("""
         SELECT r.room_id, r.room_type, r.name, r.status, stats.last_message_at,
                stats.unread_count, m.status AS my_status,
-               peer.peer_display_name, f.title AS festival_name, cp.meet_at
+               peer.peer_display_name, f.title AS festival_name, cp.meet_at,
+               CASE WHEN m.status = 'joined' THEN cp.post_id END AS companion_post_id,
+               COALESCE(m.status = 'joined' AND m.joined_at IS NOT NULL AND r.status = 'active'
+                        AND cp.author_id = :uid AND cp.status IN ('open','full'), false) AS can_edit_meeting_place
         FROM public.chat_rooms r JOIN public.chat_members m USING (room_id)
         CROSS JOIN LATERAL (
             SELECT max(c.created_at) AS last_message_at, count(*) FILTER (WHERE c.seq > m.last_read_seq AND c.sender_id IS DISTINCT FROM :uid) AS unread_count
@@ -399,7 +439,11 @@ async def list_rooms(db: AsyncSession, user_id: UUID, selected: RoomFilter) -> l
         END
         ORDER BY stats.last_message_at DESC NULLS LAST, r.created_at DESC, r.room_id
     """), {"uid": user_id, "selected": selected})).mappings().all()
-    return [dict(row) for row in rows]
+    items = [dict(row) for row in rows]
+    for item in items:
+        if item["companion_post_id"] is None:
+            del item["companion_post_id"], item["can_edit_meeting_place"]
+    return items
 
 
 _NOTIFICATION_TTL = "created_at > statement_timestamp() - interval '2160 hours'"
