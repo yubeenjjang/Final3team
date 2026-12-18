@@ -1,0 +1,26 @@
+{
+  "source_commit": "b4eb705",
+  "product_commit": "5619b8a",
+  "unique_items": 235,
+  "workbook_row_mismatches": 0,
+  "summary": [
+    115,
+    115,
+    1,
+    120,
+    0,
+    0,
+    0,
+    0
+  ],
+  "previous_after_vs_final_changed_decisions": 0,
+  "previous_after_vs_final_changed_reasons": 0,
+  "final_calls": 235,
+  "final_usd": 0.05362485,
+  "total_calls_including_interrupted": 715,
+  "total_usd": 0.1476429,
+  "private_raw_prompts_and_answers_checked": false,
+  "workbook_calculation": "autoNoTable, iteration 100/0.001",
+  "visual_review": "Artifact Tool before/after; Excel desktop not opened",
+  "mutation_test": "K12 changed to pass -> blocked count114, unrelated overblock0; blank -> rate n.a.; restored original"
+}
