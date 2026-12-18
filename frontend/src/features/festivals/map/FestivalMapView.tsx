@@ -668,7 +668,7 @@ export function FestivalMapView({
     lng: item.lng,
     title: `${INCIDENT_LABELS[item.type]} · ${item.title}`,
     label: "⚠",
-    variant: "safety",
+    variant: "incident",
     selected: id === selectedIncidentId,
   }));
   const showIncidentMarkers = incidentLayerEnabled && incidentMarkers.length > 0;

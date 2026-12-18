@@ -16,6 +16,16 @@ FOOTER = re.compile(r"^.+\|\s*승인 대기\s*$", re.M)
 HEADER = re.compile(r"^(?:NOLDAGA\s*/\s*RAG\s*/\s*K0[1-5]\s*/.+|\d{2}\.\s+.+)$", re.M)
 
 
+def _usable_source_url(value: object) -> bool:
+    if not isinstance(value, str) or any(char.isspace() for char in value):
+        return False
+    try:
+        parsed = urlsplit(value)
+        return parsed.scheme == "https" and bool(parsed.hostname)
+    except ValueError:
+        return False
+
+
 def prepare(package: Path) -> list[dict]:
     from pypdf import PdfReader
 
@@ -54,7 +64,7 @@ def prepare(package: Path) -> list[dict]:
                 {"title": source["title"][:300], "publisher": source["title"].split(" · ")[0][:300]
                  if source.get("url") else "놀다가 내부 구현 근거",
                  "url": url, "checked_at": date, "recheck_at": recheck_at}
-                for url in urls
+                for url in urls if _usable_source_url(url)
             ]
         bases = list({ref["url"]: ref for refs in sources.values() for ref in refs}.values())
         if not bases:
@@ -91,6 +101,8 @@ def prepare(package: Path) -> list[dict]:
             if not body:
                 continue
             source_urls = [ref["url"] for sid in section["source_ids"] for ref in sources[sid]]
+            if not source_urls:
+                continue
             page = section["page_start"]
             if not isinstance(page, int) or not 1 <= page <= len(reader.pages):
                 raise ValueError(f"invalid PDF page: {match[1]}")

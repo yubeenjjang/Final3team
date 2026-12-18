@@ -24,7 +24,7 @@ export interface KakaoMapMarker extends KakaoMapPoint {
   label?: string;
   icon?: MapMarkerIcon;
   iconUrl?: string;
-  variant?: "festival" | "transport" | "food" | "safety" | "route-walk" | "route-bus" | "route-subway" | "route-transfer";
+  variant?: "festival" | "transport" | "food" | "safety" | "incident" | "route-walk" | "route-bus" | "route-subway" | "route-transfer";
   selected?: boolean;
   caption?: string;
   centered?: boolean;
