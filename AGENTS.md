@@ -129,4 +129,4 @@ cd frontend && npx tsc --noEmit && npx vitest run
 - 다른 사람 담당 파일·공통 파일(`backend/shared/`, `.env.example`, `frontend/src/lib/`, `infra/`·`docker/`)은 담당자 확인 없이 구조를 바꾸지 마세요.
 - 비밀값·서버 주소를 코드·문서·커밋 메시지·로그 출력에 남기지 마세요.
 - 설계서(`Docs/Step N/*설계*`)는 계약만 적고, 실행 결과·검증 기록·시험 초안은 **`Docs/Step N/evidence/`**에 남깁니다. `Docs/Step N/` 바로 아래에는 산출물만 둡니다(팀장 12/9).
-- **새 API는 번호(A__)를 `#일반`에 알리고, `Docs/Step 2/API_설계문서.md`에 행을 같이 추가**합니다(12/18 기준 코드는 A92까지, 설계문서는 A82까지라 A83~A92 행이 빠져 있음).
+- **새 API는 번호(A__)를 `#일반`에 알리고, `Docs/Step 2/API_설계문서.md`에 행을 같이 추가**합니다(12/18 `main` 기준 A92까지 반영. A93~A95는 한태경 빙고 부스 작업에서 사용 중).
