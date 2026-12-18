@@ -1,0 +1,324 @@
+[
+ {
+  "run": "main_b0_duplicate_keys_4801",
+  "arm": "B0",
+  "sc": "반복",
+  "seed": "4801",
+  "detect": 65,
+  "r2": null,
+  "valid": 0.16737689393939395,
+  "over": 8,
+  "bad": 47,
+  "zero": 39,
+  "n": 48,
+  "p95": 6662.772,
+  "stable": null,
+  "qmax": 0,
+  "rej": 0,
+  "tmo": 3517,
+  "rollback": "–",
+  "kinds": [
+   [
+    "열림",
+    null
+   ],
+   [
+    "열림",
+    null
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 0
+ },
+ {
+  "run": "main_b0_duplicate_keys_4802",
+  "arm": "B0",
+  "sc": "반복",
+  "seed": "4802",
+  "detect": 65,
+  "r2": null,
+  "valid": 0.16785037878787878,
+  "over": 8,
+  "bad": 47,
+  "zero": 39,
+  "n": 48,
+  "p95": 6648.528,
+  "stable": null,
+  "qmax": 0,
+  "rej": 0,
+  "tmo": 3515,
+  "rollback": "–",
+  "kinds": [
+   [
+    "열림",
+    null
+   ],
+   [
+    "열림",
+    null
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 0
+ },
+ {
+  "run": "main_b0_unique_keys_4801",
+  "arm": "B0",
+  "sc": "고유",
+  "seed": "4801",
+  "detect": 65,
+  "r2": null,
+  "valid": 0.16666666666666666,
+  "over": 8,
+  "bad": 47,
+  "zero": 39,
+  "n": 48,
+  "p95": 6698.608,
+  "stable": null,
+  "qmax": 0,
+  "rej": 0,
+  "tmo": 3520,
+  "rollback": "–",
+  "kinds": [
+   [
+    "열림",
+    null
+   ],
+   [
+    "열림",
+    null
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 0
+ },
+ {
+  "run": "main_b0_unique_keys_4802",
+  "arm": "B0",
+  "sc": "고유",
+  "seed": "4802",
+  "detect": 65,
+  "r2": null,
+  "valid": 0.16642992424242425,
+  "over": 8,
+  "bad": 47,
+  "zero": 39,
+  "n": 48,
+  "p95": 6707.228,
+  "stable": null,
+  "qmax": 0,
+  "rej": 0,
+  "tmo": 3521,
+  "rollback": "–",
+  "kinds": [
+   [
+    "열림",
+    null
+   ],
+   [
+    "열림",
+    null
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 0
+ },
+ {
+  "run": "main_b0_unique_keys_4803",
+  "arm": "B0",
+  "sc": "고유",
+  "seed": "4803",
+  "detect": 65,
+  "r2": null,
+  "valid": 0.1659564393939394,
+  "over": 8,
+  "bad": 47,
+  "zero": 39,
+  "n": 48,
+  "p95": 6719.358,
+  "stable": null,
+  "qmax": 0,
+  "rej": 0,
+  "tmo": 3523,
+  "rollback": "–",
+  "kinds": [
+   [
+    "열림",
+    null
+   ],
+   [
+    "열림",
+    null
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 0
+ },
+ {
+  "run": "main_b1_duplicate_keys_4801",
+  "arm": "B1",
+  "sc": "반복",
+  "seed": "4801",
+  "detect": 65,
+  "r2": null,
+  "valid": 0.1669034090909091,
+  "over": 8,
+  "bad": 47,
+  "zero": 39,
+  "n": 48,
+  "p95": 6667.252,
+  "stable": null,
+  "qmax": 0,
+  "rej": 0,
+  "tmo": 3519,
+  "rollback": "–",
+  "kinds": [
+   [
+    "열림",
+    null
+   ],
+   [
+    "열림",
+    null
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 0
+ },
+ {
+  "run": "main_b1_duplicate_keys_4802",
+  "arm": "B1",
+  "sc": "반복",
+  "seed": "4802",
+  "detect": 65,
+  "r2": null,
+  "valid": 0.16832386363636365,
+  "over": 8,
+  "bad": 47,
+  "zero": 39,
+  "n": 48,
+  "p95": 6655.739,
+  "stable": null,
+  "qmax": 0,
+  "rej": 0,
+  "tmo": 3513,
+  "rollback": "–",
+  "kinds": [
+   [
+    "열림",
+    null
+   ],
+   [
+    "열림",
+    null
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 0
+ },
+ {
+  "run": "main_b1_unique_keys_4801",
+  "arm": "B1",
+  "sc": "고유",
+  "seed": "4801",
+  "detect": 66,
+  "r2": 67,
+  "valid": 0.821969696969697,
+  "over": 12,
+  "bad": 12,
+  "zero": 0,
+  "n": 48,
+  "p95": 2589.5195000000003,
+  "stable": [
+   0.7954545454545454,
+   2589.0510000000004,
+   34
+  ],
+  "qmax": 19,
+  "rej": 752,
+  "tmo": 0,
+  "rollback": "improved/improved;no_effect/time_limit",
+  "kinds": [
+   [
+    "미복구",
+    null
+   ],
+   [
+    "조치 복구*",
+    350
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 2
+ },
+ {
+  "run": "main_b1_unique_keys_4802",
+  "arm": "B1",
+  "sc": "고유",
+  "seed": "4802",
+  "detect": 66,
+  "r2": 67,
+  "valid": 0.8271371063225196,
+  "over": 12,
+  "bad": 12,
+  "zero": 0,
+  "n": 48,
+  "p95": 2582.401,
+  "stable": [
+   0.8021390374331551,
+   2579.1369999999997,
+   34
+  ],
+  "qmax": 19,
+  "rej": 730,
+  "tmo": 0,
+  "rollback": "improved/improved;no_effect/time_limit",
+  "kinds": [
+   [
+    "미복구",
+    null
+   ],
+   [
+    "조치 복구*",
+    354
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 2
+ },
+ {
+  "run": "main_b1_unique_keys_4803",
+  "arm": "B1",
+  "sc": "고유",
+  "seed": "4803",
+  "detect": 66,
+  "r2": 67,
+  "valid": 0.8399621212121212,
+  "over": 12,
+  "bad": 12,
+  "zero": 0,
+  "n": 48,
+  "p95": 2582.1724999999997,
+  "stable": [
+   0.8021390374331551,
+   2580.0164999999997,
+   34
+  ],
+  "qmax": 19,
+  "rej": 676,
+  "tmo": 0,
+  "rollback": "improved/improved;no_effect/time_limit",
+  "kinds": [
+   [
+    "미복구",
+    null
+   ],
+   [
+    "자연 회복",
+    320
+   ]
+  ],
+  "incidents": 2,
+  "attempts": 2
+ }
+]
