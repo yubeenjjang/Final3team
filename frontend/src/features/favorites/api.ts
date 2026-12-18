@@ -4,6 +4,7 @@ import { MOCK_FESTIVALS } from "@/features/festivals/explore/mockFestivals";
 export interface FavoriteItem {
   festival_id: string;
   name: string;
+  image_url?: string | null;
   thumbnail_url?: string | null;
   saved_at: string;
 }
@@ -47,6 +48,7 @@ export function listFavorites(signal?: AbortSignal) {
       (item) => ({
         festival_id: item.festival_id,
         name: item.name,
+        image_url: item.image_url,
         thumbnail_url: item.thumbnail_url,
         saved_at: new Date().toISOString(),
       }),

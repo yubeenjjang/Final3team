@@ -70,7 +70,7 @@ class CompanionReads:
         }
         visible_posts = f"""
             SELECT {_POST_FIELDS}, p.festival_id, f.title AS festival_name,
-                   f.thumbnail_url AS festival_thumbnail_url,
+                   f.image_url AS festival_image_url, f.thumbnail_url AS festival_thumbnail_url,
                    f.venue_name AS festival_venue_name,
                    f.region_code AS festival_region_code,
                    p.created_at

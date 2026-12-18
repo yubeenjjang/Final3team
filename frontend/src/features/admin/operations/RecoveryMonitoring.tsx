@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Activity, BarChart3, Check, ClipboardList, Clock3, Layers, Play, RotateCcw, Settings2, Target, Zap } from "lucide-react";
 import { apiPost } from "@/lib/api/client";
-import dashboardStyles from "./Dashboard.module.css";
+import { ServiceMonitoringCharts, type MonitoringEvent, type MonitoringPoint } from "./ServiceMonitoringCharts";
 import {
-  Pagination, ResourceView, displayTime, errorMessage, inputClass, panelClass, secondaryButton, useAdminResource,
+  Pagination, ResourceView, buttonClass, displayTime, errorMessage, inputClass, panelClass, secondaryButton, useAdminResource,
 } from "../management/ManagementControls";
 
 const states: Record<string, string> = {
@@ -37,14 +38,18 @@ const agentNames: Record<string, string> = { diagnosis: "Diagnosis · 진단", r
 
 type Incident = {
   incident_id: string; status: string; failure_domain: string; detection_rule: string; detected_at: string;
+  recovery_started_at?: string | null;
   closed_at: string | null; test_mode: boolean; final_mode: string | null; mttr_s: number | null;
 };
 type Metrics = {
   to: string;
   summary: { p95_ms: number | null; offered_requests: number | null; valid_route_rate: number | null };
-  series: { window_at: string; queue_depth_max: number | null }[];
+  detection_p95_ms?: number | null;
+  series: { window_at: string; offered_requests: number; mean_ms?: number | null; p95_ms: number | null; upstream_p95_ms?: number | null;
+    valid_route_rate: number | null; error_rate: number | null; is_mock: boolean }[];
 };
 type IncidentDetails = Omit<Incident, "mttr_s"> & {
+  metrics_baseline?: { festival_demo?: string | null } | null;
   metrics_before: Metrics["summary"] & { early_warning?: EarlyWarning };
   metrics_after: (Metrics["summary"] & { action_counts?: ActionCounts }) | null;
   detection: { sample_count?: number; threshold_exceeded_for_s?: number; evidence_refs?: string[];
@@ -52,53 +57,82 @@ type IncidentDetails = Omit<Incident, "mttr_s"> & {
   diagnosis: { agent_run_id?: string | null; hypotheses?: unknown[]; evidence_refs?: string[] } | null;
   recovery_plans: {
     plan_id: string; action: string | null; policy_verdict: string; agent_run_id: string | null;
-    reasons: string[];
+    reasons: string[]; attempt_id?: string | null;
   }[];
   recovery_attempts: {
     attempt_id: string; action: string; validation_result: string; validated_at: string | null;
     rollback_reason: string | null;
+    after_metrics?: { p95_ms?: number | null; valid_route_rate?: number } | null;
   }[];
-  status_history: { from: string | null; to: string; at: string; note: string | null }[];
+  status_history: { from: string | null; to: string; at: string; note: string | null; ref_id?: string | null }[];
   agent_runs: { agent_run_id: string; agent_name: string; status: string; model?: string | null }[];
 };
 type IncidentPage = { items: Incident[]; total: number; page_size: number };
 const refreshMs = 10000;
+const dashboardPanel = "min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm";
+const compactButton = "inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+const eventClock = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: "Asia/Seoul" });
 
 function label(value: string | null | undefined, names: Record<string, string>) {
   return value ? names[value] ?? value : "—";
 }
 
 export function RecoveryMonitoring() {
-  const metrics = useAdminResource<Metrics>("/admin/route-metrics", { phase: "live", window: "1m" }, refreshMs);
   return (
-    <div className="space-y-4">
-      <h1 className="text-3xl font-black">실시간 복구 현황</h1>
+    <div className="space-y-3">
       <LocalRecoveryTrialCard />
-      <section className={panelClass}>
-        <h2 className="text-lg font-bold">최근 15분 경로 지표</h2>
-        <ResourceView {...metrics}>{({ series, summary, to }) => <>
-          {series.length ? <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
-            <div><dt>요청 수</dt><dd className="font-bold">{summary.offered_requests ?? "—"}</dd></div>
-            <div><dt>구간 최대 p95</dt><dd className="font-bold">{summary.p95_ms == null ? "—" : `${summary.p95_ms} ms`}</dd></div>
-            <div><dt>유효 경로 응답률</dt><dd className="font-bold">{summary.valid_route_rate == null ? "—" : `${(summary.valid_route_rate * 100).toFixed(1)}%`}</dd></div>
-            <div><dt>최근 대기열 최대</dt><dd className="font-bold">{series.at(-1)?.queue_depth_max ?? "—"}</dd></div>
-          </dl> : <p className="text-sm text-slate-600">최근 15분 동안 저장된 경로 지표가 없습니다.</p>}
-          <p className="text-xs text-slate-600">마지막 조회 {displayTime(to)} · 10초마다 갱신</p>
-        </>}</ResourceView>
-      </section>
       <IncidentList live />
     </div>
   );
 }
 
+function LiveMonitoring({ controls }: { controls?: ReactNode }) {
+  const metrics = useAdminResource<Metrics>("/admin/route-metrics", { phase: "live", window: "10s" }, refreshMs);
+  const incidents = useAdminResource<IncidentPage>("/admin/incidents", { test_mode: false, page_size: 50 }, refreshMs);
+  const [lastMetrics, setLastMetrics] = useState<Metrics>();
+  const [lastIncidents, setLastIncidents] = useState<IncidentPage>();
+  const next = metrics.result?.data;
+  const nextIncidents = incidents.result?.data;
+  useEffect(() => { if (next) setLastMetrics(next); }, [next]);
+  useEffect(() => { if (nextIncidents) setLastIncidents(nextIncidents); }, [nextIncidents]);
+  const data = next ?? lastMetrics;
+  const active = (nextIncidents ?? lastIncidents)?.items.filter(incident => incident.status !== "closed");
+  const markers: MonitoringEvent[] = (nextIncidents ?? lastIncidents)?.items
+    .filter(incident => incident.failure_domain === "internal_route" || incident.failure_domain === "route_upstream")
+    .flatMap(incident => [
+      { at: incident.detected_at, label: "장애 감지", stage: "fault" as const },
+      ...(incident.recovery_started_at ? [{ at: incident.recovery_started_at, label: "복구 시작", stage: "recovery" as const }] : []),
+      ...(incident.closed_at ? [{ at: incident.closed_at, label: incident.final_mode === "normal_recovered" ? "정상화 확인" : "사건 종료",
+        stage: incident.final_mode === "normal_recovered" ? "restored" as const : "ended" as const }] : []),
+    ]) ?? [];
+  return <ServiceMonitoringCharts title="운영 지표 · 귀가 경로" windowSeconds={10} followClock
+    activeCount={active?.length} activeLabel={active?.length === 0 ? "진행 중 운영 사건 없음" : undefined}
+    controls={<>{controls}<button type="button" className={compactButton} onClick={() => { metrics.reload(); incidents.reload(); }} aria-label="운영 지표 새로고침"><RotateCcw size={14} /></button></>}
+
+    to={data?.to ?? new Date().toISOString()} threshold={data?.detection_p95_ms}
+    notice={metrics.result?.error ?? (data ? data.series.some(point => !point.is_mock) ? "10초 집계 · 완료된 관측 구간 기준" : "최근 15분 동안 저장된 경로 지표가 없습니다." : "운영 지표를 조회하고 있습니다.")}
+    events={markers} points={(data?.series ?? []).filter(point => !point.is_mock).map(point => ({
+      at: new Date(Date.parse(point.window_at) + 10000).toISOString(), rps: point.offered_requests / 10,
+      mean: point.mean_ms ?? null, p95: point.p95_ms,
+      providers: point.upstream_p95_ms == null ? [] : [{ name: "경로 공급원 p95", latency_ms: point.upstream_p95_ms, valid: true }],
+      success: point.valid_route_rate == null ? null : point.valid_route_rate * 100,
+      error: point.error_rate == null ? null : point.error_rate * 100,
+    }))} />;
+}
+
 
 type ActionCounts = Partial<Record<"retry_calls" | "blocked_calls" | "half_open_probes" | "half_open_failures", number>>;
 type EarlyWarning = { at: string; from_p95_ms?: number; p95_ms?: number; signal?: string; lead_seconds?: number };
-type TrialPoint = { at: string; phase: "fault" | "after_action"; p95_ms: number | null;
+type TrialPoint = { at: string; phase: "baseline" | "fault" | "after_action"; p95_ms: number | null;
+  offered_requests?: number; window_seconds?: number; error_rate?: number; mean_ms?: number | null;
+  providers?: MonitoringPoint["providers"];
   valid_rate: number; provider_calls: number; peak: number; signal?: string | null; action_counts?: ActionCounts };
 type TrialState = {
   available: boolean;
   model_available: boolean;
+  traffic_active?: boolean;
+  traffic_failed?: boolean;
+  normal_points?: MonitoringPoint[];
   trial: {
     trial_id: string;
     status: "running" | "completed" | "failed" | "stopped" | "expired";
@@ -114,6 +148,7 @@ type TrialState = {
     skip_warning?: boolean;
     warning_cleared?: boolean;
     recovery_hold?: string | null;
+    injected_at?: string | null;
     expires_at: string | null;
     released_at: string | null;
     release_reason: "manual" | "automatic" | "completed" | "failed" | null;
@@ -154,8 +189,27 @@ const scenarioPreviews = {
   C: "귀가 요청 폭주와 혼잡 API 장애가 겹칠 때 두 기능의 응답을 확인해요.",
 };
 
+const demoTypes = {
+  A1: "A-1. 동일 요청 폭주",
+  DEMO_A1: "A-2-1. 여러 목적지 귀가 요청 폭주 · 높음",
+  DEMO_A2: "A-2-2. 여러 목적지 귀가 요청 폭주 · 매우 높음",
+  DEMO_B1: "B-1. 주 길찾기 API 장애 · 대체 API 전환",
+  DEMO_B2: "B-2. 혼잡 정보 API 일부 장애",
+  DEMO_C1: "C-1. 귀가 요청 폭주 + 주 길찾기 API 장애",
+  DEMO_C2: "C-2. 귀가 요청 폭주 + 혼잡 정보 API 일부 장애",
+} as const;
+const demoPreviews = {
+  DEMO_A1: "동시 처리 제한 후 같은 부하에서 경로 응답이 회복되는지 확인해요.",
+  DEMO_A2: "첫 조치로 부족하면 대기열 상한을 적용하고 제한 운영을 검증해요.",
+  DEMO_B1: "격리된 주 길찾기 API 장애가 지속되는 동안 대체 공급원의 유효 경로를 확인해요.",
+  DEMO_B2: "실패한 정보원 하나를 제외하고 남은 두 정보의 응답을 확인해요.",
+  DEMO_C1: "귀가 요청 폭주 속에서 처리량을 제한하고 대체 길찾기 API로 전환해요.",
+  DEMO_C2: "귀가 요청 폭주 속에서 처리량을 제한하고 사용 가능한 혼잡 정보만 확인해요.",
+} as const;
+
 const faultTypes = {
-  A1: "A-1. 동일 경로 요청 폭주", A2: "A-2. 서로 다른 경로 요청 폭주",
+  ...demoTypes,
+  A2: "A-2. 서로 다른 경로 요청 폭주",
   B1: "B-1. 혼잡 API 연결 차단", B2: "B-2. 혼잡 API 서버 오류", B3: "B-3. 혼잡 API 응답 지연",
   B4: "B-4. 혼잡 API 호출 제한", B5: "B-5. 오래된 혼잡 데이터", C: "C. 요청 폭주와 API 장애",
 };
@@ -170,6 +224,7 @@ const strategies = [
   { title: "R4 대체 데이터 활용", action: "valid_cache_serve" },
   { title: "R5 실패 호출 차단", action: "circuit_breaker" },
   { title: "R6 서비스 기능 축소", action: "safe_degrade" },
+  { title: "대체 API 전환", action: "fallback_provider_switch" },
 ];
 const releaseLabels = {
   manual: "강제 중단으로 해제", automatic: "제한 시간 만료로 자동 해제",
@@ -180,13 +235,18 @@ const trialEventLabels: Record<string, string> = {
 };
 
 function LocalRecoveryTrialCard() {
-  const trialResource = useAdminResource<TrialState>(trialPath, undefined, 1200);
+  const trialResource = useAdminResource<TrialState>(trialPath, undefined, 500);
   const [scenario, setScenario] = useState<keyof typeof faultTypes | "">("");
   const [startedTrial, setStartedTrial] = useState<TrialState["trial"]>(null);
-  const latestTrial = trialResource.result?.data?.trial;
-  const trial = startedTrial
-    ? latestTrial?.trial_id === startedTrial.trial_id ? latestTrial : startedTrial
-    : latestTrial?.status === "running" ? latestTrial : undefined;
+  const [hiddenTrialId, setHiddenTrialId] = useState<string>();
+  const trialData = trialResource.result?.data;
+  const [retainedTrialData, setRetainedTrialData] = useState<TrialState>();
+  useEffect(() => { if (trialData) setRetainedTrialData(trialData); }, [trialData]);
+  const monitoring = trialData ?? retainedTrialData;
+  const latestTrial = monitoring?.trial;
+  const trial = startedTrial && latestTrial?.trial_id !== startedTrial.trial_id
+    ? startedTrial
+    : latestTrial?.trial_id !== hiddenTrialId ? latestTrial : undefined;
   const displayedScenario = trial?.scenario ?? scenario;
   const detail = useAdminResource<IncidentDetails>(
     trial?.incident_id ? "/admin/incidents/" + encodeURIComponent(trial.incident_id) : null,
@@ -198,34 +258,38 @@ function LocalRecoveryTrialCard() {
   const [busy, setBusy] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [error, setError] = useState("");
+  const trafficActive = monitoring?.traffic_active ?? false;
+  const [selectedView, setMonitorView] = useState<"live" | "trial">();
+  const monitorView = monitoring?.available ? selectedView ?? "trial" : "live";
+  const [trafficBusy, setTrafficBusy] = useState(false);
+  async function toggleTraffic() {
+    setTrafficBusy(true);
+    setError("");
+    try {
+      await apiPost(trialPath + "/traffic/" + (trafficActive ? "stop" : "start"), {});
+      trialResource.reload();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setTrafficBusy(false);
+    }
+  }
   const running = trial?.status === "running";
   const events = incident?.status_history ?? [];
-  const finished = new Set(events.map(event => event.note));
   const recordedSteps = events.flatMap(event => {
     const step = trialSteps.find(item => item.event === event.note);
     return step ? [step] : [];
   }).filter((step, index, steps) => steps.findIndex(item => item.event === step.event) === index);
-  const trialId = trial?.trial_id;
-  const confirmedCount = recordedSteps.length;
-  const [playback, setPlayback] = useState<{ id: string; count: number } | null>(null);
-  const shownCount = playback?.id === trialId ? (playback?.count ?? 0) : 0;
-  const catchingUp = shownCount < confirmedCount;
-  const routeTrial = scenario === "A1" || scenario === "A2" || trial?.scenario === "A1" || trial?.scenario === "A2";
+  const routeTrial = ["A1", "A2", "DEMO_A1", "DEMO_A2", "C", "DEMO_C1", "DEMO_C2"].some(item => item === displayedScenario);
   const warningOnlyRequested = flow === "warning";
   const warningOnlyTrial = trial?.warning_only ?? warningOnlyRequested;
-  const activeStep = recordedSteps[shownCount];
-  useEffect(() => {
-    if (!trialId || !catchingUp) return;
-    const timer = window.setTimeout(() => {
-      setPlayback({ id: trialId, count: shownCount + 1 });
-    }, 2200);
-    return () => window.clearTimeout(timer);
-  }, [trialId, catchingUp, shownCount]);
-  const plan = incident?.recovery_plans[0];
+  const activeStep = running ? recordedSteps.at(-1) : undefined;
+  const plan = incident?.recovery_plans.filter(plan => plan.action && plan.policy_verdict === "allowed").at(-1);
   const cacheRecovery = incident?.final_mode === "valid_cache";
   const diagnosisSummary = incident?.diagnosis?.hypotheses?.find((value): value is string => typeof value === "string");
   const series = trial?.series ?? [];
-  const modelUnavailable = !warningOnlyRequested && trialResource.result?.data?.model_available !== true;
+  const useRules = scenario === "A1" || scenario.startsWith("DEMO_") || warningOnlyRequested;
+  const modelUnavailable = Boolean(scenario && !useRules && !trialResource.result?.data?.model_available);
   const warning = trial?.early_warning;
   const recordedWarning = incident?.metrics_before.early_warning ?? warning;
   const observing = Boolean(running && !trial?.release_reason && !trial?.incident_id && !trial?.warning_cleared);
@@ -238,8 +302,69 @@ function LocalRecoveryTrialCard() {
   const before = series.filter(point => point.phase === "fault").at(-1);
   const after = series.filter(point => point.phase === "after_action").at(-1);
   const validationCount = series.filter(point => point.phase === "after_action").length;
-  const validationResult = incident?.recovery_attempts.find(attempt => attempt.validated_at)?.validation_result;
-  const order = plan?.action ? strategies.find(strategy => strategy.action === plan.action)?.title : undefined;
+  const validationResult = incident?.recovery_attempts.filter(attempt => attempt.validated_at).at(-1)?.validation_result;
+  const order = plan?.action ? strategies.find(strategy => strategy.action === plan.action)?.title ?? label(plan.action, actions) : undefined;
+  const baseline = series.filter(point => point.phase === "baseline").at(-1);
+  const applied = events.filter(event => event.note === "applied").at(-1);
+  const trialStart = series[0]?.at ?? trial?.injected_at;
+  const completedAt = incident?.closed_at ?? trial?.released_at;
+  const latencyChange = before?.p95_ms != null && before.p95_ms > 0 && after?.p95_ms != null
+    ? ((after.p95_ms - before.p95_ms) / before.p95_ms) * 100
+    : null;
+  const rateChange = before && after ? (after.valid_rate - before.valid_rate) * 100 : null;
+  const resultLabel = incident?.final_mode ? label(incident.final_mode, outcomes)
+    : trial?.warning_cleared ? "조짐 해제" : trial?.release_reason ? releaseLabels[trial.release_reason] : "결과 대기 중";
+  const restored = incident?.final_mode === "normal_recovered" || Boolean(trial?.warning_cleared);
+  const completedSeconds = incident?.closed_at
+    ? Math.max(0, Math.round((Date.parse(incident.closed_at) - Date.parse(incident.detected_at)) / 1000))
+    : null;
+  const chartEvents: MonitoringEvent[] = [];
+  if (trial?.injected_at) chartEvents.push({
+    at: trial.injected_at, label: "장애 주입", stage: trial.skip_warning ? "fault" : "warning",
+  });
+  if (incident?.detected_at) chartEvents.push({ at: incident.detected_at, label: "장애 감지", stage: "fault" });
+  const firstApplication = events.find(event => event.note === "applied");
+  if (firstApplication) chartEvents.push({ at: firstApplication.at, label: "복구 시작", stage: "recovery" });
+  if (completedAt) chartEvents.push({ at: completedAt, label: resultLabel, stage: restored ? "restored" : "ended" });
+  const chartPoints: MonitoringPoint[] = (monitoring?.normal_points ?? [])
+    .filter(point => !trialStart || Date.parse(point.at) <= Date.parse(trialStart) ||
+      (completedAt != null && Date.parse(point.at) > Date.parse(completedAt)))
+    .map(point => ({ ...point, intervalSeconds: 1 }));
+  for (const point of series) {
+    const seconds = point.window_seconds ?? 10;
+    chartPoints.push({
+      at: new Date(Date.parse(point.at) + seconds * 1000).toISOString(),
+      intervalSeconds: seconds,
+      rps: point.offered_requests == null ? null : point.offered_requests / seconds,
+      mean: point.mean_ms ?? null, p95: point.p95_ms, providers: point.providers, success: point.valid_rate * 100,
+      error: point.error_rate == null ? null : point.error_rate * 100,
+      freshness: point.signal === "stale" ? "오래된 관측 감지" : undefined,
+    });
+  }
+  const trialEnd = completedAt
+    ? new Date(Math.min(Date.now(), Date.parse(completedAt) + 12000)).toISOString()
+    : new Date().toISOString();
+  const switchView = monitoring?.available && <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" aria-label="모니터링 데이터 선택">
+    {([{ mode: "live", name: "운영" }, { mode: "trial", name: "격리 시험" }] as const).map(({ mode, name }) =>
+      <button key={mode} type="button" aria-pressed={monitorView === mode} onClick={() => setMonitorView(mode)}
+        className="rounded-md px-2.5 py-1 text-xs font-bold text-slate-600 aria-pressed:bg-slate-800 aria-pressed:text-white">{name}</button>)}
+  </div>;
+  const latestReservation = events.filter(event => event.note === "reserved").at(-1);
+  const timeline = [
+    ...(series[0] ? [{ at: series[0].at, text: "시험 관측 시작", tone: "bg-slate-400" }] : []),
+    ...(trial?.injected_at ? [{ at: trial.injected_at, text: "장애 주입", tone: "bg-amber-500" }] : []),
+    ...(recordedWarning ? [{ at: recordedWarning.at, text: "장애 조짐 감지", tone: "bg-amber-500" }] : []),
+    ...events.map(event => ({
+      at: event.at,
+      text: event.note === "closed" ? resultLabel
+        : event.note === "reserved" && order && event === latestReservation ? "복구 전략 선택 · " + order
+        : label(event.note, trialEventLabels),
+      tone: event.note === "detected" ? "bg-rose-600" : event.note === "diagnosis_recorded" ? "bg-violet-600"
+        : event.note === "closed" && restored ? "bg-emerald-600" : "bg-blue-600",
+    })),
+    ...(!incident?.closed_at && trial?.released_at ? [{ at: trial.released_at, text: resultLabel, tone: restored ? "bg-emerald-600" : "bg-slate-500" }] : []),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+
 
   async function perform(action: "start" | "stop") {
     if (action === "start" && (!scenario || running || busy || modelUnavailable)) return;
@@ -248,8 +373,9 @@ function LocalRecoveryTrialCard() {
     try {
       if (action === "start") {
         setShowDetails(false);
-        const started = await apiPost<TrialState>(trialPath, { scenario, duration_s: duration, judge_mode: warningOnlyRequested ? "rules" : "model", warning_only: warningOnlyRequested, skip_warning: flow === "sudden" });
+        const started = await apiPost<TrialState>(trialPath, { scenario, duration_s: duration, judge_mode: useRules ? "rules" : "model", warning_only: warningOnlyRequested, skip_warning: flow === "sudden" });
         setStartedTrial(started.trial);
+        setMonitorView("trial");
       } else if (trial) {
         await apiPost(trialPath + "/" + encodeURIComponent(trial.trial_id) + "/stop", {});
       }
@@ -262,21 +388,39 @@ function LocalRecoveryTrialCard() {
   }
 
   return (
-    <div className="space-y-4" aria-label="로컬 시험 장애">
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className={panelClass}><dt>장애 주입 상태</dt><dd className="font-bold">{trial?.release_reason ? releaseLabels[trial.release_reason] : running ? "주입 중" : "대기 중"}</dd></div>
-        <div className={panelClass}><dt>진행 중 시험 사건</dt><dd className="font-bold">{incident && incident.status !== "closed" ? "1건" : "0건"}</dd></div>
-        <div className={panelClass}><dt>최근 시험 결과</dt><dd className="font-bold">{label(incident?.final_mode, outcomes)}</dd></div>
-        <div className={panelClass}><dt>Agent 상태</dt><dd className="font-bold">{trial?.warning_cleared ? "조짐 해제" : warningActive ? warning ? "장애 조짐" : "조짐 관찰 중" : detectingSuddenFault ? "장애 감지 기준 확인 중" : activeStep ? activeStep.title : "대기 중"}</dd></div>
-      </dl>
-
-      <section aria-label="장애 주입 제어" className={panelClass}>
-        <div className="flex flex-wrap justify-between gap-2">
-          <h2 className="text-lg font-bold">장애 주입 제어</h2>
-          <span className="text-xs font-semibold text-slate-600">격리 시험 환경</span>
+    <div className="space-y-3" aria-label="실시간 복구 현황">
+      {monitorView === "live" ? <LiveMonitoring controls={switchView} /> : monitoring?.available && <ServiceMonitoringCharts
+        key={trial?.trial_id ?? "normal"}
+        title="격리 시험 지표 · 모의 공급원"
+        windowSeconds={10}
+        followClock={Boolean(running || (!trial && trafficActive))}
+        to={trialEnd}
+        trialStart={trialStart}
+        threshold={routeTrial ? trial?.threshold_ms : undefined}
+        activeCount={trial?.incident_id && !incident?.closed_at && (running || incident) ? 1 : 0}
+        activeLabel={running ? faultTypes[trial.scenario] : trial?.release_reason ? resultLabel : "진행 중 시험 사건 없음"}
+        comparison={{
+          rps: baseline?.offered_requests == null ? null : baseline.offered_requests / (baseline.window_seconds ?? 10),
+          p95: after ? before?.p95_ms : null,
+          success: after && before ? before.valid_rate * 100 : null,
+        }}
+        notice={trialResource.result?.error ?? (monitoring.traffic_failed ? "정상 시험 요청 수집에 실패했습니다." :
+          running ? "격리 시험 관측 중" : trial?.release_reason ? releaseLabels[trial.release_reason] :
+            trafficActive ? "정상 요청 관측 중 · 최대 15분" : "정상 시험 요청을 시작하면 기준선을 볼 수 있습니다.")}
+        controls={<>{switchView}<button type="button" className={compactButton} disabled={trafficBusy}
+          onClick={() => void toggleTraffic()}>{trafficActive ? "정상 시험 요청 중지" : "정상 시험 요청 시작"}</button>
+          <button type="button" className={compactButton} aria-label="시험 지표 새로고침"
+            onClick={() => { trialResource.reload(); detail.reload(); }}><RotateCcw size={14} /></button></>}
+        events={chartEvents}
+        points={chartPoints}
+      />}
+      <section aria-label="장애 주입 제어" className={dashboardPanel}>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="flex items-center gap-2 text-base font-extrabold"><Settings2 size={18} className="text-slate-500" />장애 주입 제어</h2>
+          <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">격리 시험 환경</span>
         </div>
         <ResourceView {...trialResource}>{({ available }) => available ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:items-end">
+          <div className="flex flex-wrap items-end gap-2.5">
             <label className="grid gap-1 text-sm font-semibold">장애 유형
               <select className={inputClass} disabled={busy || running} value={running ? displayedScenario : scenario}
                 onChange={event => {
@@ -284,7 +428,7 @@ function LocalRecoveryTrialCard() {
                   setStartedTrial(null);
                 }}>
                 <option value="" disabled>장애 유형을 선택하세요</option>
-                {Object.entries(faultTypes).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
+                {Object.entries(demoTypes).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
 
               </select>
             </label>
@@ -304,14 +448,25 @@ function LocalRecoveryTrialCard() {
               </select>
             </label>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={secondaryButton} disabled={busy || running || !scenario || modelUnavailable}
+              <button type="button" className={buttonClass + " inline-flex items-center gap-2"} disabled={busy || running || !scenario || modelUnavailable}
                 aria-describedby={modelUnavailable && !running ? "trial-model-unavailable" : undefined}
-                onClick={() => void perform("start")}>장애 주입 시작</button>
+                onClick={() => void perform("start")}><Play size={15} fill="currentColor" aria-hidden="true" />장애 주입 시작</button>
               {modelUnavailable && !running && <p id="trial-model-unavailable" className="w-full text-sm text-amber-800">
                 AI 모델 연결이 설정되지 않아 장애까지 진행할 수 없어요.
               </p>}
               {running && !trial.release_reason && <button type="button" className={secondaryButton} disabled={busy}
                 onClick={() => void perform("stop")}>강제 중단</button>}
+              {trial && !running && <button type="button" className={compactButton} disabled={busy}
+                onClick={() => {
+                  setHiddenTrialId(trial.trial_id);
+                  setStartedTrial(null);
+                  setScenario("");
+                  setFlow("full");
+                  setDuration(180);
+                  setError("");
+                  setShowDetails(false);
+                  setMonitorView("trial");
+                }}><RotateCcw size={14} />새 시험 준비</button>}
             </div>
           </div>
         ) : <p className="text-sm text-slate-600">로컬 시험이 비활성 상태입니다.</p>}</ResourceView>
@@ -323,38 +478,39 @@ function LocalRecoveryTrialCard() {
         </p>}
       </section>
 
-      <section aria-label="실시간 Agent 협업 흐름" className={panelClass}>
-        <h2 className="text-lg font-bold">실시간 Agent 협업 흐름</h2>
-        <ol aria-label="서버에 저장된 복구 단계" className={dashboardStyles.trialSteps + " !grid-cols-2 md:!grid-cols-3 xl:!grid-cols-6"}>
-          {(() => {
-            const leadSeconds = recordedWarning?.lead_seconds;
-            const warningResult = trial?.warning_cleared ? "조짐 해제"
-              : trial?.incident_id && !recordedWarning ? "조짐 관측 기록 없음"
-                : warningOnlyTrial && trial?.release_reason && !recordedWarning ? "조짐 미관측"
-                  : recordedWarning ? leadSeconds != null && trial?.incident_id ? `감지 ${leadSeconds}초 전 조짐 발견` : "조짐 발견"
-                    : warningActive ? "조짐 관찰 중" : "대기";
-            const warningRecorded = Boolean(recordedWarning || trial?.warning_cleared);
-            return <li data-done={warningRecorded} className={warningActive ? "!border-amber-500 !bg-amber-50 !text-amber-900" : undefined}
-              aria-current={warningActive ? "step" : undefined}>
-              <strong>장애 조짐</strong><span>{recordedWarning?.signal ? label(recordedWarning.signal, providerSignals) : recordedWarning ? "응답 지연 증가 확인" : "장애 전 신호 관찰"}</span>
-              <span>{warningResult}{warningActive && ` · 관측 구간 ${observedWarningWindows}/${warningWindows}`}</span>
-            </li>;
-          })()}
-          {trialSteps.map(step => {
-            const wasShown = recordedSteps.slice(0, shownCount).includes(step);
-            const isDetecting = detectingSuddenFault && step.event === "detected";
-            const isActive = !warningActive && (isDetecting || step === activeStep);
-            const status = step.event === "reserved" && trial?.recovery_hold ? "선택 보류" : isDetecting ? "감지 기준 확인 중" : isActive ? "결과 확인" : wasShown ? "기록 완료"
-              : warningOnlyTrial || (trial?.release_reason && !finished.has(step.event)) ? "미실행" : "대기";
-            return <li key={step.event} aria-current={isActive ? "step" : undefined} data-done={wasShown}>
-              <strong>{step.title}</strong><span>{step.owner}</span><span>{status}</span>
-            </li>;
-          })}
-        </ol>
-        {!trial && !scenario && <p className="text-sm text-slate-700">장애 유형을 선택하고 장애 주입 시작을 눌러 주세요.</p>}
+      <section aria-label="실시간 Agent 협업 흐름" className={dashboardPanel}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-extrabold"><Layers size={18} className="text-slate-500" />실시간 Agent 협업 흐름</h2>
+          <span className="text-xs font-semibold text-slate-600">{recordedSteps.length + Number(Boolean(recordedWarning || trial?.warning_cleared))} / 6 단계 기록</span>
+        </div>
+        <div className="grid items-center gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+          <ol aria-label="서버에 저장된 복구 단계" className="grid grid-cols-3 gap-y-3 md:grid-cols-6">
+            {[
+              { title: "장애 조짐", owner: "Monitor", done: Boolean(recordedWarning || trial?.warning_cleared), active: Boolean(warningActive),
+                description: recordedWarning?.lead_seconds != null ? `감지 ${recordedWarning.lead_seconds}초 전` : "지표 이상 관측" },
+              ...trialSteps.map(step => ({
+                title: step.title, owner: step.owner, done: recordedSteps.includes(step),
+                active: !warningActive && (step === activeStep || (detectingSuddenFault && step.event === "detected")),
+                description: step.event === "reserved" && trial?.recovery_hold ? "선택 보류" : undefined,
+              })),
+            ].map((step, index) => <li key={step.title} aria-current={step.active ? "step" : undefined}
+              className="relative min-w-0 px-1 text-center">
+              {index > 0 && <span aria-hidden="true" className={"absolute right-1/2 top-3.5 hidden h-0.5 w-full md:block " +
+                (step.done || step.active ? "bg-emerald-400" : "bg-slate-200")} />}
+              <span className={"relative mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs font-black " +
+                (step.active ? "bg-blue-600 text-white ring-4 ring-blue-100" : step.done ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500")}>
+                {step.done && !step.active ? <Check size={16} aria-label="완료" /> : index + 1}
+              </span>
+              <strong className={"mt-2 block text-xs " + (step.active ? "text-blue-800" : "text-slate-900")}>{step.title}</strong>
+              <span className="block text-xs text-slate-500">{step.owner}</span>
+              {step.description && <span className="block text-[11px] text-slate-600">{step.description}</span>}
+            </li>)}
+          </ol>
+          <div className="[&>div]:!p-3 [&>p]:!p-3">
+        {!trial && !scenario && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">장애 유형을 선택하고 장애 주입 시작을 눌러 주세요.</p>}
         {!trial && scenario && <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-700" role="status">
           <p className="font-semibold">시험 시작 전 · {faultTypes[scenario]}</p>
-          <p className="mt-1">{scenarioPreviews[scenario]}</p>
+          <p className="mt-1">{{ ...scenarioPreviews, ...demoPreviews }[scenario]}</p>
           <p className="mt-1">{flow === "sudden" ? "사전 관측 구간 없이 장애를 주입하고 감지 기준을 확인해요." : "장애 감지 전에 조짐이 나타나는지 먼저 살펴봐요."}</p>
         </div>}
         {warningActive && !warning && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
@@ -375,8 +531,8 @@ function LocalRecoveryTrialCard() {
               : "관찰 구간에서 조짐이 확인되지 않아 시험을 마쳤어요."
               : trial.release_reason ? trialEndDescriptions[trial.release_reason] : "장애 조짐이 나타나는지 관찰하고 있어요."}
         </p>}
-        {trial && !trial.warning_only && !warningActive && <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-700" role="status" aria-atomic="true">
-          <p className="font-semibold text-slate-900">
+        {trial && !trial.warning_only && !warningActive && <div className="rounded-xl bg-blue-50 p-4 text-xs leading-relaxed text-slate-700" role="status" aria-atomic="true">
+          <p className="flex items-center gap-1.5 font-bold text-blue-950"><Target size={16} className="shrink-0 text-blue-600" />
             {activeStep ? activeStep.title : trial.release_reason === "completed" ? "시험 완료"
               : trial.release_reason ? "시험 종료" : trial.incident_id ? "서버 기록 대기" : "장애 감지 기준 확인 중"}
           </p>
@@ -394,7 +550,6 @@ function LocalRecoveryTrialCard() {
               : trial.incident_id ? "서버에 다음 단계가 기록되면 표시해요."
               : "요청 결과를 관찰하며 장애 감지 기준을 확인하고 있어요."}
           </p>
-          {catchingUp && <p className="mt-1">확인된 결과를 단계별로 보여주고 있어요.</p>}
           {(activeStep?.event === "detected" || (running && !trial.incident_id)) && <p className="mt-1">
             {trial.required_windows}개 관측 구간 중 {trial.observed_windows}개를 확인했어요.
             {latest?.signal && " 최근에 확인한 문제는 " + label(latest.signal, providerSignals) + "입니다."}
@@ -403,97 +558,152 @@ function LocalRecoveryTrialCard() {
             {trial.validation_windows}개 재검증 구간 중 {validationCount}개를 확인했어요.
           </p>}
           {(activeStep?.event === "applied" || activeStep?.event === "validated") && order && <p className="mt-1">선택한 복구 방법은 {order}입니다.</p>}
-          {activeStep && (running || recordedSteps[shownCount + 1]) && <p className="mt-2 font-medium">
-            {recordedSteps[shownCount + 1] ? "다음 기록은 ‘" + recordedSteps[shownCount + 1].title + "’이에요." : "다음 단계는 서버 기록이 확인되면 표시해요."}
-          </p>}
           {!activeStep && trial.release_reason && <>
-            <p className="mt-1">마지막 완료 단계는 {recordedSteps[shownCount - 1]?.title ?? "감지 전"}입니다.</p>
+            <p className="mt-1">마지막 완료 단계는 {recordedSteps.at(-1)?.title ?? "감지 전"}입니다.</p>
             {incident?.final_mode && <p className="mt-1 font-medium">{cacheRecovery
               ? "저장된 혼잡 정보로 응답을 유지했어요. 장애 주입 중 원래 API의 연결 실패는 이력에 남아 있어요."
               : "최종 결과는 " + label(incident.final_mode, outcomes) + "입니다."}</p>}
           </>}
         </div>}
+          </div>
+        </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section aria-label="복구 전략 선택 현황" className={panelClass}>
-          <h2 className="text-lg font-bold">복구 전략 선택 현황</h2>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {strategies.map(strategy => (
-              <li key={strategy.title} data-selected={!!strategy.action && strategy.action === plan?.action}
-                className={dashboardStyles.trialStrategy}>{strategy.title}
-                <span>{strategy.action && strategy.action === plan?.action ? "선택" : "—"}</span></li>
-            ))}
-          </ul>
-          {plan?.reasons.length ? <p className="text-sm"><strong>선택 근거</strong> {plan.reasons.join(" ")}</p>
-            : <p className="text-sm text-slate-600">전략 선택이 기록되면 근거가 표시됩니다.</p>}
+      <div className="grid gap-3 lg:grid-cols-2">
+        <section aria-label="원인 진단 및 복구 전략" className={dashboardPanel}>
+          <h2 className="flex items-center gap-2 text-base font-extrabold"><Activity size={18} className="text-slate-500" />원인 진단 및 복구 전략</h2>
+          <div className="grid h-fit gap-2.5 sm:grid-cols-2">
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <h3 className="flex items-center gap-2 text-sm font-extrabold"><ClipboardList size={16} className="text-slate-500" />진단 결과</h3>
+              {incident?.diagnosis ? <ul className="space-y-1.5 text-xs leading-relaxed text-slate-700">
+                {(incident.diagnosis.hypotheses ?? []).filter((item): item is string => typeof item === "string")
+                  .map((item, index) => <li key={index} className="flex gap-1.5"><Check size={14} className="mt-0.5 shrink-0 text-slate-500" />{item}</li>)}
+                {incident.detection?.route_p95_ms != null && <li className="flex gap-1.5"><Check size={14} className="mt-0.5 shrink-0 text-slate-500" />
+                  감지 시 p95 {formatLatency(incident.detection.route_p95_ms)}</li>}
+                {!diagnosisSummary && incident.detection?.route_p95_ms == null && <li>진단 기록이 저장됐습니다.</li>}
+              </ul> : <p className="text-xs text-slate-600">{incident ? "원인을 분석하고 있습니다." : "장애가 감지되면 원인이 표시됩니다."}</p>}
+            </div>
+            <div className="space-y-2 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
+              <h3 className="flex items-center gap-2 text-sm font-extrabold"><Zap size={16} className="text-emerald-700" />복구 전략</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <strong className="text-sm text-slate-900">{order ?? (trial?.recovery_hold ? "선택 보류" : "전략 선택 대기")}</strong>
+                {applied && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">조치 적용 기록</span>}
+              </div>
+              {plan?.reasons.length ? <p className="break-words text-xs leading-relaxed text-slate-700">{plan.reasons.join(" ")}</p> : null}
+            </div>
+          </div>
         </section>
-        <section aria-label="실시간 이벤트 로그" className={panelClass}>
-          <h2 className="text-lg font-bold">실시간 이벤트 로그</h2>
-          <ol className="max-h-52 divide-y overflow-auto text-sm">
-            {events.map((event, index) => <li key={event.at + index} className="flex gap-3 py-2">
-              <time dateTime={event.at} className="shrink-0 text-slate-600">{displayTime(event.at)}</time>
-              <span>{label(event.note, trialEventLabels)}</span>
+        <section aria-label="실시간 이벤트 타임라인" className={dashboardPanel}>
+          <h2 className="flex items-center gap-2 text-base font-extrabold"><Clock3 size={18} className="text-slate-500" />실시간 이벤트 타임라인</h2>
+          <ol className="max-h-44 space-y-0.5 overflow-auto">
+            {timeline.map((event, index) => <li key={event.at + index}
+              className={"relative flex items-baseline gap-2 rounded-md py-1 pl-6 pr-2 text-xs " +
+                (index === timeline.length - 1 ? "bg-blue-50 font-bold text-slate-900" : "text-slate-700")}>
+              <span aria-hidden="true" className="absolute bottom-0 left-[11px] top-0 w-px bg-slate-200" />
+              <span aria-hidden="true" className={"absolute left-2 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full " + event.tone} />
+              <time dateTime={event.at} className="shrink-0 tabular-nums text-slate-600">{eventClock.format(new Date(event.at))}</time>
+              <span>{event.text}</span>
             </li>)}
           </ol>
-          {!events.length && <p className="text-sm text-slate-600">저장된 사건 이벤트가 없습니다.</p>}
+          {!timeline.length && <p className="text-xs text-slate-600">시험을 시작하면 주요 이벤트가 여기에 표시됩니다.</p>}
         </section>
       </div>
 
-      {!!series.length && <section aria-label="복구 결과" className={panelClass}>
-        <h2 className="text-lg font-bold">복구 결과</h2>
-        <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
-          <div><dt>p95 응답 시간</dt><dd className="font-bold">{formatLatency(before?.p95_ms)} → {formatLatency(after?.p95_ms)}</dd></div>
-          <div><dt>유효 응답률</dt><dd className="font-bold">{formatRate(before?.valid_rate)} → {formatRate(after?.valid_rate)}</dd></div>
-          <div><dt>{trial?.scenario === "A2" || trial?.scenario === "C" ? "경로 공급원 최대 동시 처리 수" : "모의 공급원 호출 수"}</dt>
-            <dd className="font-bold">{(trial?.scenario === "A2" || trial?.scenario === "C" ? before?.peak : before?.provider_calls) ?? "—"} → {(trial?.scenario === "A2" || trial?.scenario === "C" ? after?.peak : after?.provider_calls) ?? "—"}</dd></div>
-          <div><dt>최종 복구 상태</dt><dd className="font-bold">{label(incident?.final_mode, outcomes)}</dd></div>
-        </dl>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div>
-            <h3 className="text-sm font-bold">구간별 p95 응답 시간</h3>
-            <TrialLatencyChart series={series} thresholdMs={routeTrial ? trial?.threshold_ms : undefined} />
+      <section aria-label="복구 결과" className={dashboardPanel}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="flex items-center gap-2 text-base font-extrabold"><BarChart3 size={18} className="text-slate-500" />복구 결과</h2>
+            <span className={"rounded-full px-2.5 py-1 text-xs font-bold " +
+              (restored ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700")}>{resultLabel}</span>
           </div>
-          <div>
-            <h3 className="text-sm font-bold">복구 처리 요약</h3>
-            <p className="text-sm">{order ?? "선택한 전략 대기"} · {trial?.release_reason ? releaseLabels[trial.release_reason] : "주입 해제 전"}</p>
-            {incident?.metrics_after?.action_counts && (
-              <p className="text-sm">{formatActionCounts(incident.metrics_after.action_counts)}</p>
-            )}
-            {incident && <button type="button" className={secondaryButton} aria-expanded={showDetails}
-              onClick={() => setShowDetails(!showDetails)}>{showDetails ? "상세 닫기" : "상세 기록 보기"}</button>}
-          </div>
+          <dl className="grid min-w-0 flex-1 grid-cols-2 gap-3 lg:grid-cols-4">
+            <ResultMetric title="p95 응답 시간" before={formatLatency(before?.p95_ms)} after={formatLatency(after?.p95_ms)}
+              change={latencyChange} lowerIsBetter />
+            <ResultMetric title="유효 응답률" before={formatRate(before?.valid_rate)} after={formatRate(after?.valid_rate)}
+              change={rateChange} changeUnit="%p" />
+            <ResultMetric title={trial?.scenario === "A2" || trial?.scenario === "C" ? "공급원 최대 동시 처리 수" : "모의 공급원 호출 수"}
+              before={String((trial?.scenario === "A2" || trial?.scenario === "C" ? before?.peak : before?.provider_calls) ?? "—")}
+              after={String((trial?.scenario === "A2" || trial?.scenario === "C" ? after?.peak : after?.provider_calls) ?? "—")} />
+            <div className="border-l border-slate-200 pl-3">
+              <dt className="text-xs text-slate-600">감지부터 검증 종료까지</dt>
+              <dd className="mt-1 text-sm font-extrabold tabular-nums">{completedSeconds == null ? "—" :
+                completedSeconds >= 60 ? Math.floor(completedSeconds / 60) + "분 " + completedSeconds % 60 + "초" : completedSeconds + "초"}</dd>
+            </div>
+          </dl>
+          {incident && <button type="button" className={compactButton} aria-expanded={showDetails}
+            onClick={() => setShowDetails(!showDetails)}>{showDetails ? "상세 닫기" : "상세 기록 보기"}</button>}
         </div>
-        {showDetails && incident && <IncidentDetail incident={incident} />}
-      </section>}
+        {showDetails && incident && <div className="space-y-3 border-t border-slate-200 pt-3">
+          <RecoveryTrace incident={incident} />
+          {incident.metrics_after?.action_counts && <p className="text-xs">{formatActionCounts(incident.metrics_after.action_counts)}</p>}
+          <IncidentDetail incident={incident} />
+        </div>}
+      </section>
     </div>
   );
 }
 
-function TrialLatencyChart({ series, thresholdMs }: { series: TrialPoint[]; thresholdMs?: number }) {
-  const visible = series.filter((point): point is TrialPoint & { p95_ms: number } => point.p95_ms != null);
-  if (!visible.length) return <p className="text-sm text-slate-600">응답 시간 표본 대기 중</p>;
-  const max = Math.max(...visible.map(point => point.p95_ms), thresholdMs ?? 0, 1);
-  const points = visible.map((point, index) => ({
-    ...point,
-    x: 14 + index * 292 / Math.max(visible.length - 1, 1),
-    y: 86 - point.p95_ms / max * 70,
-  }));
-  return (
-    <svg className={dashboardStyles.trialChart} viewBox="0 0 320 100" role="img" aria-label="구간별 p95 응답 시간 변화">
-      <path d="M 14 10 V 86 H 306" fill="none" stroke="var(--color-line-strong)" />
-      {thresholdMs != null && <g>
-        <line x1="14" x2="306" y1={86 - thresholdMs / max * 70} y2={86 - thresholdMs / max * 70}
-          stroke="var(--color-crowd-orange)" strokeDasharray="5 3" />
-        <text x="306" y={82 - thresholdMs / max * 70} textAnchor="end" fontSize="9" fill="var(--color-ink)">3초 감지 기준</text>
-      </g>}
-      <polyline points={points.map(point => point.x + "," + point.y).join(" ")} fill="none" stroke="var(--color-muted)" strokeWidth="2" />
-      {points.map(point => <circle key={point.at} cx={point.x} cy={point.y} r="4"
-        fill={point.phase === "after_action" ? "var(--color-crowd-green)" : "var(--color-brand)"}>
-        <title>{displayTime(point.at)} · {formatLatency(point.p95_ms)}</title>
-      </circle>)}
-    </svg>
-  );
+function ResultMetric({ title, before, after, change, changeUnit = "%", lowerIsBetter = false }: {
+  title: string; before: string; after: string; change?: number | null; changeUnit?: string; lowerIsBetter?: boolean;
+}) {
+  const improved = change != null && (lowerIsBetter ? change < 0 : change > 0);
+  return <div className="border-l border-slate-200 pl-3">
+    <dt className="text-xs text-slate-600">{title}</dt>
+    <dd className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-extrabold tabular-nums">
+      <span>{before === "—" && after === "—" ? "—" : <>{before} <span aria-label="복구 후" className="text-slate-500">→</span> {after}</>}</span>
+      {change != null && Math.abs(change) >= .05 && <span className={"rounded-full px-2 py-0.5 text-[11px] font-bold " +
+        (improved ? "bg-emerald-100 text-emerald-800" : "bg-rose-50 text-rose-800")}>
+        {change > 0 ? "+" : "−"}{Math.abs(change).toFixed(1)}{changeUnit}
+      </span>}
+    </dd>
+  </div>;
+}
+
+function RecoveryTrace({ incident }: { incident?: IncidentDetails }) {
+  const plans = incident?.recovery_plans ?? [];
+  const strategy = (action?: string | null) => label(action, actions);
+  const selected = plans.filter(plan => plan.action && plan.policy_verdict === "allowed");
+  const rows = (incident?.status_history ?? []).flatMap(event => {
+    const plan = event.ref_id ? plans.find(item => item.attempt_id === event.ref_id || item.plan_id === event.ref_id) : undefined;
+    const attempt = incident?.recovery_attempts.find(item => item.attempt_id === event.ref_id);
+    const action = attempt?.action ?? plan?.action;
+    switch (event.note) {
+      case "detected": return [{ event, text: "장애 감지", result: "감지 완료", detail: incident?.detection_rule }];
+      case "diagnosis_recorded": return [{ event, text: "원인 진단", result: "완료",
+        detail: incident?.diagnosis?.hypotheses?.filter(item => typeof item === "string").join(" ") }];
+      case "reserved": return [{ event, text: action ? strategy(action) + " 선택" : "복구 전략 선택",
+        result: "정책 허용", detail: plan?.reasons.join(" ") }];
+      case "applied": return [{ event, text: action ? strategy(action) + " 적용" : "복구 조치 적용", result: "완료", detail: undefined }];
+      case "validated": return [{ event, text: action ? strategy(action) + " 재검증" : "복구 결과 재검증",
+        result: attempt?.validation_result === "no_effect" ? "기준 미달" : label(attempt?.validation_result, validations),
+        detail: attempt?.after_metrics ? `p95 ${formatLatency(attempt.after_metrics.p95_ms)} · 유효 응답률 ${formatRate(attempt.after_metrics.valid_route_rate)}` : undefined }];
+      case "closed": return [{ event, text: "시험 사건 종료", result: label(incident?.final_mode, outcomes), detail: undefined }];
+      default: return [];
+    }
+  });
+  return <section aria-label="복구 실행 트레이스" className={panelClass}>
+    <h2 className="text-lg font-bold">복구 실행 트레이스</h2>
+    <p className="mb-2 text-sm"><strong>선택한 복구 전략</strong> {selected.length
+      ? selected.map(plan => strategy(plan.action)).join(" → ") : "선택된 전략 없음"}</p>
+    {rows.length ? <div className="max-h-52 overflow-auto">
+      <table className="w-full table-fixed text-left text-sm">
+        <colgroup><col className="w-12" /><col /><col className="w-24 sm:w-32" /></colgroup>
+        <thead className="text-xs text-slate-600">
+          <tr><th scope="col" className="py-2">순서</th><th scope="col" className="py-2 pr-3">처리 내용</th><th scope="col" className="py-2">결과</th></tr>
+        </thead>
+        <tbody className="divide-y border-t border-line-light">
+          {rows.map(({ event, text, result, detail }, index) => <tr key={event.at + index} className="align-top">
+            <td className="py-2 tabular-nums text-slate-600">{index + 1}</td>
+            <td className="break-words py-2 pr-3">{detail ? <details>
+              <summary className="cursor-pointer">{text}</summary>
+              <p className="mt-1 text-xs text-slate-600">{detail}</p>
+            </details> : text}</td>
+            <td className="break-words py-2 text-left">{result}</td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div> : <p className="text-sm text-slate-600">저장된 복구 트레이스가 없습니다.</p>}
+  </section>;
 }
 
 function formatActionCounts(counts: ActionCounts) {
@@ -583,11 +793,14 @@ export function IncidentList({ live = false }: { live?: boolean }) {
 }
 
 function IncidentDetail({ incident }: { incident: IncidentDetails }) {
+  const recordedScenario = incident.metrics_baseline?.festival_demo;
+  const scenarioName = Object.entries(demoTypes).find(([id]) => id === recordedScenario)?.[1];
   const failureCounts = Object.entries(incident.detection?.failures ?? {});
   const hypotheses = (incident.diagnosis?.hypotheses ?? []).filter((item): item is string => typeof item === "string");
   return (
     <section aria-label="사건 상세" className="space-y-3">
       <h3 className="font-bold">{label(incident.failure_domain, domains)} · {label(incident.status, states)}{incident.test_mode && " · 시험 사건"}</h3>
+      {scenarioName && <p className="text-sm">{scenarioName}</p>}
       <p className="break-all text-sm">사건 ID {incident.incident_id}</p>
       {incident.final_mode && <p className="text-sm font-semibold">최종 결과 {label(incident.final_mode, outcomes)}</p>}
       <h4 className="text-sm font-bold">감지 근거</h4>

@@ -59,6 +59,7 @@ def test_mock_post_application_and_place(client, clock):
     assert feed["items"][0]["post_id"] == post_id
     assert feed["items"][0]["festival_id"] == FESTIVAL
     assert feed["items"][0]["festival_name"] == "광화문 겨울빛 축제"
+    assert feed["items"][0]["festival_image_url"] == client.get(f"/api/v1/festivals/{FESTIVAL}").json()["image_url"]
     assert client.get(POSTS, params={"q": "광화문"}).json()["total"] == 1
     assert client.get(POSTS, params={"q": "부산"}).json()["total"] == 0
     public = client.get(detail)

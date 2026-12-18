@@ -156,6 +156,7 @@ class MockCompanions:
                 **self.memory.item(post).model_dump(),
                 festival_id=post.festival_id,
                 festival_name=festival.name,
+                festival_image_url=festival.image_url,
                 festival_thumbnail_url=festival.thumbnail_url,
                 festival_venue_name=festival.venue_name,
                 festival_region_code=festival.region_code,

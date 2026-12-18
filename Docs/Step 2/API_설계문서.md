@@ -2184,6 +2184,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 |---|---|---|
 | `festival_id`·`name`·`region_code`·`event_status` | string | `festivals`의 ID·제목·지역·상태 |
 | `start_date`·`end_date` | string(date) 또는 null | `festivals` |
+| `image_url` | string 또는 null | `festivals.image_url` 원본 이미지 |
 | `thumbnail_url` | string 또는 null | `festivals.thumbnail_url` |
 | `saved_at` | string | `favorites.created_at` |
 
@@ -2627,6 +2628,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | **A63** `PUT /api/v1/companion-posts/{post_id}/meeting-place` | `{name, address?, lat?, lng?, guide?}` (좌표 없이 이름·주소만도 가능 — 지도 오류 시 텍스트) | 200 `{post_id, updated_at}` | **진행 중 동행방에 입장한 작성자만**. 바꾸면 시스템 메시지 + 참여자 알림 `meeting_place_changed`(FR-COM10·11) | 401 / 403 / 422 |
 | **A64** `GET /api/v1/companion-posts/{post_id}/meeting-place` | — | `{name, address, lat, lng, guide, updated_at}` 없으면 `{status:"undecided"}` | **작성자·승인 참여자만**(RLS, T37a·f) | 401 / 403 |
 | **A65** `POST /api/v1/companion-posts/{post_id}/{action}` | `action`: `close`(모집 마감)·`end`(종료)·`cancel`(만남 전 취소) | 200 `{post_id, status}` | 작성자만. 수동 마감은 `full`로 표시. 만남 시각 + 12시간(초기값 `COMPANION_AUTO_END_H`)이 지나면 자동 `end`. 종료·취소 → 동행방 **읽기 전용**(`read_only_at`) → '지난 동행'(FR-COM18·19) → 3일 뒤 내용 정리(04 문서 7-0) | 401 / 403 / 404 / 409 `POST_CLOSED` |
+
+전체 동행 목록 `GET /api/v1/companion-posts`의 각 항목에는 축제 원본 이미지 `festival_image_url`과 썸네일 `festival_thumbnail_url`이 포함된다. 각각 문자열 또는 null이다.
 
 **A57 목록·A58 등록·A59 상세 요청**
 
