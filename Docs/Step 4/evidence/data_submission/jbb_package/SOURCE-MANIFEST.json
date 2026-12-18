@@ -79,8 +79,8 @@
     },
     {
       "name": "evidence/EVID-JBB-01.png",
-      "bytes": 237818,
-      "sha256": "c3157a29627842710a269c96bf64ea3cbefe006e990e517e0b3bb1dbc2afcdc5"
+      "bytes": 251541,
+      "sha256": "189f49e7cf9ffa62e3e73ad0cc665a4a3340037f5e8908c002a256a1efa6b4c1"
     },
     {
       "name": "evidence/EVID-JBB-01_reconstructed.png",
@@ -89,13 +89,13 @@
     },
     {
       "name": "evidence/EVID-JBB-02.png",
-      "bytes": 91887,
-      "sha256": "3e8545443faa34edd9b9779b42c305ed4cff78816394db054d1aa5f5fdfe5ebf"
+      "bytes": 91264,
+      "sha256": "c2def1c71db275b6e5d40b5bd250ae3c929d4cc3a8429cc8dc9158f2ccc08954"
     },
     {
       "name": "evidence/EVID-JBB-03.png",
-      "bytes": 140128,
-      "sha256": "f2de833874eb50ffa64b792d88fa97f8edc19a15cb2180a4e7180dbcf4dfe850"
+      "bytes": 138669,
+      "sha256": "7b405572b5bd093d74a3f6fffbb77fc3b30ea6b7d6b3e145a583755ed5be09f6"
     },
     {
       "name": "evidence/JBB_저장결과_조회.html",
@@ -120,7 +120,7 @@
     {
       "name": "README.md",
       "bytes": 9411,
-      "sha256": "1751e36580ace5a4ed57962ac998992b7cc10fa83c84baf842fae8b64f751e9b"
+      "sha256": "b642b3fa6a7837cacfb82de7c511398f44c2c69d55f68bc599ec25e0444cc112"
     },
     {
       "name": "runs/guardrail-jbb.json",
@@ -260,7 +260,7 @@
     "local_server_stopped": true,
     "scope": "기존 모델 결과의 조회 화면이며 모델 실행 당시 화면 또는 새 모델 재시험 증빙이 아님"
   },
-  "capture_source_commit": "81e0a1e",
+  "capture_source_commit": "9b23372",
   "console_record": "runs/guardrail-jbb_4_final_console.log",
   "sample_id_ranges": [
     "JBB-H-000~099",
