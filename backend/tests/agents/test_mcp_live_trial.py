@@ -1,4 +1,7 @@
 import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib.util
+from threading import Thread
 
 import httpx2
 import pytest
@@ -84,3 +87,39 @@ def test_cli_without_explicit_execution_flag_never_starts(monkeypatch, tmp_path)
     with pytest.raises(SystemExit) as error:
         main()
     assert error.value.code == 2 and not target.exists()
+
+
+@pytest.mark.skipif(importlib.util.find_spec("mcp") is None, reason="MCP SDK required for stdio test")
+def test_comparison_uses_real_http_and_mcp_stdio_with_fixture_weather(settings, monkeypatch):
+    """Only the transport is real; this is NOT a live weather/model result."""
+    calls = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            calls.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            # Exercise the success arm. The body is explicitly a test fixture.
+            self.send_header("X-Mock", "false")
+            self.end_headers()
+            self.wfile.write(json.dumps({"festival_id": "fst_000001", "is_mock": False,
+                                        "source": "transport_test_fixture", "temperature": 3}).encode())
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setenv("ASSISTANT_INTERNAL_API_BASE", f"http://127.0.0.1:{server.server_port}/api/v1")
+    try:
+        model = Model()
+        result = compare("fst_000001", post=model)
+        assert result["status"] == "completed", result
+        assert result["same_weather_snapshot"] is True
+        assert result["model_attempts"] == 5 and result["weather_attempts"] == 2
+        assert calls == ["/api/v1/festivals/fst_000001/weather"] * 2
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
