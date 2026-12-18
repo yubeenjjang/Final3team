@@ -50,7 +50,7 @@ describe("현장 모드", () => {
     const bingo = await screen.findByRole("link", { name: /축제 빙고 이어하기/ });
     expect(bingo).toHaveTextContent("1줄 완성 · 5/9칸 · 동행과 같은 판");
     expect(bingo).toHaveAttribute("href", `/festivals/${FESTIVAL}/bingo?board=bgb_000000000001`);
-    expect(screen.getByRole("link", { name: /응원 전광판/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}/board`);
+    expect(screen.getByRole("link", { name: /전광판/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}/board`);
     expect(screen.getByRole("link", { name: /축제 네컷/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}/frame`);
     await waitFor(() => expect(screen.getByRole("link", { name: /동행 채팅방/ })).toHaveAttribute("href", "/chats/crm_000000000001"));
     expect(screen.getByRole("link", { name: /동행 채팅방/ })).toHaveTextContent("새 메시지 3");

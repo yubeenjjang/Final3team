@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getFestivalDetail, type FestivalDetail } from "../../detail/api";
 import { getOnsiteStatus } from "../api";
-import { marquee } from "./boardOptions";
+import { BOARD_COLORS, PALETTE, contrastRatio, marquee } from "./boardOptions";
 import { CheerBoardView } from "./CheerBoardView";
 
 vi.mock("../../detail/api", () => ({ getFestivalDetail: vi.fn() }));
@@ -11,7 +11,7 @@ vi.mock("../api", () => ({ getOnsiteStatus: vi.fn() }));
 
 const FESTIVAL = "fst_000001";
 
-describe("응원 전광판", () => {
+describe("전광판", () => {
   beforeEach(() => {
     vi.mocked(getFestivalDetail).mockResolvedValue({ festival_id: FESTIVAL, name: "광안리 드론쇼" } as unknown as FestivalDetail);
     vi.mocked(getOnsiteStatus).mockResolvedValue({ onsite_available: true, server_now_ms: 1_765_000_000_000 });
@@ -21,7 +21,7 @@ describe("응원 전광판", () => {
     render(<CheerBoardView festivalId={FESTIVAL} />);
     fireEvent.click(await screen.findByRole("button", { name: "여기야!" }));
     fireEvent.click(screen.getByRole("button", { name: "전체 화면으로 띄우기" }));
-    const stage = screen.getByRole("dialog", { name: "응원 전광판" });
+    const stage = screen.getByRole("dialog", { name: "전광판" });
     expect(within(stage).getByRole("img", { name: "여기야!" })).toBeInTheDocument();
     expect(stage.querySelector(".board-run")).not.toBeNull();
     fireEvent.click(within(stage).getByRole("button", { name: "멈추기" }));
@@ -42,10 +42,39 @@ describe("응원 전광판", () => {
     expect(within(screen.getByRole("dialog")).getByRole("img", { name: "수다수다 화이팅" })).toBeInTheDocument();
   });
 
+  it("바탕색과 글자색을 따로 골라 띄우고, 정해진 색으로도 돌아갈 수 있다", async () => {
+    render(<CheerBoardView festivalId={FESTIVAL} />);
+    fireEvent.click(await screen.findByRole("button", { name: "색 직접 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "바탕색 파랑" }));
+    fireEvent.change(screen.getByLabelText("글자색 다른 색"), { target: { value: PALETTE[2].hex.toLowerCase() } });
+    const sign = screen.getByRole("img", { name: "앵콜!" });
+    expect(sign).toHaveStyle({ backgroundColor: PALETTE[6].hex });
+    expect(sign.querySelector(".board-run")).toHaveStyle({ color: PALETTE[2].hex });
+
+    fireEvent.click(screen.getByRole("button", { name: "전체 화면으로 띄우기" }));
+    expect(within(screen.getByRole("dialog")).getByRole("img")).toHaveStyle({ backgroundColor: PALETTE[6].hex });
+    fireEvent.click(screen.getByRole("button", { name: "끄기" }));
+
+    fireEvent.click(screen.getByRole("button", { name: BOARD_COLORS[1].name }));
+    expect(screen.getByRole("img", { name: "앵콜!" })).toHaveStyle({ backgroundColor: BOARD_COLORS[1].ground });
+    expect(screen.queryByRole("group", { name: "바탕색" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "색 직접 고르기" })); // 고른 조합을 기억한다
+    expect(screen.getByRole("button", { name: "바탕색 파랑" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("글자가 안 보이는 조합이면 알려 주고, 정해진 색 3가지는 모두 잘 보인다", async () => {
+    for (const c of BOARD_COLORS) expect(contrastRatio(c.ground, c.ink)).toBeGreaterThan(4.5);
+    render(<CheerBoardView festivalId={FESTIVAL} />);
+    fireEvent.click(await screen.findByRole("button", { name: "색 직접 고르기" }));
+    expect(screen.queryByText(/멀리서 잘 안 보여요/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "글자색 검정" }));
+    expect(screen.getByText(/멀리서 잘 안 보여요/)).toBeInTheDocument();
+  });
+
   it("진행 중이 아닌 축제에서는 열지 않는다", async () => {
     vi.mocked(getOnsiteStatus).mockResolvedValueOnce({ onsite_available: false, server_now_ms: 0 });
     render(<CheerBoardView festivalId={FESTIVAL} />);
-    expect(await screen.findByText("응원 전광판은 축제가 진행 중일 때만 쓸 수 있어요.")).toBeInTheDocument();
+    expect(await screen.findByText("전광판은 축제가 진행 중일 때만 쓸 수 있어요.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "전체 화면으로 띄우기" })).toBeNull();
   });
 
