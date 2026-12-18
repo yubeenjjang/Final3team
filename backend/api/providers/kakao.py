@@ -154,7 +154,8 @@ class KakaoClient(RouteProviderClient):
                 notices.append(_NIGHT_BUS_EXCLUDED_NOTICE.format(count=excluded))
         if os.environ.get("KAKAO_ACCESS_WALK_ENABLED", "false").lower() == "true":
             try:
-                enrich_access_walks(candidates, query.origin, query.destination, self._get, QuotaGuard())
+                enrich_access_walks(candidates, query.origin, query.destination, self._get, QuotaGuard(),
+                                    festival_side=query.festival_side)
             except (OSError, ValueError):
                 # Optional evidence must not turn a valid transit route into an error.
                 pass

@@ -152,6 +152,7 @@ class _CachedRoute:
     valid_until: datetime
     result: ProviderResult | None = field(repr=False)
     request_keys: set[str] = field(default_factory=set, repr=False)
+    nearby_by_id: dict[str, dict] = field(default_factory=dict, repr=False)
     db_route_ids: set[str] = field(default_factory=set, repr=False)
     incidents: dict | None = field(default=None, repr=False)
     incident_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
@@ -195,6 +196,7 @@ class _RouteRecord:
     route_key: str | None = None
     source_type: str = "fresh"
     control: ControlSnapshot = field(default_factory=ControlSnapshot)
+    nearby_crowd_decision: dict | None = field(default=None, repr=False)
     crowd_v2: dict[str, object] | None = field(default=None, repr=False)
     crowd_status: str = "pending"
     run_id: str | None = None
@@ -223,6 +225,61 @@ def set_public_crowd_preload_ready(ready: bool) -> None:
 def _secondary_bus_catalog(folder: str):
     from api.services.bus_route_link_map import load_bus_route_catalog
     return load_bus_route_catalog(Path(folder))
+
+
+def _bus_catalog_if_available():
+    folder = os.environ.get("ROUTE_TOPIS_ROAD_DATA_DIR")
+    local = Path(__file__).resolve().parents[3] / "output" / "road_source"
+    if not folder and (local / "bus_routes.csv").exists():
+        folder = str(local)
+    try:
+        return _secondary_bus_catalog(folder) if folder else None
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
+                           semaphore: asyncio.Semaphore, query: RouteQuery | None = None) -> dict | None:
+    from api.services import route_nearby_crowd, seoul_crowd
+    from api.services.route_decision_budget import decision_budget, checkpoint
+    from api.services.route_station_population import DEFAULT_COLLECTION_TIMEOUT_S
+
+    if not seoul_crowd.uses_real_crowd() or record.run_id is not None:
+        return None
+
+    def withheld(reason):
+        return {"status": "insufficient", "reason": reason, "recommended_candidate_id": None,
+                "crowd_advantage": False, "evaluations": [], "source": "서울시 실시간 도시데이터"}
+
+    festival = record.festival
+    if festival is None or festival.region_code != "SEOUL":
+        return withheld("unsupported_region")
+    kakao = source.provider == "kakao"
+    loop = asyncio.get_running_loop()
+    if kakao and (record.accepted or not _PUBLIC_CROWD_PRELOAD_READY):
+        return withheld("insufficient_sync_time")
+    limit = record.deadline if record.accepted and not kakao else record.sync_deadline
+    deadline = min(limit - (0.80 if kakao else 0.45), loop.time() + DEFAULT_COLLECTION_TIMEOUT_S)
+    if loop.time() >= deadline:
+        return withheld("insufficient_sync_time")
+    try:
+        async with asyncio.timeout_at(deadline), semaphore:
+            with decision_budget(deadline):
+                catalog = None
+                if any(leg.get("mode") == "bus" for item in source.candidates for leg in item.get("legs", [])):
+                    catalog = await asyncio.to_thread(_bus_catalog_if_available)
+                decision = await route_nearby_crowd.compare_facility_first(
+                    source.candidates, record.direction, festival.lat, festival.lng, catalog,
+                    offload_mapping=True,
+                    other_endpoint=(query.origin if record.direction == "visit" else query.destination)
+                    if query is not None else None,
+                )
+                checkpoint()
+                return decision
+    except TimeoutError:
+        return withheld("nearby_timeout")
+    except Exception:
+        return withheld("nearby_lookup_failed")
 
 
 def _stored_route_token(secret: bytes, route_id: str) -> str:
@@ -340,6 +397,7 @@ class RealRouteService:
             payload = self._ready_payload(record, request, result)
             if isinstance(result, ProviderResult) and result.provider == "kakao":
                 record.crowd_v2 = None
+                record.nearby_crowd_decision = None
             return 200, payload
         failure = record.failure
         if failure is not None and failure.http_status != 200:
@@ -513,14 +571,7 @@ class RealRouteService:
         from api.services.access_connection_points import verified_bus_points
 
         def resolve():
-            folder = os.environ.get("ROUTE_TOPIS_ROAD_DATA_DIR")
-            local_folder = Path(__file__).resolve().parents[3] / "output" / "road_source"
-            if any(bus_inputs.values()) and not folder and (local_folder / "bus_routes.csv").exists():
-                folder = str(local_folder)
-            try:
-                catalog = _secondary_bus_catalog(folder) if folder and any(bus_inputs.values()) else None
-            except (OSError, KeyError, ValueError):
-                catalog = None
+            catalog = _bus_catalog_if_available() if any(bus_inputs.values()) else None
             verified: dict[str, list[dict[str, object]]] = {}
             for candidate_id, legs in bus_inputs.items():
                 resolved = []
@@ -763,8 +814,18 @@ class RealRouteService:
         except Exception:
             result = _UPSTREAM_ERROR
 
+        source = result.result if isinstance(result, _CachedRoute) else result if isinstance(result, ProviderResult) else None
+        if source is not None:
+            record.nearby_crowd_decision = await _nearby_decision(record, source, self._crowd_semaphore, query)
+            if record.nearby_crowd_decision is not None:
+                decided_at = datetime.now(KST)
+                record.nearby_crowd_decision = {
+                    **record.nearby_crowd_decision,
+                    "decided_at": decided_at.isoformat(),
+                    "valid_until": (decided_at + timedelta(seconds=_CACHE_TTL_S)).isoformat(),
+                }
+
         if record.direction == "return":
-            source = result.result if isinstance(result, _CachedRoute) else result if isinstance(result, ProviderResult) else None
             if source is not None:
                 if source.provider == "kakao":
                     # Keep the provider result inside this A04 task. Never leave a
@@ -810,7 +871,10 @@ class RealRouteService:
                         record.crowd_status = "pending"
 
         if self._store is not None:
-            if record.direction == "return" and isinstance(result, _CachedRoute) and self._live_result(result) is not None:
+            if (record.direction == "return" or record.nearby_crowd_decision is not None) and (
+                    isinstance(result, _CachedRoute) and self._live_result(result) is not None):
+                if record.nearby_crowd_decision is not None:
+                    result.nearby_by_id[record.route_id] = record.nearby_crowd_decision
                 result.db_route_ids.add(record.route_id)
                 self._db_match_results[record.route_id] = result
             try:
@@ -826,6 +890,7 @@ class RealRouteService:
                             not (isinstance(result, ProviderResult) and result.provider == "kakao"))
         if record.accepted and isinstance(result, ProviderResult) and result.provider == "kakao":
             record.crowd_v2 = None
+            record.nearby_crowd_decision = None
         record.updated_at = self._now()
         record.task = None
         # 메모리 모드에서는 A05의 유효한 TMAP 응답을 만드는 동안만 원문을 보관한다.
@@ -1011,7 +1076,8 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
         record.festival = festival
         origin = await self._coordinates(request.origin, festival)
         destination = await self._coordinates(request.destination, festival)
-        return RouteQuery(origin, destination, record.depart_at)
+        return RouteQuery(origin, destination, record.depart_at,
+                          "last" if record.direction == "visit" else "first")
 
     @staticmethod
     def _validate_festival(request: RouteRequest, festival: FestivalDetail | None) -> None:
@@ -1176,10 +1242,12 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
         cached.incidents = None
         for request_key in cached.request_keys:
             self._request_keys[request_key].request = None
+            self._request_keys[request_key].nearby_crowd_decision = None
         cached.request_keys.clear()
         for route_id in cached.db_route_ids:
             self._db_match_results.pop(route_id, None)
         cached.db_route_ids.clear()
+        cached.nearby_by_id.clear()
         if self._cache.get(cached.key) is cached:
             del self._cache[cached.key]
 
@@ -1212,6 +1280,7 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
                     "evidence": json.dumps({
                         "notices": result.notices, "control_version": record.control.version,
                         "crowd_v2": record.crowd_v2,
+                        "nearby_crowd_decision": record.nearby_crowd_decision,
                     }, ensure_ascii=False),
                     "route_hash": self._private_hash("result", candidates),
                     "source_type": record.source_type,
@@ -1295,6 +1364,8 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
                 "score_version": None,
                 "notices": control.apply_to(notices, request["festival_id"]),
             })
+            if isinstance(evidence.get("nearby_crowd_decision"), dict):
+                payload["nearby_crowd_decision"] = evidence["nearby_crowd_decision"]
             if direction == "return" and isinstance(evidence.get("crowd_v2"), dict):
                 from api.services.route_crowding import attach_v2_response
                 payload = attach_v2_response(payload, evidence["crowd_v2"])
@@ -1383,6 +1454,8 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
             "notices": record.control.apply_to(notices, festival.festival_id),
             "is_mock": False,
         }
+        if record.nearby_crowd_decision is not None:
+            payload["nearby_crowd_decision"] = record.nearby_crowd_decision
         if record.direction == "return":
             from api.services.route_crowding import attach_v2_response
             payload["crowd_status"] = record.crowd_status

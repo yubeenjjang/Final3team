@@ -11,7 +11,7 @@ from api.providers.route_base import ProviderError, minutes
 from api.services.metro_station_access import match_station
 from api.services.seoul_areas import point_distance_m
 
-MAX_WALK_LOOKUPS = 4
+MAX_WALK_LOOKUPS = 2  # at most two supplemental walking route calls per journey
 _CACHE_SECONDS = 60
 _MAX_CACHE_ENTRIES = 128
 _ENDPOINT_TOLERANCE_M = 40
@@ -152,6 +152,7 @@ def _rejected_endpoint_gap_m(body: object, target: tuple[float, float], *, first
 def enrich_access_walks(
     candidates: list[dict[str, object]], origin: tuple[float, float], destination: tuple[float, float],
     get: Callable[[str, dict[str, float]], dict[str, Any]], quota: QuotaGuard,
+    *, festival_side: str | None = None,
 ) -> None:
     """Mutate only verified missing first/last walks; cache lasts one minute."""
     remaining = MAX_WALK_LOOKUPS
@@ -170,7 +171,8 @@ def enrich_access_walks(
         had_unmeasured_walk = candidate.get("walk_m") is None and any(
             isinstance(leg, dict) and leg.get("mode") == "walk" for leg in legs
         )
-        for first in (True, False):
+        sides = (festival_side == "first",) if festival_side in ("first", "last") else (True, False)
+        for first in sides:
             side = "first" if first else "last"
             if (first and legs[0].get("mode") == "walk") or (not first and legs[-1].get("mode") == "walk"):
                 if side not in diagnostics:

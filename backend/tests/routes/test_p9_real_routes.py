@@ -193,7 +193,7 @@ def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: R
         "fastest", "min_walk", "fewest_transfers", "less_crowded", "accessible",
     }
     assert ready["destination"] == {"type": "place", "label": "37.5,126.9"}
-    assert routes.tmap.queries == [RouteQuery((37.5759, 126.9768), (37.5, 126.9), routes.clock.now)]
+    assert routes.tmap.queries == [RouteQuery((37.5759, 126.9768), (37.5, 126.9), routes.clock.now, "first")]
     assert routes.quota.calls == ["tmap"]
     assert routes.client.get("/api/v1/health").headers["X-Mock"] == "true"
 
@@ -463,7 +463,7 @@ def test_preferences_share_one_tmap_result_but_rank_candidates_independently(rou
 def test_P23_route_key_includes_direction_departure_control_and_provider(routes: Routes) -> None:
     async def keys():
         request = ReturnRouteRequest(**_BODY)
-        query = RouteQuery((37.5759, 126.9768), (37.5, 126.9), routes.clock.now)
+        query = RouteQuery((37.5759, 126.9768), (37.5, 126.9), routes.clock.now, "first")
         service = routes.service
         record = service._new_record("return", request, "", "", "", "")
         key = service._route_key(record, query, "tmap")

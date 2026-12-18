@@ -324,3 +324,47 @@ def test_unmeasured_supplied_walk_is_not_labeled_whole_route():
                         lambda *_: pytest.fail("no endpoint walk lookup needed"), QuotaGuard())
     assert candidate["walk_m"] is None
     assert candidate["walk_m_scope"] == "provided_segments_only"
+
+def test_walk_enrichment_never_issues_more_than_two_lookups_per_journey():
+    from api.providers.kakao_walk import MAX_WALK_LOOKUPS
+    assert MAX_WALK_LOOKUPS == 2
+    origin, destination = (37.49, 126.99), (37.52, 127.02)
+    candidates = [{"legs": [{"mode": "bus", "duration_min": 5,
+                               "path": [[37.5 + i * 0.001, 127.0], [37.501 + i * 0.001, 127.001]]}],
+                   "walk_m": None} for i in range(3)]
+    calls = []
+    def get(path, params):
+        calls.append(path)
+        start = (params["start_y"], params["start_x"])
+        end = (params["end_y"], params["end_x"])
+        distance = round(point_distance_m(*start, *end) * 1.1)
+        return {"status": "OK", "route": {"properties": {"totalDistance": distance,
+                "totalTime": 180}, "legs": [{"steps": [{"path": {"points":
+                [[start[1], start[0]], [end[1], end[0]]]}}]}]}}
+    enrich_access_walks(candidates, origin, destination, get, QuotaGuard())
+    assert len(calls) == 2
+    assert candidates[1]["access_walk_diagnostics"]["first"]["reason"] == "request_budget_exceeded"
+@pytest.mark.parametrize("festival_side,expected_side", [("first", "first"), ("last", "last")])
+def test_festival_side_uses_two_call_budget_before_opposite_side(festival_side, expected_side):
+    from api.providers.route_base import RouteQuery
+    body = _body()
+    body["routes"] = [deepcopy(body["routes"][0]) for _ in range(3)]
+    calls = []
+    def handler(request):
+        calls.append((request.url.path, dict(request.url.params)))
+        return httpx2.Response(200, json=body if request.url.path.endswith("publictraffic") else _walk(request))
+    query = RouteQuery(QUERY.origin, QUERY.destination, festival_side=festival_side)
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        result = KakaoClient(http).query(query)
+    walks = [params for path, params in calls if path.endswith("/walk")]
+    assert len(walks) <= 2
+    assert len(walks) >= 1
+    for params in walks:
+        if expected_side == "first":
+            assert float(params["start_y"]) == QUERY.origin[0]
+        else:
+            assert float(params["end_y"]) == QUERY.destination[0]
+    assert all(expected_side in item["access_walk_diagnostics"] for item in result.candidates)
+    assert all(("last" if expected_side == "first" else "first") not in item["access_walk_diagnostics"]
+               or item["access_walk_diagnostics"]["last" if expected_side == "first" else "first"]["status"] == "provided"
+               for item in result.candidates)

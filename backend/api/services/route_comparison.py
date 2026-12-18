@@ -60,6 +60,39 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
             "reason": "이동 편의 정보를 확인할 수 없어 추천을 보류했어요.",
         }
 
+    # A missing worker-local decision on replay cannot be replaced by a v2 score.
+    nearby = body.get("nearby_crowd_decision")
+    if isinstance(nearby, dict):
+        from api.services.route_nearby_crowd import recheck_freshness
+        nearby = recheck_freshness(nearby)
+        body = {**body, "nearby_crowd_decision": nearby}
+    if "nearby_crowd_decision" in body or (
+            body.get("direction") in ("visit", "return") and body.get("coverage")
+            and not body.get("is_mock")):
+        decision = nearby if isinstance(nearby, dict) else {}
+        selected = decision.get("recommended_candidate_id")
+        valid = (not body.get("is_mock") and decision.get("status") == "recommended"
+                 and (decision.get("crowd_advantage") is True or decision.get("reason") == "same_level_shorter_route")
+                 and isinstance(selected, str)
+                 and any(item.get("candidate_id") == selected for item in candidates))
+        if valid:
+            recommendations["less_crowded"] = {
+                "candidate_id": selected, "status": "available",
+                "crowd_advantage": decision.get("crowd_advantage") is True,
+                "selection_basis": decision.get("selection_basis"),
+                "reason": ("축제 주변 혼잡 우위는 없고, 같은 등급에서 전체 소요 시간이 짧은 경로예요."
+                           if decision.get("reason") == "same_level_shorter_route"
+                           else "축제 주변 승하차 시설의 관측 구역 중 혼잡 등급이 더 낮은 경로예요."),
+            }
+        else:
+            message = ("주변 혼잡 등급이 같아 추천을 보류했어요." if decision.get("status") == "tied"
+                       else "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요.")
+            recommendations["less_crowded"] = {
+                "candidate_id": None, "status": "insufficient", "reason": message,
+            }
+        return {**body, "recommended_candidate_id": selected if valid else None,
+                "route_recommendations": recommendations}
+
     # Crowd observations are optional and must never be replaced by a guessed score.
     if body.get("is_mock"):
         crowded = None
