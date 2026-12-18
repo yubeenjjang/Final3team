@@ -1,0 +1,104 @@
+{
+  "code_commit": "fc0b65c",
+  "runner_commit": "f5d2da3",
+  "model": "fixed_completion_fixture",
+  "api_provider": "mock",
+  "started_at": "2026-12-18T01:34:42.461824+00:00",
+  "cases": [
+    {
+      "run_id": "run_01MA3CK09K437J7S5TSSD0K7CX",
+      "run_status": "succeeded",
+      "used_tools": [
+        {
+          "ok": true,
+          "tool": "get_weather",
+          "error_code": null
+        }
+      ],
+      "queued_at": "2026-12-18T10:34:42.493351+09:00",
+      "started_at": "2026-12-18T10:34:42.734353+09:00",
+      "ended_at": "2026-12-18T10:34:45.401571+09:00",
+      "is_mock": true,
+      "label": "weather_success",
+      "observed_states": [
+        "queued",
+        "running",
+        "succeeded"
+      ],
+      "client_elapsed_s": 3.078
+    },
+    {
+      "run_id": "run_01MA3CK3B4M91YW5TGQCWN2EVQ",
+      "run_status": "succeeded",
+      "used_tools": [],
+      "queued_at": "2026-12-18T10:34:45.604941+09:00",
+      "started_at": "2026-12-18T10:34:45.656639+09:00",
+      "ended_at": "2026-12-18T10:34:47.520176+09:00",
+      "is_mock": false,
+      "label": "emergency_first",
+      "observed_states": [
+        "queued",
+        "running",
+        "succeeded"
+      ],
+      "client_elapsed_s": 2.031
+    },
+    {
+      "run_id": "run_01MA3CK5ANW6YYSYV74BBPQRNH",
+      "run_status": "succeeded",
+      "used_tools": [
+        {
+          "ok": false,
+          "tool": "get_weather",
+          "error_code": "UPSTREAM_UNAVAILABLE"
+        }
+      ],
+      "queued_at": "2026-12-18T10:34:47.637605+09:00",
+      "started_at": "2026-12-18T10:34:47.773551+09:00",
+      "ended_at": "2026-12-18T10:34:50.305919+09:00",
+      "is_mock": false,
+      "label": "upstream_error",
+      "observed_states": [
+        "queued",
+        "running",
+        "succeeded"
+      ],
+      "client_elapsed_s": 3.038
+    }
+  ],
+  "same_request_replay": {
+    "same_run_id": true,
+    "additional_http_tool_calls": 0
+  },
+  "upstream_http_calls": [
+    {
+      "tool": "get_weather",
+      "festival_id": "fst_000001"
+    },
+    {
+      "tool": "get_weather",
+      "festival_id": "fst_000002"
+    }
+  ],
+  "db_rows": [
+    {
+      "run_id": "run_01MA3CK09K437J7S5TSSD0K7CX",
+      "run_status": "succeeded",
+      "attempt": 1,
+      "timestamps_saved": true
+    },
+    {
+      "run_id": "run_01MA3CK3B4M91YW5TGQCWN2EVQ",
+      "run_status": "succeeded",
+      "attempt": 1,
+      "timestamps_saved": true
+    },
+    {
+      "run_id": "run_01MA3CK5ANW6YYSYV74BBPQRNH",
+      "run_status": "succeeded",
+      "attempt": 1,
+      "timestamps_saved": true
+    }
+  ],
+  "finished_at": "2026-12-18T01:34:50.746216+00:00"
+}
