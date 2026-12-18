@@ -1,10 +1,10 @@
-import { PhotoFrameView } from "@/features/festivals/onsite/frame/PhotoFrameView";
+import { FourCutView } from "@/features/festivals/onsite/frame/FourCutView";
 
-export interface PhotoFramePageProps {
+export interface FourCutPageProps {
   params: Promise<{ festivalId: string }>;
 }
 
-export default async function PhotoFramePage({ params }: PhotoFramePageProps) {
+export default async function FourCutPage({ params }: FourCutPageProps) {
   const { festivalId } = await params;
-  return <PhotoFrameView festivalId={festivalId} />;
+  return <FourCutView festivalId={festivalId} />;
 }

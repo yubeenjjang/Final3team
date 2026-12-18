@@ -118,7 +118,7 @@ export function LiveModeView({ festivalId }: { festivalId: string }) {
 
       <div className="grid grid-cols-2 gap-2.5">
         <FeatureCard href={`${base}/board`} icon={Megaphone} title="응원 전광판" sub="문구를 크게 띄우기" />
-        <FeatureCard href={`${base}/frame`} icon={Camera} title="포토 프레임" sub="축제 이름 넣어 찍기" />
+        <FeatureCard href={`${base}/frame`} icon={Camera} title="축제 네컷" sub="하루를 한 장으로" />
       </div>
 
       {room ? (
