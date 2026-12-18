@@ -104,7 +104,7 @@ describe("Chat screens", () => {
     expect(reads).toBe(2);
   });
 
-  it("offers message-based place search only for a message with candidates", async () => {
+  it.each(["companion", "direct"] as const)("offers message-based place search in a %s room only for a message with candidates", async (roomType) => {
     setAuthSession({
       accessToken: "token-owner",
       refreshToken: "token-refresh",
@@ -119,9 +119,9 @@ describe("Chat screens", () => {
       const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/me/chat-rooms")) {
         return Response.json({ items: [{
-          room_id: "crm_ROOM0001", room_type: "companion", name: null, status: "active",
+          room_id: "crm_ROOM0001", room_type: roomType, name: null, status: "active",
           my_status: "joined", unread_count: 0, last_message_at: null,
-          companion_post_id: "cpo_POST0001", can_edit_meeting_place: true,
+          ...(roomType === "companion" ? { companion_post_id: "cpo_POST0001", can_edit_meeting_place: true } : {}),
         }] });
       }
       if (url.pathname.endsWith("/meeting-place/candidates")) {

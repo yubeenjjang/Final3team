@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KakaoMapsNamespace } from "@/lib/kakao";
 import { MAP_PALETTE } from "@/lib/mapPalette";
 
-const map = { setCenter: vi.fn(), setLevel: vi.fn(), setBounds: vi.fn() };
+const map = { setCenter: vi.fn(), setLevel: vi.fn(), setBounds: vi.fn(), getBounds: vi.fn() };
+const idleEvents = { addListener: vi.fn(), removeListener: vi.fn() };
 const maps = {
+  event: idleEvents,
   LatLng: vi.fn(function (this: object, lat: number, lng: number) {
     Object.assign(this, { lat, lng });
   }),
@@ -59,6 +61,39 @@ describe("KakaoMap view range", () => {
     rerender(<KakaoMap center={{ lat: 35.16, lng: 129.16 }} markers={two} />);
     await waitFor(() => expect(map.setBounds).toHaveBeenCalledTimes(2));
     expect(map.setCenter).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the latest idle bounds without re-centering when viewport roads change", async () => {
+    const center = { lat: 37.57, lng: 126.98 };
+    const onViewportChange = vi.fn();
+    const setBounds = (south: number, north: number) => map.getBounds.mockReturnValue({
+      getSouthWest: () => ({ getLat: () => south, getLng: () => 126.96 }),
+      getNorthEast: () => ({ getLat: () => north, getLng: () => 127.01 }),
+    });
+    setBounds(37.55, 37.60);
+    const { rerender, unmount } = render(
+      <KakaoMap center={center} fitBounds={false} onViewportChange={onViewportChange} />,
+    );
+    await waitFor(() => expect(onViewportChange).toHaveBeenLastCalledWith({
+      south: 37.55, west: 126.96, north: 37.60, east: 127.01,
+    }));
+
+    setBounds(37.56, 37.58);
+    const listener = idleEvents.addListener.mock.calls.at(-1)?.[2];
+    expect(listener).toBeTypeOf("function");
+    listener();
+    expect(onViewportChange).toHaveBeenLastCalledWith({
+      south: 37.56, west: 126.96, north: 37.58, east: 127.01,
+    });
+    rerender(<KakaoMap center={center} fitBounds={false} onViewportChange={onViewportChange}
+      styledPolylines={[{ id: "road", path: [[37.56, 126.97], [37.57, 126.98]], strokeColor: "red" }]}
+    />);
+    await waitFor(() => expect(maps.Polyline).toHaveBeenCalled());
+    expect(map.setCenter).not.toHaveBeenCalled();
+    expect(map.setLevel).not.toHaveBeenCalled();
+    const currentListener = idleEvents.addListener.mock.calls.at(-1)?.[2];
+    unmount();
+    expect(idleEvents.removeListener).toHaveBeenCalledWith(map, "idle", currentListener);
   });
 
   it("keeps the configured zoom when nearby markers arrive and when a marker becomes the center", async () => {

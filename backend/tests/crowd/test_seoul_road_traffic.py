@@ -144,3 +144,40 @@ def test_map_publishes_road_lines_as_vehicle_traffic():
     assert road["status"] == "ok"
     assert road["scope"] == "approved_areas_only"
     assert road["features"][0]["geometry"]["coordinates"] == [[126.97, 37.55], [126.98, 37.55]]
+
+
+def test_map_viewport_selects_observation_areas_and_filters_road_links():
+    festival = SimpleNamespace(region_code="SEOUL", lat=37.555, lng=126.975)
+    moved_area = SeoulArea("POI044", "이동한 관측 구역", [[[
+        (37.60, 127.01), (37.60, 127.03), (37.62, 127.03), (37.60, 127.01),
+    ]]])
+
+    def feature(link_id, coordinates):
+        return {
+            "type": "Feature", "geometry": {"type": "LineString", "coordinates": coordinates},
+            "properties": {"link_id": link_id, "observed_at": "2026-12-01T10:00:00+09:00"},
+        }
+
+    road_fetch = AsyncMock(return_value={"status": "ok", "features": [
+        feature("crossing", [[127.00, 37.61], [127.04, 37.61]]),
+        feature("offscreen", [[127.00, 37.64], [127.04, 37.64]]),
+    ]})
+    with patch.object(crowd_map, "find_festival", new=AsyncMock(return_value=festival)), \
+         patch.object(crowd_map, "load_catalog", return_value=SimpleNamespace(areas=(AREA, moved_area), source_url="test")), \
+         patch.object(crowd_map, "approved_area_codes", return_value={"POI033"}), \
+         patch.object(crowd_map, "needs_human_review", return_value=True), \
+         patch.object(crowd_map.seoul_road_traffic, "uses_real_roads", return_value=True), \
+         patch.object(crowd_map.seoul_road_traffic, "get_service", return_value=SimpleNamespace(get_area=road_fetch)):
+        result = asyncio.run(crowd_map.get_crowd_map(
+            "fst_000001", include_population=False, include_metro_access=False,
+            road_viewport=(37.60, 127.01, 37.62, 127.03),
+        ))
+        wide_result = asyncio.run(crowd_map.get_crowd_map(
+            "fst_000001", include_population=False, include_metro_access=False,
+            road_viewport=(37.40, 126.80, 37.80, 127.20),
+        ))
+    road_fetch.assert_awaited_once_with("POI044")
+    road = result["layers"]["road_traffic"]
+    assert road["scope"] == "viewport"
+    assert [item["properties"]["link_id"] for item in road["features"]] == ["crossing"]
+    assert wide_result["layers"]["road_traffic"]["reason"] == "viewport_too_wide"

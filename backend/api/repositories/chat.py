@@ -13,6 +13,8 @@ from api.auth.tokens import unauthorized
 from api.errors import ApiError
 from api.repositories.notifications import add as add_notifications
 from api.schemas.chat import Action, DirectRoom, GroupRoom, PAGE_SIZE, ROOM_ID_PATTERN, RoomFilter
+from api.schemas.companions import MeetingPlace, MeetingPlaceDetail, MeetingPlaceUndecided
+from api.services.companion_chat import append_system_message
 from shared.db.session import service_db_session
 
 
@@ -334,6 +336,41 @@ class ChatRooms:
                 VALUES (:room, :seq, :uid, 'text', :body, :id, statement_timestamp()) RETURNING message_id
             """), {**params, "seq": seq})
             return message_id, seq, True
+
+
+    @staticmethod
+    def set_direct_meeting_place(user_id: UUID, room_id: str, place: MeetingPlace) -> MeetingPlaceDetail:
+        with service_db_session() as db:
+            _check_actor(db, user_id)
+            room = _locked_room(db, room_id)
+            if (room.room_type != "direct" or _member_status(db, room_id, user_id) != "joined"
+                    or not _can_read_direct(db, room_id, user_id, room)):
+                raise forbidden()
+            if room.status != "active":
+                raise read_only()
+            updated_at = db.execute(text("""
+                INSERT INTO public.direct_chat_meeting_places (room_id, name, address, lat, lng, guide)
+                VALUES (:room, :name, :address, :lat, :lng, :guide)
+                ON CONFLICT (room_id) DO UPDATE SET name = EXCLUDED.name, address = EXCLUDED.address,
+                    lat = EXCLUDED.lat, lng = EXCLUDED.lng, guide = EXCLUDED.guide, updated_at = clock_timestamp()
+                RETURNING updated_at
+            """), {"room": room_id, **place.model_dump()}).scalar_one()
+            append_system_message(db, room_id, "만남 장소가 변경됐어요.")
+            return MeetingPlaceDetail(**place.model_dump(), updated_at=updated_at)
+
+
+async def get_direct_meeting_place(
+    db: AsyncSession, room_id: str,
+) -> MeetingPlaceDetail | MeetingPlaceUndecided:
+    row = (await db.execute(text("""
+        SELECT p.name, p.address, p.lat, p.lng, p.guide, p.updated_at
+        FROM public.chat_rooms r
+        LEFT JOIN public.direct_chat_meeting_places p USING (room_id)
+        WHERE r.room_id = :room AND r.room_type = 'direct' AND public.app_chat_can_read(r.room_id)
+    """), {"room": room_id})).mappings().one_or_none()
+    if row is None:
+        raise forbidden()
+    return MeetingPlaceDetail.model_validate(dict(row)) if row["updated_at"] else MeetingPlaceUndecided()
 
 
 async def room_access(db: AsyncSession, user_id: UUID, room_id: str) -> tuple[str, str | None]:

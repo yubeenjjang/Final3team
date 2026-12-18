@@ -18,6 +18,7 @@ from api.schemas.chat import (
     MAX_BIGINT, ROOM_ID_PATTERN, Action, EmptyBody, Invitations, MeetingPlaceCandidates, MeetingPlaceSearch,
     ReadRoom, RenameRoom, RoomCreate, RoomFilter,
 )
+from api.schemas.companions import MeetingPlace, MeetingPlaceDetail, MeetingPlaceUndecided
 from api.services import mock_chat
 from api.services.chat import ChatRooms as ChatRooms
 from api.services.chat import ChatUser
@@ -115,26 +116,54 @@ async def _message_place(key: tuple, body: str) -> MeetingPlaceCandidates:
     return await asyncio.shield(task)
 
 
+@router.get("/chat-rooms/{room_id}/meeting-place")
+async def get_direct_meeting_place(
+    room_id: RoomPath, user: ChatUser, auth: AuthenticatedSession,
+) -> MeetingPlaceDetail | MeetingPlaceUndecided:
+    if auth:
+        return await repository.get_direct_meeting_place(auth[1], room_id)
+    return await run_in_threadpool(mock_chat.mock_rooms.get_direct_meeting_place, user.user_id, room_id)
+
+
+@router.put("/chat-rooms/{room_id}/meeting-place")
+async def set_direct_meeting_place(room_id: RoomPath, request: MeetingPlace, user: ChatUser) -> MeetingPlaceDetail:
+    store = repository.ChatRooms if user.claims else mock_chat.mock_rooms
+    result = await run_in_threadpool(store.set_direct_meeting_place, user.user_id, room_id, request)
+    await realtime.publish(realtime.room_topic(room_id))
+    return result
+
+
 @router.post("/chat-rooms/{room_id}/meeting-place/candidates")
 async def meeting_place_candidates(
     room_id: RoomPath, request: MeetingPlaceSearch, user: ChatUser, auth: AuthenticatedSession,
 ) -> MeetingPlaceCandidates:
     rooms = (
-        await repository.list_rooms(auth[1], user.user_id, "companion") if auth else
-        await run_in_threadpool(companions.memory.list_chat_rooms, user.user_id, "companion")
+        await repository.list_rooms(auth[1], user.user_id, "all") if auth else
+        await run_in_threadpool(companions.memory.list_chat_rooms, user.user_id, "all")
     )
     room = next((item for item in rooms if item["room_id"] == room_id), None)
-    if not room or room["my_status"] != "joined" or not room.get("companion_post_id"):
+    if not room or room["my_status"] != "joined":
         raise repository.forbidden()
+    is_direct = room.get("room_type") == "direct"
+    if not is_direct and not room.get("companion_post_id"):
+        raise repository.forbidden()
+    if is_direct:
+        if auth:
+            _, denied = await repository.room_access(auth[1], user.user_id, room_id)
+        else:
+            _, denied = await run_in_threadpool(mock_chat.mock_rooms.room_access, user.user_id, room_id)
+        if denied:
+            raise repository.forbidden()
     if room["status"] != "active":
         raise repository.read_only()
 
     query = request.query
     if request.message_seq is not None:
         if auth:
-            _, denied = await repository.room_access(auth[1], user.user_id, room_id)
-            if denied:
-                raise repository.forbidden()
+            if not is_direct:
+                _, denied = await repository.room_access(auth[1], user.user_id, room_id)
+                if denied:
+                    raise repository.forbidden()
             items, _ = await repository.messages(auth[1], room_id, request.message_seq - 1, None, 1)
         else:
             items, _ = mock_chat.mock_rooms.messages(user.user_id, room_id, request.message_seq - 1, None, 1)

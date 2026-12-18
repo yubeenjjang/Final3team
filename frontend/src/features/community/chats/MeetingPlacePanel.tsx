@@ -13,13 +13,13 @@ import {
   type MeetingPlaceInput,
 } from "@/features/community/companions/api";
 import { ApiError } from "@/lib/api/client";
-import { findMeetingPlaces } from "./api";
+import { findMeetingPlaces, getDirectMeetingPlace, setDirectMeetingPlace } from "./api";
 
 const EMPTY_PLACE: MeetingPlaceInput = { name: "", address: "", guide: "" };
 
 interface MeetingPlacePanelProps {
   roomId: string;
-  postId: string;
+  postId?: string;
   canEdit: boolean;
   active: boolean;
   revision: number;
@@ -43,8 +43,12 @@ export function MeetingPlacePanel({
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reload, setReload] = useState(0);
-  const [suggestion, setSuggestion] = useState<{ query: string; items: MeetingPlaceInput[] } | null>(null);
-  const [suggestionStatus, setSuggestionStatus] = useState<string | null>(null);
+  const [candidateSuggestion, setSuggestion] = useState<{
+    revision: number; query: string; items: MeetingPlaceInput[];
+  } | null>(null);
+  const [candidateStatus, setSuggestionStatus] = useState<{ revision: number; message: string } | null>(null);
+  const suggestion = candidateSuggestion?.revision === revision ? candidateSuggestion : null;
+  const suggestionStatus = candidateStatus?.revision === revision ? candidateStatus.message : null;
   const lastSuggestedSeq = useRef(0);
   const lastSelectedMessage = useRef<typeof selectedMessage>(null);
   const searchRef = useRef<AbortController | null>(null);
@@ -54,9 +58,10 @@ export function MeetingPlacePanel({
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoadError("");
-    getMeetingPlace(postId, controller.signal).then((result) => {
+    const request = postId ? getMeetingPlace(postId, controller.signal) : getDirectMeetingPlace(roomId, controller.signal);
+    request.then((result) => {
       if (controller.signal.aborted) return;
+      setLoadError("");
       setPlace(isMeetingPlaceUndecided(result) ? null : result);
       setLoaded(true);
     }).catch((error: unknown) => {
@@ -65,7 +70,7 @@ export function MeetingPlacePanel({
       setLoadError(error instanceof ApiError ? error.message : "만남 장소를 불러오지 못했어요.");
     });
     return () => controller.abort();
-  }, [postId, revision, reload]);
+  }, [postId, roomId, revision, reload]);
 
   const search = useCallback(async (input: { query: string } | { message_seq: number }) => {
     searchRef.current?.abort();
@@ -108,7 +113,7 @@ export function MeetingPlacePanel({
           const result = await findMeetingPlaces(roomId, { message_seq: seq }, controller.signal);
           if (controller.signal.aborted) return;
           if (result.query && result.items.length) {
-            setSuggestion({ query: result.query, items: result.items });
+            setSuggestion({ revision, query: result.query, items: result.items });
             onPlaceFound?.(seq);
             setSuggestionStatus(null);
             lastSuggestedSeq.current = newest;
@@ -125,7 +130,7 @@ export function MeetingPlacePanel({
         }
       }
       lastSuggestedSeq.current = newest;
-      if (problem) setSuggestionStatus(problem);
+      if (problem) setSuggestionStatus({ revision, message: problem });
     }, 350);
     return () => {
       window.clearTimeout(timer);
@@ -174,7 +179,7 @@ export function MeetingPlacePanel({
       guide: draft.guide?.trim() || null,
     };
     try {
-      const result = await setMeetingPlace(postId, payload);
+      const result = await (postId ? setMeetingPlace(postId, payload) : setDirectMeetingPlace(roomId, payload));
       setSuggestion(null);
       setPlace({ ...payload, updated_at: result.updated_at });
       setLoaded(true);
@@ -187,11 +192,6 @@ export function MeetingPlacePanel({
       setSaving(false);
     }
   }
-
-  useEffect(() => {
-    setSuggestion(null);
-    setSuggestionStatus(null);
-  }, [revision]);
 
   const mapLink = place?.lat != null && place.lng != null
     ? "/map?" + new URLSearchParams({ meeting_name: place.name, meeting_address: place.address ?? "", meeting_lat: String(place.lat), meeting_lng: String(place.lng) }).toString()

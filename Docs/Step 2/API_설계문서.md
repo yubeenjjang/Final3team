@@ -3399,3 +3399,24 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | A19 `Idempotency-Key` / `recovery_plans.idempotency_key` UNIQUE | 영구(감사 기록) | 조치 최대 5분 | ✅ |
 | A20 `Idempotency-Key` / `load_simulations.idempotency_key` UNIQUE | 영구 | 시험 최대 300초 × 3구간 | ✅ |
 | `refresh:lock` | 5초 | Refresh 교체 1초 미만 | ✅ |
+
+### 축제 지도 도로 조회 범위
+
+`GET /api/v1/festivals/{festival_id}/crowd-map`에서 `include_roads=true`로 조회할 때,
+화면의 경계를 위경도 `south`, `west`, `north`, `east`로 함께 보낼 수 있다. 경계를 모두 생략하면 축제에 연결된
+관측 구역을 사용한다. 경계 값이 일부만 있거나 남북·동서 순서가 잘못되면 422를 반환한다.
+화면 기준 도로 조회는 서울 축제를 대상으로 지원하며, 범위와 겹치는 서울시 관측 구역에서
+화면과 경계가 겹치는 도로 링크를 반환한다. 너무 넓으면 `viewport_too_wide`, 관측 구역이 없으면
+`viewport_no_coverage`로 응답한다. 인파와 지하철 레이어는 기존 축제 기준으로 조회한다.
+
+
+### 친구 1:1 채팅 만남 장소
+
+활성 1:1 채팅방의 참가자는 POST `/api/v1/chat-rooms/{room_id}/meeting-place/candidates`에
+직접 입력한 `query` 또는 열람 가능한 채팅 메시지의 `message_seq`를 보내 후보를 조회한다.
+두 참가자 모두 PUT `/api/v1/chat-rooms/{room_id}/meeting-place`로 방의 장소를 확정하거나 변경할 수 있다.
+본문은 동행 만남 장소와 같은 `name`, `address`, `lat`, `lng`, `guide`를 사용하고,
+응답은 저장된 장소와 `updated_at`을 반환한다. 서버는 시스템 메시지를 추가해 상대방에게 변경을 알린다.
+같은 주소의 GET은 현재 장소를 반환하며, 미확정이면 `{"status":"undecided"}`를 반환한다.
+참가 자격이 없거나 차단된 이용자는 조회·변경할 수 없고, 종료된 방에서는 변경할 수 없다.
+동행 채팅의 만남 장소는 기존 게시글별 GET·PUT을 사용한다.

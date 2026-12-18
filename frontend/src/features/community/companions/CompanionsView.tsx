@@ -163,6 +163,7 @@ export function CompanionsView({
   const [sortFilter, setSortFilter] = useState<SortFilter>("latest");
   const [filterNow] = useState(() => Date.now());
   const [posts, setPosts] = useState<CompanionFeedPostItem[]>([]);
+  const [failedThumbnailUrls, setFailedThumbnailUrls] = useState<string[]>([]);
   const [postsTotal, setPostsTotal] = useState(0);
   const [postsLoading, setPostsLoading] = useState(false);
   const [postsError, setPostsError] = useState<string | null>(null);
@@ -852,6 +853,7 @@ export function CompanionsView({
                 <ul className="grid gap-3 lg:grid-cols-2">
                   {displayedPosts.map((post) => {
                     const statusMeta = POST_STATUS_META[post.status];
+                    const thumbnailUrl = post.festival_thumbnail_url;
                     const isFull =
                       post.status === "full" || post.approved_count >= post.capacity;
                     return (
@@ -865,14 +867,18 @@ export function CompanionsView({
                             className="relative h-32 w-28 shrink-0 overflow-hidden rounded-card bg-surface-soft sm:h-36 sm:w-36"
                             aria-label={`${post.festival_name} 축제 상세보기`}
                           >
-                            {post.festival_thumbnail_url ? (
+                            {thumbnailUrl && !failedThumbnailUrls.includes(thumbnailUrl) ? (
                               <Image
-                                src={post.festival_thumbnail_url}
+                                key={thumbnailUrl}
+                                src={thumbnailUrl}
                                 alt={post.festival_name}
                                 fill
                                 sizes="(max-width: 639px) 112px, 144px"
                                 unoptimized
-                                className="object-cover"
+                                onError={() => setFailedThumbnailUrls((urls) =>
+                                  urls.includes(thumbnailUrl) ? urls : [...urls, thumbnailUrl],
+                                )}
+                                className="festival-card-image bg-ink/5"
                               />
                             ) : (
                               <FestivalImagePlaceholder />
