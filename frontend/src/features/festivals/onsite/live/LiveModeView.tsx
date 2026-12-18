@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Camera, ChevronLeft, ChevronRight, Lightbulb, MessageCircle } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Megaphone, MessageCircle } from "lucide-react";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
 import { SafeReturnBanner } from "@/components/SafeReturnBanner";
@@ -117,8 +117,8 @@ export function LiveModeView({ festivalId }: { festivalId: string }) {
       <BingoCard base={base} state={bingo} />
 
       <div className="grid grid-cols-2 gap-2.5">
-        <FeatureCard href={`${base}/glow`} icon={Lightbulb} title="응원봉 켜기" sub="같은 색으로 빛나기" />
-        <FeatureCard href={`${base}/glow`} icon={Camera} title="포토 프레임" sub="응원봉 색으로 찍기" />
+        <FeatureCard href={`${base}/board`} icon={Megaphone} title="응원 전광판" sub="문구를 크게 띄우기" />
+        <FeatureCard href={`${base}/frame`} icon={Camera} title="포토 프레임" sub="축제 이름 넣어 찍기" />
       </div>
 
       {room ? (

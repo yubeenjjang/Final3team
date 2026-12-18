@@ -6,7 +6,7 @@ const BORDER = 44;
 const PHOTO_HEIGHT = 1040;
 
 export interface FrameText {
-  color: string; // 찍는 순간의 응원봉 색
+  color: string; // 고른 프레임 색
   title: string; // 축제 이름
   place: string | null; // 장소(없으면 줄을 뺀다)
   stamp: string; // 촬영 날짜·시각

@@ -45,13 +45,13 @@ describe("현장 모드", () => {
     vi.mocked(getFestivalWeather).mockResolvedValue({ data: { temperature_c: 3.4, precipitation_type: "none" } } as never);
   });
 
-  it("빙고 이어하기·응원봉·프레임·동행방·현장 정보·안심 귀가를 한 화면에 모은다", async () => {
+  it("빙고 이어하기·전광판·프레임·동행방·현장 정보·안심 귀가를 한 화면에 모은다", async () => {
     render(<LiveModeView festivalId={FESTIVAL} />);
     const bingo = await screen.findByRole("link", { name: /축제 빙고 이어하기/ });
     expect(bingo).toHaveTextContent("1줄 완성 · 5/9칸 · 동행과 같은 판");
     expect(bingo).toHaveAttribute("href", `/festivals/${FESTIVAL}/bingo?board=bgb_000000000001`);
-    expect(screen.getByRole("link", { name: /응원봉 켜기/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}/glow`);
-    expect(screen.getByRole("link", { name: /포토 프레임/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}/glow`);
+    expect(screen.getByRole("link", { name: /응원 전광판/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}/board`);
+    expect(screen.getByRole("link", { name: /포토 프레임/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}/frame`);
     await waitFor(() => expect(screen.getByRole("link", { name: /동행 채팅방/ })).toHaveAttribute("href", "/chats/crm_000000000001"));
     expect(screen.getByRole("link", { name: /동행 채팅방/ })).toHaveTextContent("새 메시지 3");
     await waitFor(() => expect(screen.getByRole("link", { name: /주변 혼잡/ })).toHaveTextContent("보통"));
