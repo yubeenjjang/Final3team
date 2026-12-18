@@ -4,7 +4,6 @@
   "source_url": "https://github.com/logpai/loghub/blob/dd61d0952749ee7963bde24220d1be5ede023033/Proxifier/Proxifier_2k.log_structured.csv",
   "source_sha256": "5aa88821bb217d82c3a964cbe9fdb0d67f235b0538ac164ef0a87e0ced4f2715",
   "template_file_sha256": "ce04a2a80ed087a0fe319e41411057bed21e6048ddbabe927253019a5edfa1a1",
-  "spec_template_url": "https://gt.isitsoft.kr/publicproj/aio-01d4-stu/raw/branch/main/Lecture/FinalProject/Data/RESULT/DATA-SPEC-LOGHUB.xlsx",
   "spec_template_sha256": "8e3c03e35dcae43dac44f2be434d0b151251a4459a1cf99c7be080f91ab7b983",
   "replay_code_commit": "f6ebeb6",
   "notes": [
@@ -103,5 +102,6 @@
     },
     "service_recovery_success_rate": null,
     "service_mttr_seconds": null
-  }
+  },
+  "spec_template_reference": "강사 안내 문서(비공개)"
 }
