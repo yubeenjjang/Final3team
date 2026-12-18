@@ -1,5 +1,8 @@
 """W106 재현 도구: 장애 종류가 지표에서 구분되고, impact_30s가 Diagnosis 입력 규칙을 지키는지."""
 
+import ipaddress
+import socket
+
 import pytest
 
 from tests.load.w106_route_fault_probe import COUNTS, run
@@ -127,3 +130,36 @@ def test_phase_lengths_can_differ():
     assert result["manifest"]["phase_lengths_s"]["fault"] == 2.5
     with pytest.raises(ValueError):
         run(fault="internal_contention", contention_capacity=0)
+
+
+def test_makes_no_outside_connection_even_if_env_enables_utic(monkeypatch):
+    """저장소 .env가 UTIC을 켜 둔 상황에서도 도구 실행 중 루프백 밖 연결·이름 조회가 0건이어야 한다."""
+    monkeypatch.setenv("UTIC_ENABLED", "true")
+    monkeypatch.setenv("UTIC_API_KEY", "test-only-not-a-key")  # 키가 없으면 호출 전에 실패해 빈틈이 안 보인다
+    attempts = []
+
+    def is_loopback(host):
+        try:
+            return ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            return host == "localhost"
+
+    real_connect, real_getaddrinfo = socket.socket.connect, socket.getaddrinfo
+
+    def guarded_connect(sock, address):
+        if isinstance(address, tuple) and not is_loopback(str(address[0])):
+            attempts.append(("connect", address[0]))
+            raise OSError("외부 연결 차단(시험)")
+        return real_connect(sock, address)
+
+    def guarded_getaddrinfo(host, *args, **kwargs):
+        if host and not is_loopback(str(host)):
+            attempts.append(("dns", host))
+            raise socket.gaierror("외부 이름 조회 차단(시험)")
+        return real_getaddrinfo(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    monkeypatch.setattr(socket, "getaddrinfo", guarded_getaddrinfo)
+    result = run(fault="upstream_delay", rps=10, phase_s=1.5, window_s=0.5, fault_delay_s=0.3)
+    assert result["manifest"]["upstream"] == "mock_adapter"
+    assert attempts == []
