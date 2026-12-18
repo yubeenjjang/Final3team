@@ -22,6 +22,7 @@ from api.schemas.festival_info import (
 from api.services.festival_lookup import find_festival
 from api.services.seoul_areas import SeoulArea, area_geometry, classify_areas, load_catalog, nearby_areas
 from api.services.seoul_crowd_mapping import approved_area_codes, needs_human_review
+from .api_call_status import record_result
 
 _TRIAL_CIRCUIT_SECONDS = 15
 _CACHE_SECONDS = 60
@@ -300,6 +301,8 @@ class SeoulCrowdService:
         return result, False
 
     async def _fetch(self, area_code: str, *, metrics: dict[str, object] | None = None) -> PopulationReading | SourceError:
+        observe = isinstance(self._provider, SeoulCityData) and not self._provider._isolated_trial
+        status = None
         try:
             try:
                 quota = self._quota
@@ -319,17 +322,26 @@ class SeoulCrowdService:
                 raise CityDataError("서울시 혼잡 기준 시각을 확인할 수 없어요.", retryable=True)
             self._cache[area_code] = (self._clock() + _CACHE_SECONDS, reading)
             self._failures.pop(area_code, None)
+            status = "success" if as_kst(self._now()) - reading.observed_at <= _STALE_AFTER else "failed"
             return reading
         except CityDataError as exc:
+            status = "failed"
             failures = self._failures.get(area_code, (0, 0))[0] + 1
             self._failures[area_code] = (failures, self._clock() + min(300 * (2 ** (failures - 1)), 1200))
             return exc.error
         except Exception:
+            status = "failed"
             failures = self._failures.get(area_code, (0, 0))[0] + 1
             self._failures[area_code] = (failures, self._clock() + min(300 * (2 ** (failures - 1)), 1200))
             return SourceError(code="SOURCE_RESULT_ERROR", message="서울시 혼잡 정보를 가져오지 못했어요.", retryable=True)
         finally:
             self._inflight.pop(area_code, None)
+            if observe and status is not None:
+                cached = self._cache.get(area_code)
+                if status == "failed" and cached is not None and self._failures.get(area_code):
+                    if timedelta(0) <= as_kst(self._now()) - cached[1].observed_at <= _STALE_AFTER:
+                        status = "partial"
+                await record_result("seoul_crowd", status)
 
 
 @lru_cache(maxsize=1)

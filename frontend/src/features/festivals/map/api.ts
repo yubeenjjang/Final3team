@@ -1,3 +1,4 @@
+import type { MapViewport } from "@/components/KakaoMap";
 import { apiGet } from "@/lib/api/client";
 import { getFestivalCrowd } from "@/features/festivals/live-info/api";
 
@@ -81,9 +82,9 @@ export interface CrowdMapResponse {
     road_traffic?: { status: CrowdMapStatus; features: RoadMapFeature[]; reason?: string; notice?: string };
   };
 }
-export function getCrowdMap(festivalId: string, layers: { population: boolean; roads: boolean }, signal?: AbortSignal): Promise<CrowdMapResponse> {
+export function getCrowdMap(festivalId: string, layers: { population: boolean; roads: boolean }, signal?: AbortSignal, viewport?: MapViewport): Promise<CrowdMapResponse> {
   return apiGet<CrowdMapResponse>(`/festivals/${encodeURIComponent(festivalId)}/crowd-map`, {
-    signal, query: { include_population: layers.population, include_roads: layers.roads, include_metro_access: false },
+    signal, query: { include_population: layers.population, include_roads: layers.roads, include_metro_access: false, ...viewport },
   });
 }
 export interface TrafficIncident { type: "accident" | "construction" | "event" | "control"; title: string;

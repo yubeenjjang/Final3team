@@ -1232,8 +1232,8 @@
           "source_ids": [],
           "stage": null,
           "origin": "v1.2 추가 · 팀 일반 안내 / 기구별 공식 근거 추가 검수 필요",
-          "approval_status": "pending",
-          "review_note": "공식 세부 근거 미확보: 팀 일반 안내 초안, 운영 검색 전 근거 추가 필요.",
+          "approval_status": "pending_source_review",
+          "review_note": "기구별 공식 안전 기준 출처 미확보. 보완 전 일반 검색·답변에서 제외.",
           "page_start": 4
         },
         {

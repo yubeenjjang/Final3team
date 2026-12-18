@@ -1,8 +1,12 @@
 """A06 adapter with server-owned authorized tools and existing RAG priority."""
 
 from agents.conversation_memory import ConversationMemory
+from dataclasses import replace
+
 from agents.rag.assistant_chat import run_with_knowledge
-from agents.user_handoff import classify_a06_message, run_user_handoff
+from agents.user_handoff import (
+    classify_a06_message, departure_festival_name, prepare_user_handoff, run_user_handoff,
+)
 from agents.user_handoff import prepare_user_handoff
 from agents.roles.supervisor import SupervisorRequest
 from api.jobs.assistant_runner import AgentResult
@@ -15,10 +19,11 @@ class SupervisorWorkerRunner:
     have been authorized by the server before the job reaches this boundary.
     """
 
-    def __init__(self, supervisor, festival, *, destination_for=None):
+    def __init__(self, supervisor, festival, *, destination_for=None, find_departure=None):
         self.supervisor = supervisor
         self.festival = festival
         self.destination_for = destination_for
+        self.find_departure = find_departure
 
     def run(self, job, step):
         return run_with_knowledge(job, step, _Dispatch(self))
@@ -50,6 +55,17 @@ class SupervisorWorkerRunner:
         except Exception:
             return AgentResult(answer="목적지 정보를 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요.",
                                error_code="DESTINATION_UNAVAILABLE", retryable=True)
+        if destination and self.find_departure:
+            name = departure_festival_name(job.query.message)
+            festival_id = self.find_departure(name) if name else None
+            if name and festival_id is None:
+                return AgentResult(answer="출발할 축제를 하나로 확인하지 못했어요. 축제를 선택해 주세요.")
+            if festival_id:
+                request = prepare_user_handoff(job.query.message, memory, destination=destination)
+                if request is not None:
+                    result = self.supervisor.run(replace(request, festival_id=festival_id), memory)
+                    return AgentResult(answer=result.answer, route_request_id=result.route_request_id,
+                                       selected_festival_id=result.memory.festival_id)
         result = run_user_handoff(
             self.supervisor, job.query.message,
             ConversationMemory(festival_id=context.festival_id),

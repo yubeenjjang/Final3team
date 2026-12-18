@@ -20,7 +20,7 @@ from agents.a19_plan import build_a19_select_payload
 from agents.healing_model import DEFAULT_MODEL, generate_diagnosis, generate_recovery
 from agents.healing_contract import propose_from_a18
 from agents.roles.diagnosis import diagnose_crowd_failure, diagnose_route_overload
-from api.healing.executor import CrowdTrialProbe
+from api.healing.executor import CrowdTrialProbe, FestivalProviderTrial
 from agents.healing_input import normalize_diagnosis_snapshot
 from api.healing.metrics import detect, percentile
 from api.repositories import healing as store
@@ -30,18 +30,79 @@ from api.services import healing
 _THRESHOLD_MS = 3000
 _WINDOW = timedelta(seconds=10)
 _OFFERED = 24
+_DEMO_BASELINE_REQUESTS = 10
+_DEMO_BASELINE_SPACING_S = .7
 _CAPACITY = 4
 _FAULT_WINDOWS = 6
 _ROUTE_RAMP_SECONDS = (0.65, 1.7)
 _VALIDATION_WINDOWS = 3
 _ACTIONS = {"duplicate_work": "singleflight_enable", "capacity": "bounded_queue_adjust",
             "crowd_upstream": "valid_cache_serve"}
-TrialScenario = Literal["A1", "A2", "B1", "B2", "B3", "B4", "B5", "C"]
+TrialScenario = Literal["A1", "A2", "B1", "B2", "B3", "B4", "B5", "C",
+                        "DEMO_A1", "DEMO_A2", "DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2"]
+_ROUTE_SCENARIOS = {"A1", "A2", "DEMO_A1", "DEMO_A2"}
+_PROVIDER_SCENARIOS = {"DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2"}
 
 
 class TrialInterrupted(Exception):
     pass
 _LOG = logging.getLogger(__name__)
+
+
+class TrialTelemetry:
+    """One-second request and completion buckets, isolated from incident detection."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._buckets: dict[datetime, dict] = {}
+
+    def record(self, *, offered: int = 0, elapsed_ms: float | None = None, valid: bool = False,
+               provider_ms: float | None = None) -> None:
+        second = datetime.now(timezone.utc).replace(microsecond=0)
+        with self._lock:
+            bucket = self._buckets.setdefault(second, {"offered": 0, "elapsed": [], "valid": 0, "provider": []})
+            bucket["offered"] += offered
+            if provider_ms is not None:
+                bucket["provider"].append(provider_ms)
+            if elapsed_ms is not None:
+                bucket["elapsed"].append(elapsed_ms)
+                bucket["valid"] += int(valid)
+            cutoff = second - timedelta(minutes=16)
+            while self._buckets and next(iter(self._buckets)) < cutoff:
+                del self._buckets[next(iter(self._buckets))]
+
+    def snapshot(self) -> list[dict]:
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        with self._lock:
+            return [
+                {"at": at + timedelta(seconds=1), "rps": bucket["offered"],
+                 "mean": sum(elapsed) / len(elapsed) if elapsed else None,
+                 "providers": [{"name": "격리 경로 API", "latency_ms": percentile(bucket["provider"], .95), "valid": True}]
+                 if bucket["provider"] else [],
+                 "p95": percentile(elapsed, .95) if elapsed else None,
+                 "success": 100 * bucket["valid"] / len(elapsed) if elapsed else None,
+                 "error": 100 * (len(elapsed) - bucket["valid"]) / len(elapsed) if elapsed else None}
+                for at, bucket in sorted(self._buckets.items())
+                if now - timedelta(minutes=15) <= at < now
+                for elapsed in [bucket["elapsed"]]
+            ]
+
+
+async def run_normal_traffic(telemetry: TrialTelemetry, stop: asyncio.Event, paused: Callable[[], bool]) -> None:
+    async def sample_until_stopped() -> None:
+        festival_id = await asyncio.to_thread(_trial_festival_id)
+        while not stop.is_set():
+            started = asyncio.get_running_loop().time()
+            if not paused():
+                await _sample_requests(False, False, offered=1, telemetry=telemetry,
+                                       festival_id=festival_id, min_valid=0)
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=max(.05, 1 - (asyncio.get_running_loop().time() - started)))
+            except TimeoutError:
+                continue
+
+    async with asyncio.timeout(900):
+        await sample_until_stopped()
 
 
 @dataclass
@@ -53,9 +114,12 @@ class LocalRecoveryTrial:
     skip_warning: bool = False
     _warning_cleared: bool = False
     _recovery_hold: str | None = None
+    telemetry: TrialTelemetry = field(default_factory=TrialTelemetry, repr=False)
+    request_loop: asyncio.AbstractEventLoop | None = field(default=None, repr=False)
     trial_id: UUID = field(default_factory=uuid4)
     _lock: Lock = field(default_factory=Lock, repr=False)
     _stop: Event = field(default_factory=Event, repr=False)
+    _injected_at: datetime | None = None
     _expires_at: datetime | None = None
     _release: str | None = None
     _released_at: datetime | None = None
@@ -78,6 +142,7 @@ class LocalRecoveryTrial:
                 "status": self._status,
                 "scenario": self.scenario,
                 "judge_mode": self.judge_mode,
+                "injected_at": self._injected_at,
                 "expires_at": self._expires_at,
                 "released_at": self._released_at,
                 "release_reason": self._release,
@@ -85,7 +150,7 @@ class LocalRecoveryTrial:
                 "threshold_ms": _THRESHOLD_MS,
                 "validation_windows": _VALIDATION_WINDOWS,
                 "observed_windows": self._observed_windows,
-                "required_windows": 3 if self.warning_only else (3 if self.scenario.startswith("B") else _FAULT_WINDOWS) + (0 if self.skip_warning else 2),
+                "required_windows": 3 if self.warning_only else (3 if self.scenario.startswith("B") or self.scenario.startswith("DEMO_B") else _FAULT_WINDOWS) + (0 if self.skip_warning else 2),
             }
 
     def stop(self) -> bool:
@@ -142,13 +207,22 @@ class LocalRecoveryTrial:
         self._check_active()
 
     def _observe(self, row: RouteMetricInput, signal: str | None = None,
-                 action_counts: dict[str, int] | None = None) -> None:
+                 action_counts: dict[str, int] | None = None, *,
+                 samples: list[float] | None = None, providers: list[dict] | None = None) -> None:
         with self._lock:
             self._series.append({
                 "at": row.window_at, "phase": row.phase, "p95_ms": row.p95_ms,
+                "mean_ms": sum(samples) / len(samples) if samples else None,
+                "offered_requests": row.offered_requests,
+                "window_seconds": _WINDOW.total_seconds(),
+                "error_rate": (row.rejections + row.timeouts + row.errors) / row.offered_requests,
                 "valid_rate": row.valid_completed_count / row.offered_requests,
                 "provider_calls": row.backend_execution_count, "peak": row.inflight_max, "signal": signal,
                 "action_counts": action_counts or {},
+                "providers": providers if providers is not None else (
+                    [{"name": "격리 경로 API", "latency_ms": row.upstream_p95_ms, "valid": True}]
+                    if row.upstream_p95_ms is not None else []),
+                "queue_depth_max": row.queue_depth_max,
             })
             if row.phase == "fault":
                 self._observed_windows += 1
@@ -173,17 +247,43 @@ class LocalRecoveryTrial:
             with self._lock:
                 self._status = "completed"
 
+    def _run_async(self, coroutine):
+        # Scoped ASGI requests share the API's async DB pool. Use its owning loop.
+        if self.request_loop is None:
+            return asyncio.run(coroutine)
+        return asyncio.run_coroutine_threadsafe(coroutine, self.request_loop).result()
+
+    def _sample(self, **options) -> "Samples":
+        return self._run_async(_sample_requests(**options))
+
     def _run(self, actor: UUID) -> None:
         start = _next_window(healing.now())
+        if self.scenario in _ROUTE_SCENARIOS and not self.skip_warning:
+            self._wait_until(start)
+            offered = _DEMO_BASELINE_REQUESTS if self.scenario.startswith("DEMO_") else _CAPACITY
+            control = self._sample(
+                recovered=False, duplicate=self.duplicate, offered=offered, telemetry=self.telemetry,
+                pace_seconds=_DEMO_BASELINE_SPACING_S if offered != _CAPACITY else 0,
+            )
+            self._wait_until(start + _WINDOW)
+            self._observe(_metric(start, "baseline", control, duplicate=self.duplicate),
+                          samples=control.completed)
+            start += _WINDOW
         simulation_id = "sim_" + self.trial_id.hex[:24]
         with self._lock:
+            self._injected_at = start if self.scenario in _ROUTE_SCENARIOS or self.skip_warning else start + _WINDOW
             self._expires_at = start + timedelta(seconds=self.duration_s)
-        if self.scenario not in {"A1", "A2"}:
+        if self.scenario in _PROVIDER_SCENARIOS:
+            self._run_provider_demo(actor, start, simulation_id)
+            return
+        if self.scenario not in _ROUTE_SCENARIOS:
             self._run_crowd(actor, start, simulation_id)
             return
+        fault_offered = 64 if self.scenario == "DEMO_A2" else _OFFERED
         ramp_delays = () if self.skip_warning else _ROUTE_RAMP_SECONDS
         route_windows = len(ramp_delays) + (1 if self.warning_only else _FAULT_WINDOWS)
         baseline: list[RouteMetricInput] = []
+        ramp_loads = tuple(zip((12, 18) if self.scenario.startswith("DEMO_") else (8, 16), ramp_delays))
         with store.transaction() as db:
             db.execute(text("""
                 INSERT INTO public.load_simulations
@@ -192,21 +292,21 @@ class LocalRecoveryTrial:
                 VALUES (:id, :id, 'A1', :scenario, :concurrency,
                         :offered, :duration, :unique, 'cold', 'local-live-trial', :started)
             """), {
-                "id": simulation_id, "concurrency": _OFFERED, "offered": _OFFERED * (route_windows - 1) + _CAPACITY if self.warning_only else _OFFERED * route_windows,
+                "id": simulation_id, "concurrency": fault_offered, "offered": sum(offered for offered, _ in ramp_loads) + (_CAPACITY if self.warning_only else fault_offered * _FAULT_WINDOWS),
                 "duration": int(_WINDOW.total_seconds()) * route_windows, "started": start,
                 "scenario": "duplicate_keys" if self.duplicate else "unique_keys",
-                "unique": 1 if self.duplicate else _OFFERED,
+                "unique": 1 if self.duplicate else fault_offered,
             })
 
         ramp: list[RouteMetricInput] = []
-        for delay in ramp_delays:
+        for offered, delay in ramp_loads:
             self._wait_until(start)
-            samples = _sample(recovered=False, duplicate=self.duplicate, overload_delay=delay)
+            samples = self._sample(recovered=False, duplicate=self.duplicate, offered=offered, overload_delay=delay, telemetry=self.telemetry)
             row = _metric(start, "fault", samples, duplicate=self.duplicate)
             start += _WINDOW
             self._wait_until(start)
             ramp.append(row)
-            self._observe(row)
+            self._observe(row, samples=samples.completed)
         first_p95, latest_p95 = (row.p95_ms for row in ramp) if ramp else (None, None)
         if first_p95 is not None and latest_p95 is not None and first_p95 + 500 <= latest_p95 < _THRESHOLD_MS:
             with self._lock:
@@ -214,10 +314,10 @@ class LocalRecoveryTrial:
 
         if self.warning_only:
             self._wait_until(start)
-            samples = _sample(recovered=False, duplicate=self.duplicate, offered=_CAPACITY)
+            samples = self._sample(recovered=False, duplicate=self.duplicate, offered=_CAPACITY, telemetry=self.telemetry)
             eased = _metric(start, "fault", samples, duplicate=self.duplicate)
             self._check_active()
-            self._observe(eased)
+            self._observe(eased, samples=samples.completed)
             with self._lock:
                 self._warning_cleared = (
                     self._early_warning is not None and eased.p95_ms is not None
@@ -233,14 +333,14 @@ class LocalRecoveryTrial:
             at = start + index * _WINDOW
             self._wait_until(at)
             if index < 3:
-                control = _sample(recovered=False, duplicate=self.duplicate, offered=_CAPACITY)
+                control = self._sample(recovered=False, duplicate=self.duplicate, offered=_CAPACITY)
                 baseline.append(_metric(at, "baseline", control, duplicate=self.duplicate))
-            samples = _sample(recovered=False, duplicate=self.duplicate)
+            samples = self._sample(recovered=False, duplicate=self.duplicate, offered=fault_offered, telemetry=self.telemetry)
             fault.append(_metric(at, "fault", samples, duplicate=self.duplicate))
             windows.append({"samples": samples.completed})
             end = at + _WINDOW
             self._wait_until(end)
-            self._observe(fault[-1])
+            self._observe(fault[-1], samples=samples.completed)
             if len(windows) < 3:
                 continue
             detector_state, incident = detect(windows[-3:], int(end.timestamp()), _THRESHOLD_MS, detector_state)
@@ -249,7 +349,7 @@ class LocalRecoveryTrial:
         if incident is None:
             raise RuntimeError("Local overload was not detected")
 
-        before_rate = sum(row.valid_completed_count for row in fault[-3:]) / (3 * _OFFERED)
+        before_rate = sum(row.valid_completed_count for row in fault[-3:]) / (3 * fault_offered)
         detected_at = healing.now()
         warning = self._early_warning
         if warning:
@@ -260,7 +360,7 @@ class LocalRecoveryTrial:
             detection=incident.model_copy(update={"upstream_status": "normal"}),
             detection_rule="로컬 시험 · p95 3,000 ms 초과 30초 지속",
             metrics=[*ramp, *baseline, *fault], simulation_id=simulation_id, test_mode=True,
-            metrics_baseline={"kind": "measured_low_load_control", "p95_ms": max(row.p95_ms for row in baseline),
+            metrics_baseline={"kind": "measured_low_load_control", "festival_demo": self.scenario if self.scenario == "A1" or self.scenario.startswith("DEMO_") else None, "p95_ms": max(row.p95_ms for row in baseline),
                               "valid_route_rate": sum(row.valid_completed_count for row in baseline) / (3 * _CAPACITY)},
             metrics_before={"valid_route_rate": before_rate, **({"early_warning": warning} if warning else {})},
         )
@@ -273,36 +373,165 @@ class LocalRecoveryTrial:
             raise RuntimeError("Missing diagnostic evidence")
         diagnosis = diagnose_route_overload(normalize_diagnosis_snapshot(facts), partial(self._judgment, "diagnosis"))
         if diagnosis.get("cause") not in _ACTIONS:
+            with self._lock:
+                self._recovery_hold = "cause_uncertain"
             raise RuntimeError("Diagnosis did not validate")
         self._apply(
             actor, incident_id, diagnosis, ["return_route"],
-            lambda attempt, enabled, action: self._validate(incident_id, attempt, enabled, incident.p95_ms, before_rate, action),
+            lambda attempt, enabled, action: self._validate(
+                incident_id, attempt, enabled, incident.p95_ms, before_rate, action,
+                offered_count=fault_offered, actor=actor, diagnosis=diagnosis,
+            ),
         )
+
+    def _run_provider_demo(self, actor: UUID, start: datetime, simulation_id: str) -> None:
+        switch = self.scenario in {"DEMO_B1", "DEMO_C1"}
+        compound = self.scenario.startswith("DEMO_C")
+        probe = FestivalProviderTrial(route_switch=switch)
+
+        async def measure(fault, action):
+            observed = await probe.observe(fault=fault, action=action)
+            offered = _OFFERED if compound and fault == "stop" else _DEMO_BASELINE_REQUESTS
+            routes = await _sample_requests(
+                recovered=compound and action is not None, duplicate=False, offered=offered,
+                overload_delay=4.2 if compound and fault == "stop" else .25,
+                telemetry=self.telemetry, pace_seconds=_DEMO_BASELINE_SPACING_S if offered == _DEMO_BASELINE_REQUESTS else 0,
+                blocked_requests=(offered // 4 if compound else offered) if not observed["valid"] and switch else 0,
+                min_valid=0,
+            )
+            return observed, routes
+
+        def window(at, phase, fault, action=None):
+            self._wait_until(at)
+            observed, routes = self._run_async(measure(fault, action))
+            row = _metric(at, phase, routes, duplicate=False)
+            self._wait_until(at + _WINDOW)
+            self._observe(row, observed["signal"], samples=routes.completed, providers=observed["providers"])
+            return row, observed, routes
+
+        baseline_row = None
+        if not self.skip_warning:
+            baseline_row, baseline, _ = window(start, "baseline", "normal")
+            start += _WINDOW
+            _, warning, _ = window(start, "fault", "slow")
+            if baseline["valid"] and warning["signal"]:
+                with self._lock:
+                    self._early_warning = {"at": healing.now().isoformat(), "signal": warning["signal"]}
+            start += _WINDOW
+            if self.warning_only:
+                _, restored, _ = window(start, "baseline", "normal")
+                with self._lock:
+                    self._warning_cleared = bool(self._early_warning and restored["valid"])
+                return
+
+        with store.transaction() as db:
+            db.execute(text("""
+                INSERT INTO public.load_simulations
+                    (simulation_id, idempotency_key, comparison_arm, scenario, concurrency,
+                     offered_requests, duration_s, unique_route_keys, cache_state, code_version, started_at)
+                VALUES (:id, :id, 'A1', 'mixed', :count, :offered, :duration, :count,
+                        'cold', 'festival-provider-demo', :started)
+            """), {"id": simulation_id, "count": _OFFERED if compound else _DEMO_BASELINE_REQUESTS,
+                   "offered": (_FAULT_WINDOWS if compound else 3) * (_OFFERED if compound else _DEMO_BASELINE_REQUESTS),
+                   "duration": 60 if compound else 30, "started": start})
+        fault = []
+        failures = Counter()
+        latencies = []
+        route_windows = []
+        count = _FAULT_WINDOWS if compound else 3
+        state: dict = {}
+        route_detection = None
+        for index in range(count):
+            row, observed, routes = window(start + index * _WINDOW, "fault", "stop")
+            fault.append(row)
+            if observed["signal"]:
+                failures[observed["signal"]] += 1
+            latencies.append(observed["latency_ms"])
+            route_windows.append({"samples": routes.completed})
+            end = start + (index + 1) * _WINDOW
+            if compound and len(route_windows) >= 3:
+                state, route_detection = detect(route_windows[-3:], int(end.timestamp()), _THRESHOLD_MS, state)
+                if route_detection:
+                    break
+        observation_failures = {"connect": min(failures["connect"], 3)} if failures["connect"] else {}
+        if sum(observation_failures.values()) < 2 or (compound and route_detection is None):
+            raise RuntimeError("Festival demo fault was not detected")
+        detection = CrowdDetectionInput(
+            from_at=end - 3 * _WINDOW, to_at=end, sample_count=3, p95_ms=percentile(latencies[-3:], .95),
+            failures=observation_failures,
+            route_p95_ms=route_detection.p95_ms if route_detection else None,
+            route_threshold_seconds=route_detection.threshold_exceeded_for_s if route_detection else None,
+        )
+        incident_id = healing.record_detection(
+            detection=detection, failure_domain="route_upstream" if switch else "crowd_upstream",
+            detection_rule="격리 공급원 반복 실패" + (" 및 경로 과부하" if compound else ""),
+            metrics=([baseline_row] if baseline_row else []) + fault, simulation_id=simulation_id, test_mode=True,
+            metrics_baseline={"festival_demo": self.scenario}, metrics_before={"early_warning": self._early_warning},
+        )
+        with self._lock:
+            self._incident_id = incident_id
+        evidence = healing.incident_detail(incident_id).detection["evidence_refs"]
+        facts = {"provider_failures": dict(failures), "route_p95_ms": detection.route_p95_ms,
+                 "supplier_mode": "transit" if switch else "crowd_evidence"}
+        diagnosis = {"incident_id": incident_id, "decision": "diagnosed",
+                     "cause": "route_upstream" if switch else "crowd_upstream",
+                     "facts": facts, "evidence_refs": evidence,
+                     "reason": "격리 공급원 실패가 반복됐습니다." + (" 경로 처리 과부하도 관측했습니다." if compound else "")}
+
+        def validate(attempt, enabled, action):
+            after = []
+            confirmed = []
+            expected = "fallback_provider_switch" if switch else "safe_degrade"
+            for index in range(_VALIDATION_WINDOWS):
+                row, observed, _ = window(_next_window(enabled) + index * _WINDOW, "after_action", "stop", action)
+                after.append(row)
+                confirmed.append(observed["valid"] and observed["signal"] == "connect" and (
+                    observed["providers"][-1]["valid"] if switch else
+                    sum(source["valid"] for source in observed["providers"]) == 2 and len(observed["comparison"]) >= 2
+                ))
+            completed = sum(row.valid_completed_count for row in after)
+            offered = sum(row.offered_requests for row in after)
+            passed = action == expected and all(confirmed) and completed == offered and (
+                not compound or all(row.p95_ms and row.p95_ms <= _THRESHOLD_MS and row.inflight_max <= _CAPACITY
+                                    for row in after))
+            at = healing.now()
+            healing.record_rollback(attempt, disabled_at=at, reason="격리 시험 복구 조치 해제")
+            result = "improved" if passed else "no_effect"
+            healing.record_validation(attempt, validated_at=at, result=result, stop_reason=result, metrics=after,
+                                      after_metrics={"valid_route_rate": completed / offered,
+                                                     "supplier_validation_windows": sum(confirmed)})
+            final = ("alternate_source" if switch else "degraded") if passed else "unresolved"
+            healing.close_incident(incident_id, attempt_id=attempt, closed_at=at, final_mode=final,
+                                   offered_requests=offered, verified_route_count=completed, ui_data_mode=final)
+
+        self._apply(actor, incident_id, diagnosis, ["return_route"] if switch else ["crowd", "return_route"], validate)
 
     def _run_crowd(self, actor: UUID, start: datetime, simulation_id: str) -> None:
         compound = self.scenario == "C"
         probe = CrowdTrialProbe("B2" if compound else self.scenario, transient=self.scenario == "B2")
-        asyncio.run(probe.warm())
+        self._run_async(probe.warm())
         if not self.skip_warning:
             probe.fault_active = False
             self._wait_until(start)
-            baseline = asyncio.run(probe.observe())
+            baseline = self._run_async(probe.observe())
             self._wait_until(start + _WINDOW)
-            self._observe(_crowd_metric(start, "fault", baseline))
+            self._observe(_crowd_metric(start, "fault", baseline), samples=[baseline["latency_ms"]])
             start += _WINDOW
             probe.fault_active = True
-            observation = asyncio.run(probe.observe())
+            observation = self._run_async(probe.observe())
             self._wait_until(start + _WINDOW)
-            self._observe(_crowd_metric(start, "fault", observation), observation["signal"])
+            self._observe(_crowd_metric(start, "fault", observation), observation["signal"],
+                              samples=[observation["latency_ms"]])
             if baseline["valid"] and not baseline["signal"] and observation["signal"]:
                 with self._lock:
                     self._early_warning = {"at": healing.now().isoformat(), "signal": observation["signal"]}
             start += _WINDOW
             if self.warning_only:
                 probe.fault_active = False
-                recovered = asyncio.run(probe.observe())
+                recovered = self._run_async(probe.observe())
                 self._check_active()
-                self._observe(_crowd_metric(start, "fault", recovered), recovered["signal"])
+                self._observe(_crowd_metric(start, "fault", recovered), recovered["signal"],
+                              samples=[recovered["latency_ms"]])
                 with self._lock:
                     self._warning_cleared = bool(self._early_warning and recovered["valid"] and not recovered["signal"])
                 return
@@ -330,18 +559,19 @@ class LocalRecoveryTrial:
             end = at + _WINDOW
             self._wait_until(at)
             if compound:
-                observation, route_sample = asyncio.run(_sample_compound(probe, recovered=False))
+                observation, route_sample = self._run_async(_sample_compound(probe, recovered=False, telemetry=self.telemetry))
                 row = _metric(at, "fault", route_sample, duplicate=False)
                 route_windows.append({"samples": route_sample.completed})
                 if len(route_windows) >= 3:
                     state, route_detection = detect(route_windows[-3:], int(end.timestamp()), _THRESHOLD_MS, state)
             else:
-                observation = asyncio.run(probe.observe())
+                observation = self._run_async(probe.observe())
                 row = _crowd_metric(at, "fault", observation)
             fault.append(row)
             self._wait_until(end)
             signals.append(observation["signal"])
-            self._observe(row, observation["signal"])
+            self._observe(row, observation["signal"],
+                          samples=route_sample.completed if compound else [observation["latency_ms"]])
 
         failures = dict(Counter(signal for signal in signals[-3:] if signal))
         if sum(failures.values()) < 2 or (compound and route_detection is None):
@@ -390,10 +620,10 @@ class LocalRecoveryTrial:
             at = start + index * _WINDOW
             self._wait_until(at)
             if compound:
-                observed, routes = asyncio.run(_sample_compound(probe, recovered=True))
+                observed, routes = self._run_async(_sample_compound(probe, recovered=True, telemetry=self.telemetry))
                 row = _metric(at, "after_action", routes, duplicate=False)
             else:
-                observed = asyncio.run(probe.observe(recovered=True, action=action))
+                observed = self._run_async(probe.observe(recovered=True, action=action))
                 row = _crowd_metric(at, "after_action", observed)
             counts.update(observed["action_counts"])
             if observed["valid"] and not observed["fallback"] and observed["action_counts"].get("retry_calls") == 1:
@@ -401,7 +631,8 @@ class LocalRecoveryTrial:
             after.append(row)
             restored += int(observed["valid"] and observed["fallback"] and bool(observed["signal"]))
             self._wait_until(at + _WINDOW)
-            self._observe(row, observed["signal"], observed["action_counts"])
+            self._observe(row, observed["signal"], observed["action_counts"],
+                          samples=routes.completed if compound else [observed["latency_ms"]])
         at = healing.now()
         offered = sum(row.offered_requests for row in after)
         verified = sum(row.valid_completed_count for row in after)
@@ -462,7 +693,7 @@ class LocalRecoveryTrial:
         body = build_a19_select_payload(diagnosis, fresh_policy, proposal, independent_singleflight_toggle=True)
         reservation = healing.submit_agent_plan(
             incident_id, body, agent_run_id=recovery_run, submitted_by=actor,
-            idempotency_key=self.trial_id, request_id=f"req_local_{self.trial_id.hex}",
+            idempotency_key=uuid4(), request_id=f"req_local_{uuid4().hex}",
         )
         attempt_id = reservation["attempt_id"]
         if not attempt_id:
@@ -489,16 +720,18 @@ class LocalRecoveryTrial:
             raise
 
     def _validate(self, incident_id: str, attempt_id: str, enabled: datetime,
-                  before_p95: float | None, before_rate: float, action: str) -> None:
+                  before_p95: float | None, before_rate: float, action: str, *,
+                  offered_count: int = _OFFERED, actor: UUID | None = None, diagnosis: dict | None = None) -> None:
         start = _next_window(enabled)
         after: list[RouteMetricInput] = []
         for index in range(_VALIDATION_WINDOWS):
             at = start + index * _WINDOW
             self._wait_until(at)
-            sample = _sample(recovered=True, duplicate=action == "singleflight_enable")
+            sample = self._sample(recovered=True, duplicate=action == "singleflight_enable", offered=offered_count,
+                             telemetry=self.telemetry, queue_limit=24 if action == "safe_degrade" else None)
             after.append(_metric(at, "after_action", sample, duplicate=self.duplicate))
             self._wait_until(at + _WINDOW)
-            self._observe(after[-1])
+            self._observe(after[-1], samples=sample.completed)
         at = healing.now()
         offered = sum(row.offered_requests for row in after)
         verified = sum(row.valid_completed_count for row in after)
@@ -509,6 +742,9 @@ class LocalRecoveryTrial:
             and (all(row.backend_execution_count == 1 for row in after) if self.duplicate
                  else all(row.inflight_max <= _CAPACITY for row in after))
         )
+        limited = (action == "safe_degrade" and p95 is not None and p95 <= _THRESHOLD_MS
+                   and 0 < verified < offered and all(row.queue_depth_max <= 24 for row in after))
+        improved = improved or limited
         if not improved:
             healing.record_rollback(attempt_id, disabled_at=at, reason="로컬 재검증 기준 미달")
         result = "improved" if improved else "no_effect"
@@ -520,11 +756,20 @@ class LocalRecoveryTrial:
         )
         if improved:
             healing.record_rollback(attempt_id, disabled_at=at, reason="로컬 시험 종료로 모의 조치를 해제했습니다.")
+        if (self.scenario == "DEMO_A2" and not improved and action == "bounded_queue_adjust"
+                and actor is not None and diagnosis is not None):
+            followup = {**diagnosis, "reason": "같은 유입량에서 첫 조치 후에도 p95 또는 유효 응답 기준을 충족하지 못했습니다."}
+            self._apply(actor, incident_id, followup, ["return_route"],
+                        lambda attempt, enabled, next_action: self._validate(
+                            incident_id, attempt, enabled, before_p95, before_rate, next_action,
+                            offered_count=offered_count,
+                        ))
+            return
         healing.close_incident(
             incident_id, attempt_id=attempt_id, closed_at=at,
-            final_mode="normal_recovered" if improved else "unresolved",
+            final_mode="degraded" if limited else "normal_recovered" if improved else "unresolved",
             offered_requests=offered, verified_route_count=verified,
-            ui_data_mode="normal" if improved else "unavailable",
+            ui_data_mode="degraded" if limited else "normal" if improved else "unavailable",
         )
 
 
@@ -554,7 +799,7 @@ def _diagnosis_judge(context: dict) -> dict:
 
 def _recovery_judge(context: dict) -> dict:
     action = _ACTIONS.get(context["cause"])
-    if context["cause"] == "crowd_upstream":
+    if context["cause"] in {"crowd_upstream", "route_upstream"} or action not in context["allowed"]:
         action = next(iter(context["allowed"]), None)
     selected = action in context["allowed"]
     reason = {
@@ -563,7 +808,8 @@ def _recovery_judge(context: dict) -> dict:
         "valid_cache_serve": "혼잡 공급원 오류가 지속되는 동안 시각이 검증된 관측을 제공합니다.",
         "bounded_retry": "관측된 서버 오류에 한해 실패한 혼잡 요청을 한 번 더 시도합니다.",
         "circuit_breaker": "반복된 호출 제한으로 잠시 호출을 차단하고, 차단 시간이 지나면 한 건만 탐색합니다.",
-        "safe_degrade": "검증된 혼잡 관측을 제공하고 귀가 경로 공급원의 동시 처리를 줄입니다.",
+        "safe_degrade": "허용 범위 안에서 요청 처리를 유지하고 부족한 정보 또는 대기 요청을 제한합니다.",
+        "fallback_provider_switch": "검증된 격리 대중교통 공급원으로 전환합니다.",
     }
     return {
         "decision": "select" if selected else "defer", "action": action if selected else None,
@@ -583,6 +829,7 @@ class Samples:
     calls: int
     offered: int
     queue_peak: int
+    upstream: list[float] = field(default_factory=list)
 
 
 def _trial_festival_id() -> str:
@@ -606,17 +853,21 @@ def _trial_festival_id() -> str:
 
 
 async def _sample_requests(recovered: bool, duplicate: bool, offered: int = _OFFERED,
-                           overload_delay: float = 4.2) -> Samples:
+                           overload_delay: float = 4.2, *, telemetry: TrialTelemetry | None = None,
+                           festival_id: str | None = None, min_valid: int = 4,
+                           queue_limit: int | None = None, blocked_requests: int = 0,
+                           pace_seconds: float = 0) -> Samples:
     import httpx2
     from api.errors import ApiError
     from api.main import app
     from api.routers.routes.routes import return_trial_provider
     from api.services import mock_routes
 
-    festival_id = await asyncio.to_thread(_trial_festival_id)
+    festival_id = festival_id or await asyncio.to_thread(_trial_festival_id)
     active = peak = calls = waiting = queue_peak = 0
     slots = asyncio.Semaphore(_CAPACITY)
     shared = {}
+    upstream = []
     request_ids = [f"local-trial-{uuid4().hex}" for _ in range(offered)]
 
     async def provider(load):
@@ -627,21 +878,33 @@ async def _sample_requests(recovered: bool, duplicate: bool, offered: int = _OFF
         peak = max(peak, active)
         overloaded = active > _CAPACITY
         try:
+            started = perf_counter()
             await asyncio.sleep(overload_delay if overloaded else 0.25)
+            if not overloaded:
+                delay_ms = (perf_counter() - started) * 1000
+                upstream.append(delay_ms)
+                if telemetry:
+                    telemetry.record(provider_ms=delay_ms)
             if overloaded and overload_delay >= 4.2 and ordinal > offered - 2:
                 raise ApiError(503, "ROUTE_OVERLOADED", "격리 시험 공급원의 처리 한도를 넘었습니다.")
             return await load()
         finally:
             active -= 1
 
+    blocked_keys = {f"시험 목적지 {index + 1}" for index in range(blocked_requests)}
+
     async def scoped_provider(route, load):
         nonlocal waiting, queue_peak
+        if route.destination.query in blocked_keys:
+            raise ApiError(503, "ROUTE_OVERLOADED", "격리 시험 공급원이 응답하지 않습니다.")
         if recovered and duplicate:
             key = route.destination.query
             if key not in shared:
                 shared[key] = asyncio.create_task(provider(load))
             return await asyncio.shield(shared[key])
         if recovered:
+            if queue_limit is not None and slots.locked() and waiting >= queue_limit:
+                raise ApiError(503, "ROUTE_OVERLOADED", "격리 시험 경로 대기열이 가득 찼습니다.")
             waiting += 1
             queue_peak = max(queue_peak, waiting) if slots.locked() else queue_peak
             async with slots:
@@ -650,13 +913,20 @@ async def _sample_requests(recovered: bool, duplicate: bool, offered: int = _OFF
         return await provider(load)
 
     async def request(client: httpx2.AsyncClient, index: int) -> float | None:
+        if pace_seconds and index:
+            await asyncio.sleep(index * pace_seconds)
         began = perf_counter()
+        if telemetry:
+            telemetry.record(offered=1)
         result = await client.post("/api/v1/routes/return", json={
             "request_id": request_ids[index], "festival_id": festival_id,
             "destination": {"type": "place", "query": "시험 목적지" if duplicate else f"시험 목적지 {index + 1}"},
         })
         valid = result.status_code == 200 and result.json().get("route_status") == "ready"
-        return round((perf_counter() - began) * 1000, 1) if valid else None
+        elapsed = round((perf_counter() - began) * 1000, 1)
+        if telemetry:
+            telemetry.record(elapsed_ms=elapsed, valid=valid)
+        return elapsed if valid else None
 
     token = return_trial_provider.set(scoped_provider)
     try:
@@ -671,13 +941,15 @@ async def _sample_requests(recovered: bool, duplicate: bool, offered: int = _OFF
                 if route_id:
                     mock_routes.route_requests.pop(route_id, None)
     samples = [value for value in timings if value is not None]
-    if len(samples) < 4:
+    if len(samples) < min_valid:
         raise RuntimeError("Local route endpoint returned too few valid samples")
-    return Samples(samples, peak, calls, offered, queue_peak)
+    return Samples(samples, peak, calls, offered, queue_peak, upstream)
 
 
-def _sample(*, recovered: bool, duplicate: bool, offered: int = _OFFERED, overload_delay: float = 4.2) -> Samples:
-    return asyncio.run(_sample_requests(recovered, duplicate, offered, overload_delay))
+def _sample(*, recovered: bool, duplicate: bool, offered: int = _OFFERED, overload_delay: float = 4.2,
+            telemetry: TrialTelemetry | None = None, queue_limit: int | None = None) -> Samples:
+    return asyncio.run(_sample_requests(recovered, duplicate, offered, overload_delay,
+                                        telemetry=telemetry, queue_limit=queue_limit))
 
 
 def _metric(at: datetime, phase, samples: Samples, *, duplicate: bool) -> RouteMetricInput:
@@ -686,13 +958,17 @@ def _metric(at: datetime, phase, samples: Samples, *, duplicate: bool) -> RouteM
         phase=phase, window_at=at, offered_requests=samples.offered, accepted_count=samples.offered,
         valid_completed_count=len(samples.completed), rejections=samples.offered-len(samples.completed), timeouts=0,
         errors=0, unique_route_keys=1 if duplicate else samples.offered, backend_execution_count=samples.calls,
-        shared_request_count=samples.offered-samples.calls, cache_hits=0,
+        shared_request_count=samples.offered-samples.calls if duplicate else 0, cache_hits=0,
         duplicate_ratio=1-1/samples.offered if duplicate else 0, queue_depth_max=samples.queue_peak,
-        inflight_max=samples.peak, p50_ms=percentile(samples.completed, .5), p95_ms=p95, is_mock=True,
+        inflight_max=samples.peak, p50_ms=percentile(samples.completed, .5), p95_ms=p95,
+        upstream_p95_ms=percentile(samples.upstream, .95), is_mock=True,
     )
 
-async def _sample_compound(probe: CrowdTrialProbe, *, recovered: bool) -> tuple[dict, Samples]:
-    observation, route = await asyncio.gather(probe.observe(recovered=recovered), _sample_requests(recovered, False))
+async def _sample_compound(probe: CrowdTrialProbe, *, recovered: bool,
+                           telemetry: TrialTelemetry) -> tuple[dict, Samples]:
+    observation, route = await asyncio.gather(
+        probe.observe(recovered=recovered), _sample_requests(recovered, False, telemetry=telemetry),
+    )
     return observation, route
 
 

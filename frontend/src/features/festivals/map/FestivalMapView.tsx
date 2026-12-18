@@ -15,7 +15,7 @@ import {
   TrainFront,
   Users,
 } from "lucide-react";
-import { KakaoMap, type KakaoMapArea, type KakaoMapMarker, type KakaoMapPoint, type KakaoMapStyledPolyline } from "@/components/KakaoMap";
+import { KakaoMap, type KakaoMapArea, type KakaoMapMarker, type KakaoMapPoint, type KakaoMapStyledPolyline, type MapViewport } from "@/components/KakaoMap";
 import { OpenStreetMap } from "@/components/OpenStreetMap";
 import { getKakaoJsKey } from "@/lib/kakao";
 import {
@@ -46,6 +46,8 @@ import {
 } from "./api";
 import { crowdPolygons, roadLines } from "./crowdLayer";
 import { activeTrafficIncidents, INCIDENT_LABELS, INCIDENT_SOURCES } from "./incidentLayer";
+
+import type { MeetingMapPlace } from "./selection";
 
 type LocatedFestival = FestivalListItem & { lat: number; lng: number };
 
@@ -110,6 +112,7 @@ const FACILITY_EXTRA_LABELS: Record<string, string> = {
 };
 
 interface FestivalMapViewProps {
+  initialMeetingPlace?: MeetingMapPlace | null;
   initialFestivalId?: string | null;
   initialGroup?: FacilityGroup;
   initialCategory?: FacilityCategory | "all";
@@ -125,10 +128,12 @@ function defaultMapFestival(festivals: LocatedFestival[]): LocatedFestival | und
 }
 
 export function FestivalMapView({
+  initialMeetingPlace = null,
   initialFestivalId = null,
   initialGroup = "transport",
   initialCategory = "all",
 }: FestivalMapViewProps = {}) {
+  const [showMeetingPlace, setShowMeetingPlace] = useState(Boolean(initialMeetingPlace));
   const [festivals, setFestivals] = useState<LocatedFestival[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialFestivalId);
   const [loading, setLoading] = useState(true);
@@ -150,6 +155,13 @@ export function FestivalMapView({
   const [selectedCrowdZoneName, setSelectedCrowdZoneName] = useState<string | null>(null);
   const [crowdLayerEnabled, setCrowdLayerEnabled] = useState(true);
   const [roadLayerEnabled, setRoadLayerEnabled] = useState(false);
+  const [roadViewport, setRoadViewport] = useState<MapViewport>();
+  const handleViewportChange = useCallback((viewport: MapViewport) => {
+    const { south, west, north, east } = viewport;
+    if (!Object.values(viewport).every(Number.isFinite) || south >= north || west >= east) return;
+    setRoadViewport((previous) => previous?.south === south && previous.west === west
+      && previous.north === north && previous.east === east ? previous : viewport);
+  }, []);
   const [incidentLayerEnabled, setIncidentLayerEnabled] = useState(false);
   const [roadCrowdMap, setRoadCrowdMap] = useState<CrowdMapResponse | "error" | null>(null);
   const [incidents, setIncidents] = useState<TrafficIncidentResponse | "error" | null>(null);
@@ -307,11 +319,16 @@ export function FestivalMapView({
   useEffect(() => {
     if (!selected || !roadLayerEnabled) return;
     const controller = new AbortController();
-    getCrowdMap(selected.festival_id, { population: false, roads: true }, controller.signal)
-      .then((value) => { if (!controller.signal.aborted) setRoadCrowdMap(value); })
-      .catch(() => { if (!controller.signal.aborted) setRoadCrowdMap("error"); });
-    return () => controller.abort();
-  }, [roadLayerEnabled, selected]);
+    const timer = window.setTimeout(() => {
+      getCrowdMap(selected.festival_id, { population: false, roads: true }, controller.signal, roadViewport)
+        .then((value) => { if (!controller.signal.aborted) setRoadCrowdMap(value); })
+        .catch(() => { if (!controller.signal.aborted) setRoadCrowdMap("error"); });
+    }, roadViewport ? 250 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [roadLayerEnabled, roadViewport, selected]);
 
   useEffect(() => {
     if (!selectedFestivalId || !incidentLayerEnabled) return;
@@ -509,6 +526,8 @@ export function FestivalMapView({
   }, [facilityGroup, festivalMarkerSelected, selected, selectedClusterId, selectedFacilityId, visibleFacilities]);
 
   const handleMarkerClick = useCallback((marker: KakaoMapMarker) => {
+    if (marker.id === "companion-meeting") { setShowMeetingPlace(true); return; }
+    setShowMeetingPlace(false);
     if (marker.id?.startsWith("incident:")) {
       setSelectedIncidentId(marker.id);
       incidentPanelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
@@ -661,11 +680,17 @@ export function FestivalMapView({
     lng: item.lng,
     title: `${INCIDENT_LABELS[item.type]} · ${item.title}`,
     label: "⚠",
-    variant: "safety",
+    variant: "incident",
     selected: id === selectedIncidentId,
   }));
   const showIncidentMarkers = incidentLayerEnabled && incidentMarkers.length > 0;
-  const allMapMarkers = showIncidentMarkers ? [...mapMarkers, ...incidentMarkers] : mapMarkers;
+  const meetingPoint = showMeetingPlace ? initialMeetingPlace : null;
+  const allMapMarkers: KakaoMapMarker[] = [
+    ...mapMarkers,
+    ...(showIncidentMarkers ? incidentMarkers : []),
+    ...(initialMeetingPlace ? [{ ...initialMeetingPlace, id: "companion-meeting", title: initialMeetingPlace.name,
+      label: "만남", caption: initialMeetingPlace.name, variant: "safety" as const, selected: showMeetingPlace }] : []),
+  ];
   let incidentMessage = "";
   if (incidents === null) {
     incidentMessage = "주변 교통 돌발상황을 확인하고 있어요.";
@@ -687,7 +712,9 @@ export function FestivalMapView({
     roadMessage = "도로 소통 정보를 불러오지 못했어요.";
   } else {
     const status = roadResponse?.layers.road_traffic?.status;
-    if (status === "stale") roadMessage = "최근 도로 소통 정보를 확인할 수 없어요.";
+    if (roadResponse?.layers.road_traffic?.reason === "viewport_too_wide") roadMessage = "도로 소통 정보를 보려면 지도를 확대해 주세요.";
+    else if (roadResponse?.layers.road_traffic?.reason === "viewport_no_coverage") roadMessage = "현재 지도 범위에 도로 관측 구역이 없어요.";
+    else if (status === "stale") roadMessage = "최근 도로 소통 정보를 확인할 수 없어요.";
     else if (status !== "ok") roadMessage = "이 지역의 도로 소통 정보를 확인할 수 없어요.";
     else if (roadStyledLines.length === 0) roadMessage = "표시할 도로 구간이 없어요.";
     else roadMessage = `도로 소통 ${roadStyledLines.length}개 구간 표시 중`;
@@ -702,6 +729,17 @@ export function FestivalMapView({
 
   return (
     <div className="space-y-4 px-4 pb-4 pt-3">
+      {initialMeetingPlace ? (
+        <section aria-label="동행 만남 장소" className="rounded-card border border-brand/20 bg-brand-soft p-4">
+          <p className="text-xs font-bold text-brand">동행 만남 장소</p>
+          <h1 className="mt-1 font-bold">{initialMeetingPlace.name}</h1>
+          <p className="mt-1 text-sm text-muted">{initialMeetingPlace.address}</p>
+          <button type="button" className="mt-2 text-sm font-semibold text-brand underline"
+            onClick={() => setShowMeetingPlace((value) => !value)}>
+            {showMeetingPlace ? "축제 중심으로 보기" : "만남 장소 중심으로 보기"}
+          </button>
+        </section>
+      ) : null}
       <section aria-label="지도 검색" className="relative z-30">
         <label className="relative block">
           <span className="sr-only">축제명 또는 장소 검색</span>
@@ -990,21 +1028,22 @@ export function FestivalMapView({
           <section aria-label="축제 위치 지도" className="relative">
             {kakaoKey ? (
               <KakaoMap
-                center={selected}
-                focusPoint={mapFocus}
+                center={meetingPoint ?? selected}
+                focusPoint={meetingPoint ?? mapFocus}
                 markers={allMapMarkers}
                 areas={overlayAreas}
                 styledPolylines={roadLayerEnabled ? roadStyledLines : []}
                 onMarkerClick={handleMarkerClick}
+                onViewportChange={handleViewportChange}
                 level={4}
-                fitBounds={showIncidentMarkers}
+                fitBounds={!meetingPoint && showIncidentMarkers}
                 className="h-[420px] w-full sm:h-[480px]"
               />
             ) : (
               <OpenStreetMap
-                center={selected}
-                focusPoint={mapFocus}
-                title={selectedFacility?.name ?? selected.name}
+                center={meetingPoint ?? selected}
+                focusPoint={meetingPoint ?? mapFocus}
+                title={meetingPoint?.name ?? selectedFacility?.name ?? selected.name}
                 initialZoom={showIncidentMarkers ? 13 : 14}
                 markers={allMapMarkers.map((marker) => ({
                   ...marker,
@@ -1014,6 +1053,7 @@ export function FestivalMapView({
                 areas={overlayAreas}
                 styledPolylines={roadLayerEnabled ? roadStyledLines : []}
                 onMarkerClick={handleMarkerClick}
+                onViewportChange={handleViewportChange}
                 className="h-[420px] w-full sm:h-[480px]"
               />
             )}

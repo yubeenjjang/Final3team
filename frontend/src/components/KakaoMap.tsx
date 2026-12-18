@@ -24,7 +24,7 @@ export interface KakaoMapMarker extends KakaoMapPoint {
   label?: string;
   icon?: MapMarkerIcon;
   iconUrl?: string;
-  variant?: "festival" | "transport" | "food" | "safety" | "route-walk" | "route-bus" | "route-subway" | "route-transfer";
+  variant?: "festival" | "transport" | "food" | "safety" | "incident" | "route-walk" | "route-bus" | "route-subway" | "route-transfer";
   selected?: boolean;
   caption?: string;
   centered?: boolean;
@@ -54,6 +54,13 @@ export interface KakaoMapArea {
   strokeWeight?: number;
 }
 
+export interface MapViewport {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
 export interface KakaoMapProps {
   center: KakaoMapPoint;
   focusPoint?: KakaoMapPoint;
@@ -64,6 +71,7 @@ export interface KakaoMapProps {
   level?: number;
   fitBounds?: boolean;
   className?: string;
+  onViewportChange?: (viewport: MapViewport) => void;
   onMarkerClick?: (marker: KakaoMapMarker) => void;
 }
 
@@ -89,6 +97,7 @@ export function KakaoMap({
   fitBounds = true,
   className = "h-56 w-full",
   onMarkerClick,
+  onViewportChange,
 }: KakaoMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<KakaoMapInstance | null>(null);
@@ -111,6 +120,7 @@ export function KakaoMap({
     }
 
     let cancelled = false;
+    let removeViewportListener: (() => void) | undefined;
 
     loadKakaoMaps(apiKey)
       .then((maps) => {
@@ -125,7 +135,7 @@ export function KakaoMap({
           level,
           fitBounds,
           polylines.map((path) => path.length).join("."),
-          styledPolylines.map((line) => `${line.id}:${line.path.length}`).join("."),
+          !onViewportChange && styledPolylines.map((line) => `${line.id}:${line.path.length}`).join("."),
         ].join("|");
         const viewChanged = viewRef.current?.key !== viewKey;
         if (!mapRef.current) {
@@ -248,6 +258,18 @@ export function KakaoMap({
           map.setCenter(new maps.LatLng(focusPoint.lat, focusPoint.lng));
         }
         appliedFocusRef.current = focusPoint;
+
+        if (onViewportChange && maps.event && map.getBounds) {
+          const reportViewport = () => {
+            const bounds = map.getBounds();
+            const sw = bounds.getSouthWest();
+            const ne = bounds.getNorthEast();
+            onViewportChange({ south: sw.getLat(), west: sw.getLng(), north: ne.getLat(), east: ne.getLng() });
+          };
+          maps.event.addListener(map, "idle", reportViewport);
+          removeViewportListener = () => maps.event.removeListener(map, "idle", reportViewport);
+          reportViewport();
+        }
       })
       .catch(() => {
         if (!cancelled) {
@@ -257,8 +279,9 @@ export function KakaoMap({
 
     return () => {
       cancelled = true;
+      removeViewportListener?.();
     };
-  }, [apiKey, areas, center.lat, center.lng, fitBounds, focusPoint, level, markers, onMarkerClick, polylines, styledPolylines]);
+  }, [apiKey, areas, center.lat, center.lng, fitBounds, focusPoint, level, markers, onMarkerClick, onViewportChange, polylines, styledPolylines]);
 
   if (loadFailed) {
     return (
@@ -275,6 +298,7 @@ export function KakaoMap({
         areas={areas}
         styledPolylines={styledPolylines}
         onMarkerClick={onMarkerClick}
+        onViewportChange={onViewportChange}
         className={className}
       />
     );

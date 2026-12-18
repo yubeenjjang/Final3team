@@ -1,6 +1,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -11,6 +12,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from api.auth import state, tokens
 from api.realtime import chat_socket
 from api.repositories.chat import ChatRooms as PostgresChatRooms
+from api.routers.community import chat
+from api.schemas.companions import MeetingPlace
 from api.services.chat import ChatRooms
 from shared.db import session as sessions
 
@@ -202,3 +205,46 @@ def test_postgres_companion_helpers_share_transaction(client, database):
         assert send(host, room, "msg-after", "승인 후")["seq"] == 2
     assert client.post(f"{ROOMS}/{room}/leave", headers=member_auth).status_code == 403
     assert [row["seq"] for row in client.get(f"{ROOMS}/{room}/messages", headers=member_auth).json()["items"]] == [2]
+
+
+def test_direct_chat_place_suggestion_confirmation_and_peer_update(client, database, monkeypatch):
+    _, (_, bob, _, _), (a, b, _, outsider) = database
+    creation = client.post(ROOMS, headers=a, json={"type": "direct", "friend_id": str(bob)})
+    assert creation.status_code == 201
+    room = creation.json()["room_id"]
+    path = f"{ROOMS}/{room}/meeting-place"
+    place = {"name": "서울역 1번 출구", "address": "서울", "lat": 37.55, "lng": 126.97, "guide": None}
+    keyword = AsyncMock(return_value=place["name"])
+    monkeypatch.setattr(chat, "meeting_place_keyword", keyword)
+    monkeypatch.setattr(chat, "search_meeting_places", AsyncMock(return_value=[MeetingPlace(**place)]))
+    assert client.get(path, headers=b).json() == {"status": "undecided"}
+    assert client.get(path, headers=outsider).status_code == 403
+    assert client.put(path, headers=outsider, json=place).status_code == 403
+
+    with client.websocket_connect(connect_url(client, a)) as owner:
+        proposal = "서울역 1번 출구에서 만날까요?"
+        assert send(owner, room, "direct-place-1", proposal)["seq"] == 1
+    assert client.post(path + "/candidates", headers=outsider, json={"message_seq": 1}).status_code == 403
+    assert not keyword.called
+    for headers in (a, b):
+        result = client.post(path + "/candidates", headers=headers, json={"message_seq": 1})
+        assert result.status_code == 200
+        assert result.json()["items"] == [place]
+    keyword.assert_awaited_once_with(proposal)
+
+    with client.websocket_connect(connect_url(client, b)) as peer:
+        subscribe(peer, room, 0)
+        assert peer.receive_json()["seq"] == 1
+        saved = client.put(path, headers=a, json=place)
+        assert saved.status_code == 200
+        message = peer.receive_json()
+        assert message["room_id"] == room and message["seq"] == 2
+        assert message["msg_type"] == "system" and message["body"] == "만남 장소가 변경됐어요."
+
+    assert client.get(path, headers=a).json() == client.get(path, headers=b).json() == saved.json()
+    updated = client.put(path, headers=b, json={**place, "guide": "출구 앞에서 만나요."})
+    assert updated.status_code == 200
+    assert client.get(path, headers=a).json() == updated.json()
+    assert client.post(f"{ROOMS}/{room}/leave", headers=b).status_code == 200
+    assert client.put(path, headers=a, json=place).status_code == 403
+    assert client.get(path, headers=b).status_code == 403

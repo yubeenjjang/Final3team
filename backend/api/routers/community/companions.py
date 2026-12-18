@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from api.auth.tokens import unauthorized, uses_auth_db
 from api.deps import AuthenticatedSession, Authorization, CurrentUser, get_current_user
 from api.mocks.store import auth_lock
+from api.realtime import chat_socket as realtime
 from api.repositories.companions import CompanionReads, CompanionWrites
 from api.schemas import companions as schema
 from api.services import companion_rules as rules
@@ -171,7 +172,10 @@ async def decide_application(
 async def set_meeting_place(
     post_id: PostId, request: schema.MeetingPlace, session: UserSession,
 ) -> schema.MeetingPlaceUpdated:
-    return await session.write(lambda repo: repo.set_meeting_place(post_id, request))
+    saved = await session.write(lambda repo: repo.set_meeting_place(post_id, request))
+    if saved.notified_room:
+        await realtime.publish(realtime.room_topic(saved.notified_room))
+    return saved
 
 
 @router.get("/companion-posts/{post_id}/meeting-place")

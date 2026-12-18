@@ -36,6 +36,6 @@ python -m pytest backend/tests/agents/test_loghub_replay.py -q
 
 프록시 연결 오류는 외부 의존 서비스의 연결 실패 신호를 확인하는 공통 예제다. 팀 귀가 서비스의 공급원 지연·시간 초과와 관련된 상황을 설명할 수 있지만 이 템플릿 규칙을 W49의 p95·완료율·지속 조건 대신 사용하지 않는다. 감지 결과에서 실제 사건을 생성하거나 A19를 호출하지 않았다.
 
-강사 제출에 필요한 Excel 명세서, 로그 재생 캡처, 실제 팀 사건의 조치·정상 재검증·종료 화면은 아직 남아 있다. 예약 시험이나 장애 주입 종료를 복구 성공으로 집계하지 않는다. [Loghub 가이드](https://gt.isitsoft.kr/publicproj/aio-01d4-stu/src/branch/main/Lecture/FinalProject/Data/LogHub-PREPARE.md)에 따라 공통 감지 시험과 팀 복구 시험을 별도로 제출한다.
+강사 제출에 필요한 Excel 명세서, 로그 재생 캡처, 실제 팀 사건의 조치·정상 재검증·종료 화면은 아직 남아 있다. 예약 시험이나 장애 주입 종료를 복구 성공으로 집계하지 않는다. Loghub 가이드 — 강사 안내 문서(비공개)에 따라 공통 감지 시험과 팀 복구 시험을 별도로 제출한다.
 
 원본 출처: [Loghub](https://github.com/logpai/loghub). 연구·학술 사용 및 출처 표기 안내를 확인했다. 특정 버전 파일 링크는 표본 고정 파일을 기준으로 한다.

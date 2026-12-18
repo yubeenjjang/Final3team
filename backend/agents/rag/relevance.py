@@ -4,6 +4,8 @@ import json
 import re
 from urllib import request
 
+from api.services.api_call_status import observe_sync_call
+
 
 _PROMPT = """질문별로 사용자가 필요로 하는 정보를 직접 다루는 근거의 passage_id 값을 그대로 선택하세요.
 문단 제목과 본문을 모두 확인하세요. 후보의 입력 순서나 비슷한 명사만으로 판단하지 마세요.
@@ -57,20 +59,21 @@ def select_relevant_candidate(question: str, groups: dict[str, list[dict]], *,
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         method="POST",
     )
-    with urlopen(req, timeout=7) as response:
-        body = json.load(response)
-    texts = [item.get("text") for output in body.get("output", []) if output.get("type") == "message"
-             for item in output.get("content", []) if item.get("type") == "output_text"]
-    if body.get("status") != "completed" or len(texts) != 1 or not isinstance(texts[0], str):
-        raise ValueError("incomplete relevance response")
-    selected = json.loads(texts[0])
-    if not isinstance(selected, dict) or set(selected) != set(groups):
-        raise ValueError("invalid relevance categories")
-    valid = {}
-    for category, ident in selected.items():
-        if ident is None:
-            continue
-        if ident not in ids[category]:
-            raise ValueError("invalid relevance passage ID")
-        valid[category] = ids[category].index(ident)
-    return valid
+    with observe_sync_call("openai"):
+        with urlopen(req, timeout=7) as response:
+            body = json.load(response)
+        texts = [item.get("text") for output in body.get("output", []) if output.get("type") == "message"
+                 for item in output.get("content", []) if item.get("type") == "output_text"]
+        if body.get("status") != "completed" or len(texts) != 1 or not isinstance(texts[0], str):
+            raise ValueError("incomplete relevance response")
+        selected = json.loads(texts[0])
+        if not isinstance(selected, dict) or set(selected) != set(groups):
+            raise ValueError("invalid relevance categories")
+        valid = {}
+        for category, ident in selected.items():
+            if ident is None:
+                continue
+            if ident not in ids[category]:
+                raise ValueError("invalid relevance passage ID")
+            valid[category] = ids[category].index(ident)
+        return valid

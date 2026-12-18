@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from datetime import datetime, timedelta
 import math
+import re
 from typing import Any
 
 
@@ -24,6 +26,24 @@ def _baseline_facts(value: Any) -> dict[str, int | float] | None:
     if not metrics.get("offered_requests") or "p95_ms" not in metrics:
         return None
     return metrics
+
+
+def _baseline_evidence(value: Mapping[str, Any]) -> dict[str, Any]:
+    refs = value.get("metric_ids")
+    if (
+        not isinstance(refs, list) or len(refs) != 3
+        or any(not isinstance(ref, str) or not re.fullmatch(r"rqm_[0-9]+", ref) for ref in refs)
+        or len(set(refs)) != 3
+    ):
+        return {}
+    try:
+        start, end = (datetime.fromisoformat(value[key]) for key in ("from", "to"))
+        if start.utcoffset() is None or end.utcoffset() is None or end - start != timedelta(seconds=30):
+            return {}
+    except (KeyError, TypeError, ValueError):
+        return {}
+    return {"complete": True, "from": start.isoformat(), "to": end.isoformat(), "metric_ids": list(refs)}
+
 
 _IMPACT_COUNTS = ("offered_requests", "valid_completed_count", "rejections", "timeouts")
 
@@ -86,7 +106,8 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
                "queue_depth", "inflight_max", "upstream_status", "sample_count",
                "threshold_exceeded_for_s", "configured_concurrency_limit", *_IMPACT_COUNTS)
     facts = {key: incident[key] for key in allowed if key in incident}
-    baseline = _baseline_facts(incident.get("baseline_30s"))
+    baseline_input = incident.get("baseline_30s")
+    baseline = _baseline_facts(baseline_input)
     if baseline is not None:
         facts["baseline_30s"] = baseline
     p95 = incident.get("p95_ms")
@@ -148,6 +169,8 @@ def diagnose_route_overload(incident: Mapping[str, Any], judge: Judge) -> dict[s
     ):
         return {"incident_id": incident_id, "decision": "defer",
                 "reason": "unsupported_cause", "evidence_refs": [metric_id]}
+    if baseline is not None and isinstance(baseline_input, Mapping):
+        facts = {**facts, "baseline_30s": {**baseline, **_baseline_evidence(baseline_input)}}
     return {"incident_id": incident_id, "decision": "diagnosed", "cause": cause,
             "reason": str(result.get("reason", ""))[:300], "facts": facts,
             "evidence_refs": [metric_id], "impact": impact}

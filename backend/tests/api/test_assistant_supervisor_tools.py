@@ -197,3 +197,40 @@ def test_process_local_api_accepts_replay_and_checks_conversation(client, monkey
     assert expired.used_tools == [UsedTool(tool="get_route_request_status", ok=False,
                                            error_code="ROUTE_ACCESS_EXPIRED")]
     assert seen == [(202, route_id), (202, route_id), (200, route_id), (200, route_id), (403, None), (401, None)]
+
+
+def test_sentence_destination_routes_from_verified_named_festival(monkeypatch):
+    from urllib.parse import parse_qs
+
+    from agents.rag import assistant_chat
+
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+    monkeypatch.setattr(assistant_chat, "occurrence_answer", lambda **_: pytest.fail("route used RAG"))
+    query = AssistantRequest(request_id="test-painters-return", conversation_id="cv_123456",
+                             message="페인터즈 축제가 끝나고 집에 가는 방법 알려줘. 축제주소에서 강남역으로 갈거야")
+    query = assistant_destination.with_inferred_destination(query)
+    assert query.context.destination.query == "강남역"
+    assert "강남역" not in query.message
+
+    def fake_http(request, _timeout):
+        url = urlsplit(request.full_url)
+        details = {"festival_id": "fst_000001", "name": "페인터즈", "source": "tourapi",
+                   "last_synced_at": "2026-12-17T12:00:00+09:00", "venue_name": "공연장",
+                   "lat": 37.56, "lng": 126.97}
+        if url.path.endswith("/festivals"):
+            assert parse_qs(url.query)["q"] == ["페인터즈"]
+            return 200, {}, {"items": [details]}
+        if url.path.endswith("/festivals/fst_000001"):
+            return 200, {}, details
+        assert url.path == RETURN_PATH
+        body = json.loads(request.data)
+        assert body["festival_id"] == "fst_000001"
+        assert body["destination"]["query"] == "강남역"
+        return 202, {}, {"route_request_id": ROUTE_ID, "route_status": "queued"}
+
+    monkeypatch.setattr(tools, "_http_transport", fake_http)
+    monkeypatch.setattr(assistant_runner, "_festival_runner", _unused_festival)
+    result = assistant_runner.get_runner().run(RunInput("run_123456", query), Mock())
+    assert result.route_request_id == ROUTE_ID
+    assert result.selected_festival_id == "fst_000001"
+    assert [tool.tool for tool in result.used_tools] == ["search_festivals", "request_return_route"]

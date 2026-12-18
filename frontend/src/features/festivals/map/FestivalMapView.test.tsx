@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as fallbackMap from "@/components/OpenStreetMap";
 import { FestivalMapView } from "./FestivalMapView";
 import { parseMapSelection } from "./selection";
 
@@ -499,6 +500,52 @@ describe("FestivalMapView", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect(message).not.toBeInTheDocument();
+  });
+
+  it("reloads roads after the viewport moves or zooms and only while the layer is enabled", async () => {
+    const requests: URL[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname.endsWith("/crowd-map") && url.searchParams.get("include_roads") === "true") {
+        requests.push(url);
+        return Response.json({ layers: { population: { features: [] }, road_traffic: { status: "ok", features: [] } } });
+      }
+      if (url.pathname.endsWith("/festivals")) {
+        return Response.json({ items: [{
+          festival_id: "fst_map_roads", name: "청계광장 축제", region_code: "SEOUL",
+          lat: 37.57, lng: 126.98, event_status: "ongoing",
+          start_date: "2026-12-01", end_date: "2026-12-31",
+        }] });
+      }
+      return Response.json({ status: "ok", items: [], areas: [] });
+    }) as unknown as typeof fetch;
+
+    const map = vi.spyOn(fallbackMap, "OpenStreetMap").mockImplementation(({ onViewportChange }) => (
+      <>
+        <button type="button" onClick={() => onViewportChange?.({ south: 37.54, west: 126.94, north: 37.59, east: 127 })}>지도 이동</button>
+        <button type="button" onClick={() => onViewportChange?.({ south: 37.56, west: 126.96, north: 37.58, east: 126.99 })}>지도 확대</button>
+      </>
+    ));
+    try {
+      render(<FestivalMapView />);
+      const toggle = await screen.findByRole("button", { name: "도로" });
+      fireEvent.click(screen.getByRole("button", { name: "지도 이동" }));
+      expect(requests).toHaveLength(0);
+      fireEvent.click(toggle);
+      await waitFor(() => expect(requests).toHaveLength(1));
+      expect(Object.fromEntries(requests[0].searchParams)).toMatchObject({
+        south: "37.54", west: "126.94", north: "37.59", east: "127", include_population: "false",
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "지도 확대" }));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      expect(Object.fromEntries(requests[1].searchParams)).toMatchObject({
+        south: "37.56", west: "126.96", north: "37.58", east: "126.99",
+      });
+    } finally {
+      cleanup();
+      map.mockRestore();
+    }
   });
 
   it("ignores invalid map query values", () => {

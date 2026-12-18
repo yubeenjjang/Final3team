@@ -5,11 +5,14 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.providers.traffic_incidents import utic_enabled
 from shared.db.session import service_db_session
+
+from . import api_call_status
 
 Mode = Literal["live", "mock", "not_configured", "worker", "unused"]
 Observation = Literal["unknown", "running", "success", "partial", "failed", "unavailable"]
@@ -21,14 +24,15 @@ class IntegrationStatus(BaseModel):
     feature: str
     mode: Mode
     observation: Observation = "unknown"
+    last_checked_at: datetime | None = None
     last_collection_success_at: datetime | None = None
 
 
 _COLLECTION_STATUS = text("""
-    SELECT source.source_id, source.last_success_at, latest.status
+    SELECT source.source_id, source.last_success_at, latest.status, COALESCE(latest.ended_at, latest.started_at)
     FROM public.data_sources AS source
     LEFT JOIN LATERAL (
-        SELECT job.status
+        SELECT job.status, job.ended_at, job.started_at
         FROM public.ingestion_jobs AS job
         WHERE job.source_id = source.source_id
         ORDER BY job.started_at DESC, job.job_id DESC
@@ -83,7 +87,7 @@ def _configured_integrations() -> list[IntegrationStatus]:
         )),
         ("seoul_incident", "서울시 TOPIS", "교통 돌발", _mode(traffic_incidents, seoul_key)),
         ("utic", "UTIC", "전국 교통 돌발", _mode(
-            traffic_incidents and utic_enabled(), "UTIC_API_KEY", disabled="not_configured",
+            utic_enabled(), "UTIC_API_KEY", disabled="not_configured",
         )),
         ("seoul_bus", "서울시 버스", "서울 버스 도착", _mode(public_transit, public_key)),
         ("seoul_elevator", "서울교통공사", "지하철 승강기 가동현황", _mode(
@@ -117,8 +121,24 @@ def list_integrations() -> list[IntegrationStatus]:
         for item in collections.values():
             item.observation = "unavailable"
     else:
-        for source_id, last_success_at, status in rows:
+        for source_id, last_success_at, status, checked_at in rows:
             item = collections[source_id]
             item.observation = status or "unknown"
             item.last_collection_success_at = last_success_at
+            item.last_checked_at = checked_at
+    tracked = {
+        item.id: item for item in integrations
+        if item.id in api_call_status.TRACKED and item.mode in ("live", "worker")
+    }
+    if tracked:
+        try:
+            recent = api_call_status.read_results()
+        except (RedisError, OSError, ValueError):
+            for item in tracked.values():
+                item.observation = "unavailable"
+        else:
+            for provider, (status, checked_at) in recent.items():
+                if provider in tracked:
+                    tracked[provider].observation = status
+                    tracked[provider].last_checked_at = checked_at
     return integrations

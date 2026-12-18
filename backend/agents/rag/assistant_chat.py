@@ -30,10 +30,10 @@ from shared.db import session as sessions
 _NO_EVIDENCE = "현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다."
 _UNAVAILABLE = "안내 문서를 지금 확인할 수 없어요. 잠시 후 다시 시도해 주세요."
 _INTENTS = {
-    "companion_safety": r"동행.{0,32}(?:돈|송금|입금|티켓값|참가비|차를|차에|따라|몰래|촬영|협박|강요|연락|외진|신체접촉|믿고|개인정보|전화번호|집 주소|재촉|안전)|"
+    "companion_safety": r"동행.{0,32}(?:주의\s*사항|돈|송금|입금|티켓값|참가비|차를|차에|따라|몰래|촬영|협박|강요|연락|외진|신체접촉|믿고|개인정보|전화번호|집 주소|재촉|안전)|"
                         r"(?:상대(?:방)?|처음 만난).{0,32}(?:따라|몰래|촬영|송금|강요|외진|협박)|인증된 회원.{0,18}믿고|동행.{0,24}입금|"
                         r"(?:같이|함께)\s*가자는\s*사람.{0,35}(?:돈|송금|입금|보내)",
-    "festival_safety": r"인파|군중|낙뢰|(?:축제장|야외 축제|인파|군중|천둥|번개).{0,32}(?:몰리|밀집|잃어버|피하|대피|쓰러|천둥|번개|안전|어떻게 해야)|안전수칙|"
+    "festival_safety": r"(?:축제(?:장)?에?\s*(?:가서|갈\s*때)|행사장).{0,16}주의\s*사항|인파|군중|낙뢰|(?:축제장|야외 축제|인파|군중|천둥|번개).{0,32}(?:몰리|밀집|잃어버|피하|대피|쓰러|천둥|번개|안전|어떻게 해야)|안전수칙|"
                        r"(?:놀이기구|회전목마).{0,25}(?:안전|주의)|한랭질환|동상.{0,16}(?:응급|예방|대처)",
     "accessibility": r"(?:휠체어|교통약자|할머니|할아버지|임산부|수유실|유모차|부모님|유아|아기).{0,45}(?:어떻게|뭘|확인|주의|이용|이동|편의|갈 수|가려|환승)|수유실|기저귀|젖\s*먹|서울동행맵|장애인\s*콜택시",
     "app_guide": r"(?:놀다가|이 앱|앱에서).{0,32}(?:어떻게|할 수|신고|차단|저장|보관|사용)|"
@@ -45,7 +45,7 @@ _CROWD_DENSITY = re.compile(r"인파|군중|사람.{0,12}몰|관람객.{0,12}많
 _EARLY_CROWD = re.compile(r"부딪|붐비|걸음.{0,12}느려|몰리기 시작|몸.{0,8}밀착")
 _CROWD_DANGER = re.compile(r"압박|호흡|숨.{0,8}(?:못|막|쉬)|넘어|갇|움직.{0,12}(?:못|않)|(?:걷|이동).{0,10}(?:못|어렵)")
 _SEVERE_CROWD_SECTION = re.compile(r"군중 압박|호흡 공간|군중 속 넘어짐")
-_LIVE = re.compile(r"혼잡도|현재 날씨|지금 날씨|귀갓길|귀가 경로|가는 길|축제 추천")
+_LIVE = re.compile(r"혼잡도|날씨|기온|강수|귀갓길|귀가 경로|가는 길|축제 추천")
 _SEOUL_ACCESSIBILITY = re.compile(r"서울동행맵|(?<![가-힣])서울(?:시|특별시)?(?:에서|의|\s+(?:지하철|역사|교통|지역|장애인))")
 # Display user-facing, reviewed advice, leaving curation notes and internal references in the DB.
 _PUBLIC_NOTE = re.compile(
@@ -63,7 +63,10 @@ def classify_knowledge(question: str) -> tuple[str, ...]:
     # can only answer when the user is asking about the risks of disclosure.
     if _asks_about_data_export(question):
         return ("app_guide",)
-    return tuple(category for category, pattern in _INTENTS.items() if re.search(pattern, question))
+    categories = tuple(category for category, pattern in _INTENTS.items() if re.search(pattern, question))
+    if not categories and re.search(r"날씨|기온|강수", question) and re.search(r"주의\s*사항|안전\s*수칙", question):
+        return ("festival_safety",)
+    return categories
 
 
 def _matches_crowd_severity(question: str, candidate: dict) -> bool:
@@ -265,8 +268,19 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
         return AgentResult(answer=notice)
     if os.environ.get("ASSISTANT_RAG_ENABLED", "").lower() != "true":
         return festival.run(job, step)
+    context = job.query.context
+    if context.destination is not None or context.route_request_id:
+        from agents.conversation_memory import ConversationMemory
+        from agents.user_handoff import prepare_user_handoff
+
+        intent = prepare_user_handoff(
+            question, ConversationMemory(festival_id=context.festival_id),
+            route_request_id=context.route_request_id,
+        )
+        if intent is not None and intent.intent in {"route", "route_status"}:
+            return festival.run(job, step)
     categories = classify_knowledge(question)
-    festival_id = job.query.context.festival_id
+    festival_id = context.festival_id
     needs_live = bool(_LIVE.search(question))
     occurrence = None
     if _festival_guide_question(question, festival_id):
@@ -295,6 +309,8 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
         tool.tool in ("request_return_route", "get_route_request_status") for tool in live.used_tools
     )):
         return live
+    if live and live.selected_festival_id:
+        festival_id = live.selected_festival_id
     result = occurrence or approved_knowledge(question, categories, festival_id)
     if live is None or live.answer is None or live.error_code:
         return result
