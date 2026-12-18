@@ -226,6 +226,7 @@ def test_mock_companion_room_list_uses_current_post_details(client, clock):
         "room_id": created["room_id"], "room_type": "companion", "name": None, "status": "active",
         "last_message_at": None, "unread_count": 0, "my_status": "joined",
         "peer_display_name": None, "festival_name": festival_name, "meet_at": MEET_AT,
+        "companion_post_id": created["post_id"], "can_edit_meeting_place": True,
     }
 
     changed = (datetime.fromisoformat(MEET_AT) + timedelta(minutes=30)).isoformat()
@@ -233,8 +234,12 @@ def test_mock_companion_room_list_uses_current_post_details(client, clock):
     assert client.get(path, headers=member).json()["items"][0]["meet_at"] == changed
     with companions.memory.lock:
         companions.memory.posts[created["post_id"]].hidden = True
-    assert client.get(path, headers=member).json()["items"] == [{**room, "festival_name": None, "meet_at": None}]
-    assert client.get(path, headers=owner).json()["items"] == [{**room, "meet_at": changed}]
+    hidden_room, = client.get(path, headers=member).json()["items"]
+    assert hidden_room["festival_name"] is None and hidden_room["meet_at"] is None
+    assert "companion_post_id" not in hidden_room
+    assert client.get(path, headers=owner).json()["items"] == [
+        {**room, "meet_at": changed, "can_edit_meeting_place": True},
+    ]
 
 
 def test_mock_validates_kst_schedule_and_auto_ends(client, clock):
@@ -303,3 +308,39 @@ def test_blocks_prevent_apply_and_approve_in_either_direction(client, clock, aut
     assert client.get(f"{POSTS}/{first['post_id']}", headers=owner_headers).json()["approved_count"] == 0
     assert client.delete(f"/api/v1/me/blocks/{target}", headers=actor).status_code == 204
     assert client.post(approve, headers=owner_headers).json()["status"] == "approved"
+
+
+
+def test_meeting_place_update_from_chat_is_visible_to_approved_member(client, clock):
+    owner, _, _ = register_and_login(client, "Owner")
+    member, _, _ = register_and_login(client, "Member")
+    outsider, _, _ = register_and_login(client, "Outsider")
+    created = client.post(POSTS, headers=owner, json=post_body()).json()
+    post_id, room_id = created["post_id"], created["room_id"]
+    detail = f"{POSTS}/{post_id}"
+    place = f"{detail}/meeting-place"
+    application = client.post(f"{detail}/applications", headers=member).json()["application_id"]
+    assert client.post(f"{APPLICATIONS}/{application}/approve", headers=owner).status_code == 200
+
+    candidates = f"/api/v1/chat-rooms/{room_id}/meeting-place/candidates"
+    assert_error(client.post(candidates, headers=outsider, json={"query": "광화문역"}), 403, "FORBIDDEN")
+    assert_error(client.put(place, headers=outsider, json={"name": "광화문역"}), 403, "FORBIDDEN")
+    payload = {"name": "광화문역", "address": "서울 종로구"}
+    saved = client.put(place, headers=member, json=payload)
+    assert saved.status_code == 200
+    assert set(saved.json()) == {"post_id", "updated_at"}
+    selected = client.get(place, headers=member).json()
+    assert {key: selected[key] for key in payload} == payload
+    assert_error(client.get(place, headers=outsider), 403, "FORBIDDEN")
+
+    history = f"/api/v1/chat-rooms/{room_id}/messages"
+    messages = client.get(history, headers=member).json()["items"]
+    assert any(item["msg_type"] == "system" and item["body"] == "만남 장소가 변경됐어요." for item in messages)
+    assert client.put(place, headers=owner, json=payload).json() == saved.json()
+    assert client.get(history, headers=member).json()["items"] == messages
+    change = {"name": "명동역", "address": "서울 중구"}
+    assert client.put(place, headers=member, json=change).status_code == 200
+    assert client.get(place, headers=owner).json()["name"] == "명동역"
+    assert len(client.get(history, headers=member).json()["items"]) == len(messages) + 1
+    assert client.post(f"{detail}/end", headers=owner).status_code == 200
+    assert_error(client.put(place, headers=member, json=payload), 409, "POST_CLOSED")

@@ -72,10 +72,13 @@ describe("Companions screens", () => {
   afterEach(() => {
     cleanup();
     globalThis.fetch = originalFetch;
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
   it("searches festivals in the write form and presets the festival meeting date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-27T01:00:00.000Z"));
     setAuthSession({
       accessToken: "token-a",
       refreshToken: "token-r",
@@ -143,6 +146,8 @@ describe("Companions screens", () => {
   });
 
   it("opens the write form with the linked festival selected", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-27T01:00:00.000Z"));
     setAuthSession({
       accessToken: "token-a",
       refreshToken: "token-r",

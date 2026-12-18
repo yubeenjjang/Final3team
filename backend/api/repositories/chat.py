@@ -375,7 +375,10 @@ async def list_rooms(db: AsyncSession, user_id: UUID, selected: RoomFilter) -> l
     rows = (await db.execute(text("""
         SELECT r.room_id, r.room_type, r.name, r.status, stats.last_message_at,
                stats.unread_count, m.status AS my_status,
-               peer.peer_display_name, f.title AS festival_name, cp.meet_at
+               peer.peer_display_name, f.title AS festival_name, cp.meet_at,
+               CASE WHEN m.status = 'joined' THEN cp.post_id END AS companion_post_id,
+               COALESCE(m.status = 'joined' AND m.joined_at IS NOT NULL AND r.status = 'active'
+                        AND cp.status IN ('open','full'), false) AS can_edit_meeting_place
         FROM public.chat_rooms r JOIN public.chat_members m USING (room_id)
         CROSS JOIN LATERAL (
             SELECT max(c.created_at) AS last_message_at, count(*) FILTER (WHERE c.seq > m.last_read_seq AND c.sender_id IS DISTINCT FROM :uid) AS unread_count
@@ -399,7 +402,11 @@ async def list_rooms(db: AsyncSession, user_id: UUID, selected: RoomFilter) -> l
         END
         ORDER BY stats.last_message_at DESC NULLS LAST, r.created_at DESC, r.room_id
     """), {"uid": user_id, "selected": selected})).mappings().all()
-    return [dict(row) for row in rows]
+    items = [dict(row) for row in rows]
+    for item in items:
+        if item["companion_post_id"] is None:
+            del item["companion_post_id"], item["can_edit_meeting_place"]
+    return items
 
 
 _NOTIFICATION_TTL = "created_at > statement_timestamp() - interval '2160 hours'"

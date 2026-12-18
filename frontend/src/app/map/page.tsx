@@ -1,10 +1,10 @@
 import { FestivalMapView } from "@/features/festivals/map/FestivalMapView";
-import { parseMapSelection } from "@/features/festivals/map/selection";
+import { parseMeetingMapPlace, parseMapSelection } from "@/features/festivals/map/selection";
 
 export default async function MapPage({
   searchParams,
 }: {
-  searchParams: Promise<{ festival?: string; group?: string; category?: string }>;
+  searchParams: Promise<{ festival?: string; group?: string; category?: string; meeting_name?: string; meeting_address?: string; meeting_lat?: string; meeting_lng?: string }>;
 }) {
   const params = await searchParams;
   const selection = parseMapSelection({
@@ -14,6 +14,7 @@ export default async function MapPage({
   });
   return (
     <FestivalMapView
+      initialMeetingPlace={parseMeetingMapPlace(params)}
       initialFestivalId={selection.festivalId}
       initialGroup={selection.group}
       initialCategory={selection.category}

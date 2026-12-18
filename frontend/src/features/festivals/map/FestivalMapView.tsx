@@ -47,6 +47,8 @@ import {
 import { crowdPolygons, roadLines } from "./crowdLayer";
 import { activeTrafficIncidents, INCIDENT_LABELS, INCIDENT_SOURCES } from "./incidentLayer";
 
+import type { MeetingMapPlace } from "./selection";
+
 type LocatedFestival = FestivalListItem & { lat: number; lng: number };
 
 function hasLocation(festival: FestivalListItem): festival is LocatedFestival {
@@ -110,6 +112,7 @@ const FACILITY_EXTRA_LABELS: Record<string, string> = {
 };
 
 interface FestivalMapViewProps {
+  initialMeetingPlace?: MeetingMapPlace | null;
   initialFestivalId?: string | null;
   initialGroup?: FacilityGroup;
   initialCategory?: FacilityCategory | "all";
@@ -125,10 +128,12 @@ function defaultMapFestival(festivals: LocatedFestival[]): LocatedFestival | und
 }
 
 export function FestivalMapView({
+  initialMeetingPlace = null,
   initialFestivalId = null,
   initialGroup = "transport",
   initialCategory = "all",
 }: FestivalMapViewProps = {}) {
+  const [showMeetingPlace, setShowMeetingPlace] = useState(Boolean(initialMeetingPlace));
   const [festivals, setFestivals] = useState<LocatedFestival[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialFestivalId);
   const [loading, setLoading] = useState(true);
@@ -509,6 +514,8 @@ export function FestivalMapView({
   }, [facilityGroup, festivalMarkerSelected, selected, selectedClusterId, selectedFacilityId, visibleFacilities]);
 
   const handleMarkerClick = useCallback((marker: KakaoMapMarker) => {
+    if (marker.id === "companion-meeting") { setShowMeetingPlace(true); return; }
+    setShowMeetingPlace(false);
     if (marker.id?.startsWith("incident:")) {
       setSelectedIncidentId(marker.id);
       incidentPanelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
@@ -665,7 +672,13 @@ export function FestivalMapView({
     selected: id === selectedIncidentId,
   }));
   const showIncidentMarkers = incidentLayerEnabled && incidentMarkers.length > 0;
-  const allMapMarkers = showIncidentMarkers ? [...mapMarkers, ...incidentMarkers] : mapMarkers;
+  const meetingPoint = showMeetingPlace ? initialMeetingPlace : null;
+  const allMapMarkers: KakaoMapMarker[] = [
+    ...mapMarkers,
+    ...(showIncidentMarkers ? incidentMarkers : []),
+    ...(initialMeetingPlace ? [{ ...initialMeetingPlace, id: "companion-meeting", title: initialMeetingPlace.name,
+      label: "만남", caption: initialMeetingPlace.name, variant: "safety" as const, selected: showMeetingPlace }] : []),
+  ];
   let incidentMessage = "";
   if (incidents === null) {
     incidentMessage = "주변 교통 돌발상황을 확인하고 있어요.";
@@ -702,6 +715,17 @@ export function FestivalMapView({
 
   return (
     <div className="space-y-4 px-4 pb-4 pt-3">
+      {initialMeetingPlace ? (
+        <section aria-label="동행 만남 장소" className="rounded-card border border-brand/20 bg-brand-soft p-4">
+          <p className="text-xs font-bold text-brand">동행 만남 장소</p>
+          <h1 className="mt-1 font-bold">{initialMeetingPlace.name}</h1>
+          <p className="mt-1 text-sm text-muted">{initialMeetingPlace.address}</p>
+          <button type="button" className="mt-2 text-sm font-semibold text-brand underline"
+            onClick={() => setShowMeetingPlace((value) => !value)}>
+            {showMeetingPlace ? "축제 중심으로 보기" : "만남 장소 중심으로 보기"}
+          </button>
+        </section>
+      ) : null}
       <section aria-label="지도 검색" className="relative z-30">
         <label className="relative block">
           <span className="sr-only">축제명 또는 장소 검색</span>
@@ -990,21 +1014,21 @@ export function FestivalMapView({
           <section aria-label="축제 위치 지도" className="relative">
             {kakaoKey ? (
               <KakaoMap
-                center={selected}
-                focusPoint={mapFocus}
+                center={meetingPoint ?? selected}
+                focusPoint={meetingPoint ?? mapFocus}
                 markers={allMapMarkers}
                 areas={overlayAreas}
                 styledPolylines={roadLayerEnabled ? roadStyledLines : []}
                 onMarkerClick={handleMarkerClick}
                 level={4}
-                fitBounds={showIncidentMarkers}
+                fitBounds={!meetingPoint && showIncidentMarkers}
                 className="h-[420px] w-full sm:h-[480px]"
               />
             ) : (
               <OpenStreetMap
-                center={selected}
-                focusPoint={mapFocus}
-                title={selectedFacility?.name ?? selected.name}
+                center={meetingPoint ?? selected}
+                focusPoint={meetingPoint ?? mapFocus}
+                title={meetingPoint?.name ?? selectedFacility?.name ?? selected.name}
                 initialZoom={showIncidentMarkers ? 13 : 14}
                 markers={allMapMarkers.map((marker) => ({
                   ...marker,
