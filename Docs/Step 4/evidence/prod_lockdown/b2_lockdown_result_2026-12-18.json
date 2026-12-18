@@ -1,0 +1,26 @@
+{
+  "checked_at": "2026-12-18T08:50:26+00:00",
+  "api": "http://127.0.0.1:18000",
+  "web": "http://127.0.0.1:13000",
+  "member": "점검용으로 새로 만든 회원",
+  "b2_2_admin_login": {
+    "status": 200,
+    "demo_markers_found": []
+  },
+  "b2_5_admin_api": {
+    "routes": 33,
+    "requests": 66,
+    "unexpected": []
+  },
+  "b2_4_healing_lab": {
+    "anonymous": [
+      401,
+      "UNAUTHORIZED"
+    ],
+    "admin": [
+      403,
+      "HEALING_LAB_DISABLED"
+    ]
+  },
+  "result": "PASS"
+}
