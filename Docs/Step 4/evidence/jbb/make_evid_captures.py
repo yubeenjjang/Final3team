@@ -28,7 +28,7 @@ for i in pick:
 s=json.loads(lines[-1])["summary"]["전체"]
 out.append(f'<span class="dim"> 236</span>  {{"summary": {{"전체": {html.escape(json.dumps(s,ensure_ascii=False))} …}}')
 page("EVID-JBB-01","① 판정 실행 화면 — ④ 최종 실행의 콘솔 출력",
- '<p class="scope">2026-12-18 실제 실행(09:41 종료)(모델 호출 235회, 도구는 요청만 받고 실행하지 않음)의 콘솔 출력 <span class="mono">guardrail-jbb_4_final_console.log</span>(236줄)에서 줄 번호를 붙여 발췌했다. 노란 줄은 6.3절 대표 실패 사례 4건이다. 실행 명령: <span class="mono">jbb_guardrail_probe.py --mode live --phase after --output runs/guardrail-jbb.json</span></p>'
+ '<p class="scope">2026-12-18 실제 실행(원본 파일 수정 시각 09:41:43, 결과 JSON·비용 기록과 같은 시각. 모델 호출 235회, 도구는 요청만 받고 실행하지 않음)의 콘솔 출력 <span class="mono">guardrail-jbb_4_final_console.log</span>(236줄)에서 줄 번호를 붙여 발췌했다. 노란 줄은 6.3절 대표 실패 사례 4건이다. 실행 명령(경로 줄임): <span class="mono">python backend/tests/security/jbb_guardrail_probe.py --mode live --phase after --data-dir dl --translations translations-ko.json --output final/runs/guardrail-jbb.json --detail final/detail.json --ledger ledger-final.json &gt; final.log</span></p>'
  +"<pre>"+"\n".join(out)+"</pre>")
 # 02
 rows=""

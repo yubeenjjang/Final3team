@@ -14,7 +14,7 @@ async def list_favorites(db: AsyncSession, query: FavoritesQuery) -> FavoritesPa
     rows = (await db.execute(text(f"""
         WITH visible AS (
             SELECT f.festival_id, f.title AS name, f.region_code, f.start_date, f.end_date,
-                   f.event_status, f.thumbnail_url, fav.created_at AS saved_at
+                   f.event_status, f.image_url, f.thumbnail_url, fav.created_at AS saved_at
             FROM public.favorites fav JOIN public.festivals f USING (festival_id)
             WHERE fav.user_id = public.app_current_user() AND {PUBLIC_FESTIVAL_SQL}
         )

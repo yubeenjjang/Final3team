@@ -12,6 +12,7 @@ from api.providers.festival_source import FestivalSource
 from api.providers.transit_arrivals import (
     BusType, LastDeparture, distance_m, last_service_flag, seoul_bus_crowding, seoul_bus_type, seoul_items, service_day,
 )
+from api.services.api_call_status import record_result
 
 MATCH_DISTANCE_M = 30
 CACHE_TTL_S = 60
@@ -186,8 +187,14 @@ async def read_bus_boarding(client: FestivalSource, stop: BoardingStop) -> BusBo
     key = sha256(repr(stop).encode()).hexdigest()
 
     async def bounded_load() -> tuple[tuple[BusArrival, ...], str]:
-        async with asyncio.timeout(LOOKUP_TIMEOUT_S):
-            return await load()
+        try:
+            async with asyncio.timeout(LOOKUP_TIMEOUT_S):
+                result = await load()
+        except Exception:
+            await record_result("bus_crowd", "failed")
+            raise
+        await record_result("bus_crowd", "success")
+        return result
 
     arrivals, last_time = await client.cached("route_bus_crowding", key, CACHE_TTL_S, bounded_load)
     return BusBoarding(arrivals, _last_departure(last_time, service_day(client.now())))

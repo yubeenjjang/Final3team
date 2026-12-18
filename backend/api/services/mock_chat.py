@@ -13,6 +13,7 @@ from api.repositories.chat import (
     blocked, companion_room_id, forbidden, invalid_state, invitees, not_friends, read_only,
 )
 from api.schemas.chat import Action, DirectRoom, GroupRoom, PAGE_SIZE, RoomFilter
+from api.schemas.companions import MeetingPlace, MeetingPlaceDetail, MeetingPlaceUndecided
 
 
 def now() -> datetime:
@@ -37,6 +38,7 @@ class Room:
     members: dict[UUID, Member] = field(default_factory=dict)
     messages: list[dict] = field(default_factory=list)
     sent: dict[tuple[UUID, str], tuple[int, int]] = field(default_factory=dict)
+    meeting_place: MeetingPlaceDetail | None = None
 
 
 class MockChatRooms:
@@ -222,6 +224,29 @@ class MockChatRooms:
                 "body": body, "created_at": now(),
             })
             return message_id, seq, True
+
+    def get_direct_meeting_place(self, user_id: UUID, room_id: str) -> MeetingPlaceDetail | MeetingPlaceUndecided:
+        with self.lock:
+            room = self._room(room_id)
+            if room.room_type != "direct" or self._access(room_id, user_id)[1]:
+                raise forbidden()
+            return room.meeting_place or MeetingPlaceUndecided()
+
+    def set_direct_meeting_place(self, user_id: UUID, room_id: str, place: MeetingPlace) -> MeetingPlaceDetail:
+        with self.lock:
+            room = self._room(room_id)
+            status, denied = self._access(room_id, user_id)
+            if room.room_type != "direct" or denied:
+                raise forbidden()
+            if status != "active":
+                raise read_only()
+            updated_at = now()
+            room.meeting_place = MeetingPlaceDetail(**place.model_dump(), updated_at=updated_at)
+            room.messages.append({
+                "message_id": next(self.ids), "seq": len(room.messages) + 1, "sender_id": None,
+                "msg_type": "system", "body": "만남 장소가 변경됐어요.", "created_at": updated_at,
+            })
+            return room.meeting_place
 
     def _visible(self, room_id: str, user_id: UUID) -> list[dict]:
         if self._access(room_id, user_id)[1]:

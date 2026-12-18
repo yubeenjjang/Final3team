@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HomePage from "@/app/page";
 import ReturnRoutePage from "@/app/routes/return/page";
 import { FestivalAiPrompt } from "@/features/festivals/detail/FestivalAiPrompt";
+import { AssistantHub } from "./AssistantHub";
 import { AssistantPrompt } from "./AssistantPrompt";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
 vi.mock("@/components/KakaoMap", () => ({ KakaoMap: () => null }));
 
 const fetchApi = vi.fn<typeof fetch>();
@@ -95,6 +97,56 @@ describe("F9 assistant flow", () => {
     expect(screen.getByText("출처 기관 작성 · 시험 기관")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "공식 안전 자료" })).not.toBeInTheDocument();
     expect(screen.queryByText("중복 인용")).not.toBeInTheDocument();
+  });
+
+  it("uses the confirmed destination, then follows the same route in chat and A05", async () => {
+    window.history.replaceState(null, "", "/assistant?festival_id=fst_test01");
+    reply(run, 202);
+    reply({ run_status: "succeeded", answer: "귀가 경로를 찾았어요.", ...route });
+    render(<AssistantHub />);
+    fireEvent.change(screen.getByRole("textbox", { name: "귀가 목적지" }), {
+      target: { value: " 서울역 " },
+    });
+    submit("서울역으로 귀가하고 싶어요");
+    await advance(1000);
+
+    expect(JSON.parse(String(fetchApi.mock.calls[0][1]?.body)).context).toEqual({
+      festival_id: "fst_test01",
+      destination: { type: "place", query: "서울역" },
+    });
+    expect(screen.getByText("귀가 경로를 찾았어요.")).toBeInTheDocument();
+
+    reply({ ...run, run_id: "run_test02" }, 202);
+    reply({ run_status: "succeeded", answer: "같은 귀가 경로를 확인했어요.", ...route });
+    submit("귀가 경로 상태를 다시 확인해줘");
+    await advance(1000);
+    const followUp = fetchApi.mock.calls[2][1];
+    expect(JSON.parse(String(followUp?.body))).toMatchObject({
+      conversation_id: run.conversation_id,
+      context: { festival_id: "fst_test01", route_request_id: route.route_request_id },
+    });
+    expect(JSON.parse(String(followUp?.body)).context).not.toHaveProperty("destination");
+    expect(new Headers(followUp?.headers).get("X-Run-Access-Token")).toBe(run.run_access_token);
+
+    const href = screen.getByRole("link", { name: "귀가 보기" }).getAttribute("href")!;
+    expect(href).toBe("/routes/return?id=" + route.route_request_id);
+    cleanup();
+    window.history.replaceState(null, "", href);
+    reply({
+      route_request_id: route.route_request_id,
+      route_status: "ready",
+      travel_mode: "transit",
+      origin: { name: "테스트광장" },
+      destination: { label: "서울역" },
+      route_candidates: [{ candidate_id: "c1", duration_min: 12, walk_m: 100, transfers: 0, legs: [] }],
+    });
+    render(await ReturnRoutePage({ searchParams: Promise.resolve({ id: route.route_request_id }) }));
+    await advance(0);
+
+    const [url, options] = fetchApi.mock.calls[4];
+    expect(String(url)).toMatch(/\/routes\/return\/rr_test01$/);
+    expect(new Headers(options?.headers).get("X-Route-Access-Token")).toBe(route.route_access_token);
+    expect(screen.getAllByRole("button", { name: /12분/ }).length).toBeGreaterThan(0);
   });
 
   it("opens a route card from the home answer using both access tokens", async () => {

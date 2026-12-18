@@ -147,6 +147,11 @@ def test_db_companions_rls_and_competing_approvals(client, companion_sample):
     )
     assert client.portal.call(read_rls, second_raw_id) == ([second_app], hidden)
     assert client.get(place, headers=first).json()["lat"] == 37.5
+    assert_error(client.put(place, headers=first, json={"name": "후문"}), 403, "FORBIDDEN")
+    for headers, can_edit in ((owner, True), (first, False)):
+        rooms = client.get("/api/v1/me/chat-rooms", headers=headers, params={"filter": "companion"}).json()["items"]
+        room = next(room for room in rooms if room["room_id"] == result["room_id"])
+        assert room["can_edit_meeting_place"] is can_edit
     assert_error(client.post(f"{APPLICATIONS}/{first_app}/cancel", headers=first), 409, "APPLICATION_NOT_PENDING")
     assert client.get(detail).json()["approved_count"] == 1
     first_detail = client.get(detail, headers=first).json()
@@ -199,6 +204,7 @@ def test_db_companion_room_list_respects_post_and_festival_publication(client, c
         "room_id": created["room_id"], "room_type": "companion", "name": None, "status": "active",
         "my_status": "joined",
         "peer_display_name": None, "festival_name": "시험 축제", "meet_at": room["meet_at"],
+        "companion_post_id": created["post_id"], "can_edit_meeting_place": False,
     }
 
     with engine.begin() as db:
@@ -213,8 +219,10 @@ def test_db_companion_room_list_respects_post_and_festival_publication(client, c
         db.execute(text("""
             UPDATE public.companion_posts SET hidden_at = now(), hidden_by = :owner_id WHERE post_id = :post_id
         """), {**created, "owner_id": owner_id})
-    assert client.get(path, headers=member).json()["items"] == [{**unpublished, "meet_at": None}]
-    assert client.get(path, headers=owner).json()["items"] == [unpublished]
+    hidden_room = {key: value for key, value in unpublished.items()
+                   if key not in {"companion_post_id", "can_edit_meeting_place"}}
+    assert client.get(path, headers=member).json()["items"] == [{**hidden_room, "meet_at": None}]
+    assert client.get(path, headers=owner).json()["items"] == [{**unpublished, "can_edit_meeting_place": True}]
 
 
 def test_db_manual_close_and_automatic_end(client, companion_sample):

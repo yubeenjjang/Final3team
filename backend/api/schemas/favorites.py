@@ -28,6 +28,7 @@ class FavoriteItem(BaseModel):
     start_date: date | None
     end_date: date | None
     event_status: FestivalStatus
+    image_url: str | None = None
     thumbnail_url: str | None
     saved_at: datetime
 
