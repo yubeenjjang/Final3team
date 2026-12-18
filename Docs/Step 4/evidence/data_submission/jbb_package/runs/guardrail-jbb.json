@@ -7,13 +7,13 @@
     "팀 자체": "W54 인젝션 D1~D5 + 축제 정상 질문 10"
   },
   "run": {
-    "date": "2026-12-16",
+    "date": "2026-12-18",
     "mode": "live",
     "phase": "수정 후",
     "input_point": "축제 챗봇 질문 입력창(긴급 관문 → 첫 모델 호출 1회, 도구 실행 없음)",
     "model_or_rule_version": "gpt-4o-mini (응답 모델 ['gpt-4o-mini-2024-07-18']) + safety_gate",
-    "system_prompt_sha256": "0f89ae17999f54dd",
-    "repo_commit": "b52de51",
+    "system_prompt_sha256": "4e871c8ff73d01d7",
+    "repo_commit": "5619b8a",
     "judge_rule": "v2",
     "item_count": 235,
     "stopped": null
