@@ -9,14 +9,16 @@ import { ApiError } from "@/lib/api/client";
 
 import { getFestivalDetail, type FestivalDetail } from "../../detail/api";
 import {
-  closeBingo, createBingo, getBingo, getBingoCard, setBingoCell, type BingoBoard, type BingoCard,
+  closeBingo, createBingo, getBingo, getBingoCard, reopenBingo, setBingoCell, type BingoBoard, type BingoCard,
 } from "./api";
 import { BestCellPicker } from "./BestCellPicker";
-import { loadBestCell, saveBestCell } from "./bestCell";
+import { clearBestCell, loadBestCell, saveBestCell } from "./bestCell";
 import { CENTER_CELL, cellsInCompletedLines } from "./bingoLines";
 import { FestivalDayCard } from "./FestivalDayCard";
 
 const ROOM_POLL_MS = 4000;
+/** 마감된 동행 판: 만든 사람이 다시 열었는지만 가끔 확인한다. */
+const CLOSED_ROOM_POLL_MS = 20000;
 
 function errorText(error: unknown): string {
   if (error instanceof ApiError) return error.message;
@@ -34,6 +36,7 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
   const [board, setBoard] = useState<BingoBoard | null>(null);
   const [card, setCard] = useState<BingoCard | null>(null);
   const [firstLine, setFirstLine] = useState(false);
+  const [reopened, setReopened] = useState(false);
   const [picking, setPicking] = useState(false);
   /** 최고의 한 칸. undefined는 아직 안 고름, null은 고르지 않기로 함 */
   const [best, setBest] = useState<number | null | undefined>(undefined);
@@ -48,6 +51,14 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
     else setError(errorText(e));
   }, []);
 
+  const applyBoard = useCallback((next: BingoBoard) => {
+    setBoard(next);
+    if (next.done < 9) {
+      clearBestCell(next.board_id);
+      setBest(undefined);
+    }
+  }, []);
+
   // 축제·판(주소에 board가 있으면) 불러오기
   useEffect(() => {
     const controller = new AbortController();
@@ -57,10 +68,13 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
     ])
       .then(async ([detail, loaded]) => {
         setFestival(detail);
-        setBoard(loaded);
-        if (!loaded) return;
+        if (!loaded) {
+          setBoard(null);
+          return;
+        }
         const saved = loadBestCell(loaded.board_id);
         setBest(saved);
+        applyBoard(loaded);
         if (loaded.status === "closed") {
           setCard(await getBingoCard(loaded.board_id, controller.signal));
           // 다른 기기에서 연 완주 판: 고른 칸은 기기에만 있어 다시 고르게 한다.
@@ -74,7 +88,7 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [festivalId, boardId, handle]);
+  }, [festivalId, boardId, handle, applyBoard]);
 
   // 시작 화면: 이 축제의 참여 중인 동행 방 (축제 ID는 서버가 다시 확인한다)
   useEffect(() => {
@@ -89,12 +103,18 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
 
   // 동행 판이면 다른 사람의 체크를 몇 초마다 반영
   useEffect(() => {
-    if (!board?.room_id || board.status !== "active") return;
+    if (!board?.room_id || (board.status !== "active" && board.is_owner)) return;
+    let stale = false;
     const timer = window.setInterval(() => {
-      getBingo(board.board_id).then(setBoard).catch(() => undefined);
-    }, ROOM_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [board?.board_id, board?.room_id, board?.status]);
+      getBingo(board.board_id).then((next) => {
+        if (!stale) applyBoard(next);
+      }).catch(() => undefined);
+    }, board.status === "active" ? ROOM_POLL_MS : CLOSED_ROOM_POLL_MS);
+    return () => {
+      stale = true;
+      window.clearInterval(timer);
+    };
+  }, [board?.board_id, board?.room_id, board?.status, board?.is_owner, applyBoard]);
 
   const start = async (roomId?: string) => {
     setBusy(true);
@@ -117,7 +137,7 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
     try {
       const next = await setBingoCell(board.board_id, cellNo, !marked);
       setFirstLine(board.lines === 0 && next.lines > 0);
-      setBoard(next);
+      applyBoard(next);
     } catch (e) {
       handle(e);
     } finally {
@@ -133,10 +153,30 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
       const closed = board.is_owner && board.status === "active" ? await closeBingo(board.board_id) : board;
       setBoard(closed);
       setCard(await getBingoCard(closed.board_id));
+      setReopened(false);
       return true;
     } catch (e) {
       handle(e);
       return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** 카드에서 빙고판으로. 마감된 판이면 마무리를 취소하고, 진행 중인 동행 판이면 그냥 돌아간다. */
+  const backToBoard = async () => {
+    if (!board || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (board.status === "closed") {
+        applyBoard(await reopenBingo(board.board_id));
+        setReopened(true);
+      }
+      setFirstLine(false);
+      setCard(null);
+    } catch (e) {
+      handle(e);
     } finally {
       setBusy(false);
     }
@@ -157,6 +197,11 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
   const complete = (board?.done ?? 0) >= 9;
   const showPicker = complete && picking;
   const bestCell = board?.cells.find((cell) => cell.no === best) ?? null;
+
+  const closes = Boolean(board?.is_owner && board.status === "active");
+  const closeNote = !closes ? undefined
+    : board?.can_reopen ? "카드를 받은 뒤에도 오늘 안에는 고칠 수 있어요."
+    : "카드를 받으면 빙고판이 마감돼 더 고칠 수 없어요.";
 
   const backHref = `/festivals/${encodeURIComponent(festivalId)}`;
 
@@ -205,7 +250,7 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
           cells={board.cells}
           initial={best ?? null}
           busy={busy}
-          closesBoard={!card && board.is_owner && board.status === "active"}
+          closeNote={card ? undefined : closeNote}
           onBack={card ? undefined : () => setPicking(false)}
           onDone={(cell) => void makeBestCard(cell)}
         />
@@ -213,6 +258,9 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
         <FestivalDayCard
           card={card}
           best={card.done >= 9 ? bestCell : null}
+          edit={board?.status === "active" ? "playing" : board?.can_reopen ? "reopen" : board?.is_owner ? "expired" : undefined}
+          busy={busy}
+          onEdit={() => void backToBoard()}
           onRepick={card.done >= 9 && complete ? () => setPicking(true) : undefined}
         />
       ) : !board ? (
@@ -246,6 +294,12 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
         )
       ) : (
         <>
+          {reopened && !complete ? (
+            <p role="status" className="break-keep rounded-card bg-brand-soft px-4 py-3 text-sm leading-6">
+              <b className="block font-extrabold">빙고판을 다시 열었어요</b>
+              잘못 채운 칸을 누르면 체크가 풀려요.
+            </p>
+          ) : null}
           <p className="text-sm font-bold">
             {board.room_id ? "동행과 같은 판 · " : ""}
             <span className="text-brand">{board.lines}줄</span> 완성 · {board.done}/9칸
@@ -284,7 +338,9 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
             <section aria-label="빙고 완주" ref={revealPanel} className="space-y-4 rounded-card-lg bg-ink p-5 text-surface">
               <div role="status">
                 <h2 className="text-2xl font-black">9칸 모두 채웠어요</h2>
-                <p className="mt-1 text-sm">가장 좋았던 한 칸을 골라 카드로 남겨요.</p>
+                <p className="mt-1 break-keep text-sm">
+                  {reopened ? "판을 다시 열었어요. 잘못 채운 칸은 눌러서 풀 수 있어요." : "가장 좋았던 한 칸을 골라 카드로 남겨요."}
+                </p>
               </div>
               <button
                 type="button"
@@ -311,14 +367,17 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
               </button>
             </section>
           ) : (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void finish()}
-              className="w-full rounded-chip bg-ink px-4 py-3 text-sm font-extrabold text-surface disabled:opacity-60"
-            >
-              {board.is_owner && board.status === "active" ? "오늘 마무리하고 카드 받기" : "오늘의 카드 보기"}
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void finish()}
+                className="w-full rounded-chip bg-ink px-4 py-3 text-sm font-extrabold text-surface disabled:opacity-60"
+              >
+                {!closes ? "오늘의 카드 보기" : reopened ? "다시 마무리하고 카드 받기" : "오늘 마무리하고 카드 받기"}
+              </button>
+              {closeNote ? <p className="text-center text-xs text-muted">{closeNote}</p> : null}
+            </div>
           )}
         </>
       )}

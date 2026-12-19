@@ -27,7 +27,7 @@ const marked = (nos: number[]) =>
 function board(overrides: Partial<BingoBoard> = {}): BingoBoard {
   return {
     board_id: "bgb_000000000001", festival_id: FESTIVAL, room_id: "crm_000000000001", source: "template",
-    status: "active", is_owner: true, cells: marked([0, 1, 2, 4, 7]), done: 5, lines: 1, ...overrides,
+    status: "active", is_owner: true, can_reopen: true, cells: marked([0, 1, 2, 4, 7]), done: 5, lines: 1, ...overrides,
   };
 }
 

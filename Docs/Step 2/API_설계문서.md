@@ -130,7 +130,7 @@
 | **역할 저장 위치** | 역할은 DB `profiles.role`과 서버가 발급한 JWT로만 판단한다. **요청 본문·대화 내용의 "관리자예요"는 권한으로 인정하지 않는다** (BFCL NLD-27) |
 | **DB 쪽 2차 안전장치** | API 서버는 요청마다 DB에 사용자 ID를 넘기고(`SET LOCAL app.user_id`), DB는 접속 역할·컬럼 권한·RLS로 본인 것만 보이게 막는다(04 문서 3절) |
 | **로그인 없이 쓰는 API** | 축제 목록·상세·공지·시설·지도 표시·날씨·교통·혼잡 조회, 귀가·가는 길 경로 조회·상태 조회, 챗봇 질문, 응원봉(A90), 축제 지도(A96·A97) |
-| **로그인 필요** (`user`) | 관심 축제 저장·해제·목록, 후기(Should), 취향(A36·A37), 친구(A43–A50), 동행 글 작성·신청(A58–A65), 채팅(A66–A73), 알림(A74·A75), 신고(A76), 비밀번호 변경(A82)·탈퇴(A80), 축제 빙고·현장(A86–A89·A91·A92) — 3절 '권한' 칸이 `user`인 API 전부 |
+| **로그인 필요** (`user`) | 관심 축제 저장·해제·목록, 후기(Should), 취향(A36·A37), 친구(A43–A50), 동행 글 작성·신청(A58–A65), 채팅(A66–A73), 알림(A74·A75), 신고(A76), 비밀번호 변경(A82)·탈퇴(A80), 축제 빙고·현장(A86–A89·A91·A92·A112) — 3절 '권한' 칸이 `user`인 API 전부 |
 | **운영자 이상** (`operator`·`admin`) | `/api/v1/admin/**` — 단 **A23·A55–A56·A98–A108은 `admin`만**(3절 '권한' 칸). A77 신고 조회·처리는 두 역할 모두 허용. 역할 검사는 라우터 의존성 하나(`require_role`)로 |
 | **비로그인 경로 요청 보호** | 상태 조회는 로그인 여부와 관계없이 `route_request_id` + 요청 시 발급한 `route_access_token`(로그인 JWT와 별개)으로 본인만 조회. 짧은 수명(접수 후 10분)은 DB 저장 모드에서 적용(4-4절). IP·세션 단위 요청 수 제한 |
 
@@ -244,6 +244,7 @@
 | **A97** | GET | `/api/v1/festivals/{festival_id}/metro-stations` | 없음 | 축제 반경 1km 지하철역과 역 주변 인구 혼잡(서울만) (7-6) | FR-F02/F14 | 최종 |
 | **A98–A103** | GET / GET·PATCH / GET / GET / GET / GET | `/api/v1/admin/members`(+`/{user_id}`), `/api/v1/admin/companions`(+`/{post_id}/reports`), `/api/v1/admin/audit-logs`, `/api/v1/admin/providers` | admin | **관리자 회원·동행·감사 기록·공급원 현황**: 회원 역할·상태 변경과 이력 (7-7) | — | 최종 |
 | **A104–A108** | GET / GET·POST / GET / GET·POST / POST | `/api/v1/admin/operations/api-status`, `/runs`(+`/{run_id}`), `/local-recovery-trial`(+`/{trial_id}/stop`) | admin. A105–A108은 로컬 시험 환경에서만 | **관리자 운영**: 외부 API 연동 상태, Auto-Healing 로컬 모의 시험 실행·조회·중단 (7-7) | FR-O03 | 최종(A105–A108은 시연용) |
+| **A112** | POST | `/api/v1/bingo/{board_id}/reopen` | user | **축제 빙고 마무리 취소**: 만든 사람이 만든 날까지만 다시 열기 (7-5) | — | 최종 |
 | **A42** | GET | `/api/v1/festivals/trending` | 없음 | **지금 핫한 축제**. 네이버 데이터랩과 대한민국 구석구석 점수를 60:40으로 합산해 정렬(7-1) | FR-REC17 | 최종 |
 | **A81** | GET | `/api/v1/festivals/{festival_id}/posts` | 없음 | **요즘 올라온 글**. 축제 상세에서 네이버 블로그·뉴스·카페의 최신 글 링크와 출처 표시(7-1) | FR-REC18 | 최종 |
 | **A40** | GET | `/api/v1/festivals/discover` | 없음 | 고정 시드 기반 전체 축제 둘러보기 | 〃 | 최종 |
@@ -3143,19 +3144,20 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 
 - 담당: `admin/rag_documents.py`·`repositories/rag_documents.py`(권오현), 검색·답변 연결은 `backend/agents/`(한다영).
 
-### 7-5. 축제 현장 기능 (A86–A92)
+### 7-5. 축제 현장 기능 (A86–A92·A112)
 
 축제가 **진행 중**일 때만 여는 현장 기능이다. "진행 중"은 축제의 `event_status`가 `ongoing`인 경우이고, 개발·시연 환경에서는 `ONSITE_DEMO_FESTIVAL_IDS`(쉼표 구분)에 넣은 축제도 진행 중으로 본다. `APP_ENV=prod`에서는 이 값을 무시한다. 위치(GPS)는 쓰지 않는다.
 
 | API | 요청 | 응답 | 권한·규칙 | 오류 |
 |---|---|---|---|---|
-| **A86** `POST /api/v1/festivals/{festival_id}/bingo` | 본문 선택 `{room_id?}`(동행 방 `crm_…`) | 새 판 201, 같은 축제(·같은 방)에 진행 중인 판이 있으면 그 판 200. 판: `board_id`(`bgb_…`), `festival_id`, `room_id`, `source`, `status`(`active`·`closed`), `is_owner`, `cells[9]`(`no`·`kind`·`label`·`marked`·`marked_by_me`·`marked_by_name`), `done`, `lines` | user. 3×3판, 가운데(4번) '축제 도착'은 자동 체크. 같은 종류 미션은 3칸까지. 주변 혼잡이 '여유'·'보통'으로 확인되지 않으면 경쟁형 미션을 뺀다(외부 API는 부르지 않고 캐시만). 동행 방 판은 그 방에 참여 중인 사람만, DB 모드에서만 | 404 `FESTIVAL_NOT_FOUND` / 409 `BINGO_NOT_ONGOING`·`BINGO_ROOM_CLOSED` / 403 `BINGO_ROOM_FORBIDDEN` / 422 `BINGO_ROOM_FESTIVAL_MISMATCH`·`BINGO_ROOM_NEEDS_DB` |
+| **A86** `POST /api/v1/festivals/{festival_id}/bingo` | 본문 선택 `{room_id?}`(동행 방 `crm_…`) | 새 판 201, 같은 축제(·같은 방)에 진행 중인 판이 있으면 그 판 200. 판: `board_id`(`bgb_…`), `festival_id`, `room_id`, `source`, `status`(`active`·`closed`), `is_owner`, `can_reopen`(내가 오늘(KST) 만든 판), `cells[9]`(`no`·`kind`·`label`·`marked`·`marked_by_me`·`marked_by_name`), `done`, `lines` | user. 3×3판, 가운데(4번) '축제 도착'은 자동 체크. 같은 종류 미션은 3칸까지. 주변 혼잡이 '여유'·'보통'으로 확인되지 않으면 경쟁형 미션을 뺀다(외부 API는 부르지 않고 캐시만). 동행 방 판은 그 방에 참여 중인 사람만, DB 모드에서만 | 404 `FESTIVAL_NOT_FOUND` / 409 `BINGO_NOT_ONGOING`·`BINGO_ROOM_CLOSED` / 403 `BINGO_ROOM_FORBIDDEN` / 422 `BINGO_ROOM_FESTIVAL_MISMATCH`·`BINGO_ROOM_NEEDS_DB` |
 | **A87** `GET /api/v1/bingo/{board_id}` | 경로 | 200 판 | 만든 사람 또는 그 동행 방 참여자만. 그 밖은 존재를 알리지 않도록 404 | 404 `BINGO_NOT_FOUND` |
 | **A88** `PUT`·`DELETE /api/v1/bingo/{board_id}/cells/{cell_no}` | `cell_no` 0–8 | 200 판 | 볼 수 있는 사람이 체크·해제. 체크는 여러 번 보내도 결과가 같다. 동행 판이면 방에 시스템 메시지(같은 문구는 한 번만, 한 사람이 1분에 6칸 넘게 체크하면 알림 생략). 가운데 칸은 바꿀 수 없음 | 404 / 409 `BINGO_CLOSED` / 422 `BINGO_CENTER_FIXED` |
 | **A89** `POST /api/v1/bingo/{board_id}/close`, `GET /api/v1/bingo/{board_id}/card` | 경로 | close 200 판(`status: closed`). card 200 `{board_id, festival_id, festival_name, date(KST), done, lines, people, phrase, closed}` | 마무리는 만든 사람만. 카드 숫자는 체크 기록으로 계산 | 403 `BINGO_CLOSE_FORBIDDEN` / 404 |
 | **A90** `GET /api/v1/festivals/{festival_id}/glow` | 경로 | 200 `{festival_id, onsite_available, server_now_ms, beat_ms, palette[]}`, `Cache-Control: no-store` | 로그인 불필요. 여러 기기가 서버 시각에 박자를 맞춤(기본 3000ms) | 404 `FESTIVAL_NOT_FOUND` |
 | **A91** `GET /api/v1/festivals/{festival_id}/bingo/mine` | 경로 | 200 `{boards[]}` — 진행 중인 판 먼저, 그다음 오늘(KST) 만든 판, 최대 5개. 없으면 빈 목록 | user. A87과 같은 열람 권한 | 404 `FESTIVAL_NOT_FOUND` |
 | **A92** `GET /api/v1/me/onsite-festivals` | 없음 | 200 `{items[]}` — `festival_id`, `name`, `reasons[]`(`bingo`·`companion`·`favorite`), `bingo_done`, `meet_at`. 최대 5곳, `Cache-Control: private, no-store` | user. 빙고 진행 중 → 오늘 동행 약속 → 찜 순서로 모은 뒤 진행 중인 축제만 남김 | 401 |
+| **A112** `POST /api/v1/bingo/{board_id}/reopen` | 경로 | 200 판(`status: active`). 이미 진행 중이면 그대로 200 | **마무리 취소**. 만든 사람만, 판을 만든 날(KST)까지만. 체크는 그대로 남고, 다시 마무리하면 카드가 새로 계산됨 | 403 `BINGO_REOPEN_FORBIDDEN` / 404 `BINGO_NOT_FOUND` / 409 `BINGO_REOPEN_EXPIRED`·`BINGO_ALREADY_ACTIVE` |
 
 - 모의 모드(`AUTH_PROVIDER` 기본)에서는 판을 메모리에 두고 혼자 하는 판만 된다(동행 방 판은 422 `BINGO_ROOM_NEEDS_DB`).
 - A88 칸 체크 방식 변경(부스 확인 숫자, DB 041)과 관계자 부스 관리 A93–A95는 한태경 브랜치에서 작업 중이다. `main`에 병합되면 이 절에 더한다.

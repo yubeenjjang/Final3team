@@ -68,3 +68,15 @@ export function saveBestCell(boardId: string, cell: number | null, now = Date.no
     // 저장이 막힌 브라우저에서도 이번 카드는 볼 수 있다.
   }
 }
+
+/** 9칸이 깨지면 예전에 고른 칸을 잊는다(잘못 체크한 칸이 남지 않게). */
+export function clearBestCell(boardId: string, now = Date.now()): void {
+  try {
+    const all = readAll(now);
+    if (!(boardId in all)) return;
+    delete all[boardId];
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // 저장이 막힌 브라우저에는 지울 기록도 없다.
+  }
+}

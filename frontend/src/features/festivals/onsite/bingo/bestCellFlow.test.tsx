@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listFestivals, listRecommendedFestivals } from "../../explore/api";
-import { closeBingo, getBingo, getBingoCard, setBingoCell, type BingoBoard, type BingoCard } from "./api";
+import { closeBingo, getBingo, getBingoCard, reopenBingo, setBingoCell, type BingoBoard, type BingoCard } from "./api";
 import { bestCellTitle, loadBestCell, saveBestCell } from "./bestCell";
 import { completedLines } from "./bingoLines";
 import { BingoView } from "./BingoView";
@@ -14,7 +14,8 @@ vi.mock("../../detail/api", () => ({
 vi.mock("@/features/community/chats/api", () => ({ listChatRooms: vi.fn(async () => ({ items: [] })) }));
 vi.mock("../../explore/api", () => ({ listRecommendedFestivals: vi.fn(), listFestivals: vi.fn() }));
 vi.mock("./api", () => ({
-  closeBingo: vi.fn(), createBingo: vi.fn(), getBingo: vi.fn(), getBingoCard: vi.fn(), setBingoCell: vi.fn(),
+  closeBingo: vi.fn(), createBingo: vi.fn(), getBingo: vi.fn(), getBingoCard: vi.fn(), reopenBingo: vi.fn(),
+  setBingoCell: vi.fn(),
 }));
 
 const BOARD = "bgb_000000000001";
@@ -27,6 +28,7 @@ const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 function boardWith(marked: number[], patch: Partial<BingoBoard> = {}): BingoBoard {
   return {
     board_id: BOARD, festival_id: "fst_000001", room_id: null, source: "template", status: "active", is_owner: true,
+    can_reopen: true,
     cells: LABELS.map((label, no) => ({
       no, kind: "종류", label, marked: marked.includes(no), marked_by_me: true, marked_by_name: "나",
     })),
@@ -92,7 +94,7 @@ describe("최고의 한 칸 뽑기", () => {
     expect(await screen.findByText("눈꽃 축제")).toBeInTheDocument();
     expect(listFestivals).not.toHaveBeenCalled();
 
-    click("‹ 다시 고르기");
+    click("한 칸 다시 고르기");
     click("축제 도착");
     click("이 칸으로 카드 만들기");
     expect(await screen.findByRole("heading", { name: "오길 참 잘한 날" })).toBeInTheDocument();
@@ -141,6 +143,83 @@ describe("최고의 한 칸 뽑기", () => {
     click("이 칸으로 카드 만들기");
     await waitFor(() => expect(screen.getByRole("heading", { name: "오길 참 잘한 날" })).toBeInTheDocument());
     expect(closeBingo).not.toHaveBeenCalled();
+  });
+});
+
+describe("마무리 취소", () => {
+  const partCard: BingoCard = { ...fullCard, done: 4, lines: 1, phrase: "한 줄을 완성할 만큼 부지런히 즐긴 날." };
+  const closed = (marked: number[], patch: Partial<BingoBoard> = {}) => boardWith(marked, { status: "closed", ...patch });
+
+  it("카드에서 판을 다시 열어 고치고, 다시 마무리하면 새 카드를 받는다", async () => {
+    vi.mocked(getBingo).mockResolvedValue(closed([0, 1, 2, 4]));
+    vi.mocked(getBingoCard).mockResolvedValueOnce(partCard).mockResolvedValueOnce({ ...partCard, done: 3, lines: 0 });
+    vi.mocked(reopenBingo).mockResolvedValue(boardWith([0, 1, 2, 4]));
+    vi.mocked(setBingoCell).mockResolvedValue(boardWith([0, 1, 4]));
+    vi.mocked(closeBingo).mockResolvedValue(closed([0, 1, 4]));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "‹ 빙고판 고치기" }));
+    expect(await screen.findByText("빙고판을 다시 열었어요")).toBeInTheDocument();
+    expect(reopenBingo).toHaveBeenCalledWith(BOARD);
+
+    click("포토존에서 사진 완료");
+    await screen.findByText("0줄");
+    click("다시 마무리하고 카드 받기");
+    expect(await screen.findByText("3/9")).toBeInTheDocument();
+  });
+
+  it("다시 열지 못하면 카드에 남고 이유를 알린다", async () => {
+    vi.mocked(getBingo).mockResolvedValue(closed([0, 1, 2, 4]));
+    vi.mocked(getBingoCard).mockResolvedValue(partCard);
+    vi.mocked(reopenBingo).mockRejectedValue(new Error("끊김"));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "‹ 빙고판 고치기" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("4/9")).toBeInTheDocument();
+  });
+
+  it("9칸 그대로 다시 마무리하면 고른 칸이 남고, 한 칸을 풀면 새로 고른다", async () => {
+    saveBestCell(BOARD, 8);
+    vi.mocked(getBingo).mockResolvedValue(closed(ALL));
+    vi.mocked(reopenBingo).mockResolvedValue(boardWith(ALL));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "‹ 빙고판 고치기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "최고의 한 칸 뽑기" }));
+    expect(screen.getByRole("button", { name: "거리 공연 한 곡 끝까지 듣기" })).toHaveAttribute("aria-pressed", "true");
+    click("‹ 빙고판");
+
+    vi.mocked(setBingoCell).mockResolvedValueOnce(boardWith(ALL.slice(0, 8))).mockResolvedValueOnce(boardWith(ALL));
+    click("거리 공연 한 곡 끝까지 듣기 완료");
+    await screen.findByRole("button", { name: "다시 마무리하고 카드 받기" });
+    expect(loadBestCell(BOARD)).toBeUndefined();
+    click("거리 공연 한 곡 끝까지 듣기");
+    fireEvent.click(await screen.findByRole("button", { name: "최고의 한 칸 뽑기" }));
+    expect(screen.getByRole("button", { name: "이 칸으로 카드 만들기" })).toBeDisabled();
+  });
+
+  it("만든 날이 지난 카드는 고치기 버튼 대신 안내를 보여 준다", async () => {
+    vi.mocked(getBingo).mockResolvedValue(closed([0, 1, 2, 4], { can_reopen: false }));
+    vi.mocked(getBingoCard).mockResolvedValue(partCard);
+    open();
+    expect(await screen.findByText(/만든 날에만 고칠 수 있어요/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "‹ 빙고판 고치기" })).not.toBeInTheDocument();
+  });
+
+  it("어제 만든 판을 마무리할 때는 더 고칠 수 없다고 알린다", async () => {
+    vi.mocked(getBingo).mockResolvedValue(boardWith([0, 4], { can_reopen: false }));
+    open();
+    expect(await screen.findByText(/마감돼 더 고칠 수 없어요/)).toBeInTheDocument();
+  });
+
+  it("동행은 카드를 봐도 판을 건드리지 않고 돌아온다", async () => {
+    vi.mocked(getBingo).mockResolvedValue(
+      boardWith([0, 4], { is_owner: false, can_reopen: false, room_id: "crm_000000000001" }));
+    vi.mocked(getBingoCard).mockResolvedValue({ ...partCard, done: 2, lines: 0, closed: false });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "오늘의 카드 보기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "‹ 빙고판으로" }));
+    expect(await screen.findByRole("group", { name: "빙고판" })).toBeInTheDocument();
+    expect(closeBingo).not.toHaveBeenCalled();
+    expect(reopenBingo).not.toHaveBeenCalled();
   });
 });
 

@@ -10,6 +10,7 @@ from threading import Lock
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from ulid import ULID
 
@@ -56,6 +57,22 @@ def _check_cell(cell_no: int) -> None:
 def _check_active(board: RawBoard) -> None:
     if board.status != "active":
         raise ApiError(409, "BINGO_CLOSED", "마무리한 빙고판은 바꿀 수 없어요.")
+
+
+def made_today(board: RawBoard) -> bool:
+    """오늘(KST) 만든 판인가. 마무리 취소(A112)는 판을 만든 날까지만 된다."""
+    return kst_date(board.created_at) == kst_date(datetime.now(timezone.utc))
+
+
+def _check_reopen(board: RawBoard, user_id: UserId) -> None:
+    if board.owner_id != user_id:
+        raise ApiError(403, "BINGO_REOPEN_FORBIDDEN", "빙고판을 만든 사람만 다시 열 수 있어요.")
+    if board.status == "closed" and not made_today(board):
+        raise ApiError(409, "BINGO_REOPEN_EXPIRED", "빙고판은 만든 날에만 고칠 수 있어요.")
+
+
+def _reopen_conflict() -> ApiError:
+    return ApiError(409, "BINGO_ALREADY_ACTIVE", "이미 새 빙고판을 시작해서 이 판은 다시 열 수 없어요.")
 
 
 def _new_id() -> str:
@@ -155,6 +172,18 @@ class SqlBingo:
             self.db.execute(text("""
                 UPDATE public.bingo_boards SET status = 'closed', closed_at = now() WHERE board_id = :board_id
             """), {"board_id": board_id})
+        return self._load(board_id)
+
+    def reopen(self, board_id: str) -> RawBoard:
+        board = self._load(board_id, lock=True)
+        _check_reopen(board, self.user_id)
+        if board.status == "closed":
+            try:
+                self.db.execute(text("""
+                    UPDATE public.bingo_boards SET status = 'active', closed_at = NULL WHERE board_id = :board_id
+                """), {"board_id": board_id})
+            except IntegrityError as error:   # 진행 중인 판은 하나만(uq_bingo_solo·uq_bingo_room)
+                raise _reopen_conflict() from error
         return self._load(board_id)
 
     # -- 내부
@@ -286,6 +315,17 @@ class MockBingo:
         with self.memory.lock:
             board = self.get(board_id)
             board.status = "closed"
+            return board
+
+    def reopen(self, board_id: str) -> RawBoard:
+        with self.memory.lock:
+            board = self.get(board_id)
+            _check_reopen(board, self.user_id)
+            if board.status == "closed" and any(
+                    other.status == "active" and (other.festival_id, other.owner_id) == (
+                        board.festival_id, board.owner_id) for other in self.memory.boards.values()):
+                raise _reopen_conflict()
+            board.status = "active"
             return board
 
 

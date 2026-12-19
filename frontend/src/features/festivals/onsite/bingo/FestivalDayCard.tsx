@@ -13,11 +13,15 @@ import { CARD_BG, drawCardImage } from "./cardImage";
 import { NextFestivals } from "./NextFestivals";
 
 export function FestivalDayCard({
-  card, best = null, onRepick,
+  card, best = null, edit, busy = false, onEdit, onRepick,
 }: {
   card: BingoCard;
   /** 9칸 완주 뒤 고른 "오늘의 최고 한 칸" */
   best?: BingoCell | null;
+  /** playing: 진행 중인 판으로 돌아가기, reopen: 마무리 취소, expired: 만든 날이 지나 고칠 수 없음 */
+  edit?: "playing" | "reopen" | "expired";
+  busy?: boolean;
+  onEdit?: () => void;
   onRepick?: () => void;
 }) {
   const complete = card.done >= 9;
@@ -55,8 +59,22 @@ export function FestivalDayCard({
 
   return (
     <section aria-label="오늘의 축제 카드" className="space-y-4">
-      {onRepick ? (
-        <button type="button" onClick={onRepick} className="min-h-11 text-sm font-bold text-muted">‹ 다시 고르기</button>
+      {edit === "expired" ? (
+        <p className="break-keep rounded-card bg-surface-muted px-4 py-3 text-sm leading-6">
+          <b className="block font-extrabold">지난 카드예요</b>빙고판은 만든 날에만 고칠 수 있어요.
+        </p>
+      ) : null}
+      {onRepick || edit === "playing" || edit === "reopen" ? (
+        <div className="flex items-center justify-between gap-3 text-sm font-extrabold">
+          {edit === "playing" || edit === "reopen" ? (
+            <button type="button" disabled={busy} onClick={onEdit} className="min-h-11 disabled:opacity-60">
+              {edit === "reopen" ? "‹ 빙고판 고치기" : "‹ 빙고판으로"}
+            </button>
+          ) : null}
+          {onRepick ? (
+            <button type="button" disabled={busy} onClick={onRepick} className="ml-auto min-h-11 disabled:opacity-60">한 칸 다시 고르기</button>
+          ) : null}
+        </div>
       ) : null}
       {complete ? (
         <div className="space-y-6 rounded-card-lg bg-ink p-6 text-surface shadow-card">
@@ -128,6 +146,12 @@ export function FestivalDayCard({
           </button>
         ) : null}
       </div>
+      {!complete && (edit === "playing" || edit === "reopen") ? (
+        <p className="break-keep text-center text-xs leading-5 text-muted">
+          {edit === "reopen" ? "오늘 안에는 다시 열어 고칠 수 있어요." : "아직 빙고가 진행 중이에요."}<br />
+          {edit === "reopen" ? "이미 저장한 이미지는 바뀌지 않아요." : "칸을 더 채우면 카드도 바뀌어요."}
+        </p>
+      ) : null}
       {complete ? <NextFestivals festivalId={card.festival_id} /> : null}
     </section>
   );

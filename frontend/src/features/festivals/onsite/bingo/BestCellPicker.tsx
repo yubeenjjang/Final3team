@@ -8,13 +8,13 @@ import { bestCellTitle } from "./bestCell";
 
 /** 9칸 완주 뒤: 가장 좋았던 한 칸을 골라 카드 제목을 정한다. */
 export function BestCellPicker({
-  cells, initial, busy, closesBoard, onBack, onDone,
+  cells, initial, busy, closeNote, onBack, onDone,
 }: {
   cells: BingoCell[];
   initial: number | null;
   busy: boolean;
-  /** 카드를 만들면 판이 마감되는가(만든 사람이 진행 중인 판을 마무리할 때). */
-  closesBoard: boolean;
+  /** 카드를 만들면 판이 마감될 때(만든 사람이 진행 중인 판을 마무리할 때)의 안내. */
+  closeNote?: string;
   onBack?: () => void;
   onDone: (cell: number | null) => void;
 }) {
@@ -75,8 +75,8 @@ export function BestCellPicker({
         >
           고르지 않고 카드 보기
         </button>
-        {closesBoard ? (
-          <p className="text-center text-xs text-muted">카드를 만들면 빙고판이 마감돼 칸을 더 고칠 수 없어요.</p>
+        {closeNote ? (
+          <p className="text-center text-xs text-muted">{closeNote}</p>
         ) : null}
       </div>
     </section>
