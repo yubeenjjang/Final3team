@@ -1,21 +1,35 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
+import { LOGO_ON_DARK, loadBrandLogo } from "../shared/brandLogo";
 import { canShareFiles, canvasToBlob, downloadBlob, shareBlob } from "../shared/canvasExport";
-import type { BingoCard } from "./api";
+import type { BingoCard, BingoCell } from "./api";
+import { bestCellTitle } from "./bestCell";
 import { returnRouteHref } from "./bingoLines";
-import { drawCardImage } from "./cardImage";
+import { CARD_BG, drawCardImage } from "./cardImage";
+import { NextFestivals } from "./NextFestivals";
 
-export function FestivalDayCard({ card }: { card: BingoCard }) {
+export function FestivalDayCard({
+  card, best = null, onRepick,
+}: {
+  card: BingoCard;
+  /** 9칸 완주 뒤 고른 "오늘의 최고 한 칸" */
+  best?: BingoCell | null;
+  onRepick?: () => void;
+}) {
+  const complete = card.done >= 9;
+  const title = best ? bestCellTitle(best) : card.phrase;
   const [notice, setNotice] = useState<string | null>(null);
   const [shareable] = useState(canShareFiles);
   const filename = `noldaga-card-${card.board_id}.png`;
 
   const makeImage = async () => {
     await document.fonts?.ready;
-    return canvasToBlob(drawCardImage(card, getComputedStyle(document.body).fontFamily), "image/png");
+    const logo = await loadBrandLogo(CARD_BG);
+    return canvasToBlob(drawCardImage(card, getComputedStyle(document.body).fontFamily, best, logo), "image/png");
   };
 
   const save = async () => {
@@ -37,9 +51,36 @@ export function FestivalDayCard({ card }: { card: BingoCard }) {
     }
   };
 
+  const logo = <Image src={LOGO_ON_DARK} alt="NOLDAGA" width={959} height={168} unoptimized className="h-6 w-auto" />;
+
   return (
     <section aria-label="오늘의 축제 카드" className="space-y-4">
+      {onRepick ? (
+        <button type="button" onClick={onRepick} className="min-h-11 text-sm font-bold text-muted">‹ 다시 고르기</button>
+      ) : null}
+      {complete ? (
+        <div className="space-y-6 rounded-card-lg bg-ink p-6 text-surface shadow-card">
+          {logo}
+          <div className="space-y-2">
+            <p className="text-sm font-bold opacity-80">{card.festival_name} · {card.date}</p>
+            <h2 className="break-keep text-[30px] font-black leading-10">{title}</h2>
+          </div>
+          <div className="flex items-end justify-between gap-4">
+            <p className="text-sm">
+              {best ? "오늘의 최고 한 칸" : "오늘의 빙고"}
+              <b className="block break-keep text-base font-extrabold">{best ? best.label : "9칸 완주"}</b>
+              {card.people > 1 ? <span className="mt-1 block text-xs opacity-80">{card.people}명이 함께했어요</span> : null}
+            </p>
+            <div aria-hidden="true" className="grid w-[102px] shrink-0 grid-cols-3 gap-1.5">
+              {Array.from({ length: 9 }, (_, no) => (
+                <span key={no} className={`h-[30px] rounded-md ${!best || best.no === no ? "bg-brand" : "bg-surface/25"}`} />
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="space-y-5 rounded-card-lg bg-ink p-6 text-surface shadow-card">
+        {logo}
         <div className="space-y-1">
           <p className="text-xs font-bold opacity-70">오늘의 축제 카드</p>
           <h2 className="text-2xl font-black leading-tight">{card.festival_name}</h2>
@@ -59,8 +100,9 @@ export function FestivalDayCard({ card }: { card: BingoCard }) {
             <dt className="text-xs opacity-70">함께한 사람</dt>
           </div>
         </dl>
-        <p className="text-lg font-extrabold">“{card.phrase}”</p>
+        <p className="text-lg font-extrabold">“{title}”</p>
       </div>
+      )}
       {notice ? <p role="status" className="text-center text-sm font-bold text-brand">{notice}</p> : null}
       <div className="flex gap-2">
         <Link
@@ -86,6 +128,7 @@ export function FestivalDayCard({ card }: { card: BingoCard }) {
           </button>
         ) : null}
       </div>
+      {complete ? <NextFestivals festivalId={card.festival_id} /> : null}
     </section>
   );
 }

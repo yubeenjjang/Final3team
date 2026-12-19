@@ -11,6 +11,8 @@ import { getFestivalDetail, type FestivalDetail } from "../../detail/api";
 import {
   closeBingo, createBingo, getBingo, getBingoCard, setBingoCell, type BingoBoard, type BingoCard,
 } from "./api";
+import { BestCellPicker } from "./BestCellPicker";
+import { loadBestCell, saveBestCell } from "./bestCell";
 import { CENTER_CELL, cellsInCompletedLines } from "./bingoLines";
 import { FestivalDayCard } from "./FestivalDayCard";
 
@@ -21,11 +23,20 @@ function errorText(error: unknown): string {
   return "잠시 뒤 다시 시도해 주세요.";
 }
 
+/** 축하 칸이 화면 아래로 잘리면 보이는 곳까지만 올린다. */
+function revealPanel(panel: HTMLElement | null) {
+  panel?.scrollIntoView?.({ block: "nearest" });
+}
+
 export function BingoView({ festivalId, boardId }: { festivalId: string; boardId?: string }) {
   const router = useRouter();
   const [festival, setFestival] = useState<FestivalDetail | null>(null);
   const [board, setBoard] = useState<BingoBoard | null>(null);
   const [card, setCard] = useState<BingoCard | null>(null);
+  const [firstLine, setFirstLine] = useState(false);
+  const [picking, setPicking] = useState(false);
+  /** 최고의 한 칸. undefined는 아직 안 고름, null은 고르지 않기로 함 */
+  const [best, setBest] = useState<number | null | undefined>(undefined);
   const [rooms, setRooms] = useState<ChatRoomItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [needsLogin, setNeedsLogin] = useState(false);
@@ -47,7 +58,14 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
       .then(async ([detail, loaded]) => {
         setFestival(detail);
         setBoard(loaded);
-        if (loaded?.status === "closed") setCard(await getBingoCard(loaded.board_id, controller.signal));
+        if (!loaded) return;
+        const saved = loadBestCell(loaded.board_id);
+        setBest(saved);
+        if (loaded.status === "closed") {
+          setCard(await getBingoCard(loaded.board_id, controller.signal));
+          // 다른 기기에서 연 완주 판: 고른 칸은 기기에만 있어 다시 고르게 한다.
+          if (loaded.done >= 9 && saved === undefined) setPicking(true);
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted) handle(e);
@@ -97,7 +115,9 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
     setBusy(true);
     setError(null);
     try {
-      setBoard(await setBingoCell(board.board_id, cellNo, !marked));
+      const next = await setBingoCell(board.board_id, cellNo, !marked);
+      setFirstLine(board.lines === 0 && next.lines > 0);
+      setBoard(next);
     } catch (e) {
       handle(e);
     } finally {
@@ -105,25 +125,38 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
     }
   };
 
-  const finish = async () => {
-    if (!board) return;
+  const finish = async (): Promise<boolean> => {
+    if (!board) return false;
     setBusy(true);
     setError(null);
     try {
       const closed = board.is_owner && board.status === "active" ? await closeBingo(board.board_id) : board;
       setBoard(closed);
       setCard(await getBingoCard(closed.board_id));
+      return true;
     } catch (e) {
       handle(e);
+      return false;
     } finally {
       setBusy(false);
     }
+  };
+
+  const makeBestCard = async (cell: number | null) => {
+    if (!board || (!card && !(await finish()))) return;
+    saveBestCell(board.board_id, cell);
+    setBest(cell);
+    setPicking(false);
   };
 
   const lineCells = useMemo(
     () => cellsInCompletedLines(new Set(board?.cells.filter((c) => c.marked).map((c) => c.no) ?? [])),
     [board],
   );
+
+  const complete = (board?.done ?? 0) >= 9;
+  const showPicker = complete && picking;
+  const bestCell = board?.cells.find((cell) => cell.no === best) ?? null;
 
   const backHref = `/festivals/${encodeURIComponent(festivalId)}`;
 
@@ -153,19 +186,35 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
   }
 
   return (
-    <div className="mx-auto mt-6 max-w-md space-y-5 pb-10">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold text-muted">{festival.name}</p>
-          <h1 className="text-2xl font-black">축제 빙고</h1>
+    <div className="mx-auto max-w-md space-y-4 px-4 pb-24 pt-3">
+      {/* 고르기 화면은 버튼까지 한눈에 보이도록 제목 줄을 뺀다 */}
+      {showPicker ? null : (
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-muted">{festival.name}</p>
+            <h1 className="text-2xl font-black">축제 빙고</h1>
+          </div>
+          <Link href={backHref} className="text-sm font-extrabold text-brand">상세 ›</Link>
         </div>
-        <Link href={backHref} className="text-sm font-extrabold text-brand">상세 ›</Link>
-      </div>
+      )}
 
       {error ? <p role="alert" className="rounded-card bg-brand-soft px-4 py-3 text-sm font-bold text-brand">{error}</p> : null}
 
-      {card ? (
-        <FestivalDayCard card={card} />
+      {board && showPicker ? (
+        <BestCellPicker
+          cells={board.cells}
+          initial={best ?? null}
+          busy={busy}
+          closesBoard={!card && board.is_owner && board.status === "active"}
+          onBack={card ? undefined : () => setPicking(false)}
+          onDone={(cell) => void makeBestCard(cell)}
+        />
+      ) : card ? (
+        <FestivalDayCard
+          card={card}
+          best={card.done >= 9 ? bestCell : null}
+          onRepick={card.done >= 9 && complete ? () => setPicking(true) : undefined}
+        />
       ) : !board ? (
         festival.event_status !== "ongoing" ? (
           <p className="rounded-card-lg border border-line-light bg-surface p-6 text-center text-sm font-bold">
@@ -231,14 +280,46 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
           {board.room_id ? (
             <p className="text-xs text-muted">칸을 채우면 동행 채팅방에 알림이 올라가요.</p>
           ) : null}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void finish()}
-            className="w-full rounded-chip bg-ink px-4 py-3 text-sm font-extrabold text-surface disabled:opacity-60"
-          >
-            {board.is_owner && board.status === "active" ? "오늘 마무리하고 카드 받기" : "오늘의 카드 보기"}
-          </button>
+          {complete ? (
+            <section aria-label="빙고 완주" ref={revealPanel} className="space-y-4 rounded-card-lg bg-ink p-5 text-surface">
+              <div role="status">
+                <h2 className="text-2xl font-black">9칸 모두 채웠어요</h2>
+                <p className="mt-1 text-sm">가장 좋았던 한 칸을 골라 카드로 남겨요.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPicking(true)}
+                className="w-full rounded-chip bg-brand px-4 py-4 text-base font-extrabold text-surface"
+              >
+                최고의 한 칸 뽑기
+              </button>
+            </section>
+          ) : firstLine ? (
+            <section aria-label="첫 줄 완성" ref={revealPanel} className="space-y-4 rounded-card-lg border border-line-light bg-surface p-5 shadow-card">
+              <div role="status">
+                <h2 className="text-2xl font-black">첫 줄 완성!</h2>
+                <p className="mt-1 break-keep text-sm leading-6 text-muted">
+                  9칸을 다 채우면 오늘 최고의 한 칸을 뽑아 나만의 카드로 만들 수 있어요.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFirstLine(false)}
+                className="w-full rounded-chip bg-ink px-4 py-3 text-sm font-extrabold text-surface"
+              >
+                계속 채우기
+              </button>
+            </section>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void finish()}
+              className="w-full rounded-chip bg-ink px-4 py-3 text-sm font-extrabold text-surface disabled:opacity-60"
+            >
+              {board.is_owner && board.status === "active" ? "오늘 마무리하고 카드 받기" : "오늘의 카드 보기"}
+            </button>
+          )}
         </>
       )}
     </div>

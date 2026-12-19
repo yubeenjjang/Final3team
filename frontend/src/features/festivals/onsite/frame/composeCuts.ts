@@ -1,3 +1,4 @@
+import { drawBrandLogo } from "../shared/brandLogo";
 import { canvasToBlob, readableTextColor } from "../shared/canvasExport";
 
 export type CutShape = "strip" | "square";
@@ -71,8 +72,10 @@ export function shrinkPhoto(photo: Drawable): Promise<Blob> {
   return canvasToBlob(canvas);
 }
 
-/** 네 장을 종이 한 장에 놓고 아래에 축제 이름과 날짜를 적는다. */
-export function composeCuts(photos: readonly Drawable[], text: CutsText, fontFamily: string): HTMLCanvasElement {
+/** 네 장을 종이 한 장에 놓고 아래에 축제 이름·날짜·앱 로고를 넣는다. */
+export function composeCuts(
+  photos: readonly Drawable[], text: CutsText, fontFamily: string, logo: HTMLImageElement | null = null,
+): HTMLCanvasElement {
   const { width, height, cells } = cutsLayout(text.shape);
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -84,14 +87,14 @@ export function composeCuts(photos: readonly Drawable[], text: CutsText, fontFam
   cells.forEach((cell, i) => drawCover(ctx, photos[i], cell.x, cell.y, cell.w, cell.h));
 
   const top = height - FOOTER + 36;
-  ctx.fillStyle = readableTextColor(text.paper);
+  const ink = readableTextColor(text.paper);
+  ctx.fillStyle = ink;
   ctx.textBaseline = "top";
   ctx.font = `900 60px ${fontFamily}`;
   ctx.fillText(fitText(ctx, text.title, width - PAD * 2), PAD, top);
   ctx.font = `700 38px ${fontFamily}`;
   ctx.fillText(text.date, PAD, top + 88);
-  ctx.textAlign = "right";
-  ctx.fillText("놀다가", width - PAD, top + 88);
+  drawBrandLogo(ctx, logo, { right: width - PAD, centerY: top + 108, height: 64, color: ink, fontFamily });
   return canvas;
 }
 

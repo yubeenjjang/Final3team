@@ -4,6 +4,7 @@ import { Camera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { OnsiteGate, OnsiteHeading, type OnsiteContext } from "../OnsiteGate";
+import { loadBrandLogo } from "../shared/brandLogo";
 import { canShareFiles, canvasToBlob, downloadBlob, shareBlob } from "../shared/canvasExport";
 import { composeCuts, formatStamp, loadPhoto, shrinkPhoto, type CutShape } from "./composeCuts";
 import { clearCuts, loadCuts, saveCut } from "./cutStore";
@@ -234,9 +235,10 @@ function FourCutResult({ cuts, title, fileName, onBack }: { cuts: Cut[]; title: 
     void (async () => {
       try {
         await document.fonts?.ready;
+        const logo = await loadBrandLogo(paper);
         const photos = await Promise.all(cuts.map((cut) => createImageBitmap(cut.blob)));
         const date = formatStamp(Math.max(...cuts.map((cut) => cut.takenAt))).split(" ")[0];
-        const canvas = composeCuts(photos, { paper, shape, title, date }, getComputedStyle(document.body).fontFamily);
+        const canvas = composeCuts(photos, { paper, shape, title, date }, getComputedStyle(document.body).fontFamily, logo);
         photos.forEach((photo) => photo.close());
         const blob = await canvasToBlob(canvas);
         if (!cancelled) setResult({ url: URL.createObjectURL(blob), blob });
