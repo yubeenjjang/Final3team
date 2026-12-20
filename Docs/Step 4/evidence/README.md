@@ -1,0 +1,12 @@
+# Step 4 — 멀티 에이전트·Auto-Healing·보안 검증 증빙
+
+| 주제 | 주요 문서 |
+| --- | --- |
+| 멀티 에이전트 협업 | [협업 아키텍처 설계](../멀티_에이전트_협업_아키텍처_설계서.md) · [Supervisor 분리 워커 검증](MA-01_separate_worker_2026-12-15.md) · [Agent 실행·저장 계약 검증](Agent_backend_contract_2026-12-15.md) |
+| Auto-Healing | [검증 목차](../../verification/auto-healing/README.md) · [구현 결과서](../Auto-Healing_구현_결과서.md) · [Worker 격리 환경 재현](Healing_Worker_dd6a666_재현.md) · [실제 경과 시간 제어 시험](Healing_Worker_실제시간_검증.md) |
+| W51 비교 시험 | [시험 개요](w51/README.md) · [B0/B1/A1 비교 기록과 원자료](w51/b1/README.md) |
+| RAG·출처 검증 | [실제 검색 시험](MA-05_RAG_live_retrieval_2026-12-14.md) · [승인 문서 A06 연결](MA-05_approved_DB_A06_2026-12-14.md) · [평가 도구 보완](RAG_평가도구_DB20_보완_검증기록_2026-12-15.md) |
+| 보안 가드레일 | [가드레일 설계서](../놀다가_AI_보안_가드레일_설계서.md) · [JBB 시험 기록](jbb/README.md) |
+| 제출 증빙 | [제출 요건과 기존 증빙 대조](data_submission/제출요건_기존증빙_대조.md) · [JBB 제출 패키지](data_submission/jbb_package/README.md) · [Loghub 제출 패키지](data_submission/loghub_package/README.md) · [Auto-Healing 1차 제출 안내](Auto-Healing_1차제출_전달안내.md) |
+
+시험 환경과 측정 기준은 각 보고서에 기록합니다. W51 원자료와 JBB·Loghub 제출 증빙은 각 패키지의 목차와 경로를 따릅니다.
