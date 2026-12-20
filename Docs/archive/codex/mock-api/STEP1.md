@@ -1,6 +1,6 @@
 # Codex 작업 지시서 — 1단계
 
-1. `Doc/codex/_COMMON.md`의 규칙을 지킨다.
+1. `Docs/archive/codex/mock-api/_COMMON.md`의 규칙을 지킨다.
 2. `Doc/IMP-PLAN.md`의 **1단계** 절(만들 파일·체크리스트)을 읽는다.
 3. `Doc/SPEC.md`에서 1단계 요구만 읽는다: 0절(R1~R5), 1절(R6~R9), R17.
 4. 1단계 파일을 만들고 SPEC의 **확인 방법을 하나도 빠짐없이** 시험으로 만든다.
