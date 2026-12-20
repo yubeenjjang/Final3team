@@ -1,6 +1,6 @@
 # 귀갓길 혼잡 적음 v2 — STEP 03 혼잡 점수 산정 정책
 
-검증일 2026-12-02 KST. `backup/yubeen-crowd-map` HEAD `ca20ae5f7a15cc891b72512b2d0a8f3aaf96881c`에서 `output/귀갓길_혼잡적음_STEP02_데이터매핑_정량검증결과.md`와 동일한 마지막 실경로·인구·도로 응답 집계를 사용했다. `origin/main` 로컬 참조 `645f656`은 읽기 전용. 카카오 원본 경로·좌표는 저장하지 않았다. 이 문서는 **점수식 확정이 아닌 입력 계약과 계산 가능성 검증**이다.
+검증일 2026-12-02 KST. `backup/yubeen-crowd-map` HEAD `ca20ae5f7a15cc891b72512b2d0a8f3aaf96881c`에서 `Docs/verification/route-crowding/evidence/v2/귀갓길_혼잡적음_STEP02_데이터매핑_정량검증결과.md`와 동일한 마지막 실경로·인구·도로 응답 집계를 사용했다. `origin/main` 로컬 참조 `645f656`은 읽기 전용. 카카오 원본 경로·좌표는 저장하지 않았다. 이 문서는 **점수식 확정이 아닌 입력 계약과 계산 가능성 검증**이다.
 
 ## 1. 점수 입력과 상태
 

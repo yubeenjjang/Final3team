@@ -73,5 +73,5 @@ cp .env.example .env
 - [기획서](Docs/Step%201/놀다가_기획서.md) · [WBS](Docs/Step%201/놀다가_WBS.md)
 - [API 설계](Docs/Step%202/API_설계문서.md) · [DB 설계](Docs/Step%202/DB_스키마_설계서.md)
 - [API 구현·검증](Docs/Step%202/evidence/API_구현_검증기록.md) · [DB 구현·검증](Docs/Step%202/evidence/DB_구현_검증기록.md)
-- [귀갓길 혼잡도 구현·검증](output/귀갓길_혼잡적음_최종_구현_검증결과.md) · [Auto-Healing 검증](Docs/Step%204/evidence/Healing_Worker_실제시간_검증.md)
+- [귀갓길 혼잡도 구현·검증](Docs/verification/route-crowding/귀갓길_혼잡적음_최종_구현_검증결과.md) · [Auto-Healing 검증](Docs/Step%204/evidence/Healing_Worker_실제시간_검증.md)
 - [로컬 실행](Docs/RUN-LOCAL.md) · [Docker 구성](docker/README.md) · [협업 규칙](Docs/3team/GitHub_협업_규칙_및_디렉터리.md)
