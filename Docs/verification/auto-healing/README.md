@@ -13,8 +13,8 @@
 | 시스템 구조 | FastAPI가 관측·정책 경계를 제공하고 전용 Healing Worker가 사건과 예약을 처리합니다. PostgreSQL에 실행 이력을 남기고 Redis에 활성 조치 상태를 관리합니다. | [구현 결과서](../../Step%204/Auto-Healing_구현_결과서.md) · [Docker Compose](../../../docker/compose/compose.yaml) |
 | 멀티 에이전트 | 사용자 요청은 Supervisor → Festival·Route로 분배합니다. 감지 코드가 만든 사건은 Diagnosis가 읽기 전용으로 분석하고 Recovery가 조치 또는 보류를 제안합니다. 서버가 적용 권한을 가집니다. | [협업 아키텍처와 권한 계약](../../Step%204/멀티_에이전트_협업_아키텍처_설계서.md) |
 | 장애 감지·복구 정책 | 지연·완료·거절 등 관측 창을 바탕으로 사건과 근거를 기록합니다. W48 정책은 조치 허용 조건과 보류 기준을 정의합니다. R2는 내부 경합 과부하에 적용하는 동시 처리·대기열 제한입니다. | [W48 정책](../../../backend/Doc/w48/POLICY-v1.md) |
-| Healing Worker | 사건 선점과 갱신, 실행 이력·진단 저장, 멱등 키로 재제출, 예약 실행, 재시작 시 상태 대조를 담당합니다. Compose에서 `healing` 프로필로 실행합니다. | [Worker 코드](../../../backend/api/jobs/healing_worker.py) · [어댑터 인계](../../Step%204/evidence/Healing_Worker_어댑터_최종인계.md) · [격리 환경 재현](../../Step%204/evidence/Healing_Worker_dd6a666_재현.md) |
-| 실행·재검증·원복 | 허용된 예약에 조치를 적용하고 연속 관측 창으로 정상 복귀 여부를 판단합니다. 효과 부족·악화·시간 한도에 따라 원복합니다. 격리 PostgreSQL·Redis에 합성 지표를 넣은 실제 경과 시험에서 300초 정상 조건과 활성 조치 해제를 확인했습니다. | [실제시간 제어 시험](../../Step%204/evidence/Healing_Worker_실제시간_검증.md) |
+| Healing Worker | 사건 선점과 갱신, 실행 이력·진단 저장, 멱등 키로 재제출, 예약 실행, 재시작 시 상태 대조를 담당합니다. Compose에서 `healing` 프로필로 실행합니다. | [Worker 코드](../../../backend/api/jobs/healing_worker.py) · [어댑터 인계](../../Step%204/evidence/Healing_Worker_어댑터_최종인계.md) · [격리 환경 재현](../../Step%204/evidence/healing-worker/Healing_Worker_dd6a666_재현.md) |
+| 실행·재검증·원복 | 허용된 예약에 조치를 적용하고 연속 관측 창으로 정상 복귀 여부를 판단합니다. 효과 부족·악화·시간 한도에 따라 원복합니다. 격리 PostgreSQL·Redis에 합성 지표를 넣은 실제 경과 시험에서 300초 정상 조건과 활성 조치 해제를 확인했습니다. | [실제시간 제어 시험](../../Step%204/evidence/healing-worker/Healing_Worker_실제시간_검증.md) |
 
 ## B0·B1·A1 비교
 

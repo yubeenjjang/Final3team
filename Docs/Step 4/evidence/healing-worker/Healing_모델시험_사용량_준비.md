@@ -42,7 +42,7 @@ uv run --no-project --with-requirements backend/api/requirements.txt \
 
 **33건 통과·실패 0건**, 경고 1건과 pytest-asyncio 안내. 신규 10개를 포함한 관련 회귀 수치다. [원출력](Healing_사용량_회귀_출력.txt). 재시도 집계·상한 전 차단·원문 비저장·사용량 미확인 처리·HTTP 오류·잘못된 JSON을 확인했다.
 
-이후 `yubeen dd6a666c` 임시 복사본에 이 도구와 [연결 시험](Healing_사용량_워커연결_시험.py)을 복사해 build_llm_judges에 주입했다. 별도 **1건 통과**로 Diagnosis·Recovery 2회와 합성 30토큰 집계를 확인했다. [원출력](Healing_사용량_워커연결_출력.txt). 시험은 임시 복사본의 backend/tests/agents/test_healing_usage_worker_connection.py에 놓고 실행했다. 33건과 별도 실행이며 실제 과금·토큰·Worker DB 연속 시험으로 집계하지 않는다.
+이후 `yubeen dd6a666c` 임시 복사본에 이 도구와 [연결 시험](../Healing_사용량_워커연결_시험.py)을 복사해 build_llm_judges에 주입했다. 별도 **1건 통과**로 Diagnosis·Recovery 2회와 합성 30토큰 집계를 확인했다. [원출력](Healing_사용량_워커연결_출력.txt). 시험은 임시 복사본의 backend/tests/agents/test_healing_usage_worker_connection.py에 놓고 실행했다. 33건과 별도 실행이며 실제 과금·토큰·Worker DB 연속 시험으로 집계하지 않는다.
 
 ## 후속 시험 조건
 

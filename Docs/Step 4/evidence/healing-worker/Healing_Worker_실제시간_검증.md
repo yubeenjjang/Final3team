@@ -22,7 +22,7 @@
 
 ## 재현과 증빙
 
-[시험 코드](Healing_Worker_실제시간_시험.py)를 `dd6a666c` 임시 복사본의 `backend/tests/healing/test_dayoung_wallclock.py`로 복사한다. 기존 fixture를 사용하므로 해당 고정 커밋 전체가 필요하다. 실제 `.env`를 복사하지 않는다.
+[시험 코드](../Healing_Worker_실제시간_시험.py)를 `dd6a666c` 임시 복사본의 `backend/tests/healing/test_dayoung_wallclock.py`로 복사한다. 기존 fixture를 사용하므로 해당 고정 커밋 전체가 필요하다. 실제 `.env`를 복사하지 않는다.
 
 ```sh
 export NOL_HEALING_RESULT=/tmp/healing-wallclock-result.json
