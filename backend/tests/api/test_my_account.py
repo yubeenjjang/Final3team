@@ -1,10 +1,23 @@
 import pytest
 
 from api.mocks import store
+from api.schemas.users import CompanionApplication
 
 ME = "/api/v1/me"
 AUTH = "/api/v1/auth"
 PASSWORD = "AccountFixture123"
+
+
+def test_companion_application_schema_exposes_nullable_post_status():
+    application = CompanionApplication.model_validate({
+        "application_id": "cap_000001",
+        "post_id": "cpo_000001",
+        "message": None,
+        "status": "approved",
+        "created_at": "2026-12-21T00:00:00Z",
+        "post_status": None,
+    })
+    assert application.model_dump()["post_status"] is None
 
 
 def register_and_login(client, nickname):

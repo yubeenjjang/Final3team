@@ -12,6 +12,7 @@ from api.schemas.users import (
     Profile,
     ProfileUpdate,
 )
+from api.services import companion_rules as rules
 
 
 def nickname_taken() -> ApiError:
@@ -66,6 +67,7 @@ async def update_profile(db: AsyncSession, request: ProfileUpdate) -> Profile:
 
 
 async def get_companion_activity(db: AsyncSession, activity: ActivityType) -> CompanionActivity:
+    params = {}
     if activity == "posts":
         query = """
             SELECT post_id, festival_id, meet_at, capacity, approved_count, age_pref, gender_pref, memo, status
@@ -74,9 +76,14 @@ async def get_companion_activity(db: AsyncSession, activity: ActivityType) -> Co
         """
     else:
         query = """
-            SELECT application_id, post_id, message, status, created_at
-            FROM public.companion_applications WHERE applicant_id = public.app_current_user()
-            ORDER BY created_at DESC, application_id ASC
+            SELECT a.application_id, a.post_id, a.message, a.status, a.created_at,
+                   CASE WHEN p.status IN ('open', 'full') AND p.meet_at <= :auto_before
+                        THEN 'ended' ELSE p.status END AS post_status
+            FROM public.companion_applications a
+            LEFT JOIN public.companion_posts p ON p.post_id = a.post_id
+            WHERE a.applicant_id = public.app_current_user()
+            ORDER BY a.created_at DESC, a.application_id ASC
         """
-    rows = (await db.execute(text(query))).mappings().all()
+        params["auto_before"] = rules.now_utc() - rules.auto_end_after()
+    rows = (await db.execute(text(query), params)).mappings().all()
     return CompanionActivity(items=[dict(row) for row in rows])
