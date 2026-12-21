@@ -470,6 +470,54 @@ def test_kric_snapshot_supplies_other_operators(provider, line, stations, expect
         assert "노량진역은 역 안 엘리베이터 기록이 없어" in result["accessibility_reason"]
 
 
+@pytest.mark.parametrize(("station", "position", "direction", "opposite"), [
+    ("중앙", "(1층)1번출입구옆(2층)한대앞역방향승강장4-3출입문앞", "한대앞", "고잔"),
+    ("고잔", "(2F)중앙역방향5-3출입문앞(1F)고객맞이방화장실옆", "중앙", "초지"),
+    ("고잔", "(2F)초지 방면 6-2 출입문앞(1F)고객맞이방화장실옆", "초지", "중앙"),
+    ("초지", "(2F)안산역방향승강장5-4출입문앞(1F)맞이방통로고잔역방향", "안산", "고잔"),
+])
+def test_kric_direct_elevator_serves_only_its_platform_direction(station, position, direction, opposite):
+    summary = summarize_stations({
+        "stations": [{
+            "railOprIsttCd": "KR", "railOprIsttNm": "한국철도공사", "lnCd": "4", "lnNm": "4호선",
+            "stinCd": "1", "stinNm": station, "result_code": "00",
+            "elevators": [{
+                "grndDvNmFr": "지상", "runStinFlorFr": 1, "grndDvNmTo": "지상", "runStinFlorTo": 2,
+                "exitNo": "1", "dtlLoc": position,
+            }],
+        }],
+        "fetched_at": "2026-12-21T12:28:53+0900",
+        "station_code_file": "역코드.xlsx",
+    }, {direction, opposite})
+    saved, = summary["stations"]
+    ground, = saved["elevators"]
+    platform, = saved["platform_elevators"]
+    assert ground["exit"] == "1번 출입구"
+    assert ground["section"] == platform["section"] == "1F-2F"
+    assert platform["directions"] == [direction]
+
+    catalog = ma.MetroElevatorCatalog({"stations": []}, kric_summary=summary)
+    for neighbor, expected in ((direction, "available"), (opposite, "unknown")):
+        candidate = _subway_candidate(1, [_subway_leg("4호선", station, f"{neighbor}역", provider="kakao")])
+        result = ma.evaluate_candidate_accessibility(candidate, catalog=catalog)
+        assert result["elevator_status"][0]["status"] == expected
+        if expected == "unknown":
+            assert "승강장 방향의 엘리베이터 기록" in result["accessibility_reason"]
+
+
+@pytest.mark.parametrize(("station", "neighbor"), [("중앙", "고잔"), ("고잔", "중앙"), ("초지", "안산")])
+def test_kric_snapshot_confirms_ansan_boarding_platforms(station, neighbor):
+    candidate = _subway_candidate(1, [_subway_leg("4호선", station, neighbor, provider="kakao")])
+    assert ma.evaluate_candidate_accessibility(candidate)["elevator_status"][0]["status"] == "available"
+
+
+def test_sadang_boarding_with_only_the_opposite_platform_record_is_unknown() -> None:
+    candidate = _subway_candidate(1, [_subway_leg("2호선", "사당", "낙성대", provider="kakao")])
+    result = ma.evaluate_candidate_accessibility(candidate)
+    assert result["elevator_status"][0]["status"] == "unknown"
+    assert "사당역에서 이용할 승강장 방향의 엘리베이터 기록" in result["accessibility_reason"]
+
+
 def test_kric_missing_ground_elevator_is_unknown() -> None:
     result = ma.evaluate_candidate_accessibility(_subway_candidate(1, [
         _subway_leg("9호선", "여의도", "샛강"),

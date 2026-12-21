@@ -3866,7 +3866,14 @@
       "line": "인천1호선",
       "station_code": "126",
       "station": "인천터미널",
-      "elevators": [],
+      "elevators": [
+        {
+          "exit": "4번 출입구",
+          "section": "B2-1F",
+          "use_yn": "",
+          "available": true
+        }
+      ],
       "platform_elevators": [
         {
           "position": "(1F)4번출입구옆(B1)대합실백화점방향(B2)예술회관역방향승강장5-1출입문앞",
@@ -4036,7 +4043,14 @@
       "line": "인천1호선",
       "station_code": "131",
       "station": "동춘",
-      "elevators": [],
+      "elevators": [
+        {
+          "exit": "3번 출입구",
+          "section": "B2-1F",
+          "use_yn": "",
+          "available": true
+        }
+      ],
       "platform_elevators": [
         {
           "position": "(B2)원인재역방향승강장6-4열차출입문앞(B1)원인재역방향열차승강장방향",
@@ -5747,7 +5761,20 @@
       "line": "1호선",
       "station_code": "102",
       "station": "보산",
-      "elevators": [],
+      "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "1F-3F",
+          "use_yn": "",
+          "available": true
+        },
+        {
+          "exit": "1번 출입구",
+          "section": "1F-3F",
+          "use_yn": "",
+          "available": true
+        }
+      ],
       "platform_elevators": [
         {
           "position": "(1F)2번출입구앞(2F)맞이방화장실앞(3F)인천행승강장",
@@ -6936,6 +6963,12 @@
       "station_code": "142",
       "station": "구일",
       "elevators": [
+        {
+          "exit": "2번 출입구",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true
+        },
         {
           "exit": "2번 출입구",
           "section": "1F-2F",
@@ -10229,7 +10262,26 @@
           "available": true
         }
       ],
-      "platform_elevators": []
+      "platform_elevators": [
+        {
+          "position": "(2F)중앙역방향5-3출입문앞(1F)고객맞이방화장실옆",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "중앙"
+          ]
+        },
+        {
+          "position": "(2F)초지역방향6-2출입문앞(1F)고객맞이방화장실옆",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "초지"
+          ]
+        }
+      ]
     },
     {
       "operator_code": "KR",
@@ -10238,7 +10290,20 @@
       "line": "4호선",
       "station_code": "452",
       "station": "초지",
-      "elevators": [],
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true
+        },
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true
+        }
+      ],
       "platform_elevators": [
         {
           "position": "(2F)고잔역방향승강장5-4출입문앞(1F)맞이방통로고잔역방향(기존계단철거)",
@@ -10255,8 +10320,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "안산",
-            "고잔"
+            "안산"
           ]
         }
       ]
@@ -10823,6 +10887,12 @@
         {
           "exit": "1,2번 출입구",
           "section": "B1-1F",
+          "use_yn": "",
+          "available": true
+        },
+        {
+          "exit": "4번 출입구",
+          "section": "B4-1F",
           "use_yn": "",
           "available": true
         }
@@ -12024,7 +12094,26 @@
           "available": true
         }
       ],
-      "platform_elevators": []
+      "platform_elevators": [
+        {
+          "position": "(1F)어천역방향5-1출입문앞(2F)콘코스어천역방향에스컬레이터앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "어천"
+          ]
+        },
+        {
+          "position": "(1F)사리역방향4-4출입문앞(2F)콘코스사리역방향에스컬레이터앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "사리"
+          ]
+        }
+      ]
     },
     {
       "operator_code": "KR",
@@ -12059,7 +12148,26 @@
           "available": true
         }
       ],
-      "platform_elevators": []
+      "platform_elevators": [
+        {
+          "position": "야목역방향4-3출입문앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "야목"
+          ]
+        },
+        {
+          "position": "한대앞역방향5-2출입문앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "한대앞"
+          ]
+        }
+      ]
     },
     {
       "operator_code": "KR",
@@ -12160,7 +12268,26 @@
           "available": true
         }
       ],
-      "platform_elevators": []
+      "platform_elevators": [
+        {
+          "position": "(2F)중앙역방향5-3출입문앞(1F)고객맞이방화장실옆",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "중앙"
+          ]
+        },
+        {
+          "position": "(2F)초지역방향6-2출입문앞(1F)고객맞이방화장실옆",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "초지"
+          ]
+        }
+      ]
     },
     {
       "operator_code": "KR",
@@ -12348,7 +12475,26 @@
           "available": true
         }
       ],
-      "platform_elevators": []
+      "platform_elevators": [
+        {
+          "position": "(1F)남쪽표내는곳옆,인천방향(2F)인천방향4-2출입문앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "인천"
+          ]
+        },
+        {
+          "position": "(1F)남쪽표내는곳옆,오이도방향(2F)오이도방향5-3출입문앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "오이도"
+          ]
+        }
+      ]
     },
     {
       "operator_code": "KR",
@@ -13221,7 +13367,26 @@
           "available": true
         }
       ],
-      "platform_elevators": []
+      "platform_elevators": [
+        {
+          "position": "(1F)상천역방향5-1출입문앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "상천"
+          ]
+        },
+        {
+          "position": "(1F)굴봉산역방향4-4출입문앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "굴봉산"
+          ]
+        }
+      ]
     },
     {
       "operator_code": "KR",
@@ -13282,7 +13447,20 @@
       "line": "경춘",
       "station_code": "P137",
       "station": "강촌",
-      "elevators": [],
+      "elevators": [
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true
+        },
+        {
+          "exit": "1번 출입구",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true
+        }
+      ],
       "platform_elevators": [
         {
           "position": "(F2)백양리역방향승강장5-1출입문옆(F1)1번출입구방향맞이방앞",
@@ -13864,7 +14042,26 @@
           "available": true
         }
       ],
-      "platform_elevators": []
+      "platform_elevators": [
+        {
+          "position": "(1F)도심역방향3-1출입문앞(3F)남쪽게이트하선계단앞",
+          "section": "1F-3F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "도심"
+          ]
+        },
+        {
+          "position": "(1F)양정역방향7-4출입문앞(3F)남쪽게이트상선계단앞",
+          "section": "1F-3F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "양정"
+          ]
+        }
+      ]
     },
     {
       "operator_code": "KR",
@@ -14018,7 +14215,44 @@
           "available": true
         }
       ],
-      "platform_elevators": []
+      "platform_elevators": [
+        {
+          "position": "(1F)표내는곳내E/V앞↔(2F)양수역방향3-3출입문앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "양수"
+          ]
+        },
+        {
+          "position": "(2F)양수역방향3-3출입문앞↔(1F)표내는곳내E/V앞",
+          "section": "2F-1F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "양수"
+          ]
+        },
+        {
+          "position": "(1F)표내는곳내E/V앞↔(2F)국수역방향6-2출입문앞",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "국수"
+          ]
+        },
+        {
+          "position": "(2F)국수역방향6-2출입문앞↔(1F)표내는곳내E/V앞",
+          "section": "2F-1F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "국수"
+          ]
+        }
+      ]
     },
     {
       "operator_code": "KR",
@@ -14434,6 +14668,15 @@
           "available": true,
           "directions": [
             "왕십리"
+          ]
+        },
+        {
+          "position": "(1F)4번홈경의중앙선회기역방향6-1출입문앞(2F)콘코스",
+          "section": "1F-2F",
+          "use_yn": "",
+          "available": true,
+          "directions": [
+            "회기"
           ]
         },
         {
