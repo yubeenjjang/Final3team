@@ -1,0 +1,51 @@
+{
+ "MAP_crowd_ok": {
+  "level": [
+   "붐빔",
+   "붐빔",
+   "붐빔",
+   "여유"
+  ],
+  "observed": "서울시 관측 12.21 16:13",
+  "stale_label": false,
+  "error_text": [],
+  "danger": [],
+  "compare": [],
+  "forecast": []
+ },
+ "MAP_crowd_stale": {
+  "level": [
+   "붐빔",
+   "붐빔",
+   "붐빔",
+   "여유"
+  ],
+  "observed": "서울시 관측 12.21 16:13",
+  "stale_label": true,
+  "error_text": [],
+  "danger": [],
+  "compare": [],
+  "forecast": []
+ },
+ "MAP_crowd_source_error": {
+  "level": [],
+  "observed": "",
+  "stale_label": false,
+  "error_text": [
+   "확인할 수 없어요"
+  ],
+  "danger": [],
+  "compare": [],
+  "forecast": []
+ },
+ "TC-07_busan": {
+  "cards": 5,
+  "non_busan": [],
+  "db_busan_active_or_upcoming": "5"
+ },
+ "TC-08_ended_scroll": {
+  "cards": 20,
+  "db_ended": "833",
+  "tail": "01 충북 · 영동천 하상주차장 종료 대관령눈꽃축제 2026.02.13 ~ 2026.02.22 강원 · 대관령면 송천일원 종료 울진대게와 붉은대게 축제 2026.02.27 ~ 2026.03.02 경북 · 경북 울진군 후포면 후포항 왕돌초광장 종료 고싸움놀이축제 2026.02.28 ~ 2026.03.02 광주 · 고싸움놀이전수교육관 종료 양양 낙산해변 달빛 모닥불축제 2026.02.28 ~ 2026.03.01 강원 · 양양 낙산해변 B지구 종료 정선메밀전병축제 2026.02.28 ~ 2026.03.02 강원 · 정선아리랑시장 더 보기"
+ }
+}
