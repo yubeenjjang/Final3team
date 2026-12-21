@@ -1,0 +1,19 @@
+# Step 4 — 멀티 에이전트·Auto-Healing·보안
+
+에이전트 간 역할과 실행 권한, 장애 감지부터 재검증·원복까지의 흐름, AI 보안 가드레일을 정리합니다.
+
+| 구분 | 핵심 문서 |
+| --- | --- |
+| 멀티 에이전트 | [협업 아키텍처 설계서](멀티_에이전트_협업_아키텍처_설계서.md) · [Agent 저장·제출 계약 검증](evidence/agent-integration/Agent_backend_contract_2026-12-15.md) |
+| Auto-Healing | [구현 결과서](Auto-Healing_구현_결과서.md) · [W48 복구 정책](../../backend/Doc/w48/POLICY-v1.md) · [기능별 검증 목차](../verification/auto-healing/README.md) |
+| AI 보안 | [AI 보안 가드레일 설계서](놀다가_AI_보안_가드레일_설계서.md) · [JBB 시험 기록](evidence/jbb/README.md) |
+
+## 실측과 제출 증빙
+
+| 자료 | 링크 |
+| --- | --- |
+| W51 실측 | [시험 개요](evidence/w51/README.md) · [B0/B1/A1 비교 기록과 원자료](evidence/w51/b1/README.md) |
+| Healing Worker | [격리 환경 재현](evidence/healing-worker/Healing_Worker_dd6a666_재현.md) · [실제 경과 시간 제어 시험](evidence/healing-worker/Healing_Worker_실제시간_검증.md) |
+| 제출 패키지 | [JBB](evidence/data_submission/jbb_package/README.md) · [Loghub](evidence/data_submission/loghub_package/README.md) · [Auto-Healing 1차 제출 안내](evidence/Auto-Healing_1차제출_전달안내.md) |
+
+[Step 4 증빙 전체 목차](evidence/README.md) · [전체 문서 안내](../README.md)
