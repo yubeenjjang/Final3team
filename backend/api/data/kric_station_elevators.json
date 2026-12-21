@@ -130,14 +130,18 @@
           "section": "B5-B3",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "서울"
+          ]
         },
         {
           "position": "(B3)운임구역대합실화장실맞은편(B5)서울방향승강장3-4출입문앞",
           "section": "B5-B3",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "서울"
+          ]
         }
       ]
     },
@@ -378,18 +382,14 @@
           "section": "B3-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "마천"
-          ]
+          "directions": []
         },
         {
           "position": "(B2)5호선마천방면승강장방향(B3)9호선미사용승강장방향",
           "section": "B3-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "마천"
-          ]
+          "directions": []
         },
         {
           "position": "(1F)4번출구방향(B1)공조기계실앞(B2)전기실방향(B3)서울역방향승강장맨앞(B4)인천공항방향승강장맨뒤",
@@ -743,7 +743,6 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "논현",
             "광교"
           ]
         },
@@ -752,9 +751,7 @@
           "section": "B4-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "논현"
-          ]
+          "directions": []
         }
       ]
     },
@@ -786,6 +783,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
+            "신사",
             "신논현"
           ]
         },
@@ -795,7 +793,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "학동",
+            "신사",
             "신논현"
           ]
         },
@@ -804,10 +802,7 @@
           "section": "B4-B3",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "반포",
-            "신논현"
-          ]
+          "directions": []
         }
       ]
     },
@@ -923,19 +918,14 @@
           "section": "B3-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "역삼",
-            "잠실"
-          ]
+          "directions": []
         },
         {
           "position": "(B2)2호선교대방향승강장4-4출입문근처,(B3)환승통로교대방면근처",
           "section": "B3-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "교대"
-          ]
+          "directions": []
         }
       ]
     },
@@ -966,18 +956,14 @@
           "section": "B3-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "남부터미널"
-          ]
+          "directions": []
         },
         {
           "position": "(B2)3호선매봉방향승강장5-4출입문앞(B3)3호선매봉방향",
           "section": "B3-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "매봉"
-          ]
+          "directions": []
         },
         {
           "position": "(B3)P/A화장실옆(B4)양재시민의숲방향5-4출입문앞",
@@ -1105,7 +1091,6 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "청계산입구",
             "정자"
           ]
         },
@@ -1195,18 +1180,14 @@
           "section": "B3-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "오리"
-          ]
+          "directions": []
         },
         {
           "position": "(B1)6번,7번출입구사이(B2)수인분당선정자역방향환승통로표내는곳앞(B3)E/V#5호기옆",
           "section": "B3-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "정자"
-          ]
+          "directions": []
         },
         {
           "position": "(B3)E/V#2호기앞(B5)동천역방향승강장4-4출입문앞",
@@ -1849,7 +1830,9 @@
           "section": "2F-3F",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "운동장.송담대"
+          ]
         }
       ]
     },
@@ -1910,7 +1893,9 @@
           "section": "2F-3F",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "운동장.송담대"
+          ]
         },
         {
           "position": "(2F)1번출입구표내는곳근처(3F)보평역방향승강장",
@@ -2667,18 +2652,14 @@
           "section": "B4-B3",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "동탄"
-          ]
+          "directions": []
         },
         {
           "position": "지하3층성남방향표내는곳옆",
           "section": "B4-B3",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "성남"
-          ]
+          "directions": []
         },
         {
           "position": "지하2층4번출구옆,고객안전센터옆",
@@ -3003,7 +2984,6 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "갈산",
             "굴포천"
           ]
         },
@@ -3022,8 +3002,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "굴포천",
-            "부평시장"
+            "굴포천"
           ]
         },
         {
@@ -3032,8 +3011,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "산곡",
-            "부평시장"
+            "산곡"
           ]
         },
         {
@@ -3041,18 +3019,14 @@
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "갈산"
-          ]
+          "directions": []
         },
         {
           "position": "(B2)1호선(부평시장역방향)<->7호선환승통로엘리베이터(B1)1호선부평시장역방향방범셔터앞엘리베이터",
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "부평시장"
-          ]
+          "directions": []
         }
       ]
     },
@@ -3171,18 +3145,14 @@
           "section": "B3-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "서부여성회관"
-          ]
+          "directions": []
         },
         {
           "position": "(B3)2호선가정중앙시장역방향환승통로안쪽엘리베이터(B2)2호선<->7호선환승통로",
           "section": "B3-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "가정중앙시장"
-          ]
+          "directions": []
         },
         {
           "position": "(B4)2호선<->7호선환승통로(B2)2호선<->7호선환승통로",
@@ -4735,7 +4705,9 @@
           "section": "B3-B1",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "서구청"
+          ]
         }
       ]
     },
@@ -4808,14 +4780,18 @@
           "section": "B3-B1",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "서구청"
+          ]
         },
         {
           "position": "(B3)서구청역방향승강장2-3출입문앞(B1)3번출입구대합실",
           "section": "B3-B1",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "서구청"
+          ]
         },
         {
           "position": "(B3)가정중앙시장역방향승강장1-1출입문앞(B1)4번출입구대합실",
@@ -6180,9 +6156,7 @@
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "수락산"
-          ]
+          "directions": []
         }
       ]
     },
@@ -6479,18 +6453,14 @@
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "소요산"
-          ]
+          "directions": []
         },
         {
           "position": "(1F)인천방항승강장계단뒤(2F)남부맞이방표내는곳,인천방향승강장2층계단옆",
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "인천"
-          ]
+          "directions": []
         }
       ]
     },
@@ -6890,9 +6860,7 @@
           "section": "B1-3F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "영등포"
-          ]
+          "directions": []
         }
       ]
     },
@@ -6995,7 +6963,6 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "구로",
             "인천"
           ]
         },
@@ -7048,18 +7015,14 @@
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "구일"
-          ]
+          "directions": []
         },
         {
           "position": "(2F)오류동방향표내는곳내부(1F)하행승강장6-2",
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "오류동"
-          ]
+          "directions": []
         }
       ]
     },
@@ -7133,7 +7096,8 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "오류동"
+            "오류동",
+            "서울"
           ]
         },
         {
@@ -7142,7 +7106,8 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "역곡"
+            "역곡",
+            "서울"
           ]
         }
       ]
@@ -7299,18 +7264,14 @@
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "인천"
-          ]
+          "directions": []
         },
         {
           "position": "(1F)상행승강장8-1(2F)인천방면게이트",
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "인천"
-          ]
+          "directions": []
         }
       ]
     },
@@ -7348,8 +7309,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "부개",
-            "중동"
+            "부개"
           ]
         },
         {
@@ -7646,18 +7606,14 @@
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "서울역"
-          ]
+          "directions": []
         },
         {
           "position": "(2층)맞이방인천방향개찰구앞",
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "인천"
-          ]
+          "directions": []
         }
       ]
     },
@@ -9588,20 +9544,14 @@
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "대화",
-            "오금"
-          ]
+          "directions": []
         },
         {
           "position": "B2(대화방면-오금방면승강장간환승통로),B1(대화방면-앞)",
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "대화",
-            "오금"
-          ]
+          "directions": []
         }
       ]
     },
@@ -10717,8 +10667,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "한티",
-            "역삼"
+            "한티"
           ]
         },
         {
@@ -10727,8 +10676,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "한티",
-            "삼성"
+            "한티"
           ]
         },
         {
@@ -10737,8 +10685,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "선정릉",
-            "삼성"
+            "선정릉"
           ]
         },
         {
@@ -10747,8 +10694,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "선정릉",
-            "역삼"
+            "선정릉"
           ]
         }
       ]
@@ -10816,9 +10762,7 @@
           "section": "B4-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "매봉"
-          ]
+          "directions": []
         },
         {
           "position": "(B6)구룡방면2-4뒤쪽,B6(구룡방면3-1뒤),B4(3호선환승통로ES18옆)",
@@ -11239,18 +11183,14 @@
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "정자"
-          ]
+          "directions": []
         },
         {
           "position": "(B1)북쪽개집표구안쪽서현방면",
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "서현"
-          ]
+          "directions": []
         }
       ]
     },
@@ -11985,18 +11925,14 @@
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "오목천"
-          ]
+          "directions": []
         },
         {
           "position": "(B1)개집표구내수원역방향",
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "수원"
-          ]
+          "directions": []
         }
       ]
     },
@@ -12552,18 +12488,14 @@
           "section": "2F-3F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "오이도"
-          ]
+          "directions": []
         },
         {
           "position": "(2F)맞이방북쪽표내는곳내인천방향에스컬레이터앞엘리베이터",
           "section": "2F-3F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "인천"
-          ]
+          "directions": []
         }
       ]
     },
@@ -12793,9 +12725,7 @@
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "송도"
-          ]
+          "directions": []
         }
       ]
     },
@@ -13002,18 +12932,14 @@
           "section": "2F-3F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "망우"
-          ]
+          "directions": []
         },
         {
           "position": "(2F)갈매방면E/S및계단옆(3F)승강장4-4출입문앞",
           "section": "2F-3F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "갈매"
-          ]
+          "directions": []
         }
       ]
     },
@@ -15037,18 +14963,14 @@
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "월드컵경기장"
-          ]
+          "directions": []
         },
         {
           "position": "(B1)환승통로,(B2)증산역방향승강장환승통로",
           "section": "B2-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "증산"
-          ]
+          "directions": []
         },
         {
           "position": "(1F)가좌역방향승강장출입문1-3앞,(B1)환승통로",
@@ -16660,18 +16582,14 @@
           "section": "B1-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "퇴계원"
-          ]
+          "directions": []
         },
         {
           "position": "(2F)경춘선갈매방면환승통로(B1)6,7번출구방면대합실",
           "section": "B1-2F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "갈매"
-          ]
+          "directions": []
         }
       ]
     },
@@ -16809,18 +16727,14 @@
           "section": "B4-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "김포공항역"
-          ]
+          "directions": []
         },
         {
           "position": "(B1)대합실표내는곳방향우측(중앙보훈병원방면)(B4)상선승강장1-3출입구앞",
           "section": "B4-B1",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "중앙보훈병원"
-          ]
+          "directions": []
         }
       ]
     },
@@ -17014,7 +16928,6 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "가양",
             "증미"
           ]
         },
@@ -17024,7 +16937,6 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "등촌",
             "염창"
           ]
         }
@@ -17235,9 +17147,7 @@
           "section": "B2-3F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "합정"
-          ]
+          "directions": []
         }
       ]
     },
@@ -17295,7 +17205,6 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "개화",
             "국회의사당"
           ]
         },
@@ -17305,7 +17214,6 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "중앙보훈병원",
             "샛강"
           ]
         }
@@ -17793,18 +17701,14 @@
           "section": "B1-1F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "대방"
-          ]
+          "directions": []
         },
         {
           "position": "(1F)1호선용산역방향승강장(5번홈)7-1출입문앞(B1)9호선,1호선환승통로",
           "section": "B1-1F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "용산"
-          ]
+          "directions": []
         }
       ]
     },
@@ -18640,18 +18544,14 @@
           "section": "1F-1F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "고잔"
-          ]
+          "directions": []
         },
         {
           "position": "(1F)4호선환승통로/(2F)4호선안산역방향승강장",
           "section": "1F-1F",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "안산"
-          ]
+          "directions": []
         }
       ]
     },
@@ -19164,8 +19064,7 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "정릉",
-            "길음"
+            "정릉"
           ]
         },
         {
@@ -19174,17 +19073,6 @@
           "use_yn": "",
           "available": true,
           "directions": [
-            "보문",
-            "길음"
-          ]
-        },
-        {
-          "position": "(B4)한성대입구역방향환승통로(B2)보문역방향환승통로",
-          "section": "B4-B2",
-          "use_yn": "",
-          "available": true,
-          "directions": [
-            "한성대입구",
             "보문"
           ]
         },
@@ -19193,20 +19081,21 @@
           "section": "B4-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "한성대입구",
-            "보문"
-          ]
+          "directions": []
         },
         {
           "position": "(B4)한성대입구역방향환승통로(B2)보문역방향환승통로",
           "section": "B4-B2",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "한성대입구",
-            "보문"
-          ]
+          "directions": []
+        },
+        {
+          "position": "(B4)한성대입구역방향환승통로(B2)보문역방향환승통로",
+          "section": "B4-B2",
+          "use_yn": "",
+          "available": true,
+          "directions": []
         }
       ]
     },
@@ -19267,9 +19156,7 @@
           "section": "B1-B0.5",
           "use_yn": "",
           "available": true,
-          "directions": [
-            "용두"
-          ]
+          "directions": []
         },
         {
           "position": "(B2)보문역방향(1번홈)승강장2-2앞(B1)환승통로",

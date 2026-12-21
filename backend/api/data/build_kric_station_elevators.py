@@ -13,11 +13,14 @@ from zipfile import ZipFile
 SOURCE_NAME = "국가철도공단 철도산업정보센터(KRIC) 역사별 엘리베이터 현황(이용허락범위 저작권표시)"
 DEFAULT_OUTPUT = Path(__file__).resolve().with_name("kric_station_elevators.json")
 
-_DIRECTION_RE = re.compile(r"([가-힣A-Za-z0-9.]+?)(?:방향|방면|방행)")
+_DIRECTION_RE = re.compile(r"([가-힣A-Za-z0-9.]+?(?:/[가-힣A-Za-z0-9.]+?)*)(?:방향|방면|방행)")
 _PARENS_RE = re.compile(r"\([^()]*\)")
 _ENTRANCE_RE = re.compile(r"번\s*(?:출입구|출구)|외부")
 _TICKET_HALL_RE = re.compile(r"맞이방|대합실|게이트|표내는곳|개집표|환승통로")
 _PLATFORM_LOCATION_RE = re.compile(r"승강장|(?:방향|방면|방행),?\d+-\d+,?(?:열차)?출입문")
+_PLATFORM_DIRECTION_RE = re.compile(r"승강장|타는곳|출입문|(?:방향|방면|방행),?\d+-\d+")
+_PLATFORM_BERTH_RE = re.compile(r"\d+-\d+|열차출입문")
+_LINE_PREFIX_RE = re.compile(r"^[-,]*(\d+호선|(?:신분당|수인분당|경의중앙|경춘|서해|우이신설|신림)선|공항철도)")
 _FLOOR_LABEL_RE = re.compile(r"(\((?:B?\d+F?|F\d+|\d+층)\)|(?:B?\d+F|F\d+|\d+층)\()", re.IGNORECASE)
 _INTERNAL_ACCESS_RE = re.compile(r"게이트|표내는곳|개집표|개찰구|환승통로")
 _XLSX_NS = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
@@ -46,7 +49,8 @@ def _directions(position: str, station_names: set[str]) -> list[str]:
     """층·노선이 붙어 있는 방면 문구에서 역 코드표의 역명만 뽑는다."""
     position = _compact(position)
     directions = []
-    for token in _DIRECTION_RE.findall(position):
+    tokens = (token for group in _DIRECTION_RE.findall(position) for token in group.split("/"))
+    for token in tokens:
         # '서울역'처럼 역명이 실제로 역으로 끝나면 원래 이름을 먼저 확인한다.
         for start in range(len(token)):
             suffix = token[start:]
@@ -56,6 +60,26 @@ def _directions(position: str, station_names: set[str]) -> list[str]:
             if suffix.endswith("역") and suffix[:-1] in station_names:
                 directions.append(suffix[:-1])
                 break
+    return list(dict.fromkeys(directions))
+
+
+def platform_directions(position: str, line: str, station_names: set[str]) -> list[str]:
+    """해당 노선의 승강장 위치에서만 방면을 읽는다."""
+    line_key = line.removesuffix("선") if not line.endswith("호선") else line
+    directions = []
+    for location in _FLOOR_LABEL_RE.split(_compact(position))[::2]:
+        if not _PLATFORM_DIRECTION_RE.search(location):
+            continue
+        prefix = _LINE_PREFIX_RE.match(location)
+        if prefix:
+            label = prefix[1]
+            label = label.removesuffix("선") if not label.endswith("호선") else label
+            if label.replace("공항철도", "공항") != line_key.replace("공항철도", "공항"):
+                continue
+        # 대합실이나 통로에서 승강장 쪽을 가리키는 표기에는 열차 위치가 없다.
+        if (_TICKET_HALL_RE.search(location) or "개찰구" in location) and not _PLATFORM_BERTH_RE.search(location):
+            continue
+        directions.extend(_directions(location, station_names))
     return list(dict.fromkeys(directions))
 
 
@@ -118,7 +142,7 @@ def summarize_stations(raw: dict[str, Any], station_names: set[str]) -> dict[str
                 platforms.append({
                     "position": position,
                     **entry,
-                    "directions": _directions("/".join(platform_locations) if ground else position, station_names),
+                    "directions": platform_directions(position, item["lnNm"], station_names),
                 })
         stations.append({
             "operator_code": item["railOprIsttCd"],
