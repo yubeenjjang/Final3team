@@ -1,0 +1,84 @@
+{
+  "product_commit": "8615fc6d",
+  "product_files_from_archive_unchanged": 893,
+  "source_archive_sha256": "7f59927658430188e143e64232883f87f87ec4d7f13cf9eed987df9381f588db",
+  "distinct_existing_cases_passed": 35,
+  "first_run": {
+    "passed": 24,
+    "seconds": 14.86
+  },
+  "r2_additional_cases": {
+    "passed": 11,
+    "seconds": 4.43
+  },
+  "mttr_db_observer_repeat": {
+    "passed": 2,
+    "seconds": 4.18,
+    "not_added_to_distinct_count": true,
+    "rows": [
+      {
+        "incident_id": "inc_01MABPFYM2Y0S3QKB4S9FW28QD",
+        "final_mode": "unresolved",
+        "mttr_s": null
+      },
+      {
+        "incident_id": "inc_01MABPFYPG9CBHV0106AE1NKRB",
+        "final_mode": "unresolved",
+        "mttr_s": null
+      }
+    ]
+  },
+  "general_defer_observation": {
+    "safe_no_submit_assertion_passed": 1,
+    "seconds": 4.48,
+    "result": {
+      "incident_id": "inc_01MABPNP752YDCS8BW6Q9TXD3W",
+      "worker_status": "no_candidate",
+      "detail": "model_deferred",
+      "incident_status": "diagnosing",
+      "claim_released": false,
+      "release_reason": null,
+      "reservations": 0,
+      "in_natural_close_candidates": false,
+      "judges": {
+        "diagnosis": 1,
+        "recovery": 1
+      },
+      "live_model_calls": 0
+    },
+    "not_a_pass_for_deferred_lifecycle_completion": true
+  },
+  "response_loss_once": {
+    "incident_id": "inc_01MABPCF81VST3D5S53GWMHDX4",
+    "plan_id": "rp_01MABPCF91E2Z6TX6TBH64VA79",
+    "attempt_id": "ra_01MABPCF91E2Z6TX6TBH64VA7A",
+    "same_key_replay_same_ids": true,
+    "counts": {
+      "recovery_plans": 1,
+      "recovery_reservations": 1,
+      "recovery_attempts": 1
+    },
+    "applied_events": 1,
+    "redis_enable_calls": 1,
+    "redis_new_activations": 1,
+    "record_application_calls": 1,
+    "judge_calls": {
+      "diagnosis": 1,
+      "recovery": 1
+    },
+    "db_schema_last_version": 40,
+    "db_migration_count": 40,
+    "model_mode": "fixed",
+    "live_model_calls": 0
+  },
+  "live_model_calls": 0,
+  "external_provider_calls": 0,
+  "deferred_scope": "B1 released-open natural close tested. General Recovery defer remains diagnosing with unreleased lease; expiry/retry/final closure not exercised.",
+  "limitations": [
+    "not a reproduction of all 332 team cases",
+    "not a dedicated worker-container startup test",
+    "synthetic time-series and evaluated_at; not an actual 300-second healthy load run",
+    "no live-model retest after 8615fc6d"
+  ],
+  "observation_setup": "First external probe location missed use_user_db fixture; moved under temporary backend/tests/agents and reran. Product tests were unaffected."
+}

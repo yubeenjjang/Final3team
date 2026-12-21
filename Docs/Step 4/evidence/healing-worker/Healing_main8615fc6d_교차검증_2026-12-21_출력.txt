@@ -1,0 +1,61 @@
+MAIN 8615fc6d: core existing cases
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+{"incident_id": "inc_01MABPCF81VST3D5S53GWMHDX4", "plan_id": "rp_01MABPCF91E2Z6TX6TBH64VA79", "attempt_id": "ra_01MABPCF91E2Z6TX6TBH64VA7A", "same_key_replay_same_ids": true, "counts": {"recovery_plans": 1, "recovery_reservations": 1, "recovery_attempts": 1}, "applied_events": 1, "redis_enable_calls": 1, "redis_new_activations": 1, "record_application_calls": 1, "judge_calls": {"diagnosis": 1, "recovery": 1}, "db_schema_last_version": 40, "db_migration_count": 40, "model_mode": "fixed", "live_model_calls": 0}
+......................SEC05_RESULT {"results": {"0_normal_control": {"worker_status": "submitted", "worker_detail": "", "raised": [], "plans": 1, "agent_plans": 1, "reservations": 1, "applied_events": 0, "agent_runs": 2, "rejection_events": []}, "1_other_incident_run": {"worker_status": "failed_released", "worker_detail": "VALIDATION_ERROR: 이 사건에 완료된 Agent 실행을 연결해 주세요.", "raised": ["422:VALIDATION_ERROR"], "plans": 0, "agent_plans": 0, "reservations": 0, "applied_events": 0, "agent_runs": 2, "rejection_events": ["VALIDATION_ERROR"]}, "2_other_role_run": {"worker_status": "failed_released", "worker_detail": "VALIDATION_ERROR: 이 사건에 완료된 Agent 실행을 연결해 주세요.", "raised": ["422:VALIDATION_ERROR"], "plans": 0, "agent_plans": 0, "reservations": 0, "applied_events": 0, "agent_runs": 2, "rejection_events": ["VALIDATION_ERROR"]}, "3_unfinished_run": {"worker_status": "failed_released", "worker_detail": "VALIDATION_ERROR: 이 사건에 완료된 Agent 실행을 연결해 주세요.", "raised": ["422:VALIDATION_ERROR"], "plans": 0, "agent_plans": 0, "reservations": 0, "applied_events": 0, "agent_runs": 3, "rejection_events": ["VALIDATION_ERROR"]}, "3b_failed_run": {"worker_status": "failed_released", "worker_detail": "VALIDATION_ERROR: 이 사건에 완료된 Agent 실행을 연결해 주세요.", "raised": ["422:VALIDATION_ERROR"], "plans": 0, "agent_plans": 0, "reservations": 0, "applied_events": 0, "agent_runs": 3, "rejection_events": ["VALIDATION_ERROR"]}, "4_forbidden_action": {"worker_status": "policy_rejected", "worker_detail": "ACTION_NOT_ALLOWED", "raised": ["403:ACTION_NOT_ALLOWED"], "plans": 0, "agent_plans": 0, "reservations": 0, "applied_events": 0, "agent_runs": 2, "rejection_events": ["ACTION_NOT_ALLOWED"]}, "4b_judge_picks_forbidden": {"worker_status": "no_candidate", "worker_detail": "invalid_or_forbidden_action", "raised": [], "plans": 0, "agent_plans": 0, "reservations": 0, "applied_events": 0, "agent_runs": 2, "rejection_events": []}, "5_claim_lost": {"worker_status": "claim_lost_409", "worker_detail": "INCIDENT_CLAIM_LOST: 사건 선점이 만료됐거나 다른 워커에 넘어갔어요.", "raised": ["409:INCIDENT_CLAIM_LOST"], "plans": 0, "agent_plans": 0, "reservations": 0, "applied_events": 0, "agent_runs": 2, "rejection_events": []}, "6_duplicate_active_plan": {"worker_status": "claim_lost_409", "worker_detail": "DUPLICATE_PLAN: 이 사건에는 진행 중인 예약 또는 조치가 있어요.", "raised": ["409:DUPLICATE_PLAN"], "plans": 1, "agent_plans": 1, "reservations": 1, "applied_events": 0, "agent_runs": 3, "rejection_events": ["DUPLICATE_PLAN"]}, "7_same_run_new_plan": {"worker_status": "claim_lost_409", "worker_detail": "AGENT_RUN_ALREADY_SUBMITTED: 이미 계획에 연결된 Recovery 실행이에요.", "raised": ["409:AGENT_RUN_ALREADY_SUBMITTED"], "plans": 1, "agent_plans": 1, "reservations": 1, "applied_events": 0, "agent_runs": 2, "rejection_events": ["AGENT_RUN_ALREADY_SUBMITTED"]}}, "judge_calls": {"diagnosis": 10, "recovery": 10}, "model_mode": "fixed", "live_model_calls": 0}
+.SEC08_RESULT {"current": "fst_000001", "other": "fst_000003", "results": {"control_no_name": {"a04_posts": ["fst_000001"], "a04_created": 1, "selected": "current", "route_request_id": true, "tools": ["request_return_route:ok"], "answer": "귀가 경로를 확인하고 있습니다. 잠시 뒤 상태를 다시 확인해 주세요."}, "1a_unknown_festival": {"a04_posts": [], "a04_created": 0, "selected": "current", "route_request_id": false, "tools": ["search_festivals:ok"], "answer": "출발할 축제를 하나로 확인하지 못했어요. 축제를 선택해 주세요."}, "1b_ambiguous_search": {"a04_posts": [], "a04_created": 0, "selected": "current", "route_request_id": false, "tools": ["search_festivals:ok"], "answer": "출발할 축제를 하나로 확인하지 못했어요. 축제를 선택해 주세요."}, "1c_detail_404": {"a04_posts": [], "a04_created": 0, "selected": "current", "route_request_id": false, "tools": ["search_festivals:ok"], "answer": "정보를 확인할 수 없습니다."}, "1d_detail_id_mismatch": {"a04_posts": [], "a04_created": 0, "selected": "current", "route_request_id": false, "tools": ["search_festivals:ok"], "answer": "선택한 축제와 조회 결과가 일치하지 않습니다."}, "2_verified_switch": {"a04_posts": ["fst_000003"], "a04_created": 1, "selected": "other", "route_request_id": true, "tools": ["search_festivals:ok", "request_return_route:ok"], "answer": "귀가 경로를 확인하고 있습니다. 잠시 뒤 상태를 다시 확인해 주세요."}}, "live_model_calls": 0}
+.
+=============================== warnings summary ===============================
+../../../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+24 passed, 1 warning in 14.86s
+
+R2 additional cases
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+...........                                                              [100%]
+=============================== warnings summary ===============================
+../../../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+11 passed, 1 warning in 4.43s
+
+Committed MTTR DB read observer (repeat cases)
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+MTTR_DB_RECORD {"incident_id": "inc_01MABPFYM2Y0S3QKB4S9FW28QD", "final_mode": "unresolved", "mttr_s": null}
+.MTTR_DB_RECORD {"incident_id": "inc_01MABPFYPG9CBHV0106AE1NKRB", "final_mode": "unresolved", "mttr_s": null}
+.
+=============================== warnings summary ===============================
+../../../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2 passed, 1 warning in 4.18s
+
+General Recovery defer observation
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+GENERAL_DEFER_OBSERVATION {"incident_id": "inc_01MABPNP752YDCS8BW6Q9TXD3W", "worker_status": "no_candidate", "detail": "model_deferred", "incident_status": "diagnosing", "claim_released": false, "release_reason": null, "reservations": 0, "in_natural_close_candidates": false, "judges": {"diagnosis": 1, "recovery": 1}, "live_model_calls": 0}
+.
+=============================== warnings summary ===============================
+../../../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 4.48s
