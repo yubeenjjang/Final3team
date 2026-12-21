@@ -35,12 +35,14 @@ def crowd_decision_notice(data: Mapping[str, Any], *, is_mock: bool = False) -> 
                 return f"혼잡 구역 회피: {number}번 경로는 공식 혼잡 구역을 피해 이동합니다."
             if nearby.get("crowd_advantage") is True:
                 return f"혼잡 적음: {number}번 경로가 축제 주변 관측 구역 기준으로 상대적으로 덜 붐빕니다."
-            return f"관측 구간 제안: 축제 주변 관측 구역 혼잡 등급이 같아 가장 빠른 {number}번 경로를 안내합니다."
-        if nearby.get("reason") == "all_congested":
-            return "추천 보류: 축제 주변 관측 구역이 모두 혼잡해 혼잡 적음 추천을 보류했습니다."
+            return f"혼잡도 차이가 크지 않아요: 같은 등급에서 가장 빠른 {number}번 경로를 안내합니다."
+        if nearby.get("mostly_congested") is True or nearby.get("reason") == "all_congested":
+            return "주변이 대부분 혼잡해요."
         if nearby.get("reason") == "conflicting_auxiliary_evidence":
             return "추천 보류: S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리킵니다."
-        return "추천 보류: 축제 주변 혼잡을 비교할 근거가 부족해 혼잡 적음 추천을 보류했습니다."
+        if nearby.get("status") == "tied":
+            return "혼잡도 차이가 크지 않아요."
+        return "혼잡 정보를 확인하기 어려워요."
 
     decision = data.get("crowd_decision")
     if not isinstance(decision, Mapping) or decision.get("schema_version") != "crowd-d-v1":

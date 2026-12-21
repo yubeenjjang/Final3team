@@ -102,13 +102,13 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
             }
         else:
             message = (
-                "주변 관측 구역이 모두 혼잡해 혼잡 적음 추천을 보류했어요."
-                if decision.get("reason") == "all_congested"
+                "주변이 대부분 혼잡해요."
+                if decision.get("mostly_congested") is True or decision.get("reason") == "all_congested"
                 else "S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리켜 추천을 보류했어요."
                 if decision.get("reason") == "conflicting_auxiliary_evidence"
-                else "주변 혼잡 등급이 같아 추천을 보류했어요."
+                else "혼잡도 차이가 크지 않아요."
                 if decision.get("status") == "tied"
-                else "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요."
+                else "혼잡 정보를 확인하기 어려워요."
             )
             recommendations["less_crowded"] = {
                 "candidate_id": None, "status": "insufficient", "reason": message,

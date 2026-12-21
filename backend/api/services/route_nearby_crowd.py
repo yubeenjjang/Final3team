@@ -402,6 +402,14 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
             row.pop("unmapped_candidate", None)
         result["timing_ms"] = {**timing_ms, "total": round((perf_counter() - started) * 1000, 1)}
         progress["stage"] = "complete"
+        area_levels = progress.get("observed_area_levels") or {}
+        if len(area_levels) >= 2:
+            congested_areas = sum(1 for lvl in area_levels.values() if lvl in CONGESTED_LEVELS)
+            ratio = congested_areas / len(area_levels)
+            result["observed_area_count"] = len(area_levels)
+            result["congested_area_ratio"] = round(ratio, 3)
+            if ratio >= 0.70:
+                result["mostly_congested"] = True
         result["diagnostics"] = {
             "walk_targets": progress.get("walk_targets", []),
             "walk_api_calls": progress.get("walk_api_calls", 0),
@@ -478,6 +486,9 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         if evidence["level"] in LEVELS:
             observed[key] = (area, evidence)
     progress["observed_count"] = len(observed)
+    progress["observed_area_levels"] = {
+        area.code: evidence["level"] for area, evidence in observed.values()
+    }
     progress["stage"] = "connection"
     fastest = min((candidate["duration_min"] for candidate in candidates
                    if _valid_minutes(candidate.get("duration_min"))), default=None)

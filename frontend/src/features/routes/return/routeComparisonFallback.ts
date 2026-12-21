@@ -158,9 +158,11 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
         (nearby.reason === "conflicting_auxiliary_evidence"
           ? "S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리켜 추천을 보류했어요."
           : null) ||
-        (nearby.status === "tied"
-          ? "주변 혼잡 등급이 같아 추천을 보류했어요."
-          : "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요.");
+        (nearby.reason === "all_congested"
+          ? "주변이 대부분 혼잡해요."
+          : nearby.status === "tied"
+            ? "혼잡도 차이가 크지 않아요."
+            : "혼잡 정보를 확인하기 어려워요.");
       return { status: "insufficient", candidate_id: null, reason: withholdReason };
     }
     const crowdDecision = route.crowd_decision;

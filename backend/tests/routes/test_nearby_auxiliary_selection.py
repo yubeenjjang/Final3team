@@ -70,6 +70,68 @@ def test_estimated_boarding_time_slot_invariance_and_boundaries():
     assert engine._boarding_times_verified(missing_dur, NOW, allow_estimated=True) is None
 
 
+@pytest.mark.asyncio
+async def test_mostly_congested_boundary_dedup_and_6_state_messages():
+    from api.services.route_comparison import attach_recommendations
+    from agents.roles.route import crowd_decision_notice
+
+    cands = [
+        {"candidate_id": "c1", "duration_min": 30, "transfers": 0, "walk_m": 200},
+        {"candidate_id": "c2", "duration_min": 32, "transfers": 0, "walk_m": 220},
+    ]
+    base = {"route_status": "ready", "direction": "return", "coverage": "seoul", "is_mock": False, "route_candidates": cands}
+
+    # 1. Valid quiet/lower-crowd route takes priority even when mostly_congested=True
+    from datetime import datetime
+    from api.providers.route_base import KST
+    fresh = datetime.now(KST).isoformat()
+    rec_body = await attach_recommendations({
+        **base,
+        "nearby_crowd_decision": {
+            "status": "recommended", "reason": "lowest_level_then_duration",
+            "selection_basis": "lower_crowd_level", "crowd_advantage": True,
+            "recommended_candidate_id": "c2", "mostly_congested": True,
+            "evaluations": [{"candidate_id": "c2", "level": "보통", "observed_at": fresh}],
+        },
+    })
+    assert rec_body["route_recommendations"]["less_crowded"]["candidate_id"] == "c2"
+    assert "혼잡 적음" in crowd_decision_notice(rec_body)
+
+    # 2. Withheld + mostly_congested=True (70%+ deduplicated areas) -> "주변이 대부분 혼잡해요."
+    mc_body = await attach_recommendations({
+        **base,
+        "nearby_crowd_decision": {
+            "status": "insufficient", "reason": "insufficient_connected_facilities",
+            "recommended_candidate_id": None, "mostly_congested": True,
+            "observed_area_count": 10, "congested_area_ratio": 0.70, "evaluations": [],
+        },
+    })
+    assert mc_body["route_recommendations"]["less_crowded"]["reason"] == "주변이 대부분 혼잡해요."
+    assert crowd_decision_notice(mc_body) == "주변이 대부분 혼잡해요."
+
+    # 3. Withheld + <70% or <2 areas -> "혼잡 정보를 확인하기 어려워요."
+    ins_body = await attach_recommendations({
+        **base,
+        "nearby_crowd_decision": {
+            "status": "insufficient", "reason": "insufficient_connected_facilities",
+            "recommended_candidate_id": None, "observed_area_count": 1, "evaluations": [],
+        },
+    })
+    assert ins_body["route_recommendations"]["less_crowded"]["reason"] == "혼잡 정보를 확인하기 어려워요."
+    assert crowd_decision_notice(ins_body) == "혼잡 정보를 확인하기 어려워요."
+
+    # 4. Tied -> "혼잡도 차이가 크지 않아요."
+    tied_body = await attach_recommendations({
+        **base,
+        "nearby_crowd_decision": {
+            "status": "tied", "reason": "same_level_same_duration",
+            "recommended_candidate_id": "c1", "evaluations": [],
+        },
+    })
+    assert tied_body["route_recommendations"]["less_crowded"]["reason"] == "혼잡도 차이가 크지 않아요."
+    assert crowd_decision_notice(tied_body) == "혼잡도 차이가 크지 않아요."
+
+
 def test_actual_sdot_bundle_is_discoverable_and_historical():
     directory, locations = engine.resolve_step45_dir(), engine.resolve_sdot_locations_path()
     if not directory.is_dir() or not locations.is_file():
