@@ -8,6 +8,7 @@ import {
   DEFAULT_STATUSES,
   listFestivals,
   listPopularFestivals,
+  listRecentFestivals,
   listRecommendedFestivals,
   type FestivalListItem,
   type ListFestivalsQuery,
@@ -23,6 +24,7 @@ export function FeaturedFestivals({
   sort,
   personalized = false,
   popular = false,
+  recent = false,
 }: {
   title?: string;
   status?: ListFestivalsQuery["status"];
@@ -31,6 +33,7 @@ export function FeaturedFestivals({
   sort?: ListFestivalsQuery["sort"];
   personalized?: boolean;
   popular?: boolean;
+  recent?: boolean;
 } = {}) {
   const [items, setItems] = useState<FestivalListItem[] | null>(null);
   const [recentFallback, setRecentFallback] = useState(false);
@@ -43,7 +46,9 @@ export function FeaturedFestivals({
       ? listRecommendedFestivals({ page: 1, page_size: 4 }, controller.signal)
       : popular
         ? listPopularFestivals({ page: 1, page_size: 4 }, controller.signal)
-        : listFestivals({ status, sort, page: 1, page_size: 4 }, controller.signal);
+        : recent
+          ? listRecentFestivals({ page: 1, page_size: 4 }, controller.signal)
+          : listFestivals({ status, sort, page: 1, page_size: 4 }, controller.signal);
     request
       .then((result) => {
         if (!controller.signal.aborted) {
@@ -55,7 +60,7 @@ export function FeaturedFestivals({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [attempt, personalized, popular, sort, status]);
+  }, [attempt, personalized, popular, recent, sort, status]);
 
   return (
     <section aria-labelledby="featured-title">
@@ -94,7 +99,7 @@ export function FeaturedFestivals({
         </div>
       ) : items.length === 0 ? (
         <div className="flex min-h-24 items-center justify-center rounded-card border border-line-light bg-surface-muted/50 px-4 text-sm text-muted">
-          {personalized ? "선택한 취향에 맞는 축제를 준비 중이에요." : "진행 중인 축제가 없어요."}
+          {personalized ? "선택한 취향에 맞는 축제를 준비 중이에요." : recent ? "최근 등록된 축제가 없어요." : "진행 중인 축제가 없어요."}
         </div>
       ) : (
         <FestivalCarousel items={items} ariaLabel={title} />

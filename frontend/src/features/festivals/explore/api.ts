@@ -17,6 +17,10 @@ export type RecommendedFestivalPage = {
   page_size: number;
   fallback: "all_festivals" | null;
 };
+export type RecentFestivalPage = Pick<FestivalPage, "total" | "page" | "page_size"> & {
+  items: (FestivalListItem & { published_at: string })[];
+  is_mock: boolean;
+};
 export type PopularFestivalItem = FestivalListItem & {
   views_7d: number;
   favorites_7d: number;
@@ -94,4 +98,12 @@ export function listPopularFestivals(
     query,
     signal,
   });
+}
+
+/** 최근에 공개된 축제 목록 (A41). */
+export function listRecentFestivals(
+  query: { region?: ListFestivalsQuery["region"]; page: number; page_size: number },
+  signal?: AbortSignal,
+): Promise<RecentFestivalPage> {
+  return apiGet<RecentFestivalPage>("/festivals/recent", { query, signal });
 }

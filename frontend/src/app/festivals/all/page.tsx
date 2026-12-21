@@ -19,6 +19,7 @@ export default async function AllFestivalsPage({
       listTitle={FESTIVAL_SECTION_CONFIG[sectionKey].title}
       personalized={sectionKey === "personal"}
       popular={sectionKey === "popular"}
+      recent={sectionKey === "new"}
     />
   );
 }
