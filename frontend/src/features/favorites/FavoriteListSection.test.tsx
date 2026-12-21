@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { StrictMode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAuthStateForTest, setAuthSession } from "@/lib/api/auth";
 import { FavoriteListSection } from "./FavoriteListSection";
@@ -45,6 +45,27 @@ describe("FavoriteListSection", () => {
       "/festivals/favorites",
     );
     expect(screen.queryByRole("button", { name: /다시 불러오기/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the original festival image and falls back to the thumbnail and placeholder", async () => {
+    globalThis.fetch = vi.fn(async () =>
+      Response.json({
+        items: [{
+          festival_id: "fst_1", name: "찜한 등불축제", image_url: "/favorite-original.jpg",
+          thumbnail_url: "/favorite-thumb.jpg", saved_at: "2026-11-26T10:00:00+09:00",
+        }],
+      }),
+    ) as unknown as typeof fetch;
+
+    render(<FavoriteListSection />);
+    const card = await screen.findByRole("link", { name: "찜한 등불축제" });
+    const original = card.querySelector("img")!;
+    expect(new URL(original.getAttribute("src")!, window.location.href).pathname).toBe("/favorite-original.jpg");
+    fireEvent.error(original);
+    const thumbnail = card.querySelector("img")!;
+    expect(new URL(thumbnail.getAttribute("src")!, window.location.href).pathname).toBe("/favorite-thumb.jpg");
+    fireEvent.error(thumbnail);
+    expect(card).toHaveTextContent("이미지 준비 중");
   });
 
   it("still offers a retry when the request really fails", async () => {

@@ -10,6 +10,20 @@ from api.services.seoul_areas import classify_areas, load_catalog
 from api.services.seoul_crowd_mapping import approved_area_codes, needs_human_review
 
 
+RoadViewport = tuple[float, float, float, float]  # south, west, north, east
+_MAX_VIEWPORT_SPAN = 0.15
+_MAX_VIEWPORT_AREAS = 12
+
+
+def _overlaps_viewport(points, viewport: RoadViewport) -> bool:
+    coords = list(points)
+    if not coords:
+        return False
+    lats, lngs = zip(*coords, strict=True)
+    south, west, north, east = viewport
+    return min(lats) <= north and max(lats) >= south and min(lngs) <= east and max(lngs) >= west
+
+
 def _geometry(area) -> dict[str, object]:
     # Internal catalog points are (lat, lng); GeoJSON requires (lng, lat).
     polygons = [[[[lng, lat] for lat, lng in ring] for ring in polygon] for polygon in area.polygons]
@@ -19,7 +33,8 @@ def _geometry(area) -> dict[str, object]:
 
 
 async def get_crowd_map(festival_id: str, *, include_population: bool = True,
-                        include_roads: bool = True, include_metro_access: bool = True) -> dict[str, object]:
+                        include_roads: bool = True, include_metro_access: bool = True,
+                        road_viewport: RoadViewport | None = None) -> dict[str, object]:
     festival = await find_festival(festival_id)
     if festival is None:
         raise ApiError(404, "FESTIVAL_NOT_FOUND", "축제를 찾을 수 없습니다.")
@@ -52,12 +67,33 @@ async def get_crowd_map(festival_id: str, *, include_population: bool = True,
         if not needs_human_review(festival):
             codes.update(area.code for area in classify_areas(lat, lng, catalog.areas).auto_areas)
         selected = [area for area in catalog.areas if area.code in codes]
-        if selected:
-            population_enabled = include_population and seoul_crowd.uses_real_crowd()
-            road_enabled = include_roads and seoul_road_traffic.uses_real_roads()
+        road_areas = selected
+        if include_roads and road_viewport is not None:
+            south, west, north, east = road_viewport
+            road_areas = []
+            reason = "viewport_no_coverage"
+            if max(north - south, east - west) > _MAX_VIEWPORT_SPAN:
+                reason = "viewport_too_wide"
+            else:
+                road_areas = [
+                    area for area in catalog.areas
+                    if _overlaps_viewport(
+                        (point for polygon in area.polygons for ring in polygon for point in ring),
+                        road_viewport,
+                    )
+                ]
+                if len(road_areas) > _MAX_VIEWPORT_AREAS:
+                    road_areas = []
+                    reason = "viewport_too_wide"
+            if not road_areas:
+                layers["road_traffic"]["reason"] = reason
+
+        if selected or road_areas:
+            population_enabled = bool(selected) and include_population and seoul_crowd.uses_real_crowd()
+            road_enabled = bool(road_areas) and include_roads and seoul_road_traffic.uses_real_roads()
             population_task = (asyncio.gather(*(seoul_crowd.get_service().get_area(area) for area in selected))
                                if population_enabled else None)
-            road_task = (asyncio.gather(*(seoul_road_traffic.get_service().get_area(area.code) for area in selected))
+            road_task = (asyncio.gather(*(seoul_road_traffic.get_service().get_area(area.code) for area in road_areas))
                          if road_enabled else None)
             if population_task is not None:
                 population_readings = await population_task
@@ -85,13 +121,17 @@ async def get_crowd_map(festival_id: str, *, include_population: bool = True,
                     "last_success_used": any(getattr(r, "last_success_used", False) for r in population_readings),
                     "latest_fetch_failed": any(getattr(r, "latest_fetch_failed", False) for r in population_readings),
                 }
-            elif include_population:
+            elif include_population and selected:
                 layers["population"] = {"status": "unavailable", "features": [], "reason": "crowd_provider_not_real"}
             if road_task is not None:
                 road_readings = await road_task
                 road_features: dict[str, dict[str, object]] = {}
                 for reading in road_readings:
                     for feature in reading["features"]:
+                        if road_viewport is not None and not _overlaps_viewport(
+                            ((lat, lng) for lng, lat in feature["geometry"]["coordinates"]), road_viewport,
+                        ):
+                            continue
                         props = feature["properties"]
                         key = props["link_id"]
                         previous = road_features.get(key)
@@ -104,10 +144,10 @@ async def get_crowd_map(festival_id: str, *, include_population: bool = True,
                     "features": list(road_features.values()),
                     "last_success_used": any(r.get("last_success_used", False) for r in road_readings),
                     "latest_fetch_failed": any(r.get("latest_fetch_failed", False) for r in road_readings),
-                    "source": "seoul_citydata", "scope": "approved_areas_only",
+                    "source": "seoul_citydata", "scope": "viewport" if road_viewport is not None else "approved_areas_only",
                     "notice": "차량 도로 소통이며 관측 구역 주변 링크만 표시합니다. 시각은 도로 섹션 기준입니다.",
                 }
-            elif include_roads:
+            elif include_roads and road_areas:
                 layers["road_traffic"]["reason"] = "road_provider_not_real"
         else:
             if include_population:

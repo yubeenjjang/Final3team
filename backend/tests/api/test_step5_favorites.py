@@ -56,6 +56,7 @@ def test_R22_save_list_isolate_and_delete(client: TestClient) -> None:
             "start_date": "2026-11-20",
             "end_date": "2026-12-31",
             "event_status": "ongoing",
+            "image_url": client.get("/api/v1/festivals/fst_000001").json()["image_url"],
             "thumbnail_url": listed.json()["items"][0]["thumbnail_url"],
             "saved_at": saved["saved_at"],
         }],

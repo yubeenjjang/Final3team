@@ -171,7 +171,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
 
   const wsRef = useRef<WebSocket | null>(null);
   const lastSeqRef = useRef(0);
-  const firstPlaceMessageSeqRef = useRef(1);
+  const [firstPlaceMessageSeq, setFirstPlaceMessageSeq] = useState(1);
   const senderNamesRef = useRef<Map<string, string>>(new Map());
   const resolvingSendersRef = useRef<Set<string>>(new Set());
   const unresolvableSendersRef = useRef<Set<string>>(new Set());
@@ -246,8 +246,9 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
         setHasMore(historyRes.has_more);
         const latestSeq = merged[merged.length - 1]?.seq ?? 0;
         lastSeqRef.current = latestSeq;
-        firstPlaceMessageSeqRef.current =
-          merged.findLast((message) => message.msg_type === "text")?.seq ?? latestSeq + 1;
+        setFirstPlaceMessageSeq(
+          merged.findLast((message) => message.msg_type === "text")?.seq ?? latestSeq + 1,
+        );
         if (latestSeq > 0) {
           void markRoomRead(roomId, latestSeq).catch(() => {});
         }
@@ -654,16 +655,19 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
 
   const companionPostId = room?.room_id === roomId && room.room_type === "companion" && room.my_status === "joined" && !unsubscribedReason
     ? room.companion_post_id : null;
-  const placeRevision = companionPostId
+  const isDirectMeetingRoom = room?.room_id === roomId && room.room_type === "direct"
+    && room.my_status === "joined" && !unsubscribedReason;
+  const hasMeetingPlace = Boolean(companionPostId || isDirectMeetingRoom);
+  const placeRevision = hasMeetingPlace
     ? messages.reduce((latest, msg) => msg.msg_type === "system" && msg.body === "만남 장소가 변경됐어요."
       ? Math.max(latest, msg.seq) : latest, 0)
     : 0;
-  const canSearchForPlace = Boolean(companionPostId && roomStatus === "active" && !loading);
+  const canSearchForPlace = hasMeetingPlace && roomStatus === "active" && !loading;
 
   // Restore the latest proposal on entry without analyzing the rest of the chat history.
   const newPlaceMessageSeqs = canSearchForPlace
     ? messages.filter((message) => message.msg_type === "text" &&
-      message.seq >= firstPlaceMessageSeqRef.current && message.body.trim())
+      message.seq >= firstPlaceMessageSeq && message.body.trim())
       .slice(-12).map((message) => message.seq).join(",")
     : "";
 
@@ -829,12 +833,12 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
       ) : null}
 
       {/* 메시지 영역 */}
-      {companionPostId ? (
+      {hasMeetingPlace ? (
         <MeetingPlacePanel
-          key={companionPostId}
+          key={roomId}
           roomId={roomId}
-          postId={companionPostId}
-          canEdit={Boolean(room?.can_edit_meeting_place)}
+          postId={companionPostId ?? undefined}
+          canEdit={isDirectMeetingRoom || Boolean(room?.can_edit_meeting_place)}
           active={canSearchForPlace}
           revision={placeRevision}
           autoMessageSeqs={newPlaceMessageSeqs}

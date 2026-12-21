@@ -121,6 +121,7 @@ class IncidentQuery(InputModel):
 
 
 class IncidentItem(BaseModel):
+    recovery_started_at: datetime | None = None
     incident_id: str
     failure_domain: FailureDomain
     status: IncidentStatus
@@ -155,6 +156,7 @@ class MetricsFilter(BaseModel):
 
 
 class MetricPoint(MetricSummary):
+    mean_ms: float | None = None
     metric_id: str | None = None
     window_at: datetime
     simulation_id: str | None
@@ -178,6 +180,7 @@ class MetricPoint(MetricSummary):
 
 
 class MetricsResult(BaseModel):
+    detection_p95_ms: float | None = None
     window: Window
     from_at: datetime = Field(serialization_alias="from")
     to_at: datetime = Field(serialization_alias="to")

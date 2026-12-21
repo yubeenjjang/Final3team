@@ -5,12 +5,15 @@ export interface KakaoLatLng {
 
 export interface KakaoLatLngBounds {
   extend(latlng: KakaoLatLng): void;
+  getSouthWest(): KakaoLatLng;
+  getNorthEast(): KakaoLatLng;
 }
 
 export interface KakaoMapInstance {
   setCenter(latlng: KakaoLatLng): void;
   setLevel(level: number): void;
   setBounds(bounds: KakaoLatLngBounds): void;
+  getBounds(): KakaoLatLngBounds;
 }
 
 export interface KakaoMarkerInstance {
@@ -30,6 +33,10 @@ export interface KakaoPolygonInstance {
 }
 
 export interface KakaoMapsNamespace {
+  event: {
+    addListener(map: KakaoMapInstance, name: "idle", callback: () => void): void;
+    removeListener(map: KakaoMapInstance, name: "idle", callback: () => void): void;
+  };
   load(callback: () => void): void;
   LatLng: new (lat: number, lng: number) => KakaoLatLng;
   LatLngBounds: new () => KakaoLatLngBounds;

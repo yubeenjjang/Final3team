@@ -175,7 +175,10 @@ def record_detection(
     원본 행을 전달할 수도 있습니다. 관측창에 포함된 fault/live 행을 감지 근거로 저장합니다.
     """
     at = detected_at or now()
-    if isinstance(detection, CrowdDetectionInput) != (failure_domain == "crowd_upstream"):
+    demo_upstream = test_mode and failure_domain == "route_upstream" and (
+        (metrics_baseline or {}).get("festival_demo") in {"DEMO_B1", "DEMO_C1"}
+    )
+    if isinstance(detection, CrowdDetectionInput) != (failure_domain == "crowd_upstream" or demo_upstream):
         raise ValueError("감지 도메인과 관측 유형이 일치해야 합니다.")
     if (metrics is None) == (metric_ids is None):
         raise ValueError("metrics 또는 metric_ids 중 하나를 전달해 주세요.")
@@ -233,7 +236,9 @@ def list_incidents(query: IncidentQuery) -> IncidentPage:
         items = store.rows(db, """
             SELECT i.incident_id, i.failure_domain, i.status, i.detection_rule, i.detected_at,
                    i.closed_at, i.simulation_id, s.comparison_arm, i.injected_test AS test_mode,
-                   o.final_mode, o.mttr_s
+                   o.final_mode, o.mttr_s,
+                   (SELECT min(e.occurred_at) FROM public.incident_events e
+                    WHERE e.incident_id = i.incident_id AND e.note = 'applied') AS recovery_started_at
             FROM public.incident_logs i
             LEFT JOIN public.load_simulations s USING (simulation_id)
             LEFT JOIN public.incident_outcomes o USING (incident_id)
@@ -307,8 +312,18 @@ def route_metrics(query: MetricsQuery) -> MetricsResult:
             raise ApiError(422, "VALIDATION_ERROR", "지표 조회 구간은 시간 순서대로 24시간 이내로 지정해 주세요.")
         filters = dict(incident_id=query.incident_id, simulation_id=query.simulation_id, phase=query.phase)
         rows = store.metrics(db, start, end, **filters)
-    return MetricsResult(window=query.window, from_at=start, to_at=end, filter=filters, summary=_summary(rows),
-                         series=_series(rows, query.window), evidence_refs=[_metric_id(row) for row in rows],
+    series = _series(rows, query.window)
+    detection_p95_ms = None
+    if query.phase == "live" and query.window == "10s":
+        from api.healing.metrics import monitoring_means, monitoring_threshold
+
+        detection_p95_ms = monitoring_threshold()
+        means = monitoring_means([point for point in series if not point.is_mock])
+        for point in series:
+            if point.metric_id:
+                point.mean_ms = means.get(point.metric_id)
+    return MetricsResult(detection_p95_ms=detection_p95_ms, window=query.window, from_at=start, to_at=end, filter=filters, summary=_summary(rows),
+                         series=series, evidence_refs=[_metric_id(row) for row in rows],
                          p95_aggregation="max_of_windows" if query.window != "10s" else None)
 
 
@@ -578,6 +593,15 @@ class MockA2Policy:
             crowd and simulation["code_version"] == "local-compound-trial"
             and (detection.get("route_p95_ms") or 0) > 3000 and (detection.get("route_threshold_seconds") or 0) >= 30
         )
+        demo = (incident["before_metrics"].get("metrics_baseline") or {}).get("festival_demo")
+        demo_version = simulation["code_version"] if simulation is not None else None
+        demo_supplier = (incident["injected_test"] and demo_version == "festival-provider-demo"
+                         and demo in {"DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2"}
+                         and sum((detection.get("failures") or {}).values()) >= 2
+                         and (demo.startswith("DEMO_B") or compound or (
+                             (detection.get("route_p95_ms") or 0) > 3000
+                             and (detection.get("route_threshold_seconds") or 0) >= 30)))
+        demo_protection = a2 and demo == "DEMO_A2" and demo_version == "local-live-trial" and attempts_used >= 1
         failures = detection.get("failures") or {}
         retry = crowd and not compound and failures.get("server_error", 0) >= 2
         breaker = crowd and not compound and failures.get("rate_limited", 0) >= 2
@@ -591,7 +615,12 @@ class MockA2Policy:
             "fallback_provider_switch": "외부 공급원 장애 근거 없음",
             "rollback": "활성 조치의 원복은 실행기가 처리함" if active else "켜진 조치 없음",
         }
-        if compound:
+        if demo_supplier or demo_protection:
+            action = "fallback_provider_switch" if demo in {"DEMO_B1", "DEMO_C1"} else "safe_degrade"
+            denied.pop(action)
+            allowed.append(AllowedAction(action=action, preconditions={"isolated_trial": True},
+                                         limits={"max_minutes": 5}, rollback_if=_ROLLBACK))
+        elif compound:
             denied.pop("safe_degrade")
             allowed.append(AllowedAction(action="safe_degrade", preconditions={"fresh_cache": True, "route_overload": True},
                                          limits={"max_minutes": 5}, rollback_if=_ROLLBACK))
@@ -611,7 +640,7 @@ class MockA2Policy:
             denied.pop("singleflight_enable")
             allowed.append(AllowedAction(action="singleflight_enable", preconditions={"upstream_p95_normal": True},
                                          limits={"max_minutes": 5}, rollback_if=_ROLLBACK))
-        if a2:
+        if a2 and not demo_protection:
             allowed.append(AllowedAction(action="bounded_queue_adjust", preconditions={"upstream_p95_normal": True},
                                          limits={"max_minutes": 5}, rollback_if=_ROLLBACK))
         else:
@@ -894,7 +923,7 @@ def record_local_injection_release(incident_id: str, *, at: datetime,
     with store.transaction() as db:
         incident = _require_incident(db, incident_id, lock=True)
         simulation = store.simulation(db, incident["simulation_id"])
-        if not incident["injected_test"] or not simulation or simulation["code_version"] not in {"local-live-trial", "local-crowd-trial", "local-compound-trial"}:
+        if not incident["injected_test"] or not simulation or simulation["code_version"] not in {"local-live-trial", "local-crowd-trial", "local-compound-trial", "festival-provider-demo"}:
             raise ValueError("Only an isolated local trial can record injection release")
         _event(db, incident, incident["status"], at, f"injection_released_{reason}")
 
@@ -906,7 +935,7 @@ def finish_unapplied_local_trial(incident_id: str) -> None:
         if not incident["injected_test"] or incident["status"] not in {"open", "diagnosing"}:
             return
         simulation = store.simulation(db, incident["simulation_id"])
-        if not simulation or simulation["code_version"] not in {"local-live-trial", "local-crowd-trial", "local-compound-trial"}:
+        if not simulation or simulation["code_version"] not in {"local-live-trial", "local-crowd-trial", "local-compound-trial", "festival-provider-demo"}:
             return
         at = now()
         store.add_outcome(db, {"iid": incident_id, "mode": "unresolved", "responder": "none", "ui_mode": "unavailable",
@@ -917,7 +946,7 @@ def finish_unapplied_local_trial(incident_id: str) -> None:
 
 def close_incident(
     incident_id: str, *, attempt_id: str, closed_at: datetime,
-    final_mode: Literal["normal_recovered", "valid_cache", "degraded", "unresolved"], offered_requests: int,
+    final_mode: Literal["normal_recovered", "valid_cache", "alternate_source", "degraded", "unresolved"], offered_requests: int,
     verified_route_count: int, ui_data_mode: str,
 ) -> None:
     """같은 사건에서 재검증을 완료한 시도로 모의 A-2의 종료 결과를 한 번 기록합니다."""
@@ -927,11 +956,16 @@ def close_incident(
             raise ApiError(404, "ATTEMPT_NOT_FOUND", "이 사건의 복구 시도를 찾을 수 없어요.")
         if incident["status"] == "closed":
             return
+        simulation = store.simulation(db, incident["simulation_id"])
+        isolated = (incident["injected_test"] and simulation and
+                    (incident["before_metrics"].get("metrics_baseline") or {}).get("festival_demo"))
         if (incident["status"] != "validating" or attempt_id != store.latest_validation(db, incident_id)
                 or attempt["validated_at"] is None or closed_at < attempt["validated_at"]
-                or (final_mode in {"normal_recovered", "valid_cache", "degraded"} and attempt["validation_result"] != "improved")
-                or (final_mode == "degraded" and (incident["failure_domain"] != "crowd_upstream"
-                                                 or attempt["action"] != "safe_degrade"))
+                or (final_mode in {"normal_recovered", "valid_cache", "alternate_source", "degraded"} and attempt["validation_result"] != "improved")
+                or (final_mode == "degraded" and (attempt["action"] != "safe_degrade"
+                                                 or (incident["failure_domain"] != "crowd_upstream" and not isolated)))
+                or (final_mode == "alternate_source" and (
+                    isolated not in {"DEMO_B1", "DEMO_C1"} or attempt["action"] != "fallback_provider_switch"))
                 or (final_mode == "valid_cache" and (incident["failure_domain"] != "crowd_upstream"
                                                    or attempt["action"] not in {"valid_cache_serve", "circuit_breaker"}))
                 or (final_mode == "unresolved" and attempt["action_disabled_at"] is None)):

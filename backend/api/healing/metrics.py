@@ -16,6 +16,7 @@ from time import monotonic, time
 from typing import Literal
 from uuid import uuid4
 
+from redis import Redis as SyncRedis
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
@@ -623,6 +624,30 @@ class Collector:
             tasks.create_task(loop(self.collect, 1))
         with suppress(RedisError):
             await self.flush()
+
+
+def monitoring_threshold() -> float | None:
+    return _collector.threshold if _collector is not None else None
+
+
+def monitoring_means(points) -> dict[str, float]:
+    url = os.getenv("REDIS_URL")
+    if not url or not points:
+        return {}
+    keys = [Collector.saved(int(point.window_at.timestamp())) for point in points]
+    try:
+        with SyncRedis.from_url(url, decode_responses=True, socket_timeout=1, socket_connect_timeout=1) as redis:
+            windows = redis.mget(keys)
+    except RedisError:
+        return {}
+    means = {}
+    for point, raw in zip(points, windows, strict=True):
+        if raw:
+            saved = json.loads(raw)
+            samples = saved.get("samples")
+            if saved.get("id") == point.metric_id and samples:
+                means[point.metric_id] = sum(samples) / len(samples)
+    return means
 
 
 @asynccontextmanager

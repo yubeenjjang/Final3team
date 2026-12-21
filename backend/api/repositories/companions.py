@@ -70,7 +70,7 @@ class CompanionReads:
         }
         visible_posts = f"""
             SELECT {_POST_FIELDS}, p.festival_id, f.title AS festival_name,
-                   f.thumbnail_url AS festival_thumbnail_url,
+                   f.image_url AS festival_image_url, f.thumbnail_url AS festival_thumbnail_url,
                    f.venue_name AS festival_venue_name,
                    f.region_code AS festival_region_code,
                    p.created_at
@@ -307,7 +307,7 @@ class CompanionWrites:
         return schema.ApplicationChanged(application_id=application_id, status=status, post_status=post_status)
 
     def set_meeting_place(self, post_id: str, request: schema.MeetingPlace) -> schema.MeetingPlaceUpdated:
-        post = self.locked_post(post_id)
+        post = self.own_post(post_id)
         # Lock the room before checking membership, matching the room write lock order.
         room_status = self.db.scalar(text("""
             SELECT status FROM public.chat_rooms WHERE room_id = :room_id FOR UPDATE

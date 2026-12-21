@@ -2184,6 +2184,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 |---|---|---|
 | `festival_id`·`name`·`region_code`·`event_status` | string | `festivals`의 ID·제목·지역·상태 |
 | `start_date`·`end_date` | string(date) 또는 null | `festivals` |
+| `image_url` | string 또는 null | `festivals.image_url` 원본 이미지 |
 | `thumbnail_url` | string 또는 null | `festivals.thumbnail_url` |
 | `saved_at` | string | `favorites.created_at` |
 
@@ -2624,9 +2625,11 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | **A60** `POST /api/v1/companion-posts/{post_id}/applications` | `{message?(≤200)}` | 201 `{application_id, status:"pending"}` | user. 본인 글·마감·종료 글 거부, **대기·승인·거절 기록이 있으면 재신청 불가, 취소했으면 재신청 가능**(DB 부분 UNIQUE, T36a). 차단 관계면 신청 거부. 작성자에게 알림 | 401 / 403 `OWN_POST` / 404 / 409 `APPLICATION_EXISTS`·`POST_CLOSED`·`BLOCKED` |
 | **A61** `GET /api/v1/companion-posts/{post_id}/applications` | `status` | `{items[] {application_id, applicant_display_name, applicant_age, applicant_gender, message, status, created_at}}` — `applicant_age`는 서버가 출생연도로 계산한 나이(올해 − 출생연도), 출생연도 자체는 보내지 않음. 대기·승인 중인 신청만, 탈퇴자는 '알 수 없음' — 신청 화면에서 '닉네임·나이·성별이 작성자에게 보여요'를 미리 알림(S07) | **작성자만**(나이·성별은 DB `app_applicant_profile`, T43b·c)(신청자는 A59의 자기 상태만, RLS T37c) | 401 / 403 |
 | **A62** `POST /api/v1/companion-applications/{application_id}/{action}` | `action`: `approve`·`reject`(작성자) / `cancel`(신청자, 승인 전만) | 200 `{application_id, status, post_status}` | `approve`는 **한 트랜잭션**: `SELECT … FOR UPDATE`로 글을 잠그고 정원 확인 → 신청 승인 → `approved_count+1`(정원 넘으면 DB가 거부, T36c) → 방 멤버 입장 → 시스템 메시지 → 정원이 차면 `full`(FR-COM06·07). 차단 관계면 승인 거부. 승인·거절 알림. **친구는 자동 추가 안 함**(FR-COM13) | 401 / 403 / 404 / 409 `CAPACITY_FULL`·`APPLICATION_NOT_PENDING`·`POST_CLOSED`·`BLOCKED` |
-| **A63** `PUT /api/v1/companion-posts/{post_id}/meeting-place` | `{name, address?, lat?, lng?, guide?}` (좌표 없이 이름·주소만도 가능 — 지도 오류 시 텍스트) | 200 `{post_id, updated_at}` | **진행 중 동행방에 입장한 작성자·승인 참여자만**. 바꾸면 시스템 메시지 + 참여자 알림 `meeting_place_changed`(FR-COM10·11) | 401 / 403 / 422 |
+| **A63** `PUT /api/v1/companion-posts/{post_id}/meeting-place` | `{name, address?, lat?, lng?, guide?}` (좌표 없이 이름·주소만도 가능 — 지도 오류 시 텍스트) | 200 `{post_id, updated_at}` | **진행 중 동행방에 입장한 작성자만**. 바꾸면 시스템 메시지 + 참여자 알림 `meeting_place_changed`(FR-COM10·11) | 401 / 403 / 422 |
 | **A64** `GET /api/v1/companion-posts/{post_id}/meeting-place` | — | `{name, address, lat, lng, guide, updated_at}` 없으면 `{status:"undecided"}` | **작성자·승인 참여자만**(RLS, T37a·f) | 401 / 403 |
 | **A65** `POST /api/v1/companion-posts/{post_id}/{action}` | `action`: `close`(모집 마감)·`end`(종료)·`cancel`(만남 전 취소) | 200 `{post_id, status}` | 작성자만. 수동 마감은 `full`로 표시. 만남 시각 + 12시간(초기값 `COMPANION_AUTO_END_H`)이 지나면 자동 `end`. 종료·취소 → 동행방 **읽기 전용**(`read_only_at`) → '지난 동행'(FR-COM18·19) → 3일 뒤 내용 정리(04 문서 7-0) | 401 / 403 / 404 / 409 `POST_CLOSED` |
+
+전체 동행 목록 `GET /api/v1/companion-posts`의 각 항목에는 축제 원본 이미지 `festival_image_url`과 썸네일 `festival_thumbnail_url`이 포함된다. 각각 문자열 또는 null이다.
 
 **A57 목록·A58 등록·A59 상세 요청**
 
@@ -3399,3 +3402,24 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | A19 `Idempotency-Key` / `recovery_plans.idempotency_key` UNIQUE | 영구(감사 기록) | 조치 최대 5분 | ✅ |
 | A20 `Idempotency-Key` / `load_simulations.idempotency_key` UNIQUE | 영구 | 시험 최대 300초 × 3구간 | ✅ |
 | `refresh:lock` | 5초 | Refresh 교체 1초 미만 | ✅ |
+
+### 축제 지도 도로 조회 범위
+
+`GET /api/v1/festivals/{festival_id}/crowd-map`에서 `include_roads=true`로 조회할 때,
+화면의 경계를 위경도 `south`, `west`, `north`, `east`로 함께 보낼 수 있다. 경계를 모두 생략하면 축제에 연결된
+관측 구역을 사용한다. 경계 값이 일부만 있거나 남북·동서 순서가 잘못되면 422를 반환한다.
+화면 기준 도로 조회는 서울 축제를 대상으로 지원하며, 범위와 겹치는 서울시 관측 구역에서
+화면과 경계가 겹치는 도로 링크를 반환한다. 너무 넓으면 `viewport_too_wide`, 관측 구역이 없으면
+`viewport_no_coverage`로 응답한다. 인파와 지하철 레이어는 기존 축제 기준으로 조회한다.
+
+
+### 친구 1:1 채팅 만남 장소
+
+활성 1:1 채팅방의 참가자는 POST `/api/v1/chat-rooms/{room_id}/meeting-place/candidates`에
+직접 입력한 `query` 또는 열람 가능한 채팅 메시지의 `message_seq`를 보내 후보를 조회한다.
+두 참가자 모두 PUT `/api/v1/chat-rooms/{room_id}/meeting-place`로 방의 장소를 확정하거나 변경할 수 있다.
+본문은 동행 만남 장소와 같은 `name`, `address`, `lat`, `lng`, `guide`를 사용하고,
+응답은 저장된 장소와 `updated_at`을 반환한다. 서버는 시스템 메시지를 추가해 상대방에게 변경을 알린다.
+같은 주소의 GET은 현재 장소를 반환하며, 미확정이면 `{"status":"undecided"}`를 반환한다.
+참가 자격이 없거나 차단된 이용자는 조회·변경할 수 없고, 종료된 방에서는 변경할 수 없다.
+동행 채팅의 만남 장소는 기존 게시글별 GET·PUT을 사용한다.

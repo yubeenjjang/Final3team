@@ -186,3 +186,66 @@ class CrowdTrialProbe:
             "fallback": observation.last_success_used,
             "action_counts": counts,
         }
+
+
+class FestivalProviderTrial:
+    """Isolated HTTP suppliers with equivalent transit and independent evidence fixtures."""
+
+    def __init__(self, *, route_switch: bool):
+        self.route_switch = route_switch
+        self.sources = ("TMAP", "카카오") if route_switch else ("혼잡 정보 A", "혼잡 정보 B", "혼잡 정보 C")
+
+    async def observe(self, *, fault: str, action: str | None = None) -> dict:
+        import httpx2
+
+        async def respond(request):
+            index = int(request.url.path.strip("/"))
+            if index == 0 and fault == "stop":
+                raise httpx2.ConnectError("isolated supplier failure", request=request)
+            await asyncio.sleep(.65 if index == 0 and fault == "slow" else .08)
+            payload = ({"mode": "transit", "stops": ["출발", "도착"]} if self.route_switch
+                       else {"source": index, "observed_at": datetime.now(timezone.utc).isoformat(),
+                             "route_scores": {"trial-route-1": 1 + index, "trial-route-2": 4 - index}})
+            return httpx2.Response(200, json=payload)
+
+        async def measure(client, index):
+            start = time.perf_counter()
+            signal = None
+            payload = None
+            try:
+                async with asyncio.timeout(.35):
+                    response = await client.get(f"/{index}")
+                    response.raise_for_status()
+                    payload = response.json()
+            except TimeoutError:
+                signal = "timeout"
+            except httpx2.RequestError:
+                signal = "connect"
+            elapsed = round((time.perf_counter() - start) * 1000, 1)
+            valid = bool(payload and (payload.get("mode") == "transit" and len(payload.get("stops", ())) >= 2
+                                     if self.route_switch else payload.get("source") == index))
+            return {"name": self.sources[index], "latency_ms": elapsed, "valid": valid,
+                    "signal": signal or (None if valid else "unavailable"),
+                    "route_scores": payload.get("route_scores", {}) if valid else {}}
+
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(respond),
+                                      base_url="http://festival-trial.invalid", trust_env=False) as client:
+            if self.route_switch:
+                primary = await measure(client, 0)
+                readings = [primary]
+                if action == "fallback_provider_switch":
+                    readings.append(await measure(client, 1))
+                valid = readings[-1]["valid"]
+            else:
+                # The failed provider is probed for evidence; its result is excluded from comparison.
+                readings = await asyncio.gather(*(measure(client, i) for i in range(3)))
+                sources = [item["route_scores"] for item in readings if item["valid"]]
+                comparable = set.intersection(*(set(scores) for scores in sources)) if sources else set()
+                ranked = sorted(comparable, key=lambda route: (sum(scores[route] for scores in sources), route))
+                valid = bool(ranked) and len(sources) >= (2 if action == "safe_degrade" else 3)
+        return {"providers": [{key: value for key, value in source.items() if key != "route_scores"}
+                              for source in readings],
+                "comparison": ranked if not self.route_switch and valid else [], "valid": valid, "signal": readings[0]["signal"],
+                "calls": len(readings), "fallback": False,
+                "latency_ms": round(sum(item["latency_ms"] for item in readings) if self.route_switch
+                                    else max(item["latency_ms"] for item in readings), 1)}

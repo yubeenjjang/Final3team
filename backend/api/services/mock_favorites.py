@@ -66,6 +66,7 @@ async def list_favorites(authorization: str | None, query: FavoritesQuery) -> Fa
             start_date=festival.start_date,
             end_date=festival.end_date,
             event_status=festival.event_status,
+            image_url=festival.image_url,
             thumbnail_url=festival.thumbnail_url,
             saved_at=record.saved_at,
         )

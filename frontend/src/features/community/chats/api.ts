@@ -1,5 +1,5 @@
-import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
-import type { MeetingPlaceInput } from "@/features/community/companions/api";
+import { apiGet, apiPatch, apiPost, apiPut } from "@/lib/api/client";
+import type { MeetingPlaceDetail, MeetingPlaceInput, MeetingPlaceResponse } from "@/features/community/companions/api";
 
 export type RoomType = "companion" | "direct" | "friend_group";
 export type RoomStatus = "active" | "read_only" | "closed";
@@ -155,6 +155,14 @@ export function markRoomRead(roomId: string, seq: number): Promise<void> {
 
 export function issueWsTicket(): Promise<WsTicketResponse> {
   return apiPost<WsTicketResponse>("/ws-tickets", {});
+}
+
+export function getDirectMeetingPlace(roomId: string, signal?: AbortSignal): Promise<MeetingPlaceResponse> {
+  return apiGet<MeetingPlaceResponse>("/chat-rooms/" + encodeURIComponent(roomId) + "/meeting-place", { signal });
+}
+
+export function setDirectMeetingPlace(roomId: string, input: MeetingPlaceInput): Promise<MeetingPlaceDetail> {
+  return apiPut<MeetingPlaceDetail>("/chat-rooms/" + encodeURIComponent(roomId) + "/meeting-place", input);
 }
 
 interface MeetingPlaceCandidates {
