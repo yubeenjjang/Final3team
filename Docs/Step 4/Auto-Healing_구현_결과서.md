@@ -95,6 +95,8 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 
 대표 사건 `inc_01MAB759MM8CQ4A4340A2G9F1S`는 실제 모델 판단 후 R2 계획 `rp_01MAB75GCVRWR3SVZD9G5QPZNG`·시도 `ra_01MAB75GCVRWR3SVZD9G5QPZNH`로 예약·적용됐다. 재측정에서 실제 시간 초과 53/264가 관측되어 worse → 해제 → unresolved로 종료했다. **미복구인데 mttr_s=64가 저장되어 null 계약 확인이 필요하다.**
 
+기존 수정 `c7a34feb`에 normal_recovered만 시간 기록·나머지 null 처리가 있으나, main 5f2a24a·검증판 86bbd33a에는 미포함임을 후속 확인했다. 기존 수정 반영 후 재시험하며 다른 종료 모드의 null 범위는 담당자 정책 확인을 따른다.
+
 안전 감지 규칙의 후속 사건이 생겨 총 호출 10회에서 중단했다. 최종 사건 4개 중 closed 1·diagnosing 2·recovering 1이며 후속 사건의 최종 종료와 300초 정상 복귀는 미확인이다. 중간 종료한 부하를 W51 완주 또는 AI 성능 비교로 쓰지 않는다. 응답 유실 주입은 별도 고정 판단 시험이며 이번 실제 모델 실행과 합쳐서 통과로 표시하지 않는다. [동일 사건 시각·호출·DB 증빙](evidence/healing-worker/Healing_86bbd33a_실제모델_제한시험_2026-12-21.md).
 
 ## 5. AI 판단 효과의 비교 범위

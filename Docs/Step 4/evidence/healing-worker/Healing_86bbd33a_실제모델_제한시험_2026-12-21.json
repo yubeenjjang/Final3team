@@ -194,6 +194,19 @@
     "historical_commit": "a03068c7",
     "historical_file": "backend/tests/api/test_onsite_bingo_postgres.py",
     "new_trial_files_flagged": false,
-    "test_files_modified": false
+    "test_files_modified": false,
+    "after_prune_sec02_only": {
+      "passed": 1,
+      "seconds": 20.66,
+      "values_or_exceptions_changed": false,
+      "historical_tracking_ref_removed": true
+    }
+  },
+  "mttr_existing_fix": {
+    "commit": "c7a34febe45dd7086bbc31537c1b53399e7a44a9",
+    "in_main_5f2a24a": false,
+    "in_verify_86bbd33a": false,
+    "implementation": "normal_recovered only; other final modes null",
+    "status": "await owner integration and mode policy confirmation; no product change by this trial"
   }
 }
