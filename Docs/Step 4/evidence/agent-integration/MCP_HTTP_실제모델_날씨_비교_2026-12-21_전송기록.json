@@ -1,0 +1,157 @@
+{
+  "manifest": {
+    "product_commit": "5d01423e",
+    "started_at": "2026-12-21T05:45:32.056478+00:00",
+    "scope": "isolated weather API router + unchanged Festival runner; HTTP/MCP single pair",
+    "festival_metadata": "public mock catalog fixture fst_000001; real KMA observations for fixture location",
+    "openai_limit": 6,
+    "kma_wire_limit": 8,
+    "estimated_model_budget_usd": "0.02",
+    "database_or_redis_connected": false,
+    "prompt_sha256": "4e871c8ff73d01d7afd46851064cf5a6eca94f93e9262102c1fa755f6f2f40d8",
+    "source_archive_sha256": "390051ce629892753e274a7228c02624f46be5fba417d28d3fbe358828b2594e",
+    "harness_sha256": "ee04af0c0ec83401f2bde7981b2ac09da3948c491a721bc5b0331e8d177dd0dc",
+    "finished_at": "2026-12-21T05:45:45.355776+00:00",
+    "api_thread_stopped": true
+  },
+  "provider_calls": [
+    {
+      "ordinal": 1,
+      "endpoint": "getUltraSrtNcst",
+      "started_at": "2026-12-21T05:45:35.174109+00:00",
+      "http_status": 200,
+      "elapsed_ms": 106.012
+    },
+    {
+      "ordinal": 2,
+      "endpoint": "getVilageFcst",
+      "started_at": "2026-12-21T05:45:35.296711+00:00",
+      "http_status": 200,
+      "elapsed_ms": 950.628
+    }
+  ],
+  "model_calls": [
+    {
+      "ordinal": 1,
+      "started_at": "2026-12-21T05:45:32.133167+00:00",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "usage": {
+        "prompt_tokens": 10,
+        "completion_tokens": 2,
+        "total_tokens": 12,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "elapsed_ms": 1760.936
+    },
+    {
+      "ordinal": 2,
+      "started_at": "2026-12-21T05:45:33.899602+00:00",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "usage": {
+        "prompt_tokens": 1428,
+        "completion_tokens": 18,
+        "total_tokens": 1446,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "elapsed_ms": 1238.008
+    },
+    {
+      "ordinal": 3,
+      "started_at": "2026-12-21T05:45:36.255477+00:00",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "usage": {
+        "prompt_tokens": 5031,
+        "completion_tokens": 218,
+        "total_tokens": 5249,
+        "prompt_tokens_details": {
+          "cached_tokens": 1408,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "elapsed_ms": 3932.074
+    },
+    {
+      "ordinal": 4,
+      "started_at": "2026-12-21T05:45:40.192870+00:00",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "usage": {
+        "prompt_tokens": 1428,
+        "completion_tokens": 18,
+        "total_tokens": 1446,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "elapsed_ms": 986.05
+    },
+    {
+      "ordinal": 5,
+      "started_at": "2026-12-21T05:45:41.863464+00:00",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "usage": {
+        "prompt_tokens": 5031,
+        "completion_tokens": 156,
+        "total_tokens": 5187,
+        "prompt_tokens_details": {
+          "cached_tokens": 4992,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "elapsed_ms": 3288.82
+    }
+  ],
+  "inbound": [
+    {
+      "ordinal": 1,
+      "started_at": "2026-12-21T05:45:35.156908+00:00",
+      "http_status": 200
+    },
+    {
+      "ordinal": 2,
+      "started_at": "2026-12-21T05:45:41.783966+00:00",
+      "http_status": 200
+    }
+  ]
+}
