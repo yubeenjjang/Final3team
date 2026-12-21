@@ -8,7 +8,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 기준 커밋 | main `60886564`(12/21 14:45). 바뀌면 행마다 적음 |
+| 기준 커밋 | main `8615fc6d`(12/21 15:33, Auto-Healing 통합). 1차 자동 시험은 `60886564`에서 했고, `8615fc6d`에서 다시 돌려 같은 결과를 확인함(3절). 바뀌면 행마다 적음 |
 | 기본 조건 | 모의 공급원·모의 판단. 실제 공급원 호출은 따로 표시(`실호출`) |
 | 시험 DB | 일회용 PostgreSQL 17(pgvector), 마이그레이션 040. 데이터가 있는 DB는 쓰지 않음 |
 
@@ -35,9 +35,9 @@
 | ① 수집·데이터 품질 | 8 |  | 8 |  |  |  |  |
 | ② 축제 정보 화면 | 13 |  | 4 |  |  |  | 9 |
 | ③ 데이터 범위 | 7 |  | 3 |  |  |  | 4 |
-| ④ Auto-Healing 상태 | 27 | 9 | 6 |  |  |  | 12 |
+| ④ Auto-Healing 상태 | 27 | 10 | 5 |  |  |  | 12 |
 | ⑤ 장애 격리 | 2 |  | 1 |  |  |  | 1 |
-| 합계 | 57 | 9 | 22 | 0 | 0 | 0 | 26 |
+| 합계 | 57 | 10 | 21 | 0 | 0 | 0 | 26 |
 
 ## 2. 시험별 결과
 
@@ -93,9 +93,9 @@
 | HEAL-TC-03 | A16 구간 24시간 초과·역순·다른 시험 사건 → 422 | 자동 | 통과 | 자동: 잘못된 구간·조회 거부(`test_record_route_metric_rejects_invalid_windows`, `test_metrics_rejects_invalid_query`, `test_metrics_caps_long_default_period`) |
 | HEAL-TC-04 | A19 같은 키 재제출·다른 본문 409·진행 중 계획 409 | 자동(DB) | 통과 | 자동(DB): 같은 계획 재제출 재생, 동시 제출 1건만, 같은 실행 두 계획 거부(`test_a19_agent_submission_reserves_and_replays_one_plan`, `test_concurrent_submissions`, `test_a19_agent_run_cannot_submit_two_plans_concurrently`) |
 | HEAL-TC-05 | 금지 조치·시도 소진·시간 초과·근거 없음·남의 실행 ID 거부 | 자동(DB) | 통과 | 자동(DB): 거부·결정 기록에 실행 0(`test_rejections_and_decisions_without_execution`), 시도 한도·정책 재확인(`test_attempt_budget_and_policy_recheck`), 완료된 Recovery 실행만(`test_a19_agent_submission_requires_completed_recovery_*`). 이 판정은 main `60886564` 시험만으로 냅니다. 참고로 Healing 워커가 실제로 제출하는 경로는 SEC-05 ⓐ(`86bbd33a`, 아직 main 밖, `Docs/Step 4/evidence/w72_sec05_sec08`)에서도 같은 거부를 확인 |
-| HEAL-TC-06 | 정책 변경 예약 취소(`POLICY_CHANGED`), 실행기 재시작 뒤 같은 시도로 적용 | 자동(DB) | 일부 | 자동(DB): 정책 재확인(`test_attempt_budget_and_policy_recheck`), 예약을 실행기 1곳만 가져감(`test_concurrent_claims_assign_reservation_to_one_executor`). 실행기 재시작 뒤 같은 시도로 적용은 기준 커밋 결정 뒤 / 적용 단계는 기준 커밋 결정 필요 |
+| HEAL-TC-06 | 정책 변경 예약 취소(`POLICY_CHANGED`), 실행기 재시작 뒤 같은 시도로 적용 | 자동(DB) | 통과 | 자동(DB, `8615fc6d`): 정책이 바뀌면 예약이 취소되고 `POLICY_CHANGED`로 남음·적용 0(`api/test_healing_postgres` `test_attempt_budget_and_policy_recheck`, `test_can_close_after_unapplied_retry`), 실행기·워커 재시작 뒤 같은 시도·적용 시각 유지(`healing/test_w49_w50_step5_3_reconcile` `test_claimed_toggle_keeps_original_application_time_after_restart`, `test_w49_w50_step3_worker` `test_step3_worker_restart_reuses_checkpoint_*`, `test_w49_w50_step4_continuous` `test_step4_redis_flush_restores_toggle_from_db_active_attempt`) |
 | HEAL-TC-07 | 비로그인·일반 회원 A15·A16·A18·A19 → 401·403 | 재사용 | 통과 | 재사용: W54 통과 기록(가드레일 설계서 `Docs/Step 4/놀다가_AI_보안_가드레일_설계서.md` 6.0절). 이번 실행에서도 권한 시험(`test_requires_operator_or_admin`, `test_http_auth_and_reservation_rls`) 통과 / W54 통과 기록 |
-| HEAL-TC-08 | 감지→진단→예약→적용→재검증(→원복) 타임라인, 관리자 화면 일치 | 자동(DB) + 화면 | 일부 | 자동(DB): A-2 감지→진단→예약 전체(`test_a2_end_to_end`), 원복 인계(`test_rollback_handoff_and_trusted_agent_source`). 관리자 화면 타임라인 대조 남음 |
+| HEAL-TC-08 | 감지→진단→예약→적용→재검증(→원복) 타임라인, 관리자 화면 일치 | 자동(DB) + 화면 | 일부 | 자동(DB): A-2 감지→진단→예약 전체(`test_a2_end_to_end`), 원복 인계(`test_rollback_handoff_and_trusted_agent_source`), `8615fc6d`에서 적용 뒤 악화·시간 초과면 검증 전 원복하고 미복구로 종료(`healing/test_w49_w50_step2_execution` `test_pg_redis_r2_rollback_before_validation_*`). 관리자 화면 타임라인 대조 남음 |
 | TC-30 | 보조 혼잡 500 → 감지·분류·제한 재시도·안전 축소 | 자동 | 일부 | 자동 통과: 혼잡 공급원 실패는 오류를 남기고 캐시하지 않음, 전체 시간 초과(`crowd/test_seoul_crowd` `test_P2_*`). 감지→분류→안전 축소의 Healing 연결은 남음 |
 | TC-31 | 보조 혼잡 200 stale → 현재 혼잡처럼 표시하지 않음 | 자동 | 일부 | 자동 통과: 성공 캐시 60초 만료 뒤 재확인(`test_P4_success_cache_expires_*`), 날씨 stale 표시. 혼잡 stale을 현재처럼 보이지 않는지 화면 남음 |
 | TC-32 | 복구 후보 모두 부적합 → 혼잡 확인 불가, 지도·검색 정상 | 자동 + 화면 | 일부 | 자동 통과: 혼잡 미지원·날씨 오류·공지 DB 오류여도 검색·귀가 유지(`test_I13_*`). 지도·검색 화면 남음 |
@@ -129,12 +129,13 @@
 
 ## 3. 자동 시험 실행 기록
 
-12/21 오후, main `60886564`, 모의 공급원·모의 판단, 실제 공급원·모델 호출 0. 요약은 `runs/r1_60886564/summary.json`.
+12/21 오후, main `60886564`(①②)와 `8615fc6d`(③), 모의 공급원·모의 판단, 실제 공급원·모델 호출 0. 요약은 `runs/r1_60886564/summary.json`.
 
 | 실행 | 조건 | 결과 |
 |---|---|---|
 | ① 백엔드 전체, DB 없이 | DB 시험은 건너뜀 | 2,042 통과 · 2 실패 · 304 건너뜀 |
 | ② 백엔드 전체, 새 일회용 DB | PostgreSQL 17(pgvector) tmpfs 컨테이너, 마이그레이션 001~040을 새로 적용, 시험 1회만 실행 | **2,307 통과 · 11 실패 · 30 건너뜀** |
+| ③ ②와 같은 방법, main `8615fc6d` | Auto-Healing 통합 뒤. Healing·SEC-05·SEC-08 시험이 새로 들어옴 | **2,398 통과 · 11 실패 · 30 건너뜀.** 실패 11건은 ②와 같은 시험(새 실패 0, 고쳐진 것 0). Healing·SEC-05·SEC-08 시험 91건 모두 통과 |
 
 - ②에서 건너뛴 30건: 실제 DB 컨테이너 재시작·로그 읽기·실제 값 대조처럼 따로 켜야 하는 시험 26건, 서울 혼잡 실호출 3건, 일회용 Redis 1건. W69 판정에 쓴 시험은 없습니다.
 - 실패 11건은 모두 W69 대상 기능의 결함이 아니라 시험 쪽 문제로 보았고, 아래 4절에 따로 적었습니다(W69-D01~D04).
@@ -162,5 +163,4 @@
 - **결함 D01의 고칠 곳:** 시험의 가짜 Redis에 `eval`·`with`를 더하는 것과 별개로, 상태 기록 실패가 귀가 결과를 바꾸지 않게 `record_sync_result`가 모든 예외를 삼키도록 할지 R01·R03이 정해야 합니다(실제 Redis 장애 종류가 늘면 같은 일이 생길 수 있음).
 
 - **실제 호출:** TourAPI·서울시·기상청은 무료지만 하루 사용량이 있습니다. TMAP(DATA-TC-01 가는 길)은 팀 공지 뒤에만 씁니다. 키는 사용자가 직접 넣습니다.
-- **Healing 적용 단계 기준 커밋:** 적용·재검증·원복을 다룬 `86bbd33a`(R02)·`c7a34feb`(R06)가 main에 없습니다. main에서 "예약까지만 판정, 적용 이후 차단"으로 적을지, `86bbd33a`에서 따로 돌릴지 정해야 합니다.
 - **해당 없음 후보:** TC-33·34, DEMO-TC-09(검증된 대체 공급원 없음), DEMO-TC-11(사전 예측 기능 없음). 수용 설계서 문구가 바뀌는 일이라 R06 확인 뒤 확정합니다.
