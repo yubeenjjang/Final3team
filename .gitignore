@@ -30,3 +30,18 @@ coverage/
 .vscode/
 
 backend/api/.healing-runs/
+
+# Root-level local verification caches and scratch worktrees
+/.tmp/
+/.tmp_*/
+/.pytest_*/
+/.step*/
+/.local_verify_*
+
+# Local output artifacts. Shared evidence belongs in tracked Docs/**/evidence/
+# or explicitly staged result documents; existing tracked files stay tracked.
+/output/*.log
+/output/*.csv
+/output/*.zip
+/output/branch_archive/
+/output/*_probe.py
