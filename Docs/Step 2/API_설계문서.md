@@ -2957,6 +2957,7 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 | `items[].message` | 응답 | string 또는 null | 예 | 내가 보낸 신청 메시지, 200자 이하 |
 | `items[].status` | 응답 | string | 예 | `pending`·`approved`·`rejected`·`cancelled` |
 | `items[].created_at` | 응답 | string(date-time) | 예 | 신청 시각 |
+| `items[].post_status` | 응답 | string 또는 null | 예 | 글 상태. `open` 모집 중, `full` 정원 충족 또는 모집 마감, `ended` 종료, `cancelled` 취소. A57·A59와 같이 만남 시각에서 자동 종료 설정 시간(기본 12시간)이 지난 `open`·`full` 글은 `ended`. 관리자가 숨기는 등 신청자가 글을 열람할 수 없으면 `null` |
 
 **A80 탈퇴 요청 (204)**
 

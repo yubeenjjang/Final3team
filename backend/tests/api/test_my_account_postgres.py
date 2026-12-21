@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -8,7 +9,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from api.auth import state, tokens
 from api.ingestion.db import create_ingestion_engine
-from api.services import account_deletion
+from api.services import account_deletion, companion_rules
 from shared.db import session as sessions
 
 from .test_my_account import AUTH, ME, PASSWORD, login, register_and_login
@@ -129,6 +130,91 @@ def _seed_account_data(db, first, second, ids):
     """), ids)
 
 
+def test_sent_applications_include_visible_post_status(client, postgres_account, monkeypatch):
+    engine, key, uids = postgres_account
+    applicant, applicant_id, _ = register_and_login(client, "a" + key)
+    author, author_id, _ = register_and_login(client, "b" + key)
+    _, moderator_id, _ = register_and_login(client, "c" + key)
+    uids.extend(map(UUID, (applicant_id, author_id, moderator_id)))
+
+    now = companion_rules.now_utc()
+    monkeypatch.setattr(companion_rules, "now_utc", lambda: now)
+    monkeypatch.setenv("COMPANION_AUTO_END_H", "3")
+    cutoff = now - timedelta(hours=3)
+    future = now + timedelta(hours=1)
+    festival = f"fst_{key}"
+    cases = (
+        ("open", "open", cutoff + timedelta(seconds=1), "open"),
+        ("auto", "open", cutoff, "ended"),
+        ("autofull", "full", cutoff - timedelta(seconds=1), "ended"),
+        ("cancelled", "open", future, "cancelled"),
+        ("ended", "open", now, "ended"),
+        ("full", "full", future, "full"),
+        ("hidden", "open", future, None),
+    )
+    with engine.begin() as db:
+        db.execute(text("""
+            INSERT INTO public.festivals
+                (festival_id, title, region_code, category, source_class_level2, review_status, published_at)
+            VALUES (:festival, '축제', 'SEOUL', 'festival', 'EV01', 'approved', now())
+        """), {"festival": festival})
+        db.execute(text("UPDATE public.profiles SET role = 'admin' WHERE user_id = :moderator"),
+                   {"moderator": moderator_id})
+        for suffix, stored_status, meet_at, expected_status in cases:
+            params = {
+                "post": f"cpo_{key}{suffix}", "room": f"crm_{key}{suffix}",
+                "application": f"cap_{key}{suffix}", "festival": festival,
+                "author": author_id, "applicant": applicant_id, "meet_at": meet_at,
+                "status": stored_status, "capacity": 1 if stored_status == "full" else 2,
+                "hidden_at": now if expected_status is None else None,
+                "hidden_by": moderator_id if expected_status is None else None,
+                "created_at": now if suffix == "open" else now - timedelta(seconds=1),
+            }
+            db.execute(text("""
+                INSERT INTO public.chat_rooms (room_id, room_type, owner_id)
+                VALUES (:room, 'companion', :author)
+            """), params)
+            db.execute(text("""
+                INSERT INTO public.companion_posts
+                    (post_id, festival_id, author_id, room_id, meet_at, capacity, approved_count,
+                     status, hidden_at, hidden_by)
+                VALUES (:post, :festival, :author, :room, :meet_at, :capacity, 1,
+                        :status, :hidden_at, :hidden_by)
+            """), params)
+            db.execute(text("""
+                INSERT INTO public.companion_applications
+                    (application_id, post_id, applicant_id, message, status, decided_at, created_at)
+                VALUES (:application, :post, :applicant, '같이 가요', 'approved', :created_at, :created_at)
+            """), params)
+
+    posts_url = "/api/v1/companion-posts"
+    assert client.post(f"{posts_url}/cpo_{key}ended/end", headers=author).status_code == 200
+    assert client.post(f"{posts_url}/cpo_{key}cancelled/cancel", headers=author).status_code == 200
+
+    response = client.get(f"{ME}/companion-activity", headers=applicant, params={"type": "applications"})
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert [(item["application_id"], item["post_id"], item["post_status"]) for item in items] == [
+        (f"cap_{key}{suffix}", f"cpo_{key}{suffix}", expected_status)
+        for suffix, _, _, expected_status in cases
+    ]
+    for item in items:
+        assert item["status"] == "approved" and item["message"] == "같이 가요"
+        detail = client.get(f"{posts_url}/{item['post_id']}", headers=applicant)
+        if item["post_status"] is None:
+            assert detail.status_code == 404
+        else:
+            assert detail.status_code == 200 and detail.json()["status"] == item["post_status"]
+
+    listing = client.get(
+        f"/api/v1/festivals/{festival}/companion-posts", headers=applicant, params={"status": "ended"},
+    )
+    assert listing.status_code == 200
+    assert {post["post_id"] for post in listing.json()["items"]} == {
+        item["post_id"] for item in items if item["post_status"] == "ended"
+    }
+
+
 def test_account_routes_and_withdrawal_with_postgres_rls(client, postgres_account, monkeypatch):
     engine, key, uids = postgres_account
     names = ("a" + key, "b" + key, "c" + key)
@@ -196,6 +282,8 @@ def test_account_routes_and_withdrawal_with_postgres_rls(client, postgres_accoun
     assert [row["post_id"] for row in posts] == [ids["first_post"]]
     applications = client.get(activity, headers=mine, params={"type": "applications"}).json()["items"]
     assert [row["application_id"] for row in applications] == [ids["mine_app"]]
+    assert applications[0]["post_status"] == "full"
+    assert "post_status" not in posts[0]
 
     async def check_rls():
         async with sessions.user_db_session(first) as db:
