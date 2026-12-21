@@ -6,6 +6,7 @@ import pytest
 from api.recommend.nol_types import PROMPT_VERSION, RULE_ID
 from api.recommend.nol_types import cli
 from api.recommend.nol_types.classifier import MULTIPLIERS, WORDS, classify
+from api.recommend.nol_types.lexicon import build_lexicon
 from api.recommend.nol_types.reasons import build_reasons, josa_i_ga
 from api.recommend.nol_types.store import build_rows, source_checksum
 
@@ -114,6 +115,46 @@ def test_quiet_fire_in_another_field_still_allows_other_noise_penalties():
     assert pet["이유"][-1] == "큰 소리 공연(DJ) ×0.65"
 
 
+@pytest.mark.parametrize(("program", "penalties"), [
+    ("새해맞이 타종식", ["새해·자정 행사(새해맞이 타종) ×0.65"]),
+    ("매일 정오에 타종하는", []),
+    ("자정 카운트다운", ["새해·자정 행사(카운트다운) ×0.65"]),
+    ("카운트다운과 함께 광복로가 빛으로", []),
+    ("자정 안내. 카운트다운\n새해 인사", []),
+    ("마라톤", ["달리기 대회(마라톤) ×0.65"]),
+    ("댕댕런", []),
+    ("반려동물 견주동반 달리기", []),
+    ("견주 동반 마라톤. 달리기\n반려견 안내", ["달리기 대회(달리기) ×0.65"]),
+    ("IoT 액션러닝", []),
+    ("송어 얼음낚시", ["얼음 위 행사(얼음낚시) ×0.65"]),
+    ("눈썰매", []),
+    ("롤러스케이트장", []),
+    ("불꽃쇼와 해맞이", ["큰 소리 공연(불꽃쇼) ×0.65", "새해·자정 행사(해맞이) ×0.65"]),
+])
+def test_pet_event_penalties_stack_and_use_sentence_context(program, penalties):
+    pet = classify(_festival(eventplace="시민공원", program=program), lexicon=frozenset())["반려견"]
+
+    assert pet["막힘"] is None
+    assert [reason for reason in pet["이유"] if reason.endswith("×0.65")] == penalties
+    base = sum(item["value"] for item in pet["근거"])
+    assert base >= 56.3
+    assert pet["점수"] == pytest.approx(base * 0.65 ** len(penalties))
+
+
+def test_pet_event_penalties_use_title_and_all_source_fields_in_order():
+    pet = classify(_festival(
+        title="해맞이 축제", overview="해맞이, 해돋이, 해넘이, 타종식",
+        program="마라톤과 러닝", subevent="빙판", eventplace="시민공원",
+    ))["반려견"]
+
+    assert pet["점수"] == pytest.approx(56.3 * 0.65 ** 3)
+    assert pet["이유"][-3:] == [
+        "새해·자정 행사(해맞이·해돋이·해넘이) ×0.65",
+        "달리기 대회(마라톤·러닝) ×0.65",
+        "얼음 위 행사(빙판) ×0.65",
+    ]
+
+
 def test_penalty_matches_do_not_span_source_fields():
     result = classify(_festival(title="드론", overview="스탠딩", subevent="쇼 파티", eventplace="시민공원"))
 
@@ -124,7 +165,8 @@ def test_penalty_matches_do_not_span_source_fields():
 def test_blocked_types_keep_their_original_results_even_when_penalties_match():
     original = _festival(agelimit="만 13세 이상", overview="반려동물 출입 제한 안내입니다.")
     penalized = _festival(
-        agelimit="만 13세 이상", overview="반려동물 출입 제한 안내입니다.", program="불꽃쇼, EDM 파티",
+        agelimit="만 13세 이상", overview="반려동물 출입 제한 안내입니다.",
+        program="불꽃쇼, EDM 파티, 해맞이, 마라톤, 얼음낚시",
     )
 
     for kind in ("가족", "반려견"):
@@ -185,6 +227,76 @@ def test_solo_group_penalty_stacks_after_food_and_subway(title, program, words, 
     assert solo["점수"] == pytest.approx(1.63 * math.prod(multipliers))
     assert solo["이유"] == ["지하철역 350m +1.63", *words]
     assert solo["근거"] == [{"kind": "subway", "word": None, "field": None, "value": 350}]
+
+
+def test_build_lexicon_keeps_eligible_words_and_particle_stripped_forms():
+    lexicon = build_lexicon([["사물에서는", "커피와 가족체험", None], ["반려동물도", "물 AI 12"]])
+
+    assert lexicon == {"사물에서는", "사물", "커피와", "커피", "가족체험", "반려동물도", "반려동물"}
+
+
+@pytest.mark.parametrize(("program", "word", "counted"), [
+    ("사물놀이 공연", "물놀이", False),
+    ("커피자판기", "피자", False),
+    ("반려동물놀이터", "물놀이", False),
+    ("사물놀이 공연, 물놀이", "물놀이", True),
+    (" 물놀이", "물놀이", True),
+    ("2물놀이", "물놀이", True),
+])
+def test_word_score_uses_the_lexicon_only_when_provided(program, word, counted):
+    raw = _festival(title=program)
+    legacy = classify(raw, lexicon=None)["가족"]
+    family = classify(raw, lexicon={"사물", "가족", "커피", "반려동물"})["가족"]
+
+    assert any(item["word"] == word for item in legacy["근거"])
+    assert classify(raw)["가족"] == legacy
+    assert any(item["word"] == word for item in family["근거"]) == counted
+    if counted:
+        assert family["점수"] == legacy["점수"]
+    else:
+        assert family["점수"] < legacy["점수"]
+
+
+@pytest.mark.parametrize(("overview", "field", "weight"), [
+    ("물놀이를 즐겨요.", "overview", 2),
+    ("사물놀이 공연. 전통 공연. 물놀이를 즐겨요.", "overview", 1),
+    ("사물놀이 공연. 전통 공연.", "program", 1),
+])
+def test_word_score_location_and_field_use_the_first_valid_hit(overview, field, weight):
+    raw = _festival(title="사물놀이 공연", overview=overview, program="물놀이")
+    family = classify(raw, lexicon={"사물"})["가족"]
+    value = dict(WORDS["G1"])["물놀이"] * weight * MULTIPLIERS["G1"]
+
+    assert family["점수"] == value
+    assert family["근거"] == [{"kind": "word", "word": "물놀이", "field": field, "value": value}]
+
+
+def test_lexicon_keeps_the_solo_group_compound_and_filters_solo_food():
+    raw = _festival(title="이전어록", overview="이전어록 전시", program="가족체험")
+    solo = classify(raw, subway_m=350, lexicon={"이전", "가족"})["혼자"]
+
+    assert solo["점수"] == pytest.approx(1.63 * 0.65)
+    assert solo["이유"] == ["지하철역 350m +1.63", "짝·팀 참가(가족체험) ×0.65"]
+    assert "먹거리 중심(전어) ×0.65" in classify(raw, subway_m=350)["혼자"]["이유"]
+
+
+def test_lexicon_filters_child_title_target_and_penalty_patterns():
+    raw = _festival(title="석유아 축제", program="석유아 체험, 콘서트", subevent="어린이 대상 프로그램")
+    result = classify(raw, lexicon={"석유"})
+
+    assert [item["field"] for item in result["가족"]["근거"] if item["kind"] == "kid_target"] == ["subevent"]
+    assert result["가족"]["이유"] == ["어린이 대상 문구 1개 +2"]
+    for kind in ("혼자", "연인", "친구"):
+        assert result[kind]["점수"] > 0
+        assert all(not reason.startswith("영유아·어린이 전용") for reason in result[kind]["이유"])
+
+
+def test_lexicon_filters_pet_penalties_and_preserves_park_scoring():
+    raw = _festival(eventplace="시민공원", program="큰불꽃쇼 가마라톤 들해맞이 봄빙판")
+    lexicon = {"시민공", "큰불", "가마", "들해", "봄빙"}
+
+    assert classify(raw, lexicon=lexicon)["반려견"] == classify(_festival(eventplace="시민공원"))["반려견"]
+    assert classify(raw)["반려견"]["점수"] == pytest.approx(56.3 * 0.65 ** 4)
 
 
 def _saved_rows(raw, class_code=None, subway_m=None):
@@ -275,10 +387,13 @@ def test_checksum_is_stable_and_keeps_source_text_whitespace():
 
 
 def test_cli_dry_run_preserves_length_for_scoring_and_avoids_saving(monkeypatch):
-    raw = _festival(program=" " * 900 + "에어바운스 ")
+    raw = _festival(title="사물놀이", program=" " * 900 + "에어바운스 ", overview="커피자판기")
+    corpus = [{"title": raw["title"], "texts": [item["text"] for item in raw["texts"]]},
+              {"title": "사물의", "texts": ["커피를"]}]
     connection = Mock()
-    connection.execute.return_value.mappings.return_value = [
-        {**raw, "source_class_code": "EV010500", "subway_m": 350},
+    connection.execute.side_effect = [
+        Mock(**{"mappings.return_value": corpus}),
+        Mock(**{"mappings.return_value": [{**raw, "source_class_code": "EV010500", "subway_m": 350}]}),
     ]
     save = Mock()
     monkeypatch.setattr(cli, "save_decisions", save)
@@ -287,9 +402,12 @@ def test_cli_dry_run_preserves_length_for_scoring_and_avoids_saving(monkeypatch)
 
     save.assert_not_called()
     assert result["processed"] == 1 and result["inserted"] == result["skipped"] == 0
+    assert result["rule_id"] == "nol-types-1221c"
+    connection.execute.assert_any_call(cli._LEXICON_INPUTS)
     decisions = {row["tag"]: row for row in result["festivals"][0]["decisions"]}
-    expected = classify(raw, "EV010500", 350)["가족"]["점수"]
+    expected = classify(raw, "EV010500", 350, lexicon={"사물", "커피"})["가족"]["점수"]
     assert decisions["family_relaxed"]["answers"]["raw_score"] == round(expected, 6)
+    assert decisions["family_relaxed"]["evidence_quote"] == "에어바운스"
     assert expected < classify(_festival(program="에어바운스"))["가족"]["점수"]
 
 

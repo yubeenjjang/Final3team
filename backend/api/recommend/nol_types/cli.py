@@ -12,7 +12,15 @@ from shared.db.session import service_db_session
 
 from . import PROMPT_VERSION, RULE_ID
 from .classifier import classify
+from .lexicon import build_lexicon
 from .store import build_rows, save_decisions
+
+_LEXICON_INPUTS = text("""
+    SELECT f.title, ARRAY(
+        SELECT s.text FROM public.festival_source_texts s WHERE s.festival_id = f.festival_id
+    ) AS texts
+    FROM public.festivals f
+""")
 
 _INPUTS = text("""
     SELECT f.festival_id, f.title, f.start_date, f.end_date, f.source_class_code,
@@ -39,6 +47,8 @@ _INPUTS = text("""
 
 
 def run(connection: Connection, festival_ids: list[str] | None, *, dry_run: bool) -> dict:
+    lexicon_inputs = connection.execute(_LEXICON_INPUTS).mappings()
+    lexicon = build_lexicon([entry["title"], *entry["texts"]] for entry in lexicon_inputs)
     inputs = connection.execute(
         _INPUTS, {"classes": list(TOURAPI_CATEGORIES), "ids": festival_ids},
     ).mappings()
@@ -47,7 +57,7 @@ def run(connection: Connection, festival_ids: list[str] | None, *, dry_run: bool
     for entry in inputs:
         raw = {key: entry[key] for key in ("festival_id", "title", "start_date", "end_date", "texts")}
         class_code, subway_m = entry["source_class_code"], entry["subway_m"]
-        classified = classify(raw, class_code, subway_m)
+        classified = classify(raw, class_code, subway_m, lexicon=lexicon)
         decisions = build_rows(raw, classified, class_code, subway_m)
         blocked += sum(row["decision"] == "excluded" for row in decisions)
         if not dry_run:

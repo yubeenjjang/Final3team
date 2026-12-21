@@ -1,8 +1,10 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from threading import Event
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -107,6 +109,76 @@ def test_w100_daily_sources_run_in_order_and_retry_failed_source(jobs_engine, mo
                 DELETE FROM public.scheduled_job_runs
                 WHERE job_name IN ('collect_festivals', 'collect_seoul_culture')
             """))
+
+
+def test_nol_types_daily_job_saves_only_changed_festival_sources(jobs_engine, monkeypatch, capsys):
+    tourapi = Mock(return_value={"scanned": 0})
+    seoul = Mock(return_value={"scanned": 0})
+    jobs = {job.name: job for job in scheduler.JOBS}
+    monkeypatch.setattr(scheduler, "JOBS", (
+        replace(jobs["collect_festivals"], run=tourapi),
+        replace(jobs["collect_seoul_culture"], run=seoul, enabled=lambda: True),
+        jobs["classify_nol_types"],
+    ))
+    now = datetime.fromisoformat("2027-01-01T06:00:00+09:00")
+    next_day = now + timedelta(days=1)
+    changed = f"fst_{uuid4().hex[:12]}"
+    unchanged = f"fst_{uuid4().hex[:12]}"
+    ids = [changed, unchanged]
+    tag_counts = text("""
+        SELECT festival_id, count(*), count(DISTINCT source_checksum)
+        FROM public.festival_tags
+        WHERE festival_id = ANY(:ids) AND prompt_version = 'nol-types-v1'
+        GROUP BY festival_id
+    """)
+    last_slot = text("""
+        SELECT last_success_slot FROM public.scheduled_job_runs WHERE job_name = 'classify_nol_types'
+    """)
+
+    # 바깥 트랜잭션을 연결 종료 때 롤백해 축제와 정기 작업 기록을 함께 정리한다.
+    with jobs_engine.connect() as connection:
+        connection.execute(text("""
+            INSERT INTO public.data_sources (source_id, name, scope, is_realtime)
+            VALUES ('tourapi', 'TourAPI', 'national', false) ON CONFLICT (source_id) DO NOTHING
+        """))
+        connection.execute(text("""
+            INSERT INTO public.festivals (
+                festival_id, title, region_code, category, source_class_level2, source_class_code,
+                review_status, published_at, start_date, end_date, event_status
+            ) VALUES (
+                :id, '마을 축제', 'SEOUL', 'festival', 'EV01', 'EV010500',
+                'approved', :now, :day, :end, 'upcoming'
+            )
+        """), [{"id": festival_id, "now": now, "day": now.date(), "end": next_day.date()}
+               for festival_id in ids])
+        connection.execute(text("""
+            INSERT INTO public.festival_source_texts (festival_id, source_id, field, text, raw_checksum, fetched_at)
+            VALUES (:id, 'tourapi', 'program', '에어바운스 체험', 'original', :now)
+        """), [{"id": festival_id, "now": now} for festival_id in ids])
+        connection.execute(text("SET LOCAL ROLE noldaga_service"))
+
+        @contextmanager
+        def service_session():
+            with Session(bind=connection, join_transaction_mode="create_savepoint") as db, db.begin():
+                yield db
+
+        monkeypatch.setattr(scheduler, "service_db_session", service_session)
+
+        assert scheduler.run_due(now) == 0
+        assert "processed=2 blocked=0 inserted=10 skipped=0" in capsys.readouterr().out
+        assert set(connection.execute(tag_counts, {"ids": ids})) == {(changed, 5, 1), (unchanged, 5, 1)}
+        assert connection.scalar(last_slot) == now
+
+        connection.execute(text("""
+            UPDATE public.festival_source_texts SET text = '에어바운스와 공예 체험'
+            WHERE festival_id = :id
+        """), {"id": changed})
+
+        assert scheduler.run_due(next_day) == 0
+        assert "processed=2 blocked=0 inserted=5 skipped=5" in capsys.readouterr().out
+        assert set(connection.execute(tag_counts, {"ids": ids})) == {(changed, 10, 2), (unchanged, 5, 1)}
+        assert connection.scalar(last_slot) == next_day
+        assert tourapi.call_count == seoul.call_count == 2
 
 
 def test_postgres_daily_route_retention_and_dependencies(jobs_engine):
