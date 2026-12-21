@@ -2,25 +2,31 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { getDevAdminSession } from "@/features/admin/devSession";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { ADMIN_REPORTS_PATH } from "@/features/admin/menu";
 import { getAuthUser, getAuthUserServerSnapshot, subscribeAuth } from "@/lib/api/auth";
 
 export function RequireAdmin({ children, demoEnabled }: { children: React.ReactNode; demoEnabled: boolean }) {
   const router = useRouter();
+  const pathname = usePathname();
   const demo = useSyncExternalStore(() => () => {}, () => getDevAdminSession(demoEnabled), () => false);
   const user = useSyncExternalStore(subscribeAuth, getAuthUser, getAuthUserServerSnapshot);
+
+  const operatorRedirect = !demo && user?.role === "operator" && pathname !== ADMIN_REPORTS_PATH;
 
   useEffect(() => {
     const isDemo = getDevAdminSession(demoEnabled);
     // The first hydrated render can still have the server's empty snapshot.
     if (!getAuthUser() && !isDemo) router.replace("/admin/login");
-  }, [router, user, demoEnabled]);
+    else if (operatorRedirect) router.replace(ADMIN_REPORTS_PATH);
+  }, [router, user, demoEnabled, operatorRedirect]);
 
   if (demo) return children;
+  if (operatorRedirect) return null;
   if (!user) {
     return <div className="grid min-h-dvh place-items-center bg-admin-loading text-sm font-semibold text-slate-500">관리자 세션을 확인하고 있어요…</div>;
   }
-  if (user.role !== "admin") {
+  if (user.role !== "admin" && user.role !== "operator") {
     return (
       <main className="grid min-h-dvh place-items-center bg-admin-loading p-6 text-center">
         <div className="max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">

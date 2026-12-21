@@ -15,16 +15,17 @@ export type MonitoringPoint = {
   providers?: ProviderPoint[];
 };
 
-export type TrafficCount = { at: string; count: number; fiveSecondCount: number | null };
+export type TrafficBucket = { at: string; count: number };
+export type TrafficCount = TrafficBucket & { fiveSecondCount: number | null };
 
-export type MonitoringEvent = { at: string; label: string; stage: "normal" | "warning" | "injected" | "fault" | "recovery" | "restored" | "ended" };
+export type MonitoringEvent = { at: string; label: string; stage: "normal" | "warning" | "injected" | "threshold" | "fault" | "validation_wait" | "recovery" | "restored" | "warning_cleared" | "ended" };
 const colors = {
-  normal: "#059669", warning: "#b45309", injected: "#c2410c", fault: "#e11d48",
-  recovery: "#2563eb", restored: "#059669", ended: "#64748b",
+  normal: "#059669", warning: "#b45309", injected: "#c2410c", threshold: "#c2410c", fault: "#e11d48",
+  validation_wait: "#64748b", recovery: "#2563eb", restored: "#059669", warning_cleared: "#059669", ended: "#64748b",
 };
 const stageLabels: Record<MonitoringEvent["stage"], string> = {
   normal: "정상 운영", warning: "장애 조짐", injected: "장애 주입", fault: "장애 감지",
-  recovery: "복구 진행", restored: "정상 복구", ended: "시험 종료",
+  threshold: "임계값 초과", validation_wait: "재검증 대기", recovery: "복구 진행", restored: "장애 후 정상화", warning_cleared: "조짐 후 정상화", ended: "시험 종료",
 };
 const cardClass = "min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm";
 const ranges = [[60, "60초"], [300, "5분"], [900, "15분"]] as const;
@@ -48,7 +49,7 @@ const clock = (at: number) => new Date(at).toLocaleTimeString("ko-KR", {
   hour12: false, timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", second: "2-digit",
 });
 
-export function ServiceMonitoringCharts({ title, points, events, to, threshold, windowSeconds, notice, followClock = false, controls, activeCount, activeLabel, trialStart, comparison, showTrafficStages = true, trafficCounts }: {
+export function ServiceMonitoringCharts({ title, points, events, to, threshold, windowSeconds, notice, followClock = false, controls, activeCount, activeLabel, trialStart, comparison, showTrafficStages = true, trafficCounts, trafficBuckets }: {
   title: string;
   points: MonitoringPoint[];
   events: MonitoringEvent[];
@@ -63,6 +64,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
   trialStart?: string | null;
   showTrafficStages?: boolean;
   trafficCounts?: TrafficCount[];
+  trafficBuckets?: TrafficBucket[];
   comparison?: { rps?: number | null; p95?: number | null; success?: number | null };
 }) {
   const chartId = useId();
@@ -146,24 +148,30 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
   const serviceStage = stageAt(end);
   const currentP95 = metric("p95");
   const overThreshold = threshold != null && currentP95 != null && currentP95 > threshold;
-  const detectionText = serviceStage === "recovery" ? "복구 진행 중"
+  const detectionText = serviceStage === "validation_wait" ? stageLabels.validation_wait
+    : serviceStage === "recovery" ? "복구 진행 중"
     : serviceStage === "fault" ? "서버 장애 감지"
-    : serviceStage === "restored" ? "정상화 확인"
+    : serviceStage === "restored" || serviceStage === "warning_cleared" ? stageLabels[serviceStage]
     : serviceStage === "ended" ? "시험 종료"
-    : overThreshold ? "임계값 초과 · 감지 조건 확인 중"
+    : overThreshold || serviceStage === "threshold" ? "임계값 초과 · 장애 확인 중"
     : serviceStage === "injected" ? "장애 주입 · 관측 중"
+    : serviceStage === "normal" && currentP95 != null ? "정상 운영"
     : currentP95 != null ? "임계값 이하" : "관측 대기";
-  const trafficReadings = trafficCounts?.map(point => ({
-    at: Date.parse(point.at),
-    value: trafficWindow === 1 ? point.count : point.fiveSecondCount,
-    interval: 1000,
-  }));
+  const trafficReadings = trafficBuckets
+    ? trafficBuckets.map(point => ({ at: Date.parse(point.at), value: point.count, interval: windowSeconds * 1000 }))
+    : trafficCounts?.map(point => ({
+      at: Date.parse(point.at),
+      value: trafficWindow === 1 ? point.count : point.fiveSecondCount,
+      interval: 1000,
+    }));
+  const trafficLabel = trafficBuckets ? `완료된 ${windowSeconds}초 구간 요청`
+    : trafficWindow === 1 ? "최근 1초 요청" : "최근 5초 요청";
   const latestCount = trafficReadings?.filter(point =>
     point.at >= start && point.at <= end && point.value != null,
   ).at(-1)?.value;
   const cards = [
-    trafficCounts
-      ? { label: trafficWindow === 1 ? "최근 1초 요청" : "최근 5초 요청", value: latestCount, unit: "건", icon: Users }
+    trafficReadings
+      ? { label: trafficLabel, value: latestCount, unit: "건", icon: Users }
       : { label: "사용자 요청량", value: metric("rps"), unit: " RPS", icon: Users, baseline: comparison?.rps, baselineLabel: "정상 구간" },
     { label: "p95 응답 시간", value: metric("p95"), unit: " ms", icon: Clock3, baseline: comparison?.p95, baselineLabel: "복구 전" },
     { label: "유효 응답률", value: metric("success"), unit: "%", icon: ShieldCheck, baseline: comparison?.success, baselineLabel: "복구 전" },
@@ -174,6 +182,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
     const external = key === "provider";
     const currentTraffic = key === "rps" ? trafficReadings : undefined;
     const countTraffic = currentTraffic != null;
+    const fixedTraffic = key === "rps" && trafficBuckets != null;
     const showStages = !external && (key !== "rps" || showTrafficStages);
     const providerNames = [...new Set(sorted.flatMap(([, point]) => (point.providers ?? []).map(item => item.name)))];
     const width = widths[key] ?? 360;
@@ -220,9 +229,11 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         const last = run[run.length - 1];
         // Each value covers its measured bucket. Join bucket centers only where observations touch.
         const begin = first.at - first.interval;
-        const line = "M " + x(begin) + " " + y(first.value) +
-          run.map(point => " L " + x(point.at - point.interval / 2) + " " + y(point.value)).join("") +
-          " L " + x(last.at) + " " + y(last.value);
+        const origin = "M " + x(begin) + " " + y(first.value);
+        const line = fixedTraffic
+          ? origin + run.map(point => ` H ${x(point.at - point.interval)} V ${y(point.value)} H ${x(point.at)}`).join("")
+          : origin + run.map(point => " L " + x(point.at - point.interval / 2) + " " + y(point.value)).join("") +
+            " L " + x(last.at) + " " + y(last.value);
         return { line, area: line + " V " + y(0) + " H " + x(begin) + " Z" };
       });
       const last = runs.at(-1)?.at(-1);
@@ -234,6 +245,9 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         {paths.length > 0 && <path d={paths.map(path => path.line).join(" ")} fill="none"
           stroke={color} strokeWidth={idle ? 1.5 : 2.4}
           strokeLinejoin="round" strokeLinecap="round" strokeDasharray={idle ? "4 3" : undefined} />}
+        {fixedTraffic && followClock && last && last.at >= start && last.at < end &&
+          <path d={`M ${x(last.at)} ${y(last.value)} H ${x(end)}`} stroke={latestColor} strokeWidth={2}
+            strokeDasharray="4 3"><title>마지막 완료 구간 값 · 다음 구간 집계 중</title></path>}
         {!idle && last && last.at >= start && <g>
           {live && <circle cx={x(last.at)} cy={y(last.value)} r="7" fill={latestColor}
             className="motion-safe:animate-pulse" opacity=".20" />}
@@ -294,7 +308,8 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
           <Icon size={18} className="text-slate-500" aria-hidden="true" />
           {label} <span className="text-xs font-normal text-slate-500">({unit})</span>
         </h3>
-        {countTraffic ? <div role="group" aria-label="요청량 집계 간격"
+        {fixedTraffic ? <span className="text-xs font-semibold text-slate-600">고정 {windowSeconds}초</span>
+          : countTraffic ? <div role="group" aria-label="요청량 집계 간격"
           className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
           {([1, 5] as const).map(seconds => <button key={seconds} type="button" onClick={() => setTrafficWindow(seconds)}
             aria-pressed={trafficWindow === seconds}
@@ -304,8 +319,9 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         </div> : idle && <span className="text-xs text-slate-500">유입 요청 없음</span>}
       </header>
       <p className="mt-1 text-xs text-slate-600">
-        {external ? "공급원 응답 시간 · × 연결 실패 또는 응답 오류" : countTraffic
-          ? (trafficWindow === 1 ? "1초마다 들어온 요청 건수" : "최근 5초 동안 들어온 요청 건수")
+        {external ? "공급원 응답 시간 · × 연결 실패 또는 응답 오류"
+          : fixedTraffic ? `고정 ${windowSeconds}초 구간별 유입 요청 건수`
+          : countTraffic ? (trafficWindow === 1 ? "1초마다 들어온 요청 건수" : "최근 5초 동안 들어온 요청 건수")
           : key === "rps" ? "초당 유입 요청 수" : "서비스 요청 전체의 응답 시간"}
       </p>
       <div className="relative">
@@ -342,18 +358,32 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
               return <g key={index}>
                 <rect x={x(band.at)} y={top - 8} width={width} height={bottom - top + 8}
                   fill={color} fillOpacity=".065" />
-                {width >= 76 && <g>
+                {width >= 76 && band.stage !== "fault" && band.stage !== "validation_wait" && <g>
                   <rect x={x(band.at) + width / 2 - 36} y={top - 8} width="72" height="16" rx="8" fill="white" />
                   <text x={x(band.at) + width / 2} y={top + 3.5} textAnchor="middle" fontSize="10"
                     fontWeight="700" fill={color}>{stageLabels[band.stage]}</text>
                 </g>}
               </g>;
             })}
-            {showStages && visibleEvents.map(event =>
-              <line key={event.at + event.label} x1={x(Date.parse(event.at))} x2={x(Date.parse(event.at))}
-                y1={top + 8} y2={bottom} stroke={colors[event.stage]} strokeDasharray="3 4">
-                <title>{event.label} {clock(Date.parse(event.at))}</title>
-              </line>)}
+            {showStages && visibleEvents.map(event => {
+              const at = Date.parse(event.at);
+              const position = x(at);
+              const showMarker = event.stage === "fault" || event.stage === "validation_wait";
+              const markerX = Math.min(Math.max(position, left + 38), right - 38);
+              const markerY = top + (event.stage === "fault" ? 14 : 32);
+              return <g key={event.at + event.label}>
+                <line x1={position} x2={position} y1={top + 8} y2={bottom}
+                  stroke={colors[event.stage]} strokeDasharray="3 4">
+                  <title>{event.label} {clock(at)}</title>
+                </line>
+                {showMarker && <g role="img" aria-label={event.label}>
+                  <circle cx={position} cy={markerY} r="3" fill={colors[event.stage]} />
+                  <rect x={markerX - 36} y={markerY - 7} width="72" height="14" rx="7" fill="white" />
+                  <text x={markerX} y={markerY + 3.5} textAnchor="middle"
+                    fontSize="10" fontWeight="700" fill={colors[event.stage]}>{event.label}</text>
+                </g>}
+              </g>;
+            })}
             {external ? supplierTraces() : trace()}
           </g>
           {limit != null && <line x1={left} x2={right} y1={y(limit)} y2={y(limit)}
@@ -432,12 +462,12 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
       })}
     </dl>
     <div className="grid min-w-0 gap-2.5 lg:grid-cols-2">
-      {chart("사용자 요청량", "rps", trafficCounts ? "건" : "RPS")}
+      {chart("사용자 요청량", "rps", trafficReadings ? "건" : "RPS")}
       {chart("외부 API 연결 상태", "provider", "ms")}
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
       <ul aria-label="그래프 구간 범례" className="flex flex-wrap gap-x-3 gap-y-1">
-        {(Object.keys(stageLabels) as (keyof typeof stageLabels)[]).filter(stage => !["injected", "ended"].includes(stage) || bands.some(band => band.stage === stage))
+        {(Object.keys(stageLabels) as (keyof typeof stageLabels)[]).filter(stage => !["injected", "threshold", "validation_wait", "warning_cleared", "ended"].includes(stage) || bands.some(band => band.stage === stage))
           .map(stage => <li key={stage} style={{ color: colors[stage] }}>● {stageLabels[stage]}</li>)}
       </ul>
       <p role="status">{notice}{latest?.freshness && " · " + latest.freshness}</p>

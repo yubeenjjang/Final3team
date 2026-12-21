@@ -10,6 +10,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
 }));
 
+const reasons = ["공식 안내에 '에어바운스'가 있어요", "지하철역에서 103m예요"];
+
 describe("RecommendationsView", () => {
   beforeEach(() => {
     resetAuthStateForTest();
@@ -34,6 +36,7 @@ describe("RecommendationsView", () => {
         items: [{
           festival_id: "festival-1",
           name: "추천 축제",
+          recommendation_reason: reasons,
           region_code: "SEOUL",
           venue_name: "서울광장",
           start_date: "2026-12-01",
@@ -85,6 +88,16 @@ describe("RecommendationsView", () => {
     expect(setPointerCapture).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: /메인페이지로 가기/ })).toHaveAttribute("href", "/");
   });
+  it("shows the festival card without rendering recommendation reasons from the API", async () => {
+    render(<RecommendationsView />);
+
+    expect(await screen.findByRole("heading", { name: "추천 축제" })).toBeInTheDocument();
+    expect(screen.queryByText("추천 이유")).not.toBeInTheDocument();
+    for (const reason of reasons) {
+      expect(screen.queryByText(reason)).not.toBeInTheDocument();
+    }
+  });
+
   it("keeps the loaded recommendations in StrictMode (the cancelled first request does not end loading empty)", async () => {
     render(
       <StrictMode>

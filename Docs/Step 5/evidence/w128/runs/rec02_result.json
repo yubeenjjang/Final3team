@@ -1,0 +1,76 @@
+[
+  {
+    "step": "0_other_account_before",
+    "email": "w128-rec01b@example.test",
+    "scenarios": [],
+    "status": "pending"
+  },
+  {
+    "step": "1_saved_family_pet",
+    "path": "/onboarding/complete",
+    "pressed": 2,
+    "scenarios": [
+      "family_relaxed",
+      "pet"
+    ],
+    "pet_count": 1,
+    "status": "completed",
+    "rec_total": 7,
+    "rec_first5": [
+      "fst_01M835BP084T011YAT4E6W2Q4K",
+      "fst_01M835C2V19VJPP5F8MSNBMCQ2",
+      "fst_01M8CTH4VBR6HR56BGRFF9946K",
+      "fst_01M835BTXBHATBAJDVXKC2DDGN",
+      "fst_01M835BQB0YP36GBMDCFJ6G3AF"
+    ]
+  },
+  {
+    "step": "2_mypage_loaded",
+    "pressed": {
+      "가족과 함께": "true",
+      "친구와 액티비티": "false",
+      "연인과 포토존": "false",
+      "반려견 동반": "true",
+      "혼자 즐기기": "false"
+    }
+  },
+  {
+    "step": "3_changed_to_friends",
+    "notice": [
+      "축제 취향을 저장했어요!"
+    ],
+    "scenarios": [
+      "friends_activity"
+    ],
+    "rec_total_before": 7,
+    "rec_total_after": 14,
+    "same_list": false,
+    "overlap": 5,
+    "rec_first5_after": [
+      "fst_01M835AMPZKNH5E8D9DSD38HZT",
+      "fst_01M835ANWQBTZGTHPNBVGC67Y5",
+      "fst_01M835AQS71CYY9XQ305ZMBERD",
+      "fst_01M835B4SMV8E675F28BCHCMCE",
+      "fst_01M835BMB1QD1DFYQEN3GR8FVK"
+    ],
+    "reasons_sample": [
+      null,
+      null
+    ]
+  },
+  {
+    "step": "4_other_account_after",
+    "scenarios": [],
+    "status": "pending",
+    "unchanged": true
+  },
+  {
+    "step": "5_duplicate_pet_put",
+    "http": 200,
+    "scenarios": [
+      "pet",
+      "family_relaxed"
+    ],
+    "pet_count": 1
+  }
+]

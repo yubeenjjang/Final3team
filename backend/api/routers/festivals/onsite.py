@@ -3,6 +3,7 @@
 - A90 응원봉 모드: GET /festivals/{festival_id}/glow
 - A86~A89 축제 빙고·오늘의 축제 카드
 - A91 현장 모드용 내 빙고판 목록: GET /festivals/{festival_id}/bingo/mine
+- A112 마무리 취소: POST /bingo/{board_id}/reopen
 - A92 앱 머리 "● 현장" 알약용 진행 중인 내 축제: GET /me/onsite-festivals
 """
 import os
@@ -20,8 +21,8 @@ from api.deps import Authorization, CurrentUser, get_current_user
 from api.mocks.store import auth_lock, favorites_by_user
 from api.realtime import chat_socket as realtime
 from api.repositories.bingo import (
-    MemoryBingo, MockBingo, OnsiteCandidate, RawBoard, SqlBingo, kst_date, mock_onsite_candidates,
-    sql_onsite_candidates,
+    MemoryBingo, MockBingo, OnsiteCandidate, RawBoard, SqlBingo, kst_date, made_today,
+    mock_onsite_candidates, sql_onsite_candidates,
 )
 from api.routers.festivals.catalog import get_festival
 from api.errors import ApiError
@@ -116,6 +117,7 @@ def _run(user_id: UUID | str, operation: Callable[[SqlBingo | MockBingo], T]) ->
 
 def _view(board: RawBoard, user_id: UUID | str) -> BingoBoard:
     me = str(user_id)
+    is_owner = str(board.owner_id) == me
     cells = []
     for no, cell in enumerate(board.cells):
         marked = no in board.marks
@@ -127,7 +129,7 @@ def _view(board: RawBoard, user_id: UUID | str) -> BingoBoard:
         ))
     return BingoBoard(
         board_id=board.board_id, festival_id=board.festival_id, room_id=board.room_id, source=board.source,
-        status=board.status, is_owner=str(board.owner_id) == me, cells=cells,
+        status=board.status, is_owner=is_owner, can_reopen=is_owner and made_today(board), cells=cells,
         done=len(board.marks), lines=bingo_rules.completed_lines(set(board.marks)),
     )
 
@@ -185,6 +187,13 @@ async def unmark_cell(board_id: BoardId, cell_no: CellNo, user_id: BingoUser) ->
 async def close_bingo(board_id: BoardId, user_id: BingoUser) -> BingoBoard:
     """A89 오늘 마무리. 만든 사람만 할 수 있다."""
     board = await run_in_threadpool(_run, user_id, lambda store: store.close(board_id))
+    return _view(board, user_id)
+
+
+@router.post("/bingo/{board_id}/reopen")
+async def reopen_bingo(board_id: BoardId, user_id: BingoUser) -> BingoBoard:
+    """A112 마무리 취소. 만든 사람이 판을 만든 날(KST)까지만. 체크는 그대로 남아 있다."""
+    board = await run_in_threadpool(_run, user_id, lambda store: store.reopen(board_id))
     return _view(board, user_id)
 
 

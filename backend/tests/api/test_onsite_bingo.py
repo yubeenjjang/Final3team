@@ -4,9 +4,11 @@
 """
 import itertools
 import random
+from datetime import timedelta
 
 import pytest
 
+from api.routers.festivals import onsite
 from api.services import bingo_rules as rules
 
 from .test_my_account import register_and_login
@@ -114,6 +116,42 @@ def test_A8_A9_close_and_card(client, me) -> None:
     assert card["phrase"] == rules.card_phrase(2, 5)
     # 마무리 뒤 새 판을 만들 수 있다
     assert create(client, me[0]).status_code == 201
+
+
+def test_A112_reopen_keeps_marks_and_updates_card(client, me) -> None:
+    board_id = create(client, me[0]).json()["board_id"]
+    url = f"/api/v1/bingo/{board_id}"
+    for cell in (0, 1, 2):
+        client.put(f"{url}/cells/{cell}", headers=me[0])
+    assert client.post(f"{url}/close", headers=me[0]).json()["can_reopen"] is True
+
+    assert client.post(f"{url}/reopen").status_code == 401
+    other = register_and_login(client, "bingo_re")
+    assert client.post(f"{url}/reopen", headers=other[0]).status_code == 404
+
+    opened = client.post(f"{url}/reopen", headers=me[0])
+    assert opened.status_code == 200
+    assert (opened.json()["status"], opened.json()["done"], opened.json()["lines"]) == ("active", 4, 1)
+    assert client.post(f"{url}/reopen", headers=me[0]).status_code == 200   # 여러 번 눌러도 같다
+    assert client.delete(f"{url}/cells/2", headers=me[0]).status_code == 200
+    client.post(f"{url}/close", headers=me[0])
+    card = client.get(f"{url}/card", headers=me[0]).json()
+    assert (card["done"], card["lines"], card["closed"]) == (3, 0, True)
+
+
+def test_A112_reopen_rejected_when_new_board_or_past_day(client, me) -> None:
+    board_id = create(client, me[0]).json()["board_id"]
+    url = f"/api/v1/bingo/{board_id}"
+    client.post(f"{url}/close", headers=me[0])
+    newer = create(client, me[0]).json()["board_id"]
+    blocked = client.post(f"{url}/reopen", headers=me[0])
+    assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "BINGO_ALREADY_ACTIVE"
+
+    client.post(f"/api/v1/bingo/{newer}/close", headers=me[0])
+    onsite.memory.boards[board_id].created_at -= timedelta(days=1)
+    assert client.get(url, headers=me[0]).json()["can_reopen"] is False
+    expired = client.post(f"{url}/reopen", headers=me[0])
+    assert expired.status_code == 409 and expired.json()["error"]["code"] == "BINGO_REOPEN_EXPIRED"
 
 
 def test_room_board_needs_db_in_mock_mode(client, me) -> None:
