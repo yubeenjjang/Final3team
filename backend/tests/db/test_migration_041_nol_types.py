@@ -72,6 +72,8 @@ def test_migration_041_prefers_latest_rule_decisions_and_restores_v17():
             ("solo", "nol-types-v1", "rule-new", "program"),
             ("pet", "nol-types-v1", "rule-park", "eventplace"),
         }
+        db.execute(insert, ("friends_activity", "recommended", "rule-title", "nol-types-v1", "title", "시험"))
+        db.execute(insert, ("friends_activity", "recommended", "rule-title", "nol-types-v1", "title", "새 판정"))
         db.execute(down, prepare=False)
         assert visible() == {
             ("solo", "five-types-v1.7", "v17", "program"),
@@ -81,4 +83,41 @@ def test_migration_041_prefers_latest_rule_decisions_and_restores_v17():
             SELECT count(*) FROM public.festival_tags
             WHERE festival_id = 'fst_T41001' AND prompt_version = 'nol-types-v1'
         """).fetchone()[0] == 0
+        with pytest.raises(psycopg.errors.UniqueViolation), db.transaction():
+            db.execute(insert, ("solo", "recommended", "v17", "five-types-v1.7", "program", "중복 인용"))
         db.execute(up, prepare=False)
+        assert visible() == {
+            ("solo", "five-types-v1.7", "v17", "program"),
+            ("family_relaxed", "five-types-v1.7", "v17", "program"),
+        }
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("field", ["title", "eventplace"])
+@pytest.mark.parametrize("version", ["five-types-v1.7", None])
+def test_migration_041_rejects_new_quote_fields_for_legacy_versions(field, version):
+    owner_url = os.environ.get("TEST_DB_MIGRATION_URL")
+    if not owner_url:
+        pytest.skip("마이그레이션 시험에는 TEST_DB_MIGRATION_URL이 필요합니다.")
+    dsn = make_url(owner_url).set(drivername="postgresql").render_as_string(hide_password=False)
+    down = (SQL_DIR / "041_nol_types_rule_down.sql").read_text()
+
+    with psycopg.connect(dsn, autocommit=True) as db, db.transaction(force_rollback=True):
+        db.execute("""
+            INSERT INTO public.festivals (festival_id, title, region_code)
+            VALUES ('fst_T41002', '인용 칸 시험', 'SEOUL')
+        """)
+        rejected = False
+        try:
+            with db.transaction():
+                db.execute("""
+                    INSERT INTO public.festival_tags (
+                        festival_id, tag, decision, rule_id, source_checksum, prompt_version,
+                        verified_by, score, evidence_field, evidence_quote
+                    ) VALUES ('fst_T41002', 'solo', 'recommended', 'test-041', 'old', %s, 'rule', 50, %s, '인용')
+                """, (version, field))
+        except psycopg.errors.CheckViolation as error:
+            assert error.diag.constraint_name == "festival_tags_evidence_field_check"
+            rejected = True
+        db.execute(down, prepare=False)
+        assert rejected

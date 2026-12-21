@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, text
 
 from api.recommend.nol_types import PROMPT_VERSION, RULE_ID
 from api.recommend.nol_types.store import save_decisions
-from api.routers.festivals.recommendations import fetch_recommended
+from api.routers.festivals.recommendations import fetch_recommended, recommended_festivals
 from shared.db.session import user_db_session
 
 pytestmark = pytest.mark.db
@@ -60,9 +60,10 @@ def recommended_database(use_user_db):
                 )
             """), festivals)
             first = save_decisions(db, tags)
-            second = save_decisions(db, tags)
+            latest = [row for row in tags if row["answers"]["reasons"] != ["이전 추천"]]
+            second = save_decisions(db, latest)
             assert (first.inserted, first.skipped) == (len(tags), 0)
-            assert (second.inserted, second.skipped) == (0, len(tags))
+            assert (second.inserted, second.skipped) == (0, len(latest))
         yield prefix
     finally:
         try:
@@ -106,3 +107,41 @@ async def test_recommended_sorts_rules_and_filters_through_app_session(recommend
         )
         assert total == 1
         assert [item.festival_id for item in start_only] == [prefix + "D"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", [
+    "published_at = NULL",
+    "review_status = 'hidden'",
+    "source_class_level2 = NULL",
+])
+async def test_app_only_reads_tags_for_public_festivals(recommended_database, change):
+    festival_id = recommended_database + "A"
+    query = text("SELECT tag FROM public.festival_tags WHERE festival_id = :id")
+    async with user_db_session() as db:
+        assert (await db.execute(query, {"id": festival_id})).scalars().all()
+
+    engine = create_engine(os.environ["TEST_DB_URL"], hide_parameters=True)
+    try:
+        with engine.begin() as db:
+            db.execute(text(f"UPDATE public.festivals SET {change} WHERE festival_id = :id"), {"id": festival_id})
+        async with user_db_session() as db:
+            assert (await db.execute(query, {"id": festival_id})).scalars().all() == []
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("region", "total", "fallback"), [
+    ("ALL", 3, None),
+    ("JEJU", 0, "all_festivals"),
+])
+async def test_recommended_empty_page_keeps_total_and_only_falls_back_without_candidates(
+    recommended_database, region, total, fallback,
+):
+    async with user_db_session() as db:
+        result = await recommended_festivals(
+            auth=(None, db), scenarios="pet", region=region,
+            date_from=_TODAY, date_to=_TODAY + timedelta(days=6), page=4, page_size=1,
+        )
+        assert (result.items, result.total, result.fallback) == ([], total, fallback)

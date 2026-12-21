@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Connection, column, select, table
+from sqlalchemy import Connection, column, select, table, text
 from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 
 from api.ingestion.festivals.normalize import KST
@@ -32,6 +32,8 @@ FESTIVAL_TAGS = table(
     column("decided_at"),
     column("created_at"),
 )
+
+LEGACY_CONFLICT_PREDICATE = "prompt_version IS DISTINCT FROM 'nol-types-v1'"
 
 
 @dataclass(frozen=True)
@@ -87,7 +89,8 @@ def save_five_type_decisions(
                         FESTIVAL_TAGS.c.source_checksum,
                         FESTIVAL_TAGS.c.rule_id,
                         FESTIVAL_TAGS.c.prompt_version,
-                    ]
+                    ],
+                    index_where=text(LEGACY_CONFLICT_PREDICATE),
                 )
                 .returning(FESTIVAL_TAGS.c.tag_id)
             )

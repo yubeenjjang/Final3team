@@ -2486,7 +2486,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 #### 7-2-1. 축제를 5가지 취향으로 분류하는 방법
 
-서버는 공식 원문을 기준표 v1.7과 함께 LLM에 전달한다. 한 축제에서 다섯 유형 각각을 `충분`·`일부`·`거의 없음`·`알 수 없음` 중 하나로 판정한다. 유형별로 그 동행이 누릴 구체적인 프로그램이나 경험이 축제의 중심인지 확인한다.
+수동 판정용 v1.7은 공식 원문을 기준표와 함께 LLM에 전달한다. 한 축제에서 다섯 유형 각각을 `충분`·`일부`·`거의 없음`·`알 수 없음` 중 하나로 판정한다. 유형별로 그 동행이 누릴 구체적인 프로그램이나 경험이 축제의 중심인지 확인한다.
 
 | 취향과 DB 태그 | ‘충분’을 판단할 때 확인하는 근거 |
 |---|---|
@@ -2498,8 +2498,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 - `충분`인 유형마다 추천 또는 보류 한 건을 기록한다. 같은 경험이 여러 유형의 기준을 각각 충족하면 모두 추천할 수 있다.
 - 서버는 활동·중심·판단 인용을 공백 정리 후 공식 원문에서 확인한다. 원문과 불일치한 인용이 있으면 해당 유형을 제외한다. JSON 형식·유형·단계·추천과 보류의 관계가 올바른 응답에서만 판정 행을 저장한다.
-- 정기 작업 `classify_nol_types`는 축제 수집(`collect_festivals`·`collect_seoul_culture`) 다음 순서에 KST 매일 06시 회차로 실행한다. LLM을 부르지 않는 규칙 판정이라 환경변수 없이 늘 켜져 있다. 공개 축제 전체를 판정하고, 원문이 바뀌지 않은 축제는 저장을 건너뛴다. 예전 `classify_five_types`(v1.7 LLM)는 정기 작업에서 뺐다.
-- A38은 LLM 호출 없이 계산한 규칙 점수기 `nol-types-v1`의 유형별 최신 판정을 사용한다. 막힘은 `excluded`로 저장한다. 반려견은 동반 허용·공원·시설을 확인할 수 있는 원문 인용 근거가 없으면 `below`로 저장한다. 그 밖은 `recommended`로 저장하고 `recommended`인 경우에만 노출한다. 판정은 `python -m api.recommend.nol_types.cli`로 저장한다. 기존 v1.7 판정은 보관하며 A38 조회 대상에서 제외한다.
+- 정기 작업 `classify_nol_types`는 KST 매일 06시 회차에서 켜져 있는 축제 수집 작업(`collect_festivals`·`collect_seoul_culture`)이 모두 성공한 뒤 공개 축제를 판정한다. 수집이 재시도에서 성공하면 같은 날 판정한다. 축제·유형별 최신 판정과 비교해 원문 체크섬이나 점수·근거 등 저장 값이 달라졌을 때 새 행을 추가한다.
+- A38은 LLM 호출 없이 계산한 규칙 점수기 `nol-types-v1`의 유형별 최신 판정을 사용한다. 막힘은 `excluded`로 저장한다. 반려견은 동반 허용·공원·시설을 확인할 수 있는 원문 인용 근거가 없으면 `below`로 저장한다. 혼자 유형에서 조 편성 인원으로 인한 감점은 2명 이상부터 적용한다. A38은 `recommended` 판정만 노출한다. `python -m api.recommend.nol_types.cli`로 수동 실행할 수 있다. 기존 v1.7 판정은 보관한다.
 
 #### 7-2-2. 추천 API (A36–A41)
 
@@ -2507,7 +2507,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 |---|---|---|---|---|
 | **A36** `GET /api/v1/me/festival-preferences` | — | `{scenarios[], onboarding_status, updated_at}` (행이 없으면 `onboarding_status:"pending"`) | user, 본인만(RLS, T29e) | 401 |
 | **A37** `PUT /api/v1/me/festival-preferences` | `{scenarios: [5개 중 0–5개], skip: bool}` — 반려견은 `scenarios`에 `pet`으로 | 200 A36과 같은 모양 | user. `skip=true` 또는 빈 배열 → `skipped`(FR-REC04), 1개 이상 → `completed`. 바꾸면 다음 A38부터 다시 계산(FR-REC05) | 401 / 422(모르는 값 — DB도 거부, T29a) |
-| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. 원점수(`answers.raw_score`)가 큰 순으로 정렬한다. 여러 유형을 고르면 필터를 통과한 후보의 유형별 순위 백분위 중 가장 큰 값을 사용한다. 동률이면 KST 기준 진행 중 먼저 → 예정 시작일이 가까운 순 → `festival_id` 순이다. `score`는 가장 높은 순위를 준 유형의 0~100 표시용 점수(원점수 반올림, 100 상한)다. `recommendation_reason`은 그 유형의 문장부터 중복 없이 최대 3개를 담는다. 예를 들면 "공식 안내에 '에어바운스'가 있어요", "지하철역에서 약 350m 거리예요". `date_from`이 `date_to`보다 늦거나 두 날짜 차이가 366일을 넘으면 422를 반환한다. 일치 축제가 없으면 `items:[]`, `fallback:"all_festivals"`(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
+| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. 원점수(`answers.raw_score`)가 큰 순으로 정렬한다. 여러 유형을 고르면 필터를 통과한 후보의 유형별 순위 백분위 중 가장 큰 값을 사용한다. 동률이면 KST 기준 진행 중 먼저 → 예정 시작일이 가까운 순 → `festival_id` 순이다. `score`는 가장 높은 순위를 준 유형의 0~100 표시용 점수(원점수 반올림, 100 상한)다. `recommendation_reason`은 그 유형의 문장부터 중복 없이 최대 3개를 담는다. 예를 들면 "공식 안내에 '에어바운스'가 있어요", "지하철역에서 약 350m 거리예요". `date_from`이 `date_to`보다 늦거나 두 날짜 차이가 366일을 넘으면 422를 반환한다. 페이지 범위를 넘으면 `items`는 빈 배열이며 `total`은 필터 적용 후 전체 건수다. `fallback`은 추천 후보가 0개일 때만 `all_festivals`다(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
 | **A39** `GET /api/v1/festivals/popular` | `region` · `page` | `{items[] {…카드 필드, views_7d, favorites_7d}, window:"7d", fallback}` | 공개. 최근 7일 `festival_engagement_daily` 합. **사람 1명 하루 1회**만 셈(Redis `eng:{festival_id}:{day}`에 세션 HMAC 집합 → 하루 끝에 숫자만 DB로, 테스트·봇 User-Agent 제외). 지표가 20건 미만이면 `fallback:"recent"`로 A41 목록 | 422 |
 | **A40** `GET /api/v1/festivals/discover` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) · `seed`(선택) | `{items[] {…A02 카드 필드}, seed, total, page, page_size, is_mock}` | 공개. A41과 같은 공개 조건으로 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `md5(seed \|\| ':' \|\| festival_id)` 오름차순, 동률이면 `festival_id` 오름차순. 다음 페이지에 응답의 `seed`를 보내 같은 순서를 유지한다(FR-REC11). 범위를 넘으면 `items: []` | 422 `VALIDATION_ERROR` |
 | **A41** `GET /api/v1/festivals/recent` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) | `{items[] {…A02 카드 필드, published_at}, total, page, page_size, is_mock}` | 공개. 승인·게시된 축제 중 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `festivals.published_at` 최신순(KST로 응답), 같은 시각이면 `festival_id` 오름차순. 재수집해도 최초 공개일 유지(FR-REC13) | 422 |
@@ -2558,7 +2558,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `total` | 응답 | int | A38·A40·A41 예 | 필터 적용 후 전체 건수 |
 | `page` | 응답 | int | A38·A40·A41 예 | 응답 페이지 번호 |
 | `page_size` | 응답 | int | A38·A40·A41 예 | 적용한 페이지 크기 |
-| `fallback` | 응답 | string | 조건부 | A38 일치 축제가 없으면 `all_festivals`, A39 지표가 20건 미만이면 `recent` |
+| `fallback` | 응답 | string | 조건부 | A38은 추천 후보가 0개일 때만 `all_festivals`, A39 지표가 20건 미만이면 `recent` |
 | `window` | 응답 | string | A39 예 | `7d`, 인기 지표 집계 기간 |
 | `items[].views_7d` | 응답 | int | A39 인기 항목 | 최근 7일 상세 조회 합계(`detail_views`) |
 | `items[].favorites_7d` | 응답 | int | A39 인기 항목 | 최근 7일 관심 추가 합계(`favorites_added`) |
