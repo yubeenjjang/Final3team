@@ -106,6 +106,29 @@ def exercise_direct_room_after_friend_delete(client, alice, a, bob, b):
     return room
 
 
+def exercise_direct_send_without_friendship(client, a, b, room, remove_friendship):
+    with client.websocket_connect(connect_url(client, a)) as ws:
+        saved = send(ws, room, "legacy-first", "이전 대화")
+        assert saved["type"] == "ack"
+        remove_friendship()
+        assert client.get(LIST, headers=a).json()["items"][0]["status"] == "active"
+        assert send(ws, room, "legacy-first", "이전 대화") == saved
+        assert send(ws, room, "legacy-new-a", "새 대화").get("code") == "FORBIDDEN"
+    with client.websocket_connect(connect_url(client, b)) as ws:
+        assert send(ws, room, "legacy-new-b", "새 대화")["code"] == "FORBIDDEN"
+    history = client.get(f"{ROOMS}/{room}/messages", headers=b).json()["items"]
+    assert [message["body"] for message in history] == ["이전 대화"]
+
+
+def test_mock_legacy_active_direct_room_rejects_new_send(client, mock):
+    (alice, a), (bob, b) = (signup(client, i) for i in range(2))
+    pair = frozenset((UUID(alice), UUID(bob)))
+    mock.friendships.add(pair)
+    room = create_direct(client, a, bob).json()["room_id"]
+    # The previous deletion behavior removed only the friendship.
+    exercise_direct_send_without_friendship(client, a, b, room, lambda: mock.friendships.remove(pair))
+
+
 def test_mock_group_invite_membership_history_and_notifications(client, mock):
     (alice, a), (bob, b), (carol, c), (dan, d) = (signup(client, i) for i in range(4))
     mock.friendships.update(frozenset((UUID(alice), UUID(other))) for other in (bob, carol, dan))

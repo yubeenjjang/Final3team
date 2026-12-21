@@ -96,7 +96,11 @@ class MockChatRooms:
                 self._friends(user_id, [friend], direct=True)
                 pair = frozenset((user_id, friend))
                 for room_id, room in self._direct_rooms(pair):
-                    if room.status != "closed" or (not room.closed_by_block and room.both_joined()):
+                    if room.status != "closed":
+                        return room_id, False
+                    if not room.closed_by_block and room.both_joined():
+                        if room.read_only_at is not None:
+                            return room_id, False
                         room.status = "active"
                         return room_id, False
                 room_id = f"crm_{ULID()}"
@@ -188,7 +192,10 @@ class MockChatRooms:
                 self.blocks.add((actor, other))
             self.friendships.discard(pair)
             for _, room in self._direct_rooms(pair):
-                if not room.closed_by_block and (room.status != "closed" or (by_block and room.both_joined())):
+                if room.closed_by_block:
+                    continue
+                if (room.status == "active" and room.read_only_at is None
+                        or by_block and (room.status != "closed" or room.both_joined())):
                     room.status = "closed"
                     room.closed_by_block = by_block
 
@@ -238,6 +245,10 @@ class MockChatRooms:
                 if room.room_type == "direct" and room.both_joined():
                     raise forbidden()
                 raise read_only()
+            if room.room_type == "direct" and (
+                room.read_only_at is not None or not room.both_joined() or frozenset(room.members) not in self.friendships
+            ):
+                raise forbidden()
             charge(user_id, room_id)
             message_id, seq = next(self.ids), len(room.messages) + 1
             room.sent[key] = message_id, seq
