@@ -17,6 +17,18 @@ export type RecommendedFestivalPage = {
   page_size: number;
   fallback: "all_festivals" | null;
 };
+export type PopularFestivalItem = FestivalListItem & {
+  views_7d: number;
+  favorites_7d: number;
+};
+export type PopularFestivalPage = {
+  items: PopularFestivalItem[];
+  window: "7d";
+  total: number;
+  page: number;
+  page_size: number;
+  fallback: "recent" | null;
+};
 export type ListFestivalsQuery = NonNullable<
   operations["list_festivals_api_v1_festivals_get"]["parameters"]["query"]
 >;
@@ -54,10 +66,31 @@ export function listFestivals(
 
 /** 저장된 5유형 취향과 축제 판정 결과를 조합한 A38 맞춤 추천 목록. */
 export function listRecommendedFestivals(
-  query: { page: number; page_size: number },
+  query: {
+    region?: ListFestivalsQuery["region"];
+    date_from?: string;
+    date_to?: string;
+    page: number;
+    page_size: number;
+  },
   signal?: AbortSignal,
 ): Promise<RecommendedFestivalPage> {
   return apiGet<RecommendedFestivalPage>("/festivals/recommended", {
+    query,
+    signal,
+  });
+}
+
+/** 최근 7일 조회·관심 지표 기반 A39 인기 축제 목록 (지표 부족 시 recent fallback). */
+export function listPopularFestivals(
+  query: {
+    region?: ListFestivalsQuery["region"];
+    page: number;
+    page_size: number;
+  },
+  signal?: AbortSignal,
+): Promise<PopularFestivalPage> {
+  return apiGet<PopularFestivalPage>("/festivals/popular", {
     query,
     signal,
   });

@@ -72,6 +72,10 @@ class RecentFestivalQuery(BaseModel):
     page_size: int = Field(default=20, ge=1, le=50)
 
 
+class PopularFestivalQuery(RecentFestivalQuery):
+    pass
+
+
 class DiscoverFestivalQuery(BaseModel):
     region: RegionCode | Literal["ALL"] = "ALL"
     page: int = Field(default=1, ge=1)
@@ -133,12 +137,27 @@ class RecentFestivalPage(MockResponse):
     page_size: int
 
 
+class PopularFestivalItem(FestivalListItem):
+    views_7d: int = 0
+    favorites_7d: int = 0
+
+
+class PopularFestivalPage(MockResponse):
+    is_mock: bool = True
+    items: list[PopularFestivalItem]
+    window: Literal["7d"] = "7d"
+    total: int
+    page: int
+    page_size: int
+    fallback: Literal["recent"] | None = None
+
+
 class DiscoverFestivalPage(FestivalPage):
     seed: str
 
 
 class RecommendedFestivalItem(FestivalListItem):
-    score: int
+    score: int | None  # 규칙 판정(nol-types-v1)은 늘 0~100 정수. 형식은 main과 같이 null 허용
     applied_tags: list[str]
     recommendation_reason: list[str]
 

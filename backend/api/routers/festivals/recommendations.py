@@ -12,6 +12,7 @@ from api.deps import AuthenticatedSession
 from api.errors import ApiError
 from api.ingestion.festivals.normalize import KST
 from api.recommend.nol_types import PROMPT_VERSION
+from api.routers.festivals.catalog import _validate_period
 from api.schemas.festivals import QueryDate, RecommendedFestivalItem, RecommendedFestivalPage, RegionCode
 
 router = APIRouter()
@@ -38,46 +39,51 @@ async def fetch_recommended(
     offset: int,
     limit: int,
 ) -> tuple[list[RecommendedFestivalItem], int]:
+    # 지역·기간 필터는 main(A38 필터, 0219d983)의 조건 그대로. 필터를 통과한 후보 안에서 유형별 순위를 구한다.
     rows = (await db.execute(text("""
-        WITH eligible AS (
-          SELECT f.festival_id, f.title, f.region_code, f.venue_name, f.latitude, f.longitude,
-                 f.start_date, f.end_date, f.thumbnail_url, f.image_url, f.last_synced_at
-          FROM public.festivals f
-          WHERE f.review_status = 'approved' AND f.published_at IS NOT NULL
-            AND f.event_status <> 'cancelled' AND f.end_date >= :today
-            AND (:region = 'ALL' OR f.region_code = :region)
-            AND ((CAST(:date_from AS date) IS NULL AND CAST(:date_to AS date) IS NULL)
-                 OR (f.start_date IS NOT NULL AND f.end_date IS NOT NULL))
-            AND (CAST(:date_from AS date) IS NULL OR f.end_date >= CAST(:date_from AS date))
-            AND (CAST(:date_to AS date) IS NULL OR f.start_date <= CAST(:date_to AS date))
-        ), latest AS (
+        WITH latest AS (
           SELECT DISTINCT ON (t.festival_id, t.tag)
                  t.festival_id, t.tag, t.decision, t.status, t.score, t.answers
-          FROM public.festival_tags t JOIN eligible f USING (festival_id)
+          FROM public.festival_tags t
           WHERE t.tag = ANY(CAST(:tags AS text[])) AND t.prompt_version = :version
           ORDER BY t.festival_id, t.tag, t.decided_at DESC NULLS LAST, t.tag_id DESC
+        ), candidates AS (
+          SELECT l.festival_id, l.tag, l.score, l.answers
+          FROM public.festivals f JOIN latest l USING (festival_id)
+          WHERE f.review_status='approved' AND f.published_at IS NOT NULL
+            AND f.event_status <> 'cancelled' AND f.end_date >= :today
+            AND (:region = 'ALL' OR f.region_code = :region)
+            AND (CAST(:date_from AS date) IS NULL OR (f.start_date IS NOT NULL AND f.end_date IS NOT NULL AND f.end_date >= CAST(:date_from AS date)))
+            AND (CAST(:date_to AS date) IS NULL OR (f.start_date IS NOT NULL AND f.end_date IS NOT NULL AND f.start_date <= CAST(:date_to AS date)))
+            AND l.decision = 'recommended' AND l.status IN ('candidate', 'verified')
         ), ranked AS (
           SELECT festival_id, tag, score, answers,
                  percent_rank() OVER (PARTITION BY tag ORDER BY (answers->>'raw_score')::numeric) AS tag_rank
-          FROM latest
-          WHERE decision = 'recommended' AND status IN ('candidate', 'verified')
+          FROM candidates
         ), matched AS (
           SELECT festival_id, max(tag_rank) AS best_rank,
                  (array_agg(score ORDER BY tag_rank DESC, tag))[1] AS score,
-                 array_agg(tag ORDER BY tag) AS applied_tags,
-                 jsonb_agg(answers->'reasons' ORDER BY tag_rank DESC, tag) AS reason_groups
+                 array_agg(tag ORDER BY tag) AS applied_tags
           FROM ranked
           GROUP BY festival_id
+        ), reason_list AS (
+          SELECT r.festival_id,
+                 array_agg(reason.value ORDER BY r.tag_rank DESC, r.tag, reason.ordinality) AS reasons
+          FROM ranked r
+          CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(r.answers->'reasons', '[]'::jsonb))
+               WITH ORDINALITY AS reason(value, ordinality)
+          GROUP BY r.festival_id
         )
         SELECT f.festival_id, f.title AS name, f.region_code, f.venue_name,
                f.latitude AS lat, f.longitude AS lng, f.start_date, f.end_date,
                CASE WHEN f.start_date > :today THEN 'upcoming' ELSE 'ongoing' END AS event_status,
-               f.thumbnail_url, f.image_url, f.last_synced_at, m.score, m.applied_tags, m.reason_groups,
+               f.thumbnail_url, f.image_url, f.last_synced_at, m.score, m.applied_tags, rl.reasons,
                EXISTS (SELECT 1 FROM public.festival_sources s
                        WHERE s.festival_id=f.festival_id AND s.source_id='admin'
                          AND s.source_item_id=f.festival_id) AS is_admin_source,
                count(*) OVER() AS total
-        FROM eligible f JOIN matched m USING (festival_id)
+        FROM matched m JOIN public.festivals f USING (festival_id)
+        LEFT JOIN reason_list rl USING (festival_id)
         ORDER BY m.best_rank DESC, CASE WHEN f.start_date <= :today THEN 0 ELSE 1 END,
                  CASE WHEN f.start_date > :today THEN f.start_date END,
                  f.festival_id
@@ -97,9 +103,7 @@ async def fetch_recommended(
         source=("admin" if row["is_admin_source"] else "tourapi"),
         last_synced_at=row["last_synced_at"].isoformat() if row["last_synced_at"] else "",
         score=row["score"], applied_tags=list(row["applied_tags"]),
-        recommendation_reason=list(dict.fromkeys(
-            reason for group in row["reason_groups"] for reason in (group or [])
-        ))[:3],
+        recommendation_reason=list(dict.fromkeys(row["reasons"] or []))[:3],
     ) for row in rows]
     total = int(rows[0]["total"]) if rows else 0
     return items, total
@@ -110,14 +114,13 @@ async def recommended_festivals(
     auth: AuthenticatedSession,
     scenarios: str | None = None,
     region: RegionCode | Literal["ALL"] = "ALL",
-    date_from: Annotated[QueryDate | None, Query()] = None,
-    date_to: Annotated[QueryDate | None, Query()] = None,
+    date_from: QueryDate | None = None,
+    date_to: QueryDate | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> RecommendedFestivalPage:
-    if date_from is not None and date_to is not None and date_from > date_to:
-        raise ApiError(422, "VALIDATION_ERROR", "시작일이 종료일보다 늦을 수 없어요.")
     selected = _parse_scenarios(scenarios)
+    _validate_period(date_from, date_to)
     if auth is None:
         if uses_auth_db():
             raise ApiError(401, "UNAUTHORIZED", "로그인 후 맞춤 축제를 확인해 주세요.")
