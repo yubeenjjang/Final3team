@@ -37,6 +37,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from math import inf
 from pathlib import Path
 from typing import Any, Literal
@@ -45,6 +46,8 @@ import httpx2
 
 from api.data.build_kric_station_elevators import SOURCE_NAME as KRIC_SOURCE_NAME
 from api.providers.seoul_metro_elevators import fetch_live_elevator_summary
+from api.services.metro_station_access import load_stations
+from api.services.seoul_areas import point_distance_m
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +116,9 @@ _NON_SEOUL_LINE_PREFIXES = (
 _LINE_NUMBER_RE = re.compile(r"([1-8])\s*호선")
 _PARENS_RE = re.compile(r"\([^)]*\)")
 _EXIT_NUMBER_RE = re.compile(r"\d+(?:-\d+)?번\s*(?:출입구|출구)")
+_PLATFORM_BERTH_RE = re.compile(r"\d+\s*-\s*\d+")
+_ISLAND_PLATFORM_RE = re.compile(r"(?:섬식승강장|승강장(?:상하선)?\(섬식\))$")
+_MAX_TRANSFER_DISTANCE_M = 500
 
 _KRIC_LINE_ALIASES = {
     "공항철도": "공항",
@@ -209,6 +215,7 @@ class ElevatorEntry:
 class PlatformElevator:
     directions: tuple[str, ...]
     available: bool
+    island_platform: bool
 
 
 @dataclass(frozen=True)
@@ -296,7 +303,59 @@ def _direction_key(name: str) -> str:
     return _STATION_NAME_ALIASES.get(normalized, normalized)
 
 
-def _station_record(item: dict[str, Any], station: str, line: str) -> StationRecord:
+@lru_cache(maxsize=1)
+def _station_positions() -> dict[tuple[str, str], list[dict[str, Any]]]:
+    # T-DATA는 운행 노선과 일부 구간의 시설 노선을 함께 표기한다.
+    aliases = {
+        "경부선": "1호선", "경인선": "1호선", "장항선": "1호선",
+        "일산선": "3호선", "과천선": "4호선", "안산선": "4호선", "진접선": "4호선",
+        "공항철도1호선": "공항", "별내선": "8호선", "수인선": "수인분당",
+        "에버라인선": "에버라인", "의정부선": "의정부",
+    }
+    positions = defaultdict(list)
+    for row in load_stations():
+        line = aliases.get(row["line"], _kric_line(row["line"]))
+        positions[(_direction_key(row["name"]), line)].append(row)
+    return positions
+
+
+def _same_station_complex(first_name: str, first_line: str, second_name: str, second_line: str) -> bool:
+    name = _direction_key(first_name)
+    if name != _direction_key(second_name):
+        return False
+    first_key, second_key = _kric_line(first_line), _kric_line(second_line)
+    positions = _station_positions()
+    first_rows = positions.get((name, first_key), ())
+    second_rows = positions.get((name, second_key), ())
+    if any(
+        a["station_id"] == b["station_id"]
+        or point_distance_m(a["lat"], a["lng"], b["lat"], b["lng"]) <= _MAX_TRANSFER_DISTANCE_M
+        for a in first_rows
+        for b in second_rows
+    ):
+        return True
+    # 공용역 목록은 T-DATA에 빠진 노선이나 끝점이 멀리 떨어진 연결의 근거로 쓴다.
+    connected_lines = {_kric_line(line) for line in _SHARED_STATION_LINES.get(name, ())}
+    return (
+        (first_key in connected_lines and (second_key in connected_lines or bool(second_rows)))
+        or (second_key in connected_lines and bool(first_rows))
+    )
+
+
+def _platform_directions(entry: dict[str, Any], line: str, *, kric: bool) -> tuple[str, ...]:
+    directions = tuple(dict.fromkeys(_direction_key(name) for name in entry.get("directions", [])))
+    position = entry.get("position") or ""
+    if kric or not position:
+        return directions
+    if "환승통로" in position or "대합실" in position:
+        if not _PLATFORM_BERTH_RE.search(position):
+            return ()
+        # 이촌처럼 통로가 다른 노선 승강장에 닿으면 그 노선 방면은 별도다.
+        return tuple(name for name in directions if (name, line) in _station_positions())
+    return directions
+
+
+def _station_record(item: dict[str, Any], station: str, line: str, *, kric: bool = False) -> StationRecord:
     return StationRecord(
         station_code=str(item.get("station_code") or "").strip(),
         station=station,
@@ -314,8 +373,9 @@ def _station_record(item: dict[str, Any], station: str, line: str) -> StationRec
         ),
         platform_elevators=tuple(
             PlatformElevator(
-                directions=tuple(_direction_key(name) for name in ev.get("directions", [])),
+                directions=_platform_directions(ev, line, kric=kric),
                 available=bool(ev.get("available")),
+                island_platform=bool(_ISLAND_PLATFORM_RE.search("".join((ev.get("position") or "").split()))),
             )
             for ev in item.get("platform_elevators", [])
             if isinstance(ev, dict)
@@ -346,7 +406,7 @@ class MetroElevatorCatalog:
         for item in (kric_summary or {}).get("stations", []):
             station = normalize_station_name(item["station"])
             raw_line = item["line"]
-            self._kric_by_station[station][_kric_line(raw_line)] = _station_record(item, station, raw_line)
+            self._kric_by_station[station][_kric_line(raw_line)] = _station_record(item, station, raw_line, kric=True)
 
     @property
     def station_count(self) -> int:
@@ -409,11 +469,12 @@ class MetroElevatorCatalog:
             shared_ground_line=shared_ground_line,
         )
 
-    def _complex_elevators(self, station: str) -> tuple[ElevatorEntry, ...]:
+    def _complex_elevators(self, record: StationRecord) -> tuple[ElevatorEntry, ...]:
         """환승역에서 한 노선 코드에만 출입구 엘리베이터가 등록된 경우 같은 역 복합체 자료를 모은다."""
         combined: list[ElevatorEntry] = []
-        for sibling in self._by_station.get(station, ()):
-            combined.extend(sibling.elevators)
+        for sibling in self._by_station.get(record.station, ()):
+            if sibling is record or _same_station_complex(record.station, record.line, sibling.station, sibling.line):
+                combined.extend(sibling.elevators)
         return tuple(combined)
 
     def match(self, station_name: str | None, line: str | None = None) -> StationMatch | None:
@@ -431,13 +492,13 @@ class MetroElevatorCatalog:
             for name in names:
                 record = self._by_station_line.get((name, norm_line))
                 if record is not None:
-                    elevators = record.elevators or self._complex_elevators(record.station)
+                    elevators = record.elevators or self._complex_elevators(record)
                     return self._build_match(record, elevators)
                 fallback = _COMPLEX_LINE_FALLBACKS.get((name, norm_line))
                 if fallback is not None:
                     fb_record = self._by_station_line.get(fallback)
                     if fb_record is not None:
-                        elevators = fb_record.elevators or self._complex_elevators(fb_record.station)
+                        elevators = fb_record.elevators or self._complex_elevators(fb_record)
                         return self._build_match(fb_record, elevators, line=norm_line)
             return None
 
@@ -446,7 +507,7 @@ class MetroElevatorCatalog:
             records = self._by_station.get(name)
             if records:
                 primary = records[0]
-                elevators = self._complex_elevators(primary.station)
+                elevators = self._complex_elevators(primary)
                 return self._build_match(primary, elevators)
         return None
 
@@ -467,7 +528,9 @@ class MetroElevatorCatalog:
                     (
                         sibling
                         for sibling in (*self._by_station.get(name, ()), *records.values())
-                        if _kric_line(sibling.line) != line_key and any(ev.available for ev in sibling.elevators)
+                        if _kric_line(sibling.line) != line_key
+                        and any(ev.available for ev in sibling.elevators)
+                        and _same_station_complex(record.station, record.line, sibling.station, sibling.line)
                     ),
                     None,
                 )
@@ -682,8 +745,11 @@ def _extract_target_stations(
     for first, second in zip(subway_indices, subway_indices[1:]):
         arrival = subway_stops[first][-1] if len(subway_stops[first]) > 1 else None
         departure = subway_stops[second][0] if subway_stops[second] else None
-        if arrival and departure and _direction_key(arrival) == _direction_key(departure) and all(
-            isinstance(leg, dict) and leg.get("mode") == "walk" for leg in legs[first + 1:second]
+        first_line, second_line = legs[first].get("line"), legs[second].get("line")
+        if (
+            arrival and departure and isinstance(first_line, str) and isinstance(second_line, str)
+            and _same_station_complex(arrival, first_line, departure, second_line)
+            and all(isinstance(leg, dict) and leg.get("mode") == "walk" for leg in legs[first + 1:second])
         ):
             transfer_from.add(first)
             transfer_to.add(second)
@@ -839,7 +905,7 @@ def _station_verdict(
         return "unknown", f"{station}에서 이용할 승강장 방향을 확인하지 못했어요."
     platform = [
         ev for ev in matched.platform_elevators
-        if not ev.directions or (
+        if ev.island_platform or (
             neighbor in ev.directions if target.boarding else any(name != neighbor for name in ev.directions)
         )
     ]
