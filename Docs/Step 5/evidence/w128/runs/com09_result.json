@@ -1,0 +1,82 @@
+[
+  {
+    "step": "0_group",
+    "members": "A:owner:joined,C:member:joined,B:member:joined,D:member:joined",
+    "owner": "A / owner 역할 1명"
+  },
+  {
+    "step": "1_after_owner_leave",
+    "a_page": "/chats",
+    "members": "A:member:left,C:owner:joined,B:member:joined,D:member:joined",
+    "owner": "C / owner 역할 1명",
+    "system_msgs": ""
+  },
+  {
+    "step": "2_left_A",
+    "accept_again": "409:ROOM_STATE_CONFLICT",
+    "history": "403:FORBIDDEN",
+    "send": {
+      "events": [
+        "error:FORBIDDEN"
+      ],
+      "saved": 0
+    },
+    "invite": "403:FORBIDDEN",
+    "rename": "403:FORBIDDEN",
+    "in_list": false
+  },
+  {
+    "step": "3a_rename",
+    "c": "200",
+    "b": "403:FORBIDDEN"
+  },
+  {
+    "step": "3b_c_invites_a_not_friend",
+    "result": "200"
+  },
+  {
+    "step": "3c_reinvite_by_owner",
+    "invite": "200",
+    "accept": "200",
+    "a_history": [
+      "text:A 재입장 뒤 C 메시지"
+    ],
+    "members": "C:owner:joined,B:member:joined,D:member:joined,A:member:joined",
+    "owner": "C / owner 역할 1명"
+  },
+  {
+    "step": "4_c_leaves",
+    "leave": "200",
+    "members": "C:member:left,B:owner:joined,D:member:joined,A:member:joined",
+    "owner": "B / owner 역할 1명"
+  },
+  {
+    "step": "5_after_unfriend",
+    "friendship_rows": 0,
+    "room_status": "active",
+    "a_history": "200 [\"삭제 전 A\",\"삭제 전 B\"]",
+    "b_history": "200 n=2",
+    "b_send": {
+      "events": [
+        "message",
+        "ack"
+      ],
+      "saved": 1
+    },
+    "a_send": {
+      "events": [
+        "message",
+        "ack"
+      ],
+      "saved": 1
+    },
+    "new_direct": "403:NOT_FRIENDS",
+    "c_outsider_history": "403:FORBIDDEN",
+    "shared_group_still": "joined"
+  },
+  {
+    "step": "5_ui_direct_after_unfriend",
+    "input_enabled": true,
+    "text": "b9mxwoaiku 실시간 연결됨 만남 장소 아직 만남 장소가 정해지지 않았어요. 장소 설정 오전 11:46 삭제 전 A b9mxwoaiku 삭제 전 B 오전 11:46 b9mxwoaiku 삭제 뒤 B 오전 11:46 오전 11:46 삭제 뒤 A 자동 장소 검색을 사용할 수 없어요. 장소 이름을 직접 검색할 수 있어요."
+  }
+]
