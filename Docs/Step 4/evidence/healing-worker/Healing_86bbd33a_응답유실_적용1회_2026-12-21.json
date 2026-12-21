@@ -1,0 +1,33 @@
+{
+  "incident_id": "inc_01MAB58HP44M2F332GWJG1YWAV",
+  "plan_id": "rp_01MAB58HQ4VQEN3Z7DD6A836DX",
+  "attempt_id": "ra_01MAB58HQ4VQEN3Z7DD6A836DY",
+  "same_key_replay_same_ids": true,
+  "counts": {
+    "recovery_plans": 1,
+    "recovery_reservations": 1,
+    "recovery_attempts": 1
+  },
+  "applied_events": 1,
+  "redis_enable_calls": 1,
+  "redis_new_activations": 1,
+  "record_application_calls": 1,
+  "judge_calls": {
+    "diagnosis": 1,
+    "recovery": 1
+  },
+  "db_schema_last_version": 40,
+  "db_migration_count": 40,
+  "model_mode": "fixed",
+  "live_model_calls": 0,
+  "product_commit": "86bbd33ac82f771affb0538cf35e4bc3a1cca107",
+  "fixture_commit": "a02a9ce96fabc2e3047a73f5a4f7788f49d63235",
+  "fixture_sha256_lf": {
+    "backend/tests/healing/test_w49_w50_step2_execution.py": "c579fe71a26592f0d2e7df999baae6cdad7536175703ea24b1ab4a14df93c362",
+    "backend/tests/healing/test_w49_w50_step3_worker.py": "d4df3ab211ae0f8089d1e68dd91d7b3784ffc19991616b2e20b6d40fadd39e51"
+  },
+  "product_files_checked": 471,
+  "product_source_unchanged": true,
+  "added_test_sha256": "3473ba8897433a8d8e728f459838663f2abbe503cffff827edf2475925f5d184",
+  "scope": "worker objects with real disposable PG17/Redis and fixed judges; no live model, no production workload, no full container restart"
+}

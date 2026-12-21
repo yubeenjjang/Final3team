@@ -7,7 +7,9 @@ fixtures are a skip, never evidence of a successful integration run.
 import asyncio
 import json
 from uuid import uuid4
+from unittest.mock import patch
 
+import psycopg
 import pytest
 from redis.asyncio import Redis
 from sqlalchemy import text
@@ -24,8 +26,28 @@ ephemeral_redis_url = fixtures.ephemeral_redis_url
 isolated_healing_db = fixtures.isolated_healing_db
 
 
+@pytest.fixture(scope="module", autouse=True)
+def migration_receipt():
+    """Read metadata only on the fixture's migration connection, never the app role."""
+    receipt = {}
+    apply = fixtures.migrate.apply_migrations
+
+    def capture(dsn):
+        result = apply(dsn)
+        with psycopg.connect(dsn) as connection:
+            versions = [row[0] for row in connection.execute(
+                "SELECT version FROM migration_meta.schema_migrations ORDER BY version"
+            ).fetchall()]
+        assert versions and versions == list(range(1, max(versions) + 1))
+        receipt.update(last=max(versions), count=len(versions))
+        return result
+
+    with patch.object(fixtures.migrate, "apply_migrations", capture):
+        yield receipt
+
+
 def test_lost_submit_and_apply_ack_replay_enables_r2_exactly_once(
-    isolated_healing_db, ephemeral_redis_url, monkeypatch,
+    isolated_healing_db, ephemeral_redis_url, monkeypatch, migration_receipt,
 ):
     engine, _ = isolated_healing_db
     incident_id, _ = helpers._create_live_overload_incident(minutes_ago=60)
@@ -116,11 +138,14 @@ def test_lost_submit_and_apply_ack_replay_enables_r2_exactly_once(
                 applied = db.scalar(text("SELECT count(*) FROM public.incident_events "
                                          "WHERE incident_id=:id AND note='applied'"), {"id": incident_id})
             assert list(counts.values()) == [1, 1, 1] and applied == 1
+            assert migration_receipt
             print(json.dumps({"incident_id": incident_id, "plan_id": receipt["plan_id"],
                               "attempt_id": attempt_id, "same_key_replay_same_ids": True,
                               "counts": counts, "applied_events": applied,
                               "redis_enable_calls": len(enable_calls), "redis_new_activations": len(activations),
                               "record_application_calls": len(application_calls), "judge_calls": judge_calls,
+                              "db_schema_last_version": migration_receipt["last"],
+                              "db_migration_count": migration_receipt["count"],
                               "model_mode": "fixed", "live_model_calls": 0}))
 
     asyncio.run(run())
