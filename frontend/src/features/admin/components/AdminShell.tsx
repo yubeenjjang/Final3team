@@ -1,12 +1,14 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, LogOut, ShieldCheck, LayoutDashboard } from "lucide-react";
-import { adminMenu } from "@/features/admin/menu";
+import { adminMenu, ADMIN_REPORTS_PATH, operatorMenu } from "@/features/admin/menu";
 import { logout } from "@/features/accounts/auth/api";
 import { clearDevAdminSession } from "@/features/admin/devSession";
+import { getAuthUser, getAuthUserServerSnapshot, subscribeAuth } from "@/lib/api/auth";
 
 const navGroups = [{ label: "", items: [{ href: "/admin", label: "운영 대시보드", icon: LayoutDashboard }] }, ...adminMenu];
 
@@ -15,6 +17,9 @@ const menuPaths = navGroups.flatMap(({ items }) => items.map(({ href }) => href)
 
 export function AdminShell({ children, demo }: { children: React.ReactNode; demo: boolean }) {
   const pathname = usePathname() ?? "/admin";
+  const user = useSyncExternalStore(subscribeAuth, getAuthUser, getAuthUserServerSnapshot);
+  const isOperator = !demo && user?.role === "operator";
+  const groups = isOperator ? operatorMenu : navGroups;
   const activeHref = menuPaths.find(
     (href) => pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`)),
   );
@@ -29,13 +34,13 @@ export function AdminShell({ children, demo }: { children: React.ReactNode; demo
   return (
     <div className="min-h-dvh bg-admin-canvas text-slate-900 md:flex">
       <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-admin-navy text-white md:sticky md:top-0 md:h-dvh md:w-[258px] md:self-start md:border-b-0 md:border-r md:border-slate-800">
-        <Link href="/admin" className="flex h-[76px] shrink-0 items-center gap-3 border-b border-white/10 px-6">
+        <Link href={isOperator ? ADMIN_REPORTS_PATH : "/admin"} className="flex h-[76px] shrink-0 items-center gap-3 border-b border-white/10 px-6">
           <span className="px-3 py-2"><BrandLogo className="h-auto w-[105px] brightness-0 invert" /></span>
           <span><span className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">Admin Console</span></span>
         </Link>
         <div className="flex shrink-0 items-center gap-2 px-6 py-5 text-xs font-semibold text-emerald-300"><ShieldCheck size={15} /> {demo ? "로컬 시연 세션" : "관리자 세션으로 접속"}</div>
         <nav aria-label="관리자 메뉴" className="min-h-0 space-y-5 px-3 pb-5 md:flex-1 md:overflow-y-auto">
-          {navGroups.map(group => <div key={group.label || "overview"}>
+          {groups.map(group => <div key={group.label || "overview"}>
             {group.label && <h2 className="mb-2 px-3 text-[11px] font-extrabold tracking-wider text-slate-500">{group.label}</h2>}
             <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-1">
               {group.items.map(({ href, label, icon: Icon }) => {
