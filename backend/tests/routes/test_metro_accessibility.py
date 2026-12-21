@@ -14,7 +14,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from api.data.build_kric_station_elevators import summarize_stations
+from api.data.build_kric_station_elevators import platform_directions, summarize_stations
 from api.data.build_seoul_metro_elevators import is_ground_elevator, summarize_rows
 from api.main import app
 from api.providers.route_base import ProviderResult, make_candidate
@@ -511,6 +511,24 @@ def test_kric_direct_elevator_serves_only_its_platform_direction(station, positi
 @pytest.mark.parametrize(("station", "neighbor"), [("중앙", "고잔"), ("고잔", "중앙"), ("초지", "안산")])
 def test_kric_snapshot_confirms_ansan_boarding_platforms(station, neighbor):
     candidate = _subway_candidate(1, [_subway_leg("4호선", station, neighbor, provider="kakao")])
+    assert ma.evaluate_candidate_accessibility(candidate)["elevator_status"][0]["status"] == "available"
+
+
+@pytest.mark.parametrize(("position", "expected"), [
+    ("(2F)구일방향표내는곳내부(1F)상행승강장5-2", ["구일"]),
+    ("(2F)오류동방향표내는곳내부(1F)하행승강장6-2", ["오류동"]),
+    ("(2F)구일방향표내는곳내부(1F)7호선상행승강장5-2", []),
+    ("(2F)구일방향환승통로(1F)상행승강장5-2", []),
+    ("(2F)구일방향표내는곳내부(1F)오류동방향승강장6-2", ["오류동"]),
+    ("(1F)상행승강장8-1(2F)인천방면게이트", []),
+])
+def test_kric_platform_direction_across_floor_labels(position, expected):
+    assert platform_directions(position, "1호선", {"구일", "오류동", "인천"}) == expected
+
+
+@pytest.mark.parametrize("neighbor", ["구일", "오류동"])
+def test_kric_snapshot_confirms_gaebong_boarding_platform(neighbor):
+    candidate = _subway_candidate(1, [_subway_leg("코레일 1호선", "개봉", neighbor, provider="kakao")])
     assert ma.evaluate_candidate_accessibility(candidate)["elevator_status"][0]["status"] == "available"
 
 

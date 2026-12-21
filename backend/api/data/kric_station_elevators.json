@@ -7015,14 +7015,18 @@
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "구일"
+          ]
         },
         {
           "position": "(2F)오류동방향표내는곳내부(1F)하행승강장6-2",
           "section": "1F-2F",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "오류동"
+          ]
         }
       ]
     },
@@ -12932,14 +12936,18 @@
           "section": "2F-3F",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "망우"
+          ]
         },
         {
           "position": "(2F)갈매방면E/S및계단옆(3F)승강장4-4출입문앞",
           "section": "2F-3F",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "갈매"
+          ]
         }
       ]
     },
@@ -16727,14 +16735,18 @@
           "section": "B4-B1",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "김포공항역"
+          ]
         },
         {
           "position": "(B1)대합실표내는곳방향우측(중앙보훈병원방면)(B4)상선승강장1-3출입구앞",
           "section": "B4-B1",
           "use_yn": "",
           "available": true,
-          "directions": []
+          "directions": [
+            "중앙보훈병원"
+          ]
         }
       ]
     },

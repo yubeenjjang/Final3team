@@ -23,6 +23,7 @@ _PLATFORM_BERTH_RE = re.compile(r"\d+-\d+|열차출입문")
 _LINE_PREFIX_RE = re.compile(r"^[-,]*(\d+호선|(?:신분당|수인분당|경의중앙|경춘|서해|우이신설|신림)선|공항철도)")
 _FLOOR_LABEL_RE = re.compile(r"(\((?:B?\d+F?|F\d+|\d+층)\)|(?:B?\d+F|F\d+|\d+층)\()", re.IGNORECASE)
 _INTERNAL_ACCESS_RE = re.compile(r"게이트|표내는곳|개집표|개찰구|환승통로")
+_AMBIGUOUS_ACCESS_RE = re.compile(r"게이트|개집표|개찰구|환승|연결통로")
 _XLSX_NS = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 
 
@@ -31,12 +32,14 @@ def _compact(value: str) -> str:
 
 
 def _station_names(path: Path) -> set[str]:
-    """제공된 XLSX 첫 시트의 STIN_NM 열을 읽는다."""
+    """제공된 XLSX의 역명과 저장소의 역 위치 자료에 쓰인 역명을 모은다."""
     with ZipFile(path) as archive:
         shared = ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))
         strings = ["".join(item.itertext()) for item in shared]
         sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
-    names = set()
+    positions_path = Path(__file__).with_name("seoul_metro_station_positions.json")
+    positions = json.loads(positions_path.read_text(encoding="utf-8"))
+    names = {_compact(_PARENS_RE.sub("", row["name"])) for row in positions["stations"]}
     for row in sheet.findall("x:sheetData/x:row", _XLSX_NS)[1:]:
         for cell in row.findall("x:c", _XLSX_NS):
             if re.fullmatch(r"F\d+", cell.get("r", "")) and cell.get("t") == "s":
@@ -64,22 +67,38 @@ def _directions(position: str, station_names: set[str]) -> list[str]:
 
 
 def platform_directions(position: str, line: str, station_names: set[str]) -> list[str]:
-    """해당 노선의 승강장 위치에서만 방면을 읽는다."""
+    """해당 노선의 승강장과 연결 위치에서 방면을 읽는다."""
     line_key = line.removesuffix("선") if not line.endswith("호선") else line
+    locations = [location for location in _FLOOR_LABEL_RE.split(_compact(position))[::2] if location]
+    own_locations = []
     directions = []
-    for location in _FLOOR_LABEL_RE.split(_compact(position))[::2]:
-        if not _PLATFORM_DIRECTION_RE.search(location):
-            continue
+    for location in locations:
         prefix = _LINE_PREFIX_RE.match(location)
         if prefix:
             label = prefix[1]
             label = label.removesuffix("선") if not label.endswith("호선") else label
             if label.replace("공항철도", "공항") != line_key.replace("공항철도", "공항"):
                 continue
+        own_locations.append(location)
+        if not _PLATFORM_DIRECTION_RE.search(location):
+            continue
         # 대합실이나 통로에서 승강장 쪽을 가리키는 표기에는 열차 위치가 없다.
         if (_TICKET_HALL_RE.search(location) or "개찰구" in location) and not _PLATFORM_BERTH_RE.search(location):
             continue
         directions.extend(_directions(location, station_names))
+
+    # 두 연결 위치 중 한쪽에 승차 위치, 다른 쪽에 같은 노선의 방면이 적힐 수 있다.
+    # 공용 게이트·환승통로의 방면은 연결된 승강장의 방면을 확정하지 못한다.
+    if not directions and len(locations) == len(own_locations) == 2:
+        for platform, access in (own_locations, own_locations[::-1]):
+            if (
+                _PLATFORM_LOCATION_RE.search(platform)
+                and _PLATFORM_BERTH_RE.search(platform)
+                and not _PLATFORM_DIRECTION_RE.search(access)
+                and not _AMBIGUOUS_ACCESS_RE.search(access)
+                and not _ENTRANCE_RE.search(access)
+            ):
+                return _directions(access, station_names)
     return list(dict.fromkeys(directions))
 
 

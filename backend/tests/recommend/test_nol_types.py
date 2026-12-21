@@ -245,6 +245,27 @@ def test_solo_group_penalty_requires_at_least_two_participants(group, penalized)
     assert penalties == ([f"짝·팀 참가({group}) ×0.65"] if penalized else [])
 
 
+@pytest.mark.parametrize(("program", "matched"), [
+    ("합창단 10명 팀명 공모. 누구나 개인으로 투표할 수 있어요.", None),
+    ("팀명 공모 및 총 100명 이상 참가 예상", None),
+    ("2인 1팀명 공모", None),
+    ("10명 팀 공연을 관람합니다", None),
+    ("1 인 1 팀으로 참가", None),
+    ("4명 팀으로 참가", "4명 팀으로 참가"),
+    ("팀으로 참가하세요", "팀으로 참가"),
+    ("팀 대항", "팀 대항"),
+])
+def test_solo_group_penalty_checks_the_participation_unit(program, matched):
+    raw = _festival(program=program)
+    lexicon = build_lexicon([[program]])
+    solo = classify(raw, subway_m=350, lexicon=lexicon)["혼자"]
+
+    base = 1.63 + sum(item["value"] for item in solo["근거"] if item["kind"] == "word")
+    assert solo["점수"] == pytest.approx(base * (0.65 if matched else 1))
+    penalties = [reason for reason in solo["이유"] if reason.startswith("짝·팀 참가")]
+    assert penalties == ([f"짝·팀 참가({matched}) ×0.65"] if matched else [])
+
+
 def test_build_lexicon_keeps_eligible_words_and_particle_stripped_forms():
     lexicon = build_lexicon([["사물에서는", "커피와 가족체험", None], ["반려동물도", "물 AI 12"]])
 
@@ -418,7 +439,7 @@ def test_cli_dry_run_preserves_length_for_scoring_and_avoids_saving(monkeypatch)
 
     save.assert_not_called()
     assert result["processed"] == 1 and result["inserted"] == result["skipped"] == 0
-    assert result["rule_id"] == "nol-types-1221c"
+    assert result["rule_id"] == "nol-types-1221d"
     connection.execute.assert_any_call(cli._LEXICON_INPUTS)
     decisions = {row["tag"]: row for row in result["festivals"][0]["decisions"]}
     expected = classify(raw, "EV010500", 350, lexicon={"사물", "커피"})["가족"]["점수"]
