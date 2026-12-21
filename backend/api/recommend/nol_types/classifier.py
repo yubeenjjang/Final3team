@@ -52,6 +52,37 @@ MULTIPLIERS = {
 }
 ITEMS = {"가족": ("G1", "G2", "G3"), "혼자": ("S1", "S2", "S6"), "연인": ("R1", "R2", "R3", "R4"), "친구": ("F1", "F2")}
 
+# 반려견: 큰 소리·폭발음·강한 빛 공연 / 시끄러운 전자음악
+PET_NOISE = re.compile(
+    r"불꽃(?!\s?점화|\s?같|처럼)"                       # 불꽃놀이·불꽃쇼·불꽃축제·불꽃극·불꽃전투 … (희망불꽃점화식·'불꽃 같은' 제외)
+    r"|폭죽(?!처럼\s?터지지)|축포"
+    r"|레이저\s?(?:쇼|퍼포먼스|공연)|레이저가\s?결합|레이저\s?및\s?조명\s?쇼"   # 공연형만 (레이저 사격·서바이벌·반딧불·장비·X-RUNNER 제외)
+    r"|드론\s?(?:라이트\s?)?쇼|드론\s?(?:공연|퍼포먼스|아트)|드론\s?[×x]\s?레이저|드론이\s?밤하늘|[0-9,]+\s?대의\s?드론"
+    r"|EDM|(?<!사일런트 )(?<!사일런트)(?<!무소음 )(?<!무소음)DJ(?!\s?체험|\s?박스)|(?<!사일런트 )디제잉"
+    r"|나이트\s?(?:클럽|파티)|클럽\s?파티|대형\s?스피커"
+)
+# 가족: 어른 밤 문화(클럽·EDM·스탠딩 파티·심야)
+FAMILY_NIGHT = re.compile(
+    r"EDM|스탠딩\s?파티|심야|밤샘|나이트\s?(?:클럽|파티)|클럽\s?파티|DJ\s?파티|애프터\s?파티"
+)
+# 친구·연인: 영유아·어린이만을 위한 내용(요금·입장 안내 문맥은 제외)
+KID_ONLY = re.compile(
+    r"영유아(?:를\s?위한|\s?(?:오감|놀이|체험|프로그램|콘서트|공연|교육))"
+    r"|유아\s?(?:전용|대상|교육|체험|\S*놀이)"
+    r"|(?:어린이|아동|키즈)\s?전용|어린이\s?교육|어린이\s?대상\s?(?:축제|행사)"
+)
+KID_FEE = re.compile(r"무료|할인|감면|입장|동반|요금|증빙|[0-9]+\s?세|원\b")
+# 혼자: 둘 이상이 짝·팀으로 해야 하는 참가 방식
+SOLO_GROUP = re.compile(
+    r"팀\s?(?:별\s?)?대항|[0-9]\s?인\s?1\s?(?:조|팀)|2인\s?(?:팀|조\s?참가|이상\s?참가)"
+    r"|커플\s?(?:룩|이벤트|참가|대회|게임|미션)|부부\s?(?:참가|대회|이벤트)"
+    r"|가족\s?(?:단위\s?)?(?:체험|참여|참가|대항)(?!\s?자도)|가족단위\s?(?:체험|참여|참가|프로그램)|가족\s?단위\s?프로그램|가족\s?체험"
+)
+
+# 원문에 터지지 않는 불꽃이라고 밝혀 놓으면 불꽃 계열 감점에서 제외한다.
+QUIET_FIRE = re.compile(r"화약을\s?쓰지\s?않|터지지\s?않")
+KID_CLAUSE_END = re.compile(r"[,\r\n)/]")
+
 
 # ════════════════════════════════════════════════════════════════════
 # 2. 글 나누기 (이름 / 소개 첫 두 문장 / 나머지 본문)
@@ -78,6 +109,44 @@ class Fest:
 
     def field_for(self, word):
         return next((field for field, text in self.source_texts if word in _norm(text)), None)
+
+    def matches(self, pattern):
+        for _, text in self.source_texts:
+            yield from pattern.finditer(text)
+
+
+def _apply_penalty(total, why, label, words):
+    hits = []
+    for word in words:
+        word = _norm(word)
+        if word not in hits:
+            hits.append(word)
+            if len(hits) == 3:
+                break
+    if hits:
+        why.append(f"{label}({'·'.join(hits)}) ×0.65")
+        total *= 0.65
+    return total
+
+
+def _is_kid_fee_clause(match):
+    text = match.string
+    start = max(text.rfind(separator, 0, match.start()) for separator in ",\r\n") + 1
+    boundary = KID_CLAUSE_END.search(text, match.end())
+    end = boundary.start() if boundary else len(text)
+    return KID_FEE.search(text, start, end) is not None
+
+
+def _pet_noise_words(f):
+    quiet_fire = any(QUIET_FIRE.search(text) for _, text in f.source_texts)
+    for match in f.matches(PET_NOISE):
+        word = match.group()
+        if quiet_fire and word.startswith(("불꽃", "폭죽", "축포")):
+            continue
+        # 이유에는 원문 표현인 '불꽃쇼'를 그대로 보여 준다.
+        if word == "불꽃" and match.string.startswith("쇼", match.end()):
+            word = "불꽃쇼"
+        yield word
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -129,7 +198,7 @@ AGE_RE = re.compile(r"(?:만\s*)?(\d+)\s*세\s*(?:\([^)]*\)\s*)?이상")
 TITLE_KID = re.compile(r"(어린이|키즈|유아|아동|가족)")
 KID = r"(어린이|유아|아동|키즈|초등학생|초등|미취학|영유아)"
 KID_TARGET = re.compile(KID + r"[^.\n]{0,8}?(대상|전용|체험|놀이|참여|프로그램|교실|과학관)|대상\s*[:：]?\s*[^.\n]{0,4}" + KID)
-KID_FEE = re.compile(KID + r"[^.\n]{0,6}(무료|요금|할인|\d+\s*원|입장료)")
+KID_TARGET_FEE = re.compile(KID + r"[^.\n]{0,6}(무료|요금|할인|\d+\s*원|입장료)")
 # 12/19 밤 오현: "반려동물놀이터"·"반려문화를 배우고"가 아이 놀이·교육으로 잡히던 것 — 반려 말과 바로 뒤 한 낱말은 가족 점수에서 안 셈
 PET_TOKEN = re.compile(r"(?:반려견|반려동물|반려문화|반려인|애견|애완견|애완동물|댕댕이?|(?<![가-힣])펫)[가-힣]*(?:\s+[가-힣]+)?")
 
@@ -147,7 +216,7 @@ def family_block(f):
 def kid_targets(f):
     raw_text = "\n".join([f.title, *f.fields.values()])
     return dict.fromkeys(
-        m.group() for m in KID_TARGET.finditer(raw_text) if not KID_FEE.search(m.group())
+        m.group() for m in KID_TARGET.finditer(raw_text) if not KID_TARGET_FEE.search(m.group())
     )
 
 
@@ -166,6 +235,7 @@ def score_family(f, strip_pet=True) -> Classification:
         why.append(f"어린이 대상 문구 {n}개 +{2 * n}")
         word = next(iter(targets))
         evidence.append(Evidence(kind="kid_target", word=word, field=f.field_for(_norm(word)), value=2 * n))
+    total = _apply_penalty(total, why, "어른 밤 문화", (m.group() for m in f.matches(FAMILY_NIGHT)))
     return {"막힘": None, "점수": total, "이유": why, "근거": evidence}
 
 
@@ -190,6 +260,10 @@ def score_adult(kind, f, subway_m=None, kids_zero=True) -> Classification:
         if food:
             total *= 0.65
             why.append(f"먹거리 중심({'·'.join(food[:3])}) ×0.65")
+        total = _apply_penalty(total, why, "짝·팀 참가", (m.group() for m in f.matches(SOLO_GROUP)))
+    else:
+        words = (m.group() for m in f.matches(KID_ONLY) if not _is_kid_fee_clause(m))
+        total = _apply_penalty(total, why, "영유아·어린이 전용", words)
     return {"막힘": None, "점수": total, "이유": why, "근거": evidence}
 
 
@@ -369,6 +443,7 @@ def score_pet(f, class_code="") -> Classification:
         evidence.append(Evidence(kind="pet_eco", word=None, field=None, value=PET_W["생태자연"]))
     if not allowed:
         why.append("동반 여부는 현장 확인 필요")
+    total = _apply_penalty(total, why, "큰 소리 공연", _pet_noise_words(f))
     return {"막힘": None, "점수": total, "이유": why, "근거": evidence}
 
 

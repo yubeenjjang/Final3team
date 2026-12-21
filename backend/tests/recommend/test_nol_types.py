@@ -21,11 +21,14 @@ def test_family_age_limit_and_alcohol_title():
     blocked = classify(_festival(agelimit="만 13세 이상"))["가족"]
     assert blocked == {"막힘": "13세 이상만(연령 칸: 만 13세 이상)", "점수": 0.0, "이유": [], "근거": []}
     allowed = classify(_festival(title="우리술 맥주 대축제"))["가족"]
-    assert allowed["막힘"] is None and allowed["점수"] == 0
+    assert allowed == {"막힘": None, "점수": 0.0, "이유": [], "근거": []}
 
 
 def test_childrens_festival_zeroes_adult_scores_without_blocking():
-    result = classify(_festival(title="어린이 음악 축제", program="콘서트 공방 걷기대회"), subway_m=350)
+    result = classify(
+        _festival(title="어린이 음악 축제", program="콘서트 공방 걷기대회, 영유아 놀이터, 가족 체험"),
+        subway_m=350,
+    )
 
     for kind in ("혼자", "연인", "친구"):
         assert result[kind] == {
@@ -74,8 +77,145 @@ def test_subway_and_food_penalty_keep_only_positive_evidence():
     assert solo["근거"] == [{"kind": "subway", "word": None, "field": None, "value": 350}]
 
 
+@pytest.mark.parametrize(("program", "reason"), [
+    ("불꽃쇼", "큰 소리 공연(불꽃쇼) ×0.65"),
+    ("화약을 쓰지 않아 폭죽처럼 터지지 않는 낙화 불꽃놀이", None),
+    ("레이저 사격 체험", None),
+    ("DJ 체험", None),
+    ("사일런트 디제잉", None),
+    ("무소음 DJ파티", None),
+])
+def test_pet_noise_penalty_and_exceptions(program, reason):
+    park = classify(_festival(eventplace="시민공원"))["반려견"]
+    pet = classify(_festival(eventplace="시민공원", program=program))["반려견"]
+
+    assert pet["막힘"] is None
+    assert pet["점수"] == 56.3 * (0.65 if reason else 1)
+    assert pet["이유"] == park["이유"] + ([reason] if reason else [])
+    assert pet["근거"] == park["근거"]
+
+
+def test_pet_penalty_uses_three_distinct_hits_in_source_order():
+    raw = _festival(
+        title="불꽃쇼 축제", program="불꽃쇼, DJ, DJ", subevent="레이저\n쇼, 드론쇼", eventplace="시민공원",
+    )
+    pet = classify(raw, class_code="EV010500")["반려견"]
+
+    assert pet["점수"] == (56.3 + 10) * 0.65
+    assert pet["이유"][-1] == "큰 소리 공연(불꽃쇼·DJ·레이저 쇼) ×0.65"
+
+
+def test_quiet_fire_in_another_field_still_allows_other_noise_penalties():
+    pet = classify(_festival(
+        title="낙화 불꽃놀이", program="폭죽과 축포, DJ", overview="화약을 쓰지 않는 공연", eventplace="시민공원",
+    ))["반려견"]
+
+    assert pet["점수"] == 56.3 * 0.65
+    assert pet["이유"][-1] == "큰 소리 공연(DJ) ×0.65"
+
+
+def test_penalty_matches_do_not_span_source_fields():
+    result = classify(_festival(title="드론", overview="스탠딩", subevent="쇼 파티", eventplace="시민공원"))
+
+    assert result["반려견"]["점수"] == 56.3
+    assert result["가족"]["이유"] == []
+
+
+def test_blocked_types_keep_their_original_results_even_when_penalties_match():
+    original = _festival(agelimit="만 13세 이상", overview="반려동물 출입 제한 안내입니다.")
+    penalized = _festival(
+        agelimit="만 13세 이상", overview="반려동물 출입 제한 안내입니다.", program="불꽃쇼, EDM 파티",
+    )
+
+    for kind in ("가족", "반려견"):
+        assert classify(penalized)[kind] == classify(original)[kind]
+
+
+@pytest.mark.parametrize(("overview", "reason"), [
+    ("EDM 파티", "어른 밤 문화(EDM) ×0.65"),
+    ("반려문화 심야", "어른 밤 문화(심야) ×0.65"),
+    ("스탠딩 테이블", None),
+])
+def test_family_night_penalty_uses_raw_text_and_applies_to_the_total(overview, reason):
+    festival = {"title": "어린이 축제", "program": "에어바운스 어린이 대상"}
+    base = classify(_festival(**festival))["가족"]
+    family = classify(_festival(**festival, overview=overview))["가족"]
+
+    assert base["점수"] > 3
+    assert family["막힘"] is None
+    assert family["점수"] == base["점수"] * (0.65 if reason else 1)
+    assert family["이유"] == base["이유"] + ([reason] if reason else [])
+    assert family["근거"] == base["근거"]
+
+
+@pytest.mark.parametrize(("subevent", "penalized"), [
+    ("영유아 놀이터", True),
+    ("만 4세 미만 영유아 무료입장", False),
+    ("만 4세 미만 영유아 체험 무료입장", False),
+    ("영유아 체험 무료", False),
+    ("무료\n영유아 놀이, 입장 안내", True),
+    ("무료, 영유아 놀이\n입장 안내", True),
+    ("영유아 놀이) 무료", True),
+    ("영유아 놀이 / 무료", True),
+    ("무료 / 영유아 놀이", False),
+])
+def test_friends_and_couple_penalty_respects_fee_clause_boundaries(subevent, penalized):
+    program = "콘서트 포토존"
+    base = classify(_festival(program=program))
+    result = classify(_festival(program=program, subevent=subevent))
+
+    for kind in ("친구", "연인"):
+        assert base[kind]["점수"] > 0
+        assert result[kind]["막힘"] is None
+        assert result[kind]["점수"] == base[kind]["점수"] * (0.65 if penalized else 1)
+        penalty = ["영유아·어린이 전용(영유아 놀이) ×0.65"] if penalized else []
+        assert result[kind]["이유"] == base[kind]["이유"] + penalty
+        assert result[kind]["근거"] == base[kind]["근거"]
+
+
+@pytest.mark.parametrize(("title", "program", "words", "multipliers"), [
+    ("마을 축제", "가족 참여형 체험", ["짝·팀 참가(가족 참여) ×0.65"], (0.65,)),
+    ("맥주 축제", "가족 체험", ["먹거리 중심(맥주) ×0.65", "짝·팀 참가(가족 체험) ×0.65"], (0.65, 0.65)),
+    ("마을 축제", "가족 단위 참가자도", [], ()),
+])
+def test_solo_group_penalty_stacks_after_food_and_subway(title, program, words, multipliers):
+    solo = classify(_festival(title=title, program=program), subway_m=350)["혼자"]
+
+    assert solo["막힘"] is None
+    assert solo["점수"] == pytest.approx(1.63 * math.prod(multipliers))
+    assert solo["이유"] == ["지하철역 350m +1.63", *words]
+    assert solo["근거"] == [{"kind": "subway", "word": None, "field": None, "value": 350}]
+
+
 def _saved_rows(raw, class_code=None, subway_m=None):
     return {row["tag"]: row for row in build_rows(raw, classify(raw, class_code, subway_m), class_code, subway_m)}
+
+
+def test_penalties_change_saved_scores_and_why_but_keep_decisions_and_reasons():
+    festival = {"program": "에어바운스 포토존 콘서트", "eventplace": "시민공원"}
+    base = _saved_rows(_festival(**festival), subway_m=350)
+    rows = _saved_rows(
+        _festival(**festival, subevent="축포, 심야, 영유아를 위한, 팀 대항"), subway_m=350,
+    )
+
+    for tag, row in rows.items():
+        previous = base[tag]
+        assert row["decision"] == previous["decision"] == "recommended"
+        assert row["answers"]["raw_score"] < previous["answers"]["raw_score"]
+        assert row["answers"]["why"][-1].endswith("×0.65")
+        assert row["answers"]["reasons"] == previous["answers"]["reasons"]
+        assert row["evidence_field"] == previous["evidence_field"]
+        assert row["evidence_quote"] == previous["evidence_quote"]
+
+
+def test_zero_scores_with_penalties_keep_the_existing_decisions():
+    rows = _saved_rows(_festival(program="축포, 심야, 팀 대항, 영유아를 위한"))
+
+    for tag, row in rows.items():
+        assert row["answers"]["raw_score"] == 0
+        assert row["answers"]["why"][-1].endswith("×0.65")
+        assert row["decision"] == ("below" if tag == "pet" else "recommended")
+        assert row["answers"]["reasons"] == []
 
 
 def test_store_caps_display_score_and_keeps_the_precise_rule_score():
