@@ -13,7 +13,10 @@ vi.mock("next/navigation", () => ({
 const reasons = ["공식 안내에 '에어바운스'가 있어요", "지하철역에서 103m예요"];
 
 describe("RecommendationsView", () => {
+  let result: "ok" | "empty" | "error";
+
   beforeEach(() => {
+    result = "ok";
     resetAuthStateForTest();
     setAuthSession({
       accessToken: "token-a",
@@ -29,6 +32,8 @@ describe("RecommendationsView", () => {
           updated_at: "2026-11-26T10:00:00+09:00",
         });
       }
+      if (result === "error") return new Response(null, { status: 500 });
+      if (result === "empty") return Response.json({ items: [], total: 0, fallback: "all_festivals" });
       return Response.json({
         total: 1,
         page: 1,
@@ -96,6 +101,29 @@ describe("RecommendationsView", () => {
     for (const reason of reasons) {
       expect(screen.queryByText(reason)).not.toBeInTheDocument();
     }
+  });
+
+  it("shows a distinct empty state when A38 returns no cards", async () => {
+    result = "empty";
+    render(<RecommendationsView />);
+
+    expect(await screen.findByText("선택한 취향에 맞는 축제가 없어요.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "전체 축제 보기" })).toHaveAttribute("href", "/festivals/all");
+    expect(screen.queryByText(/좌우로 넘겨/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "추천 필터" })).not.toBeInTheDocument();
+  });
+
+  it("retries A38 after an error and restores the recommendations", async () => {
+    result = "error";
+    render(<RecommendationsView />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("추천 축제를 불러오지 못했어요.");
+    expect(screen.queryByText(/좌우로 넘겨/)).not.toBeInTheDocument();
+    result = "ok";
+    fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+
+    expect(await screen.findByRole("heading", { name: "추천 축제" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("keeps the loaded recommendations in StrictMode (the cancelled first request does not end loading empty)", async () => {

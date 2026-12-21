@@ -54,10 +54,9 @@ export default function HomePage() {
       <div className="md:col-span-2 md:row-start-4">
         <FeaturedFestivals
           title={hasPersonalRecommendations ? "나만을 위한 축제" : "새로 올라온 축제"}
-          status="upcoming"
           moreLabel="더보기"
           moreHref={hasPersonalRecommendations ? "/festivals/all?section=personal" : "/festivals/all?section=new"}
-          sort={hasPersonalRecommendations ? undefined : "-start_date"}
+          recent={!hasPersonalRecommendations}
           personalized={hasPersonalRecommendations}
         />
       </div>

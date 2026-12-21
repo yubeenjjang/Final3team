@@ -2,7 +2,7 @@
 
 import { RecommendationImage } from "./RecommendationImage";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Home, MapPin, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ArrowLeft, CalendarDays, Home, MapPin, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { FestivalImagePlaceholder } from "@/components/FestivalImagePlaceholder";
@@ -15,7 +15,8 @@ import { getRegionLabel } from "@/features/festivals/explore/regions";
 export function RecommendationsView() {
   const [items, setItems] = useState<RecommendedFestivalItem[]>([]);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const carouselRef = useRef<HTMLDivElement>(null);
   const dragStartX = useRef(0);
   const dragStartScrollLeft = useRef(0);
@@ -24,25 +25,26 @@ export function RecommendationsView() {
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      listRecommendedFestivals({ page: 1, page_size: 5 }, controller.signal),
-      getFestivalPreferences(controller.signal),
-    ])
-      .then(([result, preferences]) => {
+    listRecommendedFestivals({ page: 1, page_size: 5 }, controller.signal)
+      .then((result) => {
         if (controller.signal.aborted) return;
         setItems(result.items.slice(0, 5));
-        setScenarios(preferences.scenarios);
+        setLoadState("ready");
       })
       .catch(() => {
-        if (controller.signal.aborted) return;
-        setItems([]);
-        setScenarios([]);
+        if (!controller.signal.aborted) setLoadState("error");
+      });
+    getFestivalPreferences(controller.signal)
+      .then((preferences) => {
+        if (!controller.signal.aborted) setScenarios(preferences.scenarios);
       })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+      .catch(() => {
+        if (!controller.signal.aborted) setScenarios([]);
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
+
+  const hasRecommendations = loadState === "ready" && items.length > 0;
 
   const preferenceLabels = SCENARIO_OPTIONS
     .filter((option) => scenarios.includes(option.value))
@@ -86,11 +88,13 @@ export function RecommendationsView() {
       <header className="flex items-center justify-between px-5">
         <Link href="/onboarding/complete" aria-label="뒤로" className="grid h-11 w-11 place-items-center rounded-chip"><ArrowLeft aria-hidden="true" /></Link>
         <BrandLogo priority className="h-9 w-auto brightness-0 invert" />
-        <button type="button" aria-label="추천 필터" className="grid h-11 w-11 place-items-center rounded-chip"><SlidersHorizontal aria-hidden="true" /></button>
+        <span className="h-11 w-11" aria-hidden="true" />
       </header>
       <section className="px-6 pt-10 text-center">
-        <h1 className="whitespace-nowrap text-[clamp(20px,5.5vw,26px)] font-black leading-tight">취향에 맞는 <span className="text-brand">축제</span>를 찾았어요!</h1>
-        <p className="mt-4 text-base text-surface/75">선택한 취향을 바탕으로 추천해드려요.</p>
+        <h1 className="whitespace-nowrap text-[clamp(20px,5.5vw,26px)] font-black leading-tight">
+          {hasRecommendations ? <>취향에 맞는 <span className="text-brand">축제</span>를 찾았어요!</> : "맞춤 축제 추천"}
+        </h1>
+        {hasRecommendations && <p className="mt-4 text-base text-surface/75">선택한 취향을 바탕으로 추천해드려요.</p>}
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           {preferenceLabels.map((label, index) => (
             <span key={label} className={`rounded-chip px-4 py-2 text-sm font-bold ${index === 0 ? "border-2 border-brand" : "border border-surface/70"}`}>
@@ -100,7 +104,25 @@ export function RecommendationsView() {
         </div>
       </section>
 
-      {loading ? <div className="mx-10 mt-8 h-[500px] animate-pulse rounded-panel bg-surface/10" /> : (
+      {loadState === "loading" ? (
+        <div role="status" aria-label="추천 축제 불러오는 중" className="mx-10 mt-8 h-[500px] animate-pulse rounded-panel bg-surface/10" />
+      ) : loadState === "error" ? (
+        <div className="mx-10 mt-8 space-y-3 rounded-panel border border-surface/30 px-5 py-10 text-center">
+          <p role="alert" className="font-bold">추천 축제를 불러오지 못했어요.</p>
+          <button type="button" className="rounded-chip bg-brand px-4 py-2 text-sm font-bold text-surface"
+            onClick={() => {
+              setLoadState("loading");
+              setAttempt((value) => value + 1);
+            }}>
+            다시 시도
+          </button>
+        </div>
+      ) : !hasRecommendations ? (
+        <div className="mx-10 mt-8 space-y-3 rounded-panel border border-surface/30 px-5 py-10 text-center">
+          <p role="status" className="font-bold">선택한 취향에 맞는 축제가 없어요.</p>
+          <Link href="/festivals/all" className="text-sm font-bold text-surface underline">전체 축제 보기</Link>
+        </div>
+      ) : (
         <div
           ref={carouselRef}
           className={`no-scrollbar mt-8 flex touch-pan-x gap-4 overflow-x-auto px-[42px] pb-5 select-none ${dragging ? "cursor-grabbing snap-none" : "cursor-grab snap-x snap-mandatory"}`}
@@ -133,7 +155,7 @@ export function RecommendationsView() {
           ))}
         </div>
       )}
-      <p className="mx-10 mt-6 rounded-chip border border-surface/60 px-5 py-3 text-center text-sm text-surface/80">↔ 좌우로 넘겨 다른 추천 축제도 확인해보세요!</p>
+      {hasRecommendations && <p className="mx-10 mt-6 rounded-chip border border-surface/60 px-5 py-3 text-center text-sm text-surface/80">↔ 좌우로 넘겨 다른 추천 축제도 확인해보세요!</p>}
       <Link
         href="/"
         className="mx-10 mt-4 flex min-h-14 items-center justify-center gap-2 rounded-card-lg bg-surface px-5 text-base font-extrabold text-ink transition-opacity hover:opacity-90"

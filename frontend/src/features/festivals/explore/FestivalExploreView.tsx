@@ -6,7 +6,7 @@ import { ChevronRight, RotateCcw, Search, X } from "lucide-react";
 import Image from "next/image";
 import { TabPageHero } from "@/components/TabPageHero";
 import { ApiError } from "@/lib/api/client";
-import { listFestivals, listPopularFestivals, listRecommendedFestivals, type FestivalListItem, type ListFestivalsQuery } from "./api";
+import { listFestivals, listPopularFestivals, listRecentFestivals, listRecommendedFestivals, type FestivalListItem, type ListFestivalsQuery } from "./api";
 import { FestivalCarousel } from "./FestivalCarousel";
 import { FestivalCard } from "./FestivalCard";
 import { PreferenceSetupCta } from "@/features/accounts/profile/PreferenceSetupCta";
@@ -24,20 +24,27 @@ import {
 } from "./regions";
 
 const PAGE_SIZE = 20;
+const DATE_FIELD_CLASS = "h-9 min-w-0 rounded-chip border border-line-light bg-surface px-2 text-xs font-semibold text-ink";
+
+type DateRange = { date_from?: string; date_to?: string };
 
 export function FestivalExploreView({
   mode = "sections",
   listTitle = "전체 축제·행사",
   personalized = false,
   popular = false,
+  recent = false,
 }: {
   mode?: "sections" | "list";
   listTitle?: string;
   personalized?: boolean;
   popular?: boolean;
+  recent?: boolean;
 } = {}) {
   const [region, setRegion] = useState<RegionFilter>("ALL");
   const [status, setStatus] = useState<StatusFilter>("");
+  const [dateRange, setDateRange] = useState<DateRange>({});
+  const [dateError, setDateError] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
@@ -79,6 +86,7 @@ export function FestivalExploreView({
   const [items, setItems] = useState<FestivalListItem[]>([]);
   const [popularItems, setPopularItems] = useState<FestivalListItem[]>([]);
   const [popularFallback, setPopularFallback] = useState<"recent" | null>(null);
+  const [recentItems, setRecentItems] = useState<FestivalListItem[]>([]);
   const [personalItems, setPersonalItems] = useState<FestivalListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -91,6 +99,14 @@ export function FestivalExploreView({
 
   const moreRequest = useRef<AbortController | null>(null);
 
+  const fetchPage = useCallback((requestedPage: number, signal: AbortSignal) => {
+    const query = { region, page: requestedPage, page_size: PAGE_SIZE };
+    if (personalized) return listRecommendedFestivals({ ...query, ...dateRange }, signal);
+    if (popular) return listPopularFestivals(query, signal);
+    if (recent && !searchQuery) return listRecentFestivals(query, signal);
+    return listFestivals({ ...query, q: searchQuery || undefined, status: status || undefined }, signal);
+  }, [dateRange, personalized, popular, recent, region, searchQuery, status]);
+
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -99,20 +115,7 @@ export function FestivalExploreView({
       setLoading(true);
       setErrorMessage(null);
       try {
-        const res = personalized
-          ? await listRecommendedFestivals({ region, page: 1, page_size: PAGE_SIZE }, controller.signal)
-          : popular
-            ? await listPopularFestivals({ region, page: 1, page_size: PAGE_SIZE }, controller.signal)
-            : await listFestivals(
-                {
-                  region,
-                  q: searchQuery || undefined,
-                  status: status || undefined,
-                  page: 1,
-                  page_size: PAGE_SIZE,
-                },
-                controller.signal,
-              );
+        const res = await fetchPage(1, controller.signal);
         if (!active) {
           return;
         }
@@ -148,7 +151,7 @@ export function FestivalExploreView({
       moreRequest.current?.abort();
       moreRequest.current = null;
     };
-  }, [personalized, popular, region, status, searchQuery, reloadTick]);
+  }, [fetchPage, popular, reloadTick]);
 
   useEffect(() => {
     if (mode !== "sections") {
@@ -165,6 +168,19 @@ export function FestivalExploreView({
           setPopularItems([]);
           setPopularFallback(null);
         }
+      });
+    return () => controller.abort();
+  }, [mode, region, reloadTick]);
+
+  useEffect(() => {
+    if (mode !== "sections") return;
+    const controller = new AbortController();
+    listRecentFestivals({ region, page: 1, page_size: 4 }, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setRecentItems(result.items.slice(0, 4));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRecentItems([]);
       });
     return () => controller.abort();
   }, [mode, region, reloadTick]);
@@ -199,20 +215,7 @@ export function FestivalExploreView({
     setLoadingMore(true);
     setErrorMessage(null);
     try {
-      const res = personalized
-        ? await listRecommendedFestivals({ region, page: nextPage, page_size: PAGE_SIZE }, controller.signal)
-        : popular
-          ? await listPopularFestivals({ region, page: nextPage, page_size: PAGE_SIZE }, controller.signal)
-          : await listFestivals(
-              {
-                region,
-                q: searchQuery || undefined,
-                status: status || undefined,
-                page: nextPage,
-                page_size: PAGE_SIZE,
-              },
-              controller.signal,
-            );
+      const res = await fetchPage(nextPage, controller.signal);
       if (controller.signal.aborted) return;
       setItems((prev) => [...prev, ...res.items]);
       setTotal(res.total);
@@ -230,7 +233,7 @@ export function FestivalExploreView({
         setLoadingMore(false);
       }
     }
-  }, [page, personalized, popular, region, searchQuery, status]);
+  }, [fetchPage, page]);
 
   const handleSearch = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -248,9 +251,25 @@ export function FestivalExploreView({
     setSuggestions(null);
   }, [cancelLoadMore]);
 
+  function applyDateRange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const date_from = String(form.get("date_from") ?? "") || undefined;
+    const date_to = String(form.get("date_to") ?? "") || undefined;
+    if (date_from && date_to && (date_from > date_to ||
+      Date.parse(date_to) - Date.parse(date_from) > 366 * 86_400_000)) {
+      setDateError("시작일은 종료일 이하여야 하며, 최대 366일까지 선택할 수 있어요.");
+      return;
+    }
+    setDateError(null);
+    if (date_from === dateRange.date_from && date_to === dateRange.date_to) return;
+    cancelLoadMore();
+    setDateRange({ date_from, date_to });
+  }
+
   const hasMore = items.length < total;
   const festivalSections = FESTIVAL_SECTION_ORDER
-    .map((key, index) => ({
+    .map((key) => ({
       key,
       ...FESTIVAL_SECTION_CONFIG[key],
       description:
@@ -261,9 +280,9 @@ export function FestivalExploreView({
         ? popularItems
         : key === "personal"
           ? visiblePersonalItems
-          : key === "all"
-            ? items.slice(0, 4)
-            : items.slice(index * 4, index * 4 + 4),
+          : key === "new"
+            ? recentItems
+            : items.slice(0, 4),
     }))
     .filter((section) => section.items.length > 0)
     .filter((section) => hasPersonalRecommendations || section.key !== "personal");
@@ -284,7 +303,9 @@ export function FestivalExploreView({
           mode === "list"
             ? popular && popularFallback === "recent"
               ? "참여 지표가 모여 최근 등록순으로 보여드려요."
-              : "원하는 조건으로 축제를 살펴보세요!"
+              : recent && !searchQuery
+                ? "최근 등록된 축제를 먼저 보여드려요."
+                : "원하는 조건으로 축제를 살펴보세요!"
             : "지금 열리는 축제부터, 나에게 딱 맞는 축제까지!"
         }
         aside={
@@ -410,7 +431,7 @@ export function FestivalExploreView({
             ))}
           </select>
 
-          <div
+          {!personalized && !recent ? <div
             role="group"
             aria-label="축제 상태"
             className="no-scrollbar flex flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
@@ -438,8 +459,33 @@ export function FestivalExploreView({
                 </button>
               );
             })}
-          </div>
+          </div> : null}
         </section>
+      ) : null}
+
+      {mode === "list" && personalized ? (
+        <form aria-label="추천 날짜 필터" onSubmit={applyDateRange}
+          onReset={() => {
+            setDateError(null);
+            if (!dateRange.date_from && !dateRange.date_to) return;
+            cancelLoadMore();
+            setDateRange({});
+          }}
+          className="rounded-card border border-line-light bg-surface p-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="grid gap-1 text-xs font-semibold text-ink">
+              시작일
+              <input type="date" name="date_from" className={DATE_FIELD_CLASS} />
+            </label>
+            <label className="grid gap-1 text-xs font-semibold text-ink">
+              종료일
+              <input type="date" name="date_to" className={DATE_FIELD_CLASS} />
+            </label>
+            <button type="submit" className="h-9 rounded-chip bg-brand px-4 text-xs font-bold text-surface">날짜 적용</button>
+            <button type="reset" className="h-9 rounded-chip px-2 text-xs font-semibold text-muted">초기화</button>
+          </div>
+          {dateError && <p role="alert" className="mt-2 text-xs font-semibold text-brand">{dateError}</p>}
+        </form>
       ) : null}
 
       {loading ? (
