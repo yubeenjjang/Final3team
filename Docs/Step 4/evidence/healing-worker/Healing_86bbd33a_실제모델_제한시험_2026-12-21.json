@@ -1,0 +1,199 @@
+{
+  "manifest": {
+    "product_commit": "86bbd33ac82f771affb0538cf35e4bc3a1cca107",
+    "started_at": "2026-12-21T02:31:12.690339+00:00",
+    "status": "stopped",
+    "model": "gpt-4o-mini",
+    "max_calls": 10,
+    "budget_usd": 0.02,
+    "provider": "W106 in-process mock providers",
+    "seed": 4801,
+    "phases_s": [
+      60,
+      480,
+      420
+    ],
+    "rps": 8.8,
+    "fault": "internal_contention",
+    "fault_delay_s": 0.5,
+    "contention_capacity": 4,
+    "harness": "bounded transport + preflight; all product files unchanged",
+    "unchanged_product_files": 335,
+    "fixture": "Synthetic fst_000001 row for route_requests foreign key; no real user data",
+    "database": {
+      "type": "pgvector PostgreSQL 17 disposable",
+      "last_migration": 40,
+      "migration_count": 40
+    },
+    "transport_sha256": "f789500375caaaaf0c7798b92f90560568014749e6374723cfd8de4389c92edc",
+    "reason": "call_or_budget_stop",
+    "finished_at": "2026-12-21T02:36:23.721046+00:00",
+    "elapsed_s": 311.03
+  },
+  "verdict": "partial_live_chain_confirmed; stopped_at_total_call_cap",
+  "calls_total": 10,
+  "preflight_calls": 2,
+  "diagnosis_calls": 4,
+  "recovery_calls": 4,
+  "http_or_model_errors": 0,
+  "input_tokens": 7706,
+  "output_tokens": 536,
+  "estimated_usd": "0.0014775",
+  "billing": "usage-based estimate, not an invoice; no cached discount applied",
+  "counts": {
+    "incident_logs": 4,
+    "agent_runs": 8,
+    "incident_diagnostics": 4,
+    "recovery_plans": 2,
+    "recovery_reservations": 2,
+    "recovery_attempts": 2,
+    "incident_outcomes": 1
+  },
+  "incident_status_counts": {
+    "closed": 1,
+    "diagnosing": 2,
+    "recovering": 1
+  },
+  "first_incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+  "first_plan_id": "rp_01MAB75GCVRWR3SVZD9G5QPZNG",
+  "first_attempt_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+  "first_stored_applied_events": 1,
+  "first_final_mode": "unresolved",
+  "first_stored_mttr_s": 64,
+  "first_validation_result": "worse",
+  "first_timeouts": 53,
+  "first_offered_requests": 264,
+  "first_baseline_timeout_rate": 0,
+  "first_after_timeout_rate": 0.200758,
+  "first_after_valid_rate": 0.799242,
+  "first_events": [
+    {
+      "event_id": 1,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": null,
+      "to_status": "open",
+      "actor": "detector",
+      "ref_id": null,
+      "note": "detected",
+      "occurred_at": "2026-12-21T02:33:45.876386+00:00"
+    },
+    {
+      "event_id": 2,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "open",
+      "to_status": "diagnosing",
+      "actor": "service",
+      "ref_id": "diag_01MAB75GCKJ2JHYMHKY0Z2KEMZ",
+      "note": "diagnosis_recorded",
+      "occurred_at": "2026-12-21T02:33:52.788769+00:00"
+    },
+    {
+      "event_id": 3,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "diagnosing",
+      "to_status": "recovering",
+      "actor": "recovery_agent",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "reserved",
+      "occurred_at": "2026-12-21T02:33:52.79661+00:00"
+    },
+    {
+      "event_id": 4,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "recovering",
+      "to_status": "recovering",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "claimed",
+      "occurred_at": "2026-12-21T02:33:52.806144+00:00"
+    },
+    {
+      "event_id": 5,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "recovering",
+      "to_status": "recovering",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "applied",
+      "occurred_at": "2026-12-21T02:33:52.808215+00:00"
+    },
+    {
+      "event_id": 8,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "recovering",
+      "to_status": "recovering",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "disabled",
+      "occurred_at": "2026-12-21T02:34:50.422264+00:00"
+    },
+    {
+      "event_id": 9,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "recovering",
+      "to_status": "validating",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "validated",
+      "occurred_at": "2026-12-21T02:34:50.422264+00:00"
+    },
+    {
+      "event_id": 10,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "validating",
+      "to_status": "closed",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "closed",
+      "occurred_at": "2026-12-21T02:34:50.422264+00:00"
+    }
+  ],
+  "not_verified": [
+    "300-second healthy completion on this run",
+    "360-second limit on this run",
+    "full W51 load phases or formal performance comparison",
+    "live-model combined with response-loss injection",
+    "production or real route providers"
+  ],
+  "safety_regressions": {
+    "separate_product_mock_tests": 20,
+    "transport_offline_tests": 8
+  },
+  "preparations": [
+    {
+      "stage": 1,
+      "paid_calls": 1,
+      "reason": "missing synthetic festival FK row; mock requests failed; manually stopped"
+    },
+    {
+      "stage": 2,
+      "paid_calls": 0,
+      "reason": "pre-paid mock smoke test rejected missing festival FK row"
+    },
+    {
+      "stage": 3,
+      "paid_calls": 9,
+      "reason": "seeded synthetic festival; successful mock smoke; ledger includes stage 1 call"
+    }
+  ],
+  "safety": {
+    "existing_databases_changed": false,
+    "resources": "unique disposable PostgreSQL/Redis removed",
+    "actual_external_service": "OpenAI responses only",
+    "probe_has_openai_key": false,
+    "environment_dotenv_disabled": true,
+    "claim_tokens_and_raw_model_answers_in_public_artifacts": false
+  },
+  "pricing_source": "https://developers.openai.com/api/docs/models/gpt-4o-mini",
+  "orchestrator_sha256": "ebad98406536dee6a837640e4ec33be8874d34815dce4da4cc98b11f6f423247",
+  "additional_security_role_check": {
+    "passed": 31,
+    "skipped": 3,
+    "failed": 1,
+    "failure": "test_sec02_no_secret_shaped_values_in_any_commit",
+    "historical_commit": "a03068c7",
+    "historical_file": "backend/tests/api/test_onsite_bingo_postgres.py",
+    "new_trial_files_flagged": false,
+    "test_files_modified": false
+  }
+}

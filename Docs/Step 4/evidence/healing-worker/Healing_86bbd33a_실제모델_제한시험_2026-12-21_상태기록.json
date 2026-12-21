@@ -1,0 +1,897 @@
+{
+  "incidents": [
+    {
+      "incident_id": "inc_01MAB76688ED7FAHYPMFFBZ5RR",
+      "failure_domain": "internal_route",
+      "detected_at": "2026-12-21T02:34:15.176334+00:00",
+      "detection_rule": "a04_rejections_or_timeouts_safety",
+      "status": "diagnosing",
+      "closed_at": null
+    },
+    {
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "failure_domain": "internal_route",
+      "detected_at": "2026-12-21T02:33:45.876386+00:00",
+      "detection_rule": "a04_p95_gt_3000ms_for_30s",
+      "status": "closed",
+      "closed_at": "2026-12-21T02:34:50.422264+00:00"
+    },
+    {
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "failure_domain": "internal_route",
+      "detected_at": "2026-12-21T02:35:45.370336+00:00",
+      "detection_rule": "a04_p95_gt_3000ms_for_30s",
+      "status": "recovering",
+      "closed_at": null
+    },
+    {
+      "incident_id": "inc_01MAB79VZ05GWM9S3AXBNW33G2",
+      "failure_domain": "internal_route",
+      "detected_at": "2026-12-21T02:36:15.712592+00:00",
+      "detection_rule": "a04_rejections_or_timeouts_safety",
+      "status": "diagnosing",
+      "closed_at": null
+    }
+  ],
+  "events": [
+    {
+      "event_id": 1,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": null,
+      "to_status": "open",
+      "actor": "detector",
+      "ref_id": null,
+      "note": "detected",
+      "occurred_at": "2026-12-21T02:33:45.876386+00:00"
+    },
+    {
+      "event_id": 2,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "open",
+      "to_status": "diagnosing",
+      "actor": "service",
+      "ref_id": "diag_01MAB75GCKJ2JHYMHKY0Z2KEMZ",
+      "note": "diagnosis_recorded",
+      "occurred_at": "2026-12-21T02:33:52.788769+00:00"
+    },
+    {
+      "event_id": 3,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "diagnosing",
+      "to_status": "recovering",
+      "actor": "recovery_agent",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "reserved",
+      "occurred_at": "2026-12-21T02:33:52.79661+00:00"
+    },
+    {
+      "event_id": 4,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "recovering",
+      "to_status": "recovering",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "claimed",
+      "occurred_at": "2026-12-21T02:33:52.806144+00:00"
+    },
+    {
+      "event_id": 5,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "recovering",
+      "to_status": "recovering",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "applied",
+      "occurred_at": "2026-12-21T02:33:52.808215+00:00"
+    },
+    {
+      "event_id": 6,
+      "incident_id": "inc_01MAB76688ED7FAHYPMFFBZ5RR",
+      "from_status": null,
+      "to_status": "open",
+      "actor": "detector",
+      "ref_id": null,
+      "note": "detected",
+      "occurred_at": "2026-12-21T02:34:15.176334+00:00"
+    },
+    {
+      "event_id": 7,
+      "incident_id": "inc_01MAB76688ED7FAHYPMFFBZ5RR",
+      "from_status": "open",
+      "to_status": "diagnosing",
+      "actor": "service",
+      "ref_id": "diag_01MAB76B7R8JN8069FG7RP39RJ",
+      "note": "diagnosis_recorded",
+      "occurred_at": "2026-12-21T02:34:20.28089+00:00"
+    },
+    {
+      "event_id": 8,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "recovering",
+      "to_status": "recovering",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "disabled",
+      "occurred_at": "2026-12-21T02:34:50.422264+00:00"
+    },
+    {
+      "event_id": 9,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "recovering",
+      "to_status": "validating",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "validated",
+      "occurred_at": "2026-12-21T02:34:50.422264+00:00"
+    },
+    {
+      "event_id": 10,
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "from_status": "validating",
+      "to_status": "closed",
+      "actor": "service",
+      "ref_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "note": "closed",
+      "occurred_at": "2026-12-21T02:34:50.422264+00:00"
+    },
+    {
+      "event_id": 11,
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "from_status": null,
+      "to_status": "open",
+      "actor": "detector",
+      "ref_id": null,
+      "note": "detected",
+      "occurred_at": "2026-12-21T02:35:45.370336+00:00"
+    },
+    {
+      "event_id": 12,
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "from_status": "open",
+      "to_status": "diagnosing",
+      "actor": "service",
+      "ref_id": "diag_01MAB792P08TQ24NNJRVF6DTZV",
+      "note": "diagnosis_recorded",
+      "occurred_at": "2026-12-21T02:35:49.824879+00:00"
+    },
+    {
+      "event_id": 13,
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "from_status": "diagnosing",
+      "to_status": "recovering",
+      "actor": "recovery_agent",
+      "ref_id": "ra_01MAB792P687T0A5MTKR4H4E7X",
+      "note": "reserved",
+      "occurred_at": "2026-12-21T02:35:49.831534+00:00"
+    },
+    {
+      "event_id": 14,
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "from_status": "recovering",
+      "to_status": "recovering",
+      "actor": "service",
+      "ref_id": "ra_01MAB792P687T0A5MTKR4H4E7X",
+      "note": "claimed",
+      "occurred_at": "2026-12-21T02:35:49.840188+00:00"
+    },
+    {
+      "event_id": 15,
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "from_status": "recovering",
+      "to_status": "recovering",
+      "actor": "service",
+      "ref_id": "ra_01MAB792P687T0A5MTKR4H4E7X",
+      "note": "applied",
+      "occurred_at": "2026-12-21T02:35:49.842139+00:00"
+    },
+    {
+      "event_id": 16,
+      "incident_id": "inc_01MAB79VZ05GWM9S3AXBNW33G2",
+      "from_status": null,
+      "to_status": "open",
+      "actor": "detector",
+      "ref_id": null,
+      "note": "detected",
+      "occurred_at": "2026-12-21T02:36:15.712592+00:00"
+    },
+    {
+      "event_id": 17,
+      "incident_id": "inc_01MAB79VZ05GWM9S3AXBNW33G2",
+      "from_status": "open",
+      "to_status": "diagnosing",
+      "actor": "service",
+      "ref_id": "diag_01MAB7A3KBJQHCES37HTAV79EZ",
+      "note": "diagnosis_recorded",
+      "occurred_at": "2026-12-21T02:36:23.531862+00:00"
+    }
+  ],
+  "agent_runs": [
+    {
+      "agent_run_id": "ar_01MAB75GCB32NQ6NMSNXMNS3ZX",
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "agent_name": "diagnosis",
+      "status": "ok",
+      "started_at": "2026-12-21T02:33:48.875105+00:00",
+      "ended_at": "2026-12-21T02:33:50.752196+00:00",
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost_usd": null
+    },
+    {
+      "agent_run_id": "ar_01MAB75GCEAV8M5GZTGA6YJ0N5",
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "agent_name": "recovery",
+      "status": "ok",
+      "started_at": "2026-12-21T02:33:50.752327+00:00",
+      "ended_at": "2026-12-21T02:33:52.773879+00:00",
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost_usd": null
+    },
+    {
+      "agent_run_id": "ar_01MAB76B7H3RHK7T1EX78ASBH6",
+      "incident_id": "inc_01MAB76688ED7FAHYPMFFBZ5RR",
+      "agent_name": "diagnosis",
+      "status": "ok",
+      "started_at": "2026-12-21T02:34:17.925278+00:00",
+      "ended_at": "2026-12-21T02:34:18.975757+00:00",
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost_usd": null
+    },
+    {
+      "agent_run_id": "ar_01MAB76B7M66YR582ZA96ECZPD",
+      "incident_id": "inc_01MAB76688ED7FAHYPMFFBZ5RR",
+      "agent_name": "recovery",
+      "status": "ok",
+      "started_at": "2026-12-21T02:34:18.975799+00:00",
+      "ended_at": "2026-12-21T02:34:20.268067+00:00",
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost_usd": null
+    },
+    {
+      "agent_run_id": "ar_01MAB792NR58GJ82QJEH7YX3EW",
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "agent_name": "diagnosis",
+      "status": "ok",
+      "started_at": "2026-12-21T02:35:45.540976+00:00",
+      "ended_at": "2026-12-21T02:35:48.443353+00:00",
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost_usd": null
+    },
+    {
+      "agent_run_id": "ar_01MAB792NWTYHXMSJTG1K10FGM",
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "agent_name": "recovery",
+      "status": "ok",
+      "started_at": "2026-12-21T02:35:48.443423+00:00",
+      "ended_at": "2026-12-21T02:35:49.811855+00:00",
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost_usd": null
+    },
+    {
+      "agent_run_id": "ar_01MAB7A3K43GCF83V139WH65F6",
+      "incident_id": "inc_01MAB79VZ05GWM9S3AXBNW33G2",
+      "agent_name": "diagnosis",
+      "status": "ok",
+      "started_at": "2026-12-21T02:36:19.97357+00:00",
+      "ended_at": "2026-12-21T02:36:21.675301+00:00",
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost_usd": null
+    },
+    {
+      "agent_run_id": "ar_01MAB7A3K7NPJHJ6N8ZS7JM68G",
+      "incident_id": "inc_01MAB79VZ05GWM9S3AXBNW33G2",
+      "agent_name": "recovery",
+      "status": "ok",
+      "started_at": "2026-12-21T02:36:21.67534+00:00",
+      "ended_at": "2026-12-21T02:36:23.520112+00:00",
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost_usd": null
+    }
+  ],
+  "diagnoses": [
+    {
+      "diagnostic_id": "diag_01MAB75GCKJ2JHYMHKY0Z2KEMZ",
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "agent_run_id": "ar_01MAB75GCB32NQ6NMSNXMNS3ZX",
+      "hypotheses": [
+        {
+          "cause": "capacity",
+          "evidence_refs": [
+            "rqm_11"
+          ]
+        }
+      ],
+      "unknowns": [
+        "queue_depth_unavailable",
+        "configured_concurrency_limit_unavailable",
+        "baseline_health_unverified"
+      ],
+      "evidence_refs": [
+        "rqm_11"
+      ],
+      "created_at": "2026-12-21T02:33:52.785468+00:00"
+    },
+    {
+      "diagnostic_id": "diag_01MAB76B7R8JN8069FG7RP39RJ",
+      "incident_id": "inc_01MAB76688ED7FAHYPMFFBZ5RR",
+      "agent_run_id": "ar_01MAB76B7H3RHK7T1EX78ASBH6",
+      "hypotheses": [
+        {
+          "cause": "capacity",
+          "evidence_refs": [
+            "rqm_14"
+          ]
+        }
+      ],
+      "unknowns": [
+        "configured_concurrency_limit_unavailable",
+        "baseline_unavailable"
+      ],
+      "evidence_refs": [
+        "rqm_14"
+      ],
+      "created_at": "2026-12-21T02:34:20.278796+00:00"
+    },
+    {
+      "diagnostic_id": "diag_01MAB792P08TQ24NNJRVF6DTZV",
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "agent_run_id": "ar_01MAB792NR58GJ82QJEH7YX3EW",
+      "hypotheses": [
+        {
+          "cause": "capacity",
+          "evidence_refs": [
+            "rqm_23"
+          ]
+        }
+      ],
+      "unknowns": [
+        "queue_depth_unavailable",
+        "configured_concurrency_limit_unavailable",
+        "baseline_health_unverified"
+      ],
+      "evidence_refs": [
+        "rqm_23"
+      ],
+      "created_at": "2026-12-21T02:35:49.82272+00:00"
+    },
+    {
+      "diagnostic_id": "diag_01MAB7A3KBJQHCES37HTAV79EZ",
+      "incident_id": "inc_01MAB79VZ05GWM9S3AXBNW33G2",
+      "agent_run_id": "ar_01MAB7A3K43GCF83V139WH65F6",
+      "hypotheses": [
+        {
+          "cause": "capacity",
+          "evidence_refs": [
+            "rqm_26"
+          ]
+        }
+      ],
+      "unknowns": [
+        "configured_concurrency_limit_unavailable",
+        "baseline_unavailable"
+      ],
+      "evidence_refs": [
+        "rqm_26"
+      ],
+      "created_at": "2026-12-21T02:36:23.529504+00:00"
+    }
+  ],
+  "plans": [
+    {
+      "plan_id": "rp_01MAB75GCVRWR3SVZD9G5QPZNG",
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "agent_run_id": "ar_01MAB75GCEAV8M5GZTGA6YJ0N5",
+      "action": "bounded_queue_adjust",
+      "decided_by": "recovery_agent",
+      "decision": "select",
+      "policy_verdict": "allowed",
+      "policy_version": "w48-v1",
+      "created_at": "2026-12-21T02:33:52.792556+00:00"
+    },
+    {
+      "plan_id": "rp_01MAB792P687T0A5MTKR4H4E7W",
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "agent_run_id": "ar_01MAB792NWTYHXMSJTG1K10FGM",
+      "action": "bounded_queue_adjust",
+      "decided_by": "recovery_agent",
+      "decision": "select",
+      "policy_verdict": "allowed",
+      "policy_version": "w48-v1",
+      "created_at": "2026-12-21T02:35:49.827594+00:00"
+    }
+  ],
+  "reservations": [
+    {
+      "attempt_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "plan_id": "rp_01MAB75GCVRWR3SVZD9G5QPZNG",
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "status": "applied",
+      "reserved_at": "2026-12-21T02:33:52.79661+00:00",
+      "claimed_at": "2026-12-21T02:33:52.806144+00:00",
+      "completed_at": "2026-12-21T02:33:52.808215+00:00"
+    },
+    {
+      "attempt_id": "ra_01MAB792P687T0A5MTKR4H4E7X",
+      "plan_id": "rp_01MAB792P687T0A5MTKR4H4E7W",
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "status": "applied",
+      "reserved_at": "2026-12-21T02:35:49.831534+00:00",
+      "claimed_at": "2026-12-21T02:35:49.840188+00:00",
+      "completed_at": "2026-12-21T02:35:49.842139+00:00"
+    }
+  ],
+  "attempts": [
+    {
+      "attempt_id": "ra_01MAB75GCVRWR3SVZD9G5QPZNH",
+      "plan_id": "rp_01MAB75GCVRWR3SVZD9G5QPZNG",
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "action": "bounded_queue_adjust",
+      "action_enabled_at": "2026-12-21T02:33:52.808215+00:00",
+      "action_disabled_at": "2026-12-21T02:34:50.422264+00:00",
+      "validation_result": "worse",
+      "stop_reason": "worse",
+      "rollback_reason": "R2 적용 후 실제 처리 시간 초과율 증가(0.000 -> 0.201)",
+      "validated_at": "2026-12-21T02:34:50.422264+00:00",
+      "after_metrics": {
+        "errors": 0,
+        "p50_ms": 2547.964,
+        "p95_ms": 2566.347,
+        "timeouts": 53,
+        "error_rate": 0.200758,
+        "rejections": 0,
+        "r2_shed_rate": 0.0,
+        "timeout_rate": 0.200758,
+        "window_count": 3,
+        "evidence_refs": [],
+        "r2_shed_count": 0,
+        "r2_shed_known": true,
+        "accepted_count": 264,
+        "rejection_rate": 0.0,
+        "queue_depth_max": 19,
+        "assessment_state": "service_degraded",
+        "offered_requests": 264,
+        "reference_source": "baseline",
+        "valid_route_rate": 0.799242,
+        "actual_error_rate": 0.0,
+        "non_r2_rejections": 0,
+        "validation_detail": "R2 적용 후 실제 처리 시간 초과율 증가(0.000 -> 0.201)",
+        "actual_failure_rate": 0.200758,
+        "sustained_healthy_s": 0,
+        "non_r2_rejection_rate": 0.0,
+        "valid_completed_count": 211,
+        "valid_completed_per_s": 7.033333
+      }
+    },
+    {
+      "attempt_id": "ra_01MAB792P687T0A5MTKR4H4E7X",
+      "plan_id": "rp_01MAB792P687T0A5MTKR4H4E7W",
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "action": "bounded_queue_adjust",
+      "action_enabled_at": "2026-12-21T02:35:49.842139+00:00",
+      "action_disabled_at": null,
+      "validation_result": "pending",
+      "stop_reason": null,
+      "rollback_reason": null,
+      "validated_at": null,
+      "after_metrics": null
+    }
+  ],
+  "outcomes": [
+    {
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "final_mode": "unresolved",
+      "responder_type": "agent",
+      "mttr_s": 64,
+      "offered_requests": 264,
+      "verified_route_count": 211,
+      "closed_at": "2026-12-21T02:34:50.422264+00:00"
+    }
+  ],
+  "server_metrics": [
+    {
+      "metric_id": 1,
+      "window_at": "2026-12-21T02:31:40+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 63.586,
+      "internal_p95_ms": 7.467,
+      "upstream_p95_ms": 50.603,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 2,
+      "window_at": "2026-12-21T02:31:50+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 62.615,
+      "internal_p95_ms": 7.016,
+      "upstream_p95_ms": 50.32,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 3,
+      "window_at": "2026-12-21T02:32:00+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 62.378,
+      "internal_p95_ms": 7.007,
+      "upstream_p95_ms": 50.263,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 4,
+      "window_at": "2026-12-21T02:32:10+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 62.642,
+      "internal_p95_ms": 6.961,
+      "upstream_p95_ms": 50.549,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 5,
+      "window_at": "2026-12-21T02:32:20+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 62.519,
+      "internal_p95_ms": 6.943,
+      "upstream_p95_ms": 50.371,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 6,
+      "window_at": "2026-12-21T02:32:30+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 62.689,
+      "internal_p95_ms": 7.072,
+      "upstream_p95_ms": 50.238,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 7,
+      "window_at": "2026-12-21T02:32:40+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 2062.846,
+      "internal_p95_ms": 2007.292,
+      "upstream_p95_ms": 50.589,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 8,
+      "window_at": "2026-12-21T02:32:50+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 3188.233,
+      "internal_p95_ms": 3133.292,
+      "upstream_p95_ms": 50.375,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 9,
+      "window_at": "2026-12-21T02:33:00+00:00",
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 4444.001,
+      "internal_p95_ms": 4388.82,
+      "upstream_p95_ms": 50.792,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 10,
+      "window_at": "2026-12-21T02:33:10+00:00",
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 5485.963,
+      "internal_p95_ms": 5424.814,
+      "upstream_p95_ms": 53.27,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 11,
+      "window_at": "2026-12-21T02:33:20+00:00",
+      "incident_id": "inc_01MAB759MM8CQ4A4340A2G9F1S",
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 6738.346,
+      "internal_p95_ms": 6662.061,
+      "upstream_p95_ms": 56.23,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 12,
+      "window_at": "2026-12-21T02:33:30+00:00",
+      "incident_id": "inc_01MAB76688ED7FAHYPMFFBZ5RR",
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 7797.014,
+      "internal_p95_ms": 7697.259,
+      "upstream_p95_ms": 54.713,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 13,
+      "window_at": "2026-12-21T02:33:40+00:00",
+      "incident_id": "inc_01MAB76688ED7FAHYPMFFBZ5RR",
+      "offered_requests": 87,
+      "accepted_count": 87,
+      "valid_completed_count": 87,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 8935.251,
+      "internal_p95_ms": 8836.322,
+      "upstream_p95_ms": 56.743,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 14,
+      "window_at": "2026-12-21T02:33:50+00:00",
+      "incident_id": "inc_01MAB76688ED7FAHYPMFFBZ5RR",
+      "offered_requests": 89,
+      "accepted_count": 89,
+      "valid_completed_count": 29,
+      "rejections": 0,
+      "timeouts": 60,
+      "errors": 0,
+      "p95_ms": 9259.754,
+      "internal_p95_ms": 9058.317,
+      "upstream_p95_ms": 52.544,
+      "queue_depth_max": 20
+    },
+    {
+      "metric_id": 15,
+      "window_at": "2026-12-21T02:34:00+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 71,
+      "rejections": 0,
+      "timeouts": 17,
+      "errors": 0,
+      "p95_ms": 2566.347,
+      "internal_p95_ms": 2509.53,
+      "upstream_p95_ms": 50.407,
+      "queue_depth_max": 19
+    },
+    {
+      "metric_id": 16,
+      "window_at": "2026-12-21T02:34:10+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 70,
+      "rejections": 0,
+      "timeouts": 18,
+      "errors": 0,
+      "p95_ms": 2565.815,
+      "internal_p95_ms": 2509.262,
+      "upstream_p95_ms": 50.305,
+      "queue_depth_max": 18
+    },
+    {
+      "metric_id": 17,
+      "window_at": "2026-12-21T02:34:20+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 70,
+      "rejections": 0,
+      "timeouts": 18,
+      "errors": 0,
+      "p95_ms": 2564.461,
+      "internal_p95_ms": 2508.169,
+      "upstream_p95_ms": 50.532,
+      "queue_depth_max": 18
+    },
+    {
+      "metric_id": 18,
+      "window_at": "2026-12-21T02:34:30+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 71,
+      "rejections": 0,
+      "timeouts": 17,
+      "errors": 0,
+      "p95_ms": 2566.747,
+      "internal_p95_ms": 2508.56,
+      "upstream_p95_ms": 50.278,
+      "queue_depth_max": 18
+    },
+    {
+      "metric_id": 19,
+      "window_at": "2026-12-21T02:34:40+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 73,
+      "rejections": 0,
+      "timeouts": 15,
+      "errors": 0,
+      "p95_ms": 3635.243,
+      "internal_p95_ms": 3362.745,
+      "upstream_p95_ms": 50.247,
+      "queue_depth_max": 18
+    },
+    {
+      "metric_id": 20,
+      "window_at": "2026-12-21T02:34:50+00:00",
+      "incident_id": null,
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 3938.824,
+      "internal_p95_ms": 3881.821,
+      "upstream_p95_ms": 50.664,
+      "queue_depth_max": 18
+    },
+    {
+      "metric_id": 21,
+      "window_at": "2026-12-21T02:35:00+00:00",
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 5073.247,
+      "internal_p95_ms": 5016.244,
+      "upstream_p95_ms": 51.085,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 22,
+      "window_at": "2026-12-21T02:35:10+00:00",
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 6230.962,
+      "internal_p95_ms": 6166.644,
+      "upstream_p95_ms": 53.206,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 23,
+      "window_at": "2026-12-21T02:35:20+00:00",
+      "incident_id": "inc_01MAB78YATNWT9B1SMQDXKRN90",
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 7296.783,
+      "internal_p95_ms": 7206.626,
+      "upstream_p95_ms": 54.603,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 24,
+      "window_at": "2026-12-21T02:35:30+00:00",
+      "incident_id": "inc_01MAB79VZ05GWM9S3AXBNW33G2",
+      "offered_requests": 88,
+      "accepted_count": 88,
+      "valid_completed_count": 88,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 8461.823,
+      "internal_p95_ms": 8351.358,
+      "upstream_p95_ms": 55.884,
+      "queue_depth_max": null
+    },
+    {
+      "metric_id": 25,
+      "window_at": "2026-12-21T02:35:40+00:00",
+      "incident_id": "inc_01MAB79VZ05GWM9S3AXBNW33G2",
+      "offered_requests": 87,
+      "accepted_count": 87,
+      "valid_completed_count": 87,
+      "rejections": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "p95_ms": 9426.426,
+      "internal_p95_ms": 9298.458,
+      "upstream_p95_ms": 59.825,
+      "queue_depth_max": 0
+    },
+    {
+      "metric_id": 26,
+      "window_at": "2026-12-21T02:35:50+00:00",
+      "incident_id": "inc_01MAB79VZ05GWM9S3AXBNW33G2",
+      "offered_requests": 89,
+      "accepted_count": 89,
+      "valid_completed_count": 22,
+      "rejections": 0,
+      "timeouts": 67,
+      "errors": 0,
+      "p95_ms": 9442.046,
+      "internal_p95_ms": 2498.463,
+      "upstream_p95_ms": 50.428,
+      "queue_depth_max": 19
+    }
+  ]
+}
