@@ -71,6 +71,10 @@ class RecentFestivalQuery(BaseModel):
     page_size: int = Field(default=20, ge=1, le=50)
 
 
+class PopularFestivalQuery(RecentFestivalQuery):
+    pass
+
+
 class DiscoverFestivalQuery(BaseModel):
     region: RegionCode | Literal["ALL"] = "ALL"
     page: int = Field(default=1, ge=1)
@@ -130,6 +134,21 @@ class RecentFestivalPage(MockResponse):
     total: int
     page: int
     page_size: int
+
+
+class PopularFestivalItem(FestivalListItem):
+    views_7d: int = 0
+    favorites_7d: int = 0
+
+
+class PopularFestivalPage(MockResponse):
+    is_mock: bool = True
+    items: list[PopularFestivalItem]
+    window: Literal["7d"] = "7d"
+    total: int
+    page: int
+    page_size: int
+    fallback: Literal["recent"] | None = None
 
 
 class DiscoverFestivalPage(FestivalPage):

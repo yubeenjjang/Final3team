@@ -7,6 +7,7 @@ import { FestivalCarousel } from "./FestivalCarousel";
 import {
   DEFAULT_STATUSES,
   listFestivals,
+  listPopularFestivals,
   listRecommendedFestivals,
   type FestivalListItem,
   type ListFestivalsQuery,
@@ -21,6 +22,7 @@ export function FeaturedFestivals({
   moreHref = "/festivals/all?section=popular",
   sort,
   personalized = false,
+  popular = false,
 }: {
   title?: string;
   status?: ListFestivalsQuery["status"];
@@ -28,8 +30,10 @@ export function FeaturedFestivals({
   moreHref?: string;
   sort?: ListFestivalsQuery["sort"];
   personalized?: boolean;
+  popular?: boolean;
 } = {}) {
   const [items, setItems] = useState<FestivalListItem[] | null>(null);
+  const [recentFallback, setRecentFallback] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -37,16 +41,21 @@ export function FeaturedFestivals({
     const controller = new AbortController();
     const request = personalized
       ? listRecommendedFestivals({ page: 1, page_size: 4 }, controller.signal)
-      : listFestivals({ status, sort, page: 1, page_size: 4 }, controller.signal);
+      : popular
+        ? listPopularFestivals({ page: 1, page_size: 4 }, controller.signal)
+        : listFestivals({ status, sort, page: 1, page_size: 4 }, controller.signal);
     request
       .then((result) => {
-        if (!controller.signal.aborted) setItems(result.items.slice(0, 4));
+        if (!controller.signal.aborted) {
+          setItems(result.items.slice(0, 4));
+          setRecentFallback(popular && "fallback" in result && result.fallback === "recent");
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [attempt, personalized, sort, status]);
+  }, [attempt, personalized, popular, sort, status]);
 
   return (
     <section aria-labelledby="featured-title">
@@ -54,6 +63,11 @@ export function FeaturedFestivals({
         <h2 id="featured-title" className="flex items-center gap-2 text-base font-extrabold tracking-tight text-ink">
           <span className="h-4 w-1 rounded-chip bg-brand" aria-hidden="true" />
           {title}
+          {recentFallback && (
+            <span className="rounded-chip bg-surface-muted px-2 py-0.5 text-[11px] font-semibold text-muted">
+              최근 등록순
+            </span>
+          )}
         </h2>
         <Link href={moreHref} className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-muted hover:text-brand">
           {moreLabel} <ChevronRight size={14} aria-hidden="true" />
