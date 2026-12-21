@@ -78,6 +78,7 @@ export function FestivalExploreView({
 
   const [items, setItems] = useState<FestivalListItem[]>([]);
   const [popularItems, setPopularItems] = useState<FestivalListItem[]>([]);
+  const [popularFallback, setPopularFallback] = useState<"recent" | null>(null);
   const [personalItems, setPersonalItems] = useState<FestivalListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -118,6 +119,9 @@ export function FestivalExploreView({
         setItems(res.items);
         setTotal(res.total);
         setPage(res.page);
+        if (popular) {
+          setPopularFallback("fallback" in res && res.fallback === "recent" ? "recent" : null);
+        }
       } catch (error) {
         if (!active || (error instanceof Error && error.name === "AbortError")) {
           return;
@@ -152,9 +156,15 @@ export function FestivalExploreView({
     }
     const controller = new AbortController();
     listPopularFestivals({ region, page: 1, page_size: 4 }, controller.signal)
-      .then((result) => setPopularItems(result.items.slice(0, 4)))
+      .then((result) => {
+        setPopularItems(result.items.slice(0, 4));
+        setPopularFallback(result.fallback);
+      })
       .catch((error) => {
-        if (!(error instanceof Error && error.name === "AbortError")) setPopularItems([]);
+        if (!(error instanceof Error && error.name === "AbortError")) {
+          setPopularItems([]);
+          setPopularFallback(null);
+        }
       });
     return () => controller.abort();
   }, [mode, region, reloadTick]);
@@ -243,6 +253,10 @@ export function FestivalExploreView({
     .map((key, index) => ({
       key,
       ...FESTIVAL_SECTION_CONFIG[key],
+      description:
+        key === "popular" && popularFallback === "recent"
+          ? "인기 지표 집계 중이라 최근 등록순으로 보여드려요."
+          : FESTIVAL_SECTION_CONFIG[key].description,
       items: key === "popular"
         ? popularItems
         : key === "personal"
@@ -268,7 +282,9 @@ export function FestivalExploreView({
         }
         subtitle={
           mode === "list"
-            ? "원하는 조건으로 축제를 살펴보세요!"
+            ? popular && popularFallback === "recent"
+              ? "참여 지표가 모여 최근 등록순으로 보여드려요."
+              : "원하는 조건으로 축제를 살펴보세요!"
             : "지금 열리는 축제부터, 나에게 딱 맞는 축제까지!"
         }
         aside={
