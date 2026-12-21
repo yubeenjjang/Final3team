@@ -2568,7 +2568,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 #### 7-2-3. 친구 API (A43–A50)
 
-**동작 규칙** — A43–A50은 `AUTH_PROVIDER=db`면 PostgreSQL, 기본은 mock 모드이다. A43은 사용자별 최근 60초에 20회까지 허용하며 Redis 연동 전에는 API 프로세스 메모리에 횟수를 보관한다. A47은 1페이지부터 20건씩 반환한다. A48은 친구 관계를 삭제하면서 두 사람의 1:1 방을 닫는다. 두 참가자는 이전 대화를 읽을 수 있다. 다시 친구가 된 뒤 A67을 호출하면 두 사람이 입장 상태인 기존 방을 재개하며, 이전 대화가 다시 보이는 것은 의도된 동작이다. A50은 실제 차단 삭제가 끝나면 채팅 연동 함수 `notify_chat_unblocked`를 호출한다. A49로 차단한 방은 계속 닫아 두며, 차단 해제(A50)와 재친구 이후 A67에서 새 방을 만든다.
+**동작 규칙** — A43–A50은 `AUTH_PROVIDER=db`면 PostgreSQL, 기본은 mock 모드이다. A43은 사용자별 최근 60초에 20회까지 허용하며 Redis 연동 전에는 API 프로세스 메모리에 횟수를 보관한다. A47은 1페이지부터 20건씩 반환한다. A48은 친구 관계를 삭제하면서 운영자 조치 이력이 없는 `active` 1:1 방을 닫는다. 두 참가자는 이전 대화를 읽을 수 있다. 다시 친구가 된 뒤 A67을 호출하면 친구 삭제로 닫혔고 두 사람이 입장 상태인 방을 재개한다. 운영자가 신고 처리(A77)로 정한 읽기 전용 상태는 친구 삭제와 재친구 이후에도 유지된다. A50은 실제 차단 삭제가 끝나면 채팅 연동 함수 `notify_chat_unblocked`를 호출한다. A49로 차단한 방은 계속 닫아 두며, 차단 해제(A50)와 재친구 이후 A67에서 새 방을 만든다.
 
 | API | 요청 | 응답 | 권한·규칙 | 오류 |
 |---|---|---|---|---|
@@ -2577,7 +2577,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | **A45** `GET /api/v1/me/friend-requests` | 쿼리 `box`: `received`(기본)·`sent` | `{items[] {request_id, user_id, display_name, status, created_at}}` | user, 당사자만(RLS, T33c) | 401 |
 | **A46** `POST /api/v1/friend-requests/{request_id}/{action}` | `action`: `accept`·`reject`(받은 사람) / `cancel`(보낸 사람) | 200 `{request_id, status}` | 정해진 사람만. `accept`는 **한 트랜잭션**으로 신청 상태 변경 + `friendships` 1행(작은 ID가 `user_a`) | 401 / 403 / 404 / 409 `REQUEST_NOT_PENDING` |
 | **A47** `GET /api/v1/me/friends` | `page` | `{items[] {user_id, display_name, since}}` | user, 당사자만 | 401 |
-| **A48** `DELETE /api/v1/me/friends/{user_id}` | — | 204 (친구가 아니어도 204, 멱등) | user. 같은 트랜잭션에서 1:1 방을 `closed`로 전환한다. 두 참가자는 이전 대화만 읽을 수 있다. 재친구 뒤 A67에서 같은 방을 재개한다. 차단으로 닫힌 방은 계속 닫힌 채 유지한다. | 401 |
+| **A48** `DELETE /api/v1/me/friends/{user_id}` | — | 204 (친구가 아니어도 204, 멱등) | user. 같은 트랜잭션에서 운영자 조치 이력이 없는 `active` 1:1 방을 `closed`로 전환한다. 두 참가자는 이전 대화를 읽을 수 있다. 운영자가 읽기 전용으로 만든 방과 차단으로 닫힌 방의 상태는 보존한다. 재친구 뒤 같은 방을 재개하는 조건은 A67을 따른다. | 401 |
 | **A49** `PUT /api/v1/me/blocks/{user_id}` | — | 200 `{blocked: true}` | user. **한 트랜잭션**: 차단 추가 + 친구 관계 삭제 + 대기 중 신청 `cancelled`. 차단당한 사람은 차단 사실을 볼 수 없음(T33d). 두 사람의 1:1 방은 `closed`로 전환하고 차단 해제 뒤에도 닫힌 채 유지. 다시 대화하려면 새 방에서 시작(A50·A67). 공동 단체방·동행방은 남음(서로의 메시지 숨김은 범위 밖) | 401 / 422(자기 자신) |
 | **A50** `DELETE /api/v1/me/blocks/{user_id}` | — | 204 | user. 차단을 풀어도 친구 관계는 자동 복원하지 않으며 **기존 1:1 방은 닫힌 채 유지**. 다시 친구가 된 뒤 새 방에서 대화를 시작(A67) | 401 |
 
@@ -2725,14 +2725,14 @@ A57의 글 필드는 `items[]` 안에 있으며, A59는 글 한 건과 본인 �
 
 **동작 규칙** — A66–A73 및 WebSocket을 구현했다. `AUTH_PROVIDER=db`는 007·016·021_chat과 RLS를 사용하며 기본값은 모의이다. 연결 표와 브로드캐스트는 단일 서버 메모리를 사용한다. A69는 정의되지 않은 동작에 `404 NOT_FOUND`를 반환한다. 실제 WebSocket 서버 실행과 연동 함수는 [채팅 구현 명세](../../backend/Doc/chat/SPEC.md)를 따른다.
 
-친구 삭제(A48)로 닫힌 1:1 방은 두 참가자가 이전 대화를 읽을 수 있으며, WebSocket에서 새 메시지를 보내면 `FORBIDDEN`을 반환한다. 다시 친구가 된 뒤 A67을 호출하면 두 참가자가 `joined` 상태인 기존 방이 `active`로 돌아간다. 이전 대화와 읽음 위치를 보존하는 것이 의도된 동작이다. 퇴장한 멤버가 있거나 차단으로 닫힌 방은 계속 닫힌 채 유지하며, 다시 대화를 시작할 때 새 방을 만든다.
+친구 삭제(A48)로 닫힌 1:1 방은 두 참가자가 이전 대화를 읽을 수 있으며, WebSocket에서 새 메시지를 보내면 `FORBIDDEN`을 반환한다. 다시 친구가 된 뒤 A67을 호출하면 친구 삭제로 닫혔고 두 참가자가 `joined` 상태인 방이 `active`로 돌아간다. 기존 대화와 읽음 위치를 보존한다. 운영자 조치로 읽기 전용이 된 방은 A67로 다시 열어도 기존 ID와 읽기 전용 상태를 유지한다. 이전 버전에서 방 상태가 바뀌었더라도 읽기 전용 처리 시각이 남아 있으면 재개 및 새 메시지 전송을 거부한다. 퇴장한 멤버가 있거나 차단으로 닫힌 방은 계속 닫힌 채 유지하며, 다시 대화를 시작할 때 새 방을 만든다.
 
 정기 작업이 30일 지난 친구 채팅과 종료 72시간이 지난 동행방의 메시지 본문을 비우고 삭제 시각을 기록한다. DB는 메시지 순서를 보존한다.
 
 | API | 요청 | 응답 | 권한·규칙 | 오류 |
 |---|---|---|---|---|
 | **A66** `GET /api/v1/me/chat-rooms` | `filter`: `all`·`companion`·`friend`·`past` | `{items[] {room_id, room_type, name, status, last_message_at, unread_count, my_status}}` — 없으면 `items:[]` + `empty_hint`("동행을 찾거나 친구를 추가해 보세요", FR-COM20) | user, 내가 `invited`·`joined`인 방만(RLS) | 401 |
-| **A67** `POST /api/v1/chat-rooms` | 1:1 `{type:"direct", friend_id}` / 단체 `{type:"friend_group", name(1–40), invitee_ids[2–19]}` | 201 `{room_id}` (이미 열린 1:1 방을 반환하거나 기존 방을 재개하면 **200 + 기존 `room_id`**) | user. **실제 친구만**(`friendships`), 차단 관계 제외(FR-COM14·15). 친구 삭제로 닫힌 방은 두 사람이 `joined`이면 기존 대화와 함께 재개한다. 차단으로 닫힌 방에 대해서는 재친구 뒤 새 방을 만든다. 단체방은 만든 사람이 방장, 나머지는 `invited` | 401 / 403 `NOT_FRIENDS`·`BLOCKED` / 422 |
+| **A67** `POST /api/v1/chat-rooms` | 1:1 `{type:"direct", friend_id}` / 단체 `{type:"friend_group", name(1–40), invitee_ids[2–19]}` | 새 방이면 201 `{room_id}`. 기존 1:1 방을 그대로 반환하거나 재개하면 200 `{room_id}` | user. **실제 친구만**(`friendships`), 차단 관계 제외(FR-COM14·15). 친구 삭제로 닫힌 방만 두 사람이 `joined`이면 재개한다. 운영자가 읽기 전용으로 만든 방은 상태를 유지한 채 반환한다. 차단으로 닫힌 방에 대해서는 재친구 뒤 새 방을 만든다. 단체방은 만든 사람이 방장, 나머지는 `invited` | 401 / 403 `NOT_FRIENDS`·`BLOCKED` / 422 |
 | **A68** `POST /api/v1/chat-rooms/{room_id}/invitations` | `{invitee_ids[]}` | 200 | 단체방 **방장만**, 친구만, 동행방에는 초대 불가(FR-COM08). 초대 알림 | 401 / 403 / 409 |
 | **A69** `POST /api/v1/chat-rooms/{room_id}/{action}` | `accept`·`decline`(초대받은 사람) / `leave`(멤버) | 200 `{room_id, my_status}` | `accept` 하면 그때부터(`joined_at`) 메시지가 보임 — **이전 메시지는 안 보임**(FR-COM16, T38f). 방장이 나가면 **가장 먼저 들어온 멤버가 방장**(FR-COM17). 동행방은 `leave` 대신 신청 취소·종료 흐름 | 401 / 403 / 404 `NOT_FOUND`(지원하지 않는 동작) / 409 |
 | **A70** `PATCH /api/v1/chat-rooms/{room_id}` | `{name}` | 200 | 단체방 방장만(FR-COM17) | 401 / 403 / 422 |
@@ -2840,7 +2840,7 @@ A68 초대와 A70 이름 변경의 성공 응답(200) 본문은 아래와 같다
 
 이벤트 종류와 알림 내용의 `type`은 위 메시지 표의 두 항목을 각각 가리킨다.
 
-- **전송 처리 순서:** ① 멤버·차단·방 상태 확인 → ② 한 트랜잭션에서 `chat_rooms.last_seq + 1`로 순서 발급 + `chat_messages` 저장 → ③ commit 성공 뒤 `ack` → ④ Redis 최근 메시지 갱신·Pub/Sub 발행. 같은 `client_message_id` 재전송은 DB UNIQUE(T38b)로 **처음 저장된 메시지의 `ack`를 다시** 보냄(중복 저장 없음). Redis 실패는 전송 성공에 영향 없음(읽을 때 DB로).
+- **전송 처리 순서** ① 멤버 자격과 1:1 차단 여부를 확인한다. ② 같은 `client_message_id`로 이미 저장된 메시지는 기존 `ack`를 반환한다(DB UNIQUE, T38b). ③ 새 메시지는 방이 `active`여야 하며, 1:1 방은 운영자 조치 이력이 없고 두 참가자가 입장 중인 현재 친구여야 한다. 친구 관계가 없거나 차단 상태면 `FORBIDDEN`을 반환한다. 이전 버전에서 친구 삭제 뒤 `active`로 남은 방에도 같은 조건을 적용한다. ④ 한 트랜잭션에서 `chat_rooms.last_seq + 1`로 순서를 발급하고 `chat_messages`에 저장한다. ⑤ commit 성공 뒤 `ack`를 보내고 Redis 최근 메시지 갱신·Pub/Sub 발행을 한다. Redis 실패 시 조회는 DB를 사용한다.
 - 전송 제한: 사람당 초당 5개·방당 초당 20개(초기값, 8-4). 사용자 대화는 AI·RAG에 넣지 않음(5.20).
 
 #### 7-2-6. 알림·신고·마이페이지·탈퇴·비밀번호 변경 (A74–A80·A82)
