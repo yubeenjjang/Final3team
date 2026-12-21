@@ -1,21 +1,32 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import re
 from typing import Literal
 
-from sqlalchemy import RowMapping, case, func, literal, or_, select
+from sqlalchemy import Column, Date, Integer, MetaData, RowMapping, Table, Text, case, func, literal, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
 from api.ingestion.festivals.normalize import KST, TOURAPI_CATEGORIES
 from api.ingestion.festivals.store import FESTIVAL_SOURCES, FESTIVALS, SOURCE_ID
 from api.schemas.festivals import (
     DiscoverFestivalPage, FestivalDetail, FestivalListItem, FestivalPage, FestivalQuery,
-    RecentFestivalItem, RecentFestivalPage, RegionCode,
+    PopularFestivalItem, PopularFestivalPage, RecentFestivalItem, RecentFestivalPage, RegionCode,
 )
 from api.services.admin_festivals import ADMIN_IMAGE_CREDIT, ADMIN_SOURCE_ID
 from shared.db.session import user_db_session
 
 _F = FESTIVALS.c
 _SOURCE = FESTIVAL_SOURCES.c
+_ENGAGEMENT_META = MetaData()
+FESTIVAL_ENGAGEMENT_DAILY = Table(
+    "festival_engagement_daily",
+    _ENGAGEMENT_META,
+    Column("festival_id", Text, primary_key=True),
+    Column("day", Date, primary_key=True),
+    Column("detail_views", Integer, nullable=False),
+    Column("favorites_added", Integer, nullable=False),
+)
+_E = FESTIVAL_ENGAGEMENT_DAILY.c
+POPULAR_MIN_ENGAGEMENT = 20
 _PUBLIC = (
     _F.source_class_level2.in_(tuple(TOURAPI_CATEGORIES)),
     _F.review_status == "approved", _F.published_at.is_not(None),
@@ -150,6 +161,80 @@ async def list_recent_festivals(
                 **_response_values(row), "published_at": row.published_at.astimezone(KST),
             }) for row in rows.mappings()]
     return RecentFestivalPage(items=items, total=total, page=page, page_size=page_size, is_mock=False)
+
+
+async def list_popular_festivals(
+    region: RegionCode | Literal["ALL"], page: int, page_size: int,
+) -> PopularFestivalPage:
+    today = datetime.now(KST).date()
+    window_start = today - timedelta(days=6)
+    status = _event_status(today)
+    popular_filters = [*_PUBLIC, status.in_(("upcoming", "ongoing"))]
+    recent_filters = [*_PUBLIC, status.not_in(("cancelled", "ended"))]
+    if region != "ALL":
+        popular_filters.append(_F.region_code == region)
+        recent_filters.append(_F.region_code == region)
+
+    engagement = (
+        select(
+            _E.festival_id,
+            func.coalesce(func.sum(_E.detail_views), 0).label("views_7d"),
+            func.coalesce(func.sum(_E.favorites_added), 0).label("favorites_7d"),
+        )
+        .where(_E.day >= window_start, _E.day <= today)
+        .group_by(_E.festival_id)
+        .subquery("eng")
+    )
+    views_col = func.coalesce(engagement.c.views_7d, 0)
+    favorites_col = func.coalesce(engagement.c.favorites_7d, 0)
+
+    offset = (page - 1) * page_size
+    items: list[PopularFestivalItem] = []
+    fallback: Literal["recent"] | None = None
+    async with user_db_session(user_id=None) as db:
+        await db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        total_engagement = (
+            await db.execute(
+                select(func.coalesce(func.sum(views_col + favorites_col), 0))
+                .select_from(FESTIVALS.outerjoin(engagement, engagement.c.festival_id == _F.festival_id))
+                .where(*popular_filters)
+            )
+        ).scalar_one()
+
+        if int(total_engagement) < POPULAR_MIN_ENGAGEMENT:
+            fallback = "recent"
+            active_filters = recent_filters
+            order_by = (_F.published_at.desc(), _F.festival_id.asc())
+        else:
+            active_filters = popular_filters
+            order_by = (
+                (views_col + favorites_col).desc(),
+                favorites_col.desc(),
+                views_col.desc(),
+                _F.published_at.desc(),
+                _F.festival_id.asc(),
+            )
+
+        total = (await db.execute(select(func.count()).select_from(FESTIVALS).where(*active_filters))).scalar_one()
+        if offset < total:
+            rows = await db.execute(
+                select(
+                    *_list_columns(status),
+                    views_col.label("views_7d"),
+                    favorites_col.label("favorites_7d"),
+                )
+                .select_from(FESTIVALS.outerjoin(engagement, engagement.c.festival_id == _F.festival_id))
+                .where(*active_filters)
+                .order_by(*order_by)
+                .offset(offset)
+                .limit(page_size)
+            )
+            items = [PopularFestivalItem.model_validate(_response_values(row)) for row in rows.mappings()]
+
+    return PopularFestivalPage(
+        items=items, window="7d", total=total, page=page, page_size=page_size,
+        fallback=fallback, is_mock=False,
+    )
 
 
 async def list_discover_festivals(

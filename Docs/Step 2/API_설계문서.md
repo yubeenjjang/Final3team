@@ -2494,7 +2494,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 - `충분`인 유형마다 추천 또는 보류 한 건을 기록한다. 같은 경험이 여러 유형의 기준을 각각 충족하면 모두 추천할 수 있다.
 - 서버는 활동·중심·판단 인용을 공백 정리 후 공식 원문에서 확인한다. 원문과 불일치한 인용이 있으면 해당 유형을 제외한다. JSON 형식·유형·단계·추천과 보류의 관계가 올바른 응답에서만 판정 행을 저장한다.
 - 정기 작업 `classify_five_types`는 축제 수집 다음 순서에 KST 매일 06시 회차로 실행한다. 공개된 진행·예정 축제·공연·행사(EV01~03) 중 v1.7 판정이 없는 행사가 대상이다. 기본은 꺼져 있으며 `FIVE_TYPES_AUTO=true`와 `OPENAI_API_KEY` 설정이 필요하다. `FIVE_TYPES_DAILY_MAX_CALLS` 기본값은 30이다. 모델은 `FIVE_TYPES_MODEL`로 바꿀 수 있으며 기본값은 `gpt-6.2-sol`이다.
-- A38은 저장된 판정을 사용한다. 축제에 v1.7 판정이 있으면 v1.7만 사용하고, 유형별 최신 판정이 `recommended`인 경우에만 노출한다. v1.7 판정이 없는 축제는 기존 추천·조건부 판정을 사용할 수 있다.
+- A38은 LLM 호출 없이 계산한 규칙 점수기 `nol-types-v1`의 유형별 최신 판정을 사용한다. 막힘은 `excluded`로 저장한다. 반려견은 동반 허용·공원·시설을 확인할 수 있는 원문 인용 근거가 없으면 `below`로 저장한다. 그 밖은 `recommended`로 저장하고 `recommended`인 경우에만 노출한다. 판정은 `python -m api.recommend.nol_types.cli`로 저장한다. 기존 v1.7 판정은 보관하며 A38 조회 대상에서 제외한다.
 
 #### 7-2-2. 추천 API (A36–A41)
 
@@ -2502,7 +2502,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 |---|---|---|---|---|
 | **A36** `GET /api/v1/me/festival-preferences` | — | `{scenarios[], onboarding_status, updated_at}` (행이 없으면 `onboarding_status:"pending"`) | user, 본인만(RLS, T29e) | 401 |
 | **A37** `PUT /api/v1/me/festival-preferences` | `{scenarios: [5개 중 0–5개], skip: bool}` — 반려견은 `scenarios`에 `pet`으로 | 200 A36과 같은 모양 | user. `skip=true` 또는 빈 배열 → `skipped`(FR-REC04), 1개 이상 → `completed`. 바꾸면 다음 A38부터 다시 계산(FR-REC05) | 401 / 422(모르는 값 — DB도 거부, T29a) |
-| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. KST 기준 진행 중인 축제를 먼저, 예정 축제는 시작일이 가까운 순으로 정렬하고 `festival_id`로 순서를 확정한다. `recommendation_reason`은 확인된 인용을 사용한 고정 문구다. 예: "공식 안내에 '야간 포토존 운영'이 있어요". 일치 축제가 없으면 `items:[]`, `fallback:"all_festivals"`(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
+| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. 원점수(`answers.raw_score`)가 큰 순으로 정렬한다. 여러 유형을 고르면 필터를 통과한 후보의 유형별 순위 백분위 중 가장 큰 값을 사용한다. 동률이면 KST 기준 진행 중 먼저 → 예정 시작일이 가까운 순 → `festival_id` 순이다. `score`는 가장 높은 순위를 준 유형의 0~100 표시용 점수(원점수 반올림, 100 상한)다. `recommendation_reason`은 그 유형의 문장부터 중복 없이 최대 3개를 담는다. 예를 들면 "공식 안내에 '에어바운스'가 있어요", "지하철역에서 약 350m 거리예요". `date_from`이 `date_to`보다 늦거나 두 날짜 차이가 366일을 넘으면 422를 반환한다. 일치 축제가 없으면 `items:[]`, `fallback:"all_festivals"`(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
 | **A39** `GET /api/v1/festivals/popular` | `region` · `page` | `{items[] {…카드 필드, views_7d, favorites_7d}, window:"7d", fallback}` | 공개. 최근 7일 `festival_engagement_daily` 합. **사람 1명 하루 1회**만 셈(Redis `eng:{festival_id}:{day}`에 세션 HMAC 집합 → 하루 끝에 숫자만 DB로, 테스트·봇 User-Agent 제외). 지표가 20건 미만이면 `fallback:"recent"`로 A41 목록 | 422 |
 | **A40** `GET /api/v1/festivals/discover` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) · `seed`(선택) | `{items[] {…A02 카드 필드}, seed, total, page, page_size, is_mock}` | 공개. A41과 같은 공개 조건으로 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `md5(seed \|\| ':' \|\| festival_id)` 오름차순, 동률이면 `festival_id` 오름차순. 다음 페이지에 응답의 `seed`를 보내 같은 순서를 유지한다(FR-REC11). 범위를 넘으면 `items: []` | 422 `VALIDATION_ERROR` |
 | **A41** `GET /api/v1/festivals/recent` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) | `{items[] {…A02 카드 필드, published_at}, total, page, page_size, is_mock}` | 공개. 승인·게시된 축제 중 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `festivals.published_at` 최신순(KST로 응답), 같은 시각이면 `festival_id` 오름차순. 재수집해도 최초 공개일 유지(FR-REC13) | 422 |
@@ -2525,11 +2525,11 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 | 필드 | 위치 | 타입 | 필수 | 제약·설명 |
 |---|---|---|---|---|
-| `region` | query | string | 아니요 | 시·도 코드, 2-1절. A40은 `ALL`도 허용하며 기본 `ALL` |
+| `region` | query | string | 아니요 | 시·도 코드, 2-1절. A38·A40은 `ALL`도 허용하며 기본 `ALL` |
 | `page` | query | int | 아니요 | 조회할 페이지 번호. A40은 1 이상, 기본 1 |
 | `scenarios` | query | string | A38 선택 | 비로그인일 때 쉼표로 구분한 취향 코드, 로그인 시 저장 취향이 기본 |
-| `date_from` | query | string(date) | A38 선택 | 축제 기간 필터 시작일 |
-| `date_to` | query | string(date) | A38 선택 | 축제 기간 필터 종료일 |
+| `date_from` | query | string(date) | A38 선택 | 축제 기간 필터 시작일(YYYY-MM-DD). `date_from ≤ date_to`, 최대 366일 — 어기면 422 |
+| `date_to` | query | string(date) | A38 선택 | 축제 기간 필터 종료일(YYYY-MM-DD). `date_from ≤ date_to`, 최대 366일 — 어기면 422 |
 | `page_size` | query | int | A38·A40·A41 선택 | 페이지당 최대 50건. A40은 1~50건, A40·A41 기본 20건 |
 | `seed` | query | string | A40 선택 | 영문·숫자·`-`·`_`로 1~64자. 생략 시 서버가 KST 날짜와 `secrets`로 뽑은 16진수 8자를 이어 `YYYYMMDD-xxxxxxxx` 형식으로 생성 |
 
@@ -2546,10 +2546,10 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `items[].event_status` | 응답 | string | 예 | `upcoming`·`ongoing`. A40·A41은 `needs_review` 포함 |
 | `items[].thumbnail_url` | 응답 | string 또는 null | 예 | 카드 이미지 URL |
 | `items[].image_credit` | 응답 | string 또는 null | 예 | 이미지 출처(4-2절) |
-| `items[].score` | 응답 | int 또는 null | A38 예 | v1.7 판정은 null, 옛 판정만 있으면 저장된 점수. 정렬에는 사용하지 않는다. |
-| `items[].applied_tags` | 응답 | array<string> | A38 예 | 적용한 검증 태그(`festival_tags.tag`, 7-2-1절) |
-| `items[].recommendation_reason` | 응답 | array<string> | A38 예 | 검증된 근거 문장으로 만든 고정 추천 문구 |
-| `score_version` | 응답 | string | A38 예 | 응답에 적용하는 판정 계약 버전 `five-types-v1.7` |
+| `items[].score` | 응답 | int | A38 예 | 가장 높은 순위를 준 유형의 0~100 표시 점수. 원점수를 반올림하고 100을 상한으로 적용한다. |
+| `items[].applied_tags` | 응답 | array<string> | A38 예 | 추천에 적용한 유형(`festival_tags.tag`, 7-2-1절)을 코드순으로 정렬 |
+| `items[].recommendation_reason` | 응답 | array<string> | A38 예 | 규칙 점수기의 근거 문장. 중복 없이 최대 3개 |
+| `score_version` | 응답 | string | A38 예 | 응답에 적용하는 판정 계약 버전 `nol-types-v1` |
 | `total` | 응답 | int | A38·A40·A41 예 | 필터 적용 후 전체 건수 |
 | `page` | 응답 | int | A38·A40·A41 예 | 응답 페이지 번호 |
 | `page_size` | 응답 | int | A38·A40·A41 예 | 적용한 페이지 크기 |

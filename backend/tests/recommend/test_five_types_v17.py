@@ -178,7 +178,7 @@ def test_migration_037_down_refuses_null_scores_and_coverage(pg_engine):
 
 @pytest.mark.db
 @pytest.mark.asyncio
-async def test_v17_cli_stores_decisions_and_recommendation_uses_latest_under_rls(pg_engine, tmp_path):
+async def test_v17_cli_stores_decisions_and_a38_ignores_legacy_versions(pg_engine, tmp_path):
     today = datetime.now(KST).date()
     with pg_engine.begin() as connection:
         ongoing = _seed(connection, "API001", start=today, end=today + timedelta(days=1))
@@ -226,16 +226,18 @@ async def test_v17_cli_stores_decisions_and_recommendation_uses_latest_under_rls
             async with engine.begin() as db:
                 await db.execute(text("SET LOCAL ROLE noldaga_app"))
                 page = await recommended_festivals((None, db), scenarios="friends_activity,family_relaxed,couple_photo")
-                cards = {row["festival_id"]: row for row in page.model_dump()["items"]}
-                assert [key for key in cards if key in ids] == [ongoing, earlier, upcoming, far]
-                assert cards[ongoing]["score"] is None and cards[far]["score"] == 99
-                assert cards[ongoing]["applied_tags"] == ["friends_activity"]
-                assert cards[ongoing]["recommendation_reason"] == ["공식 안내에 '함께 악기 합주'이 있어요"]
-                assert page.score_version == "five-types-v1.7"
-                assert await db.scalar(text("""
-                    SELECT count(*) FROM festival_tags
-                    WHERE festival_id = :id AND decision IN ('pending', 'excluded')
-                """), {"id": ongoing}) == 0
+                assert not {item.festival_id for item in page.items}.intersection(ids)
+                assert page.score_version == "nol-types-v1"
+                visible = (await db.execute(text("""
+                    SELECT festival_id, tag, score, evidence_quote FROM public.festival_tags
+                    WHERE festival_id = ANY(:ids)
+                """), {"ids": ids})).all()
+                assert set(visible) == {
+                    (ongoing, "friends_activity", None, "함께 악기 합주"),
+                    (earlier, "friends_activity", None, "함께 악기 합주"),
+                    (upcoming, "friends_activity", None, "함께 악기 합주"),
+                    (far, "friends_activity", 99, "옛 근거"),
+                }
         finally:
             await engine.dispose()
     finally:
