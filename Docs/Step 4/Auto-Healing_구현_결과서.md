@@ -476,3 +476,22 @@ ledger에서 gpt-4o-mini-2024-07-18 호출 4회 성공, 입력 3,906·출력 282
 | C-2. 요청 폭주 + 혼잡 정보원 1개 장애 | `DEMO_C2` |
 
 기존 API와 저장된 시험 식별자를 유지한다. A-1은 관측 규칙으로 동일 키 병합을 선택하며, 동일 부하로 재검증할 때 각 관측 구간의 공급원 호출이 한 건인지 확인한다.
+
+### Auto-Healing 최종 통합 반영 및 회귀 검증 (12/21)
+
+`origin/main` `60886564` 기준으로 선별 반영(`c7a34feb`, `1732048b`, `bdd1082a`, `a02a9ce9`)을 유지한 통합 작업(`codex/autohealing-final-1221`)의 신규 검증 결과다. 기존 `86bbd33a` 제한 시험의 과거 기록(미복구 `mttr_s=64` 포함) 및 이전 증빙은 변경하지 않고 그대로 보존하며, 아래 신규 회귀 결과와 구분한다.
+
+- 반영된 핵심 수정:
+  - 자연 종료 시 `healing_store.set_status`/`append_event` 공통 경로 사용(`healing_worker.py`)
+  - 미복구 종료(`unresolved` 등) 시 `mttr_s=None` 저장, 정상 복구(`normal_recovered`) 시에만 MTTR 산출(`services/healing.py`)
+  - HTTP 서비스와 워커의 정책을 `W48RecoveryPolicy`로 통일(`services/healing.py`), 관련 PostgreSQL 회귀 시험 4건(`test_healing_postgres.py`)을 `W48RecoveryPolicy` 계약에 맞게 정렬
+  - `HEALING_JUDGE_MODE=llm` 실행 시 `OPENAI_MODEL` 빈 값·공백 시작 차단(`healing_worker.py`)
+  - DB 쿼리/제약/스키마 오류(`22`/`23`/`42`)를 503 재시도 대상에서 분리해 500 `HEALING_STORE_QUERY_INVALID`로 반환(`repositories/healing.py`)
+- 검증 환경: 일회용 PostgreSQL(`001`~`040` 마이그레이션 적용)·일회용 Redis, 모의 판단(`HEALING_JUDGE_MODE=mock`). 실제 LLM·외부 API 호출 및 운영 DB/기존 볼륨 변경 없음.
+- 신규 회귀 결과(모두 `0 failed / 0 skipped`):
+  - 기존 핵심 시험 증빙 재사용: `24 passed / 0 failed / 0 skipped`
+  - `backend/tests/healing/` (14개 파일, 자연 종료·MTTR·정책 통일·모델 설정·R2 중복 억제·후속 사건·재시작 복원 포함): `88 passed / 0 failed / 0 skipped`
+  - `backend/tests/agents/test_healing_*.py` (9개 단위 파일): `97 passed / 0 failed / 0 skipped`
+  - `backend/tests/agents/test_healing_response_loss_once_postgres.py` + `test_sec05_worker_submit_postgres.py` (응답 유실 1회 적용·SEC-05): `2 passed / 0 failed / 0 skipped`
+  - `backend/tests/api/test_healing*.py` + `test_sec08_supervisor_festival_switch.py` (API·PostgreSQL·SEC-08): `145 passed / 0 failed / 0 skipped`
+- 관련 12/21 증빙: [다영 보완 결과서](evidence/Auto-Healing_dayoung_결과서_2026-12-21.md), [86bbd33a 실제 모델 제한 시험](evidence/healing-worker/Healing_86bbd33a_실제모델_제한시험_2026-12-21.md), [86bbd33a 응답 유실 1회 적용](evidence/healing-worker/Healing_86bbd33a_응답유실_적용1회_2026-12-21.md).

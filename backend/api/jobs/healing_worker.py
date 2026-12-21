@@ -32,7 +32,6 @@ from sqlalchemy import text
 
 from agents.healing_model import generate_diagnosis, generate_recovery
 from agents.healing_worker_adapter import prepare_healing_job
-from agents.reflection_model import DEFAULT_MODEL as DEFAULT_HEALING_MODEL
 from api.errors import ApiError
 from api.healing.b1 import prepare_b1_candidate
 from api.healing.policy import (
@@ -54,6 +53,7 @@ from api.healing.validation import (
 )
 from api.schemas.healing import MetricsQuery
 from api.schemas.healing import RecoveryPlanInput
+from api.repositories import healing as healing_store
 from api.services import healing as healing_module
 
 logger = logging.getLogger(__name__)
@@ -980,21 +980,10 @@ class AutoHealingWorker:
                     "closed_at": closed_at,
                 },
             )
-            db.execute(
-                text(
-                    "UPDATE public.incident_logs "
-                    "SET status = 'closed', closed_at = :closed_at "
-                    "WHERE incident_id = :iid"
-                ),
-                {"iid": incident_id, "closed_at": closed_at},
-            )
-            db.execute(
-                text(
-                    "INSERT INTO public.incident_events "
-                    "  (incident_id, from_status, to_status, changed_at, note) "
-                    "VALUES (:iid, 'open', 'closed', :closed_at, 'natural_recovery_5m_without_action')"
-                ),
-                {"iid": incident_id, "closed_at": closed_at},
+            healing_store.set_status(db, incident_id, "closed", closed_at)
+            healing_store.append_event(
+                db, incident_id, "open", "closed", closed_at,
+                "rule_policy", None, "natural_recovery_5m_without_action",
             )
             return True
 
@@ -1075,7 +1064,7 @@ def _default_offline_judges() -> tuple[Callable[[dict[str, Any]], dict[str, Any]
 def build_llm_judges(
     *,
     api_key: str,
-    model: str = DEFAULT_HEALING_MODEL,
+    model: str,
     urlopen: Any = None,
 ) -> tuple[Callable[[dict[str, Any]], dict[str, Any]], Callable[[dict[str, Any]], dict[str, Any]]]:
     """[D2] `agents.healing_model`의 `generate_diagnosis`/`generate_recovery`를 연결한다.
@@ -1083,8 +1072,8 @@ def build_llm_judges(
     - HTTP 호출당 최대 8초, 재시도 1회, 대기 1초, 단계별 17초 기준은 `healing_model.py` 내부 계약을 그대로 따른다.
     - 워커에서 추가 모델 재시도나 B1 자동 폴백을 수행하지 않는다.
     """
-    if not api_key or not model:
-        raise RuntimeError("HEALING_JUDGE_MODE=llm 실행에는 OPENAI_API_KEY와 모델명이 필요합니다.")
+    if not api_key or not model.strip():
+        raise RuntimeError("HEALING_JUDGE_MODE=llm requires OPENAI_API_KEY and a non-empty OPENAI_MODEL.")
 
     def diagnosis_judge(context: dict[str, Any]) -> dict[str, Any]:
         kwargs: dict[str, Any] = {"api_key": api_key, "model": model}
@@ -1125,7 +1114,9 @@ def resolve_worker_judges(
         return _default_offline_judges()
 
     resolved_key = (api_key if api_key is not None else os.getenv("OPENAI_API_KEY", "")).strip()
-    resolved_model = (model if model is not None else os.getenv("OPENAI_MODEL", "")).strip() or DEFAULT_HEALING_MODEL
+    resolved_model = (model if model is not None else os.getenv("OPENAI_MODEL", "")).strip()
+    if not resolved_model:
+        raise RuntimeError("HEALING_JUDGE_MODE=llm requires a non-empty OPENAI_MODEL.")
     return build_llm_judges(api_key=resolved_key, model=resolved_model, urlopen=urlopen)
 
 
