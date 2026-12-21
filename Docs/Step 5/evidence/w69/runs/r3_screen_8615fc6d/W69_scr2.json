@@ -1,0 +1,377 @@
+{
+ "log": {
+  "TC-06_home": {
+   "markers": 0,
+   "cards": 8
+  },
+  "TC-06_map": {
+   "markers": 1,
+   "select_text": "홈\n축제\n동행\n길찾기\n지도\n축제명 또는 장소 검색\n청계천의 빛 (서울)\n2026.12.11 ~ 2026.12.31 · 서울특별시 중구 청계천 청"
+  },
+  "TC-07_initial": {
+   "cards": 20,
+   "sample": [
+    {
+     "id": "fst_01M835BPX17Y44VEDJM1VMZ3N6",
+     "text": "진행 중 페인터즈 2022.11.01 ~ 2026.12.31 서울 · 페인터즈 광화문 전용관"
+    },
+    {
+     "id": "fst_01M835AMPZKNH5E8D9DSD38HZT",
+     "text": "진행 중 광안리 M(Marvelous) 드론 × 레이저쇼 2026.01.01 ~ 2026.12.31 부산 · 광안리 해변 일원"
+    },
+    {
+     "id": "fst_01M835ANWQBTZGTHPNBVGC67Y5",
+     "text": "진행 중 국악공연 진연 2026.01.01 ~ 2026.12.31 서울 · 진연"
+    }
+   ]
+  },
+  "DB_counts": {
+   "busan_active": "5",
+   "upcoming": "15",
+   "ended": "833",
+   "ongoing": "30"
+  },
+  "TC-07_busan": {
+   "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('부산', { exact: true }).first()\u001b[22m\n\u001b[2m    - locator resolved to <option value=\"BUSAN\">부산</option>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    58 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not visible\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+  },
+  "TC-08_예정": {
+   "cards": 15,
+   "wrong_period": [],
+   "labels": [
+    "?"
+   ]
+  },
+  "TC-08_종료": {
+   "cards": 320,
+   "wrong_period": [],
+   "labels": [
+    "종료"
+   ]
+  },
+  "TC-08_진행 중": {
+   "cards": 30,
+   "wrong_period": [],
+   "labels": [
+    "진행 중"
+   ]
+  },
+  "TC-09": {
+   "card": {
+    "id": "fst_01M835AQS71CYY9XQ305ZMBERD",
+    "text": "진행 중 남산봉수의식 등 전통문화행사 2026.01.01 ~ 2026.12.31 서울 · 남산 봉수대 및 보신각"
+   },
+   "url": "http://127.0.0.1:13002/festivals/fst_01M835AQS71CYY9XQ305ZMBERD",
+   "url_has_id": true,
+   "db_title": "남산봉수의식 등 전통문화행사",
+   "title_shown": "남산봉수의식 등 전통문화행사",
+   "official_url_db": "https://namsanbongsu.kr/",
+   "official_link_shown": true
+  },
+  "TC-12_busan": {
+   "crowd": "주변 지역 혼잡 이 지역은 아직 지원하지 않아요",
+   "detail_kept": true,
+   "weather": true,
+   "facilities": true,
+   "api_crowd": [
+    "이 지역은 아직 지원하지 않아요"
+   ]
+  },
+  "TC-12_seoul_unmapped": {
+   "crowd": "주변 지역 혼잡 이 지역은 아직 지원하지 않아요",
+   "detail_kept": true,
+   "weather": true,
+   "facilities": true,
+   "api_crowd": [
+    "이 축제는 검증된 혼잡 구역 연결이 없어요"
+   ]
+  },
+  "TC-13_detail": {
+   "level_shown": true,
+   "danger_words": [],
+   "compare_words": [],
+   "observed_shown": true,
+   "source_shown": true,
+   "forecast_words": [
+    "이후",
+    "이후",
+    "이후",
+    "이후"
+   ]
+  },
+  "TC-13_live": {
+   "level_shown": true,
+   "danger_words": [],
+   "compare_words": [],
+   "observed_shown": true,
+   "source_shown": true,
+   "forecast_words": [
+    "이후",
+    "이후",
+    "이후",
+    "이후"
+   ]
+  }
+ },
+ "api": [
+  {
+   "url": "/festivals?status=upcoming&sort=-start_date&page=1&page_size=4",
+   "status": 200
+  },
+  {
+   "url": "/festivals/popular?page=1&page_size=4",
+   "status": 200
+  },
+  {
+   "url": "/festivals?status=ongoing%2Cupcoming&page=1&page_size=100",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BMB1QD1DFYQEN3GR8FVK/facilities?categories=subway_station%2Cbus_stop%2Cbike_zone&radius_m=1500&limit_per_category=10",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BMB1QD1DFYQEN3GR8FVK/crowd",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ongoing%2Cupcoming&page=1&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=upcoming&page=1&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=1&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=2&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=3&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=4&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=5&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=6&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=7&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=8&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=9&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=10&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=11&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=12&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=13&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=14&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=15&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ended&page=16&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ongoing&page=1&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ongoing&page=2&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals?region=ALL&status=ongoing%2Cupcoming&page=1&page_size=20",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AQS71CYY9XQ305ZMBERD",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AQS71CYY9XQ305ZMBERD/companion-posts?status=open&page=1",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AQS71CYY9XQ305ZMBERD/crowd",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AQS71CYY9XQ305ZMBERD/transit?mode=bus&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AQS71CYY9XQ305ZMBERD/weather",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AQS71CYY9XQ305ZMBERD/transit?mode=subway&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AQS71CYY9XQ305ZMBERD/notices",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AMPZKNH5E8D9DSD38HZT",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AMPZKNH5E8D9DSD38HZT/companion-posts?status=open&page=1",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AMPZKNH5E8D9DSD38HZT/weather",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AMPZKNH5E8D9DSD38HZT/crowd",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AMPZKNH5E8D9DSD38HZT/transit?mode=subway&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AMPZKNH5E8D9DSD38HZT/transit?mode=bus&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835AMPZKNH5E8D9DSD38HZT/notices",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/companion-posts?status=open&page=1",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/crowd",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/weather",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/transit?mode=bus&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/transit?mode=subway&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/notices",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/companion-posts?status=open&page=1",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/crowd",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/transit?mode=subway&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/weather",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/transit?mode=bus&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/notices",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/crowd",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/bingo/mine",
+   "status": 401
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/weather",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/companion-posts?status=open&page=1",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/crowd",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/weather",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/transit?mode=bus&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/transit?mode=subway&radius_m=500&limit=3",
+   "status": 200
+  },
+  {
+   "url": "/festivals/fst_01M835BYKKNJ8CZP9RP09ST18D/notices",
+   "status": 200
+  }
+ ]
+}
