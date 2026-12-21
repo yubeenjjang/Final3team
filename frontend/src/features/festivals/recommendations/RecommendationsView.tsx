@@ -8,12 +8,12 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { FestivalImagePlaceholder } from "@/components/FestivalImagePlaceholder";
 import { RequireAuth } from "@/components/RequireAuth";
 import { getFestivalPreferences, SCENARIO_OPTIONS, type Scenario } from "@/features/accounts/profile/api";
-import { listRecommendedFestivals, type FestivalListItem } from "@/features/festivals/explore/api";
+import { listRecommendedFestivals, type RecommendedFestivalItem } from "@/features/festivals/explore/api";
 import { formatFestivalPeriod } from "@/features/festivals/explore/dday";
 import { getRegionLabel } from "@/features/festivals/explore/regions";
 
 export function RecommendationsView() {
-  const [items, setItems] = useState<FestivalListItem[]>([]);
+  const [items, setItems] = useState<RecommendedFestivalItem[]>([]);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [loading, setLoading] = useState(true);
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -127,6 +127,17 @@ export function RecommendationsView() {
                 <h2 className="text-[28px] font-black leading-tight">{item.name}</h2>
                 <p className="mt-3 flex items-center gap-2 text-sm"><CalendarDays className="h-5 w-5" aria-hidden="true" /> {formatFestivalPeriod(item.start_date, item.end_date)}</p>
                 <p className="mt-1 flex items-center gap-2 text-sm"><MapPin className="h-5 w-5" aria-hidden="true" /> {getRegionLabel(item.region_code)}</p>
+                {item.recommendation_reason?.length ? (
+                  <div className="mt-4 space-y-1.5 rounded-card-lg bg-screen-dark/85 px-3 py-2.5">
+                    <p className="text-sm font-bold">추천 이유</p>
+                    <ul aria-label="추천 이유" tabIndex={0}
+                      className="max-h-28 list-disc space-y-1 overflow-y-auto overscroll-contain pl-4 pr-1 text-xs leading-relaxed text-surface/90 focus-visible:outline focus-visible:outline-1">
+                      {item.recommendation_reason.map((reason, index) => (
+                        <li key={`${reason}-${index}`} className="break-words">{reason}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
                 <Link href={`/festivals/${item.festival_id}`} className="mt-5 flex min-h-14 items-center justify-center rounded-card-lg bg-brand text-lg font-extrabold">축제 상세보기 →</Link>
               </div>
             </article>
