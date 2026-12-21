@@ -1,0 +1,66 @@
+[
+  {
+    "step": "1_popular_a39",
+    "http": 200,
+    "body": "{\"is_mock\":false,\"items\":[{\"festival_id\":\"fst_01M835AMPZKNH5E8D9DSD38HZT\",\"name\":\"광안리 M(Marvelous) 드론 × 레이저쇼\",\"region_co"
+  },
+  {
+    "step": "2_discover_a40",
+    "seed_format": "20261221-xxxxxxxx",
+    "same_seed_same_order": true,
+    "same_seed_page2_same": true,
+    "no_seed_new_order": true,
+    "other_day_seed_differs": true,
+    "pages_total": 45,
+    "pages_unique": 45,
+    "total": 45
+  },
+  {
+    "step": "3_recent_a41",
+    "total": 45,
+    "desc_by_published_at": true,
+    "tie_pairs": 42,
+    "tie_order_by_id": true,
+    "twice_same": true,
+    "top5_matches_db": true
+  },
+  {
+    "step": "4_screen_festivals_tab",
+    "cards": 12,
+    "same_twice": true,
+    "api_calls": [
+      "/api/v1/festivals?region=ALL&status=ongoing%2Cupcoming&page=1&page_size=20",
+      "/api/v1/festivals/popular?region=ALL&page=1&page_size=4"
+    ]
+  },
+  {
+    "step": "4_screen_popular_all",
+    "cards": 20,
+    "same_twice": true,
+    "api_calls": [
+      "/api/v1/festivals/popular?region=ALL&page=1&page_size=20"
+    ]
+  },
+  {
+    "step": "4_screen_new_all",
+    "cards": 20,
+    "same_twice": true,
+    "api_calls": [
+      "/api/v1/festivals?region=ALL&status=ongoing%2Cupcoming&page=1&page_size=20"
+    ]
+  },
+  {
+    "step": "4_screen_all_all",
+    "cards": 20,
+    "same_twice": true,
+    "api_calls": [
+      "/api/v1/festivals?region=ALL&status=ongoing%2Cupcoming&page=1&page_size=20"
+    ]
+  },
+  {
+    "step": "5_section_lists_identical",
+    "popular_eq_all": false,
+    "new_eq_all": true,
+    "new_eq_recent_top": false
+  }
+]

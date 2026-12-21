@@ -1,0 +1,63 @@
+[
+  {
+    "step": "1_api",
+    "total": 16,
+    "unique": 16,
+    "items_without_reason": 0,
+    "sample_reason": [
+      "공식 안내에 '- 부대 행사 및 프로그램 : 다시 보고 싶은 베스트컷 투표 이벤트 등 시민참여형 이벤트 개최'이 있어요"
+    ],
+    "sample_tags": [
+      "friends_activity"
+    ]
+  },
+  {
+    "step": "2_db_check",
+    "today_kst": "2026-12-21",
+    "checked": 16,
+    "missing": 0,
+    "ended_cancelled_or_hidden": 0,
+    "bad": []
+  },
+  {
+    "step": "2b_db_pool",
+    "note": "전체 축제 중 걸러져야 할 수(종료·취소·비공개). 0이면 거르는지 시험이 안 된 것",
+    "ended_cancelled_hidden": "834\t0\t1"
+  },
+  {
+    "step": "3a_recommendations",
+    "path": "/recommendations",
+    "cards_from_recommendation": 5,
+    "reason_strings_on_screen": 0,
+    "공식 안내에_count": 0,
+    "generic_badge": 5
+  },
+  {
+    "step": "3b_festivals_personal_all",
+    "path": "/festivals/all?section=personal",
+    "cards_from_recommendation": 16,
+    "reason_strings_on_screen": 0,
+    "공식 안내에_count": 0,
+    "generic_badge": 0
+  },
+  {
+    "step": "3c_home",
+    "path": "/",
+    "cards_from_recommendation": 4,
+    "reason_strings_on_screen": 0,
+    "공식 안내에_count": 0,
+    "generic_badge": 0
+  },
+  {
+    "step": "4_negative",
+    "before": 16,
+    "after": 13,
+    "cancelled_still_shown": false,
+    "hidden_still_shown": false,
+    "unpublished_still_shown": false
+  },
+  {
+    "step": "4b_restored",
+    "same_as_before": true
+  }
+]

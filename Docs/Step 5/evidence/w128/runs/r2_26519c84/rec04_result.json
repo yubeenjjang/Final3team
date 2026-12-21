@@ -1,0 +1,55 @@
+[
+  {
+    "step": "1_recommended",
+    "total": 16,
+    "regions": {
+      "BUSAN": 3,
+      "SEOUL": 7,
+      "JEONBUK": 1,
+      "GYEONGGI": 2,
+      "GANGWON": 1,
+      "DAEJEON": 1,
+      "GWANGJU": 1
+    },
+    "statuses": [
+      "ongoing",
+      "upcoming"
+    ]
+  },
+  {
+    "step": "2_api_filters_vs_A02",
+    "region": "7/7 일치=true",
+    "date": "2026-12-24~2026-12-31 11/11 일치=true",
+    "both": "5/5 일치=true",
+    "reversed_period": 422,
+    "bad_region": 422,
+    "ongoing_expected": 9
+  },
+  {
+    "step": "3_personal_all",
+    "cards": 16,
+    "region_select": 1,
+    "date_filter_controls": 0
+  },
+  {
+    "step": "4_region_filter",
+    "region": "SEOUL",
+    "cards": 7,
+    "expected": 7,
+    "match": true,
+    "unchanged_from_unfiltered": false
+  },
+  {
+    "step": "5_status_filter",
+    "cards": 16,
+    "expected": 9,
+    "match": false,
+    "unchanged_from_unfiltered": true
+  },
+  {
+    "step": "6_recommend_filter_button",
+    "url_changed": false,
+    "dialogs": 0,
+    "text_changed": false
+  }
+]

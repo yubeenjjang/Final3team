@@ -1,0 +1,175 @@
+[
+  {
+    "step": "photo_none/recommendations",
+    "cards_total": 5,
+    "rec_cards": 5,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [],
+    "alerts": []
+  },
+  {
+    "step": "photo_none/home",
+    "cards_total": 5,
+    "rec_cards": 4,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "전체보기"
+    ],
+    "alerts": []
+  },
+  {
+    "step": "photo_none/festivals_tab",
+    "cards_total": 10,
+    "rec_cards": 4,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "전체 축제",
+      "전체보기"
+    ],
+    "alerts": []
+  },
+  {
+    "step": "photo_none/personal_all",
+    "cards_total": 16,
+    "rec_cards": 16,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [],
+    "alerts": []
+  },
+  {
+    "step": "tags_none/recommendations",
+    "cards_total": 5,
+    "rec_cards": 5,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [],
+    "alerts": []
+  },
+  {
+    "step": "tags_none/home",
+    "cards_total": 5,
+    "rec_cards": 4,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "전체보기"
+    ],
+    "alerts": []
+  },
+  {
+    "step": "tags_none/festivals_tab",
+    "cards_total": 10,
+    "rec_cards": 4,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "전체 축제",
+      "전체보기"
+    ],
+    "alerts": []
+  },
+  {
+    "step": "tags_none/personal_all",
+    "cards_total": 16,
+    "rec_cards": 16,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [],
+    "alerts": []
+  },
+  {
+    "step": "zero/recommendations",
+    "cards_total": 0,
+    "rec_cards": 0,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [],
+    "alerts": []
+  },
+  {
+    "step": "zero/home",
+    "cards_total": 4,
+    "rec_cards": 3,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "준비 중이에요",
+      "전체보기"
+    ],
+    "alerts": []
+  },
+  {
+    "step": "zero/festivals_tab",
+    "cards_total": 9,
+    "rec_cards": 3,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "전체 축제",
+      "전체보기"
+    ],
+    "alerts": []
+  },
+  {
+    "step": "zero/personal_all",
+    "cards_total": 0,
+    "rec_cards": 0,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "없어요"
+    ],
+    "alerts": []
+  },
+  {
+    "step": "api_500/recommendations",
+    "cards_total": 0,
+    "rec_cards": 0,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [],
+    "alerts": []
+  },
+  {
+    "step": "api_500/home",
+    "cards_total": 4,
+    "rec_cards": 3,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "불러오지 못했어요",
+      "전체보기",
+      "다시 시도"
+    ],
+    "alerts": [
+      "축제를 불러오지 못했어요."
+    ]
+  },
+  {
+    "step": "api_500/festivals_tab",
+    "cards_total": 9,
+    "rec_cards": 3,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "전체 축제",
+      "전체보기"
+    ],
+    "alerts": []
+  },
+  {
+    "step": "api_500/personal_all",
+    "cards_total": 0,
+    "rec_cards": 0,
+    "broken_images": [],
+    "empty_articles": 0,
+    "messages": [
+      "다시 시도"
+    ],
+    "alerts": []
+  }
+]
