@@ -1,7 +1,8 @@
-"""서울교통공사 1~8호선 승강기 정보 기반 이동 편의 판정·점수·정렬 서비스.
+"""서울교통공사와 KRIC 승강기 정보 기반 이동 편의 판정·점수·정렬 서비스.
 
 데이터 출처:
 - 기본: 저장된 ``backend/api/data/seoul_metro_elevators.json``
+- 다른 운영사: 저장된 ``backend/api/data/kric_station_elevators.json`` (설치 정보)
 - 선택: ``METRO_ELEVATOR_LIVE=true``와 ``SEOUL_OPEN_API_KEY``가 함께 설정된 경우
   서울 열린데이터 ``SeoulMetroFaciInfo`` API를 1,000건씩 호출해 1시간 동안 캐시한다.
   실시간 갱신은 경로 응답을 막지 않도록 백그라운드 데몬 스레드에서 비동기로 수행하며,
@@ -42,14 +43,16 @@ from typing import Any, Literal
 
 import httpx2
 
+from api.data.build_kric_station_elevators import SOURCE_NAME as KRIC_SOURCE_NAME
 from api.providers.seoul_metro_elevators import fetch_live_elevator_summary
 
 logger = logging.getLogger(__name__)
 
 # 출처·안내 문구 상수
 ACCESSIBILITY_SOURCE_NAME = "서울교통공사 승강기 가동현황(공공누리)"
-ACCESSIBILITY_SOURCE_NOTICE = f"지하철 승강기 정보 출처: {ACCESSIBILITY_SOURCE_NAME}"
-BLOCKED_CANDIDATE_NOTICE = "지상 엘리베이터가 없거나 점검 중인 역이 포함된 경로는 뒤로 정렬했어요."
+ACCESSIBILITY_SOURCE_NOTICE = f"지하철 승강기 정보 출처: {ACCESSIBILITY_SOURCE_NAME}, {KRIC_SOURCE_NAME}"
+BLOCKED_CANDIDATE_NOTICE = "지상 연결 기록이 없거나 필요한 엘리베이터가 점검 중인 경로는 뒤로 정렬했어요."
+_KRIC_INSTALLATION_NOTICE = "설치 정보 기준(가동 여부 미확인)"
 
 # 실시간 새로고침 설정
 _LIVE_REFRESH_ENV = "METRO_ELEVATOR_LIVE"
@@ -58,6 +61,7 @@ CACHE_TTL_SECONDS = 3600
 RETRY_AFTER_FAILURE_SECONDS = 600
 
 DEFAULT_DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "seoul_metro_elevators.json"
+_KRIC_DATA_PATH = DEFAULT_DATA_PATH.with_name("kric_station_elevators.json")
 
 AccessibleStatus = Literal["verified", "partially_verified", "unverified", "blocked"]
 StationRole = Literal["board", "transfer", "alight"]
@@ -70,7 +74,7 @@ StationElevatorStatus = Literal["available", "maintenance", "none", "unknown"]
 #   상태 기본 점수
 #   + 직통 확인 보너스(verified && transfers == 0)
 #   - min(MAX_TRANSFER_PENALTY, transfers * TRANSFER_PENALTY)
-#   - walk_penalty (walk_m이 있으면 min(MAX_WALK_PENALTY, round(walk_m / WALK_METERS_PER_POINT)), 없으면 UNKNOWN_WALK_PENALTY)
+#   - 도보 60m당 1점(최대 25점), 거리를 모를 때는 최대 감점
 #   - min(MAX_WALK_LEG_PENALTY, max(0, walk_leg_count - WALK_LEG_FREE_COUNT) * EXTRA_WALK_LEG_PENALTY)
 # )
 # blocked 상태는 상한 BLOCKED_MAX_SCORE로 제한하고, 정렬 시 항상 맨 뒤로 보낸다.
@@ -85,7 +89,6 @@ TRANSFER_PENALTY = 10
 MAX_TRANSFER_PENALTY = 30
 WALK_METERS_PER_POINT = 60
 MAX_WALK_PENALTY = 25
-UNKNOWN_WALK_PENALTY = 5
 WALK_LEG_FREE_COUNT = 2
 EXTRA_WALK_LEG_PENALTY = 3
 MAX_WALK_LEG_PENALTY = 9
@@ -111,7 +114,28 @@ _LINE_NUMBER_RE = re.compile(r"([1-8])\s*호선")
 _PARENS_RE = re.compile(r"\([^)]*\)")
 _EXIT_NUMBER_RE = re.compile(r"\d+(?:-\d+)?번\s*(?:출입구|출구)")
 
-# 운영사 노선도 기준 수작업 목록, 2026-12 기준, 2단계(KRIC 등 자료)에서 교체 예정.
+_KRIC_LINE_ALIASES = {
+    "공항철도": "공항",
+    "신분당선": "신분당",
+    "수인분당선": "수인분당",
+    "분당선": "수인분당",
+    "경의중앙선": "경의중앙",
+    "경춘선": "경춘",
+    "경강선": "경강",
+    "우이신설선": "우이신설",
+    "우이신설경전철": "우이신설",
+    "의정부경전철": "의정부",
+    "의정부경전철의정부": "의정부",
+    "용인에버라인": "에버라인",
+    "용인경전철": "에버라인",
+    "김포도시철도": "김포골드라인",
+    "김포골드": "김포골드라인",
+    "gtxa": "GTX-A",
+}
+_KRIC_LINE_PREFIX_RE = re.compile(r"^(?:수도권|서울|지하철|도시철도|코레일|한국철도공사)+")
+_KRIC_OPERATOR_RE = re.compile(r"코레일|한국철도공사")
+
+# 같은 역·호선의 KRIC 자료도 없을 때 공용 출입구를 미확인으로 표시한다.
 _SHARED_STATION_LINES: dict[str, tuple[str, ...]] = {
     "가산디지털단지": ("코레일 1호선",),
     "강남": ("신분당선",),
@@ -169,6 +193,8 @@ _COMPLEX_LINE_FALLBACKS: dict[tuple[str, str], tuple[str, str]] = {
     ("이수", "4호선"): ("총신대입구", "4호선"),
     ("총신대입구", "7호선"): ("이수", "7호선"),
 }
+# 충무로의 3·4호선 내부 엘리베이터는 모두 4호선 역 코드로 들어온다.
+_CHUNGMURO_LINE_3_DIRECTIONS = frozenset({"을지로3가", "동대입구"})
 
 
 @dataclass(frozen=True)
@@ -180,12 +206,19 @@ class ElevatorEntry:
 
 
 @dataclass(frozen=True)
+class PlatformElevator:
+    directions: tuple[str, ...]
+    available: bool
+
+
+@dataclass(frozen=True)
 class StationRecord:
     station_code: str
     station: str
     raw_name: str
     line: str
     elevators: tuple[ElevatorEntry, ...]
+    platform_elevators: tuple[PlatformElevator, ...]
 
 
 @dataclass(frozen=True)
@@ -198,6 +231,17 @@ class StationMatch:
     status: Literal["available", "maintenance", "none"]
     exits: tuple[str, ...]
     maintenance_exits: tuple[str, ...]
+    platform_elevators: tuple[PlatformElevator, ...]
+    installation_only: bool
+
+
+@dataclass(frozen=True)
+class StationTarget:
+    name: str
+    line: str | None
+    role: StationRole
+    neighbor: str | None
+    boarding: bool
 
 
 def normalize_seoul_metro_line(line: str | None) -> str | None:
@@ -236,13 +280,56 @@ def normalize_station_name(name: str | None) -> str:
     return re.sub(r"\s+", "", stripped)
 
 
-class MetroElevatorCatalog:
-    """서울교통공사 1~8호선 역별 지상 엘리베이터 조회 인덱스."""
+def _kric_line(line: str) -> str:
+    compact = normalize_station_name(line).casefold().replace("·", "").replace("-", "")
+    compact = _KRIC_LINE_PREFIX_RE.sub("", compact).removesuffix("급행")
+    return _KRIC_LINE_ALIASES.get(compact, compact)
 
-    def __init__(self, summary: dict[str, Any]) -> None:
+
+def _direction_key(name: str) -> str:
+    normalized = normalize_station_name(name)
+    if normalized != "서울역":
+        normalized = normalized.removesuffix("역")
+    if normalized == "총신대입구":
+        return "이수"
+    return _STATION_NAME_ALIASES.get(normalized, normalized)
+
+
+def _station_record(item: dict[str, Any], station: str, line: str) -> StationRecord:
+    return StationRecord(
+        station_code=str(item.get("station_code") or "").strip(),
+        station=station,
+        raw_name=str(item.get("raw_name") or item.get("station") or station).strip(),
+        line=line,
+        elevators=tuple(
+            ElevatorEntry(
+                exit=str(ev.get("exit") or "").strip(),
+                section=str(ev.get("section") or "").strip(),
+                use_yn=str(ev.get("use_yn") or "").strip(),
+                available=bool(ev.get("available")),
+            )
+            for ev in item.get("elevators", [])
+            if isinstance(ev, dict)
+        ),
+        platform_elevators=tuple(
+            PlatformElevator(
+                directions=tuple(_direction_key(name) for name in ev.get("directions", [])),
+                available=bool(ev.get("available")),
+            )
+            for ev in item.get("platform_elevators", [])
+            if isinstance(ev, dict)
+        ),
+    )
+
+
+class MetroElevatorCatalog:
+    """서울교통공사 가동 정보와 KRIC 설치 정보를 역·호선별로 조회한다."""
+
+    def __init__(self, summary: dict[str, Any], *, kric_summary: dict[str, Any] | None = None) -> None:
         self.source = str(summary.get("source") or ACCESSIBILITY_SOURCE_NAME)
         self._by_station_line: dict[tuple[str, str], StationRecord] = {}
         self._by_station: dict[str, list[StationRecord]] = defaultdict(list)
+        self._kric_by_station_line: dict[tuple[str, str], StationRecord] = {}
 
         for item in summary.get("stations", []):
             if not isinstance(item, dict):
@@ -251,25 +338,15 @@ class MetroElevatorCatalog:
             line = str(item.get("line") or "").strip()
             if not station or line not in _SEOUL_METRO_LINES:
                 continue
-            elevators = tuple(
-                ElevatorEntry(
-                    exit=str(ev.get("exit") or "").strip(),
-                    section=str(ev.get("section") or "").strip(),
-                    use_yn=str(ev.get("use_yn") or "").strip(),
-                    available=bool(ev.get("available")),
-                )
-                for ev in item.get("elevators", [])
-                if isinstance(ev, dict)
-            )
-            record = StationRecord(
-                station_code=str(item.get("station_code") or "").strip(),
-                station=station,
-                raw_name=str(item.get("raw_name") or station).strip(),
-                line=line,
-                elevators=elevators,
-            )
+            record = _station_record(item, station, line)
             self._by_station_line[(station, line)] = record
             self._by_station[station].append(record)
+
+        for item in (kric_summary or {}).get("stations", []):
+            station = normalize_station_name(item["station"])
+            raw_line = item["line"]
+            line = _kric_line(raw_line)
+            self._kric_by_station_line[(station, line)] = _station_record(item, station, raw_line)
 
     @property
     def station_count(self) -> int:
@@ -292,7 +369,14 @@ class MetroElevatorCatalog:
                 expanded.append(alias)
         return expanded
 
-    def _build_match(self, record: StationRecord, elevators: tuple[ElevatorEntry, ...]) -> StationMatch:
+    def _build_match(
+        self,
+        record: StationRecord,
+        elevators: tuple[ElevatorEntry, ...],
+        *,
+        line: str | None = None,
+        installation_only: bool = False,
+    ) -> StationMatch:
         exits = tuple(dict.fromkeys(ev.exit for ev in elevators if ev.available and ev.exit))
         maintenance_exits = tuple(
             dict.fromkeys(ev.exit for ev in elevators if not ev.available and ev.exit)
@@ -303,15 +387,24 @@ class MetroElevatorCatalog:
             status = "available"
         else:
             status = "maintenance"
+        display_line = line or record.line
+        platforms = record.platform_elevators
+        if not installation_only and record.station == "충무로":
+            platforms = tuple(
+                ev for ev in platforms
+                if bool(_CHUNGMURO_LINE_3_DIRECTIONS.intersection(ev.directions)) == (display_line == "3호선")
+            )
         return StationMatch(
             station_code=record.station_code,
             station=record.station,
-            line=record.line,
+            line=display_line,
             raw_name=record.raw_name,
             elevators=elevators,
             status=status,
             exits=exits,
             maintenance_exits=maintenance_exits,
+            platform_elevators=platforms,
+            installation_only=installation_only,
         )
 
     def _complex_elevators(self, station: str) -> tuple[ElevatorEntry, ...]:
@@ -343,16 +436,7 @@ class MetroElevatorCatalog:
                     fb_record = self._by_station_line.get(fallback)
                     if fb_record is not None:
                         elevators = fb_record.elevators or self._complex_elevators(fb_record.station)
-                        return self._build_match(
-                            StationRecord(
-                                station_code=fb_record.station_code,
-                                station=fb_record.station,
-                                raw_name=fb_record.raw_name,
-                                line=norm_line,
-                                elevators=elevators,
-                            ),
-                            elevators,
-                        )
+                        return self._build_match(fb_record, elevators, line=norm_line)
             return None
 
         # 호선이 생략된 경우: 카탈로그에 역 이름이 있으면 대표 레코드 + 복합체 승강기 사용
@@ -362,6 +446,15 @@ class MetroElevatorCatalog:
                 primary = records[0]
                 elevators = self._complex_elevators(primary.station)
                 return self._build_match(primary, elevators)
+        return None
+
+    def match_kric(self, station_name: str, line: str | None) -> StationMatch | None:
+        if not line:
+            return None
+        for name in self._candidate_names(station_name):
+            record = self._kric_by_station_line.get((name, _kric_line(line)))
+            if record is not None:
+                return self._build_match(record, record.elevators, line=line, installation_only=True)
         return None
 
 
@@ -397,8 +490,12 @@ class _CatalogManager:
     def _load_static(self) -> MetroElevatorCatalog:
         if self._static_catalog is None:
             summary = json.loads(self._data_path.read_text(encoding="utf-8"))
-            self._static_catalog = MetroElevatorCatalog(summary)
+            self._static_catalog = self._build_catalog(summary)
         return self._static_catalog
+
+    def _build_catalog(self, summary: dict[str, Any]) -> MetroElevatorCatalog:
+        kric_summary = json.loads(_KRIC_DATA_PATH.read_text(encoding="utf-8"))
+        return MetroElevatorCatalog(summary, kric_summary=kric_summary)
 
     def _refresh_in_background(
         self,
@@ -410,7 +507,7 @@ class _CatalogManager:
     ) -> None:
         try:
             summary = fetch_live_elevator_summary(api_key, transport=transport)
-            catalog = MetroElevatorCatalog(summary)
+            catalog = self._build_catalog(summary)
         except Exception as error:
             failed_at = float(clock())
             logger.warning(
@@ -542,58 +639,53 @@ def match_seoul_metro_station(
 
 def _extract_target_stations(
     legs: list[dict[str, Any]],
-) -> tuple[list[tuple[str, str | None, StationRole]], int, int]:
+) -> tuple[list[StationTarget], int, int]:
     """후보의 legs에서 지하철 대상 역(승차·환승·하차), 도보 구간 수, 역 누락 지하철 구간 수를 추출한다."""
     walk_leg_count = sum(1 for leg in legs if isinstance(leg, dict) and leg.get("mode") == "walk")
     subway_indices = [
         idx for idx, leg in enumerate(legs) if isinstance(leg, dict) and leg.get("mode") == "subway"
     ]
-    if not subway_indices:
-        return [], walk_leg_count, 0
-
-    def _only_walk_between(first_idx: int, second_idx: int) -> bool:
-        return all(
-            isinstance(legs[pos], dict) and legs[pos].get("mode") == "walk"
-            for pos in range(first_idx + 1, second_idx)
-        )
-
-    targets: list[tuple[str, str | None, StationRole]] = []
-    missing_stop_legs = 0
-
-    for order, leg_idx in enumerate(subway_indices):
+    subway_stops: dict[int, list[str | None]] = {}
+    for leg_idx in subway_indices:
         leg = legs[leg_idx]
-        line = leg.get("line") if isinstance(leg.get("line"), str) else None
         raw_stops = leg.get("stops")
-        stop_names = [
-            str(stop["name"]).strip()
+        subway_stops[leg_idx] = [
+            stop["name"].strip() or None
+            if isinstance(stop, dict) and isinstance(stop.get("name"), str) else None
             for stop in (raw_stops if isinstance(raw_stops, list) else [])
-            if isinstance(stop, dict) and isinstance(stop.get("name"), str) and stop["name"].strip()
         ]
-        if not stop_names:
+
+    transfer_from = set()
+    transfer_to = set()
+    for first, second in zip(subway_indices, subway_indices[1:]):
+        arrival = subway_stops[first][-1] if len(subway_stops[first]) > 1 else None
+        departure = subway_stops[second][0] if subway_stops[second] else None
+        if arrival and departure and _direction_key(arrival) == _direction_key(departure) and all(
+            isinstance(leg, dict) and leg.get("mode") == "walk" for leg in legs[first + 1:second]
+        ):
+            transfer_from.add(first)
+            transfer_to.add(second)
+
+    targets: list[StationTarget] = []
+    missing_stop_legs = 0
+    for leg_idx, stops in subway_stops.items():
+        if len(stops) < 2 or not stops[0] or not stops[-1]:
             missing_stop_legs += 1
+        if not stops:
             continue
-
-        prev_connected = order > 0 and _only_walk_between(subway_indices[order - 1], leg_idx)
-        next_connected = order < len(subway_indices) - 1 and _only_walk_between(leg_idx, subway_indices[order + 1])
-
-        board_role: StationRole = "transfer" if prev_connected else "board"
-        alight_role: StationRole = "transfer" if next_connected else "alight"
-
-        if len(stop_names) == 1:
-            targets.append((stop_names[0], line, board_role))
-        else:
-            targets.append((stop_names[0], line, board_role))
-            targets.append((stop_names[-1], line, alight_role))
-
-    # 같은 (역, 호선, 역할) 중복 제거 (순서 유지)
-    deduped: list[tuple[str, str | None, StationRole]] = []
-    seen: set[tuple[str, str | None, StationRole]] = set()
-    for item in targets:
-        key = (normalize_station_name(item[0]), item[1], item[2])
-        if key not in seen:
-            seen.add(key)
-            deduped.append(item)
-    return deduped, walk_leg_count, missing_stop_legs
+        raw_line = legs[leg_idx].get("line")
+        line = raw_line if isinstance(raw_line, str) and raw_line.strip() else None
+        if stops[0]:
+            targets.append(StationTarget(
+                stops[0], line, "transfer" if leg_idx in transfer_to else "board",
+                stops[1] if len(stops) > 1 else None, boarding=True,
+            ))
+        if len(stops) > 1 and stops[-1]:
+            targets.append(StationTarget(
+                stops[-1], line, "transfer" if leg_idx in transfer_from else "alight",
+                stops[-2], boarding=False,
+            ))
+    return list(dict.fromkeys(targets)), walk_leg_count, missing_stop_legs
 
 
 def _station_display_name(name: str) -> str:
@@ -628,7 +720,7 @@ def _compute_score(
         score += VERIFIED_DIRECT_BONUS
     score -= min(MAX_TRANSFER_PENALTY, max(0, transfers) * TRANSFER_PENALTY)
     if walk_m is None:
-        score -= UNKNOWN_WALK_PENALTY
+        score -= MAX_WALK_PENALTY
     else:
         score -= min(MAX_WALK_PENALTY, round(max(0, walk_m) / WALK_METERS_PER_POINT))
     extra_walk_legs = max(0, walk_leg_count - WALK_LEG_FREE_COUNT)
@@ -643,31 +735,16 @@ def _build_reason(
     *,
     has_subway: bool,
     elevator_status: list[dict[str, object]],
+    station_notes: list[tuple[StationElevatorStatus, str]],
     transfers: int,
     walk_m: int | None,
     walk_estimated: bool = False,
 ) -> str:
     if status == "blocked":
-        maint_stations = list(dict.fromkeys(
-            str(entry["station"]) for entry in elevator_status if entry["status"] == "maintenance"
-        ))
-        none_stations = list(dict.fromkeys(
-            str(entry["station"]) for entry in elevator_status if entry["status"] == "none"
-        ))
-        if maint_stations and none_stations:
-            return (
-                f"{_station_display_name(maint_stations[0])} 엘리베이터 점검 중이며 "
-                f"{_station_display_name(none_stations[0])}에 지상 엘리베이터가 없어요"
-            )
-        if maint_stations:
-            first = _station_display_name(maint_stations[0])
-            if len(maint_stations) > 1:
-                return f"{first} 등 {len(maint_stations)}곳 엘리베이터 점검 중이에요"
-            return f"{first} 엘리베이터 점검 중이에요"
-        first = _station_display_name(none_stations[0])
-        if len(none_stations) > 1:
-            return f"{first} 등 {len(none_stations)}곳에 지상 엘리베이터가 없어요"
-        return f"{first}에 지상 엘리베이터가 없어요"
+        return " · ".join(
+            note for kind in ("maintenance", "none")
+            if (note := next((reason for state, reason in station_notes if state == kind), None))
+        )
 
     metrics: list[str] = [f"환승 {transfers}번"]
     if walk_m is not None:
@@ -686,12 +763,69 @@ def _build_reason(
             ),
             None,
         )
-        if alight_exit:
-            return f"이동 편의 정보가 확인된 경로예요 · {metric_text} · {alight_exit}"
-        return f"이동 편의 정보가 확인된 경로예요 · {metric_text}"
+        reason = f"이동 편의 정보가 확인된 경로예요 (승·하차역 지상 연결과 이용 승강장) · {metric_text}"
+        return f"{reason} · {alight_exit}" if alight_exit else reason
+    unknown = next((reason for state, reason in station_notes if state == "unknown"), None)
     if status == "partially_verified":
-        return f"일부 지하철역의 이동 편의 정보가 확인된 경로예요 · {metric_text}"
-    return f"지하철 승강기 정보를 확인하지 못한 경로예요 · {metric_text}"
+        reason = "일부 지하철역의 이동 편의 정보가 확인된 경로예요"
+    else:
+        reason = "지하철 승강기 정보를 확인하지 못한 경로예요"
+    return " · ".join(part for part in (reason, unknown, metric_text) if part)
+
+
+def _match_target(catalog: MetroElevatorCatalog, target: StationTarget) -> StationMatch | None:
+    line = target.line
+    if not line:
+        return None
+    if _KRIC_OPERATOR_RE.search(line):
+        return catalog.match_kric(target.name, line)
+    matched = catalog.match(target.name, line)
+    if matched is None:
+        return catalog.match_kric(target.name, line)
+    if matched.status == "none" and matched.station in _SHARED_STATION_LINES:
+        if target.role != "transfer" or not matched.platform_elevators:
+            return catalog.match_kric(target.name, line) or matched
+    return matched
+
+
+def _station_verdict(
+    target: StationTarget, matched: StationMatch | None,
+) -> tuple[StationElevatorStatus, str]:
+    if matched is None:
+        station = _station_display_name(normalize_station_name(target.name))
+        return "unknown", f"{station}({target.line or '노선 미상'})의 승강기 자료를 확인하지 못했어요."
+
+    station = _station_display_name(matched.station)
+    if target.role != "transfer":
+        if matched.status == "maintenance":
+            return "maintenance", f"{station} 지상 엘리베이터가 점검 중이에요."
+        if matched.status == "none":
+            shared_lines = _SHARED_STATION_LINES.get(matched.station)
+            if shared_lines and not matched.installation_only:
+                return "unknown", (
+                    f"{station}은 다른 운영사 노선({', '.join(shared_lines)})과 "
+                    "같이 쓰는 역이라 지상 엘리베이터를 확인하지 못했어요."
+                )
+            if matched.installation_only:
+                return "none", f"KRIC 자료에 {station} 지상 연결 엘리베이터 기록이 없어요."
+            return "none", f"{station}에 지상 엘리베이터가 없어요."
+
+    if not matched.platform_elevators:
+        return "unknown", f"{station}은 역 안 엘리베이터 기록이 없어 승강장까지 확인하지 못했어요."
+    neighbor = _direction_key(target.neighbor) if target.neighbor else ""
+    if not neighbor or neighbor == _direction_key(target.name):
+        return "unknown", f"{station}에서 이용할 승강장 방향을 확인하지 못했어요."
+    platform = [
+        ev for ev in matched.platform_elevators
+        if not ev.directions or (
+            neighbor in ev.directions if target.boarding else any(name != neighbor for name in ev.directions)
+        )
+    ]
+    if not platform:
+        return "unknown", f"{station}에서 이용할 승강장 방향의 엘리베이터 기록을 확인하지 못했어요."
+    if not any(ev.available for ev in platform):
+        return "maintenance", f"{station}에서 이용할 승강장 엘리베이터가 점검 중이에요."
+    return "available", ""
 
 
 def evaluate_candidate_accessibility(
@@ -712,61 +846,35 @@ def evaluate_candidate_accessibility(
 
     elevator_status: list[dict[str, object]] = []
     unverified_segments: list[dict[str, str]] = [dict(_WALK_UNVERIFIED_ITEM)]
+    station_notes: list[tuple[StationElevatorStatus, str]] = []
+    used_kric = False
 
     if not has_subway:
         accessible_status: AccessibleStatus = "partially_verified"
         unverified_segments.append(dict(_NO_SUBWAY_UNVERIFIED_ITEM))
     else:
-        for station_name, raw_line, role in targets:
-            matched = active_catalog.match(station_name, raw_line)
-            if matched is None:
-                display_station = normalize_station_name(station_name) or station_name
-                display_line = raw_line or "노선 미상"
-                elevator_status.append({
-                    "station": display_station,
-                    "line": display_line,
-                    "role": role,
-                    "status": "unknown",
-                    "exits": [],
-                    "maintenance_exits": [],
-                })
-                if raw_line and normalize_seoul_metro_line(raw_line) is None:
-                    reason = (
-                        f"{_station_display_name(display_station)}({display_line})은 "
-                        "서울교통공사 1~8호선 외 구간이라 승강기 정보를 확인하지 못했어요."
-                    )
-                else:
-                    reason = (
-                        f"{_station_display_name(display_station)}({display_line})은 "
-                        "서울교통공사 승강기 자료에 없어 확인하지 못했어요."
-                    )
-                unverified_segments.append({"type": "subway_station", "reason": reason})
-            else:
-                status: StationElevatorStatus = matched.status
-                shared_lines = _SHARED_STATION_LINES.get(matched.station)
-                if status == "none" and shared_lines:
-                    status = "unknown"
-                    unverified_segments.append({
-                        "type": "subway_station",
-                        "reason": (
-                            f"{_station_display_name(matched.station)}은 다른 운영사 노선({', '.join(shared_lines)})과 "
-                            "같이 쓰는 역이라 지상 엘리베이터를 확인하지 못했어요."
-                        ),
-                    })
-                elevator_status.append({
-                    "station": matched.station,
-                    "line": matched.line,
-                    "role": role,
-                    "status": status,
-                    "exits": list(matched.exits),
-                    "maintenance_exits": list(matched.maintenance_exits),
-                })
-
-        if missing_stop_legs > 0:
-            unverified_segments.append({
-                "type": "subway_station",
-                "reason": "지하철 구간의 승·하차역 정보가 없어 승강기를 확인하지 못했어요.",
+        for target in targets:
+            matched = _match_target(active_catalog, target)
+            status, note = _station_verdict(target, matched)
+            elevator_status.append({
+                "station": matched.station if matched else normalize_station_name(target.name),
+                "line": matched.line if matched else target.line or "노선 미상",
+                "role": target.role,
+                "status": status,
+                "exits": list(matched.exits) if matched else [],
+                "maintenance_exits": list(matched.maintenance_exits) if matched else [],
             })
+            if matched and matched.installation_only:
+                used_kric = True
+            if note:
+                station_notes.append((status, note))
+            if status == "unknown":
+                unverified_segments.append({"type": "subway_station", "reason": note})
+
+        if missing_stop_legs:
+            note = "지하철 구간의 승·하차역 정보가 없어 승강기를 확인하지 못했어요."
+            station_notes.append(("unknown", note))
+            unverified_segments.append({"type": "subway_station", "reason": note})
 
         statuses = [str(entry["status"]) for entry in elevator_status]
         if any(st in ("none", "maintenance") for st in statuses):
@@ -793,10 +901,13 @@ def evaluate_candidate_accessibility(
         accessible_status,
         has_subway=has_subway,
         elevator_status=elevator_status,
+        station_notes=station_notes,
         transfers=transfers,
         walk_m=walk_m,
         walk_estimated=walk_estimated,
     )
+    if used_kric:
+        reason = f"{reason} · KRIC {_KRIC_INSTALLATION_NOTICE}"
 
     return {
         **candidate,

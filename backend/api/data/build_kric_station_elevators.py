@@ -1,0 +1,136 @@
+"""받아 둔 KRIC 역사별 엘리베이터 JSON과 역 코드 XLSX로 정적 요약을 만든다."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from pathlib import Path
+from typing import Any
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+SOURCE_NAME = "국가철도공단 철도산업정보센터(KRIC) 역사별 엘리베이터 현황(이용허락범위 저작권표시)"
+DEFAULT_OUTPUT = Path(__file__).resolve().with_name("kric_station_elevators.json")
+
+_DIRECTION_RE = re.compile(r"([가-힣A-Za-z0-9.]+?)(?:방향|방면|방행)")
+_PARENS_RE = re.compile(r"\([^()]*\)")
+_ENTRANCE_RE = re.compile(r"번\s*(?:출입구|출구)|외부")
+_TICKET_HALL_RE = re.compile(r"맞이방|대합실|게이트|표내는곳|개집표|환승통로")
+_XLSX_NS = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+
+
+def _compact(value: str) -> str:
+    return re.sub(r"\s+", "", value.translate(str.maketrans({"·": ".", "∙": "."})))
+
+
+def _station_names(path: Path) -> set[str]:
+    """제공된 XLSX 첫 시트의 STIN_NM 열을 읽는다."""
+    with ZipFile(path) as archive:
+        shared = ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))
+        strings = ["".join(item.itertext()) for item in shared]
+        sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+    names = set()
+    for row in sheet.findall("x:sheetData/x:row", _XLSX_NS)[1:]:
+        for cell in row.findall("x:c", _XLSX_NS):
+            if re.fullmatch(r"F\d+", cell.get("r", "")) and cell.get("t") == "s":
+                name = strings[int(cell.findtext("x:v", namespaces=_XLSX_NS))]
+                names.add(_compact(_PARENS_RE.sub("", name)))
+    return names
+
+
+def _directions(position: str, station_names: set[str]) -> list[str]:
+    """층·노선이 붙어 있는 방면 문구에서 역 코드표의 역명만 뽑는다."""
+    position = _compact(position)
+    directions = []
+    for token in _DIRECTION_RE.findall(position):
+        # '서울역'처럼 역명이 실제로 역으로 끝나면 원래 이름을 먼저 확인한다.
+        for start in range(len(token)):
+            suffix = token[start:]
+            if suffix in station_names:
+                directions.append(suffix)
+                break
+            if suffix.endswith("역") and suffix[:-1] in station_names:
+                directions.append(suffix[:-1])
+                break
+    return list(dict.fromkeys(directions))
+
+
+def _is_ground(exit_no: str, position: str, endpoints: tuple[tuple[str, Any], ...]) -> bool:
+    ground_floors = [str(floor) for level, floor in endpoints if level == "지상"]
+    if not ground_floors:
+        return False
+    entrance = _ENTRANCE_RE.search(position)
+    if "승강장" in position and "외부" not in position and (_TICKET_HALL_RE.search(position) or not entrance):
+        return False
+    if not entrance and ("환승통로" in position or ("맞이방" in position and not exit_no)):
+        return False
+    return bool(exit_no) or "1" in ground_floors
+
+
+def summarize_stations(raw: dict[str, Any], station_names: set[str]) -> dict[str, Any]:
+    stations = []
+    for item in raw["stations"]:
+        if item["result_code"] != "00":
+            continue
+        elevators = []
+        platforms = []
+        for row in item["elevators"]:
+            position = row.get("dtlLoc") or ""
+            if "직원용" in position:
+                continue
+            exit_no = str(row.get("exitNo") or "").strip()
+            if exit_no == "/":
+                exit_no = ""
+            endpoints = tuple(
+                (row.get(f"grndDvNm{side}"), row.get(f"runStinFlor{side}"))
+                for side in ("Fr", "To")
+            )
+            section = "-".join(f"B{floor}" if level == "지하" else f"{floor}F" for level, floor in endpoints)
+            entry = {"section": section, "use_yn": "", "available": True}
+            ground = _is_ground(exit_no, position, endpoints)
+            if ground:
+                exit_label = f"{exit_no}번 출입구" if exit_no else position
+                elevators.append({"exit": exit_label, **entry})
+            # 출입구와 승강장을 모두 명시한 직결 장비는 두 용도를 확인할 수 있다.
+            if not ground or "승강장" in position:
+                platforms.append({
+                    "position": position,
+                    **entry,
+                    "directions": _directions(position, station_names),
+                })
+        stations.append({
+            "operator_code": item["railOprIsttCd"],
+            "operator": item["railOprIsttNm"],
+            "line_code": item["lnCd"],
+            "line": item["lnNm"],
+            "station_code": item["stinCd"],
+            "station": item["stinNm"],
+            "elevators": elevators,
+            "platform_elevators": platforms,
+        })
+
+    return {
+        "source": SOURCE_NAME,
+        "fetched_at": raw["fetched_at"],
+        "station_code_file": raw["station_code_file"],
+        "total_source_stations": len(raw["stations"]),
+        "station_count": len(stations),
+        "stations": stations,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="KRIC 역사별 엘리베이터 요약 JSON 생성")
+    parser.add_argument("input", type=Path, help="KRIC 역사별 엘리베이터 원본 JSON")
+    parser.add_argument("station_codes", type=Path, help="KRIC 운영기관 역사 코드정보 XLSX")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    args = parser.parse_args()
+    raw = json.loads(args.input.read_text(encoding="utf-8"))
+    summary = summarize_stations(raw, _station_names(args.station_codes))
+    args.output.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Saved {summary['station_count']} stations -> {args.output}")
+
+
+if __name__ == "__main__":
+    main()
