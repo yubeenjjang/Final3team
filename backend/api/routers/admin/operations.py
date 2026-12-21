@@ -17,6 +17,7 @@ router = APIRouter(prefix='/admin/operations')
 _tasks = set()
 _lock = asyncio.Lock()
 _latest_trial: LocalRecoveryTrial | None = None
+_local_trial_task: asyncio.Task | None = None
 _traffic = TrialTelemetry()
 _traffic_task: asyncio.Task | None = None
 _traffic_stop: asyncio.Event | None = None
@@ -24,14 +25,17 @@ _traffic_failed = False
 _LOG = logging.getLogger(__name__)
 
 
-def _trial_running() -> bool:
-    return any(not task.done() for task in _tasks)
+def _trial_pauses_normal_traffic() -> bool:
+    if any(task is not _local_trial_task and not task.done() for task in _tasks):
+        return True
+    return bool(_local_trial_task and not _local_trial_task.done()
+                and _latest_trial and _latest_trial.pauses_normal_traffic())
 
 
 async def _normal_traffic(stop: asyncio.Event) -> None:
     global _traffic_failed
     try:
-        await run_normal_traffic(_traffic, stop, _trial_running)
+        await run_normal_traffic(_traffic, stop, _trial_pauses_normal_traffic)
     except TimeoutError:
         return
     except Exception:
@@ -124,7 +128,7 @@ async def local_trial_status(_: TrialAdmin):
 
 @router.post("/local-recovery-trial", status_code=202)
 async def start_local_trial(admin: TrialAdmin, body: LocalTrialRequest):
-    global _latest_trial
+    global _latest_trial, _local_trial_task
     if not _local_trial_enabled():
         raise ApiError(403, "HEALING_LAB_DISABLED", "로컬 모의 장애 시험이 비활성 상태입니다.")
     if body.scenario.startswith("DEMO_") and body.judge_mode != "rules":
@@ -141,6 +145,7 @@ async def start_local_trial(admin: TrialAdmin, body: LocalTrialRequest):
                                    request_loop=asyncio.get_running_loop())
         _latest_trial = trial
         task = asyncio.create_task(asyncio.to_thread(trial.execute, admin.claims.user_id))
+        _local_trial_task = task
         _tasks.add(task)
         task.add_done_callback(_tasks.discard)
     return {"available": True, "trial": trial.snapshot()}
