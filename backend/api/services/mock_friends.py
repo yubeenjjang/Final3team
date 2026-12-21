@@ -151,18 +151,16 @@ class MockFriends:
     def delete_friend(self, actor: UUID, other: UUID) -> None:
         pair = frozenset((actor, other))
         self.friendships.pop(pair, None)
-        with mock_chat.mock_rooms.lock:
-            mock_chat.mock_rooms.friendships.discard(pair)
+        mock_chat.mock_rooms.remove_friendship(actor, other)
 
     def block_user(self, actor: UUID, other: UUID) -> None:
         if _display_name(other) is None:
             return
         self.blocks.add((actor, other))
-        with mock_chat.mock_rooms.lock:
-            mock_chat.mock_rooms.blocks.add((actor, other))
-        mock_chat.mock_rooms.close_direct_room_on_unblock(actor, other)
-        self.delete_friend(actor, other)
-        pending = self._pending(frozenset((actor, other)))
+        pair = frozenset((actor, other))
+        self.friendships.pop(pair, None)
+        mock_chat.mock_rooms.remove_friendship(actor, other, by_block=True)
+        pending = self._pending(pair)
         if pending:
             self._resolve(pending, "cancelled")
 
