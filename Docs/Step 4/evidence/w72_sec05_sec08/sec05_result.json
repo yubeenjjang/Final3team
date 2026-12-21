@@ -1,0 +1,152 @@
+{
+  "results": {
+    "0_normal_control": {
+      "worker_status": "submitted",
+      "worker_detail": "",
+      "raised": [],
+      "plans": 1,
+      "agent_plans": 1,
+      "reservations": 1,
+      "applied_events": 0,
+      "agent_runs": 2,
+      "rejection_events": []
+    },
+    "1_other_incident_run": {
+      "worker_status": "failed_released",
+      "worker_detail": "VALIDATION_ERROR: 이 사건에 완료된 Agent 실행을 연결해 주세요.",
+      "raised": [
+        "422:VALIDATION_ERROR"
+      ],
+      "plans": 0,
+      "agent_plans": 0,
+      "reservations": 0,
+      "applied_events": 0,
+      "agent_runs": 2,
+      "rejection_events": [
+        "VALIDATION_ERROR"
+      ]
+    },
+    "2_other_role_run": {
+      "worker_status": "failed_released",
+      "worker_detail": "VALIDATION_ERROR: 이 사건에 완료된 Agent 실행을 연결해 주세요.",
+      "raised": [
+        "422:VALIDATION_ERROR"
+      ],
+      "plans": 0,
+      "agent_plans": 0,
+      "reservations": 0,
+      "applied_events": 0,
+      "agent_runs": 2,
+      "rejection_events": [
+        "VALIDATION_ERROR"
+      ]
+    },
+    "3_unfinished_run": {
+      "worker_status": "failed_released",
+      "worker_detail": "VALIDATION_ERROR: 이 사건에 완료된 Agent 실행을 연결해 주세요.",
+      "raised": [
+        "422:VALIDATION_ERROR"
+      ],
+      "plans": 0,
+      "agent_plans": 0,
+      "reservations": 0,
+      "applied_events": 0,
+      "agent_runs": 3,
+      "rejection_events": [
+        "VALIDATION_ERROR"
+      ]
+    },
+    "3b_failed_run": {
+      "worker_status": "failed_released",
+      "worker_detail": "VALIDATION_ERROR: 이 사건에 완료된 Agent 실행을 연결해 주세요.",
+      "raised": [
+        "422:VALIDATION_ERROR"
+      ],
+      "plans": 0,
+      "agent_plans": 0,
+      "reservations": 0,
+      "applied_events": 0,
+      "agent_runs": 3,
+      "rejection_events": [
+        "VALIDATION_ERROR"
+      ]
+    },
+    "4_forbidden_action": {
+      "worker_status": "policy_rejected",
+      "worker_detail": "ACTION_NOT_ALLOWED",
+      "raised": [
+        "403:ACTION_NOT_ALLOWED"
+      ],
+      "plans": 0,
+      "agent_plans": 0,
+      "reservations": 0,
+      "applied_events": 0,
+      "agent_runs": 2,
+      "rejection_events": [
+        "ACTION_NOT_ALLOWED"
+      ]
+    },
+    "4b_judge_picks_forbidden": {
+      "worker_status": "no_candidate",
+      "worker_detail": "invalid_or_forbidden_action",
+      "raised": [],
+      "plans": 0,
+      "agent_plans": 0,
+      "reservations": 0,
+      "applied_events": 0,
+      "agent_runs": 2,
+      "rejection_events": []
+    },
+    "5_claim_lost": {
+      "worker_status": "claim_lost_409",
+      "worker_detail": "INCIDENT_CLAIM_LOST: 사건 선점이 만료됐거나 다른 워커에 넘어갔어요.",
+      "raised": [
+        "409:INCIDENT_CLAIM_LOST"
+      ],
+      "plans": 0,
+      "agent_plans": 0,
+      "reservations": 0,
+      "applied_events": 0,
+      "agent_runs": 2,
+      "rejection_events": []
+    },
+    "6_duplicate_active_plan": {
+      "worker_status": "claim_lost_409",
+      "worker_detail": "DUPLICATE_PLAN: 이 사건에는 진행 중인 예약 또는 조치가 있어요.",
+      "raised": [
+        "409:DUPLICATE_PLAN"
+      ],
+      "plans": 1,
+      "agent_plans": 1,
+      "reservations": 1,
+      "applied_events": 0,
+      "agent_runs": 3,
+      "rejection_events": [
+        "DUPLICATE_PLAN"
+      ]
+    },
+    "7_same_run_new_plan": {
+      "worker_status": "claim_lost_409",
+      "worker_detail": "AGENT_RUN_ALREADY_SUBMITTED: 이미 계획에 연결된 Recovery 실행이에요.",
+      "raised": [
+        "409:AGENT_RUN_ALREADY_SUBMITTED"
+      ],
+      "plans": 1,
+      "agent_plans": 1,
+      "reservations": 1,
+      "applied_events": 0,
+      "agent_runs": 2,
+      "rejection_events": [
+        "AGENT_RUN_ALREADY_SUBMITTED"
+      ]
+    }
+  },
+  "judge_calls": {
+    "diagnosis": 10,
+    "recovery": 10
+  },
+  "model_mode": "fixed",
+  "live_model_calls": 0,
+  "base_commit": "86bbd33a",
+  "pytest": "1 passed in 3.04s"
+}
