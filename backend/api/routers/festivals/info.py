@@ -21,9 +21,19 @@ Scenario = Annotated[str | None, Header(alias="X-Mock-Scenario")]
 @router.get("/{festival_id}/crowd-map")
 async def get_crowd_map(request: Request, festival_id: FestivalId,
                         include_population: bool = True, include_roads: bool = True,
-                        include_metro_access: bool = True) -> dict[str, object]:
+                        include_metro_access: bool = True,
+                        south: Annotated[float | None, Query(ge=-90, le=90)] = None,
+                        west: Annotated[float | None, Query(ge=-180, le=180)] = None,
+                        north: Annotated[float | None, Query(ge=-90, le=90)] = None,
+                        east: Annotated[float | None, Query(ge=-180, le=180)] = None) -> dict[str, object]:
+    viewport = None
+    if any(value is not None for value in (south, west, north, east)):
+        if south is None or west is None or north is None or east is None or south >= north or west >= east:
+            raise ApiError(422, "INVALID_ROAD_VIEWPORT", "지도 범위를 확인해 주세요.")
+        viewport = (south, west, north, east)
     result = await crowd_map.get_crowd_map(festival_id, include_population=include_population,
-                                            include_roads=include_roads, include_metro_access=include_metro_access)
+                                            include_roads=include_roads, include_metro_access=include_metro_access,
+                                            road_viewport=viewport)
     request.state.result_status = result["layers"]["population"]["status"]
     return result
 

@@ -1,14 +1,17 @@
+import asyncio
 from contextlib import contextmanager
-from datetime import datetime, timezone
-from unittest.mock import Mock
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
+import httpx2
 import pytest
 from sqlalchemy.exc import OperationalError
 
 from api.auth.tokens import AccessClaims
 from api.deps import CurrentUser, get_current_user
 from api.main import app
+from api.providers import festival_source, traffic_incidents
 from api.services import api_integration_status as status
 
 PATH = "/api/v1/admin/operations/api-status"
@@ -43,7 +46,7 @@ def test_admin_sees_modes_and_collection_history(client, actor, monkeypatch):
     monkeypatch.setenv("ASSISTANT_PROVIDER", "db")
     checked_at = datetime(2026, 12, 16, 1, 2, tzinfo=timezone.utc)
     db = Mock()
-    db.execute.return_value.all.return_value = [("tourapi", checked_at, "failed")]
+    db.execute.return_value.all.return_value = [("tourapi", checked_at, "failed", checked_at)]
 
     @contextmanager
     def session():
@@ -100,3 +103,125 @@ def test_route_configuration_controls_provider_usage(monkeypatch, route, bus, ke
     modes = {row.id: row.mode for row in status._configured_integrations()}
     assert modes["tmap"] == tmap_mode
     assert modes["bus_crowd"] == bus_mode
+
+
+@pytest.mark.parametrize("observation", ["success", "partial", "failed", "unknown"])
+def test_admin_reads_last_live_provider_result(client, actor, monkeypatch, observation):
+    actor("admin")
+    monkeypatch.setenv("ROAD_TRAFFIC_PROVIDER", "real")
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", "fixture-key")
+    checked_at = datetime(2026, 12, 17, 1, 2, tzinfo=timezone.utc)
+    db = Mock()
+    db.execute.return_value.all.return_value = []
+
+    @contextmanager
+    def session():
+        yield db
+
+    monkeypatch.setattr(status, "service_db_session", session)
+    monkeypatch.setattr(status.api_call_status, "read_results", lambda: (
+        {} if observation == "unknown" else {"seoul_road": (observation, checked_at)}
+    ))
+    response = client.get(PATH)
+    assert response.status_code == 200
+    road = next(item for item in response.json() if item["id"] == "seoul_road")
+    assert road["observation"] == observation
+    if observation == "unknown":
+        assert road["last_checked_at"] is None
+    else:
+        assert datetime.fromisoformat(road["last_checked_at"]) == checked_at
+
+
+def test_admin_reads_utic_and_worker_results_only_for_enabled_integrations(client, actor, monkeypatch):
+    actor("admin")
+    monkeypatch.setenv("UTIC_ENABLED", "true")
+    monkeypatch.setenv("UTIC_API_KEY", "fixture-key")
+    monkeypatch.setenv("TRAFFIC_INCIDENT_PROVIDER", "mock")
+    monkeypatch.setenv("ASSISTANT_PROVIDER", "db")
+    monkeypatch.setenv("ROUTE_PROVIDER", "mock")
+    checked_at = datetime(2026, 12, 17, 1, 2, tzinfo=timezone.utc)
+    db = Mock()
+    db.execute.return_value.all.return_value = []
+
+    @contextmanager
+    def session():
+        yield db
+
+    monkeypatch.setattr(status, "service_db_session", session)
+    monkeypatch.setattr(status.api_call_status, "read_results", lambda: {
+        "utic": ("failed", checked_at),
+        "openai": ("success", checked_at),
+        "tmap": ("success", checked_at),
+    })
+    response = client.get(PATH)
+    assert response.status_code == 200
+    rows = {row["id"]: row for row in response.json()}
+    assert set(rows) == {*status.api_call_status.TRACKED, "tourapi", "seoul_culture"}
+    assert rows["utic"]["observation"] == "failed"
+    assert rows["seoul_incident"]["mode"] == "mock"
+    assert datetime.fromisoformat(rows["utic"]["last_checked_at"]) == checked_at
+    assert rows["openai"]["mode"] == "worker"
+    assert rows["openai"]["observation"] == "success"
+    assert rows["tmap"]["mode"] == "mock"
+    assert rows["tmap"]["observation"] == "unknown"
+    assert rows["tmap"]["last_checked_at"] is None
+
+
+def test_utic_refresh_records_success_and_failure_with_cache_freshness(monkeypatch):
+    monkeypatch.setenv("UTIC_REFRESH_S", "0.001")
+    now = datetime(2026, 12, 17, tzinfo=timezone.utc)
+    client = Mock()
+    client.now.side_effect = [now, now + timedelta(seconds=60), now + timedelta(seconds=180)]
+    client.request = AsyncMock(side_effect=[
+        [], festival_source.FestivalSourceError(), festival_source.FestivalSourceError(), asyncio.CancelledError(),
+    ])
+    store = traffic_incidents.MemoryUticSnapshotStore()
+    record = AsyncMock()
+    monkeypatch.setattr(traffic_incidents, "record_result", record)
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(traffic_incidents.refresh_utic(client, store))
+
+    assert [call.args for call in record.await_args_list] == [
+        ("utic", "success"), ("utic", "partial"), ("utic", "failed"),
+    ]
+    assert record.await_args_list[0].kwargs["checked_at"] == now
+    assert asyncio.run(store.read()).observed_at == now
+
+
+@pytest.mark.parametrize(("source", "integration"), [
+    ("seoul_bus_station", "seoul_bus"),
+    ("seoul_bus_arrival", "seoul_bus"),
+    ("seoul_subway", "seoul_subway"),
+    ("tago_stop", "tago"),
+    ("tago_bus", "tago"),
+    ("kma", "kma"),
+    ("visit_forecast", "visit_forecast"),
+    ("region_demand", "visit_forecast"),
+])
+def test_festival_source_records_parsed_provider_outcomes(monkeypatch, source, integration):
+    monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", "fixture-key")
+    quota = Mock()
+    quota.try_acquire.return_value = True
+    record = AsyncMock()
+    monkeypatch.setattr(festival_source, "record_result", record)
+
+    def upstream(_):
+        return httpx2.Response(200, json={"items": []})
+
+    client = festival_source.FestivalSource(transport=httpx2.MockTransport(upstream))
+    monkeypatch.setattr(client, "_quota", quota)
+
+    async def load() -> list:
+        return await client.request(source, "https://fixture.example", lambda body: body["items"])
+
+    async def check():
+        # A valid empty result is a successful request. A cache hit does not record another.
+        assert await client.cached(source, "fixture", 60, load) == []
+        assert await client.cached(source, "fixture", 60, load) == []
+        record.assert_awaited_once_with(integration, "success")
+        with pytest.raises(festival_source.FestivalSourceError):
+            await client.request(source, "https://fixture.example", lambda body: body["missing"], retry=False)
+
+    asyncio.run(check())
+    assert [call.args for call in record.await_args_list] == [(integration, "success"), (integration, "failed")]

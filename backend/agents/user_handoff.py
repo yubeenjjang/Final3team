@@ -1,7 +1,7 @@
 """Conservative user-intent preparation for the offline Supervisor boundary.
 
 The A06 caller must authenticate the conversation and supply trusted selection,
-destination, and route status context. Free text never creates a destination or ID.
+destination, and route status context. Festival names are verified by the caller.
 """
 
 from __future__ import annotations
@@ -25,6 +25,14 @@ _DETAIL = re.compile(r"상세|정보|장소|언제|일정")
 _SEARCH = re.compile(r"축제|행사|페스티벌|찾아|추천")
 _OTHER_INTENT = re.compile(r"날씨|동행|신고|예약|결제|안전")
 _LEGACY_FESTIVAL = re.compile(r"날씨|기온|강수|비\s*오|시설|화장실|주차|수유실")
+
+
+def departure_festival_name(message: str) -> str | None:
+    match = re.match(
+        r"^\s*([^.!?\n]{1,80}?)\s*(?:축제|페스티벌)(?:가|이|에서)?\s*(?:끝나|끝난|끝나면|이후|마치)",
+        message,
+    )
+    return match[1].strip() if match else None
 
 
 def classify_a06_message(message: str, *, route_request_id: str | None = None) -> str:

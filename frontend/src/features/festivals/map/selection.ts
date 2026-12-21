@@ -23,3 +23,20 @@ export function parseMapSelection(params: {
   const festivalId = params.festival?.trim() ? params.festival.trim().slice(0, 64) : null;
   return { festivalId, group, category };
 }
+
+export interface MeetingMapPlace {
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+}
+
+export function parseMeetingMapPlace(params: Record<string, unknown>): MeetingMapPlace | null {
+  const { meeting_name: name, meeting_address: address, meeting_lat: latText, meeting_lng: lngText } = params;
+  if (typeof name !== "string" || !name.trim() || typeof latText !== "string" || !latText.trim()
+    || typeof lngText !== "string" || !lngText.trim()) return null;
+  const lat = Number(latText);
+  const lng = Number(lngText);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { name: name.trim().slice(0, 200), address: typeof address === "string" ? address.slice(0, 500) : "", lat, lng };
+}

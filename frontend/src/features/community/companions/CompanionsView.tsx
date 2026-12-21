@@ -94,6 +94,7 @@ async function listLegacyCompanionFeed(
           ...post,
           festival_id: task.festival.festival_id,
           festival_name: task.festival.name,
+          festival_image_url: task.festival.image_url,
           festival_thumbnail_url: task.festival.thumbnail_url,
           festival_venue_name: task.festival.venue_name,
           festival_region_code: task.festival.region_code,
@@ -163,6 +164,7 @@ export function CompanionsView({
   const [sortFilter, setSortFilter] = useState<SortFilter>("latest");
   const [filterNow] = useState(() => Date.now());
   const [posts, setPosts] = useState<CompanionFeedPostItem[]>([]);
+  const [failedImageUrls, setFailedImageUrls] = useState<string[]>([]);
   const [postsTotal, setPostsTotal] = useState(0);
   const [postsLoading, setPostsLoading] = useState(false);
   const [postsError, setPostsError] = useState<string | null>(null);
@@ -852,6 +854,9 @@ export function CompanionsView({
                 <ul className="grid gap-3 lg:grid-cols-2">
                   {displayedPosts.map((post) => {
                     const statusMeta = POST_STATUS_META[post.status];
+                    const imageUrl = [post.festival_image_url, post.festival_thumbnail_url].find(
+                      (url) => url && !failedImageUrls.includes(url),
+                    );
                     const isFull =
                       post.status === "full" || post.approved_count >= post.capacity;
                     return (
@@ -865,14 +870,18 @@ export function CompanionsView({
                             className="relative h-32 w-28 shrink-0 overflow-hidden rounded-card bg-surface-soft sm:h-36 sm:w-36"
                             aria-label={`${post.festival_name} 축제 상세보기`}
                           >
-                            {post.festival_thumbnail_url ? (
+                            {imageUrl ? (
                               <Image
-                                src={post.festival_thumbnail_url}
+                                key={imageUrl}
+                                src={imageUrl}
                                 alt={post.festival_name}
                                 fill
                                 sizes="(max-width: 639px) 112px, 144px"
                                 unoptimized
-                                className="object-cover"
+                                onError={() => setFailedImageUrls((urls) =>
+                                  urls.includes(imageUrl) ? urls : [...urls, imageUrl],
+                                )}
+                                className="festival-card-image bg-ink/5"
                               />
                             ) : (
                               <FestivalImagePlaceholder />

@@ -22,6 +22,7 @@ from api.schemas.festival_info import (
 from api.schemas.festivals import FestivalDetail
 from api.services.festival_lookup import find_festival
 from api.services.notice_lookup import uses_notice_db
+from .api_call_status import record_result
 
 ModeName = Literal["notices", "weather", "transit", "traffic-incidents", "visit-forecast"]
 _PROVIDER_ENVS: dict[ModeName, str] = {
@@ -290,6 +291,12 @@ class FestivalInfoService:
         if topis_configured:
             sources.append(fetch(traffic_incidents.topis_incidents))
         results = await asyncio.gather(*sources)
+        if topis_configured:
+            topis = results[-1]
+            if isinstance(topis, SourceError):
+                await record_result("seoul_incident", "failed")
+            else:
+                await record_result("seoul_incident", "success", checked_at=topis.observed_at)
         utic = await utic_store.read() if utic_store is not None else None
         max_age = timedelta(seconds=2 * traffic_incidents.INCIDENT_TTL_S)
         now = self._now()

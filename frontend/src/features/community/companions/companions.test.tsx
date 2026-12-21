@@ -72,10 +72,13 @@ describe("Companions screens", () => {
   afterEach(() => {
     cleanup();
     globalThis.fetch = originalFetch;
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
   it("searches festivals in the write form and presets the festival meeting date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-27T01:00:00.000Z"));
     setAuthSession({
       accessToken: "token-a",
       refreshToken: "token-r",
@@ -143,6 +146,8 @@ describe("Companions screens", () => {
   });
 
   it("opens the write form with the linked festival selected", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-27T01:00:00.000Z"));
     setAuthSession({
       accessToken: "token-a",
       refreshToken: "token-r",
@@ -278,7 +283,10 @@ describe("Companions screens", () => {
             { status: 500 },
           );
         }
-        return Response.json({ items: [sampleFeedPost], total: 1, page: 1, page_size: 50 });
+        return Response.json({
+          items: [{ ...sampleFeedPost, festival_image_url: "/companion-original.jpg", festival_thumbnail_url: "/companion-thumb.jpg" }],
+          total: 1, page: 1, page_size: 50,
+        });
       }
       return Response.json({ items: [] });
     });
@@ -293,6 +301,14 @@ describe("Companions screens", () => {
       expect(document.body).toHaveTextContent(/2\s*\/\s*4명/);
     });
     expect(screen.getByRole("button", { name: "전체" })).toBeInTheDocument();
+
+    const original = screen.getByAltText(sampleFestival.name);
+    expect(new URL(original.getAttribute("src")!, window.location.href).pathname).toBe("/companion-original.jpg");
+    fireEvent.error(original);
+    const thumbnail = screen.getByAltText(sampleFestival.name);
+    expect(new URL(thumbnail.getAttribute("src")!, window.location.href).pathname).toBe("/companion-thumb.jpg");
+    fireEvent.error(thumbnail);
+    expect(screen.getByText("이미지 준비 중")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "정원 마감" }));
     await waitFor(() => {

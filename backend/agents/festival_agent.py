@@ -14,6 +14,8 @@ from typing import Any, Callable
 
 import httpx2
 
+from api.services.api_call_status import observe_sync_call
+
 from agents.crowd_recheck import _reading
 from agents.crowd_reflection_model import generate_crowd_reflection
 from agents.festival_graph import run_festival_graph
@@ -198,7 +200,10 @@ def _normalize_tool_args(name: str, args: dict[str, Any], message: str,
     compact_message = re.sub(r"\s+", "", message)
     if "진행중" in compact_message or "현재열리는" in compact_message or "지금열리는" in compact_message:
         normalized["status"] = "ongoing"
-    if "이번 주말" in message:
+    if normalized.get("q") and re.search(r"주말.*날씨|날씨.*주말", message):
+        for key in ("date_from", "date_to", "status"):
+            normalized.pop(key, None)
+    elif "이번 주말" in message or ("주말" in compact_message and "추천" in compact_message):
         date_from, date_to = _weekend(reference_date)
         normalized.update({
             "date_from": date_from,
@@ -269,6 +274,27 @@ def _execute_tool(
         if shortened and shortened != query.strip():
             return execute(name, {**args, "q": shortened})
     return result
+
+
+def _weekend_weather_answer(result: dict[str, Any], reference_date: str | None) -> str:
+    first, last = _weekend(reference_date)
+    response = result.get("data") or {}
+    reading = response.get("data") or {}
+    forecast = reading.get("forecast") or {}
+    usable = result.get("ok") and not result.get("is_mock") and forecast.get("status") == "ok"
+    items = forecast.get("items", []) if usable else []
+    lines = []
+    for day in (first, last):
+        samples = [item for item in items if item["forecast_at"].startswith(day)]
+        if not samples:
+            lines.append(f"{day} 예보는 아직 확인할 수 없어요.")
+            continue
+        temperatures = [item["temperature_c"] for item in samples]
+        wet = any(item["precipitation_type"] != "none" for item in samples)
+        rain = "강수 예보 있음" if wet else "강수 예보 없음"
+        hours = f'{samples[0]["forecast_at"][11:16]}~{samples[-1]["forecast_at"][11:16]}'
+        lines.append(f"{day} {hours} 예보 · {min(temperatures):g}~{max(temperatures):g}°C · {rain}")
+    return "\n".join(lines)
 
 
 def _normalized_festival_name(value: str) -> str:
@@ -359,7 +385,8 @@ def _completion(client: httpx2.Client, url: str, headers: dict[str, str], model:
     }
     if tools:
         payload.update({"tools": TOOL_DEFINITIONS, "tool_choice": "auto", "parallel_tool_calls": False})
-    return _message(client.post(url, headers=headers, json=payload))
+    with observe_sync_call("openai"):
+        return _message(client.post(url, headers=headers, json=payload))
 
 
 def run(job, step):
@@ -468,6 +495,51 @@ def run(job, step):
             "is_mock": result.get("is_mock") is True or recheck_mock,
         }, False
 
+    question = job.query.message
+    asks_weather = bool(re.search(r"날씨|기온|강수", question))
+    asks_precautions = bool(re.search(r"주의\s*사항|안전\s*수칙", question))
+    wants_weekend_weather = "주말" in question and asks_weather
+    wants_weekend_crowd = bool(re.search(r"주말(?:에|의)?\s*(?:예상\s*)?(?:혼잡|붐비)", question))
+    needs_weather_reply = wants_weekend_weather or (asks_weather and asks_precautions)
+
+    def weather_reply(festival_id: str) -> dict[str, Any]:
+        weather = (
+            execute_recorded("get_weather", {"festival_id": festival_id}) if len(used_tools) < MAX_TOOL_CALLS else {}
+        )
+        if wants_weekend_weather:
+            answer = _weekend_weather_answer(weather, job.query.reference_date)
+        else:
+            payload = weather.get("data") or {}
+            observation = payload.get("data") or {}
+            temperature = observation.get("temperature_c")
+            if weather.get("ok") and not weather.get("is_mock") and payload.get("status") == "ok" and temperature is not None:
+                rain = "강수 관측 있음" if observation.get("precipitation_type") != "none" else "강수 관측 없음"
+                answer = f"현재 축제 장소는 {temperature:g}°C예요. {rain}. 관측 시각 {observation['observed_at']}."
+            else:
+                answer = "축제 장소의 현재 날씨를 확인할 수 없어요."
+        if asks_precautions and os.environ.get("ASSISTANT_RAG_ENABLED", "").lower() != "true":
+            answer += "\n승인된 주의사항 자료를 확인할 수 없어요."
+        return {
+            "answer": answer,
+            "used_tools": used_tools,
+            "is_mock": contains_mock_data,
+            "selected_festival_id": verified_search_id if not contains_mock_data else None,
+        }
+
+    if needs_weather_reply and not wants_recommendation:
+        named = re.match(r"^\s*([^.!?\n]{1,80}?)\s*(?:축제|페스티벌)(?:를|에|가|에서)\s", question)
+        if named and named[1].strip() not in {"이", "그", "저", "선택한", "해당"}:
+            args = {"q": named[1].strip(), "page_size": 10}
+            result = execute_recorded("search_festivals", args)
+            if result.get("ok") and not result.get("is_mock"):
+                festival_candidates = _search_candidates(result)
+                exact_id = _exact_search_selection(args, festival_candidates)
+                if exact_id and selected_festival_id in (None, exact_id):
+                    verified_search_id = exact_id
+                    return weather_reply(exact_id)
+        elif selected_festival_id:
+            return weather_reply(selected_festival_id)
+
     with httpx2.Client(timeout=25.0) as client:
         for _ in range(3):
             message = _completion(client, f"{base_url}/chat/completions", headers, model, messages)
@@ -549,6 +621,14 @@ def run(job, step):
                 if exact_id and (selected_festival_id is None or selected_festival_id == exact_id):
                     selected_festival_id = exact_id
                     verified_search_id = exact_id
+                    if needs_weather_reply and not wants_recommendation and not is_mock:
+                        return weather_reply(exact_id)
+                if recommendations and wants_weekend_crowd:
+                    return {
+                        "answer": _recommendation_answer(recommendations, "주말 혼잡도 예보는 확인할 수 없어요."),
+                        "used_tools": used_tools,
+                        "is_mock": is_mock,
+                    }
             contains_mock_data = contains_mock_data or result.get("is_mock") is True
             if is_mock and not (demo_run and name == "get_crowd") and not allow_mock:
                 return {
@@ -576,7 +656,8 @@ def run(job, step):
                         "title": record["title"][:300] if verified else "확인 불가 공식 공지",
                         "source_url": record.get("source_url")})
                 return {"answer": _recommendation_answer(recommendations, checked.answer), "used_tools": used_tools,
-                        "is_mock": contains_mock_data, "evidence": evidence}
+                        "is_mock": contains_mock_data, "evidence": evidence,
+                         "selected_festival_id": verified_search_id if not contains_mock_data else None}
             append_result(call, result, content=message.get("content"))
 
         messages.append({
