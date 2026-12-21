@@ -73,21 +73,25 @@ async def fetch_recommended(
           CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(r.answers->'reasons', '[]'::jsonb))
                WITH ORDINALITY AS reason(value, ordinality)
           GROUP BY r.festival_id
+        ), page_items AS (
+          SELECT f.festival_id, f.title AS name, f.region_code, f.venue_name,
+                 f.latitude AS lat, f.longitude AS lng, f.start_date, f.end_date,
+                 CASE WHEN f.start_date > :today THEN 'upcoming' ELSE 'ongoing' END AS event_status,
+                 f.thumbnail_url, f.image_url, f.last_synced_at, m.score, m.applied_tags, rl.reasons,
+                 EXISTS (SELECT 1 FROM public.festival_sources s
+                         WHERE s.festival_id=f.festival_id AND s.source_id='admin'
+                           AND s.source_item_id=f.festival_id) AS is_admin_source,
+                 m.best_rank, CASE WHEN f.start_date <= :today THEN 0 ELSE 1 END AS progress_order,
+                 CASE WHEN f.start_date > :today THEN f.start_date END AS next_start
+          FROM matched m JOIN public.festivals f USING (festival_id)
+          LEFT JOIN reason_list rl USING (festival_id)
+          ORDER BY m.best_rank DESC, progress_order, next_start, f.festival_id
+          OFFSET :offset LIMIT :limit
         )
-        SELECT f.festival_id, f.title AS name, f.region_code, f.venue_name,
-               f.latitude AS lat, f.longitude AS lng, f.start_date, f.end_date,
-               CASE WHEN f.start_date > :today THEN 'upcoming' ELSE 'ongoing' END AS event_status,
-               f.thumbnail_url, f.image_url, f.last_synced_at, m.score, m.applied_tags, rl.reasons,
-               EXISTS (SELECT 1 FROM public.festival_sources s
-                       WHERE s.festival_id=f.festival_id AND s.source_id='admin'
-                         AND s.source_item_id=f.festival_id) AS is_admin_source,
-               count(*) OVER() AS total
-        FROM matched m JOIN public.festivals f USING (festival_id)
-        LEFT JOIN reason_list rl USING (festival_id)
-        ORDER BY m.best_rank DESC, CASE WHEN f.start_date <= :today THEN 0 ELSE 1 END,
-                 CASE WHEN f.start_date > :today THEN f.start_date END,
-                 f.festival_id
-        OFFSET :offset LIMIT :limit
+        SELECT p.*, counts.total
+        FROM (SELECT count(*) AS total FROM matched) counts
+        LEFT JOIN page_items p ON true
+        ORDER BY p.best_rank DESC, p.progress_order, p.next_start, p.festival_id
     """), {
         "tags": tags, "version": PROMPT_VERSION, "region": region,
         "date_from": date_from, "date_to": date_to, "today": today,
@@ -104,9 +108,8 @@ async def fetch_recommended(
         last_synced_at=row["last_synced_at"].isoformat() if row["last_synced_at"] else "",
         score=row["score"], applied_tags=list(row["applied_tags"]),
         recommendation_reason=list(dict.fromkeys(row["reasons"] or []))[:3],
-    ) for row in rows]
-    total = int(rows[0]["total"]) if rows else 0
-    return items, total
+    ) for row in rows if row["festival_id"] is not None]
+    return items, int(rows[0]["total"])
 
 
 @router.get("/festivals/recommended")
@@ -141,5 +144,5 @@ async def recommended_festivals(
     )
     return RecommendedFestivalPage(
         items=items, total=total, page=page, page_size=page_size,
-        fallback="all_festivals" if not items else None,
+        fallback="all_festivals" if total == 0 else None,
     )

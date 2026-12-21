@@ -104,10 +104,13 @@ def run_due(now: datetime | None = None) -> int:
     hourly_slot = now.replace(minute=0, second=0, microsecond=0)
     daily_slot = hourly_slot.replace(hour=6)
     failed = locked = False
+    collection_pending = False
 
     for job in JOBS:
         slot = daily_slot if job.daily else hourly_slot
         if slot > now or (job.enabled is not None and not job.enabled()):
+            continue
+        if job.name == "classify_nol_types" and collection_pending:
             continue
 
         started = monotonic()
@@ -121,6 +124,9 @@ def run_due(now: datetime | None = None) -> int:
         except Exception:
             failed = True
             status = "error"
+
+        if job.name in {"collect_festivals", "collect_seoul_culture"} and status in {"error", "locked"}:
+            collection_pending = True
 
         # 예외·본문·공급원 데이터 대신 고정된 상태와 집계만 출력한다.
         fields = "".join(f" {name}={count}" for name, count in (counts or {}).items())

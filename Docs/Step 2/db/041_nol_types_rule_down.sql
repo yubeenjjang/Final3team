@@ -8,10 +8,16 @@ ALTER POLICY festival_tags_public ON public.festival_tags
 
 DROP FUNCTION IF EXISTS public.festival_tag_visible_v2(text, text, bigint, text);
 
+DROP INDEX IF EXISTS public.idx_festival_tags_nol_latest;
+DROP INDEX IF EXISTS public.idx_festival_tags_legacy_unique;
+
 -- 030에서 추가한 원래 제약을 되돌린다.
 ALTER TABLE public.festival_tags
+  DROP CONSTRAINT IF EXISTS festival_tags_festival_id_tag_source_rule_prompt_key,
   DROP CONSTRAINT IF EXISTS festival_tags_evidence_field_check,
   DROP CONSTRAINT IF EXISTS festival_tags_check2,
+  ADD CONSTRAINT festival_tags_festival_id_tag_source_rule_prompt_key
+    UNIQUE (festival_id, tag, source_checksum, rule_id, prompt_version),
   ADD CONSTRAINT festival_tags_evidence_field_check
     CHECK (evidence_field IN (
       'overview', 'program', 'subevent', 'agelimit', 'playtime',

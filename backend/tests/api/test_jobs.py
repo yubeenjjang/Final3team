@@ -120,7 +120,8 @@ def test_classify_nol_types_uses_rules_without_llm_or_http(monkeypatch):
     db.connection.return_value.execute.side_effect = [
         Mock(**{"mappings.return_value": [{"title": raw["title"], "texts": ["에어바운스 체험"]}]}),
         Mock(**{"mappings.return_value": [raw]}),
-        Mock(**{"all.return_value": [(tag_id,) for tag_id in range(1, 6)]}),
+        Mock(**{"mappings.return_value": []}),
+        Mock(),
     ]
     now = datetime.fromisoformat("2027-01-01T06:00:00+09:00")
 

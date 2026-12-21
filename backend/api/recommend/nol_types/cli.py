@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlalchemy import Connection, text
 
 from api.ingestion.festivals.normalize import TOURAPI_CATEGORIES
+from api.jobs.locks import FIVE_TYPES
 from shared.db.session import service_db_session
 
 from . import PROMPT_VERSION, RULE_ID
@@ -81,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     with service_db_session() as session:
+        if not args.dry_run and not session.scalar(FIVE_TYPES):
+            parser.exit(3, "다른 추천 판정 작업이 실행 중입니다. 잠시 뒤 다시 실행하세요.\n")
         result = run(session.connection(), args.festival_id, dry_run=args.dry_run)
     rendered = json.dumps(result, ensure_ascii=False, indent=2, default=str) + "\n"
     if args.out is None:

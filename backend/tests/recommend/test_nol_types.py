@@ -229,6 +229,22 @@ def test_solo_group_penalty_stacks_after_food_and_subway(title, program, words, 
     assert solo["근거"] == [{"kind": "subway", "word": None, "field": None, "value": 350}]
 
 
+@pytest.mark.parametrize(("group", "penalized"), [
+    ("1인 1조", False),
+    ("1 인 1 팀", False),
+    ("2인 1조", True),
+    ("10인 1팀", True),
+    ("11인 1조", True),
+])
+def test_solo_group_penalty_requires_at_least_two_participants(group, penalized):
+    raw = _festival(program=f"키링 만들기 체험은 {group}로 참가합니다")
+    solo = classify(raw, lexicon=build_lexicon([[raw["texts"][0]["text"]]]))["혼자"]
+    base = classify(_festival(program="키링 만들기 체험은 참가합니다"), lexicon=set())["혼자"]
+    assert solo["점수"] == pytest.approx(base["점수"] * (0.65 if penalized else 1))
+    penalties = [reason for reason in solo["이유"] if reason.startswith("짝·팀 참가")]
+    assert penalties == ([f"짝·팀 참가({group}) ×0.65"] if penalized else [])
+
+
 def test_build_lexicon_keeps_eligible_words_and_particle_stripped_forms():
     lexicon = build_lexicon([["사물에서는", "커피와 가족체험", None], ["반려동물도", "물 AI 12"]])
 

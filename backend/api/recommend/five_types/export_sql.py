@@ -17,7 +17,7 @@ from api.ingestion.festivals.normalize import KST
 from api.ingestion.festivals.store import FESTIVAL_SOURCES, FESTIVALS, SOURCE_ID as TOURAPI_SOURCE_ID
 from api.recommend.five_types.prompt_v17 import PROMPT_VERSION
 from api.recommend.five_types.sample_ids import read_ids_file
-from api.recommend.five_types.store import FESTIVAL_TAGS
+from api.recommend.five_types.store import FESTIVAL_TAGS, LEGACY_CONFLICT_PREDICATE
 from shared.db.session import service_db_session
 
 EXPORT_COLUMNS = tuple(column.name for column in FESTIVAL_TAGS.c if column.name != "tag_id")
@@ -151,7 +151,7 @@ insert_candidates AS (
 inserted AS (
   INSERT INTO public.festival_tags ({columns})
   SELECT {columns} FROM insert_candidates ORDER BY export_order
-  ON CONFLICT ({CONFLICT_COLUMNS}) DO NOTHING
+  ON CONFLICT ({CONFLICT_COLUMNS}) WHERE {LEGACY_CONFLICT_PREDICATE} DO NOTHING
   RETURNING {CONFLICT_COLUMNS}
 ),
 insert_counts AS (

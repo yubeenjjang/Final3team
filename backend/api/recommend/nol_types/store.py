@@ -4,8 +4,7 @@ import hashlib
 import json
 from datetime import datetime
 
-from sqlalchemy import Connection
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Connection, text
 
 from api.ingestion.festivals.normalize import KST
 from api.recommend.five_types.store import FESTIVAL_TAGS, SaveSummary
@@ -21,6 +20,18 @@ _TAGS = {
     "친구": "friends_activity",
     "반려견": "pet",
 }
+
+_DECISION_FIELDS = (
+    "source_checksum", "rule_id", "status", "decision", "score", "coverage",
+    "pending_reason", "answers", "verified_by", "model", "evidence_field", "evidence_quote",
+)
+
+_LATEST = text("""
+    SELECT DISTINCT ON (festival_id, tag) *
+    FROM public.festival_tags
+    WHERE festival_id = ANY(CAST(:ids AS text[])) AND prompt_version = :version
+    ORDER BY festival_id, tag, decided_at DESC NULLS LAST, tag_id DESC
+""")
 
 
 def source_checksum(raw: dict, class_code: str | None, subway_m: int | None) -> str:
@@ -91,13 +102,19 @@ def build_rows(
 def save_decisions(connection: Connection, rows: list[dict]) -> SaveSummary:
     if not rows:
         return SaveSummary(inserted=0, skipped=0)
-    tags = FESTIVAL_TAGS.c
-    stmt = (
-        insert(FESTIVAL_TAGS).values(rows)
-        .on_conflict_do_nothing(index_elements=[
-            tags.festival_id, tags.tag, tags.source_checksum, tags.rule_id, tags.prompt_version,
-        ])
-        .returning(tags.tag_id)
-    )
-    inserted = len(connection.execute(stmt).all())
-    return SaveSummary(inserted=inserted, skipped=len(rows) - inserted)
+
+    ids = list({row["festival_id"] for row in rows})
+    latest = connection.execute(_LATEST, {"ids": ids, "version": PROMPT_VERSION}).mappings()
+    latest_by_tag = {(row["festival_id"], row["tag"]): row for row in latest}
+    changed = []
+    for row in rows:
+        key = (row["festival_id"], row["tag"])
+        previous = latest_by_tag.get(key)
+        if previous is not None and all(previous.get(field) == row.get(field) for field in _DECISION_FIELDS):
+            continue
+        changed.append(row)
+        latest_by_tag[key] = row
+
+    if changed:
+        connection.execute(FESTIVAL_TAGS.insert().values(changed))
+    return SaveSummary(inserted=len(changed), skipped=len(rows) - len(changed))
