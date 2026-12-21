@@ -2,13 +2,15 @@
 
 ## 주제별 기록
 
+구현·검증 문서는 [API·DB](api-db/), [맞춤 추천](recommendation/), [경로·공급자](route-providers/), [RAG](rag/), [Agent·Auto-Healing 연동](agent-healing/)으로 나뉩니다. 외부 API 응답, 실행 스크립트, 사용량 원자료는 아래 실호출 증빙 안내에서 찾을 수 있습니다.
+
 | 주제 | 주요 문서 |
 | --- | --- |
-| API·DB 구현 | [API 구현 검증](API_구현_검증기록.md) · [DB 구현 검증](DB_구현_검증기록.md) |
-| 외부 API·경로 | [길찾기 호출 기록](길찾기_호출기록.md) · [오류 응답 정리](오류응답_정리.md) · [당시 공식 한도 확인](usage/API_공식한도_20261120.md) · [막차 시각 검증](이동편한_막차시각_검증기록_2026-12-16.md) |
-| 맞춤 추천 | [5유형 v1.7 반영 검증](5유형_v17_반영_검증기록_2026-12-15.md) · [실판정 결과](5유형_v17_실판정결과_2026-12-17.md) · [SQL 내보내기 검증](5유형_high_SQL내보내기_검증기록_2026-12-16.md) |
-| 챗봇·RAG | [Supervisor 워커 연결](A06_Supervisor_워커_연결_검증기록.md) · [K01~K05 반영 검증](RAG_K01-K05_반영_검증기록.md) · [챗봇 출처 표시](RAG_검수용_원본과_챗봇_출처_표시_2026-12-11.md) |
-| Auto-Healing 연동 | [A04 계측·감지](W49_A04_계측_감지_검증기록_2026-12-15.md) · [사건 선점](사건선점_검증기록_2026-12-15.md) · [실행 기록·자동 제출](Agent실행기록_자동제출_검증기록_2026-12-15.md) · [전체 검증 목차](../../verification/auto-healing/README.md) |
+| API·DB 구현 | [API 구현 검증](api-db/API_구현_검증기록.md) · [DB 구현 검증](api-db/DB_구현_검증기록.md) |
+| 외부 API·경로 | [길찾기 호출 기록](route-providers/길찾기_호출기록.md) · [오류 응답 정리](route-providers/오류응답_정리.md) · [당시 공식 한도 확인](usage/API_공식한도_20261120.md) · [막차 시각 검증](route-providers/이동편한_막차시각_검증기록_2026-12-16.md) |
+| 맞춤 추천 | [5유형 v1.7 반영 검증](recommendation/5유형_v17_반영_검증기록_2026-12-15.md) · [실판정 결과](recommendation/5유형_v17_실판정결과_2026-12-17.md) · [SQL 내보내기 검증](recommendation/5유형_high_SQL내보내기_검증기록_2026-12-16.md) |
+| 챗봇·RAG | [Supervisor 워커 연결](agent-healing/A06_Supervisor_워커_연결_검증기록.md) · [K01~K05 반영 검증](rag/RAG_K01-K05_반영_검증기록.md) · [챗봇 출처 표시](rag/RAG_검수용_원본과_챗봇_출처_표시_2026-12-11.md) |
+| Auto-Healing 연동 | [A04 계측·감지](agent-healing/W49_A04_계측_감지_검증기록_2026-12-15.md) · [사건 선점](agent-healing/사건선점_검증기록_2026-12-15.md) · [실행 기록·자동 제출](agent-healing/Agent실행기록_자동제출_검증기록_2026-12-15.md) · [전체 검증 목차](../../verification/auto-healing/README.md) |
 
 ## 2026-11-19 외부 API 실호출 증빙
 
