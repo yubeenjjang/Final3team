@@ -1,0 +1,27 @@
+import json
+import os
+from pathlib import Path
+import tempfile
+import pytest
+
+receipt={'uid':os.getuid(),'code_readonly':False,'home_readonly':False,'tmp_writable':False}
+assert receipt['uid']==10001
+for label,path in [('code_readonly','/app/backend/.mcp-readonly-probe'),
+                   ('home_readonly','/home/noldaga/.mcp-readonly-probe')]:
+    try:
+        Path(path).write_text('offline probe')
+    except OSError:
+        receipt[label]=True
+    else:
+        raise AssertionError('unexpected writable filesystem')
+with tempfile.TemporaryFile(dir='/tmp') as handle:
+    handle.write(b'offline probe')
+    handle.flush()
+    receipt['tmp_writable']=True
+print('READONLY_PROBE '+json.dumps(receipt),flush=True)
+raise SystemExit(pytest.main([
+    'tests/agents/test_mcp_festival.py',
+    'tests/agents/test_mcp_live_trial.py',
+    'tests/agents/test_mcp_trial_limits.py',
+    '-q','--tb=short','-p','no:cacheprovider',
+]))
