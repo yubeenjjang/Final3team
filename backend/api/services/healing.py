@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from ulid import ULID
 
 from api.errors import ApiError
+from api.healing.policy import W48RecoveryPolicy
 from api.repositories import healing as store
 from api.schemas.healing import (
     ActiveAction, AllowedAction, AllowedActions, CrowdDetectionInput, DetectionInput, IncidentDetail, IncidentPage, IncidentQuery, MetricPoint,
@@ -276,7 +277,9 @@ def incident_detail(incident_id: str) -> IncidentDetail:
         arm = simulation["comparison_arm"] if simulation else None
         return IncidentDetail(
             **incident, comparison_arm=arm,
-            responder_type=outcome["responder_type"] if outcome else {"B0": "none", "B1": "rule", "A1": "agent"}.get(arm),
+            responder_type=(outcome["responder_type"] if outcome else
+                            ("agent" if plans[-1]["decided_by"] == "recovery_agent" else "rule")
+                            if plans else {"B0": "none", "B1": "rule", "A1": "agent"}.get(arm)),
             test_mode=incident["injected_test"], offered_load={
                 key: simulation[key] for key in ("offered_requests", "concurrency", "unique_route_keys")
             } if simulation else None,
@@ -795,7 +798,8 @@ class HealingService:
             return {**reservation, "status": "claimed", "claimed_at": at}
 
 
-healing_service = HealingService(MockA2Policy())
+# HTTP and worker admission use the same W48 policy.
+healing_service = HealingService(W48RecoveryPolicy())
 
 
 def submit_agent_plan(
@@ -980,6 +984,7 @@ def close_incident(
         store.add_outcome(db, dict(
             iid=incident_id, mode=final_mode, responder="agent" if reservation["decided_by"] == "recovery_agent" else "rule",
             ui_mode=ui_data_mode, verified=verified_route_count, offered=offered_requests,
-            mttr=int((closed_at - incident["detected_at"]).total_seconds()), refs=refs, at=closed_at,
+            mttr=(int((closed_at - incident["detected_at"]).total_seconds())
+                  if final_mode == "normal_recovered" else None), refs=refs, at=closed_at,
         ))
         _event(db, incident, "closed", closed_at, "closed", attempt_id)
