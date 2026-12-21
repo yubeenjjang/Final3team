@@ -1,7 +1,6 @@
 """한국 시간 기준으로 실행할 시각이 지난 운영 작업을 한 번 실행한다."""
 
 import argparse
-import os
 import sys
 from collections.abc import Callable
 from contextlib import nullcontext
@@ -19,7 +18,7 @@ from api.ingestion.seoul_culture import collect as seoul_culture
 from api.jobs import locks, retention
 from api.jobs.maintain_companions import maintain_companions
 from api.jobs.purge_route_results import DEFAULT_PURGE_AFTER_HOURS, RouteStore
-from api.recommend.five_types import cli as five_types
+from api.recommend.nol_types import cli as nol_types
 from api.services import withdrawal_log
 from shared.db.session import service_db_session
 
@@ -61,33 +60,9 @@ def _collect_seoul_culture(db: Session, now: datetime) -> dict[str, int]:
     return {"scanned": job.scanned, "inserted": job.inserted, "updated": job.updated, "rejected": job.rejected}
 
 
-def _five_types_enabled() -> bool:
-    return os.environ.get("FIVE_TYPES_AUTO", "").strip().lower() == "true" and bool(
-        os.environ.get("OPENAI_API_KEY", "").strip()
-    )
-
-
-def _classify_five_types(db: Session, now: datetime) -> dict[str, int]:
-    max_calls = int(os.environ.get("FIVE_TYPES_DAILY_MAX_CALLS", "").strip() or "30")
-    if max_calls < 0:
-        raise ValueError("FIVE_TYPES_DAILY_MAX_CALLS는 0 이상이어야 합니다.")
-    connection = db.connection()
-    ids = five_types.select_public_ids(connection, live_on=now.date(), unclassified_only=True) if max_calls else []
-    if not ids:
-        return {"calls": 0}
-    slot = now.replace(hour=6, minute=0, second=0, microsecond=0)
-    # 호출 전에 별도 트랜잭션으로 당일 예산을 확보한다. 배치가 중단돼도 같은 날 다시 청구하지 않는다.
-    with service_db_session() as budget_db:
-        reserved = budget_db.scalar(text("""
-            INSERT INTO public.scheduled_job_runs (job_name, last_success_slot)
-            VALUES ('classify_five_types_budget', :slot)
-            ON CONFLICT (job_name) DO UPDATE SET last_success_slot = EXCLUDED.last_success_slot
-            WHERE scheduled_job_runs.last_success_slot < EXCLUDED.last_success_slot
-            RETURNING true
-        """), {"slot": slot})
-    if not reserved:
-        return {"calls": 0}
-    return five_types.classify_v17_batch(connection, ids, max_calls=max_calls, llm=five_types.build_v17_client())
+def _classify_nol_types(db: Session, now: datetime) -> dict[str, int]:
+    result = nol_types.run(db.connection(), None, dry_run=False)
+    return {key: result[key] for key in ("processed", "blocked", "inserted", "skipped")}
 
 
 def _prune_withdrawal_log(db: Session, now: datetime) -> dict[str, int]:
@@ -102,7 +77,7 @@ JOBS = (
     Job("prune_withdrawal_log", locks.WITHDRAWAL_LOG, _prune_withdrawal_log, daily=True),
     Job("collect_festivals", locks.FESTIVALS, _collect_festivals, daily=True),
     Job("collect_seoul_culture", locks.FESTIVALS, _collect_seoul_culture, daily=True, enabled=seoul_culture.enabled),
-    Job("classify_five_types", locks.FIVE_TYPES, _classify_five_types, daily=True, enabled=_five_types_enabled),
+    Job("classify_nol_types", locks.FIVE_TYPES, _classify_nol_types, daily=True),
 )
 
 
