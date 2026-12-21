@@ -259,7 +259,7 @@
 | **A29** | GET | `/api/v1/festivals/{festival_id}/visit-forecast` | 없음 | **방문 집중 예측**(향후 30일, 상대값 0–100) + 지역 관광 수요. '실시간 혼잡'과 다른 이름·색으로 표시 | — | 최종 |
 | **A30** | GET | `/api/v1/data-sources` | 없음 | 데이터 공급원별 **지원 지역·실시간 여부·마지막 수집 시각** (화면의 '미지원' 안내·관리자 확인용) | 데이터 조사 | 최종 |
 
-- **예약한 번호(12/18 팀 확인):** A93–A95 = 한태경 빙고 부스 관리(`tk-bingo041`), A109–A111 = 정예진 1:1 채팅 만남 장소(`yejin`). 각 브랜치가 `main`에 병합될 때 이 목록과 상세 절에 행을 더한다. 새 번호는 A112부터.
+- **예약한 번호(12/18 팀 확인, 12/21 갱신):** A109–A111 = 정예진 1:1 채팅 만남 장소(`yejin`). 브랜치가 `main`에 병합될 때 이 목록과 상세 절에 행을 더한다. A93–A95(빙고 부스 관리) 예약은 기능을 하지 않기로 해 12/21 해제했다. 새 번호는 A113부터.
 - **A36–A42 경로 규칙:** FastAPI에서 `/festivals/recommended`·`/popular`·`/discover`·`/recent`·`/trending` 같은 **고정 경로를 `/festivals/{festival_id}`보다 먼저 등록**하고, `festival_id`는 `^fst_` 형식을 검사한다(라우터 작성 규칙·테스트 항목).
 - **동행·채팅:** A57–A73으로 상세 작성(7-2-4·7-2-5, 채팅은 WebSocket), 권한은 권한 기준안(04 문서 7-1). **채팅 경로 규칙:** `/chat-rooms/{room_id}/invitations`·`/read`·`/messages`를 `/{action}`(A69)보다 **먼저 등록**하고, `action`은 `accept`·`decline`·`leave`만 받음(그 밖은 404 `NOT_FOUND`). **친구는 A43–A50으로 상세 작성(7-2-3).** 친구 검색은 **닉네임 정확히 일치**(닉네임은 겹치지 않음, 친구 코드 없음, 이메일·전화번호 검색 안 함, 009).
 
@@ -3160,7 +3160,6 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 | **A112** `POST /api/v1/bingo/{board_id}/reopen` | 경로 | 200 판(`status: active`). 이미 진행 중이면 그대로 200 | **마무리 취소**. 만든 사람만, 판을 만든 날(KST)까지만. 체크는 그대로 남고, 다시 마무리하면 카드가 새로 계산됨 | 403 `BINGO_REOPEN_FORBIDDEN` / 404 `BINGO_NOT_FOUND` / 409 `BINGO_REOPEN_EXPIRED`·`BINGO_ALREADY_ACTIVE` |
 
 - 모의 모드(`AUTH_PROVIDER` 기본)에서는 판을 메모리에 두고 혼자 하는 판만 된다(동행 방 판은 422 `BINGO_ROOM_NEEDS_DB`).
-- A88 칸 체크 방식 변경(부스 확인 숫자, DB 041)과 관계자 부스 관리 A93–A95는 한태경 브랜치에서 작업 중이다. `main`에 병합되면 이 절에 더한다.
 - 담당: `routers/festivals/onsite.py`·`repositories/bingo.py`·`services/bingo_rules.py`·`services/onsite_glow.py`(한태경), 화면 `features/festivals/onsite/`.
 
 ### 7-6. 축제 지도 — 혼잡 지도·지하철역 (A96·A97)
