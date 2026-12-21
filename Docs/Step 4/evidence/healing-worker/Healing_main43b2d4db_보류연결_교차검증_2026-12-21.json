@@ -1,0 +1,60 @@
+{
+  "main": "43b2d4db",
+  "existing_main_cases": {
+    "passed": 91,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 35.25,
+    "scope": "90 Healing folder cases + one response-loss case"
+  },
+  "added_agent_cases": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 4.93,
+    "source": "backend/tests/agents/test_healing_deferred_lifecycle_postgres.py"
+  },
+  "product_files_unchanged": 894,
+  "records": [
+    {
+      "incident_id": "inc_01MAC2GWKVX1H1S8PV1HWG3QX7",
+      "ending": "exhausted",
+      "final_mode": "unresolved",
+      "mttr_s": null,
+      "retry_delay_s": 300.0,
+      "judges": {
+        "diagnosis": 3,
+        "recovery": 3
+      },
+      "input_reads": 3,
+      "reservations": 0,
+      "attempts": 0,
+      "close_events": 1,
+      "live_model_calls": 0
+    },
+    {
+      "incident_id": "inc_01MAC2GWQ97YYT15R25Q61Y3A5",
+      "ending": "natural",
+      "final_mode": "normal_recovered",
+      "mttr_s": null,
+      "retry_delay_s": 300.0,
+      "judges": {
+        "diagnosis": 1,
+        "recovery": 1
+      },
+      "input_reads": 1,
+      "reservations": 0,
+      "attempts": 0,
+      "close_events": 1,
+      "live_model_calls": 0
+    }
+  ],
+  "source_archive_sha256": "c15aee068a8269fd800c8a6cbbe54814d455701ae4d6015f6d4fb0f47c4609d5",
+  "added_test_sha256": "6b88e62825d2f514fb88f31af0c0af684d0c3a3e8d6b69f4f82b3c44211134ee",
+  "live_model_calls": 0,
+  "external_provider_calls": 0,
+  "cost_usd": 0,
+  "time_scope": "Retry eligibility simulated through isolated claim timestamps; 300s healthy frames and evaluation time are synthetic. No wallclock recovery claim.",
+  "latest_input_scope": "Verified three server input reads in exhaustion case, not new measured live windows.",
+  "initial_setup": "First two-case run reused the same synthetic metric timestamps; second case failed at setup. Assigned disjoint windows and reran on a new DB."
+}
