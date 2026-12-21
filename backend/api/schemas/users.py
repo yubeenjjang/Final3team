@@ -5,8 +5,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 from api.schemas.auth import check_password_rule
+
 from api.schemas.common import DisplayName
-from api.schemas.companions import PostStatus
 
 Scenario = Literal["family_relaxed", "friends_activity", "couple_photo", "pet", "solo"]
 OnboardingStatus = Literal["pending", "completed", "skipped"]
@@ -65,7 +65,7 @@ class CompanionApplication(BaseModel):
     message: str | None
     status: Literal["pending", "approved", "rejected", "cancelled"]
     created_at: datetime
-    post_status: PostStatus | None
+    post_status: Literal["open", "full", "ended", "cancelled"] | None = None
 
 
 class CompanionActivity(BaseModel):

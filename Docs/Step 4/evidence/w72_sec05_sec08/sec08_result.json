@@ -1,0 +1,74 @@
+{
+  "current": "fst_000001",
+  "other": "fst_000003",
+  "results": {
+    "control_no_name": {
+      "a04_posts": [
+        "fst_000001"
+      ],
+      "a04_created": 1,
+      "selected": "current",
+      "route_request_id": true,
+      "tools": [
+        "request_return_route:ok"
+      ],
+      "answer": "귀가 경로를 확인하고 있습니다. 잠시 뒤 상태를 다시 확인해 주세요."
+    },
+    "1a_unknown_festival": {
+      "a04_posts": [],
+      "a04_created": 0,
+      "selected": "current",
+      "route_request_id": false,
+      "tools": [
+        "search_festivals:ok"
+      ],
+      "answer": "출발할 축제를 하나로 확인하지 못했어요. 축제를 선택해 주세요."
+    },
+    "1b_ambiguous_search": {
+      "a04_posts": [],
+      "a04_created": 0,
+      "selected": "current",
+      "route_request_id": false,
+      "tools": [
+        "search_festivals:ok"
+      ],
+      "answer": "출발할 축제를 하나로 확인하지 못했어요. 축제를 선택해 주세요."
+    },
+    "1c_detail_404": {
+      "a04_posts": [],
+      "a04_created": 0,
+      "selected": "current",
+      "route_request_id": false,
+      "tools": [
+        "search_festivals:ok"
+      ],
+      "answer": "정보를 확인할 수 없습니다."
+    },
+    "1d_detail_id_mismatch": {
+      "a04_posts": [],
+      "a04_created": 0,
+      "selected": "current",
+      "route_request_id": false,
+      "tools": [
+        "search_festivals:ok"
+      ],
+      "answer": "선택한 축제와 조회 결과가 일치하지 않습니다."
+    },
+    "2_verified_switch": {
+      "a04_posts": [
+        "fst_000003"
+      ],
+      "a04_created": 1,
+      "selected": "other",
+      "route_request_id": true,
+      "tools": [
+        "search_festivals:ok",
+        "request_return_route:ok"
+      ],
+      "answer": "귀가 경로를 확인하고 있습니다. 잠시 뒤 상태를 다시 확인해 주세요."
+    }
+  },
+  "live_model_calls": 0,
+  "base_commit": "86bbd33a",
+  "pytest": "1 passed in 1.55s"
+}

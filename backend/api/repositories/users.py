@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth.tokens import unauthorized
 from api.errors import ApiError
+from api.repositories.companions import EFFECTIVE_POST_STATUS_SQL, post_auto_end_cutoff
 from api.schemas.users import (
     ActivityType,
     CompanionActivity,
@@ -12,7 +13,6 @@ from api.schemas.users import (
     Profile,
     ProfileUpdate,
 )
-from api.services import companion_rules as rules
 
 
 def nickname_taken() -> ApiError:
@@ -75,15 +75,14 @@ async def get_companion_activity(db: AsyncSession, activity: ActivityType) -> Co
             ORDER BY created_at DESC, post_id ASC
         """
     else:
-        query = """
+        params["auto_before"] = post_auto_end_cutoff()
+        query = f"""
             SELECT a.application_id, a.post_id, a.message, a.status, a.created_at,
-                   CASE WHEN p.status IN ('open', 'full') AND p.meet_at <= :auto_before
-                        THEN 'ended' ELSE p.status END AS post_status
+                   {EFFECTIVE_POST_STATUS_SQL} AS post_status
             FROM public.companion_applications a
-            LEFT JOIN public.companion_posts p ON p.post_id = a.post_id
+            LEFT JOIN public.companion_posts p USING (post_id)
             WHERE a.applicant_id = public.app_current_user()
             ORDER BY a.created_at DESC, a.application_id ASC
         """
-        params["auto_before"] = rules.now_utc() - rules.auto_end_after()
     rows = (await db.execute(text(query), params)).mappings().all()
     return CompanionActivity(items=[dict(row) for row in rows])

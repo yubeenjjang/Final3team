@@ -1,0 +1,51 @@
+[
+  {
+    "step": "1_duplicate_client_id",
+    "acks": [
+      "203/1",
+      "203/1",
+      "203/1"
+    ],
+    "same_message_id": true,
+    "db_rows": 1,
+    "db_rows_cid": "1",
+    "other_body_events": [
+      "message:203",
+      "ack:203"
+    ],
+    "other_body_rows": 0,
+    "b_screen_count": 1,
+    "b_history": 1
+  },
+  {
+    "step": "2a_send_while_disconnected",
+    "ws_attempts_so_far": 3,
+    "notice_count": 1,
+    "input_kept": "끊김 중 메시지",
+    "db_rows": 0,
+    "header": "a11mxwonqqj 다시 연결 중… 실시간 연결을 복구하는 중이에요. 잠시 후 다시 보내 주세요. 만남 장소 아직 만남 장소가 정해지지 않았어"
+  },
+  {
+    "step": "2b_send_again_while_disconnected",
+    "notice_count": 1,
+    "db_rows": 0
+  },
+  {
+    "step": "3_other_features",
+    "festival_api": "200 n=20",
+    "return_route": "202 ",
+    "festival_screen_cards": 12
+  },
+  {
+    "step": "4_after_reconnect",
+    "reconnected": true,
+    "ws_attempts": 5,
+    "db_rows": 1,
+    "b_screen_count": 1,
+    "notice_count": 0,
+    "a_history": [
+      "중복 시험 메시지",
+      "끊김 중 메시지"
+    ]
+  }
+]

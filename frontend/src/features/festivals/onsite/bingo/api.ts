@@ -16,6 +16,8 @@ export interface BingoBoard {
   source: "template" | "ai";
   status: "active" | "closed";
   is_owner: boolean;
+  /** 내가 오늘 만든 판. 마무리해도 오늘 안에는 다시 열 수 있다. */
+  can_reopen: boolean;
   cells: BingoCell[];
   done: number;
   lines: number;
@@ -54,6 +56,11 @@ export function setBingoCell(boardId: string, cellNo: number, marked: boolean): 
 /** A89 */
 export function closeBingo(boardId: string): Promise<BingoBoard> {
   return apiPost<BingoBoard>(`${board(boardId)}/close`, {});
+}
+
+/** A112 마무리 취소. 체크는 그대로 남아 있다. */
+export function reopenBingo(boardId: string): Promise<BingoBoard> {
+  return apiPost<BingoBoard>(`${board(boardId)}/reopen`, {});
 }
 
 export function getBingoCard(boardId: string, signal?: AbortSignal): Promise<BingoCard> {

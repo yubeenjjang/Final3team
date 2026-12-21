@@ -192,6 +192,11 @@ services:
     # init: 작은 init 프로세스가 PID 1이 되어 종료 신호를 워커에 전달한다(없으면 SIGTERM을 무시해 stop이 10초 걸림)
     init: true
     command: ["python", "-m", "api.jobs.assistant_worker"]
+    # 읽기 전용 파일시스템(가드레일 설계서 부록 B-10, 12/21 팀장 결정): 코드·라이브러리를 고칠 수 없게 하고
+    # 쓰기는 메모리의 임시 폴더(/tmp)만 허용한다. 워커는 DB·Redis에만 기록하고 파일은 남기지 않는다.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
     environment:
       <<: *db-app
       REDIS_URL: redis://redis:6379/0

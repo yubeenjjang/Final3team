@@ -22,9 +22,9 @@ from agents.healing_contract import propose_from_a18
 from agents.roles.diagnosis import diagnose_crowd_failure, diagnose_route_overload
 from api.healing.executor import CrowdTrialProbe, FestivalProviderTrial
 from agents.healing_input import normalize_diagnosis_snapshot
-from api.healing.metrics import detect, percentile
+from api.healing.metrics import MIN_SAMPLES, percentile
 from api.repositories import healing as store
-from api.schemas.healing import CrowdDetectionInput, RouteMetricInput
+from api.schemas.healing import CrowdDetectionInput, DetectionInput, RouteMetricInput
 from api.services import healing
 
 _THRESHOLD_MS = 3000
@@ -36,12 +36,38 @@ _CAPACITY = 4
 _FAULT_WINDOWS = 6
 _ROUTE_RAMP_SECONDS = (0.65, 1.7)
 _VALIDATION_WINDOWS = 3
+_ROUTE_DETECTION_WINDOWS = 3
+_ROUTE_VALIDATION_WINDOWS = 1
 _ACTIONS = {"duplicate_work": "singleflight_enable", "capacity": "bounded_queue_adjust",
             "crowd_upstream": "valid_cache_serve"}
 TrialScenario = Literal["A1", "A2", "B1", "B2", "B3", "B4", "B5", "C",
                         "DEMO_A1", "DEMO_A2", "DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2"]
 _ROUTE_SCENARIOS = {"A1", "A2", "DEMO_A1", "DEMO_A2"}
+_COMPOUND_SCENARIOS = {"C", "DEMO_C1", "DEMO_C2"}
 _PROVIDER_SCENARIOS = {"DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2"}
+
+
+def _local_route_detection(
+    fault: list[RouteMetricInput], completed_samples: list[list[float]],
+) -> DetectionInput | None:
+    recent = fault[-_ROUTE_DETECTION_WINDOWS:]
+    if len(recent) < _ROUTE_DETECTION_WINDOWS or any(
+        row.p95_ms is None or row.p95_ms <= _THRESHOLD_MS for row in recent
+    ):
+        return None
+    if any(current.window_at != previous.window_at + _WINDOW for previous, current in zip(recent, recent[1:])):
+        return None
+    samples = [sample for window in completed_samples[-_ROUTE_DETECTION_WINDOWS:] for sample in window]
+    p95 = percentile(samples, .95)
+    if len(samples) < MIN_SAMPLES or p95 is None or p95 <= _THRESHOLD_MS:
+        return None
+    start = recent[0].window_at
+    end = recent[-1].window_at + _WINDOW
+    return DetectionInput(
+        **{"from": start, "to": end},
+        sample_count=len(samples), p95_ms=p95, threshold_exceeded_for_s=int((end - start).total_seconds()),
+        sample_status="valid", upstream_status="normal",
+    )
 
 
 class TrialInterrupted(Exception):
@@ -129,8 +155,15 @@ class LocalRecoveryTrial:
     _status: str = "running"
     _observed_windows: int = 0
 
+    @property
+    def validation_windows(self) -> int:
+        if self.scenario in _ROUTE_SCENARIOS or self.scenario in _COMPOUND_SCENARIOS:
+            return _ROUTE_VALIDATION_WINDOWS
+        return _VALIDATION_WINDOWS
+
     def snapshot(self) -> dict:
         with self._lock:
+            warning_windows = 0 if self.skip_warning else 2
             return {
                 "trial_id": self.trial_id,
                 "incident_id": self._incident_id,
@@ -148,10 +181,19 @@ class LocalRecoveryTrial:
                 "release_reason": self._release,
                 "series": list(self._series),
                 "threshold_ms": _THRESHOLD_MS,
-                "validation_windows": _VALIDATION_WINDOWS,
+                "validation_windows": self.validation_windows,
                 "observed_windows": self._observed_windows,
-                "required_windows": 3 if self.warning_only else (3 if self.scenario.startswith("B") or self.scenario.startswith("DEMO_B") else _FAULT_WINDOWS) + (0 if self.skip_warning else 2),
+                "required_windows": 3 if self.warning_only else _ROUTE_DETECTION_WINDOWS + warning_windows,
             }
+
+    def pauses_normal_traffic(self) -> bool:
+        with self._lock:
+            return bool(
+                not self.scenario.startswith(("B", "DEMO_B"))
+                and self._release is None
+                and self._injected_at is not None
+                and healing.now() >= self._injected_at
+            )
 
     def stop(self) -> bool:
         with self._lock:
@@ -257,22 +299,23 @@ class LocalRecoveryTrial:
         return self._run_async(_sample_requests(**options))
 
     def _run(self, actor: UUID) -> None:
-        start = _next_window(healing.now())
-        if self.scenario in _ROUTE_SCENARIOS and not self.skip_warning:
-            self._wait_until(start)
+        first_window = _next_window(healing.now())
+        measure_route_baseline = self.scenario in _ROUTE_SCENARIOS and not self.skip_warning
+        start = first_window + _WINDOW if measure_route_baseline else first_window
+        with self._lock:
+            self._injected_at = start if self.scenario in _ROUTE_SCENARIOS or self.skip_warning else start + _WINDOW
+            self._expires_at = start + timedelta(seconds=self.duration_s)
+        if measure_route_baseline:
+            self._wait_until(first_window)
             offered = _DEMO_BASELINE_REQUESTS if self.scenario.startswith("DEMO_") else _CAPACITY
             control = self._sample(
                 recovered=False, duplicate=self.duplicate, offered=offered, telemetry=self.telemetry,
                 pace_seconds=_DEMO_BASELINE_SPACING_S if offered != _CAPACITY else 0,
             )
-            self._wait_until(start + _WINDOW)
-            self._observe(_metric(start, "baseline", control, duplicate=self.duplicate),
+            self._wait_until(start)
+            self._observe(_metric(first_window, "baseline", control, duplicate=self.duplicate),
                           samples=control.completed)
-            start += _WINDOW
         simulation_id = "sim_" + self.trial_id.hex[:24]
-        with self._lock:
-            self._injected_at = start if self.scenario in _ROUTE_SCENARIOS or self.skip_warning else start + _WINDOW
-            self._expires_at = start + timedelta(seconds=self.duration_s)
         if self.scenario in _PROVIDER_SCENARIOS:
             self._run_provider_demo(actor, start, simulation_id)
             return
@@ -325,31 +368,31 @@ class LocalRecoveryTrial:
                 )
             return
 
-        windows: list[dict] = []
         fault: list[RouteMetricInput] = []
-        detector_state: dict = {}
-        incident = None
+        completed_samples: list[list[float]] = []
+        detection = None
         for index in range(_FAULT_WINDOWS):
             at = start + index * _WINDOW
             self._wait_until(at)
-            if index < 3:
+            if index < _ROUTE_DETECTION_WINDOWS:
                 control = self._sample(recovered=False, duplicate=self.duplicate, offered=_CAPACITY)
                 baseline.append(_metric(at, "baseline", control, duplicate=self.duplicate))
             samples = self._sample(recovered=False, duplicate=self.duplicate, offered=fault_offered, telemetry=self.telemetry)
             fault.append(_metric(at, "fault", samples, duplicate=self.duplicate))
-            windows.append({"samples": samples.completed})
+            completed_samples.append(samples.completed)
             end = at + _WINDOW
             self._wait_until(end)
             self._observe(fault[-1], samples=samples.completed)
-            if len(windows) < 3:
-                continue
-            detector_state, incident = detect(windows[-3:], int(end.timestamp()), _THRESHOLD_MS, detector_state)
-            if incident is not None:
+
+            detection = _local_route_detection(fault, completed_samples)
+            if detection is not None:
                 break
-        if incident is None:
+        if detection is None:
             raise RuntimeError("Local overload was not detected")
 
-        before_rate = sum(row.valid_completed_count for row in fault[-3:]) / (3 * fault_offered)
+        before_rate = sum(row.valid_completed_count for row in fault[-_ROUTE_DETECTION_WINDOWS:]) / (
+            _ROUTE_DETECTION_WINDOWS * fault_offered
+        )
         detected_at = healing.now()
         warning = self._early_warning
         if warning:
@@ -357,7 +400,7 @@ class LocalRecoveryTrial:
             warning = {**warning, "lead_seconds": lead_seconds}
         incident_id = healing.record_detection(
             detected_at=detected_at,
-            detection=incident.model_copy(update={"upstream_status": "normal"}),
+            detection=detection,
             detection_rule="로컬 시험 · p95 3,000 ms 초과 30초 지속",
             metrics=[*ramp, *baseline, *fault], simulation_id=simulation_id, test_mode=True,
             metrics_baseline={"kind": "measured_low_load_control", "festival_demo": self.scenario if self.scenario == "A1" or self.scenario.startswith("DEMO_") else None, "p95_ms": max(row.p95_ms for row in baseline),
@@ -379,7 +422,7 @@ class LocalRecoveryTrial:
         self._apply(
             actor, incident_id, diagnosis, ["return_route"],
             lambda attempt, enabled, action: self._validate(
-                incident_id, attempt, enabled, incident.p95_ms, before_rate, action,
+                incident_id, attempt, enabled, detection.p95_ms, before_rate, action,
                 offered_count=fault_offered, actor=actor, diagnosis=diagnosis,
             ),
         )
@@ -434,26 +477,25 @@ class LocalRecoveryTrial:
             """), {"id": simulation_id, "count": _OFFERED if compound else _DEMO_BASELINE_REQUESTS,
                    "offered": (_FAULT_WINDOWS if compound else 3) * (_OFFERED if compound else _DEMO_BASELINE_REQUESTS),
                    "duration": 60 if compound else 30, "started": start})
-        fault = []
-        failures = Counter()
-        latencies = []
-        route_windows = []
+        fault: list[RouteMetricInput] = []
+        signals: list[str | None] = []
+        latencies: list[float] = []
+        completed_samples: list[list[float]] = []
         count = _FAULT_WINDOWS if compound else 3
-        state: dict = {}
         route_detection = None
         for index in range(count):
             row, observed, routes = window(start + index * _WINDOW, "fault", "stop")
             fault.append(row)
-            if observed["signal"]:
-                failures[observed["signal"]] += 1
+            signals.append(observed["signal"])
             latencies.append(observed["latency_ms"])
-            route_windows.append({"samples": routes.completed})
-            end = start + (index + 1) * _WINDOW
-            if compound and len(route_windows) >= 3:
-                state, route_detection = detect(route_windows[-3:], int(end.timestamp()), _THRESHOLD_MS, state)
-                if route_detection:
+            end = row.window_at + _WINDOW
+            if compound:
+                completed_samples.append(routes.completed)
+                route_detection = _local_route_detection(fault, completed_samples)
+                if route_detection and signals[-3:].count("connect") >= 2:
                     break
-        observation_failures = {"connect": min(failures["connect"], 3)} if failures["connect"] else {}
+        failures = Counter(signal for signal in signals[-3:] if signal)
+        observation_failures = {"connect": failures["connect"]} if failures["connect"] else {}
         if sum(observation_failures.values()) < 2 or (compound and route_detection is None):
             raise RuntimeError("Festival demo fault was not detected")
         detection = CrowdDetectionInput(
@@ -482,7 +524,7 @@ class LocalRecoveryTrial:
             after = []
             confirmed = []
             expected = "fallback_provider_switch" if switch else "safe_degrade"
-            for index in range(_VALIDATION_WINDOWS):
+            for index in range(self.validation_windows):
                 row, observed, _ = window(_next_window(enabled) + index * _WINDOW, "after_action", "stop", action)
                 after.append(row)
                 confirmed.append(observed["valid"] and observed["signal"] == "connect" and (
@@ -551,8 +593,7 @@ class LocalRecoveryTrial:
 
         fault: list[RouteMetricInput] = []
         signals: list[str | None] = []
-        route_windows: list[dict] = []
-        state: dict = {}
+        completed_samples: list[list[float]] = []
         route_detection = None
         for index in range(count):
             at = start + index * _WINDOW
@@ -561,9 +602,7 @@ class LocalRecoveryTrial:
             if compound:
                 observation, route_sample = self._run_async(_sample_compound(probe, recovered=False, telemetry=self.telemetry))
                 row = _metric(at, "fault", route_sample, duplicate=False)
-                route_windows.append({"samples": route_sample.completed})
-                if len(route_windows) >= 3:
-                    state, route_detection = detect(route_windows[-3:], int(end.timestamp()), _THRESHOLD_MS, state)
+                completed_samples.append(route_sample.completed)
             else:
                 observation = self._run_async(probe.observe())
                 row = _crowd_metric(at, "fault", observation)
@@ -572,11 +611,14 @@ class LocalRecoveryTrial:
             signals.append(observation["signal"])
             self._observe(row, observation["signal"],
                           samples=route_sample.completed if compound else [observation["latency_ms"]])
+            if compound:
+                route_detection = _local_route_detection(fault, completed_samples)
+                if route_detection and sum(signal is not None for signal in signals[-3:]) >= 2:
+                    break
 
         failures = dict(Counter(signal for signal in signals[-3:] if signal))
         if sum(failures.values()) < 2 or (compound and route_detection is None):
             raise RuntimeError("Local provider failure was not detected")
-        end = start + count * _WINDOW
         before_rate = sum(row.valid_completed_count for row in fault[-3:]) / sum(row.offered_requests for row in fault[-3:])
         p95 = route_detection.p95_ms if route_detection else max(row.p95_ms for row in fault)
         detection = CrowdDetectionInput(
@@ -616,7 +658,8 @@ class LocalRecoveryTrial:
         counts: Counter[str] = Counter()
         restored = 0
         retry_verified = 0
-        for index in range(_VALIDATION_WINDOWS):
+        validation_windows = self.validation_windows
+        for index in range(validation_windows):
             at = start + index * _WINDOW
             self._wait_until(at)
             if compound:
@@ -636,9 +679,9 @@ class LocalRecoveryTrial:
         at = healing.now()
         offered = sum(row.offered_requests for row in after)
         verified = sum(row.valid_completed_count for row in after)
-        passed = restored == _VALIDATION_WINDOWS and verified == offered
+        passed = restored == validation_windows and verified == offered
         if action == "bounded_retry":
-            passed = retry_verified == _VALIDATION_WINDOWS and counts["retry_calls"] == offered and verified == offered
+            passed = retry_verified == validation_windows and counts["retry_calls"] == offered and verified == offered
         if action == "circuit_breaker":
             provider_calls = sum(row.backend_execution_count for row in after)
             passed = (passed and counts["blocked_calls"] > 0 and counts["half_open_failures"] > 0
@@ -724,7 +767,7 @@ class LocalRecoveryTrial:
                   offered_count: int = _OFFERED, actor: UUID | None = None, diagnosis: dict | None = None) -> None:
         start = _next_window(enabled)
         after: list[RouteMetricInput] = []
-        for index in range(_VALIDATION_WINDOWS):
+        for index in range(_ROUTE_VALIDATION_WINDOWS):
             at = start + index * _WINDOW
             self._wait_until(at)
             sample = self._sample(recovered=True, duplicate=action == "singleflight_enable", offered=offered_count,
@@ -751,7 +794,7 @@ class LocalRecoveryTrial:
         healing.record_validation(
             attempt_id, validated_at=at, result=result, stop_reason=result,
             after_metrics={"p95_ms": p95, "valid_route_rate": verified / offered,
-                           "duration_s": int(_VALIDATION_WINDOWS * _WINDOW.total_seconds())},
+                           "duration_s": int(_ROUTE_VALIDATION_WINDOWS * _WINDOW.total_seconds())},
             metrics=after,
         )
         if improved:

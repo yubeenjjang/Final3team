@@ -1,0 +1,45 @@
+[
+  {
+    "step": "1_first_login",
+    "path": "/onboarding"
+  },
+  {
+    "step": "2_swipe_only",
+    "cards": 5,
+    "pressed": 0,
+    "api": {
+      "http": 200,
+      "body": {
+        "scenarios": [],
+        "onboarding_status": "pending",
+        "updated_at": null
+      }
+    }
+  },
+  {
+    "step": "3_after_skip",
+    "path": "/",
+    "festival_links": 8,
+    "alerts": [
+      "놀다가 (NOLDAGA)"
+    ],
+    "api": {
+      "http": 200,
+      "body": {
+        "scenarios": [],
+        "onboarding_status": "skipped",
+        "updated_at": "2026-12-21T01:06:40.419196Z"
+      }
+    }
+  },
+  {
+    "step": "4_second_login",
+    "path": "/",
+    "onboarding_visits": 0,
+    "visited": [
+      "/auth/login",
+      "/auth/login",
+      "/"
+    ]
+  }
+]
