@@ -119,6 +119,39 @@ export function buildCrowdDecisionSummary(
 export function recommendationForRoute(route: ReadyRoute, preference: RoutePreference): RouteRecommendation {
   const server = route.route_recommendations?.[preference];
   if (preference === "less_crowded") {
+    const nearby = route.nearby_crowd_decision;
+    if (nearby) {
+      const candidateId =
+        server?.status === "available" && server.candidate_id
+          ? server.candidate_id
+          : nearby.status === "recommended" && nearby.recommended_candidate_id
+            ? nearby.recommended_candidate_id
+            : null;
+      const valid =
+        !route.is_mock &&
+        Boolean(candidateId) &&
+        route.route_candidates.some((c) => c.candidate_id === candidateId) &&
+        (server?.status === "available" ||
+          (nearby.status === "recommended" &&
+            (nearby.crowd_advantage === true || nearby.reason === "same_level_shorter_route")));
+      if (valid && candidateId) {
+        const evalItem = nearby.evaluations?.find((e) => e.candidate_id === candidateId);
+        const badge = evalItem?.area_name && evalItem?.level ? ` (${evalItem.area_name} · ${evalItem.level})` : "";
+        const baseReason =
+          server?.reason ||
+          (nearby.reason === "same_level_shorter_route"
+            ? "축제 주변 혼잡 우위는 없고, 같은 등급에서 전체 소요 시간이 짧은 경로예요."
+            : "축제 주변 승하차 시설의 관측 구역 중 혼잡 등급이 더 낮은 경로예요.");
+        const reason = badge && !baseReason.includes(evalItem!.level!) ? `${baseReason}${badge}` : baseReason;
+        return { status: "available", candidate_id: candidateId, reason };
+      }
+      const withholdReason =
+        server?.reason ||
+        (nearby.status === "tied"
+          ? "주변 혼잡 등급이 같아 추천을 보류했어요."
+          : "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요.");
+      return { status: "insufficient", candidate_id: null, reason: withholdReason };
+    }
     const crowdDecision = route.crowd_decision;
     if (crowdDecision) {
       const selected = crowdDecisionCandidate(route);

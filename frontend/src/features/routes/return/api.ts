@@ -332,6 +332,26 @@ export interface ReadyRoute extends RouteResponse {
     pairs: { left: string; right: string; P: string; S: string; conflict: boolean }[];
   };
   score_version?: string | null;
+  nearby_crowd_decision?: {
+    status?: string;
+    reason?: string | null;
+    fastest_min?: number | null;
+    recommended_candidate_id?: string | null;
+    crowd_advantage?: boolean;
+    selection_basis?: string | null;
+    source?: string | null;
+    decided_at?: string | null;
+    valid_until?: string | null;
+    evaluations?: {
+      candidate_id: string;
+      duration_min?: number | null;
+      area_code?: string | null;
+      area_name?: string | null;
+      level?: string | null;
+      observed_at?: string | null;
+      reason?: string | null;
+    }[];
+  };
   crowd_comparison_status?: "compared" | "insufficient";
   crowd_comparison_reason?: string | null;
   crowd_evidence_kind?: "observed" | "synthetic" | "unknown" | string | null;

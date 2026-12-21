@@ -93,14 +93,9 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
         return {**body, "recommended_candidate_id": selected if valid else None,
                 "route_recommendations": recommendations}
 
-    # Crowd observations are optional and must never be replaced by a guessed score.
-    if body.get("is_mock"):
-        crowded = None
-    elif body.get("crowd_comparison_status") or body.get("crowd_status") in ("pending", "expired"):
-        crowded = body
-    else:
-        crowded = await enrich_route_response({**body, "route_preference": "less_crowded"})
-    decision = body.get("observation_decision") or (crowded or {}).get("observation_decision")
+    # Preserve already-stored legacy observation_decision on read-only replay
+    # without executing v2 crowd enrichment.
+    decision = body.get("observation_decision")
     candidate_ids = {candidate.get("candidate_id") for candidate in candidates}
     valid_proposal = (body.get("is_mock") is not True and isinstance(decision, dict)
                       and decision.get("scope") == "observed_segments"
@@ -116,7 +111,7 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
         reason = (decision.get("message") if isinstance(decision, dict) else None)
         recommendations["less_crowded"] = {"status": "insufficient", "candidate_id": None,
             "reason": reason or _CROWD_INSUFFICIENT_REASONS.get(
-                (crowded or {}).get("crowd_comparison_reason"), "관측 구간 비교 판정이 없어 추천을 보류했어요.")}
+                body.get("crowd_comparison_reason"), "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요.")}
 
     return {**body, **({"observation_decision": decision} if isinstance(decision, dict) else {}),
             "recommended_candidate_id": decision["candidate_id"] if valid_proposal else None,

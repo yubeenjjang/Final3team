@@ -1059,54 +1059,10 @@ class RealRouteService:
                     "valid_until": (decided_at + timedelta(seconds=_CACHE_TTL_S)).isoformat(),
                 }
 
-        if record.direction == "return":
-            if source is not None and record.nearby_crowd_decision is not None:
-                # Facility-first CityData is the requested crowd decision. Keep
-                # the whole-route v2 path for requests without that decision.
-                record.crowd_status = "not_applicable"
-            elif source is not None:
-                if source.provider == "kakao":
-                    # Keep the provider result inside this A04 task. Never leave a
-                    # background thread or a replayable crowd result for Kakao.
-                    remaining = record.sync_deadline - asyncio.get_running_loop().time() - 0.80
-                    if remaining < 1.0 or not _PUBLIC_CROWD_PRELOAD_READY:
-                        record.crowd_status = "expired"
-                    else:
-                        try:
-                            from api.services.route_decision_budget import decision_budget
-                            from api.services.route_station_population import DEFAULT_COLLECTION_TIMEOUT_S
-                            async with asyncio.timeout_at(record.sync_deadline - 0.80):
-                                with decision_budget(record.sync_deadline - 0.80):
-                                    record.crowd_v2 = await self._collect_crowd_v2(
-                                        record, source, inline_summary=True,
-                                        collection_budget=min(DEFAULT_COLLECTION_TIMEOUT_S, remaining - 0.5),
-                                    )
-                            if asyncio.get_running_loop().time() >= record.sync_deadline:
-                                record.crowd_v2 = None
-                                record.crowd_status = "expired"
-                            else:
-                                record.crowd_status = "ready"
-                        except TimeoutError:
-                            record.crowd_status = "expired"
-                            record.crowd_v2 = None
-                        except asyncio.CancelledError:
-                            record.crowd_status = "expired"
-                            record.crowd_v2 = None
-                            raise
-                else:
-                    await self._register_crowd_redis(record, source)
-                    crowd_task = self._crowd_tasks.get(record.route_id)
-                    if crowd_task is None:
-                        crowd_task = asyncio.create_task(self._run_crowd_followup(record, source))
-                        self._crowd_tasks[record.route_id] = crowd_task
-                    remaining_sync = max(0.0, record.sync_deadline - asyncio.get_running_loop().time() - 0.45)
-                    if remaining_sync > 0:
-                        try:
-                            await asyncio.wait_for(asyncio.shield(crowd_task), timeout=remaining_sync)
-                        except TimeoutError:
-                            record.crowd_status = "pending"
-                    elif not crowd_task.done():
-                        record.crowd_status = "pending"
+        if record.direction == "return" and source is not None:
+            # Facility-first CityData is the sole crowd decision. Legacy v2
+            # fallback and follow-up collection are disabled.
+            record.crowd_status = "not_applicable"
 
         if self._store is not None:
             if (record.direction == "return" or record.nearby_crowd_decision is not None) and (
