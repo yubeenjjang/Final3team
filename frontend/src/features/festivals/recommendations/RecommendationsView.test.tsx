@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAuthStateForTest, setAuthSession } from "@/lib/api/auth";
 import { RecommendationsView } from "./RecommendationsView";
@@ -13,10 +13,7 @@ vi.mock("next/navigation", () => ({
 const reasons = ["공식 안내에 '에어바운스'가 있어요", "지하철역에서 103m예요"];
 
 describe("RecommendationsView", () => {
-  let recommendationReasons: string[] | undefined;
-
   beforeEach(() => {
-    recommendationReasons = reasons;
     resetAuthStateForTest();
     setAuthSession({
       accessToken: "token-a",
@@ -39,7 +36,7 @@ describe("RecommendationsView", () => {
         items: [{
           festival_id: "festival-1",
           name: "추천 축제",
-          recommendation_reason: recommendationReasons,
+          recommendation_reason: reasons,
           region_code: "SEOUL",
           venue_name: "서울광장",
           start_date: "2026-12-01",
@@ -91,22 +88,14 @@ describe("RecommendationsView", () => {
     expect(setPointerCapture).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: /메인페이지로 가기/ })).toHaveAttribute("href", "/");
   });
-  it("shows the API recommendation reasons in their original order", async () => {
-    render(<RecommendationsView />);
-
-    const list = await screen.findByRole("list", { name: "추천 이유" });
-    expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual(reasons);
-  });
-
-  it.each([
-    { label: "empty array", value: [] },
-    { label: "missing field", value: undefined },
-  ])("omits the reason area for an $label", async ({ value }) => {
-    recommendationReasons = value;
+  it("shows the festival card without rendering recommendation reasons from the API", async () => {
     render(<RecommendationsView />);
 
     expect(await screen.findByRole("heading", { name: "추천 축제" })).toBeInTheDocument();
     expect(screen.queryByText("추천 이유")).not.toBeInTheDocument();
+    for (const reason of reasons) {
+      expect(screen.queryByText(reason)).not.toBeInTheDocument();
+    }
   });
 
   it("keeps the loaded recommendations in StrictMode (the cancelled first request does not end loading empty)", async () => {
