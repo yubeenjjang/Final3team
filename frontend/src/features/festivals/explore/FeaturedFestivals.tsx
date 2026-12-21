@@ -7,6 +7,7 @@ import { FestivalCarousel } from "./FestivalCarousel";
 import {
   DEFAULT_STATUSES,
   listFestivals,
+  listPopularFestivals,
   listRecommendedFestivals,
   type FestivalListItem,
   type ListFestivalsQuery,
@@ -21,6 +22,7 @@ export function FeaturedFestivals({
   moreHref = "/festivals/all?section=popular",
   sort,
   personalized = false,
+  popular = false,
 }: {
   title?: string;
   status?: ListFestivalsQuery["status"];
@@ -28,6 +30,7 @@ export function FeaturedFestivals({
   moreHref?: string;
   sort?: ListFestivalsQuery["sort"];
   personalized?: boolean;
+  popular?: boolean;
 } = {}) {
   const [items, setItems] = useState<FestivalListItem[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -37,7 +40,9 @@ export function FeaturedFestivals({
     const controller = new AbortController();
     const request = personalized
       ? listRecommendedFestivals({ page: 1, page_size: 4 }, controller.signal)
-      : listFestivals({ status, sort, page: 1, page_size: 4 }, controller.signal);
+      : popular
+        ? listPopularFestivals({ page: 1, page_size: 4 }, controller.signal)
+        : listFestivals({ status, sort, page: 1, page_size: 4 }, controller.signal);
     request
       .then((result) => {
         if (!controller.signal.aborted) setItems(result.items.slice(0, 4));
@@ -46,7 +51,7 @@ export function FeaturedFestivals({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [attempt, personalized, sort, status]);
+  }, [attempt, personalized, popular, sort, status]);
 
   return (
     <section aria-labelledby="featured-title">

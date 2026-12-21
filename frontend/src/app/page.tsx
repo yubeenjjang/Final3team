@@ -48,7 +48,7 @@ export default function HomePage() {
 
       {/* 인기있는 축제 */}
       <div className="md:col-span-2 md:row-start-3">
-        <FeaturedFestivals />
+        <FeaturedFestivals popular />
       </div>
 
       <div className="md:col-span-2 md:row-start-4">
