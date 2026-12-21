@@ -1,7 +1,7 @@
 """A38: 저장된 5유형 판정과 사용자의 취향을 연결한 맞춤 추천."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 from sqlalchemy import text
@@ -10,7 +10,8 @@ from api.auth.tokens import uses_auth_db
 from api.deps import AuthenticatedSession
 from api.errors import ApiError
 from api.ingestion.festivals.normalize import KST
-from api.schemas.festivals import RecommendedFestivalItem, RecommendedFestivalPage
+from api.routers.festivals.catalog import _validate_period
+from api.schemas.festivals import QueryDate, RecommendedFestivalItem, RecommendedFestivalPage, RegionCode
 router = APIRouter()
 
 _SCENARIOS = {"family_relaxed", "friends_activity", "couple_photo", "pet", "solo"}
@@ -29,10 +30,14 @@ def _parse_scenarios(value: str | None) -> list[str]:
 async def recommended_festivals(
     auth: AuthenticatedSession,
     scenarios: str | None = None,
+    region: RegionCode | Literal["ALL"] = "ALL",
+    date_from: QueryDate | None = None,
+    date_to: QueryDate | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> RecommendedFestivalPage:
     selected = _parse_scenarios(scenarios)
+    _validate_period(date_from, date_to)
     if auth is None:
         if uses_auth_db():
             raise ApiError(401, "UNAUTHORIZED", "로그인 후 맞춤 축제를 확인해 주세요.")
@@ -75,12 +80,16 @@ async def recommended_festivals(
         FROM public.festivals f JOIN matched m USING (festival_id)
         WHERE f.review_status='approved' AND f.published_at IS NOT NULL
           AND f.event_status <> 'cancelled' AND f.end_date >= :today
+          AND (:region = 'ALL' OR f.region_code = :region)
+          AND (CAST(:date_from AS date) IS NULL OR (f.start_date IS NOT NULL AND f.end_date IS NOT NULL AND f.end_date >= CAST(:date_from AS date)))
+          AND (CAST(:date_to AS date) IS NULL OR (f.start_date IS NOT NULL AND f.end_date IS NOT NULL AND f.start_date <= CAST(:date_to AS date)))
         ORDER BY CASE WHEN f.start_date <= :today THEN 0 ELSE 1 END,
                  CASE WHEN f.start_date > :today THEN f.start_date END,
                  f.festival_id
         OFFSET :offset LIMIT :limit
     """), {
         "tags": selected, "today": datetime.now(KST).date(),
+        "region": region, "date_from": date_from, "date_to": date_to,
         "offset": (page - 1) * page_size, "limit": page_size,
     })).mappings().all()
 
