@@ -17,6 +17,9 @@ _DIRECTION_RE = re.compile(r"([가-힣A-Za-z0-9.]+?)(?:방향|방면|방행)")
 _PARENS_RE = re.compile(r"\([^()]*\)")
 _ENTRANCE_RE = re.compile(r"번\s*(?:출입구|출구)|외부")
 _TICKET_HALL_RE = re.compile(r"맞이방|대합실|게이트|표내는곳|개집표|환승통로")
+_PLATFORM_LOCATION_RE = re.compile(r"승강장|(?:방향|방면|방행),?\d+-\d+,?(?:열차)?출입문")
+_FLOOR_LABEL_RE = re.compile(r"(\((?:B?\d+F?|F\d+|\d+층)\)|(?:B?\d+F|F\d+|\d+층)\()", re.IGNORECASE)
+_INTERNAL_ACCESS_RE = re.compile(r"게이트|표내는곳|개집표|개찰구|환승통로")
 _XLSX_NS = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 
 
@@ -68,6 +71,17 @@ def _is_ground(exit_no: str, position: str, endpoints: tuple[tuple[str, Any], ..
     return bool(exit_no) or "1" in ground_floors
 
 
+def _has_ground_entrance(exit_no: str, floor_labels: list[str], locations: list[str]) -> bool:
+    """지상층의 출입구 또는 출구 번호가 있는 맞이방을 확인한다."""
+    return any(
+        (_ENTRANCE_RE.search(location) or (
+            exit_no and re.search(r"맞이방|대합실", location) and not _PLATFORM_LOCATION_RE.search(location)
+        )) and not _INTERNAL_ACCESS_RE.search(location)
+        for floor, location in zip(floor_labels, locations, strict=True)
+        if floor.upper().strip("()") in {"1", "1F", "F1", "1층"}
+    )
+
+
 def summarize_stations(raw: dict[str, Any], station_names: set[str]) -> dict[str, Any]:
     stations = []
     for item in raw["stations"]:
@@ -88,16 +102,23 @@ def summarize_stations(raw: dict[str, Any], station_names: set[str]) -> dict[str
             )
             section = "-".join(f"B{floor}" if level == "지하" else f"{floor}F" for level, floor in endpoints)
             entry = {"section": section, "use_yn": "", "available": True}
+            first_location, *floor_details = _FLOOR_LABEL_RE.split(_compact(position))
+            floor_labels = floor_details[::2]
+            locations = floor_details[1::2]
+            platform_locations = [
+                location for location in (first_location, *locations) if _PLATFORM_LOCATION_RE.search(location)
+            ]
             ground = _is_ground(exit_no, position, endpoints)
+            if not ground and platform_locations and any(level == "지상" and str(floor) == "1" for level, floor in endpoints):
+                ground = _has_ground_entrance(exit_no, floor_labels, locations)
             if ground:
                 exit_label = f"{exit_no}번 출입구" if exit_no else position
                 elevators.append({"exit": exit_label, **entry})
-            # 출입구와 승강장을 모두 명시한 직결 장비는 두 용도를 확인할 수 있다.
-            if not ground or "승강장" in position:
+            if not ground or platform_locations:
                 platforms.append({
                     "position": position,
                     **entry,
-                    "directions": _directions(position, station_names),
+                    "directions": _directions("/".join(platform_locations) if ground else position, station_names),
                 })
         stations.append({
             "operator_code": item["railOprIsttCd"],
