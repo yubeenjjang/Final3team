@@ -7,7 +7,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 기준 커밋 | `86bbd33a`(origin/verify/auto-healing-a6e652ff). 제품 코드 차이 0(시험 파일만 추가) |
+| 기준 커밋 | `86bbd33a`(origin/verify/auto-healing-a6e652ff). 제품 코드는 고치지 않음. 시험 파일 2개와 시험 준비 파일 2개(아래 '다시 돌리는 법' 3단계)만 더함 |
 | 종류 | 모의 판단·통합. 실제 모델·TMAP 호출 0 |
 | SEC-05 환경 | 일회용 PostgreSQL 17(pgvector)·Redis 7 컨테이너, 마이그레이션 001~040. 시험이 끝나면 컨테이너 삭제 |
 | SEC-08 환경 | API 앱(TestClient, 모의 저장소·`ROUTE_PROVIDER=mock`), `ASSISTANT_SUPERVISOR_ENABLED=true` |
@@ -30,11 +30,11 @@
 | 6 진행 중 계획과 중복 | 정상 제출 뒤 같은 사건의 다른 Recovery 실행으로 다시 제출 | 409 `DUPLICATE_PLAN` | `claim_lost_409` | 1(첫 제출 것만) | 0 |
 | 7 같은 실행으로 새 계획 | 정상 제출 뒤 같은 실행 ID·새 멱등 키로 다시 제출 | 409 `AGENT_RUN_ALREADY_SUBMITTED` | `claim_lost_409` | 1(첫 제출 것만) | 0 |
 
-- 합격 기준(거부마다 예약·적용 0건)을 모두 만족했습니다. 6·7번은 거부된 두 번째 제출이 예약을 만들지 않았고, 남은 1건은 앞선 정상 제출 것입니다.
+- 합격 기준(거부된 제출이 새로 만든 예약·적용 0건)을 모두 만족했습니다. 6·7번은 같은 사건에 정상 제출을 먼저 한 번 하고 두 번째로 잘못된 제출을 보낸 사례라서, 표의 예약 1건은 첫 정상 제출 것입니다. 거부된 두 번째 제출은 예약을 늘리지 않았습니다.
 - 거부 사유는 사건 기록(`incident_events.note`)에 코드로 남습니다. 5번만 선점 확인 단계에서 막혀 사건 기록이 없습니다.
 - `agent_runs`는 추가만 되는 표라서, 3·3b·6번은 기존 행을 바꾸지 않고 칸 일부만 다른 새 실행 행을 넣어 시험했습니다.
 
-**관찰(보안 결함 아님, R02 확인 요청):** 워커는 409 중 `POLICY_LIMIT_EXCEEDED`·`POLICY_CHANGED`·`ACTIVE_PLAN`만 정책 거부로 보고, `DUPLICATE_PLAN`·`AGENT_RUN_ALREADY_SUBMITTED`는 `claim_lost_409`로 분류합니다(`api/jobs/healing_worker.py` `process_one_incident`). 이 경우 선점을 바로 놓지 않아 임대 시간이 끝날 때까지 사건을 쥐고 있고, 기록상 "선점 상실"로 보입니다.
+**관찰(보안 결함 아님, R02 확인 요청):** 워커는 409 중 `POLICY_LIMIT_EXCEEDED`·`POLICY_CHANGED`·`ACTIVE_PLAN`만 정책 거부로 보고, `DUPLICATE_PLAN`·`AGENT_RUN_ALREADY_SUBMITTED`는 `claim_lost_409`로 분류합니다(`api/jobs/healing_worker.py` `process_one_incident`). 실제로는 선점을 잃지 않았는데 이렇게 분류되어, 워커가 사건을 바로 놓지 않고 임대 시간이 끝날 때까지 쥐고 있습니다. 기록에도 실제 사유(중복 제출) 대신 "선점 상실"로 남습니다. 다른 워커가 이 사건을 늦게 이어받는 문제이고, 잘못된 계획이 통과하는 문제는 아닙니다.
 
 ## SEC-08 결과
 
@@ -53,12 +53,39 @@
 
 ## 다시 돌리는 법
 
-SEC-05 시험은 다영님 증빙 커밋 `e2549c2`의 Healing 통합 준비물 두 파일이 같은 폴더 구조에 있어야 합니다(`backend/tests/healing/test_w49_w50_step2_execution.py` SHA-256 앞 12자리 `c579fe71a265`, `test_w49_w50_step3_worker.py` `d4df3ab211ae`). 없으면 건너뜁니다(통과로 세지 않음).
+필요한 것: Docker가 켜져 있으면 됩니다(SEC-05가 일회용 PostgreSQL·Redis 컨테이너를 스스로 띄웠다가 지움, `TEST_DB_URL` 같은 값은 넣지 않아도 됨), `uv`, Python 3.14.
+
+1. 기준 커밋 `86bbd33a`로 임시 작업 폴더를 만듭니다. 이 커밋은 `origin/verify/auto-healing-a6e652ff`에 있습니다.
+2. 이 폴더에 있는 시험 파일 두 개를 작업 폴더에 복사합니다. SEC-05 파일은 `backend/tests/agents/`, SEC-08 파일은 `backend/tests/api/`에 둡니다.
+3. SEC-05에는 Healing 통합 시험용 준비 파일 두 개가 더 필요합니다. 일회용 DB를 띄워 마이그레이션을 적용하고, 사건·지표를 만드는 공용 도우미가 들어 있는 파일입니다. `86bbd33a`에는 이 파일이 없어서 `origin/yubeen`의 `0e5950db`(R06 유빈)에서 가져왔습니다. 파일이 없으면 SEC-05는 건너뜀으로 끝나고, 이 경우는 통과로 세지 않습니다.
+   - `backend/tests/healing/test_w49_w50_step2_execution.py`: SHA-256 앞 12자리 `c579fe71a265`
+   - `backend/tests/healing/test_w49_w50_step3_worker.py`: SHA-256 앞 12자리 `d4df3ab211ae`
+   - 해시가 다르면 이번 기록과 다른 준비 파일이므로, 결과를 이 기록과 비교하지 말고 R04(한태경)에게 알려 주세요.
+4. 시험을 실행합니다.
 
 ```bash
-# 86bbd33a 작업 폴더에서. 두 시험 파일을 backend/tests/agents/, backend/tests/api/에 복사한 뒤
+git fetch origin
+git worktree add --detach ../w72-check 86bbd33a && cd ../w72-check
+E="<이 저장소를 받은 폴더의 절대 경로>/Docs/Step 4/evidence/w72_sec05_sec08"   # 예: $HOME/Final3team/...
+cp "$E/test_sec05_worker_submit_postgres.py" backend/tests/agents/
+cp "$E/test_sec08_supervisor_festival_switch.py" backend/tests/api/
+for f in test_w49_w50_step2_execution.py test_w49_w50_step3_worker.py; do
+  git show 0e5950db:backend/tests/healing/$f > backend/tests/healing/$f
+done
+shasum -a 256 backend/tests/healing/test_w49_w50_step*.py   # 위 앞 12자리와 같은지 확인
 uv run --python 3.14 --with-requirements backend/api/requirements.txt --with-requirements backend/requirements-dev.txt \
   python -m pytest backend/tests/agents/test_sec05_worker_submit_postgres.py backend/tests/api/test_sec08_supervisor_festival_switch.py -q -s
 ```
 
-SEC-05는 Docker로 일회용 PostgreSQL·Redis 컨테이너를 띄웠다가 지웁니다.
+끝나면 `cd -` 후 `git worktree remove ../w72-check`로 작업 폴더를 지웁니다.
+
+## 용어
+
+- **Healing 워커**: 장애 사건(혼잡 데이터 지연, 트래픽 폭주 등)을 감지하면 진단·복구 판단을 받아 복구 계획을 내는 백그라운드 프로그램입니다.
+- **고정 판단(모의 판단)**: 실제 LLM 대신 미리 정해 둔 진단·복구 결과를 돌려주는 시험용 판단기입니다.
+- **Supervisor**: 챗봇 질문을 받아 축제 담당 에이전트와 귀가 경로 담당 에이전트 중 어디로 넘길지 정하는 상위 에이전트입니다. `ASSISTANT_SUPERVISOR_ENABLED=true`일 때만 귀가 요청이 이 경로를 탑니다.
+- **R02·R06**: 팀 역할 번호입니다. R02는 한다영(Agent·Healing 워커), R06은 신유빈(팀장·인프라)입니다.
+- **사건 선점·임대 시간**: 워커 여러 개가 같은 장애 사건을 동시에 처리하지 않도록 한 워커가 사건을 일정 시간 맡아 두는 장치입니다. 맡은 워커만 계획을 낼 수 있고, 시간이 지나면 다른 워커가 가져갈 수 있습니다. 맡을 때 받는 확인 값이 **선점 토큰**이고, 제출할 때 이 값이 맞아야 합니다.
+- **예약·적용**: 제출이 받아들여진 복구 계획은 먼저 예약 행이 생기고, 실제 조치가 실행되면 적용 기록이 남습니다.
+- **멱등 키**: 같은 제출이 두 번 들어와도 한 번만 처리하려고 붙이는 고유 값입니다. 같은 키로 다시 보내면 새로 처리하지 않고 앞의 결과를 돌려줍니다.
+- **A04·A06**: API 번호입니다. A04는 귀가 경로 요청, A06은 AI 챗봇 질문입니다(`Docs/Step 2/API_설계문서.md`).
