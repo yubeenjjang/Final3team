@@ -1086,9 +1086,20 @@ export function CompanionsView({
                     className="rounded-card border border-line-light bg-surface p-4 shadow-sm"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-chip bg-surface-soft px-2.5 py-0.5 text-[11px] font-extrabold text-brand">
-                        {APPLICATION_STATUS_LABEL[app.status]}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-chip bg-surface-soft px-2.5 py-0.5 text-[11px] font-extrabold text-brand">
+                          {APPLICATION_STATUS_LABEL[app.status]}
+                        </span>
+                        {app.post_status === "ended" ? (
+                          <span className="rounded-chip bg-amber-50 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-700">
+                            모집 종료
+                          </span>
+                        ) : app.post_status === "cancelled" ? (
+                          <span className="rounded-chip bg-slate-100 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-600">
+                            모집 취소
+                          </span>
+                        ) : null}
+                      </div>
                       <span className="text-[11px] text-muted">
                         신청 {formatKstDateTime(app.created_at)}
                       </span>
