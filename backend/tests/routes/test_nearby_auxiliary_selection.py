@@ -1,0 +1,137 @@
+"""Offline scope and connection checks for facility-side auxiliary evidence."""
+from datetime import datetime
+from types import SimpleNamespace as NS
+
+import pytest
+
+from api.providers.route_base import KST
+from api.services import route_nearby_crowd as engine
+
+pytestmark = pytest.mark.anyio
+NOW = datetime(2026, 12, 21, 12, tzinfo=KST)
+FESTIVAL = (37.5, 127.0)
+HOME = (37.51, 127.01)
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+def route(cid, lat, *, connected=True):
+    legs = ([{"mode": "walk", "duration_min": 2,
+              "path": [list(FESTIVAL), [lat, 127.0]]}] if connected else [])
+    legs.append({"mode": "subway", "duration_min": 18,
+                 "path": [[lat, 127.0], list(HOME)]})
+    return {"candidate_id": cid, "duration_min": 20 if cid == "a" else 22, "legs": legs}
+
+
+@pytest.fixture
+def unmapped(monkeypatch):
+    facilities = {
+        "a": {"facility_id": "a", "lat": 37.501, "lng": 127.0, "mode": "subway", "status": "identified"},
+        "b": {"facility_id": "b", "lat": 37.502, "lng": 127.0, "mode": "subway", "status": "identified"},
+    }
+    monkeypatch.setattr(engine, "nearby_facilities", lambda *_: {
+        "subway": list(facilities.values()), "bus": []})
+    monkeypatch.setattr(engine, "identify_facility", lambda candidate, *_: facilities[candidate["candidate_id"]])
+    monkeypatch.setattr(engine, "_map_facilities", lambda points: [([], None, "outside_area") for _ in points])
+    monkeypatch.setattr(engine.seoul_crowd, "uses_real_crowd", lambda: False)
+    return facilities
+
+
+def evidence(sdot=None, subway=None):
+    return {"status": "evaluated", "connected_ids": ["a", "b"],
+            "sdot": {"candidate_id": sdot, "compared_ids": ["a", "b"] if sdot else []},
+            "subway": {"candidate_id": subway, "compared_ids": ["a", "b"] if subway else []}}
+
+
+def test_transfer_boarding_times_require_explicit_matching_timestamps():
+    first = {"mode": "subway", "duration_min": 10, "boarding_at": NOW.isoformat()}
+    transfer = {"mode": "subway", "duration_min": 12,
+                "boarding_at": NOW.replace(minute=10).isoformat()}
+    candidate = {"legs": [first, transfer]}
+    assert engine._boarding_times_verified(candidate, NOW)
+    transfer["boarding_at"] = NOW.isoformat()
+    assert not engine._boarding_times_verified(candidate, NOW)
+    transfer.pop("boarding_at")
+    assert not engine._boarding_times_verified(candidate, NOW)
+
+
+def test_estimated_boarding_time_slot_invariance_and_boundaries():
+    # 12:00 + 10m walk = 12:10..12:15 (within 12:00-12:30 slot) -> allowed
+    safe = {"legs": [{"mode": "walk", "duration_min": 10}, {"mode": "subway", "duration_min": 15}]}
+    assert engine._boarding_times_verified(safe, NOW, allow_estimated=True) == "estimated"
+    # 12:00 + 27m walk = 12:27..12:32 (crosses 12:30 slot boundary) -> rejected
+    boundary = {"legs": [{"mode": "walk", "duration_min": 27}, {"mode": "subway", "duration_min": 15}]}
+    assert engine._boarding_times_verified(boundary, NOW, allow_estimated=True) is None
+    # Missing preceding leg duration -> rejected
+    missing_dur = {"legs": [{"mode": "walk", "duration_min": None}, {"mode": "subway", "duration_min": 15}]}
+    assert engine._boarding_times_verified(missing_dur, NOW, allow_estimated=True) is None
+
+
+def test_actual_sdot_bundle_is_discoverable_and_historical():
+    directory, locations = engine.resolve_step45_dir(), engine.resolve_sdot_locations_path()
+    if not directory.is_dir() or not locations.is_file():
+        pytest.skip("external S-DoT bundle not mounted")
+    audit = engine.audit_sdot_bundle(directory, locations)
+    assert audit["matched_location_sensors"] == 110
+    assert audit["missing_hours_count"] == 161
+    assert max(row["sensor_time_max"] for row in audit["files"]) < NOW.strftime("%Y-%m-%d_%H:%M:%S")
+
+
+@pytest.mark.parametrize("signal,basis", [
+    (evidence(sdot="b"), "historical_sdot_facility_point"),
+    (evidence(subway="b"), "historical_subway_onboard"),
+])
+async def test_official_unobserved_with_auxiliary_choice(unmapped, monkeypatch, signal, basis):
+    monkeypatch.setattr(engine, "_auxiliary_evidence", lambda *args: signal)
+    result = await engine.compare_facility_first(
+        [route("a", 37.501), route("b", 37.502)], "return", *FESTIVAL,
+        other_endpoint=HOME, departure_at=NOW)
+    assert result["recommended_candidate_id"] == "b"
+    assert result["selection_basis"] == basis
+    assert all(row["festival_walk_verified"] for row in result["evaluations"])
+    assert all("unmapped_candidate" not in row for row in result["evaluations"])
+
+
+async def test_conflicting_auxiliary_scopes_prioritize_festival_side(unmapped, monkeypatch):
+    monkeypatch.setattr(engine, "_auxiliary_evidence", lambda *args: evidence("a", "b"))
+    result = await engine.compare_facility_first(
+        [route("a", 37.501), route("b", 37.502)], "return", *FESTIVAL,
+        other_endpoint=HOME, departure_at=NOW)
+    assert result["status"] == "recommended"
+    assert result["recommended_candidate_id"] == "a"
+    assert result["selection_basis"] == "historical_sdot_facility_point"
+    assert result["conflicting_subway_candidate_id"] == "b"
+
+
+async def test_unobserved_or_disconnected_withholds(unmapped, monkeypatch):
+    monkeypatch.setattr(engine, "_auxiliary_evidence", lambda *args: evidence())
+    routes = [route("a", 37.501), route("b", 37.502)]
+    unknown = await engine.compare_facility_first(
+        routes, "return", *FESTIVAL, other_endpoint=HOME, departure_at=NOW)
+    assert unknown["status"] == "insufficient"
+    disconnected = await engine.compare_facility_first(
+        [route("a", 37.501, connected=False), route("b", 37.502)],
+        "return", *FESTIVAL, other_endpoint=HOME, departure_at=NOW)
+    assert disconnected["status"] == "insufficient"
+    assert disconnected["evaluations"][0]["reason"] == "festival_walk_unverified"
+
+
+async def test_all_official_congested_with_no_auxiliary_withholds(unmapped, monkeypatch):
+    areas = [NS(code="a", name="A"), NS(code="b", name="B")]
+    monkeypatch.setattr(engine, "_map_facilities", lambda points: [([area], 0, None) for area in areas])
+    monkeypatch.setattr(engine.seoul_crowd, "uses_real_crowd", lambda: True)
+    async def get_area(area):
+        return NS(area_code=area.code)
+    monkeypatch.setattr(engine.seoul_crowd, "get_service", lambda: NS(get_area=get_area))
+    monkeypatch.setattr(engine.metro_map, "_resolved_area", lambda *args: {
+        "level": "붐빔", "observed_at": NOW.isoformat(),
+        "last_success_used": False, "latest_fetch_failed": False})
+    monkeypatch.setattr(engine, "_auxiliary_evidence", lambda *args: evidence())
+    result = await engine.compare_facility_first(
+        [route("a", 37.501), route("b", 37.502)], "return", *FESTIVAL,
+        other_endpoint=HOME, departure_at=NOW)
+    assert result["status"] == "insufficient"
+    assert result["reason"] == "all_congested"

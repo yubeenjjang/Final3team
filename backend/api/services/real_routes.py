@@ -273,7 +273,7 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
     from api.services.route_decision_budget import decision_budget, checkpoint
     from api.services.route_station_population import DEFAULT_COLLECTION_TIMEOUT_S
 
-    if not seoul_crowd.uses_real_crowd() or record.run_id is not None:
+    if record.run_id is not None:
         return None
 
     loop = asyncio.get_running_loop()
@@ -500,6 +500,7 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                 decision = await route_nearby_crowd.compare_facility_first(
                     source.candidates, record.direction, festival.lat, festival.lng, catalog,
                     offload_mapping=True,
+                    departure_at=getattr(record, "depart_at", None),
                     other_endpoint=(query.origin if record.direction == "visit" else query.destination)
                     if query is not None else None,
                     diagnostics=progress,
@@ -565,6 +566,12 @@ class RealRouteService:
 
         control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
         record = self._request_keys.get(request_key)
+        # Never reuse a transient unavailable/secondary-only failure on retry.
+        if (record is not None and record.task is None and record.failure is not None
+                and record.failure.status == "unavailable" and run_id is None):
+            self._request_keys.pop(request_key, None)
+            self._records.pop(record.route_id, None)
+            record = None
         if record is None:
             if run_id is not None:
                 self._validate_mode(request)

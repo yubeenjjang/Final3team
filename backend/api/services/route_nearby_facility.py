@@ -10,6 +10,68 @@ from api.services.seoul_areas import point_distance_m
 
 # Allow two roadside stops per metro marker slot, without assuming actual pairs.
 BUS_LIMIT = 24
+# ~1.2km bounding box around Seoul (37.5N) to skip distant stops before haversine.
+_LAT_DELTA = 0.011
+_LNG_DELTA = 0.014
+_STOP_LINES_CACHE: dict[tuple[int, int, int], dict[str, tuple[str, ...]]] = {}
+_NEARBY_CACHE: dict[tuple[int, int, int], dict[tuple[float, float], list[dict]]] = {}
+
+
+def _catalog_key(catalog: BusRouteLinkCatalog) -> tuple[int, int, int]:
+    return (id(catalog), len(catalog.stop_locations), len(catalog.stops))
+
+
+def _stop_lines_index(catalog: BusRouteLinkCatalog) -> dict[str, tuple[str, ...]]:
+    ckey = _catalog_key(catalog)
+    cached = _STOP_LINES_CACHE.get(ckey)
+    if cached is not None:
+        return cached
+    lines: dict[str, set[str]] = {}
+    for route, sequence in catalog.stops.items():
+        name = catalog.names.get(route)
+        if not name:
+            continue
+        for _, code, _ in sequence:
+            if code:
+                lines.setdefault(code, set()).add(name)
+    built = {code: tuple(sorted(names)) for code, names in lines.items()}
+    if len(_STOP_LINES_CACHE) >= 8:
+        _STOP_LINES_CACHE.clear()
+    _STOP_LINES_CACHE[ckey] = built
+    return built
+
+
+def _nearby_bus_stops(lat: float, lng: float, catalog: BusRouteLinkCatalog) -> list[dict]:
+    ckey = _catalog_key(catalog)
+    key = (round(lat, 5), round(lng, 5), id(point_distance_m))
+    if len(_NEARBY_CACHE) >= 8 and ckey not in _NEARBY_CACHE:
+        _NEARBY_CACHE.clear()
+    per_catalog = _NEARBY_CACHE.setdefault(ckey, {})
+    cached = per_catalog.get(key)
+    if cached is not None:
+        return [dict(item, lines=list(item["lines"])) for item in cached]
+    nearby = []
+    for code, position in catalog.stop_locations.items():
+        if not code or not catalog.stop_names.get(code) or _point(position) is None:
+            continue
+        y, x = position
+        if abs(y - lat) > _LAT_DELTA or abs(x - lng) > _LNG_DELTA:
+            continue
+        distance = point_distance_m(lat, lng, y, x)
+        if distance <= metro_map.RADIUS_M:
+            nearby.append((distance, code))
+    buses = []
+    if nearby:
+        selected = sorted(nearby)[:BUS_LIMIT]
+        stop_lines = _stop_lines_index(catalog)
+        for distance, code in selected:
+            y, x = catalog.stop_locations[code]
+            buses.append({"facility_id": code, "name": catalog.stop_names[code],
+                          "lat": y, "lng": x, "distance_m": round(distance, 1),
+                          "lines": list(stop_lines.get(code, ()))})
+    if len(per_catalog) < 128:
+        per_catalog[key] = [dict(item, lines=tuple(item["lines"])) for item in buses]
+    return buses
 
 
 def nearby_facilities(lat: float, lng: float, catalog: BusRouteLinkCatalog | None = None) -> dict:
@@ -17,28 +79,7 @@ def nearby_facilities(lat: float, lng: float, catalog: BusRouteLinkCatalog | Non
     if _point((lat, lng)) is None:
         return _unknown("invalid_festival_coordinates")
     stations = [dict(row, facility_id=row["station_id"]) for row in metro_map._nearby(lat, lng)]
-    nearby = []
-    if catalog is not None:
-        for code, position in catalog.stop_locations.items():
-            if not code or not catalog.stop_names.get(code) or _point(position) is None:
-                continue
-            distance = point_distance_m(lat, lng, *position)
-            if distance <= metro_map.RADIUS_M:
-                nearby.append((distance, code))
-    buses = []
-    if catalog is not None and nearby:
-        selected = sorted(nearby)[:BUS_LIMIT]
-        lines = {code: set() for _, code in selected}
-        for route, sequence in catalog.stops.items():
-            if catalog.names.get(route):
-                for _, code, _ in sequence:
-                    if code in lines:
-                        lines[code].add(catalog.names[route])
-        for distance, code in selected:
-            y, x = catalog.stop_locations[code]
-            buses.append({"facility_id": code, "name": catalog.stop_names[code],
-                          "lat": y, "lng": x, "distance_m": round(distance, 1),
-                          "lines": sorted(lines[code])})
+    buses = _nearby_bus_stops(lat, lng, catalog) if catalog is not None else []
     return {"subway": stations, "bus": buses, "bus_catalog_available": catalog is not None}
 
 

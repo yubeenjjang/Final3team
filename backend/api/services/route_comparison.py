@@ -76,17 +76,40 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
                  and isinstance(selected, str)
                  and any(item.get("candidate_id") == selected for item in candidates))
         if valid:
+            basis = decision.get("selection_basis") or decision.get("reason")
+            winner = next((row for row in decision.get("evaluations", [])
+                           if row.get("candidate_id") == selected), {})
+            reason_text = (
+                "축제 주변 공식 관측 구역이 '여유' 등급인 경로예요."
+                if winner.get("level") == "여유"
+                else "서울시 S-DoT 과거 센서 자료에서 시설 인근 지점의 같은 요일·시간대 상대 인파 증가가 낮은 경로예요. 현재 인파나 전체 도보 구간의 여유를 뜻하지 않아요."
+                if basis == "historical_sdot_facility_point"
+                else "서울교통공사 과거 차내 혼잡 자료에서 해당 호선·방향·승차 시간대의 노출이 낮은 경로예요. 시설 주변 인파를 뜻하지 않아요."
+                if basis == "historical_subway_onboard"
+                else "공식 혼잡 구역을 피해서 이동하는 경로예요."
+                if basis == "crowd_zone_avoidance"
+                else "축제 주변 혼잡 우위는 없고, 같은 등급에서 전체 소요 시간이 짧은 경로예요."
+                if decision.get("reason") == "same_level_shorter_route"
+                else "축제 주변 승하차 시설의 관측 구역 중 혼잡 등급이 더 낮은 경로예요."
+            )
+            if decision.get("evidence_conflict") == "historical_onboard_prefers_other_route":
+                reason_text += " 지하철 과거 차내 혼잡은 다른 경로가 더 낮지만, 축제 주변 센서 지점의 인파 변화를 우선했어요."
             recommendations["less_crowded"] = {
                 "candidate_id": selected, "status": "available",
                 "crowd_advantage": decision.get("crowd_advantage") is True,
                 "selection_basis": decision.get("selection_basis"),
-                "reason": ("축제 주변 혼잡 우위는 없고, 같은 등급에서 전체 소요 시간이 짧은 경로예요."
-                           if decision.get("reason") == "same_level_shorter_route"
-                           else "축제 주변 승하차 시설의 관측 구역 중 혼잡 등급이 더 낮은 경로예요."),
+                "reason": reason_text,
             }
         else:
-            message = ("주변 혼잡 등급이 같아 추천을 보류했어요." if decision.get("status") == "tied"
-                       else "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요.")
+            message = (
+                "주변 관측 구역이 모두 혼잡해 혼잡 적음 추천을 보류했어요."
+                if decision.get("reason") == "all_congested"
+                else "S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리켜 추천을 보류했어요."
+                if decision.get("reason") == "conflicting_auxiliary_evidence"
+                else "주변 혼잡 등급이 같아 추천을 보류했어요."
+                if decision.get("status") == "tied"
+                else "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요."
+            )
             recommendations["less_crowded"] = {
                 "candidate_id": None, "status": "insufficient", "reason": message,
             }

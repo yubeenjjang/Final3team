@@ -8,6 +8,40 @@ from typing import Any, Callable, Mapping
 
 def crowd_decision_notice(data: Mapping[str, Any], *, is_mock: bool = False) -> str:
     """Describe the server decision using only candidate order and bounded metadata."""
+    nearby = data.get("nearby_crowd_decision")
+    if isinstance(nearby, Mapping):
+        if is_mock or data.get("is_mock") is True:
+            return "모의 경로에서는 혼잡 적음 추천을 제공하지 않습니다."
+        numbers = {
+            candidate["candidate_id"]: index
+            for index, candidate in enumerate(data.get("route_candidates") or [], start=1)
+            if isinstance(candidate, Mapping) and isinstance(candidate.get("candidate_id"), str)
+        }
+        cid = nearby.get("recommended_candidate_id")
+        number = numbers.get(cid) if isinstance(cid, str) else None
+        if nearby.get("status") == "recommended" and number:
+            basis = nearby.get("selection_basis") or nearby.get("reason")
+            winner = next((row for row in nearby.get("evaluations", [])
+                           if isinstance(row, Mapping) and row.get("candidate_id") == cid), {})
+            if winner.get("level") == "여유":
+                return f"여유: {number}번 경로는 축제 주변 공식 관측 구역이 '여유' 등급입니다."
+            if basis == "historical_sdot_facility_point":
+                conflict = (" 지하철 과거 차내 혼잡은 다른 경로가 더 낮지만 축제 주변 센서 지점을 우선했습니다."
+                            if nearby.get("evidence_conflict") == "historical_onboard_prefers_other_route" else "")
+                return f"보조 근거: {number}번 경로는 서울시 S-DoT 과거 자료에서 시설 인근 센서의 같은 요일·시간대 상대 인파 증가가 낮습니다. 현재 인파나 전체 도보 구간의 여유는 아닙니다.{conflict}"
+            if basis == "historical_subway_onboard":
+                return f"보조 근거: {number}번 경로는 서울교통공사 과거 호선·방향·승차 시간대 차내 혼잡 노출이 낮습니다. 시설 주변 인파는 아닙니다."
+            if basis == "crowd_zone_avoidance":
+                return f"혼잡 구역 회피: {number}번 경로는 공식 혼잡 구역을 피해 이동합니다."
+            if nearby.get("crowd_advantage") is True:
+                return f"혼잡 적음: {number}번 경로가 축제 주변 관측 구역 기준으로 상대적으로 덜 붐빕니다."
+            return f"관측 구간 제안: 축제 주변 관측 구역 혼잡 등급이 같아 가장 빠른 {number}번 경로를 안내합니다."
+        if nearby.get("reason") == "all_congested":
+            return "추천 보류: 축제 주변 관측 구역이 모두 혼잡해 혼잡 적음 추천을 보류했습니다."
+        if nearby.get("reason") == "conflicting_auxiliary_evidence":
+            return "추천 보류: S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리킵니다."
+        return "추천 보류: 축제 주변 혼잡을 비교할 근거가 부족해 혼잡 적음 추천을 보류했습니다."
+
     decision = data.get("crowd_decision")
     if not isinstance(decision, Mapping) or decision.get("schema_version") != "crowd-d-v1":
         return ""

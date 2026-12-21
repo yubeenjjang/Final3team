@@ -74,14 +74,24 @@ def resolve_step45_dir(data_dir: str | Path | None = None) -> Path:
     if data_dir is not None:
         return Path(data_dir)
     env = os.environ.get("ROUTE_STEP45_DATA_DIR")
-    return Path(env) if env else DEFAULT_STEP45_DIR
+    if env:
+        return Path(env)
+    if DEFAULT_STEP45_DIR.is_dir():
+        return DEFAULT_STEP45_DIR
+    sibling = REPO_ROOT.parent / "noldaga-data" / "open_data" / "step45"
+    return sibling if sibling.is_dir() else DEFAULT_STEP45_DIR
 
 
 def resolve_sdot_locations_path(path: str | Path | None = None) -> Path:
     if path is not None:
         return Path(path)
     env = os.environ.get("ROUTE_SDOT_LOCATIONS_FILE")
-    return Path(env) if env else DEFAULT_SDOT_LOCATIONS
+    if env:
+        return Path(env)
+    if DEFAULT_SDOT_LOCATIONS.is_file():
+        return DEFAULT_SDOT_LOCATIONS
+    sibling = REPO_ROOT.parent / "noldaga-data" / "sdot_source" / DEFAULT_SDOT_LOCATIONS.name
+    return sibling if sibling.is_file() else DEFAULT_SDOT_LOCATIONS
 
 
 def _parse_xlsx_sheets(path: Path) -> dict[str, list[dict[str, str]]]:

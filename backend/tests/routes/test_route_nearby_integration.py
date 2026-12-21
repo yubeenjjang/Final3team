@@ -109,15 +109,16 @@ def test_general_route_survives_without_v2_promotion(routes, nearby, monkeypatch
     assert ready["route_status"] == "ready" and len(ready["route_candidates"]) == 2
     assert ready.get("observation_decision") is None
     assert nearby.v2_calls == []
-    assert ready["route_recommendations"]["less_crowded"]["candidate_id"] == ("c1" if case == "tied" else None)
-    assert ready["recommended_candidate_id"] == ("c1" if case == "tied" else None)
+    expected_cid = "c1" if case == "tied" else ("c2" if case == "missing" else None)
+    assert ready["route_recommendations"]["less_crowded"]["candidate_id"] == expected_cid
+    assert ready["recommended_candidate_id"] == expected_cid
     if case == "tied":
         chosen = ready["route_recommendations"]["less_crowded"]
         assert chosen["crowd_advantage"] is False
         assert chosen["selection_basis"] == "duration_tiebreak"
         assert "혼잡 우위는 없고" in chosen["reason"]
     assert ready["nearby_crowd_decision"]["reason"] == {
-        "tied": "same_level_shorter_route", "missing": "insufficient_connected_facilities",
+        "tied": "same_level_shorter_route", "missing": "historical_subway_onboard",
         "failure": "nearby_lookup_failed", "timeout": "nearby_timeout"}[case]
     if case in {"failure", "timeout"}:
         diagnostics = ready["nearby_crowd_decision"]["diagnostics"]

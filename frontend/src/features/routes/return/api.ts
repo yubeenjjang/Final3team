@@ -340,6 +340,12 @@ export interface ReadyRoute extends RouteResponse {
     crowd_advantage?: boolean;
     selection_basis?: string | null;
     source?: string | null;
+    evidence_scope?: string | null;
+    observation_scope?: string | null;
+    observed_until?: string | null;
+    sensor_distance_m?: number | null;
+    evidence_conflict?: string | null;
+    conflicting_subway_candidate_id?: string | null;
     decided_at?: string | null;
     valid_until?: string | null;
     evaluations?: {

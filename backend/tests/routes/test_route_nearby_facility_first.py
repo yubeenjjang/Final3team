@@ -77,8 +77,11 @@ async def test_missing_festival_walk_withholds_route(observed):
     routes = [candidate("a", 37.501, walk=False), candidate("b", 37.502)]
     result = await engine.compare_facility_first(routes, "return", *FESTIVAL,
                                                  now=NOW, other_endpoint=HOME)
-    assert result["status"] == "insufficient"
+    # STEP 09: candidate 'a' without festival walk is rejected, while officially quiet 'b' qualifies solo.
     assert result["evaluations"][0]["reason"] == "festival_walk_unverified"
+    assert result["status"] == "recommended"
+    assert result["reason"] == "solo_quiet_official"
+    assert result["recommended_candidate_id"] == "b"
 
 
 def test_disconnected_or_wrong_home_rejected():

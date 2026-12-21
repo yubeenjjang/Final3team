@@ -139,14 +139,25 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
         const badge = evalItem?.area_name && evalItem?.level ? ` (${evalItem.area_name} · ${evalItem.level})` : "";
         const baseReason =
           server?.reason ||
+          (nearby.selection_basis === "historical_sdot_facility_point"
+            ? "서울시 S-DoT 과거 센서 자료에서 시설 인근 지점의 같은 요일·시간대 상대 인파 증가가 낮아요. 현재 인파나 전체 도보 구간의 여유는 아니에요."
+            : nearby.selection_basis === "historical_subway_onboard"
+              ? "서울교통공사 과거 차내 혼잡 자료에서 호선·방향·승차 시간대 노출이 낮아요. 시설 주변 인파는 아니에요."
+              : null) ||
           (nearby.reason === "same_level_shorter_route"
             ? "축제 주변 혼잡 우위는 없고, 같은 등급에서 전체 소요 시간이 짧은 경로예요."
             : "축제 주변 승하차 시설의 관측 구역 중 혼잡 등급이 더 낮은 경로예요.");
-        const reason = badge && !baseReason.includes(evalItem!.level!) ? `${baseReason}${badge}` : baseReason;
+        const scopedReason = nearby.evidence_conflict === "historical_onboard_prefers_other_route"
+          ? `${baseReason} 지하철 과거 차내 혼잡은 다른 경로가 더 낮지만 축제 주변 센서 지점을 우선했어요.`
+          : baseReason;
+        const reason = badge && !scopedReason.includes(evalItem!.level!) ? `${scopedReason}${badge}` : scopedReason;
         return { status: "available", candidate_id: candidateId, reason };
       }
       const withholdReason =
         server?.reason ||
+        (nearby.reason === "conflicting_auxiliary_evidence"
+          ? "S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리켜 추천을 보류했어요."
+          : null) ||
         (nearby.status === "tied"
           ? "주변 혼잡 등급이 같아 추천을 보류했어요."
           : "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요.");

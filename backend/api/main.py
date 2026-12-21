@@ -66,14 +66,23 @@ async def _api_lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incide
         public_crowd_preload_ready = True
         try:
             await run_in_threadpool(prewarm_sdot)
+            from api.services.route_nearby_crowd import _cached_sdot_audit
+            from api.services.route_step46_open_data import resolve_sdot_locations_path, resolve_step45_dir
+            await run_in_threadpool(_cached_sdot_audit, resolve_step45_dir(), resolve_sdot_locations_path())
         except SDOT_LOAD_ERRORS as error:
             public_crowd_preload_ready = False
             _logger.warning("S-DoT startup preload unavailable (%s)", type(error).__name__)
         try:
             from api.services.route_step49_kakao_adapter import resolve_bis_catalog
-            if await run_in_threadpool(resolve_bis_catalog) is None:
+            from api.services.route_nearby_facility import _stop_lines_index
+            from api.services import metro_map
+            bis_catalog = await run_in_threadpool(resolve_bis_catalog)
+            if bis_catalog is None:
                 public_crowd_preload_ready = False
                 _logger.warning("BIS startup preload unavailable")
+            else:
+                await run_in_threadpool(_stop_lines_index, bis_catalog)
+                await run_in_threadpool(metro_map.load_catalog)
         except (OSError, ValueError, KeyError) as error:
             public_crowd_preload_ready = False
             _logger.warning("BIS startup preload unavailable (%s)", type(error).__name__)
