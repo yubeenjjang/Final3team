@@ -1,4 +1,6 @@
 import json
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 from threading import Thread
@@ -6,7 +8,16 @@ from threading import Thread
 import httpx2
 import pytest
 
-from agents.mcp_tools.live_trial import compare, main
+from agents.mcp_tools.live_trial import checked_weather, compare, main
+from agents.mcp_tools.trial_limits import TrialStopped
+
+
+def observation():
+    stamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return {"festival_id": "fst_000001", "is_mock": False, "source": "kma", "status": "ok",
+            "observed_at": stamp, "data": {"observed_at": stamp, "temperature_c": 3,
+            "precipitation_mm": 0, "precipitation_type": "none",
+            "forecast": {"status": "unavailable"}}}
 
 
 @pytest.fixture
@@ -37,11 +48,12 @@ class Model:
                               request=httpx2.Request("POST", "https://example.test/model"))
 
 
-def tool_factory(calls, *, mock=False):
+def tool_factory(calls, *, mock=False, body=None):
+    weather = observation() if body is None else body
     class Weather:
         def execute(self, name, args, **kwargs):
             calls.append((name, args))
-            return {"ok": True, "is_mock": mock, "data": {"status": "ok", "temperature": 3}}
+            return {"ok": True, "is_mock": mock, "data": deepcopy(weather)}
     return lambda arm, base: Weather()
 
 
@@ -89,10 +101,78 @@ def test_cli_without_explicit_execution_flag_never_starts(monkeypatch, tmp_path)
     assert error.value.code == 2 and not target.exists()
 
 
+@pytest.mark.parametrize("field,value", [
+    ("status", "unavailable"), ("status", "stale"), ("status", "unverified"),
+    ("status", "unsupported"), ("data", None), ("source", ""), ("source", "other"),
+    ("festival_id", "fst_999999"), ("observed_at", None),
+    ("observed_at", "2026-12-21T12:00:00"), ("is_mock", True),
+])
+def test_invalid_observation_stops_before_answer_or_second_arm(settings, field, value):
+    body = observation()
+    body[field] = value
+    model, tools = Model(), []
+    result = compare("fst_000001", post=model, executor_factory=tool_factory(tools, body=body))
+    assert result["status"] == "stopped"
+    assert len(tools) == 1 and len(model.calls) == 2
+    assert len(result["arms"]) == 1 and "answer_sha256" not in result["arms"][0]
+    assert result["arms"][0]["weather_validation"]
+
+
+@pytest.mark.parametrize("age,accepted", [(7200, True), (7201, False), (-1, False)])
+def test_freshness_boundaries_use_service_two_hour_contract(age, accepted):
+    now = datetime(2026, 12, 21, 12, tzinfo=timezone.utc)
+    body = observation()
+    body["observed_at"] = body["data"]["observed_at"] = (now - timedelta(seconds=age)).isoformat()
+    result = {"ok": True, "is_mock": False, "data": body}
+    if accepted:
+        assert checked_weather(result, "fst_000001", now=now)["source"] == "kma"
+    else:
+        with pytest.raises(TrialStopped, match="not_current"):
+            checked_weather(result, "fst_000001", now=now)
+
+
+@pytest.mark.parametrize("field,value", [("temperature_c", None), ("temperature_c", float("nan")),
+    ("temperature_c", True), ("precipitation_mm", -1), ("precipitation_type", "unknown"),
+    ("observed_at", "invalid")])
+def test_bad_measurements_are_rejected(field, value):
+    body = observation()
+    body["data"][field] = value
+    with pytest.raises(TrialStopped):
+        checked_weather({"ok": True, "is_mock": False, "data": body}, "fst_000001")
+
+
+def test_invalid_second_arm_is_not_reported_as_completed_comparison(settings):
+    good = observation()
+    calls = []
+
+    class Weather:
+        def execute(self, name, args, **kwargs):
+            calls.append(name)
+            body = deepcopy(good)
+            if len(calls) == 2:
+                body["status"] = "unavailable"
+            return {"ok": True, "is_mock": False, "data": body}
+
+    result = compare("fst_000001", post=Model(), executor_factory=lambda *args: Weather())
+    assert result["status"] == "stopped" and len(calls) == 2
+    assert "answer_sha256" in result["arms"][0]
+    assert "answer_sha256" not in result["arms"][1]
+    assert "same_weather_snapshot" not in result
+
+
+def test_top_level_and_nested_observation_times_must_match():
+    body = observation()
+    body["data"]["observed_at"] = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    with pytest.raises(TrialStopped, match="timestamp_mismatch"):
+        checked_weather({"ok": True, "is_mock": False, "data": body}, "fst_000001")
+
+
 @pytest.mark.skipif(importlib.util.find_spec("mcp") is None, reason="MCP SDK required for stdio test")
 def test_comparison_uses_real_http_and_mcp_stdio_with_fixture_weather(settings, monkeypatch):
     """Only the transport is real; this is NOT a live weather/model result."""
     calls = []
+    weather = observation()
+    weather["test_fixture"] = "transport_test_fixture"
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -102,8 +182,7 @@ def test_comparison_uses_real_http_and_mcp_stdio_with_fixture_weather(settings, 
             # Exercise the success arm. The body is explicitly a test fixture.
             self.send_header("X-Mock", "false")
             self.end_headers()
-            self.wfile.write(json.dumps({"festival_id": "fst_000001", "is_mock": False,
-                                        "source": "transport_test_fixture", "temperature": 3}).encode())
+            self.wfile.write(json.dumps(weather).encode())
 
         def log_message(self, *_):
             pass

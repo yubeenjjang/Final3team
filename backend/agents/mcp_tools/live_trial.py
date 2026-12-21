@@ -5,9 +5,10 @@ allowed. No raw answers, prompts, keys, or API addresses enter the output.
 """
 
 import argparse
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -20,6 +21,52 @@ import httpx2
 from agents import festival_agent
 from agents.mcp_tools.trial_limits import TrialLimits, TrialStopped
 from agents.tools import FESTIVAL_TOOLS, ToolExecutor
+
+
+def checked_weather(result, festival_id, *, now=None):
+    """Validate the current observation, not merely the HTTP/tool envelope.
+
+    Match the weather service's two-hour freshness rule. An unavailable
+    optional forecast does not invalidate an otherwise usable observation.
+    """
+    if (not isinstance(result, dict) or result.get("ok") is not True
+            or result.get("is_mock") is not False):
+        raise TrialStopped("weather_failed_or_not_confirmed_real")
+    body = result.get("data")
+    if (not isinstance(body, dict) or body.get("festival_id") != festival_id
+            or body.get("is_mock") is not False or body.get("status") != "ok"
+            or body.get("source") != "kma" or body.get("error") is not None):
+        raise TrialStopped("weather_observation_unusable")
+    observation = body.get("data")
+    if not isinstance(observation, dict):
+        raise TrialStopped("weather_observation_missing")
+
+    def timestamp(value):
+        if not isinstance(value, str):
+            raise TrialStopped("weather_timestamp_invalid")
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            raise TrialStopped("weather_timestamp_invalid") from None
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise TrialStopped("weather_timestamp_invalid")
+        return parsed.astimezone(timezone.utc)
+
+    observed = timestamp(body.get("observed_at"))
+    if observed != timestamp(observation.get("observed_at")):
+        raise TrialStopped("weather_timestamp_mismatch")
+    current = now if now is not None else datetime.now(timezone.utc)
+    if not timedelta(0) <= current - observed <= timedelta(hours=2):
+        raise TrialStopped("weather_observation_not_current")
+    for key in ("temperature_c", "precipitation_mm"):
+        value = observation.get(key)
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise TrialStopped("weather_measurement_invalid")
+    if (observation["precipitation_mm"] < 0 or observation.get("precipitation_type") not in
+            {"none", "rain", "rain_snow", "snow", "drizzle", "drizzle_snow", "snow_flurry"}):
+        raise TrialStopped("weather_measurement_invalid")
+    return {"festival_id": festival_id, "source": "kma", "status": "ok",
+            "observed_at": observed.isoformat()}
 
 
 def _post(payload):
@@ -117,8 +164,11 @@ def compare(festival_id, *, post=_post, executor_factory=_executor):
                     start = perf_counter()
                     result = executor_factory(arm, base).execute(name, args, **kwargs)
                     arm_row["tool_elapsed_ms"] = round((perf_counter() - start) * 1000, 3)
-                    if not isinstance(result, dict) or result.get("ok") is not True or result.get("is_mock") is not False:
-                        raise TrialStopped("weather_failed_or_not_confirmed_real")
+                    try:
+                        arm_row["weather_evidence"] = checked_weather(result, festival_id)
+                    except TrialStopped as error:
+                        arm_row["weather_validation"] = str(error)
+                        raise
                     arm_row["weather_sha256"] = hashlib.sha256(
                         json.dumps(result.get("data"), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
                     return result
