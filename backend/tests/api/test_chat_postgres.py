@@ -19,7 +19,8 @@ from api.services.chat import ChatRooms
 from shared.db import session as sessions
 
 from .test_chat import (
-    INBOX, ROOMS, befriend, connect_url, create_direct, exercise_direct_room_after_friend_delete, send, subscribe,
+    INBOX, ROOMS, befriend, connect_url, create_direct, exercise_direct_room_after_friend_delete,
+    exercise_direct_send_without_friendship, send, subscribe,
 )
 from .test_friends import BLOCKS, FRIENDS, act, send as send_friend_request
 
@@ -182,6 +183,20 @@ def test_postgres_concurrent_direct_create_send_and_block(client, database):
     assert new_room.status_code == 201 and new_room.json()["room_id"] != room
     ChatRooms.close_direct_room_on_unblock(alice, bob)
     assert create((a, bob)).json()["room_id"] == new_room.json()["room_id"]
+
+
+def test_postgres_legacy_active_direct_room_rejects_new_send(client, database):
+    engine, (alice, bob, _, _), (a, b, _, _) = database
+    room = create_direct(client, a, bob).json()["room_id"]
+
+    def remove_friendship():
+        # The previous deletion behavior removed only the friendship.
+        low, high = sorted((alice, bob))
+        with engine.begin() as db:
+            db.execute(text("DELETE FROM public.friendships WHERE user_a = :a AND user_b = :b"),
+                       {"a": low, "b": high})
+
+    exercise_direct_send_without_friendship(client, a, b, room, remove_friendship)
 
 
 def test_postgres_direct_room_friend_delete_reopen_and_block(client, database):
