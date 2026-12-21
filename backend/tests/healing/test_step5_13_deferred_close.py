@@ -14,6 +14,7 @@ from sqlalchemy import text
 from api.errors import ApiError
 from api.jobs.healing_worker import AutoHealingWorker
 from api.repositories import healing as store
+from api.services import healing as healing_service
 from shared.db import session as sessions
 from tests.healing.test_w49_w50_step2_execution import (
     ephemeral_postgres_urls, ephemeral_redis_url, isolated_healing_db,
@@ -136,5 +137,75 @@ def test_schema_error_is_not_reported_as_transient_outage(monkeypatch, isolated_
             500, "HEALING_STORE_QUERY_INVALID", False,
         )
         assert "changed_at" not in str(caught.value)
+    finally:
+        engine.dispose()
+
+
+def test_agent_deferred_natural_and_exhausted_close(monkeypatch, isolated_healing_db):
+    engine, _ = isolated_healing_db
+    monkeypatch.setattr(sessions, "_service_engine", lambda: engine)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    worker = _worker(SimpleNamespace(store=store))
+    worker.claim_max_attempts = 3
+    try:
+        natural = _incident(engine, detected_at=now - timedelta(minutes=10))
+        exhausted = _incident(engine, detected_at=now - timedelta(minutes=10))
+        with engine.begin() as db:
+            for iid, attempts in ((natural, 1), (exhausted, 3)):
+                db.execute(text("UPDATE public.incident_logs SET status='diagnosing' WHERE incident_id=:iid"), {"iid": iid})
+                db.execute(text("""UPDATE public.incident_agent_claims
+                    SET release_reason='agent_deferred:no_candidate', fencing_seq=:attempts,
+                        retry_not_before=:retry WHERE incident_id=:iid"""),
+                    {"iid": iid, "attempts": attempts, "retry": now - timedelta(seconds=1)})
+        assert worker._close_deferred_incident_if_eligible(
+            natural, closed_at=now, after_metrics={"offered_requests": 10, "valid_completed_count": 10}
+        )
+        assert _state(engine, natural)[1] == "normal_recovered"
+        assert worker._close_deferred_incident_if_eligible(
+            exhausted, closed_at=now, after_metrics={}, unresolved=True
+        )
+        assert _state(engine, exhausted)[1] == "unresolved"
+        assert not worker._close_deferred_incident_if_eligible(
+            exhausted, closed_at=now, after_metrics={}, unresolved=True
+        )
+    finally:
+        engine.dispose()
+
+
+def test_agent_deferred_waits_five_minutes_and_stops_after_three_claims(monkeypatch, isolated_healing_db):
+    engine, _ = isolated_healing_db
+    monkeypatch.setattr(sessions, "_service_engine", lambda: engine)
+    now = datetime.now(timezone.utc)
+    try:
+        iid = _incident(engine, detected_at=now - timedelta(minutes=10))
+        with engine.begin() as db:
+            db.execute(text("""UPDATE public.incident_agent_claims
+                SET released_at=NULL, release_reason=NULL, retry_not_before=NULL,
+                    claimed_at=statement_timestamp(),
+                    lease_expires_at=statement_timestamp() + interval '1 minute',
+                    hold_until=statement_timestamp() + interval '10 minutes'
+                WHERE incident_id=:iid"""), {"iid": iid})
+            token = db.scalar(text("SELECT claim_token FROM public.incident_agent_claims WHERE incident_id=:iid"), {"iid": iid})
+
+        healing_service.release_incident_claim(iid, token, reason="agent_deferred:no_candidate")
+        with engine.connect() as db:
+            row = db.execute(text("""SELECT released_at, retry_not_before
+                FROM public.incident_agent_claims WHERE incident_id=:iid"""), {"iid": iid}).one()
+        assert timedelta(minutes=4, seconds=59) <= row.retry_not_before - row.released_at <= timedelta(minutes=5, seconds=1)
+        assert healing_service.claim_incident_for_agent("retry-test", failure_domains=["internal_route"]) is None
+
+        for expected_seq in (2, 3):
+            with engine.begin() as db:
+                db.execute(text("""UPDATE public.incident_agent_claims
+                    SET retry_not_before=statement_timestamp() - interval '1 second'
+                    WHERE incident_id=:iid"""), {"iid": iid})
+            claim = healing_service.claim_incident_for_agent("retry-test", failure_domains=["internal_route"])
+            assert claim is not None and claim["incident_id"] == iid and claim["fencing_seq"] == expected_seq
+            healing_service.release_incident_claim(iid, claim["claim_token"], reason="agent_deferred:no_candidate")
+        with engine.begin() as db:
+            db.execute(text("""UPDATE public.incident_agent_claims
+                SET retry_not_before=statement_timestamp() - interval '1 second'
+                WHERE incident_id=:iid"""), {"iid": iid})
+        assert healing_service.claim_incident_for_agent("retry-test", failure_domains=["internal_route"]) is None
     finally:
         engine.dispose()

@@ -1,0 +1,21 @@
+{
+  "base_commit": "8615fc6d",
+  "live_calls": 0,
+  "fresh_db": "11 failed, 2398 passed, 30 skipped, 41 subtests passed in 166.60s (0:02:46)",
+  "fresh_db_migration": "001~040 (new tmpfs pgvector/pg17)",
+  "fresh_db_failures": [
+    "api.test_a2_agent_local::test_baseline_from_real_db_reaches_diagnosis",
+    "api.test_assistant_route_postgres::test_a06_postgres_route_registration_retry_followup_and_status",
+    "api.test_assistant_route_postgres::test_a06_postgres_followup_rejects_other_owners[True]",
+    "api.test_assistant_route_postgres::test_a06_postgres_followup_rejects_other_owners[False]",
+    "api.test_assistant_route_postgres::test_a04_postgres_same_run_concurrent_registration",
+    "api.test_assistant_route_postgres::test_a06_postgres_rejects_visit_even_with_a_route_token",
+    "api.test_assistant_route_postgres::test_a06_postgres_route_token_does_not_extend_conversation_ownership",
+    "api.test_assistant_route_postgres::test_a06_postgres_finish_links_registered_route_without_agent_id[False]",
+    "api.test_assistant_route_postgres::test_a06_postgres_finish_links_registered_route_without_agent_id[True]",
+    "api.test_notify::test_chat_report_scope_audit_and_moderation",
+    "api.test_step1_common::test_R5_no_external_calls"
+  ],
+  "same_failures_as_60886564": true,
+  "healing_sec05_sec08_tests": "91 passed"
+}

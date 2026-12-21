@@ -1,0 +1,200 @@
+{
+ "trial_id": "fa09b90d-23b3-4960-9f99-5e56a69d065b",
+ "incident_id": "inc_01MABR96Z2AFZRJ23FQ6YXVVFB",
+ "early_warning": {
+  "at": "2026-12-21T07:32:30.005382+00:00",
+  "signal": "timeout"
+ },
+ "warning_only": false,
+ "skip_warning": false,
+ "warning_cleared": false,
+ "recovery_hold": "model_deferred",
+ "status": "failed",
+ "scenario": "DEMO_B2",
+ "judge_mode": "rules",
+ "injected_at": "2026-12-21T07:32:20+00:00",
+ "expires_at": "2026-12-21T07:34:10+00:00",
+ "released_at": "2026-12-21T07:33:00.031259+00:00",
+ "release_reason": "failed",
+ "series": [
+  {
+   "at": "2026-12-21T07:32:10+00:00",
+   "phase": "baseline",
+   "p95_ms": 281.9,
+   "mean_ms": 267.32,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": null,
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 83.8,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 83.7,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 83.7,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-21T07:32:20+00:00",
+   "phase": "fault",
+   "p95_ms": 276.9,
+   "mean_ms": 268.24,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": "timeout",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 354.7,
+     "valid": false,
+     "signal": "timeout"
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 82.5,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 82.5,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-21T07:32:30+00:00",
+   "phase": "fault",
+   "p95_ms": 271,
+   "mean_ms": 265.36,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 0.4,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 80.4,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 80.4,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-21T07:32:40+00:00",
+   "phase": "fault",
+   "p95_ms": 270.1,
+   "mean_ms": 266.45,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 0.2,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 84.6,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 84.7,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-21T07:32:50+00:00",
+   "phase": "fault",
+   "p95_ms": 271.7,
+   "mean_ms": 265.69,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 0.1,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 81.9,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 82,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  }
+ ],
+ "threshold_ms": 3000,
+ "validation_windows": 3,
+ "observed_windows": 4,
+ "required_windows": 5
+}
