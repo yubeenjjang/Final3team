@@ -20,7 +20,7 @@ export function RequireAdmin({ children, demoEnabled }: { children: React.ReactN
   if (!user) {
     return <div className="grid min-h-dvh place-items-center bg-admin-loading text-sm font-semibold text-slate-500">관리자 세션을 확인하고 있어요…</div>;
   }
-  if (user.role !== "admin") {
+  if (user.role !== "admin" && user.role !== "operator") {
     return (
       <main className="grid min-h-dvh place-items-center bg-admin-loading p-6 text-center">
         <div className="max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">

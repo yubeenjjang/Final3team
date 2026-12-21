@@ -28,8 +28,8 @@ export function AdminLogin({ demoEnabled, devEmail = "", devPassword = "" }: { d
         return;
       }
       const result = await login({ email: String(data.get("email")).trim(), password: String(data.get("password")) });
-      if (result.role !== "admin") {
-        setError("관리자 권한이 없는 계정입니다. 관리자 계정으로 로그인해 주세요.");
+      if (result.role !== "admin" && result.role !== "operator") {
+        setError("운영자 또는 관리자 권한이 없는 계정입니다.");
         return;
       }
       router.replace("/admin");

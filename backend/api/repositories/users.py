@@ -74,9 +74,12 @@ async def get_companion_activity(db: AsyncSession, activity: ActivityType) -> Co
         """
     else:
         query = """
-            SELECT application_id, post_id, message, status, created_at
-            FROM public.companion_applications WHERE applicant_id = public.app_current_user()
-            ORDER BY created_at DESC, application_id ASC
+            SELECT a.application_id, a.post_id, a.message, a.status, a.created_at,
+                   p.status AS post_status
+            FROM public.companion_applications a
+            LEFT JOIN public.companion_posts p USING (post_id)
+            WHERE a.applicant_id = public.app_current_user()
+            ORDER BY a.created_at DESC, a.application_id ASC
         """
     rows = (await db.execute(text(query))).mappings().all()
     return CompanionActivity(items=[dict(row) for row in rows])
