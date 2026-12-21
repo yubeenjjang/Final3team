@@ -27,6 +27,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "시청 방면5-1,남영 방면6-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "시청",
+            "남영"
+          ]
+        }
       ]
     },
     {
@@ -40,6 +52,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "종각 방면3-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "종각"
+          ]
+        },
+        {
+          "position": "서울역 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "서울역"
+          ]
         }
       ]
     },
@@ -61,6 +93,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "종로3가 방면6-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "종로3가"
+          ]
+        },
+        {
+          "position": "시청 방면4-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "시청"
+          ]
+        }
       ]
     },
     {
@@ -74,6 +126,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "종로5가 방면5-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "종로5가"
+          ]
+        },
+        {
+          "position": "종각 방면6-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "종각"
+          ]
         }
       ]
     },
@@ -89,6 +161,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "동대문(1) 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대문"
+          ]
+        },
+        {
+          "position": "종로3가 방면3-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "종로3가"
+          ]
+        }
       ]
     },
     {
@@ -102,6 +194,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "동묘앞 방면10-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동묘앞"
+          ]
+        },
+        {
+          "position": "종로5가 방면2-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "종로5가"
+          ]
         }
       ]
     },
@@ -129,6 +241,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "제기동 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "제기동"
+          ]
+        },
+        {
+          "position": "동묘앞 방면8-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동묘앞"
+          ]
+        }
       ]
     },
     {
@@ -142,6 +274,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "청량리 방면9-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "청량리"
+          ]
+        },
+        {
+          "position": "신설동 방면2-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신설동"
+          ]
         }
       ]
     },
@@ -163,7 +315,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "0159",
@@ -183,6 +336,53 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신설동 방면6-2",
+          "section": "B1-4F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신설동"
+          ]
+        },
+        {
+          "position": "신설동 방면10-3",
+          "section": "B2-BM2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신설동"
+          ]
+        },
+        {
+          "position": "신설동 방면4-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신설동"
+          ]
+        },
+        {
+          "position": "동대문(1) 방면1-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대문"
+          ]
+        },
+        {
+          "position": "동대문(1) 방면7-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대문"
+          ]
+        }
       ]
     },
     {
@@ -196,6 +396,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "충정로 방면6-2, 을지로입구 방면5-3",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "충정로",
+            "을지로입구"
+          ]
         }
       ]
     },
@@ -217,6 +429,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "을지로3가 방면6-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "을지로3가"
+          ]
+        },
+        {
+          "position": "시청 방면5-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "시청"
+          ]
+        }
       ]
     },
     {
@@ -224,7 +456,27 @@
       "station": "을지로3가",
       "raw_name": "을지로3가(2)",
       "line": "2호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "을지로4가 방면3-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "을지로4가"
+          ]
+        },
+        {
+          "position": "을지로입구 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "을지로입구"
+          ]
+        }
+      ]
     },
     {
       "station_code": "0204",
@@ -237,6 +489,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "동대문역사문화공원 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대문역사문화공원"
+          ]
+        },
+        {
+          "position": "을지로3가 방면3-2",
+          "section": "B2-B1",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "을지로3가"
+          ]
         }
       ]
     },
@@ -252,6 +524,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신당 방면3-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신당"
+          ]
+        },
+        {
+          "position": "을지로4가 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "을지로4가"
+          ]
+        }
       ]
     },
     {
@@ -265,6 +557,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "상왕십리 방면7-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상왕십리"
+          ]
+        },
+        {
+          "position": "동대문역사문화공원 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대문역사문화공원"
+          ]
         }
       ]
     },
@@ -280,6 +592,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "왕십리 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "왕십리"
+          ]
+        },
+        {
+          "position": "신당 방면8-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신당"
+          ]
+        }
       ]
     },
     {
@@ -287,7 +619,27 @@
       "station": "왕십리",
       "raw_name": "왕십리(2)",
       "line": "2호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "한양대 방면3-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "한양대"
+          ]
+        },
+        {
+          "position": "상왕십리 방면3-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상왕십리"
+          ]
+        }
+      ]
     },
     {
       "station_code": "0209",
@@ -307,7 +659,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "0210",
@@ -326,6 +679,26 @@
           "section": "1F-2F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "성수 방면7-1",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "성수"
+          ]
+        },
+        {
+          "position": "한양대 방면7-1",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "한양대"
+          ]
         }
       ]
     },
@@ -347,6 +720,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "건대입구 방면4-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "건대입구"
+          ]
+        },
+        {
+          "position": "뚝섬 방면7-1",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "뚝섬"
+          ]
+        }
       ]
     },
     {
@@ -361,6 +754,17 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "성수 방면5-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "성수"
+          ]
+        }
       ]
     },
     {
@@ -374,6 +778,17 @@
           "section": "1F-2F-3F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "강변 방면4-3",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강변"
+          ]
         }
       ]
     },
@@ -395,7 +810,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "0215",
@@ -415,7 +831,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "0216",
@@ -434,6 +851,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "잠실새내 방면6-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "잠실새내"
+          ]
+        },
+        {
+          "position": "잠실나루 방면5-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "잠실나루"
+          ]
         }
       ]
     },
@@ -455,6 +892,26 @@
           "use_yn": "보수중",
           "available": false
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "종합운동장 방면4-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "종합운동장"
+          ]
+        },
+        {
+          "position": "잠실방면7-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "잠실"
+          ]
+        }
       ]
     },
     {
@@ -468,6 +925,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "삼성 방면8-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "삼성"
+          ]
+        },
+        {
+          "position": "잠실새내 방면2-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "잠실새내"
+          ]
         }
       ]
     },
@@ -501,6 +978,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "종합운동장 방면3-1, 선릉 방면8-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "종합운동장",
+            "선릉"
+          ]
+        }
       ]
     },
     {
@@ -527,7 +1016,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "0221",
@@ -546,6 +1036,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "강남 방면4-1",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강남"
+          ]
+        },
+        {
+          "position": "선릉 방면7-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "선릉"
+          ]
         }
       ]
     },
@@ -567,6 +1077,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "교대 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "교대"
+          ]
+        },
+        {
+          "position": "역삼 방면8-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "역삼"
+          ]
+        }
       ]
     },
     {
@@ -580,6 +1110,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "서초 방면3-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "서초"
+          ]
+        },
+        {
+          "position": "강남 방면8-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강남"
+          ]
         }
       ]
     },
@@ -601,6 +1151,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "방배 방면9-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "방배"
+          ]
+        },
+        {
+          "position": "교대 방면2-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "교대"
+          ]
+        }
       ]
     },
     {
@@ -614,6 +1184,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "사당 방면3-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "사당"
+          ]
+        },
+        {
+          "position": "서초 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "서초"
+          ]
         }
       ]
     },
@@ -635,6 +1225,17 @@
           "use_yn": "보수중",
           "available": false
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "방배 방면4-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "방배"
+          ]
+        }
       ]
     },
     {
@@ -648,6 +1249,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "서울대입구 방면3-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "서울대입구"
+          ]
+        },
+        {
+          "position": "사당 방면8-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "사당"
+          ]
         }
       ]
     },
@@ -669,6 +1290,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "봉천 방면5-2, 낙성대 방면6-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "봉천",
+            "낙성대"
+          ]
+        }
       ]
     },
     {
@@ -682,6 +1315,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "서울대입구 방면6-3, 신림 방면5-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "서울대입구",
+            "신림"
+          ]
         }
       ]
     },
@@ -703,6 +1348,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신대방 방면7-1, 봉천 방면4-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신대방",
+            "봉천"
+          ]
+        }
       ]
     },
     {
@@ -716,6 +1373,26 @@
           "section": "1F-2F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "구로디지털단지 방면8-1",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "구로디지털단지"
+          ]
+        },
+        {
+          "position": "신림방면 3-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신림"
+          ]
         }
       ]
     },
@@ -737,6 +1414,24 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "6번 출입구",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "대림 방면7-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대림"
+          ]
+        }
       ]
     },
     {
@@ -757,6 +1452,22 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "4번 출입구",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "7번 출입구",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        }
       ]
     },
     {
@@ -770,6 +1481,34 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "1번 출입구",
+          "section": "B1-2F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "대림 방면4-4, 문래 방면7-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대림",
+            "문래"
+          ]
+        },
+        {
+          "position": "대림 방면3-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대림"
+          ]
         }
       ]
     },
@@ -791,6 +1530,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "영등포구청 방면4-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "영등포구청"
+          ]
+        },
+        {
+          "position": "신도림 방면7-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신도림"
+          ]
+        }
       ]
     },
     {
@@ -810,6 +1569,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "당산 방면3-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "당산"
+          ]
+        },
+        {
+          "position": "문래 방면8-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "문래"
+          ]
         }
       ]
     },
@@ -831,6 +1610,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "합정 방면3-2",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "합정"
+          ]
+        },
+        {
+          "position": "영등포구청 방면8-3",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "영등포구청"
+          ]
+        }
       ]
     },
     {
@@ -851,6 +1650,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "홍대입구 방면7-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "홍대입구"
+          ]
+        },
+        {
+          "position": "당산 방면4-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "당산"
+          ]
+        }
       ]
     },
     {
@@ -864,6 +1683,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "합정 방면7-2, 신촌 방면4-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "합정",
+            "신촌"
+          ]
         }
       ]
     },
@@ -885,6 +1716,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "이대 방면4-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "이대"
+          ]
+        },
+        {
+          "position": "홍대입구 방면6-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "홍대입구"
+          ]
+        }
       ]
     },
     {
@@ -904,6 +1755,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신촌 방면2-2, 아현 방면9-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신촌",
+            "아현"
+          ]
         }
       ]
     },
@@ -925,6 +1788,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "충정로 방면4-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "충정로"
+          ]
+        },
+        {
+          "position": "이대 방면7-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "이대"
+          ]
+        }
       ]
     },
     {
@@ -939,6 +1822,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "아현 방면2-1, 시청 방면9-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "아현",
+            "시청"
+          ]
+        }
       ]
     },
     {
@@ -946,7 +1841,27 @@
       "station": "용답",
       "raw_name": "용답",
       "line": "2호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "성수방면3-3",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "성수"
+          ]
+        },
+        {
+          "position": "신답방면2-2",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신답"
+          ]
+        }
+      ]
     },
     {
       "station_code": "0245",
@@ -966,7 +1881,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "0246",
@@ -986,6 +1902,17 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신설동 방면4-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신설동"
+          ]
+        }
       ]
     },
     {
@@ -993,7 +1920,27 @@
       "station": "도림천",
       "raw_name": "도림천",
       "line": "2호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "양천구청 방면2-4",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "양천구청"
+          ]
+        },
+        {
+          "position": "신도림 방면4-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신도림"
+          ]
+        }
+      ]
     },
     {
       "station_code": "0248",
@@ -1006,6 +1953,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "도림천 방면3-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "도림천"
+          ]
+        },
+        {
+          "position": "신정네거리 방면4-1",
+          "section": "B2-B1",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "신정네거리"
+          ]
         }
       ]
     },
@@ -1020,6 +1987,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "양천구청 방면3-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "양천구청"
+          ]
+        },
+        {
+          "position": "까치산 방면4-1",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "까치산"
+          ]
         }
       ]
     },
@@ -1041,6 +2028,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신답 방면1-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신답"
+          ]
+        },
+        {
+          "position": "신설동 방면4-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신설동"
+          ]
+        }
       ]
     },
     {
@@ -1055,7 +2062,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "0310",
@@ -1069,6 +2077,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "지축 방면5-3, 연신내 방면6-2",
+          "section": "B2-B1",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "지축",
+            "연신내"
+          ]
+        }
       ]
     },
     {
@@ -1076,7 +2096,19 @@
       "station": "연신내",
       "raw_name": "연신내(3)",
       "line": "3호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "구파발 방면6-1, 불광 방면5-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "구파발",
+            "불광"
+          ]
+        }
+      ]
     },
     {
       "station_code": "0312",
@@ -1095,6 +2127,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "연신내 방면3-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "연신내"
+          ]
+        },
+        {
+          "position": "녹번 방면8-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "녹번"
+          ]
         }
       ]
     },
@@ -1116,6 +2168,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "불광 방면3-1, 홍제 방면8-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "불광",
+            "홍제"
+          ]
+        }
       ]
     },
     {
@@ -1136,6 +2200,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "녹번 방면3-4, 무악재 방면8-1",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "녹번",
+            "무악재"
+          ]
+        }
       ]
     },
     {
@@ -1149,6 +2225,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "홍제 방면3-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "홍제"
+          ]
+        },
+        {
+          "position": "독립문 방면8-2",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "독립문"
+          ]
         }
       ]
     },
@@ -1164,6 +2260,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "무악재 방면9-1, 경복궁 방면2-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "무악재",
+            "경복궁"
+          ]
+        }
       ]
     },
     {
@@ -1177,6 +2285,18 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "독립문 방면6-2, 안국 방면5-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "독립문",
+            "안국"
+          ]
         }
       ]
     },
@@ -1192,6 +2312,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "경복궁 방면3-2, 종로3가 방면8-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "경복궁",
+            "종로3가"
+          ]
+        }
       ]
     },
     {
@@ -1206,6 +2338,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "안국 방면4-3, 을지로3가 방면7-1",
+          "section": "B4-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "안국",
+            "을지로3가"
+          ]
+        }
       ]
     },
     {
@@ -1219,6 +2363,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "종로3가 방면6-3, 충무로 방면5-2",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "종로3가",
+            "충무로"
+          ]
         }
       ]
     },
@@ -1240,6 +2396,25 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "대합실(F계단 측, 3~5번 출입구 방향)",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "충무로 방면3-1, 약수 방면8-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "충무로",
+            "약수"
+          ]
+        }
       ]
     },
     {
@@ -1253,6 +2428,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "동대입구 방면8-4, 금호 방면3-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대입구",
+            "금호"
+          ]
         }
       ]
     },
@@ -1274,6 +2461,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "약수 방면3-2, 옥수 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "약수",
+            "옥수"
+          ]
+        }
       ]
     },
     {
@@ -1287,6 +2486,26 @@
           "section": "1F-2F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "금호 방면10-1",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "금호"
+          ]
+        },
+        {
+          "position": "압구정 방면1-2",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "압구정"
+          ]
         }
       ]
     },
@@ -1308,6 +2527,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "옥수 방면8-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "옥수"
+          ]
+        },
+        {
+          "position": "신사 방면3-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신사"
+          ]
+        }
       ]
     },
     {
@@ -1328,6 +2567,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "압구정 방면3-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "압구정"
+          ]
+        },
+        {
+          "position": "잠원 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "잠원"
+          ]
+        }
       ]
     },
     {
@@ -1342,6 +2601,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신사 방면3-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신사"
+          ]
+        },
+        {
+          "position": "고속터미널 방면8-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "고속터미널"
+          ]
+        }
       ]
     },
     {
@@ -1349,7 +2628,27 @@
       "station": "고속터미널",
       "raw_name": "고속터미널(3)",
       "line": "3호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "잠원 방면8-2",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "잠원"
+          ]
+        },
+        {
+          "position": "교대 방면3-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "교대"
+          ]
+        }
+      ]
     },
     {
       "station_code": "0330",
@@ -1362,6 +2661,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "고속터미널 방면4-2, 남부터미널 방면7-3",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "고속터미널",
+            "남부터미널"
+          ]
         }
       ]
     },
@@ -1376,6 +2687,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "교대 방면3-2",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "교대"
+          ]
+        },
+        {
+          "position": "양재 방면8-2",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "양재"
+          ]
         }
       ]
     },
@@ -1403,6 +2734,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "남부터미널 방면3-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "남부터미널"
+          ]
+        },
+        {
+          "position": "매봉 방면8-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "매봉"
+          ]
+        }
       ]
     },
     {
@@ -1417,6 +2768,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "양재 방면5-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "양재"
+          ]
+        },
+        {
+          "position": "도곡 방면6-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "도곡"
+          ]
+        }
       ]
     },
     {
@@ -1424,7 +2795,8 @@
       "station": "도곡",
       "raw_name": "도곡(3)",
       "line": "3호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": []
     },
     {
       "station_code": "0335",
@@ -1437,6 +2809,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "도곡 방면1-1, 학여울 방면10-4",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "도곡",
+            "학여울"
+          ]
         }
       ]
     },
@@ -1452,6 +2836,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "대치 방면5-4",
+          "section": "B5-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대치"
+          ]
+        },
+        {
+          "position": "대청 방면6-1",
+          "section": "B5-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대청"
+          ]
+        }
       ]
     },
     {
@@ -1465,6 +2869,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "학여울 방면4-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "학여울"
+          ]
+        },
+        {
+          "position": "일원 방면7-1",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "일원"
+          ]
         }
       ]
     },
@@ -1486,6 +2910,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "대청 방면6-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대청"
+          ]
+        },
+        {
+          "position": "수서 방면5-2",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "수서"
+          ]
+        }
       ]
     },
     {
@@ -1506,6 +2950,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "가락시장 방면3-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "가락시장"
+          ]
+        },
+        {
+          "position": "일원 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "일원"
+          ]
+        }
       ]
     },
     {
@@ -1519,6 +2983,26 @@
           "section": "B2-B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "수서 방면8-2",
+          "section": "B4-B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "수서"
+          ]
+        },
+        {
+          "position": "경찰병원 방면3-2",
+          "section": "B4-B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "경찰병원"
+          ]
         }
       ]
     },
@@ -1540,6 +3024,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "가락시장 방면4-2",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "가락시장"
+          ]
+        },
+        {
+          "position": "오금 방면 7-3",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "오금"
+          ]
+        }
       ]
     },
     {
@@ -1553,6 +3057,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "경찰병원 방면5-1",
+          "section": "B4-B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "경찰병원"
+          ]
+        },
+        {
+          "position": "오금 방면6-4",
+          "section": "B4-B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "오금"
+          ]
         }
       ]
     },
@@ -1568,6 +3092,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "별내별가람 방면6-1",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "별내별가람"
+          ]
+        },
+        {
+          "position": "상계 방면5-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상계"
+          ]
+        }
       ]
     },
     {
@@ -1582,7 +3126,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "0411",
@@ -1601,6 +3146,17 @@
           "section": "1F-3F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "상계 방면8-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상계"
+          ]
         }
       ]
     },
@@ -1634,6 +3190,44 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "노원 방면2-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "노원"
+          ]
+        },
+        {
+          "position": "노원 방면8-3",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "노원"
+          ]
+        },
+        {
+          "position": "쌍문 방면8-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "쌍문"
+          ]
+        },
+        {
+          "position": "쌍문 방면3-2",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "쌍문"
+          ]
+        }
       ]
     },
     {
@@ -1647,6 +3241,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "창동 방면8-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "창동"
+          ]
+        },
+        {
+          "position": "수유 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "수유"
+          ]
         }
       ]
     },
@@ -1662,6 +3276,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "쌍문 방면7-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "쌍문"
+          ]
+        },
+        {
+          "position": "미아 방면4-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "미아"
+          ]
+        }
       ]
     },
     {
@@ -1676,6 +3310,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "수유 방면8-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "수유"
+          ]
+        },
+        {
+          "position": "미아사거리 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "미아사거리"
+          ]
+        }
       ]
     },
     {
@@ -1683,7 +3337,27 @@
       "station": "미아사거리",
       "raw_name": "미아사거리",
       "line": "4호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "미아 방면3-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "미아"
+          ]
+        },
+        {
+          "position": "길음 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "길음"
+          ]
+        }
+      ]
     },
     {
       "station_code": "0417",
@@ -1702,6 +3376,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "미아사거리 방면6-1,성신여대입구 방면5-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "미아사거리",
+            "성신여대입구"
+          ]
         }
       ]
     },
@@ -1723,6 +3409,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "길음 방면8-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "길음"
+          ]
+        },
+        {
+          "position": "한성대입구 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "한성대입구"
+          ]
+        }
       ]
     },
     {
@@ -1742,6 +3448,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "성신여대입구 방면6-1,길음 방면5-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "성신여대입구",
+            "길음"
+          ]
         }
       ]
     },
@@ -1763,6 +3481,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "한성대입구 방면7-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "한성대입구"
+          ]
+        },
+        {
+          "position": "동대문(4) 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대문"
+          ]
+        }
       ]
     },
     {
@@ -1776,6 +3514,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "혜화 방면6-3,동대문역사문화공원 방면5-2",
+          "section": "B4-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "혜화",
+            "동대문역사문화공원"
+          ]
         }
       ]
     },
@@ -1791,6 +3541,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "동대문 방면4-4,혜화 방면6-1",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대문",
+            "혜화"
+          ]
+        }
       ]
     },
     {
@@ -1804,6 +3566,36 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "을지로3가 방면7-4,동대입구 방면4-1",
+          "section": "B4-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "을지로3가",
+            "동대입구"
+          ]
+        },
+        {
+          "position": "동대문역사문화공원 방면8-1",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대문역사문화공원"
+          ]
+        },
+        {
+          "position": "명동 방면3-3",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "명동"
+          ]
         }
       ]
     },
@@ -1819,6 +3611,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "충무로 방면1-1,회현 방면10-4",
+          "section": "B4-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "충무로",
+            "회현"
+          ]
+        }
       ]
     },
     {
@@ -1832,6 +3636,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "서울역 방면1-4,명동 방면10-1",
+          "section": "B4-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "서울역",
+            "명동"
+          ]
         }
       ]
     },
@@ -1847,6 +3663,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "회현 방면9-1,숙대입구 방면2-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "회현",
+            "숙대입구"
+          ]
+        }
       ]
     },
     {
@@ -1860,6 +3688,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "서울역(4) 방면8-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "서울역"
+          ]
+        },
+        {
+          "position": "삼각지 방면3-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "삼각지"
+          ]
         }
       ]
     },
@@ -1887,6 +3735,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "숙대입구 방면4-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "숙대입구"
+          ]
+        },
+        {
+          "position": "신용산 방면7-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신용산"
+          ]
+        }
       ]
     },
     {
@@ -1906,6 +3774,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "삼각지 방면8-2",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "삼각지"
+          ]
+        },
+        {
+          "position": "이촌 방면3-2",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "이촌"
+          ]
         }
       ]
     },
@@ -1927,6 +3815,35 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신용산 방면8-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신용산"
+          ]
+        },
+        {
+          "position": "동작 방면3-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동작"
+          ]
+        },
+        {
+          "position": "환승통로(서빙고 방면1-4)",
+          "section": "B1-1F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "서빙고"
+          ]
+        }
       ]
     },
     {
@@ -1940,6 +3857,17 @@
           "section": "1F-2F-3F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "이촌 방면7-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "이촌"
+          ]
         }
       ]
     },
@@ -1961,6 +3889,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "동작 방면7-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동작"
+          ]
+        },
+        {
+          "position": "사당(4) 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "사당"
+          ]
+        }
       ]
     },
     {
@@ -1974,6 +3922,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "총신대입구 방면9-2,남태령 방면2-3",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "총신대입구",
+            "남태령"
+          ]
         }
       ]
     },
@@ -1989,6 +3949,25 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "1번 출입구",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "사당 방면3-3,선바위 방면8-2",
+          "section": "B3-B2",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "사당",
+            "선바위"
+          ]
+        }
       ]
     },
     {
@@ -2002,6 +3981,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "방화 방면4-1",
+          "section": "B1-B2",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "방화"
+          ]
+        },
+        {
+          "position": "개화산 방면5-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "개화산"
+          ]
         }
       ]
     },
@@ -2023,14 +4022,35 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "2513",
       "station": "김포공항",
       "raw_name": "김포공항(5)",
       "line": "5호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "개화산 방면6-3",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "개화산"
+          ]
+        },
+        {
+          "position": "송정 방면3-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "송정"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2514",
@@ -2049,6 +4069,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "김포공항 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "김포공항"
+          ]
+        },
+        {
+          "position": "마곡 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마곡"
+          ]
         }
       ]
     },
@@ -2082,6 +4122,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "송정 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "송정"
+          ]
+        },
+        {
+          "position": "발산 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "발산"
+          ]
+        }
       ]
     },
     {
@@ -2095,6 +4155,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "마곡방면 5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마곡"
+          ]
+        },
+        {
+          "position": "우장산 방면4-3",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "우장산"
+          ]
         }
       ]
     },
@@ -2110,6 +4190,26 @@
           "use_yn": "보수중",
           "available": false
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "발산 방면4-2",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "발산"
+          ]
+        },
+        {
+          "position": "화곡 방면5-3",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "화곡"
+          ]
+        }
       ]
     },
     {
@@ -2123,6 +4223,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "까치산 방면4-3,우장산 방면7-2",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "까치산",
+            "우장산"
+          ]
         }
       ]
     },
@@ -2138,6 +4250,29 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "대합실(1,2,3,4번 출입구 화장실 방향)",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "내부 상선측",
+          "section": "B5-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "내부 하선측",
+          "section": "B5-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        }
       ]
     },
     {
@@ -2145,7 +4280,27 @@
       "station": "신정",
       "raw_name": "신정",
       "line": "5호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "까치산 방면8-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "까치산"
+          ]
+        },
+        {
+          "position": "목동 방면1-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "목동"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2521",
@@ -2158,6 +4313,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신정 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "신정"
+          ]
+        },
+        {
+          "position": "오목교 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "오목교"
+          ]
         }
       ]
     },
@@ -2173,6 +4348,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "목동 방면7-1",
+          "section": "B1-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "목동"
+          ]
+        },
+        {
+          "position": "양평 방면2-4",
+          "section": "B1-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "양평"
+          ]
+        }
       ]
     },
     {
@@ -2186,6 +4381,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "오목교 방면3-2",
+          "section": "B1-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "오목교"
+          ]
+        },
+        {
+          "position": "영등포구청 방면6-3",
+          "section": "B4-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "영등포구청"
+          ]
         }
       ]
     },
@@ -2201,6 +4416,35 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "영등포시장 방면1-1",
+          "section": "B4-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "영등포시장"
+          ]
+        },
+        {
+          "position": "영등포시장 방면5-4",
+          "section": "B4-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "영등포시장"
+          ]
+        },
+        {
+          "position": "양평 방면8-4",
+          "section": "B4-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "양평"
+          ]
+        }
       ]
     },
     {
@@ -2214,6 +4458,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "영등포구청 방면4-3",
+          "section": "B5-B6",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "영등포구청"
+          ]
+        },
+        {
+          "position": "신길 방면5-2",
+          "section": "B1-B6",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신길"
+          ]
         }
       ]
     },
@@ -2229,6 +4493,51 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "환승통로(경사형)",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "영등포시장 방면5-3",
+          "section": "B4-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "영등포시장"
+          ]
+        },
+        {
+          "position": "여의도 방면4-2",
+          "section": "B4-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "여의도"
+          ]
+        },
+        {
+          "position": "여의도 방면1-1",
+          "section": "B4-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "여의도"
+          ]
+        },
+        {
+          "position": "영등포시장 방면8-4",
+          "section": "B4-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "영등포시장"
+          ]
+        }
       ]
     },
     {
@@ -2236,7 +4545,27 @@
       "station": "여의도",
       "raw_name": "여의도(5)",
       "line": "5호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "신길 방면6-4",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신길"
+          ]
+        },
+        {
+          "position": "여의나루 방면6-4",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "여의나루"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2528",
@@ -2249,6 +4578,25 @@
           "section": "BM1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "여의도 방면6-2, 마포 방면3-3",
+          "section": "B1-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "여의도",
+            "마포"
+          ]
+        },
+        {
+          "position": "대합실(경사형)",
+          "section": "BM1-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
         }
       ]
     },
@@ -2264,6 +4612,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "여의나루 방면5-1, 공덕 방면4-4",
+          "section": "B1-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "여의나루",
+            "공덕"
+          ]
+        }
       ]
     },
     {
@@ -2277,6 +4637,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "환승통로(애오개 방면8-4 마포 방면1-1)",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "애오개",
+            "마포"
+          ]
         }
       ]
     },
@@ -2298,6 +4670,33 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "공덕 방면4-4",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "공덕"
+          ]
+        },
+        {
+          "position": "충정로 방면5-1",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "충정로"
+          ]
+        },
+        {
+          "position": "대합실",
+          "section": "B1-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        }
       ]
     },
     {
@@ -2311,6 +4710,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "애오개 방면3-3, 서대문 방면6-2",
+          "section": "B5-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "애오개",
+            "서대문"
+          ]
         }
       ]
     },
@@ -2332,6 +4743,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "충정로 방면3-2, 광화문 방면6-3",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "충정로",
+            "광화문"
+          ]
+        }
       ]
     },
     {
@@ -2346,6 +4769,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "서대문 방면1-1,종로3가 방면8-4",
+          "section": "B2-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "서대문",
+            "종로3가"
+          ]
+        }
       ]
     },
     {
@@ -2353,21 +4788,74 @@
       "station": "종로3가",
       "raw_name": "종로3가(5)",
       "line": "5호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "환승통로(광화문 방면8-4 을지로4가 방면1-1)",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "광화문",
+            "을지로4가"
+          ]
+        },
+        {
+          "position": "광화문 방면8-4, 을지로4가 방면1-1",
+          "section": "B4-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "광화문",
+            "을지로4가"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2536",
       "station": "을지로4가",
       "raw_name": "을지로4가(5)",
       "line": "5호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "동대문역사문화공원방면 1-1,종로3가방면 10-4",
+          "section": "B1-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동대문역사문화공원",
+            "종로3가"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2537",
       "station": "동대문역사문화공원",
       "raw_name": "동대문역사문화공원(5)",
       "line": "5호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "대합실(6,7번 출입구 사이)",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "청구방면 1-1,을지로4가 방면10-4",
+          "section": "B1-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "청구",
+            "을지로4가"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2539",
@@ -2380,6 +4868,28 @@
           "section": "B2-B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "청구 방면1-2, 행당 방면8-3",
+          "section": "B2-B8",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "청구",
+            "행당"
+          ]
+        },
+        {
+          "position": "청구 방면1-2, 행당 방면8-3",
+          "section": "B2-B8",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "청구",
+            "행당"
+          ]
         }
       ]
     },
@@ -2395,6 +4905,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신금호 방면4-4",
+          "section": "B5-B4-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신금호"
+          ]
+        },
+        {
+          "position": "왕십리 방면5-1",
+          "section": "B4-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "왕십리"
+          ]
+        }
       ]
     },
     {
@@ -2409,6 +4939,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "행당 방면3-3",
+          "section": "B4-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "행당"
+          ]
+        },
+        {
+          "position": "마장 방면6-2",
+          "section": "B4-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마장"
+          ]
+        }
       ]
     },
     {
@@ -2422,6 +4972,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "왕십리 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "왕십리"
+          ]
+        },
+        {
+          "position": "답십리 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "답십리"
+          ]
         }
       ]
     },
@@ -2443,6 +5013,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "마장 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마장"
+          ]
+        },
+        {
+          "position": "장한평 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "장한평"
+          ]
+        }
       ]
     },
     {
@@ -2463,6 +5053,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "답십리 방면4-2, 군자 방면5-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "답십리",
+            "군자"
+          ]
+        }
       ]
     },
     {
@@ -2477,6 +5079,28 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "장한평 방면5-3, 아차산 방면4-1",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "장한평",
+            "아차산"
+          ]
+        },
+        {
+          "position": "장한평 방면4-3, 아차산 방면5-1",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "장한평",
+            "아차산"
+          ]
+        }
       ]
     },
     {
@@ -2490,6 +5114,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "군자 방면6-1",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "군자"
+          ]
+        },
+        {
+          "position": "광나루 방면3-4",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "광나루"
+          ]
         }
       ]
     },
@@ -2511,6 +5155,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "아차산 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "아차산"
+          ]
+        },
+        {
+          "position": "천호 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "천호"
+          ]
+        }
       ]
     },
     {
@@ -2524,6 +5188,33 @@
           "section": "BM1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "대합실",
+          "section": "B1-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "광나루 방면6-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "광나루"
+          ]
+        },
+        {
+          "position": "강동 방면4-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강동"
+          ]
         }
       ]
     },
@@ -2539,6 +5230,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "둔촌동 방면8-3",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "둔촌동"
+          ]
+        },
+        {
+          "position": "천호 방면1-2",
+          "section": "B4-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "천호"
+          ]
+        }
       ]
     },
     {
@@ -2546,7 +5257,34 @@
       "station": "길동",
       "raw_name": "길동",
       "line": "5호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "강동 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강동"
+          ]
+        },
+        {
+          "position": "굽은다리 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "굽은다리"
+          ]
+        },
+        {
+          "position": "대합실(1번 출입구 세븐일레븐 옆)",
+          "section": "B1-BM2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        }
+      ]
     },
     {
       "station_code": "2551",
@@ -2559,6 +5297,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "길동 방면6-3",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "길동"
+          ]
+        },
+        {
+          "position": "명일 방면3-2, 3-3 사이",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "명일"
+          ]
         }
       ]
     },
@@ -2573,6 +5331,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "굽은다리 방면5-2",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "굽은다리"
+          ]
+        },
+        {
+          "position": "고덕 방면4-3, 4-4 사이",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "고덕"
+          ]
         }
       ]
     },
@@ -2593,6 +5371,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "명일 방면4-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "명일"
+          ]
+        },
+        {
+          "position": "상일동 방면6-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상일동"
+          ]
         }
       ]
     },
@@ -2626,6 +5424,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "고덕방면 6-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "고덕"
+          ]
+        },
+        {
+          "position": "강일 방면3-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강일"
+          ]
+        }
       ]
     },
     {
@@ -2646,6 +5464,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "강동 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "강동"
+          ]
+        },
+        {
+          "position": "올림픽공원 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "올림픽공원"
+          ]
+        }
       ]
     },
     {
@@ -2659,6 +5497,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "둔촌동 방면3-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "둔촌동"
+          ]
+        },
+        {
+          "position": "방이 방면6-3",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "방이"
+          ]
         }
       ]
     },
@@ -2680,6 +5538,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "올림픽공원 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "올림픽공원"
+          ]
+        },
+        {
+          "position": "오금 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "오금"
+          ]
+        }
       ]
     },
     {
@@ -2693,6 +5571,44 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "방이 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "방이"
+          ]
+        },
+        {
+          "position": "개롱 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "개롱"
+          ]
+        },
+        {
+          "position": "환승통로(방이 방면8-4)",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "방이"
+          ]
+        },
+        {
+          "position": "환승통로(개롱 방면1-1)",
+          "section": "B2-B3",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "개롱"
+          ]
         }
       ]
     },
@@ -2708,6 +5624,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "오금 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "오금"
+          ]
+        },
+        {
+          "position": "거여 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "거여"
+          ]
+        }
       ]
     },
     {
@@ -2722,6 +5658,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "개롱 방면6-2",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "개롱"
+          ]
+        },
+        {
+          "position": "마천 방면3-2",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마천"
+          ]
+        }
       ]
     },
     {
@@ -2735,6 +5691,26 @@
           "section": "1F-B1",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "마천 방면5-2",
+          "section": "B4-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마천"
+          ]
+        },
+        {
+          "position": "거여 방면4-3",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "거여"
+          ]
         }
       ]
     },
@@ -2768,6 +5744,44 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "상일동 방면1-2",
+          "section": "B3-B2",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "상일동"
+          ]
+        },
+        {
+          "position": "미사 방면8-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "미사"
+          ]
+        },
+        {
+          "position": "상일동 방면8-3",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상일동"
+          ]
+        },
+        {
+          "position": "미사 방면1-2",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "미사"
+          ]
+        }
       ]
     },
     {
@@ -2787,6 +5801,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "강일 방면5-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강일"
+          ]
+        },
+        {
+          "position": "하남풍산 방면5-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "하남풍산"
+          ]
         }
       ]
     },
@@ -2814,6 +5848,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "미사 방면4-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "미사"
+          ]
+        },
+        {
+          "position": "하남시청 방면5-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "하남시청"
+          ]
+        }
       ]
     },
     {
@@ -2833,6 +5887,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "하남풍산 방면5-1",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "하남풍산"
+          ]
+        },
+        {
+          "position": "하남검단산 방면5-1",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "하남검단산"
+          ]
         }
       ]
     },
@@ -2854,6 +5928,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "하남시청 방면4-3",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "하남시청"
+          ]
+        },
+        {
+          "position": "하남검단산 방면5-3",
+          "section": "B3-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "하남검단산"
+          ]
+        }
       ]
     },
     {
@@ -2867,6 +5961,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "역촌 방면5-2, 새절 방면4-2",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "역촌",
+            "새절"
+          ]
         }
       ]
     },
@@ -2882,6 +5988,17 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "불광 방면4-2",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "불광"
+          ]
+        }
       ]
     },
     {
@@ -2895,6 +6012,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "독바위 방면5-2",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "독바위"
+          ]
+        },
+        {
+          "position": "독바위 방면4-1",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "독바위"
+          ]
         }
       ]
     },
@@ -2910,6 +6047,17 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "연신내 방면3-2",
+          "section": "B1-B6",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "연신내"
+          ]
+        }
       ]
     },
     {
@@ -2923,6 +6071,17 @@
           "section": "B1-1F",
           "use_yn": "보수중",
           "available": false
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "구산 방면6-2",
+          "section": "B1-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "구산"
+          ]
         }
       ]
     },
@@ -2938,6 +6097,17 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "응암 방면5-4",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "응암"
+          ]
+        }
       ]
     },
     {
@@ -2951,6 +6121,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "응암 방면1-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "응암"
+          ]
+        },
+        {
+          "position": "응암 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "응암"
+          ]
         }
       ]
     },
@@ -2966,6 +6156,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "새절 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "새절"
+          ]
+        },
+        {
+          "position": "디지털미디어시티 방면4-3",
+          "section": "B1-B2",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "디지털미디어시티"
+          ]
+        }
       ]
     },
     {
@@ -2980,6 +6190,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "증산 방면1-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "증산"
+          ]
+        },
+        {
+          "position": "월드컵경기장 방면8-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "월드컵경기장"
+          ]
+        }
       ]
     },
     {
@@ -2993,6 +6223,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "디지털미디어시티 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "디지털미디어시티"
+          ]
+        },
+        {
+          "position": "마포구청 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마포구청"
+          ]
         }
       ]
     },
@@ -3014,6 +6264,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "월드컵경기장 방면1-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "월드컵경기장"
+          ]
+        },
+        {
+          "position": "망원 방면8-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "망원"
+          ]
+        }
       ]
     },
     {
@@ -3027,6 +6297,17 @@
           "section": "B2-B1-1F",
           "use_yn": "보수중",
           "available": false
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "마포구청 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마포구청"
+          ]
         }
       ]
     },
@@ -3042,6 +6323,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "망원 방면4-2",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "망원"
+          ]
+        },
+        {
+          "position": "상수 방면5-1",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상수"
+          ]
+        }
       ]
     },
     {
@@ -3055,6 +6356,25 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "대합실",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "합정 방면4-4, 광흥창 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "합정",
+            "광흥창"
+          ]
         }
       ]
     },
@@ -3076,6 +6396,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "상수 방면1-2, 대흥 방면8-3",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상수",
+            "대흥"
+          ]
+        }
       ]
     },
     {
@@ -3089,6 +6421,25 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "광흥창 방면4-4, 공덕 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "광흥창",
+            "공덕"
+          ]
+        },
+        {
+          "position": "대합실",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
         }
       ]
     },
@@ -3104,6 +6455,44 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "대흥 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대흥"
+          ]
+        },
+        {
+          "position": "대흥 방면1-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대흥"
+          ]
+        },
+        {
+          "position": "효창공원앞 방면8-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "효창공원앞"
+          ]
+        },
+        {
+          "position": "효창공원 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "효창공원"
+          ]
+        }
       ]
     },
     {
@@ -3111,7 +6500,26 @@
       "station": "효창공원앞",
       "raw_name": "효창공원앞(6)",
       "line": "6호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "공덕 방면5-3, 삼각지 방면4-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "공덕",
+            "삼각지"
+          ]
+        },
+        {
+          "position": "대합실",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        }
+      ]
     },
     {
       "station_code": "2629",
@@ -3131,6 +6539,38 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "효창공원앞 방면1-1,녹사평 방면8-4",
+          "section": "B3-B4",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "효창공원앞",
+            "녹사평"
+          ]
+        },
+        {
+          "position": "녹사평 방면1-1, 효창공원앞 방면8-4",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "녹사평",
+            "효창공원앞"
+          ]
+        },
+        {
+          "position": "환승통로(효창공원앞 방면6-1,녹사평 방면4-4)",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "효창공원앞",
+            "녹사평"
+          ]
+        }
       ]
     },
     {
@@ -3144,6 +6584,25 @@
           "section": "B2-B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "삼각지 방면4-3, 이태원 방면5-1",
+          "section": "B4-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "삼각지",
+            "이태원"
+          ]
+        },
+        {
+          "position": "대합실",
+          "section": "B2-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
         }
       ]
     },
@@ -3159,6 +6618,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "녹사평 방면3-1, 한강진 방면6-3",
+          "section": "B1-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "녹사평",
+            "한강진"
+          ]
+        }
       ]
     },
     {
@@ -3172,6 +6643,26 @@
           "section": "B1-1F",
           "use_yn": "보수중",
           "available": false
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "이태원 방면5-2",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "이태원"
+          ]
+        },
+        {
+          "position": "버티고개 방면4-2",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "버티고개"
+          ]
         }
       ]
     },
@@ -3187,6 +6678,40 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "대합실(경사형)",
+          "section": "B3-B4",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": []
+        },
+        {
+          "position": "대합실",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        },
+        {
+          "position": "한강진 방면4-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "한강진"
+          ]
+        },
+        {
+          "position": "약수 방면5-3",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "약수"
+          ]
+        }
       ]
     },
     {
@@ -3194,7 +6719,43 @@
       "station": "약수",
       "raw_name": "약수(6)",
       "line": "6호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "버티고개 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "버티고개"
+          ]
+        },
+        {
+          "position": "청구 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "청구"
+          ]
+        },
+        {
+          "position": "버티고개 방면6-1",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "버티고개"
+          ]
+        },
+        {
+          "position": "환승통로",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        }
+      ]
     },
     {
       "station_code": "2635",
@@ -3214,6 +6775,36 @@
           "use_yn": "보수중",
           "available": false
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신금호 방면5-3, 동대문역사문화공원 방면4-1",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신금호",
+            "동대문역사문화공원"
+          ]
+        },
+        {
+          "position": "약수 방면6-2",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "약수"
+          ]
+        },
+        {
+          "position": "신당 방면6-2",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신당"
+          ]
+        }
       ]
     },
     {
@@ -3221,14 +6812,48 @@
       "station": "신당",
       "raw_name": "신당(6)",
       "line": "6호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "청구 방면5-3, 동묘앞 방면4-2",
+          "section": "B1-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "청구",
+            "동묘앞"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2637",
       "station": "동묘앞",
       "raw_name": "동묘앞(6)",
       "line": "6호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "신당 방면3-3, 창신 방면6-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신당",
+            "창신"
+          ]
+        },
+        {
+          "position": "신당 방면8-4, 창신 방면1-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신당",
+            "창신"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2638",
@@ -3248,6 +6873,18 @@
           "use_yn": "보수중",
           "available": false
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "동묘앞 방면4-2, 보문 방면5-3",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "동묘앞",
+            "보문"
+          ]
+        }
       ]
     },
     {
@@ -3255,7 +6892,19 @@
       "station": "보문",
       "raw_name": "보문(6)",
       "line": "6호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "창신 방면4-4 , 안암 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "창신",
+            "안암"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2640",
@@ -3268,6 +6917,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "보문 방면5-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "보문"
+          ]
+        },
+        {
+          "position": "고려대 방면4-3",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "고려대"
+          ]
         }
       ]
     },
@@ -3289,6 +6958,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "안암 방면6-2",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "안암"
+          ]
+        },
+        {
+          "position": "월곡 방면3-2",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "월곡"
+          ]
+        }
       ]
     },
     {
@@ -3302,6 +6991,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "고려대 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "고려대"
+          ]
+        },
+        {
+          "position": "상월곡 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상월곡"
+          ]
         }
       ]
     },
@@ -3317,6 +7026,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "돌곶이 방면8-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "돌곶이"
+          ]
+        },
+        {
+          "position": "월곡 방면1-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "월곡"
+          ]
+        }
       ]
     },
     {
@@ -3330,6 +7059,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "상월곡 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상월곡"
+          ]
+        },
+        {
+          "position": "석계 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "석계"
+          ]
         }
       ]
     },
@@ -3351,6 +7100,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "돌곶이 방면3-3",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "돌곶이"
+          ]
+        },
+        {
+          "position": "태릉입구 방면6-2",
+          "section": "B2-B3",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "태릉입구"
+          ]
+        }
       ]
     },
     {
@@ -3370,6 +7139,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "석계 방면5-3",
+          "section": "B1-B2",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "석계"
+          ]
+        },
+        {
+          "position": "화랑대 방면3-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "화랑대"
+          ]
         }
       ]
     },
@@ -3397,6 +7186,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "태릉입구 방면5-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "태릉입구"
+          ]
+        },
+        {
+          "position": "봉화산 방면4-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "봉화산"
+          ]
+        }
       ]
     },
     {
@@ -3417,6 +7226,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신내 방면8-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신내"
+          ]
+        },
+        {
+          "position": "화랑대 방면1-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "화랑대"
+          ]
+        }
       ]
     },
     {
@@ -3431,7 +7260,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "2711",
@@ -3445,7 +7275,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "2712",
@@ -3483,7 +7314,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "2713",
@@ -3496,6 +7328,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "도봉산 방면1-1",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "도봉산"
+          ]
+        },
+        {
+          "position": "마들 방면8-2",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마들"
+          ]
         }
       ]
     },
@@ -3523,6 +7375,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "수락산 방면8-4, 노원 방면1-1",
+          "section": "B1-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "수락산",
+            "노원"
+          ]
+        }
       ]
     },
     {
@@ -3549,6 +7413,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "마들 방면4-4, 중계 방면4-3",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "마들",
+            "중계"
+          ]
+        }
       ]
     },
     {
@@ -3568,6 +7444,18 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "노원 방면5-1, 하계 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "노원",
+            "하계"
+          ]
         }
       ]
     },
@@ -3589,6 +7477,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "중계 방면4-4, 공릉 방면5-1",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "중계",
+            "공릉"
+          ]
+        }
       ]
     },
     {
@@ -3602,6 +7502,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "하계 방면 8-4",
+          "section": "B2-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "하계"
+          ]
+        },
+        {
+          "position": "태릉입구 방면 1-1",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "태릉입구"
+          ]
         }
       ]
     },
@@ -3617,6 +7537,17 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "공릉 방면6-4",
+          "section": "B4-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "공릉"
+          ]
+        }
       ]
     },
     {
@@ -3630,6 +7561,26 @@
           "section": "B2-B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "태릉입구 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "태릉입구"
+          ]
+        },
+        {
+          "position": "중화 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "중화"
+          ]
         }
       ]
     },
@@ -3645,6 +7596,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "먹골 방면4-4",
+          "section": "B1-B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "먹골"
+          ]
+        },
+        {
+          "position": "상봉 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상봉"
+          ]
+        }
       ]
     },
     {
@@ -3658,6 +7629,44 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "중화 방면3-2",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "중화"
+          ]
+        },
+        {
+          "position": "면목 방면6-2",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "면목"
+          ]
+        },
+        {
+          "position": "중화 방면4-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "중화"
+          ]
+        },
+        {
+          "position": "면목 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "면목"
+          ]
         }
       ]
     },
@@ -3673,6 +7682,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "상봉 방면4-4",
+          "section": "B1-B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상봉"
+          ]
+        },
+        {
+          "position": "사가정 방면5-2",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "사가정"
+          ]
+        }
       ]
     },
     {
@@ -3686,6 +7715,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "면목 방면3-3",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "면목"
+          ]
+        },
+        {
+          "position": "용마산 방면6-2",
+          "section": "B1-B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "용마산"
+          ]
         }
       ]
     },
@@ -3701,6 +7750,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "사가정 방면3-3",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "사가정"
+          ]
+        },
+        {
+          "position": "중곡 방면6-1",
+          "section": "B1-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "중곡"
+          ]
+        }
       ]
     },
     {
@@ -3714,6 +7783,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "용마산 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "용마산"
+          ]
+        },
+        {
+          "position": "군자 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "군자"
+          ]
         }
       ]
     },
@@ -3729,7 +7818,8 @@
           "use_yn": "사용가능",
           "available": true
         }
-      ]
+      ],
+      "platform_elevators": []
     },
     {
       "station_code": "2728",
@@ -3749,6 +7839,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "군자 방면3-3",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "군자"
+          ]
+        },
+        {
+          "position": "건대입구 방면6-2",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "건대입구"
+          ]
+        }
       ]
     },
     {
@@ -3756,7 +7866,27 @@
       "station": "건대입구",
       "raw_name": "건대입구(7)",
       "line": "7호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "어린이대공원 방면5-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "어린이대공원"
+          ]
+        },
+        {
+          "position": "자양방면 4-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "자양"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2730",
@@ -3769,6 +7899,26 @@
           "section": "1F-2F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "건대입구 방면1-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "건대입구"
+          ]
+        },
+        {
+          "position": "청담 방면7-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "청담"
+          ]
         }
       ]
     },
@@ -3790,6 +7940,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "장암 방면7-4",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "장암"
+          ]
+        },
+        {
+          "position": "석남 방면2-1",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "석남"
+          ]
+        }
       ]
     },
     {
@@ -3797,7 +7967,27 @@
       "station": "강남구청",
       "raw_name": "강남구청(7)",
       "line": "7호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "청담 방면1-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "청담"
+          ]
+        },
+        {
+          "position": "학동 방면8-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "학동"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2733",
@@ -3810,6 +8000,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "강남구청 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강남구청"
+          ]
+        },
+        {
+          "position": "논현 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "논현"
+          ]
         }
       ]
     },
@@ -3825,6 +8035,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "학동 방면7-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "학동"
+          ]
+        },
+        {
+          "position": "반포 방면2-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "반포"
+          ]
+        }
       ]
     },
     {
@@ -3839,6 +8069,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "논현 방면5-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "논현"
+          ]
+        },
+        {
+          "position": "고속터미널(7) 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "고속터미널"
+          ]
+        }
       ]
     },
     {
@@ -3852,6 +8102,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "반포 방면3-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "반포"
+          ]
+        },
+        {
+          "position": "내방 방면6-2",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "내방"
+          ]
         }
       ]
     },
@@ -3873,6 +8143,33 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "고속터미널(7) 방면 5-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "고속터미널"
+          ]
+        },
+        {
+          "position": "이수(7) 방면 4-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "이수"
+          ]
+        },
+        {
+          "position": "고객안전실 측",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        }
       ]
     },
     {
@@ -3886,6 +8183,26 @@
           "section": "B3-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "내방 방면4-2",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "내방"
+          ]
+        },
+        {
+          "position": "남성 방면5-3",
+          "section": "B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "남성"
+          ]
         }
       ]
     },
@@ -3907,6 +8224,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "이수(7) 방면6-2",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "이수"
+          ]
+        },
+        {
+          "position": "숭실대입구 방면3-3",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "숭실대입구"
+          ]
+        }
       ]
     },
     {
@@ -3927,6 +8264,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "남성 방면6-1",
+          "section": "B2-B6",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "남성"
+          ]
+        },
+        {
+          "position": "상도 방면3-3",
+          "section": "B2-B6",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상도"
+          ]
+        }
       ]
     },
     {
@@ -3940,6 +8297,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "숭실대입구 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "숭실대입구"
+          ]
+        },
+        {
+          "position": "장승배기 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "장승배기"
+          ]
         }
       ]
     },
@@ -3955,6 +8332,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "상도 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "상도"
+          ]
+        },
+        {
+          "position": "신대방삼거리 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신대방삼거리"
+          ]
+        }
       ]
     },
     {
@@ -3969,6 +8366,33 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "장승배기 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "장승배기"
+          ]
+        },
+        {
+          "position": "보라매 방면4-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "보라매"
+          ]
+        },
+        {
+          "position": "고객안전실 측",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        }
       ]
     },
     {
@@ -3982,6 +8406,18 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신풍 방면5-1, 신대방삼거리 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신풍",
+            "신대방삼거리"
+          ]
         }
       ]
     },
@@ -4003,6 +8439,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "보라매 방면5-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "보라매"
+          ]
+        },
+        {
+          "position": "대림(7) 방면4-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대림"
+          ]
+        }
       ]
     },
     {
@@ -4016,6 +8472,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신풍 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신풍"
+          ]
+        },
+        {
+          "position": "남구로 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "남구로"
+          ]
         }
       ]
     },
@@ -4031,6 +8507,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "가산디지털단지방면 8-2",
+          "section": "B2-B5",
+          "use_yn": "보수중",
+          "available": false,
+          "directions": [
+            "가산디지털단지"
+          ]
+        },
+        {
+          "position": "대림방면 1-4",
+          "section": "B2-B5",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "대림"
+          ]
+        }
       ]
     },
     {
@@ -4044,6 +8540,33 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "남구로 방면5-4",
+          "section": "B2-B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "남구로"
+          ]
+        },
+        {
+          "position": "철산 방면4-1",
+          "section": "B2-B3-B4",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "철산"
+          ]
+        },
+        {
+          "position": "대합실",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
         }
       ]
     },
@@ -4065,6 +8588,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "가산디지털단지 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "가산디지털단지"
+          ]
+        },
+        {
+          "position": "광명사거리 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "광명사거리"
+          ]
+        }
       ]
     },
     {
@@ -4078,6 +8621,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "철산 방면1-1",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "철산"
+          ]
+        },
+        {
+          "position": "천왕 방면2-1",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "천왕"
+          ]
         }
       ]
     },
@@ -4099,6 +8662,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "광명사거리 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "광명사거리"
+          ]
+        },
+        {
+          "position": "온수 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "온수"
+          ]
+        }
       ]
     },
     {
@@ -4112,6 +8695,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "천왕 방면4-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "천왕"
+          ]
+        },
+        {
+          "position": "까치울 방면5-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "까치울"
+          ]
         }
       ]
     },
@@ -4133,6 +8736,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "암사 방면3-4",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "암사"
+          ]
+        },
+        {
+          "position": "장자호수공원 방면6-1",
+          "section": "B1-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "장자호수공원"
+          ]
+        }
       ]
     },
     {
@@ -4147,6 +8770,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "암사역사공원 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "암사역사공원"
+          ]
+        },
+        {
+          "position": "천호 방면4-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "천호"
+          ]
+        }
       ]
     },
     {
@@ -4154,7 +8797,27 @@
       "station": "천호",
       "raw_name": "천호(8)",
       "line": "8호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "강동구청 방면5-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강동구청"
+          ]
+        },
+        {
+          "position": "암사 방면2-2",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "암사"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2813",
@@ -4167,6 +8830,26 @@
           "section": "B2-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "천호 방면4-2",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "천호"
+          ]
+        },
+        {
+          "position": "몽촌토성 방면 3-2,3-3 사이",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "몽촌토성"
+          ]
         }
       ]
     },
@@ -4182,6 +8865,33 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "강동구청 방면3-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "강동구청"
+          ]
+        },
+        {
+          "position": "잠실 방면3-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "잠실"
+          ]
+        },
+        {
+          "position": "대합실",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
+        }
       ]
     },
     {
@@ -4196,6 +8906,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "몽촌토성 방면2-3",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "몽촌토성"
+          ]
+        },
+        {
+          "position": "석촌 방면5-2",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "석촌"
+          ]
+        }
       ]
     },
     {
@@ -4209,6 +8939,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "암사 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "암사"
+          ]
+        },
+        {
+          "position": "모란 방면 3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "모란"
+          ]
         }
       ]
     },
@@ -4230,6 +8980,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "가락시장 방면 3-4,4-1 사이",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "가락시장"
+          ]
+        },
+        {
+          "position": "석촌 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "석촌"
+          ]
+        }
       ]
     },
     {
@@ -4249,6 +9019,44 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "송파 방면5-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "송파"
+          ]
+        },
+        {
+          "position": "문정 방면2-3",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "문정"
+          ]
+        },
+        {
+          "position": "암사 방면6-4",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "암사"
+          ]
+        },
+        {
+          "position": "환승통로(문정 방면1-1)",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "문정"
+          ]
         }
       ]
     },
@@ -4270,6 +9078,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "가락시장 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "가락시장"
+          ]
+        },
+        {
+          "position": "장지 방면4-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "장지"
+          ]
+        }
       ]
     },
     {
@@ -4283,6 +9111,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "문정 방면4-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "문정"
+          ]
+        },
+        {
+          "position": "복정 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "복정"
+          ]
         }
       ]
     },
@@ -4298,6 +9146,18 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "장지 방면3-4, 남위례 방면3-4",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "장지",
+            "남위례"
+          ]
+        }
       ]
     },
     {
@@ -4311,6 +9171,33 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "남위례 방면6-2",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "남위례"
+          ]
+        },
+        {
+          "position": "남한산성입구 방면1-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "남한산성입구"
+          ]
+        },
+        {
+          "position": "E/S 11호기 옆",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": []
         }
       ]
     },
@@ -4326,6 +9213,17 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "산성 방면3-4",
+          "section": "B2-B3",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "산성"
+          ]
+        }
       ]
     },
     {
@@ -4340,6 +9238,26 @@
           "use_yn": "사용가능",
           "available": true
         }
+      ],
+      "platform_elevators": [
+        {
+          "position": "남한산성입구 방면2-4",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "남한산성입구"
+          ]
+        },
+        {
+          "position": "신흥 방면5-1",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신흥"
+          ]
+        }
       ]
     },
     {
@@ -4347,7 +9265,27 @@
       "station": "신흥",
       "raw_name": "신흥",
       "line": "8호선",
-      "elevators": []
+      "elevators": [],
+      "platform_elevators": [
+        {
+          "position": "단대오거리 방면4-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "단대오거리"
+          ]
+        },
+        {
+          "position": "수진 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "수진"
+          ]
+        }
+      ]
     },
     {
       "station_code": "2826",
@@ -4360,6 +9298,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "신흥 방면3-4",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "신흥"
+          ]
+        },
+        {
+          "position": "모란 방면4-1",
+          "section": "B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "모란"
+          ]
         }
       ]
     },
@@ -4374,6 +9332,26 @@
           "section": "B1-1F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "수진 방면5-2",
+          "section": "B3-B2-B1",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "수진"
+          ]
+        },
+        {
+          "position": "모란 방면2-3",
+          "section": "B3-B2",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "모란"
+          ]
         }
       ]
     },
@@ -4394,6 +9372,17 @@
           "section": "1F-2F",
           "use_yn": "사용가능",
           "available": true
+        }
+      ],
+      "platform_elevators": [
+        {
+          "position": "산성 방면3-4",
+          "section": "2F-3F",
+          "use_yn": "사용가능",
+          "available": true,
+          "directions": [
+            "산성"
+          ]
         }
       ]
     }

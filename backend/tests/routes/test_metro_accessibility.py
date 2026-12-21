@@ -14,6 +14,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
+from api.data.build_kric_station_elevators import summarize_stations
 from api.data.build_seoul_metro_elevators import is_ground_elevator, summarize_rows
 from api.main import app
 from api.providers.route_base import ProviderResult, make_candidate
@@ -35,6 +36,15 @@ _ACCESSIBILITY_KEYS = {
     "accessibility_score",
     "accessibility_reason",
 }
+_ELEVATOR_STATUS_KEYS = {"station", "line", "role", "status", "exits", "maintenance_exits"}
+
+
+def _subway_leg(line: str, *stations: str, provider: str = "kakao") -> dict[str, Any]:
+    stops = [{"name": name} for name in stations]
+    if provider == "tmap":
+        for index, stop in enumerate(stops):
+            stop.update(id=f"test-{index}", lat=37.5, lng=127.0)
+    return {"mode": "subway", "line": line, "stops": stops}
 
 
 def _subway_candidate(
@@ -128,6 +138,43 @@ def test_saved_catalog_matches_reference_facts() -> None:
         assert matched.exits == ()
 
 
+def test_seoul_builder_keeps_internal_transfer_and_direction_labels() -> None:
+    row = {
+        "STN_CD": "0430", "STN_NM": "이촌(4)", "ELVTR_SE": "EV", "OPR_SEC": "B1-1F",
+        "INSTL_PSTN": "환승통로(서빙 고(경의중앙선) 방면1-4 동작 방면3-3)",
+        "ELVTR_NM": "이촌 경의선-4호선 내부엘리베이터", "USE_YN": "보수중",
+    }
+    station, = summarize_rows([row, {**row, "ELVTR_SE": "ES"}])["stations"]
+    assert station["elevators"] == []
+    assert station["platform_elevators"] == [{
+        "position": row["INSTL_PSTN"], "section": "B1-1F",
+        "directions": ["서빙고", "동작"], "use_yn": "보수중", "available": False,
+    }]
+
+
+def test_kric_builder_separates_elevated_platform_from_entrance_and_skips_unsuccessful_rows() -> None:
+    row = {
+        "grndDvNmFr": "지상", "runStinFlorFr": 1, "grndDvNmTo": "지상", "runStinFlorTo": 2,
+        "exitNo": None, "dtlLoc": "(1F)맞이방에서(2F)서울숲역방향승강장2-2",
+    }
+    station = {
+        "railOprIsttCd": "KR", "railOprIsttNm": "한국철도공사", "lnCd": "K1",
+        "lnNm": "수인분당", "stinCd": "K214", "stinNm": "압구정로데오", "result_code": "00",
+        "elevators": [row, {**row, "exitNo": "2", "dtlLoc": "2번출입구옆"}],
+    }
+    summary = summarize_stations({
+        "stations": [station, {**station, "stinCd": "K215", "result_code": "03"}],
+        "fetched_at": "2026-12-21T12:28:53+0900",
+        "station_code_file": "역코드.xlsx",
+    }, {"서울숲"})
+    saved, = summary["stations"]
+    assert saved["elevators"] == [{"exit": "2번 출입구", "section": "1F-2F", "use_yn": "", "available": True}]
+    assert saved["platform_elevators"] == [{
+        "position": row["dtlLoc"], "section": "1F-2F",
+        "directions": ["서울숲"], "use_yn": "", "available": True,
+    }]
+
+
 # ---------------------------------------------------------------------------
 # 2. 역 이름 맞추기(공개 함수)
 # ---------------------------------------------------------------------------
@@ -186,27 +233,25 @@ def test_shared_station_without_elevator_is_unverified(station, line, other_line
     assert result["elevator_status"] == [{
         "station": station, "line": line, "role": "board", "status": "unknown", "exits": [], "maintenance_exits": [],
     }]
-    assert result["unverified_segments"][-1] == {
+    assert result["unverified_segments"][1] == {
         "type": "subway_station",
         "reason": f"{station}역은 다른 운영사 노선({other_lines})과 같이 쓰는 역이라 지상 엘리베이터를 확인하지 못했어요.",
     }
 
 
-@pytest.mark.parametrize(("line", "board", "alight", "station_status", "candidate_status"), [
-    ("5호선", "공덕", "여의도", "unknown", "partially_verified"),
-    ("6호선", "합정", "연신내", "maintenance", "blocked"),
-    ("2호선", "신답", "용답", "none", "blocked"),
-    ("2호선", "신도림", "도림천", "none", "blocked"),
-    ("4호선", "미아", "미아사거리", "none", "blocked"),
-    ("5호선", "목동", "신정", "none", "blocked"),
-    ("5호선", "강동", "길동", "none", "blocked"),
-    ("8호선", "단대오거리", "신흥", "none", "blocked"),
+@pytest.mark.parametrize(("line", "stops", "board_status", "alight_status", "candidate_status"), [
+    ("5호선", ("공덕", "마포", "여의나루", "여의도"), "available", "unknown", "partially_verified"),
+    ("6호선", ("합정", "망원", "연신내"), "available", "maintenance", "blocked"),
+    ("2호선", ("신답", "용답"), "unknown", "none", "blocked"),
+    ("2호선", ("신도림", "도림천"), "available", "none", "blocked"),
+    ("4호선", ("미아", "미아사거리"), "available", "none", "blocked"),
+    ("5호선", ("목동", "신정"), "maintenance", "none", "blocked"),
+    ("5호선", ("강동", "길동"), "unknown", "none", "blocked"),
+    ("8호선", ("단대오거리", "신흥"), "available", "none", "blocked"),
 ])
-def test_available_station_combines_with_alight_status(line, board, alight, station_status, candidate_status):
-    result = ma.evaluate_candidate_accessibility(_subway_candidate(
-        1, [{"mode": "subway", "line": line, "stops": [{"name": board}, {"name": alight}]}],
-    ))
-    assert [entry["status"] for entry in result["elevator_status"]] == ["available", station_status]
+def test_station_status_combines_with_alight_status(line, stops, board_status, alight_status, candidate_status):
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(1, [_subway_leg(line, *stops)]))
+    assert [entry["status"] for entry in result["elevator_status"]] == [board_status, alight_status]
     assert result["accessible_status"] == candidate_status
 
 
@@ -219,8 +264,10 @@ def test_available_station_combines_with_alight_status(line, board, alight, stat
 ])
 def test_alight_reason_formats_location_without_changing_exits(alight, exits, description):
     catalog = ma.MetroElevatorCatalog({"stations": [
-        {"station": "승차", "line": "2호선", "elevators": [{"exit": "2번 출입구", "available": True}]},
-        {"station": alight, "line": "2호선", "elevators": [{"exit": value, "available": True} for value in exits]},
+        {"station": "승차", "line": "2호선", "elevators": [{"exit": "2번 출입구", "available": True}],
+         "platform_elevators": [{"directions": [alight], "available": True}]},
+        {"station": alight, "line": "2호선", "elevators": [{"exit": value, "available": True} for value in exits],
+         "platform_elevators": [{"directions": [], "available": True}]},
     ]})
     result = ma.evaluate_candidate_accessibility(_subway_candidate(
         1, [{"mode": "subway", "line": "2호선", "stops": [{"name": "승차"}, {"name": alight}]}],
@@ -236,7 +283,7 @@ def test_evaluate_candidate_four_statuses_and_no_subway() -> None:
         [
             {"mode": "walk", "duration_min": 5},
             {"mode": "subway", "line": "수도권1호선", "stops": [{"name": "시청"}, {"name": "서울역"}]},
-            {"mode": "subway", "line": "수도권4호선", "stops": [{"name": "서울역"}, {"name": "충무로"}]},
+            _subway_leg("수도권4호선", "서울역", "회현", "명동", "충무로"),
             {"mode": "walk", "duration_min": 5},
         ],
         transfers=1,
@@ -258,7 +305,7 @@ def test_evaluate_candidate_four_statuses_and_no_subway() -> None:
     assert "이동 편의 정보가 확인된 경로예요" in verified["accessibility_reason"]
     assert "휠체어 가능" not in verified["accessibility_reason"]
 
-    # partially_verified: 2호선 선릉(확인) + 수인분당선 선정릉(확인 불가)
+    # partially_verified: 선릉 2호선 환승 승강장 미확인
     partial = ma.evaluate_candidate_accessibility(_subway_candidate(
         2,
         [
@@ -274,12 +321,12 @@ def test_evaluate_candidate_four_statuses_and_no_subway() -> None:
     assert any(item["status"] == "unknown" for item in partial["elevator_status"])
     assert any(seg["type"] == "subway_station" for seg in partial["unverified_segments"])
 
-    # unverified: 수인분당선 단독
+    # unverified: 저장된 자료에 없는 부산2호선
     unverified = ma.evaluate_candidate_accessibility(_subway_candidate(
         3,
         [
             {"mode": "walk", "duration_min": 4},
-            {"mode": "subway", "line": "수인분당선", "stops": [{"name": "왕십리"}, {"name": "선릉"}]},
+            _subway_leg("부산2호선", "광안", "수영"),
             {"mode": "walk", "duration_min": 4},
         ],
         transfers=0,
@@ -341,6 +388,134 @@ def test_evaluate_candidate_four_statuses_and_no_subway() -> None:
     assert 0 <= blocked_maint["accessibility_score"] <= ma.BLOCKED_MAX_SCORE
 
 
+@pytest.mark.parametrize("provider", ["tmap", "kakao"])
+@pytest.mark.parametrize(("board_directions", "alight_directions", "available", "expected", "reason"), [
+    ([["가운데"]], [["다음"]], True, ["available", "available"], "지상 연결과 이용 승강장"),
+    ([["반대"]], [["가운데"]], True, ["unknown", "unknown"], "승강장 방향의 엘리베이터 기록"),
+    ([["가운데", "반대"]], [["가운데", "다음"]], True, ["available", "available"], "지상 연결과 이용 승강장"),
+    ([[]], [[]], True, ["available", "available"], "지상 연결과 이용 승강장"),
+    ([], [], True, ["unknown", "unknown"], "역 안 엘리베이터 기록이 없어"),
+    ([["가운데"]], [["다음"]], False, ["maintenance", "maintenance"], "승강장 엘리베이터가 점검 중"),
+])
+def test_platform_direction_for_each_provider_shape(
+    provider, board_directions, alight_directions, available, expected, reason,
+):
+    catalog = ma.MetroElevatorCatalog({"stations": [
+        {
+            "station": name, "line": "2호선", "elevators": [{"exit": "1번 출입구", "available": True}],
+            "platform_elevators": [{"directions": direction, "available": available} for direction in directions],
+        }
+        for name, directions in (("출발", board_directions), ("도착", alight_directions))
+    ]})
+    candidate = _subway_candidate(1, [_subway_leg("2호선", "출발", "가운데역", "도착", provider=provider)])
+    result = ma.evaluate_candidate_accessibility(candidate, catalog=catalog)
+    assert set(result) - set(candidate) == _ACCESSIBILITY_KEYS
+    assert all(set(entry) == _ELEVATOR_STATUS_KEYS for entry in result["elevator_status"])
+    assert [entry["status"] for entry in result["elevator_status"]] == expected
+    assert reason in result["accessibility_reason"]
+
+
+def test_missing_neighbor_is_unknown_even_with_undirected_platform() -> None:
+    catalog = ma.MetroElevatorCatalog({"stations": [{
+        "station": "출발", "line": "2호선", "elevators": [{"available": True}],
+        "platform_elevators": [{"directions": [], "available": True}],
+    }]})
+    candidate = _subway_candidate(1, [{
+        "mode": "subway", "line": "2호선", "stops": [{"name": "출발"}, {}, {"name": "도착"}],
+    }])
+    result = ma.evaluate_candidate_accessibility(candidate, catalog=catalog)
+    assert result["elevator_status"][0]["status"] == "unknown"
+    assert "승강장 방향을 확인하지 못했어요" in result["accessibility_reason"]
+
+
+@pytest.mark.parametrize(("same_station", "second_platform", "expected"), [
+    (True, ["도착"], [("transfer", "available"), ("transfer", "available")]),
+    (True, ["반대"], [("transfer", "available"), ("transfer", "unknown")]),
+    (False, ["도착"], [("alight", "none"), ("board", "none")]),
+])
+def test_transfer_checks_both_lines_and_only_skips_ground_at_same_station(same_station, second_platform, expected):
+    next_station = "환승" if same_station else "다른역"
+    catalog = ma.MetroElevatorCatalog({"stations": [
+        {"station": "출발", "line": "2호선", "elevators": [{"available": True}],
+         "platform_elevators": [{"directions": ["환승"], "available": True}]},
+        {"station": "환승", "line": "2호선", "elevators": [],
+         "platform_elevators": [{"directions": ["출발", "다음"], "available": True}]},
+        {"station": next_station, "line": "3호선", "elevators": [],
+         "platform_elevators": [{"directions": second_platform, "available": True}]},
+        {"station": "도착", "line": "3호선", "elevators": [{"available": True}],
+         "platform_elevators": [{"directions": [], "available": True}]},
+    ]})
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(1, [
+        _subway_leg("2호선", "출발", "환승"),
+        {"mode": "walk"},
+        _subway_leg("3호선", next_station, "도착"),
+    ]), catalog=catalog)
+    assert [(entry["role"], entry["status"]) for entry in result["elevator_status"][1:3]] == expected
+
+
+@pytest.mark.parametrize("provider", ["tmap", "kakao"])
+@pytest.mark.parametrize(("line", "stations", "expected"), [
+    ("수도권9호선", ("염창", "등촌"), ["available", "available"]),
+    ("신분당선", ("강남", "양재"), ["available", "available"]),
+    ("수도권1호선", ("대방", "노량진"), ["available", "unknown"]),
+    ("코레일 1호선", ("대방", "노량진"), ["available", "unknown"]),
+])
+def test_kric_snapshot_supplies_other_operators(provider, line, stations, expected):
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(
+        1, [_subway_leg(line, *stations, provider=provider)],
+    ))
+    assert [entry["status"] for entry in result["elevator_status"]] == expected
+    assert "설치 정보 기준(가동 여부 미확인)" in result["accessibility_reason"]
+    if expected[-1] == "unknown":
+        assert "노량진역은 역 안 엘리베이터 기록이 없어" in result["accessibility_reason"]
+
+
+def test_kric_missing_ground_elevator_is_unknown() -> None:
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(1, [
+        _subway_leg("9호선", "여의도", "샛강"),
+    ]))
+    assert result["elevator_status"][0]["status"] == "unknown"
+    assert result["accessible_status"] in ("partially_verified", "unverified")
+    reason = "여의도역(9호선)은 KRIC에 지상 엘리베이터 기록이 없어 확인하지 못했어요."
+    assert reason in result["accessibility_reason"]
+    assert {"type": "subway_station", "reason": reason} in result["unverified_segments"]
+
+
+@pytest.mark.parametrize(("line", "station", "neighbor", "ground_line", "exit_name"), [
+    ("수인분당선", "선릉", "한티", "2호선", "10번 출입구"),
+    ("수인분당선", "모란", "태평", "8호선", "11번 출입구"),
+    ("9호선", "김포공항", "공항시장", "공항철도", "4번 출입구"),
+])
+def test_kric_uses_shared_station_ground_elevator(line, station, neighbor, ground_line, exit_name):
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(1, [
+        _subway_leg(line, station, neighbor),
+    ]))
+    board = result["elevator_status"][0]
+    assert board["line"] == line
+    assert board["status"] == "available"
+    assert exit_name in board["exits"]
+    assert f"{station}역 지상 연결은 {ground_line} 엘리베이터 기록을 사용했어요." in result["accessibility_reason"]
+
+
+def test_kric_checks_its_own_platform_when_using_shared_ground_elevator() -> None:
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(1, [
+        _subway_leg("수인분당선", "모란", "수진"),
+    ]))
+    assert result["elevator_status"][0]["status"] == "unknown"
+    assert "모란역에서 이용할 승강장 방향의 엘리베이터 기록을 확인하지 못했어요." in result["accessibility_reason"]
+
+
+def test_unknown_walk_distance_takes_the_maximum_walk_penalty() -> None:
+    legs = [{"mode": "bus", "line": "100"}]
+    unknown, zero, long = ma.attach_accessibility([
+        _subway_candidate(1, legs, walk_m=None),
+        _subway_candidate(2, legs, walk_m=0),
+        _subway_candidate(3, legs, walk_m=2000),
+    ])
+    assert zero["accessibility_score"] - unknown["accessibility_score"] == 25
+    assert unknown["accessibility_score"] == long["accessibility_score"]
+
+
 # ---------------------------------------------------------------------------
 # 4. 정렬 규칙: accessible일 때만 blocked 맨 뒤 + 점수 내림차순, 다른 preference 불변
 # ---------------------------------------------------------------------------
@@ -375,13 +550,13 @@ def test_accessible_ranking_puts_blocked_last_and_keeps_other_preferences_unchan
     # c2: 느리지만 전 역 사용가능(verified) + 직통
     c2 = _subway_candidate(
         2,
-        [{"mode": "subway", "line": "수도권4호선", "stops": [{"name": "서울역"}, {"name": "충무로"}]}],
+        [_subway_leg("수도권4호선", "서울역", "회현", "명동", "충무로")],
         duration_min=28, walk_m=300, transfers=0,
     )
-    # c3: 수인분당선 확인 불가(unverified)
+    # c3: 부산2호선 확인 불가(unverified)
     c3 = _subway_candidate(
         3,
-        [{"mode": "subway", "line": "수인분당선", "stops": [{"name": "왕십리"}, {"name": "선릉"}]}],
+        [_subway_leg("부산2호선", "광안", "수영")],
         duration_min=20, walk_m=250, transfers=0,
     )
     candidates = [c1, c2, c3]
@@ -442,7 +617,7 @@ def test_accessible_ranking_prioritizes_status_over_score_and_puts_blocked_last(
         1,
         [
             {"mode": "subway", "line": "수도권1호선", "stops": [{"name": "시청"}, {"name": "서울역"}]},
-            {"mode": "subway", "line": "수도권4호선", "stops": [{"name": "서울역"}, {"name": "충무로"}]},
+            _subway_leg("수도권4호선", "서울역", "회현", "명동", "충무로"),
             {"mode": "subway", "line": "수도권3호선", "stops": [{"name": "충무로"}, {"name": "을지로3가"}]},
         ],
         duration_min=35, walk_m=600, transfers=2,
@@ -462,10 +637,10 @@ def test_accessible_ranking_prioritizes_status_over_score_and_puts_blocked_last(
         ],
         duration_min=30, walk_m=600, transfers=2,
     )
-    # unverified(높은 점수): 수인분당선 직통, 환승 0, 도보 0 → 58점 (verified 55점보다 높음)
+    # unverified(높은 점수): 부산2호선 직통, 환승 0, 도보 0 → 58점 (verified 55점보다 높음)
     unverified_high_score = _subway_candidate(
         4,
-        [{"mode": "subway", "line": "수인분당선", "stops": [{"name": "왕십리"}, {"name": "선릉"}]}],
+        [_subway_leg("부산2호선", "광안", "수영")],
         duration_min=18, walk_m=0, transfers=0,
     )
 
@@ -514,7 +689,7 @@ def test_accessible_ranking_prioritizes_status_over_score_and_puts_blocked_last(
 # 5. 모의 응답 & 실제 응답(notices 출처 + 저장된 예전 결과 호환)
 # ---------------------------------------------------------------------------
 
-def test_mock_route_includes_verified_and_blocked_candidates_and_notices(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_mock_route_includes_partial_and_blocked_candidates_and_notices(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ROUTE_PROVIDER", "mock")
     with TestClient(app) as client:
         response = client.post(
@@ -522,17 +697,27 @@ def test_mock_route_includes_verified_and_blocked_candidates_and_notices(monkeyp
             headers={"X-Mock-Scenario": "sync_ready"},
             json={**_BASE_BODY, "request_id": "mock-acc-0001", "route_preference": "accessible"},
         )
-    assert response.status_code == 200
+        assert response.status_code == 200
+        lookup = client.get(
+            f"{_RETURN}/{response.json()['route_request_id']}",
+            headers={_TOKEN: response.headers[_TOKEN]},
+        )
     body = response.json()
     candidates = body["route_candidates"]
     assert len(candidates) == 2
     assert all(_ACCESSIBILITY_KEYS <= set(c) for c in candidates)
-    assert candidates[0]["accessible_status"] == "verified"
+    assert candidates[0]["accessible_status"] == "partially_verified"
+    assert "승강장 방향" in candidates[0]["accessibility_reason"]
     assert candidates[1]["accessible_status"] == "blocked"
     assert "7번 출입구" in candidates[0]["elevator_status"][-1]["exits"]
     assert "망원역" in candidates[1]["accessibility_reason"]
     assert ma.ACCESSIBILITY_SOURCE_NOTICE in body["notices"]
     assert ma.BLOCKED_CANDIDATE_NOTICE in body["notices"]
+    assert lookup.status_code == 200
+    for candidate in candidates + lookup.json()["route_candidates"]:
+        assert _ACCESSIBILITY_KEYS <= set(candidate)
+        assert all(set(entry) == _ELEVATOR_STATUS_KEYS for entry in candidate["elevator_status"])
+        assert all(set(segment) == {"type", "reason"} for segment in candidate["unverified_segments"])
 
 
 def test_legacy_stored_candidates_without_accessibility_fields_are_computed_on_lookup(
@@ -553,7 +738,7 @@ def test_legacy_stored_candidates_without_accessibility_fields_are_computed_on_l
             "duration_min": 30,
             "transfers": 0,
             "walk_m": 400,
-            "legs": [{"mode": "subway", "line": "수도권4호선", "stops": [{"name": "서울역"}, {"name": "충무로"}]}],
+            "legs": [_subway_leg("수도권4호선", "서울역", "회현", "명동", "충무로")],
         },
     ]
     request = {
@@ -589,10 +774,18 @@ def _live_response(use_yn: str) -> httpx2.Response:
         "INSTL_PSTN": "7번 출입구",
         "USE_YN": use_yn,
         "ELVTR_SE": "EV",
+    }, {
+        "STN_CD": "0423",
+        "STN_NM": "충무로(4)",
+        "ELVTR_NM": "충무로 내부",
+        "OPR_SEC": "B3-B1",
+        "INSTL_PSTN": "명동 방면3-3",
+        "USE_YN": use_yn,
+        "ELVTR_SE": "EV",
     }]
     return httpx2.Response(200, json={
         "SeoulMetroFaciInfo": {
-            "list_total_count": 1,
+            "list_total_count": 2,
             "RESULT": {"CODE": "INFO-000", "MESSAGE": "정상"},
             "row": rows,
         },
@@ -637,6 +830,10 @@ def test_live_refresh_is_nonblocking_caches_one_hour_and_deduplicates(
     assert len(calls) == 1
     cat2 = manager.get(transport=transport)
     assert cat2.match("충무로", "4호선").status == "maintenance"
+    platform, = cat2.match("충무로", "4호선").platform_elevators
+    assert platform.directions == ("명동",)
+    assert platform.available is False
+    assert cat2.match_kric("강남", "신분당선").installation_only
     assert len(pending) == 0
     assert len(calls) == 1
 
@@ -662,6 +859,7 @@ def test_live_refresh_is_nonblocking_caches_one_hour_and_deduplicates(
     cat5 = manager.get(transport=transport)
     assert cat5 is not cat2
     assert cat5.match("충무로", "4호선").status == "available"
+    assert cat5.match("충무로", "4호선").platform_elevators[0].available
     assert len(pending) == 0
 
 
@@ -798,7 +996,7 @@ def test_real_route_http_accessible_attaches_fields_and_source_notice(monkeypatc
             )
             c2 = _subway_candidate(
                 2,
-                [{"mode": "subway", "line": "수도권4호선", "stops": [{"name": "서울역"}, {"name": "충무로"}]}],
+                [_subway_leg("수도권4호선", "서울역", "회현", "명동", "충무로")],
                 duration_min=26, walk_m=300, transfers=0,
             )
             return ProviderResult("tmap", "primary", self.clock.now.isoformat(), [c1, c2], [])
