@@ -130,6 +130,10 @@ def test_b1_insufficient_diagnosis_releases_claim_with_reason():
 def test_diagnosis_timeout_is_distinct_from_no_candidate(monkeypatch):
     class Service:
         store = None
+        releases = []
+
+        def release_incident_claim(self, incident_id, claim_token, *, reason):
+            self.releases.append((incident_id, claim_token, reason))
 
         def claim_incident_for_agent(self, *args, **kwargs):
             return {"incident_id": "inc_case", "claim_token": "claim",
@@ -147,6 +151,7 @@ def test_diagnosis_timeout_is_distinct_from_no_candidate(monkeypatch):
     )
     receipt = asyncio.run(worker.process_one_incident())
     assert receipt.status == "diagnosis_timeout"
+    assert worker.service.releases == [("inc_case", "claim", "agent_deferred:no_candidate")]
 
 
 def test_agent_fallback_respects_shared_time_budget(monkeypatch):
@@ -154,6 +159,10 @@ def test_agent_fallback_respects_shared_time_budget(monkeypatch):
 
     class Service:
         store = None
+        releases = []
+
+        def release_incident_claim(self, incident_id, claim_token, *, reason):
+            self.releases.append((incident_id, claim_token, reason))
 
         def claim_incident_for_agent(self, *args, **kwargs):
             return {"incident_id": "inc_case", "claim_token": "claim",
@@ -176,6 +185,7 @@ def test_agent_fallback_respects_shared_time_budget(monkeypatch):
     receipt = asyncio.run(worker.process_one_incident())
     assert receipt.status == "no_candidate"
     assert receipt.detail == "b1_fallback_time_budget_exhausted"
+    assert worker.service.releases == [("inc_case", "claim", "agent_deferred:time_budget")]
 
 
 def test_agent_failure_fallback_submits_rule_plan_without_recovery_agent_id(monkeypatch):
