@@ -131,9 +131,9 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
         !route.is_mock &&
         Boolean(candidateId) &&
         route.route_candidates.some((c) => c.candidate_id === candidateId) &&
-        (server?.status === "available" ||
-          (nearby.status === "recommended" &&
-            (nearby.crowd_advantage === true || nearby.reason === "same_level_shorter_route")));
+        nearby.crowd_advantage === true &&
+        nearby.reason !== "same_level_shorter_route" &&
+        (server?.status === "available" || nearby.status === "recommended");
       if (valid && candidateId) {
         const evalItem = nearby.evaluations?.find((e) => e.candidate_id === candidateId);
         const badge = evalItem?.area_name && evalItem?.level ? ` (${evalItem.area_name} · ${evalItem.level})` : "";
@@ -160,7 +160,7 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
           : null) ||
         (nearby.reason === "all_congested"
           ? "주변이 대부분 혼잡해요."
-          : nearby.status === "tied"
+          : nearby.status === "tied" || nearby.reason === "same_level_shorter_route"
             ? "혼잡도 차이가 크지 않아요."
             : "혼잡 정보를 확인하기 어려워요.");
       return { status: "insufficient", candidate_id: null, reason: withholdReason };

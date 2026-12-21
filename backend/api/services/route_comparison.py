@@ -72,7 +72,7 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
         decision = nearby if isinstance(nearby, dict) else {}
         selected = decision.get("recommended_candidate_id")
         valid = (not body.get("is_mock") and decision.get("status") == "recommended"
-                 and (decision.get("crowd_advantage") is True or decision.get("reason") == "same_level_shorter_route")
+                 and decision.get("crowd_advantage") is True
                  and isinstance(selected, str)
                  and any(item.get("candidate_id") == selected for item in candidates))
         if valid:
@@ -107,7 +107,7 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
                 else "S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리켜 추천을 보류했어요."
                 if decision.get("reason") == "conflicting_auxiliary_evidence"
                 else "혼잡도 차이가 크지 않아요."
-                if decision.get("status") == "tied"
+                if decision.get("status") == "tied" or decision.get("reason") == "same_level_shorter_route"
                 else "혼잡 정보를 확인하기 어려워요."
             )
             recommendations["less_crowded"] = {

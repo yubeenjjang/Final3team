@@ -565,20 +565,19 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
   const nearbyWinner = route.nearby_crowd_decision?.evaluations?.find(
     row => row.candidate_id === route.nearby_crowd_decision?.recommended_candidate_id
   );
-  const lessCrowdedLabel =
-    route.nearby_crowd_decision?.status === "recommended"
-      ? nearbyWinner?.level === "여유"
+  const lessCrowdedLabel = route.nearby_crowd_decision
+    ? route.nearby_crowd_decision.status === "recommended" && route.nearby_crowd_decision.crowd_advantage === true
+      ? nearbyBasis === "solo_quiet_official" || nearbyWinner?.level === "여유"
         ? "여유"
         : nearbyBasis === "historical_sdot_facility_point"
           ? "시설 인근 인파"
           : nearbyBasis === "historical_subway_onboard"
             ? "차내 혼잡 적음"
-        : nearbyBasis === "crowd_zone_avoidance"
-          ? "혼잡 구역 회피"
-          : route.nearby_crowd_decision.crowd_advantage === true
-            ? "혼잡 적음"
-            : "관측 구간 제안"
-      : "관측 구간 제안";
+            : nearbyBasis === "crowd_zone_avoidance"
+              ? "혼잡 구역 회피"
+              : "혼잡 적음"
+      : "혼잡도 안내"
+    : "관측 구간 제안";
   const criteria = [
     { key: "fastest", label: "가장 빠른", Icon: Zap },
     { key: "min_walk", label: "도보 최소", Icon: Footprints },
@@ -824,7 +823,9 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
                 <li key={key} className="rounded-card border border-line-light bg-surface-muted/60 px-4 py-3">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="inline-flex items-center gap-1 text-sm font-extrabold text-ink"><Icon size={15} className="text-brand" aria-hidden="true" />{label}</strong>
-                    <span className="rounded-chip bg-surface px-2.5 py-1 text-xs font-bold text-muted">{key === "less_crowded" && (route.nearby_crowd_decision || crowdDecision || route.observation_decision) ? (alternatives.length > 1 ? "대안 병렬" : "추천 보류") : "준비 중"}</span>
+                    {!(key === "less_crowded" && route.nearby_crowd_decision) && (
+                      <span className="rounded-chip bg-surface px-2.5 py-1 text-xs font-bold text-muted">{key === "less_crowded" && (crowdDecision || route.observation_decision) ? (alternatives.length > 1 ? "대안 병렬" : "추천 보류") : "준비 중"}</span>
+                    )}
                   </div>
                   <p className="mt-1 text-xs text-muted">{reason}</p>
                 </li>
