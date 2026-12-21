@@ -470,6 +470,41 @@ def test_kric_snapshot_supplies_other_operators(provider, line, stations, expect
         assert "노량진역은 역 안 엘리베이터 기록이 없어" in result["accessibility_reason"]
 
 
+def test_kric_missing_ground_elevator_is_unknown() -> None:
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(1, [
+        _subway_leg("9호선", "여의도", "샛강"),
+    ]))
+    assert result["elevator_status"][0]["status"] == "unknown"
+    assert result["accessible_status"] in ("partially_verified", "unverified")
+    reason = "여의도역(9호선)은 KRIC에 지상 엘리베이터 기록이 없어 확인하지 못했어요."
+    assert reason in result["accessibility_reason"]
+    assert {"type": "subway_station", "reason": reason} in result["unverified_segments"]
+
+
+@pytest.mark.parametrize(("line", "station", "neighbor", "ground_line", "exit_name"), [
+    ("수인분당선", "선릉", "한티", "2호선", "10번 출입구"),
+    ("수인분당선", "모란", "태평", "8호선", "11번 출입구"),
+    ("9호선", "김포공항", "공항시장", "공항철도", "4번 출입구"),
+])
+def test_kric_uses_shared_station_ground_elevator(line, station, neighbor, ground_line, exit_name):
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(1, [
+        _subway_leg(line, station, neighbor),
+    ]))
+    board = result["elevator_status"][0]
+    assert board["line"] == line
+    assert board["status"] == "available"
+    assert exit_name in board["exits"]
+    assert f"{station}역 지상 연결은 {ground_line} 엘리베이터 기록을 사용했어요." in result["accessibility_reason"]
+
+
+def test_kric_checks_its_own_platform_when_using_shared_ground_elevator() -> None:
+    result = ma.evaluate_candidate_accessibility(_subway_candidate(1, [
+        _subway_leg("수인분당선", "모란", "수진"),
+    ]))
+    assert result["elevator_status"][0]["status"] == "unknown"
+    assert "모란역에서 이용할 승강장 방향의 엘리베이터 기록을 확인하지 못했어요." in result["accessibility_reason"]
+
+
 def test_unknown_walk_distance_takes_the_maximum_walk_penalty() -> None:
     legs = [{"mode": "bus", "line": "100"}]
     unknown, zero, long = ma.attach_accessibility([

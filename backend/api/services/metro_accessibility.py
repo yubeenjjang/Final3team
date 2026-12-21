@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 # 출처·안내 문구 상수
 ACCESSIBILITY_SOURCE_NAME = "서울교통공사 승강기 가동현황(공공누리)"
 ACCESSIBILITY_SOURCE_NOTICE = f"지하철 승강기 정보 출처: {ACCESSIBILITY_SOURCE_NAME}, {KRIC_SOURCE_NAME}"
-BLOCKED_CANDIDATE_NOTICE = "지상 연결 기록이 없거나 필요한 엘리베이터가 점검 중인 경로는 뒤로 정렬했어요."
+BLOCKED_CANDIDATE_NOTICE = "지상 엘리베이터가 없거나 필요한 엘리베이터가 점검 중인 경로는 뒤로 정렬했어요."
 _KRIC_INSTALLATION_NOTICE = "설치 정보 기준(가동 여부 미확인)"
 
 # 실시간 새로고침 설정
@@ -228,11 +228,12 @@ class StationMatch:
     line: str
     raw_name: str
     elevators: tuple[ElevatorEntry, ...]
-    status: Literal["available", "maintenance", "none"]
+    status: StationElevatorStatus
     exits: tuple[str, ...]
     maintenance_exits: tuple[str, ...]
     platform_elevators: tuple[PlatformElevator, ...]
     installation_only: bool
+    shared_ground_line: str | None = None
 
 
 @dataclass(frozen=True)
@@ -329,7 +330,7 @@ class MetroElevatorCatalog:
         self.source = str(summary.get("source") or ACCESSIBILITY_SOURCE_NAME)
         self._by_station_line: dict[tuple[str, str], StationRecord] = {}
         self._by_station: dict[str, list[StationRecord]] = defaultdict(list)
-        self._kric_by_station_line: dict[tuple[str, str], StationRecord] = {}
+        self._kric_by_station: dict[str, dict[str, StationRecord]] = defaultdict(dict)
 
         for item in summary.get("stations", []):
             if not isinstance(item, dict):
@@ -345,8 +346,7 @@ class MetroElevatorCatalog:
         for item in (kric_summary or {}).get("stations", []):
             station = normalize_station_name(item["station"])
             raw_line = item["line"]
-            line = _kric_line(raw_line)
-            self._kric_by_station_line[(station, line)] = _station_record(item, station, raw_line)
+            self._kric_by_station[station][_kric_line(raw_line)] = _station_record(item, station, raw_line)
 
     @property
     def station_count(self) -> int:
@@ -376,13 +376,14 @@ class MetroElevatorCatalog:
         *,
         line: str | None = None,
         installation_only: bool = False,
+        shared_ground_line: str | None = None,
     ) -> StationMatch:
         exits = tuple(dict.fromkeys(ev.exit for ev in elevators if ev.available and ev.exit))
         maintenance_exits = tuple(
             dict.fromkeys(ev.exit for ev in elevators if not ev.available and ev.exit)
         )
         if not elevators:
-            status: Literal["available", "maintenance", "none"] = "none"
+            status: StationElevatorStatus = "unknown" if installation_only else "none"
         elif any(ev.available for ev in elevators):
             status = "available"
         else:
@@ -405,6 +406,7 @@ class MetroElevatorCatalog:
             maintenance_exits=maintenance_exits,
             platform_elevators=platforms,
             installation_only=installation_only,
+            shared_ground_line=shared_ground_line,
         )
 
     def _complex_elevators(self, station: str) -> tuple[ElevatorEntry, ...]:
@@ -451,10 +453,30 @@ class MetroElevatorCatalog:
     def match_kric(self, station_name: str, line: str | None) -> StationMatch | None:
         if not line:
             return None
+        line_key = _kric_line(line)
         for name in self._candidate_names(station_name):
-            record = self._kric_by_station_line.get((name, _kric_line(line)))
-            if record is not None:
-                return self._build_match(record, record.elevators, line=line, installation_only=True)
+            records = self._kric_by_station.get(name, {})
+            record = records.get(line_key)
+            if record is None:
+                continue
+            elevators = record.elevators
+            shared_ground_line = None
+            if not elevators:
+                # 가동 정보가 있는 서울교통공사부터 확인하고, 승강장은 KRIC의 해당 노선 자료를 쓴다.
+                shared_ground = next(
+                    (
+                        sibling
+                        for sibling in (*self._by_station.get(name, ()), *records.values())
+                        if _kric_line(sibling.line) != line_key and any(ev.available for ev in sibling.elevators)
+                    ),
+                    None,
+                )
+                if shared_ground is not None:
+                    elevators = shared_ground.elevators
+                    shared_ground_line = "공항철도" if shared_ground.line == "공항" else shared_ground.line
+            return self._build_match(
+                record, elevators, line=line, installation_only=True, shared_ground_line=shared_ground_line,
+            )
         return None
 
 
@@ -797,6 +819,8 @@ def _station_verdict(
 
     station = _station_display_name(matched.station)
     if target.role != "transfer":
+        if matched.status == "unknown":
+            return "unknown", f"{station}({matched.line})은 KRIC에 지상 엘리베이터 기록이 없어 확인하지 못했어요."
         if matched.status == "maintenance":
             return "maintenance", f"{station} 지상 엘리베이터가 점검 중이에요."
         if matched.status == "none":
@@ -806,8 +830,6 @@ def _station_verdict(
                     f"{station}은 다른 운영사 노선({', '.join(shared_lines)})과 "
                     "같이 쓰는 역이라 지상 엘리베이터를 확인하지 못했어요."
                 )
-            if matched.installation_only:
-                return "none", f"KRIC 자료에 {station} 지상 연결 엘리베이터 기록이 없어요."
             return "none", f"{station}에 지상 엘리베이터가 없어요."
 
     if not matched.platform_elevators:
@@ -825,6 +847,8 @@ def _station_verdict(
         return "unknown", f"{station}에서 이용할 승강장 방향의 엘리베이터 기록을 확인하지 못했어요."
     if not any(ev.available for ev in platform):
         return "maintenance", f"{station}에서 이용할 승강장 엘리베이터가 점검 중이에요."
+    if target.role != "transfer" and matched.shared_ground_line:
+        return "available", f"{station} 지상 연결은 {matched.shared_ground_line} 엘리베이터 기록을 사용했어요."
     return "available", ""
 
 
@@ -906,6 +930,9 @@ def evaluate_candidate_accessibility(
         walk_m=walk_m,
         walk_estimated=walk_estimated,
     )
+    shared_ground_notes = dict.fromkeys(note for status, note in station_notes if status == "available")
+    if shared_ground_notes:
+        reason = " · ".join((reason, *shared_ground_notes))
     if used_kric:
         reason = f"{reason} · KRIC {_KRIC_INSTALLATION_NOTICE}"
 
