@@ -5,6 +5,8 @@ from collections import defaultdict
 from math import sqrt
 from typing import TypedDict
 
+from .lexicon import in_word_ok
+
 
 class Evidence(TypedDict):
     kind: str
@@ -61,6 +63,25 @@ PET_NOISE = re.compile(
     r"|EDM|(?<!사일런트 )(?<!사일런트)(?<!무소음 )(?<!무소음)DJ(?!\s?체험|\s?박스)|(?<!사일런트 )디제잉"
     r"|나이트\s?(?:클럽|파티)|클럽\s?파티|대형\s?스피커"
 )
+# 12/21 2차: 반려견 감점 추가(새해·자정 행사, 달리기 대회, 얼음 위 행사) — Claude가 원문에서 찾은 표현.
+PET_NEWYEAR = re.compile(
+    r"타종식|(?:새해|신년|제야|자정|송구영신)[^.。\n]{0,20}타종"            # 매일 정오 타종(남산)은 제외
+    r"|카운트다운"                                                          # 같은 문장에 NEWYEAR_CTX가 있을 때만(아래)
+    r"|(?<!새)해맞이(?!\s?(?:공원|광장))|해넘이|해돋이|새해맞이(?!\s?민속놀이)"
+    r"|제야(?=\s?(?:의|축제|행사|종|음악회))|일출\s?(?:제|맞이|행사|감상)"   # 이제야·백제야·성산일출고성운동장 제외
+)
+PET_RACE = re.compile(
+    r"마라톤|(?<![가-힣])달리기|(?<!액션)러닝|트레일\s?런|나이트\s?레이스|런트립"
+)
+PET_ICE = re.compile(
+    r"얼음\s?낚시|빙어\s?낚시|얼음\s?(?:위|판|썰매|축구|트레킹)|빙판|빙상|얼음나라|(?<!롤러)(?<!인라인)스케이트"
+)
+# 달리기 대회 예외: 같은 문장에 반려견 말이 있으면(댕댕런·견주동반 달리기·반려동물 동반 가능 코스) 반려견에게 맞는 행사라 감점 안 함
+PET_WORD = re.compile(r"반려|댕댕|애견|견주|펫|강아지|반려견")
+# 카운트다운은 같은 문장에 새해·자정 말이 있을 때만(트리 점등·불빛축제·밴드 이름 카운트다운 제외)
+NEWYEAR_CTX = re.compile(r"새해|신년|자정|제야|연말|송구영신|12월\s?31일|1월\s?1일|[0-9]{4}년의?\s?시작")
+PET_EVENT_SENTENCE_END = re.compile(r"[.\n]")
+
 # 가족: 어른 밤 문화(클럽·EDM·스탠딩 파티·심야)
 FAMILY_NIGHT = re.compile(
     r"EDM|스탠딩\s?파티|심야|밤샘|나이트\s?(?:클럽|파티)|클럽\s?파티|DJ\s?파티|애프터\s?파티"
@@ -92,7 +113,8 @@ def _norm(text):
 
 
 class Fest:
-    def __init__(self, raw):
+    def __init__(self, raw, lexicon=None):
+        self.lexicon = lexicon
         self.title = raw["title"]
         sections = defaultdict(list)
         for entry in raw["texts"]:
@@ -108,11 +130,26 @@ class Fest:
         self.source_texts = [("title", self.title), *((t["field"], t["text"]) for t in raw["texts"])]
 
     def field_for(self, word):
-        return next((field for field, text in self.source_texts if word in _norm(text)), None)
+        return next((field for field, text in self.source_texts if self.has_word(_norm(text), word)), None)
+
+    def has_word(self, text, word):
+        if self.lexicon is None:
+            return word in text
+        start = text.find(word)
+        while start != -1:
+            if in_word_ok(text, start, start + len(word), self.lexicon):
+                return True
+            start = text.find(word, start + 1)
+        return False
+
+    def matches_in(self, pattern, text):
+        for match in pattern.finditer(text):
+            if self.lexicon is None or in_word_ok(text, match.start(), match.end(), self.lexicon):
+                yield match
 
     def matches(self, pattern):
         for _, text in self.source_texts:
-            yield from pattern.finditer(text)
+            yield from self.matches_in(pattern, text)
 
 
 def _apply_penalty(total, why, label, words):
@@ -149,6 +186,13 @@ def _pet_noise_words(f):
         yield word
 
 
+def _pet_event_sentence(match):
+    text = match.string
+    start = max(text.rfind(separator, 0, match.start()) for separator in ".\n") + 1
+    boundary = PET_EVENT_SENTENCE_END.search(text, match.start())
+    return text[start:boundary.start() if boundary else len(text)]
+
+
 # ════════════════════════════════════════════════════════════════════
 # 3. 단어 점수 (이름 3 · 첫 두 문장 2 · 본문 1 × 길이 보정, 항목마다 상위 3개 × 조사 배수)
 # ════════════════════════════════════════════════════════════════════
@@ -160,7 +204,7 @@ def _item_score(code, f, first, body):
     hits = []
     for term, lift in WORDS[code]:
         for text, where, weight in ((f.title, "이름", 3), (first, "소개", 2), (body, "본문", 1)):
-            if term in text:
+            if f.has_word(text, term):
                 hits.append((term, where, lift * weight * (factor if where == "본문" else 1)))
                 break
     # 12/21 오현: "해설"·"해설사"처럼 한 단어가 다른 단어 안에 들어 있으면 같은 말 → 점수 높은 하나만 셈
@@ -216,7 +260,7 @@ def family_block(f):
 def kid_targets(f):
     raw_text = "\n".join([f.title, *f.fields.values()])
     return dict.fromkeys(
-        m.group() for m in KID_TARGET.finditer(raw_text) if not KID_TARGET_FEE.search(m.group())
+        m.group() for m in f.matches_in(KID_TARGET, raw_text) if not KID_TARGET_FEE.search(m.group())
     )
 
 
@@ -225,7 +269,7 @@ def score_family(f, strip_pet=True) -> Classification:
         return {"막힘": why, "점수": 0.0, "이유": [], "근거": []}
     first, body = (PET_TOKEN.sub(" ", f.first), PET_TOKEN.sub(" ", f.body)) if strip_pet else (f.first, f.body)
     total, why, evidence = _word_items("가족", f, first, body)
-    if m := TITLE_KID.search(f.title):
+    if m := next(f.matches_in(TITLE_KID, f.title), None):
         total += 3
         why.append(f"이름에 '{m.group()}' +3")
         evidence.append(Evidence(kind="title_kid", word=m.group(), field="title", value=3))
@@ -246,7 +290,7 @@ KIDS_FEST = re.compile(r"(어린이|키즈|유아|아동)")
 
 
 def score_adult(kind, f, subway_m=None, kids_zero=True) -> Classification:
-    if kids_zero and (m := KIDS_FEST.search(f.title)):
+    if kids_zero and (m := next(f.matches_in(KIDS_FEST, f.title), None)):
         return {
             "막힘": None, "점수": 0.0, "이유": [f"어린이 축제(이름에 '{m.group()}') → 0점"], "근거": [],
         }
@@ -256,7 +300,7 @@ def score_adult(kind, f, subway_m=None, kids_zero=True) -> Classification:
             total += 1.63
             why.append(f"지하철역 {subway_m}m +1.63")
             evidence.append(Evidence(kind="subway", word=None, field=None, value=subway_m))
-        food = [t for t, lift in WORDS["S5"] if t in f.title or t in f.first]
+        food = [t for t, _ in WORDS["S5"] if f.has_word(f.title, t) or f.has_word(f.first, t)]
         if food:
             total *= 0.65
             why.append(f"먹거리 중심({'·'.join(food[:3])}) ×0.65")
@@ -444,15 +488,23 @@ def score_pet(f, class_code="") -> Classification:
     if not allowed:
         why.append("동반 여부는 현장 확인 필요")
     total = _apply_penalty(total, why, "큰 소리 공연", _pet_noise_words(f))
+    newyear_words = (
+        m.group() for m in f.matches(PET_NEWYEAR)
+        if m.group() != "카운트다운" or NEWYEAR_CTX.search(_pet_event_sentence(m))
+    )
+    race_words = (m.group() for m in f.matches(PET_RACE) if not PET_WORD.search(_pet_event_sentence(m)))
+    total = _apply_penalty(total, why, "새해·자정 행사", newyear_words)
+    total = _apply_penalty(total, why, "달리기 대회", race_words)
+    total = _apply_penalty(total, why, "얼음 위 행사", (m.group() for m in f.matches(PET_ICE)))
     return {"막힘": None, "점수": total, "이유": why, "근거": evidence}
 
 
 # ════════════════════════════════════════════════════════════════════
 # 7. 한 축제 → 5번 시험
 # ════════════════════════════════════════════════════════════════════
-def classify(raw, class_code="", subway_m=None) -> dict[str, Classification]:
+def classify(raw, class_code="", subway_m=None, lexicon=None) -> dict[str, Classification]:
     """축제 하나의 유형별 막힘, 점수, 이유와 원문 근거를 반환한다."""
-    f = Fest(raw)
+    f = Fest(raw, lexicon)
     return {
         "가족": score_family(f),
         "혼자": score_adult("혼자", f, subway_m),
