@@ -61,6 +61,22 @@ def _lock_direct_pair(db: Session, pair: dict) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('chat:direct:' || :key, 0))"), pair)
 
 
+_DIRECT_PAIR_JOINED = """
+    (SELECT count(*) FROM public.chat_members m
+     WHERE m.room_id = r.room_id AND m.user_id IN (:a, :b) AND m.status = 'joined') = 2
+"""
+
+
+def close_direct_room(db: Session, pair: dict, *, by_block: bool = False) -> None:
+    _lock_direct_pair(db, pair)
+    # A later block also seals a room that could otherwise be reopened after A48.
+    db.execute(text(f"""
+        UPDATE public.chat_rooms r SET status = 'closed', closed_by_block = :by_block
+        WHERE r.direct_key = :key AND r.room_type = 'direct' AND NOT r.closed_by_block
+          AND (r.status <> 'closed' OR (:by_block AND {_DIRECT_PAIR_JOINED}))
+    """), {**pair, "by_block": by_block})
+
+
 def _check_actor(db: Session, user_id: UUID) -> None:
     if db.scalar(text("SELECT status FROM public.users WHERE user_id = :uid FOR SHARE"),
                  {"uid": user_id}) != "active":
@@ -202,12 +218,22 @@ class ChatRooms:
                 pair = direct_pair(user_id, request.friend_id)
                 _lock_direct_pair(db, pair)
                 _check_friends(db, user_id, [request.friend_id], direct=True)
-                existing = db.scalar(text("""
-                    SELECT room_id FROM public.chat_rooms
-                    WHERE direct_key = :key AND status <> 'closed' FOR UPDATE
-                """), pair)
-                if existing:
-                    return existing, False
+                existing = db.execute(text(f"""
+                    SELECT r.room_id, r.status FROM public.chat_rooms r
+                    WHERE r.direct_key = :key AND NOT r.closed_by_block
+                      AND (r.status <> 'closed' OR {_DIRECT_PAIR_JOINED})
+                    ORDER BY (r.status <> 'closed') DESC, r.created_at DESC, r.room_id DESC
+                    LIMIT 1 FOR UPDATE
+                """), pair).one_or_none()
+                if existing and existing.status != "closed":
+                    return existing.room_id, False
+                # Recheck membership under the room lock in case A69 just recorded a leave.
+                if existing and db.scalar(text(f"""
+                    UPDATE public.chat_rooms r SET status = 'active'
+                    WHERE r.room_id = :room AND {_DIRECT_PAIR_JOINED}
+                    RETURNING r.room_id
+                """), {**pair, "room": existing.room_id}):
+                    return existing.room_id, False
                 room_id = f"crm_{ULID()}"
                 db.execute(text("""
                     INSERT INTO public.chat_rooms (room_id, room_type, direct_key)
@@ -326,6 +352,11 @@ class ChatRooms:
             if existing:
                 return existing.message_id, existing.seq, False
             if room.status != "active":
+                if room.room_type == "direct" and db.scalar(text("""
+                    SELECT EXISTS (SELECT 1 FROM public.chat_members
+                    WHERE room_id = :room AND user_id <> :uid AND status = 'joined')
+                """), params):
+                    raise forbidden()
                 raise read_only()
             charge(user_id, room_id)
             seq = db.scalar(text("""
