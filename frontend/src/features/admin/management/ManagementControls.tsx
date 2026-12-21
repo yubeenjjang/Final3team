@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useSyncExternalStore } from "react";
+import { getAuthUser, getAuthUserServerSnapshot, subscribeAuth } from "@/lib/api/auth";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ApiError, apiGet, type ApiRequestOptions } from "@/lib/api/client";
@@ -11,11 +13,14 @@ export const secondaryButton = "min-h-10 rounded-lg border border-slate-300 bg-w
 export const panelClass = "space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 
 export function ManagementScreen({ title, children }: { title: string; children: ReactNode }) {
+  const user = useSyncExternalStore(subscribeAuth, getAuthUser, getAuthUserServerSnapshot);
   return (
     <div className="space-y-5">
-      <Link href="/admin" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600">
-        <ArrowLeft size={16} /> 운영 대시보드
-      </Link>
+      {user?.role !== "operator" && (
+        <Link href="/admin" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600">
+          <ArrowLeft size={16} /> 운영 대시보드
+        </Link>
+      )}
       <h1 className="text-3xl font-black">{title}</h1>
       {children}
     </div>

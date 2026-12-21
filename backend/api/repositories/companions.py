@@ -19,14 +19,21 @@ _PUBLIC_FESTIVAL = f"""
     SELECT f.start_date, f.end_date FROM public.festivals f
     WHERE f.festival_id = :festival_id AND {PUBLIC_FESTIVAL_SQL}
 """
-_POST_FIELDS = """
+EFFECTIVE_POST_STATUS_SQL = """
+    CASE WHEN p.status IN ('open', 'full') AND p.meet_at <= :auto_before
+         THEN 'ended' ELSE p.status END
+"""
+_POST_FIELDS = f"""
     p.post_id, public.app_public_display_name(p.author_id) AS author_display_name,
     p.meet_at, p.capacity, p.approved_count, p.age_pref, p.gender_pref,
     CASE WHEN p.ended_at IS NULL OR p.ended_at > statement_timestamp() - interval '72 hours'
          THEN p.memo END AS memo,
-    CASE WHEN p.status IN ('open', 'full') AND p.meet_at <= :auto_before
-         THEN 'ended' ELSE p.status END AS status
+    {EFFECTIVE_POST_STATUS_SQL} AS status
 """
+
+
+def post_auto_end_cutoff() -> datetime:
+    return rules.now_utc() - rules.auto_end_after()
 
 
 class CompanionReads:
@@ -45,7 +52,7 @@ class CompanionReads:
             WHERE status = :status ORDER BY meet_at, post_id LIMIT :size OFFSET :offset
         """), {**params, "status": status, "size": rules.PAGE_SIZE,
                "offset": min((page - 1) * rules.PAGE_SIZE, 2**63 - 1),
-               "auto_before": rules.now_utc() - rules.auto_end_after()})).mappings()
+               "auto_before": post_auto_end_cutoff()})).mappings()
         return schema.PostList(items=[schema.PostItem.model_validate(row) for row in rows])
 
     async def list_post_feed(
@@ -66,7 +73,7 @@ class CompanionReads:
             "festival_id": festival_id,
             "status": status,
             "pattern": pattern,
-            "auto_before": rules.now_utc() - rules.auto_end_after(),
+            "auto_before": post_auto_end_cutoff(),
         }
         visible_posts = f"""
             SELECT {_POST_FIELDS}, p.festival_id, f.title AS festival_name,
@@ -118,7 +125,7 @@ class CompanionReads:
                        LIMIT 1
                    ) AS my_application_status
             FROM public.companion_posts p WHERE p.post_id = :post_id
-        """), {"post_id": post_id, "auto_before": rules.now_utc() - rules.auto_end_after()})).mappings().one_or_none()
+        """), {"post_id": post_id, "auto_before": post_auto_end_cutoff()})).mappings().one_or_none()
         if row is None:
             raise rules.not_found()
         return schema.PostDetail.model_validate(row)

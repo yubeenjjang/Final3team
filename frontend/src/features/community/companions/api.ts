@@ -143,6 +143,7 @@ export interface MyCompanionApplicationItem {
   message: string | null;
   status: ApplicationStatus;
   created_at: string;
+  post_status?: PostStatus | null;
 }
 
 export function isMeetingPlaceUndecided(
