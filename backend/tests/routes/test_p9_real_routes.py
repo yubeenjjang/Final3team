@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from threading import Barrier, Event
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -148,6 +149,31 @@ def _body(response: Response, status: int) -> dict[str, Any]:
 def _poll(routes: Routes, route: dict[str, Any], path: str = _RETURN) -> dict[str, Any]:
     url = f"{path}/{route['route_request_id']}"
     return _body(routes.client.get(url, headers={_TOKEN: route["route_access_token"]}), 200)
+
+
+@pytest.mark.parametrize(("lookup_error", "recorded_status"), [
+    (None, "success"),
+    (ProviderError("no_result", "tmap"), "success"),
+    (RuntimeError("synthetic upstream error"), "failed"),
+])
+def test_route_lookup_preserves_outcome_when_status_recording_fails(monkeypatch, caplog, lookup_error, recorded_status):
+    clock = Clock()
+    query = RouteQuery((37.5759, 126.9768), (37.5, 126.9), clock.now)
+    result = FakeProvider("tmap", clock).query(query)
+    lookup = Mock(return_value=result, side_effect=lookup_error)
+    record = Mock(side_effect=TypeError("synthetic status details"))
+    monkeypatch.setattr(real_routes, "record_sync_result", record)
+
+    if lookup_error is None:
+        assert real_routes.RealRouteService._observe_route_query("tmap", lookup, query) is result
+    else:
+        with pytest.raises(type(lookup_error)) as caught:
+            real_routes.RealRouteService._observe_route_query("tmap", lookup, query)
+        assert caught.value is lookup_error
+
+    lookup.assert_called_once_with(query)
+    record.assert_called_once_with("tmap", recorded_status)
+    assert caplog.messages == ["경로 공급원 호출 상태 기록에 실패했습니다."]
 
 
 def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: Routes) -> None:
