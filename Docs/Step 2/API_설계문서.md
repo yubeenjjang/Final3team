@@ -2493,7 +2493,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 - `충분`인 유형마다 추천 또는 보류 한 건을 기록한다. 같은 경험이 여러 유형의 기준을 각각 충족하면 모두 추천할 수 있다.
 - 서버는 활동·중심·판단 인용을 공백 정리 후 공식 원문에서 확인한다. 원문과 불일치한 인용이 있으면 해당 유형을 제외한다. JSON 형식·유형·단계·추천과 보류의 관계가 올바른 응답에서만 판정 행을 저장한다.
-- 정기 작업 `classify_five_types`는 축제 수집 다음 순서에 KST 매일 06시 회차로 실행한다. 공개된 진행·예정 축제·공연·행사(EV01~03) 중 v1.7 판정이 없는 행사가 대상이다. 기본은 꺼져 있으며 `FIVE_TYPES_AUTO=true`와 `OPENAI_API_KEY` 설정이 필요하다. `FIVE_TYPES_DAILY_MAX_CALLS` 기본값은 30이다. 모델은 `FIVE_TYPES_MODEL`로 바꿀 수 있으며 기본값은 `gpt-6.2-sol`이다.
+- 정기 작업 `classify_nol_types`는 축제 수집(`collect_festivals`·`collect_seoul_culture`) 다음 순서에 KST 매일 06시 회차로 실행한다. LLM을 부르지 않는 규칙 판정이라 환경변수 없이 늘 켜져 있다. 공개 축제 전체를 판정하고, 원문이 바뀌지 않은 축제는 저장을 건너뛴다. 예전 `classify_five_types`(v1.7 LLM)는 정기 작업에서 뺐다.
 - A38은 LLM 호출 없이 계산한 규칙 점수기 `nol-types-v1`의 유형별 최신 판정을 사용한다. 막힘은 `excluded`로 저장한다. 반려견은 동반 허용·공원·시설을 확인할 수 있는 원문 인용 근거가 없으면 `below`로 저장한다. 그 밖은 `recommended`로 저장하고 `recommended`인 경우에만 노출한다. 판정은 `python -m api.recommend.nol_types.cli`로 저장한다. 기존 v1.7 판정은 보관하며 A38 조회 대상에서 제외한다.
 
 #### 7-2-2. 추천 API (A36–A41)
@@ -3374,7 +3374,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | `CHAT_RATE_USER` / `CHAT_RATE_ROOM` | 초당 5개 / 초당 20개 | WebSocket 전송 제한 | 도배 방지 | 초기값 |
 | `WS_TICKET_TTL_S` | 30초 | WebSocket 연결 표 | 1회용 표 | 초기값 |
 | `CHAT_REDIS_RECENT` | 방당 최근 100개(24시간) | Redis 최근 메시지 | 빠른 조회(DB 7-0) | 확정 |
-| `FIVE_TYPES_AUTO` / `FIVE_TYPES_DAILY_MAX_CALLS` | 꺼짐 / 30회 | v1.7 정기 판정 활성화 및 KST 하루 호출 상한(7-2-1) | OpenAI 키 없으면 건너뜀 | 기본값 |
+| `FIVE_TYPES_AUTO` / `FIVE_TYPES_DAILY_MAX_CALLS` | — | 더 이상 쓰지 않음(12/21 정기 작업 교체). `.env.example`·compose 정리는 담당자 확인 후 | — | 사용 종료 |
 | `TREND_CRAWL_SCHEDULE` / `TREND_STALE_H` | 6시간마다 / 12시간 | A42 수집 주기·신선도 기준 | 실패·한도 초과·12시간 초과는 출처별로 적용. 두 출처 모두 점수를 낼 수 없으면 마지막 성공 목록을 `stale`로 표시(7-1) | 확정 |
 | `TREND_SCORE_WEIGHTS` | `naver_datalab: 0.6`, `visitkorea: 0.4` | A42 최종 점수 | 두 점수가 있을 때 가중합. 한쪽만 있으면 해당 점수 그대로 사용 | 확정 |
 | `TREND_MIN_RELATIVE` | 0.01 | A42 최근 7일 검색 신호 하한 | 같은 요청의 기준점('축제') 최근 7일 평균 대비 1% 미만은 `no_signal` | 확정 |
