@@ -668,7 +668,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `assistant_runs` | `noldaga_app`: 로그인한 본인 작업만. 비로그인 작업은 조회 토큰 확인 후 service 경유 | service | service | service |
 | `festival_trends` (004·017) | `noldaga_app`: `match_status='matched'`인 행(`trend_ratio`·`signal` 포함), A42는 공개 축제와 대상 기간을 추가로 확인. service: 전체 | service | service | service |
 | `user_festival_preferences` | `noldaga_app`: 본인만 | `noldaga_app`: 본인만, service | `noldaga_app`: 본인만, service | service |
-| `festival_tags` | `noldaga_app`: 추천·조건부 행 중 037의 노출 정책을 충족한 행. service: 전체 | service | service | service |
+| `festival_tags` | `noldaga_app`은 `festivals` 공개 정책에 맞는 축제의 추천·조건부 판정 중 041의 버전별 노출 조건을 충족한 행을 조회한다. service는 전체를 조회한다. | service | service | service |
 | `festival_engagement_daily` | `noldaga_app`: 공개(`USING (true)`) | service | service | service |
 | `friend_requests` | `noldaga_app`: 보낸 사람·받은 사람 | service | service | service |
 | `friendships` | `noldaga_app`: 두 친구 당사자 | service | service | service |
@@ -1220,14 +1220,14 @@ A36·A37은 요청 트랜잭션에 설정된 `app.user_id`의 취향 행만 `nol
 | | onboarding_status | TEXT / `NOT NULL DEFAULT 'pending' CHECK (onboarding_status IN ('pending','completed','skipped'))` | 취향 입력 진행 상태 |
 | | updated_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 취향의 마지막 수정 시각 |
 | | created_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 행 생성 시각 |
-| **festival_tags** (005·030·032·037) | tag_id | BIGSERIAL / `PRIMARY KEY` | 축제 태그 판정 ID |
+| **festival_tags** (005·030·032·037·041) | tag_id | BIGSERIAL / `PRIMARY KEY` | 축제 태그 판정 ID |
 | | festival_id | TEXT / `NOT NULL REFERENCES festivals(festival_id)` | 분류할 축제 |
 | | tag | TEXT / `NOT NULL CHECK (tag IN ('family_relaxed','friends_activity','couple_photo','pet','solo'))` | 동행 유형 |
 | | status | TEXT / `NOT NULL DEFAULT 'candidate' CHECK (status IN ('candidate','verified','rejected','insufficient','revoked'))` | 태그 검증 상태 |
 | | rule_id | TEXT / `NOT NULL` | 후보를 만든 분류 규칙 ID |
-| | evidence_field | TEXT / NULL, 030의 허용 필드 제약 | 대표 인용의 원문 필드. 반려견 추천은 030의 허용 필드가 필요하다. |
+| | evidence_field | TEXT / NULL, 030·041의 허용 필드 제약 | 대표 인용의 원문 필드. `title`·`eventplace`·`IS_FREE`·`PRO_TIME`은 `nol-types-v1`에만 허용한다. |
 | | evidence_quote | TEXT / NULL, `CHECK (char_length(evidence_quote) <= 300)` | 공식 원문에서 인용한 근거 문장 |
-| | source_checksum | TEXT / `NOT NULL`, `UNIQUE (festival_id, tag, source_checksum, rule_id, prompt_version)` | 분류에 사용한 원문 묶음의 체크섬 |
+| | source_checksum | TEXT / `NOT NULL` | 분류에 사용한 원문 묶음의 체크섬. `nol-types-v1` 이외 버전에만 `(festival_id, tag, source_checksum, rule_id, prompt_version)`의 유일성을 적용한다. |
 | | verified_by | TEXT / NULL, `CHECK (verified_by IN ('llm','rule','admin'))` | 검증 주체 |
 | | model | TEXT / NULL | 검증에 사용한 LLM 모델 ID |
 | | prompt_version | TEXT / NULL | 검증에 사용한 프롬프트 버전 |
@@ -1258,8 +1258,8 @@ A36·A37은 요청 트랜잭션에 설정된 `app.user_id`의 취향 행만 `nol
 | | created_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 차단 등록 시각. 차단으로 닫힌 기존 1:1 방은 차단 해제 뒤에도 닫힌 채 유지 |
 
 - `user_festival_preferences`의 행 제약 `CHECK (onboarding_status <> 'completed' OR cardinality(scenarios) >= 1)`.
-- `festival_tags`에서 `verified` 행은 대표 인용·원문 필드·검증 주체·시각이 필요하고, LLM 판정은 모델·프롬프트 버전이 필요하다. `pet`의 추천·조건부·검증 완료 행에는 `overview`·`program`·`subevent`·`agelimit`·`pet_api` 중 하나가 필요하다.
-- 037의 앱 조회 정책은 옛 판정의 보존과 새 판정의 노출을 규정한다. 축제에 v1.7 행이 있으면 그 축제의 옛 버전 행을 가린다. v1.7은 유형마다 가장 최근 판정의 공개 여부를 적용하므로 이후 보류·제외된 유형을 이전 추천에서 다시 가져오지 않는다.
+- `festival_tags`에서 `verified` 행은 대표 인용·원문 필드·검증 주체·시각이 필요하고, LLM 판정은 모델·프롬프트 버전이 필요하다. `pet`의 추천·조건부·검증 완료 행은 기본 인용 칸(`overview`·`program`·`subevent`·`agelimit`·`pet_api`)을 쓴다. `nol-types-v1`은 `title`·`eventplace`도 쓸 수 있고, 규칙 추천 후보는 허용된 다른 원문 칸도 인용문과 함께 쓸 수 있다.
+- 041에서 앱은 `festivals`에 공개된 축제의 태그만 조회한다. 유형별 최신 `nol-types-v1`이 v1.7보다 우선한다. 최신 판정이 보류·제외 등 비공개 결정이면 이전 추천도 가린다. `nol-types-v1`은 원문이나 저장할 판정 값이 직전 판정과 다를 때 행을 추가한다. 041을 되돌리면 `nol-types-v1` 행을 지우고 037의 노출 정책과 기존 유일성 제약을 복원한다.
 - `friend_requests`의 행 제약 `CHECK (from_user <> to_user)`, `CHECK (status = 'pending' OR responded_at IS NOT NULL)`. 부분 UNIQUE 인덱스 `uq_friend_requests_pending`은 `status = 'pending'`인 행에서 `(LEAST(from_user, to_user), GREATEST(from_user, to_user))`의 중복을 막는다.
 - `friendships`의 행 제약 `CHECK (user_a < user_b)`. 015의 `UNIQUE (request_id)`는 신청이 연결된 경우에 적용된다. 여러 관계의 `request_id`가 NULL일 수 있다.
 - `user_blocks`의 행 제약 `CHECK (blocker <> blocked)`.
@@ -1456,7 +1456,7 @@ A86–A89·A91·A92가 쓴다(API 설계문서 7-5). 판 하나는 3×3 칸이�
 
 - 부분 UNIQUE `uq_bingo_solo (festival_id, owner_id)`·`uq_bingo_room (festival_id, room_id)`는 `status='active'`인 판에만 적용한다 → 사람마다(혼자) 또는 방마다 진행 중인 판은 하나.
 - `PRIMARY KEY (board_id, cell_no)`라 같은 칸을 동시에 체크해도 한 행만 남는다.
-- 부스 확인 숫자용 041은 한태경 브랜치에서 작업 중이다. `main`에 병합되면 이 절에 더한다.
+- 부스 확인 숫자 마이그레이션이 `main`에 병합되면 이 절에 더한다.
 
 ---
 ## 7. 관계·운영 규칙
@@ -1624,7 +1624,7 @@ DB 접속 설정은 기존 환경을 사용한다. 저장소 루트에서 `bash 
 | 구분 | 테이블 | 역할 | 저장소·보관(7-0) |
 |---|---|---|---|
 | 추천 005 | `user_festival_preferences` | 사용자별 취향(5가지 `family_relaxed`·`friends_activity`·`couple_photo`·`pet`·`solo` 복수 선택(반려견은 `pet` 값 하나 — 별도 칸 없음, 아기 동반은 범위 밖), 온보딩 `pending`·`completed`·`skipped`), 본인만(RLS) | PostgreSQL |
-| 추천 005·030·032·037 | `festival_tags` | 5유형별 최신 판정·근거. 각 축제에 v1.7이 있으면 해당 버전만 추천에 사용한다. 보류·제외는 앱 계정에 비공개다. | PostgreSQL |
+| 추천 005·030·032·037·041 | `festival_tags` | 5유형별 판정·근거 이력. A38은 공개 축제의 유형별 최신 `nol-types-v1` 추천을 조회한다. | PostgreSQL |
 | 추천 005 | `festival_engagement_daily` | 축제별 일자·상세 조회·관심 추가 수(사람 1명 하루 1회, 숫자만 — 인기 A39) | PostgreSQL |
 | 동행 007 | `companion_posts` | 축제·작성자·모집 조건·정원·만남 시각·상태 | PostgreSQL |
 | 동행 007 | `companion_applications` | 신청·승인/거절/취소 | PostgreSQL |
@@ -1701,4 +1701,5 @@ SQL 원문은 아래 파일이 기준이다. 적용 순서는 번호 순이고, 
 | 037 | [`db/037_five_types_v17.sql`](db/037_five_types_v17.sql) | 5유형 v1.7의 점수·충실도 NULL 허용, 보류 사유 추가, 최신 버전 노출 정책. [되돌리기](db/037_five_types_v17_down.sql)는 NULL 행이 남아 있으면 중단 |
 | 038 | [`db/038_recovery_retry_circuit.sql`](db/038_recovery_retry_circuit.sql) | 복구 조치 종류에 `bounded_retry`·`circuit_breaker` 추가 |
 | 039 | [`db/039_member_management.sql`](db/039_member_management.sql) | 관리자 회원 역할·상태 변경 이력(`member_management_events`) |
+| 041 | [`db/041_nol_types_rule.sql`](db/041_nol_types_rule.sql) | 맞춤 추천 규칙 판정의 전용 인용 필드, 최신 판정 이력과 공개 축제 태그 정책 |
 - 004의 `festival_trends` 수집 범위와 컬럼은 6-4절과 017을 따른다. 010의 적용 이유(A03 `source_ref`를 앱 역할로 읽기 위해 공개 축제의 원본 번호 칸만 열고, 3절 (6) 역할 분리를 지킴)는 파일 머리 주석에 있다.
