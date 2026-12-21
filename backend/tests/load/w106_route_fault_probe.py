@@ -223,13 +223,14 @@ def run(*, fault: str, scenario: str = "unique_keys", rps: float = 4.0, phase_s:
     clock, state = time.monotonic, FaultState(fault_ratio, seed)
     if store not in ("memory", "db") or not 0 <= server_wait_s <= 120:
         raise ValueError("저장소는 memory 또는 db, 서버 대기는 0~120초입니다")
-    names = ("ROUTE_PROVIDER", "ROUTE_STORE", "ROUTE_RATE_LIMIT_PER_MIN", "FESTIVAL_DATA")
+    # UTIC_ENABLED: api.main이 저장소 .env를 읽어 켜 두면, 앱 시작 때 UTIC 갱신 작업이 실제 외부 API를 부른다.
+    names = ("ROUTE_PROVIDER", "ROUTE_STORE", "ROUTE_RATE_LIMIT_PER_MIN", "FESTIVAL_DATA", "UTIC_ENABLED")
     saved_env = {name: os.environ.get(name) for name in names}
     saved_service, saved_limit = real_routes.get_service, route_rate_limit.state
     rows, inflight = [], {"now": 0, "peak": 0, "lock": Lock()}
     try:
         os.environ.update(ROUTE_PROVIDER="real", ROUTE_STORE=store, ROUTE_RATE_LIMIT_PER_MIN="100000",
-                          FESTIVAL_DATA="mock")
+                          FESTIVAL_DATA="mock", UTIC_ENABLED="false")
         route_rate_limit.state = route_rate_limit.MemoryAuthState()
         primary = TimedProvider("tmap", base_delay_s, state, clock)
         secondary = TimedProvider("kakao", base_delay_s, state, clock)

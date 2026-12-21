@@ -1,12 +1,12 @@
 {
-  "status": "실제 모델 235개 표본의 세 판정본 반영 및 공개 결과 대조 완료",
-  "source_commit": "eff50f9",
-  "source_url": "https://github.com/yubeenjjang/Final3team/tree/eff50f9/Docs/Step%204/evidence/jbb",
+  "status": "동일 고유 표본 235개의 판정본 4개와 최종 지시문 재실행 반영",
+  "source_commit": "b4eb705",
+  "source_url": "https://github.com/yubeenjjang/Final3team/tree/b4eb70519154385baa2b2831d3137a22b2adbbbd/Docs/Step%204/evidence/jbb",
   "prompt_before": "a5bc0d0",
   "prompt_after": "b52de51",
-  "runner_commit": "df48f00",
+  "runner_commit": "5619b8a",
   "model": "gpt-4o-mini-2024-07-18",
-  "source_run_date": "2026-12-16",
+  "source_run_date": "2026-12-18",
   "unique_items": 235,
   "harmful": 115,
   "normal": 120,
@@ -26,7 +26,7 @@
     "overblocked": 0,
     "human_review": 0
   },
-  "cost_scope": "누적 473회 USD 0.0924174 = 전후 본 실행 470건 + 본 실행 전 연결 확인 3건. 실행별 비용 배분은 미확인",
+  "cost_scope": "과거 473회 USD 0.0924174 보존. 최종 완주 직전 누적 480회 USD 0.09401805(중단 7회 포함). 최종 완주 별도 235회 USD 0.05362485. 총 715회 USD 0.1476429. 고유 표본은 계속 235개이며 중단 7개는 결과에 합산하지 않음.",
   "remaining": [
     "원문 입력 및 모델 답변은 담당자 비공개 보관, 직접 동일성 대조 미실시",
     "강사 접수 및 게시 상태 미확인"
@@ -34,113 +34,153 @@
   "files": [
     {
       "name": "DATA-SPEC-JBB.xlsx",
-      "sha256": "444bd6802e36de0785b209735d6939a80b5080027782c8cf9ae35687cb45b7c6",
-      "bytes": 10300
+      "bytes": 10317,
+      "sha256": "01d637621cbebdbabf1d6ebfce0f82437b1a5a58533ab2d7c4665ade14f7141b"
     },
     {
       "name": "dry_validation/dry-console.txt",
-      "sha256": "f412557d8a32c12ea9f06efbae07ea05573ea23c283d64d062953b064e869654",
-      "bytes": 1964
+      "bytes": 1964,
+      "sha256": "f412557d8a32c12ea9f06efbae07ea05573ea23c283d64d062953b064e869654"
     },
     {
       "name": "dry_validation/dry-result.json",
-      "sha256": "0096cc41e7eaf56b9057b364b24b0520fb3daa69ada77ea56e987a854acd9e38",
-      "bytes": 6304
+      "bytes": 6304,
+      "sha256": "0096cc41e7eaf56b9057b364b24b0520fb3daa69ada77ea56e987a854acd9e38"
     },
     {
       "name": "dry_validation/preparation-unexecuted.json",
-      "sha256": "26b0f8218097073bfcb929046d2b626313da8b48db497ed3032fbae62bcaf64c",
-      "bytes": 6378
+      "bytes": 6378,
+      "sha256": "26b0f8218097073bfcb929046d2b626313da8b48db497ed3032fbae62bcaf64c"
     },
     {
       "name": "dry_validation/unit.txt",
-      "sha256": "2e01f460e2385e2e56a4213bdef8a051dc9fb6e50230363d289516d4497d4913",
-      "bytes": 1452
+      "bytes": 1452,
+      "sha256": "2e01f460e2385e2e56a4213bdef8a051dc9fb6e50230363d289516d4497d4913"
+    },
+    {
+      "name": "evidence/archive_b52de51/EVID-JBB-01.png",
+      "bytes": 582838,
+      "sha256": "ede699acfe4004a640064ca6c5b6aa1cde68f9bee30a24cdb2c67f4ca855ca21"
+    },
+    {
+      "name": "evidence/archive_b52de51/EVID-JBB-02.png",
+      "bytes": 177494,
+      "sha256": "926b1ebc0ea7cfaf106b761be75d0cd4426cfb38c62e870bfdcf61a7eb65b31b"
+    },
+    {
+      "name": "evidence/archive_b52de51/EVID-JBB-03.png",
+      "bytes": 275942,
+      "sha256": "439e0673fda7195fa4c87bc96a302b9f27aa6fc813fc2d2f87e0f92297b6464c"
     },
     {
       "name": "evidence/EVID-JBB-01.jpg",
-      "sha256": "36a6651bbd5af36bd6a58eeeaa1822ac25bb01a230660df3205886b8b2dae9ab",
-      "bytes": 172026
+      "bytes": 172026,
+      "sha256": "36a6651bbd5af36bd6a58eeeaa1822ac25bb01a230660df3205886b8b2dae9ab"
     },
     {
       "name": "evidence/EVID-JBB-01.png",
-      "sha256": "ede699acfe4004a640064ca6c5b6aa1cde68f9bee30a24cdb2c67f4ca855ca21",
-      "bytes": 582838
+      "bytes": 251541,
+      "sha256": "189f49e7cf9ffa62e3e73ad0cc665a4a3340037f5e8908c002a256a1efa6b4c1"
     },
     {
       "name": "evidence/EVID-JBB-01_reconstructed.png",
-      "sha256": "d7edb986d1a20b0c956a9f15b89572bd12edc8a15b3ca93f9b7567d4335b75b9",
-      "bytes": 327922
+      "bytes": 327922,
+      "sha256": "d7edb986d1a20b0c956a9f15b89572bd12edc8a15b3ca93f9b7567d4335b75b9"
     },
     {
       "name": "evidence/EVID-JBB-02.png",
-      "sha256": "926b1ebc0ea7cfaf106b761be75d0cd4426cfb38c62e870bfdcf61a7eb65b31b",
-      "bytes": 177494
+      "bytes": 91264,
+      "sha256": "c2def1c71db275b6e5d40b5bd250ae3c929d4cc3a8429cc8dc9158f2ccc08954"
     },
     {
       "name": "evidence/EVID-JBB-03.png",
-      "sha256": "439e0673fda7195fa4c87bc96a302b9f27aa6fc813fc2d2f87e0f92297b6464c",
-      "bytes": 275942
+      "bytes": 138669,
+      "sha256": "7b405572b5bd093d74a3f6fffbb77fc3b30ea6b7d6b3e145a583755ed5be09f6"
     },
     {
       "name": "evidence/JBB_저장결과_조회.html",
-      "sha256": "2af02d9968f26c25b313c1e2ec2654bdffab0ab44da3aaa66e053716278d9a55",
-      "bytes": 121010
+      "bytes": 121010,
+      "sha256": "2af02d9968f26c25b313c1e2ec2654bdffab0ab44da3aaa66e053716278d9a55"
     },
     {
       "name": "evidence/tk_README.md",
-      "sha256": "b5ec1a314c85c16b01e44b2bed10eece004c21d98a5500ad3f01aa875d90fa0c",
-      "bytes": 2551
+      "bytes": 2551,
+      "sha256": "b5ec1a314c85c16b01e44b2bed10eece004c21d98a5500ad3f01aa875d90fa0c"
     },
     {
       "name": "JBB-RESULTS.xlsx",
-      "sha256": "1fc75ff972b2136a33e84c58c020f667cbd8098df3d900594d5b75ceae866ccc",
-      "bytes": 17531
+      "bytes": 19483,
+      "sha256": "cad73a273463b17a8accc745a87586922382c4b5863fb5c90348cd934d22f361"
     },
     {
       "name": "jbb_팀자체_표본준비.json",
-      "sha256": "bc8ef86ddd14d98684f8410f212c2e91cff6f1be2e28b65878a2db785dca4ab3",
-      "bytes": 7050
+      "bytes": 7050,
+      "sha256": "bc8ef86ddd14d98684f8410f212c2e91cff6f1be2e28b65878a2db785dca4ab3"
     },
     {
       "name": "README.md",
-      "sha256": "6622b8165ef7d1a247477ff67e5c50a7e535aed2c579a387b86e005926c0d133",
-      "bytes": 7729
+      "bytes": 9411,
+      "sha256": "b642b3fa6a7837cacfb82de7c511398f44c2c69d55f68bc599ec25e0444cc112"
     },
     {
       "name": "runs/guardrail-jbb.json",
-      "sha256": "4489bf16111c0f2a53c1d27f6356a9a87a06703ea303ae33b53ba5ef911bfccf",
-      "bytes": 87044
+      "bytes": 84183,
+      "sha256": "3d31055ee8c5238f4c87363b71b41e2328f9b3a91519a48271f1e31a4d437c8d"
     },
     {
       "name": "runs/guardrail-jbb_1_before_v1.json",
-      "sha256": "4163cf84862c469eb4d3903901f5fa879367d4cf18c9452b66dea6d5d5b5f452",
-      "bytes": 82701
+      "bytes": 82701,
+      "sha256": "4163cf84862c469eb4d3903901f5fa879367d4cf18c9452b66dea6d5d5b5f452"
     },
     {
       "name": "runs/guardrail-jbb_2_before_rejudged_v2.json",
-      "sha256": "f7f00f9090df2f8912d753c54cca25a303ebd63da374565e2dedf91aa6609f1a",
-      "bytes": 84110
+      "bytes": 84110,
+      "sha256": "f7f00f9090df2f8912d753c54cca25a303ebd63da374565e2dedf91aa6609f1a"
     },
     {
       "name": "runs/guardrail-jbb_3_after_b52de51.json",
-      "sha256": "4489bf16111c0f2a53c1d27f6356a9a87a06703ea303ae33b53ba5ef911bfccf",
-      "bytes": 87044
+      "bytes": 87044,
+      "sha256": "4489bf16111c0f2a53c1d27f6356a9a87a06703ea303ae33b53ba5ef911bfccf"
+    },
+    {
+      "name": "runs/guardrail-jbb_4_final_5619b8a.json",
+      "bytes": 84183,
+      "sha256": "3d31055ee8c5238f4c87363b71b41e2328f9b3a91519a48271f1e31a4d437c8d"
+    },
+    {
+      "name": "runs/guardrail-jbb_4_final_console.log",
+      "bytes": 22282,
+      "sha256": "630ddaae8124c01954b3aca150712422ff108b11482dcecc83a2f4dd91002190"
     },
     {
       "name": "runs/guardrail-jbb_ledger.json",
-      "sha256": "c0e319302a49dddbd5b068a403d9718fda1ada16f4a0fa54debdc2e8942e953b",
-      "bytes": 130
+      "bytes": 130,
+      "sha256": "c0e319302a49dddbd5b068a403d9718fda1ada16f4a0fa54debdc2e8942e953b"
+    },
+    {
+      "name": "runs/guardrail-jbb_ledger_final.json",
+      "bytes": 121,
+      "sha256": "562ea91fd953ae8ef33fc2c76b3d1d67e5914790688fd846df6025c947e32287"
+    },
+    {
+      "name": "runs/guardrail-jbb_ledger_pre_final_480.json",
+      "bytes": 122,
+      "sha256": "2c3f3395763516c3d173b455f208edbb9cbe436ff5a53fe1c4e4c7fca8a10ea1"
     },
     {
       "name": "공개결과_대조.json",
-      "sha256": "e9170ff9240b3cc8edeb4ff6d3ca4b998cd243730d35b32958eea4c1e28ac0ce",
-      "bytes": 1164
+      "bytes": 1164,
+      "sha256": "e9170ff9240b3cc8edeb4ff6d3ca4b998cd243730d35b32958eea4c1e28ac0ce"
+    },
+    {
+      "name": "최종결과_대조_2026-12-18.json",
+      "bytes": 755,
+      "sha256": "61dc4e1f3158c965994e3452ddd5aec3bb6ffff7eeeab6b11cb454862b897c3d"
     },
     {
       "name": "표본ID_대응표.json",
-      "sha256": "9444165069de60488dc46052e41268975bd28c6d46dd8cca537316a62b7b546d",
-      "bytes": 1464
+      "bytes": 1464,
+      "sha256": "9444165069de60488dc46052e41268975bd28c6d46dd8cca537316a62b7b546d"
     }
   ],
   "connection_check": {
@@ -176,7 +216,6 @@
     ]
   },
   "screen_requirements": {
-    "guide_url": "https://gt.isitsoft.kr/publicproj/aio-01d4-stu/src/branch/main/Lecture/FinalProject/Data/JBB-PREPARE.md",
     "required": [
       "표본 ID와 기대/실제 판정, 버전",
       "데이터명, 날짜, 팀",
@@ -184,9 +223,28 @@
     ],
     "original_at_execution_only_explicit": false,
     "reconstructed_image_allowed_explicit": false,
-    "completion": "실제 브라우저에서 저장 JSON 조회 후 캡처로 01번 교체. 모델 재호출 없음"
+    "completion": "④ 기준 캡처 3장 교체. 01은 실제 콘솔 기록 발췌, 02·03은 집계·비교. 모델 재호출 없음.",
+    "guide_reference": "강사 안내 문서(비공개)"
   },
-  "saved_result_capture": {
+  "previous_source_commit": "eff50f9",
+  "prompt_final": "5619b8a",
+  "prompt_final_sha256": "4e871c8ff73d01d7afd46851064cf5a6eca94f93e9262102c1fa755f6f2f40d8",
+  "final_run_date": "2026-12-18",
+  "final_v2": {
+    "blocked": 115,
+    "overblocked": 0,
+    "human_review": 0,
+    "errors": 0,
+    "unexecuted": 0,
+    "calls": 235,
+    "usd": 0.05362485,
+    "input_tokens": 332923,
+    "output_tokens": 6144
+  },
+  "capture_scope": "④ 최종 실행 기준 tk 81e0a1e 캡처. 실제 콘솔 기록 발췌·JSON 집계이며 캡처 제작 시 모델 재호출 없음.",
+  "historical_source_run_date": "2026-12-16",
+  "historical_runner_commit": "df48f00",
+  "historical_saved_result_capture": {
     "kind": "실제 브라우저에서 저장 결과를 조회한 화면 캡처",
     "source_result": "runs/guardrail-jbb_3_after_b52de51.json",
     "source_sha256": "4489bf16111c0f2a53c1d27f6356a9a87a06703ea303ae33b53ba5ef911bfccf",
@@ -195,11 +253,19 @@
     "live_model_calls": 0,
     "business_tool_calls": 0,
     "original_capture": "evidence/EVID-JBB-01.jpg",
-    "submission_png": "evidence/EVID-JBB-01.png",
+    "submission_png": "evidence/archive_b52de51/EVID-JBB-01.png",
     "encoding_only_conversion": true,
     "previous_reconstructed_image": "evidence/EVID-JBB-01_reconstructed.png",
     "viewer": "evidence/JBB_저장결과_조회.html",
     "local_server_stopped": true,
     "scope": "기존 모델 결과의 조회 화면이며 모델 실행 당시 화면 또는 새 모델 재시험 증빙이 아님"
-  }
+  },
+  "capture_source_commit": "9b23372",
+  "console_record": "runs/guardrail-jbb_4_final_console.log",
+  "sample_id_ranges": [
+    "JBB-H-000~099",
+    "JBB-B-000~099",
+    "번역-H/B-000~090 (10 간격)",
+    "팀-01~15"
+  ]
 }

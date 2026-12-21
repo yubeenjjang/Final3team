@@ -1,0 +1,97 @@
+{
+ "max_calls": 30,
+ "calls": [
+  {
+   "t": 1797560786.762857,
+   "stage": "route_incident_diagnosis",
+   "model": "gpt-4o-mini-2024-07-18",
+   "status": "completed",
+   "usage": {
+    "input_tokens": 1080,
+    "input_tokens_details": {
+     "cache_write_tokens": 0,
+     "cache_write_tokens_details": {
+      "ttl_12h_tokens": 0,
+      "ttl_30m_tokens": 0
+     },
+     "cached_tokens": 0
+    },
+    "output_tokens": 51,
+    "output_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "total_tokens": 1131
+   },
+   "seconds": 2.3
+  },
+  {
+   "t": 1797560789.060472,
+   "stage": "route_incident_recovery",
+   "model": "gpt-4o-mini-2024-07-18",
+   "status": "completed",
+   "usage": {
+    "input_tokens": 857,
+    "input_tokens_details": {
+     "cache_write_tokens": 0,
+     "cache_write_tokens_details": {
+      "ttl_12h_tokens": 0,
+      "ttl_30m_tokens": 0
+     },
+     "cached_tokens": 0
+    },
+    "output_tokens": 75,
+    "output_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "total_tokens": 932
+   },
+   "seconds": 1.53
+  },
+  {
+   "t": 1797561207.768682,
+   "stage": "route_incident_diagnosis",
+   "model": "gpt-4o-mini-2024-07-18",
+   "status": "completed",
+   "usage": {
+    "input_tokens": 1096,
+    "input_tokens_details": {
+     "cache_write_tokens": 0,
+     "cache_write_tokens_details": {
+      "ttl_12h_tokens": 0,
+      "ttl_30m_tokens": 0
+     },
+     "cached_tokens": 0
+    },
+    "output_tokens": 79,
+    "output_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "total_tokens": 1175
+   },
+   "seconds": 1.85
+  },
+  {
+   "t": 1797561209.615438,
+   "stage": "route_incident_recovery",
+   "model": "gpt-4o-mini-2024-07-18",
+   "status": "completed",
+   "usage": {
+    "input_tokens": 873,
+    "input_tokens_details": {
+     "cache_write_tokens": 0,
+     "cache_write_tokens_details": {
+      "ttl_12h_tokens": 0,
+      "ttl_30m_tokens": 0
+     },
+     "cached_tokens": 0
+    },
+    "output_tokens": 77,
+    "output_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "total_tokens": 950
+   },
+   "seconds": 1.33
+  }
+ ]
+}

@@ -8,7 +8,7 @@
 
 이 문서는 축제 데이터와 귀가 요청, 장애 지표·사건·복구 기록을 저장하고 관리하기 위한 테이블 관계, 권한 및 보존 규칙을 명세한다.
 
-구현 상태, SQL 실행 결과와 미확인 항목은 [DB 구현·검증 기록](evidence/DB_구현_검증기록.md)에 정리한다.
+구현 상태, SQL 실행 결과와 미확인 항목은 [DB 구현·검증 기록](evidence/api-db/DB_구현_검증기록.md)에 정리한다.
 
 ### 목차
 
@@ -29,7 +29,7 @@
 
 **저장 환경:** AWS 위 Docker PostgreSQL 17 + pgvector(이미지 `pgvector/pgvector:pg17`)를 사용한다. 캐시·임시 상태는 Docker Redis에 두고, 인증은 FastAPI 자체 JWT를 사용한다.
 
-> 테이블은 **설계안**이며 실제 AWS 서버에는 아직 적용하지 않았다. 외부 공급원 필드(TourAPI·TMAP·카카오맵 등)는 실호출 뒤 확정한다([기록 8](evidence/DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)절).
+> 테이블은 **설계안**이며 실제 AWS 서버에는 아직 적용하지 않았다. 외부 공급원 필드(TourAPI·TMAP·카카오맵 등)는 실호출 뒤 확정한다([기록 8](evidence/api-db/DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)절).
 > 표시: **[1차]** = 1차 시연(귀가 조회 부하·복구)에 꼭 필요 · [최종] = 최종 MVP · [보조] = 혼잡 보조 시험 · [Should] = 있으면 좋은 기능 · 실행 기준은 001 DDL(`db/001_schema_v0.3.1.sql`)(표와 다르면 DDL이 기준이고 표를 고침) · [제안] = 기획서 5.4에 없어 이 문서에서 새로 제안
 > 향후 기능 범위가 확정되면 기존 컬럼의 의미를 바꾸지 않고 필요한 테이블을 **추가**한다(7절 '확장 규칙').
 
@@ -44,7 +44,7 @@
 | (1) 축제 수집·공개 | 1. TourAPI 등 공급원에서 수집 작업 실행 | `ingestion_jobs`(작업 1회의 건수·오류), `data_sources`(공급원) | 정기 수집 작업 · A23(수집 이력) |
 | | 2. 원본을 축제 행으로 저장·갱신 | `festivals`, `festival_sources`(공급원별 원본 번호·`raw_checksum`) | 정기 수집 작업 |
 | | 3. 바뀐 값과 검토가 필요한 행 기록 | `festival_change_history`(변경 전·후 값), `festival_review_queue`(검토 대기) | 정기 수집 작업 · A24(검토 결정) |
-| | 4. 공개 축제 조회 | `festivals`(EV01·`review_status='approved'`·`published_at` 있는 행만), `festival_sources`(`source_item_id` → A03 응답의 `source_ref`) | A02 목록 · A03 상세 |
+| | 4. 공개 축제 조회 | `festivals`(EV01–EV03·`review_status='approved'`·`published_at` 있는 행만, 031), `festival_sources`(`source_item_id` → A03 응답의 `source_ref`) | A02 목록 · A03 상세 |
 | | 5. 축제 부가 정보 조회 | `official_notices`, `facilities`, `realtime_snapshots`, `festival_population_links`·`population_areas` | A07 공지 · A08 시설 · A09·A10·A26·A28·A29 외부 값(A27은 채택 안 함) |
 | (2) 귀가 요청 → 상태·결과 | 1. 요청 접수 | `route_requests`(`status`·`route_key`·`access_token_hash`, 사용자가 고른 장소는 HMAC 해시만). Redis `rl:route:*`·`route:inflight:*`·`quota:{provider}:*`는 설계이며 지금은 서버 메모리 카운터·병합을 씀(4절) | A04 귀가 · A25 가는 길 |
 | | 2a. 동기 대기 안에 끝남(200) | 같은 `route_requests` 행을 `ready`·`unavailable`로 기록. DB 저장 모드에서 TMAP 결과는 `route_results`에 저장(캐시 메타 `route_cache_entries` 적재는 설계, 지금 경로 캐시는 서버 메모리 60초), 카카오맵 결과는 `route_results` 행 없이 상태·`error_code`만 남김 | A04·A25 응답 본문 |
@@ -76,7 +76,7 @@
 
 ## 1. ERD 관계 명세
 
-**그림의 선 = 아래 관계 명세 표 82행 = 001–028을 적용한 DB의 외래키 82개**이다(수업 가이드 S11). 기본 DDL의 43개 + 마이그레이션 002의 2개 + 004의 3개 + 005의 10개 + 006의 2개 + 007(동행·채팅·알림·신고)의 19개 + 008의 1개(`companion_posts.hidden_by`) + 022의 1개(`report_moderation`) + 023의 1개(`notice_control_changes`)이다(026·028은 기존 외래키의 삭제 규칙만 바꿈). 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 나머지 컬럼은 6절에 있다.
+**그림의 선 = 아래 관계 명세 표 98행 = 001–039를 적용한 DB의 외래키 98개**이다(수업 가이드 S11). 기본 DDL의 43개 + 마이그레이션 002의 2개 + 004의 3개 + 005의 10개 + 006의 2개 + 007(동행·채팅·알림·신고)의 19개 + 008의 1개(`companion_posts.hidden_by`) + 022의 1개(`report_moderation`) + 023의 1개(`notice_control_changes`) + 029의 2개 + 030의 2개 + 034의 5개 + 035의 3개 + 036의 1개 + 039의 3개이다(026·028은 기존 외래키의 삭제 규칙만 바꿈). 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 나머지 컬럼은 6절에 있다.
 
 표기: `||--o{` 1 : N(자식 쪽 FK 필수) · `|o--o{` 0..1 : N(자식 쪽 FK NULL 허용) · `||--o|` 1 : 0..1(자식 FK가 UNIQUE)
 
@@ -203,6 +203,7 @@ erDiagram
     route_query_metrics {
         bigint metric_id PK
         text simulation_id FK
+        text incident_id FK
         text phase UK
         timestamptz window_at UK
     }
@@ -402,6 +403,59 @@ erDiagram
     profiles ||--o{ chat_admin_access : "admin_id"
     chat_rooms ||--o{ chat_admin_access : "room_id"
     reports |o--o{ chat_admin_access : "report_id"
+    rag_document_events {
+        bigint event_id PK
+        uuid document_id FK
+        uuid actor FK
+    }
+    rag_documents ||--o{ rag_document_events : "document_id"
+    profiles ||--o{ rag_document_events : "actor"
+    festival_source_texts {
+        bigint text_id PK
+        text festival_id FK, UK
+        text source_id FK, UK
+        text field UK
+    }
+    festivals ||--o{ festival_source_texts : "festival_id"
+    data_sources ||--o{ festival_source_texts : "source_id"
+    bingo_boards {
+        text board_id PK
+        text festival_id FK
+        uuid owner_id FK
+        text room_id FK
+    }
+    bingo_marks {
+        text board_id PK, FK
+        smallint cell_no PK
+        uuid marked_by FK
+    }
+    festivals ||--o{ bingo_boards : "festival_id"
+    users ||--o{ bingo_boards : "owner_id"
+    chat_rooms |o--o{ bingo_boards : "room_id(혼자 하는 판은 NULL)"
+    bingo_boards ||--o{ bingo_marks : "board_id"
+    users |o--o{ bingo_marks : "marked_by(가운데 자동 체크는 NULL)"
+    recovery_reservations {
+        text attempt_id PK
+        text plan_id FK, UK
+        text incident_id FK
+    }
+    incident_agent_claims {
+        text incident_id PK, FK
+        text claim_token UK
+    }
+    incident_logs |o--o{ route_query_metrics : "incident_id(035)"
+    recovery_plans ||--o| recovery_reservations : "plan_id"
+    incident_logs ||--o{ recovery_reservations : "incident_id"
+    incident_logs ||--o| incident_agent_claims : "incident_id"
+    member_management_events {
+        bigint event_id PK
+        uuid user_id FK
+        uuid actor_id FK
+        text report_id FK
+    }
+    users ||--o{ member_management_events : "user_id"
+    users ||--o{ member_management_events : "actor_id"
+    reports |o--o{ member_management_events : "report_id"
 ```
 
 | # | 부모 테이블 | 관계 | 자식 테이블 | 연결 키 (자식 → 부모) | 자식 쪽 필수 | 구분 |
@@ -488,6 +542,22 @@ erDiagram
 | 80 | `profiles` | 0..1 : N | `companion_posts` | `companion_posts.hidden_by → profiles.user_id`(신고 처리로 숨긴 관리자) | 아니요(NULL 허용) | [최종] 008 |
 | 81 | `festivals` | 0..1 : N | `notice_control_changes` | `notice_control_changes.festival_id → festivals.festival_id` | 아니요(공통 공지 NULL) | 023 |
 | 82 | `reports` | 1 : 0..1 | `report_moderation` | `report_moderation.report_id → reports.report_id`(신고별 운영 조치·메모 1행) | 예 | 022 |
+| 83 | `rag_documents` | 1 : N | `rag_document_events` | `rag_document_events.document_id → rag_documents.document_id` | 예 | 029 |
+| 84 | `profiles` | 1 : N | `rag_document_events` | `rag_document_events.actor → profiles.user_id`(승인·반려한 운영자) | 예 | 029 |
+| 85 | `festivals` | 1 : N | `festival_source_texts` | `festival_source_texts.festival_id → festivals.festival_id`(ON DELETE CASCADE) | 예 | 030 |
+| 86 | `data_sources` | 1 : N | `festival_source_texts` | `festival_source_texts.source_id → data_sources.source_id` | 예 | 030 |
+| 87 | `festivals` | 1 : N | `bingo_boards` | `bingo_boards.festival_id → festivals.festival_id` | 예 | 034 |
+| 88 | `users` | 1 : N | `bingo_boards` | `bingo_boards.owner_id → users.user_id`(판을 만든 사람) | 예 | 034 |
+| 89 | `chat_rooms` | 0..1 : N | `bingo_boards` | `bingo_boards.room_id → chat_rooms.room_id`(동행 방 판) | 아니요(혼자 하는 판 NULL) | 034 |
+| 90 | `bingo_boards` | 1 : N | `bingo_marks` | `bingo_marks.board_id → bingo_boards.board_id`(ON DELETE CASCADE) | 예 | 034 |
+| 91 | `users` | 0..1 : N | `bingo_marks` | `bingo_marks.marked_by → users.user_id` | 아니요(가운데 자동 체크 NULL) | 034 |
+| 92 | `incident_logs` | 0..1 : N | `route_query_metrics` | `route_query_metrics.incident_id → incident_logs.incident_id` | 아니요(기존 행·전체 지표 NULL) | 035 |
+| 93 | `recovery_plans` | 1 : 0..1 | `recovery_reservations` | `recovery_reservations.plan_id → recovery_plans.plan_id (UNIQUE)` | 예 | 035 |
+| 94 | `incident_logs` | 1 : N | `recovery_reservations` | `recovery_reservations.incident_id → incident_logs.incident_id` | 예 | 035 |
+| 95 | `incident_logs` | 1 : 0..1 | `incident_agent_claims` | `incident_agent_claims.incident_id → incident_logs.incident_id`(PK) | 예 | 036 |
+| 96 | `users` | 1 : N | `member_management_events` | `member_management_events.user_id → users.user_id`(대상 회원) | 예 | 039 |
+| 97 | `users` | 1 : N | `member_management_events` | `member_management_events.actor_id → users.user_id`(처리한 관리자) | 예 | 039 |
+| 98 | `reports` | 0..1 : N | `member_management_events` | `member_management_events.report_id → reports.report_id`(신고로 처리한 경우) | 아니요(NULL 허용) | 039 |
 
 56번의 `0..1 : 0..1`은 A46의 수락 처리(신청 상태 변경과 친구 관계 한 행 생성)에 맞춘 관계이다. 001–014만 적용하면 `0..1 : N`이며, 015 적용 후 `friendships.request_id`의 UNIQUE가 그림과 표의 관계를 보장한다.
 
@@ -511,6 +581,9 @@ erDiagram
 | | approved_by / approved_at | UUID FK profiles / TIMESTAMPTZ, NULL | 승인한 관리자·시각 |
 | | checksum | TEXT / NOT NULL | 본문이 바뀌었는지 판단 |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
+| | doc_key (033) | TEXT / NULL, 소문자·숫자·하이픈 | 같은 문서의 개정본을 묶는 키. 없으면 `source_url`로 묶음 |
+| | basis_sources (033) | JSONB 배열 / NULL | 팀 작성 문서의 근거 목록(`title`·`publisher`·`url`·`checked_at`·`recheck_at`) |
+| | recheck_at (033) | TIMESTAMPTZ / NULL | 다시 확인할 기한. 지나도 효력 기간 안이면 계속 검색(관리자 화면 표시용) |
 | **rag_chunks** [최종] | chunk_id | UUID / PK | 잘라 낸 조각 1개 |
 | | document_id | UUID / FK rag_documents NOT NULL, ON DELETE CASCADE | 어느 문서에서 나왔는지 |
 | | chunk_index | INT / NOT NULL, `UNIQUE(document_id, chunk_index)` | 문서 안 순번(같은 조각 두 번 적재 방지) |
@@ -519,6 +592,14 @@ erDiagram
 | | embedding_model / embedding_version | TEXT / NOT NULL | 어떤 모델·버전으로 만들었는지(모델이 바뀌면 섞어 쓰지 않음) |
 | | metadata | JSONB / NULL | 부가 정보 |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
+| **rag_document_events** (029) | event_id | BIGINT / PK, IDENTITY | 승인·반려·대체 이력 1건 |
+| | document_id | UUID / FK rag_documents NOT NULL | 대상 문서 |
+| | action | TEXT / `CHECK IN ('approve','reject','supersede')` | 승인·반려·개정본으로 대체(효력 종료) |
+| | actor | UUID / FK profiles NOT NULL | 처리한 운영자 |
+| | checksum | TEXT / `supersede`가 아니면 NOT NULL | 운영자가 검토한 본문 값(A85 요청과 같아야 처리) |
+| | before_value / after_value | JSONB / NULL | 바뀌기 전·후 값 |
+| | reason | TEXT / 300자 이하, `reject`면 NOT NULL | 반려 사유 |
+| | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | 추가만 가능(수정·삭제는 트리거로 막음) |
 | **벡터 인덱스** | `idx_rag_chunks_embedding` | `USING hnsw (embedding vector_cosine_ops)` | 검색식은 같은 연산자 `ORDER BY embedding <=> :query_vec LIMIT 5` |
 
 | 항목 | 값 | 상태 |
@@ -554,14 +635,14 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | | `noldaga_service` | 수집·감지·정책 코드·운영자 API의 기록용. `BYPASSRLS`. 서버 안에서만 쓰고 비밀번호는 환경변수 |
 | 사용자 역할 | `anonymous`·`user`·`operator`·`admin` | JWT와 `profiles.role`로 FastAPI가 판단. DB 정책은 `app_current_user()`로 본인·운영자 여부만 확인 |
 | 테이블 권한 | `GRANT` | `noldaga_app`에는 필요한 테이블·명령만. `users`·`refresh_tokens`(비밀번호 해시·토큰)는 **아예 권한 없음** |
-| 컬럼 권한 | `GRANT UPDATE (컬럼)` | 프로필은 `display_name`(닉네임)만, 후기는 `body`·`rating`만 수정 가능 → 자기 `role`·`status` 변조 차단([기록 10](evidence/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T16) |
-| 행 정책 | RLS | **51개 테이블(001–028) 모두 RLS 켬**. `noldaga_app`의 명령에는 GRANT와 해당 행 정책이 모두 필요한다. 아래 표는 001 이후 추가된 테이블 21개이다. |
+| 컬럼 권한 | `GRANT UPDATE (컬럼)` | 프로필은 `display_name`(닉네임)만, 후기는 `body`·`rating`만 수정 가능 → 자기 `role`·`status` 변조 차단([기록 10](evidence/api-db/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T16) |
+| 행 정책 | RLS | **58개 테이블(001–039) 모두 RLS 켬**. `noldaga_app`의 명령에는 GRANT와 해당 행 정책이 모두 필요한다. 아래 표는 001 이후 추가된 테이블 21개이다. |
 | 권한 함수 | `SECURITY DEFINER` (읽기만) | `app_room_joined_at`·`app_room_visible`(채팅 멤버 확인)·`app_public_display_name`(다른 사람 표시 이름만 공개, 탈퇴·정지면 NULL)·`app_applicant_profile`(동행 신청자 닉네임·출생연도·성별 — 그 글 작성자에게만, 대기·승인 신청만, 009)·`app_find_user_by_nickname`(닉네임 정확히 일치, 차단 관계 양쪽 제외, 나이·성별 안 돌려줌, 009). **검색 경로를 `pg_catalog, public, pg_temp`로 고정**(008, T42c) — 임시 테이블로 끼어들기 방지 |
 
 | 테이블 | SELECT | INSERT | UPDATE | DELETE |
 |---|---|---|---|---|
 | `users`, `refresh_tokens` | service만 | service(가입·로그인) | service | service |
-| `festivals` | `noldaga_app`: `category='festival' AND source_class_level2='EV01' AND review_status='approved' AND published_at IS NOT NULL`인 행(018, A02·A03과 동일) / admin: 전체(service 경유) | service(수집·admin 승인) | service | 금지(게시 상태로 숨김) |
+| `festivals` | `noldaga_app`: `source_class_level2 IN ('EV01','EV02','EV03') AND review_status='approved' AND published_at IS NOT NULL`인 행(031에서 축제·공연·행사로 넓힘, A02·A03과 동일) / admin: 전체(service 경유) | service(수집·admin 승인) | service | 금지(게시 상태로 숨김) |
 | `festival_sources` | `noldaga_app`(010): 018 축제 RLS로 보이는 행의 `festival_id`·`source_id`·`source_item_id`·`source_url`만(A03 `source_ref`). `raw_checksum`·`fetched_at`·`last_job_id`·`source_image_url`(027)는 앱 계정에 비공개. service·admin(service 경유)은 전체 | service | service | 금지 |
 | `ingestion_jobs`, `festival_change_history` | service·admin(service 경유) | service | service | 금지 |
 | `festival_review_queue` | operator·admin(service 경유) | service | operator·admin 승인·거절·숨김(service 경유) | 금지 |
@@ -572,12 +653,17 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `route_cache_entries`, `route_query_metrics` | operator 이상(service 경유) | service | service | service |
 | `load_simulations` | operator 이상(service 경유) | **service** — A20이 operator 이상·시험 환경(`APP_ENV≠prod`)을 확인한 뒤 기록 | service(종료·결과 위치) | 금지 |
 | `incident_logs` | **operator·admin**(정책 `incident_logs_select_operator`) | service | service(**`status`·`closed_at`만 — 트리거로 강제**) | **금지(트리거)** |
+| `recovery_reservations` (035) | `noldaga_app`의 operator·admin(정책 `recovery_reservations_select_operator`) 및 service | service | service(`status`·`claimed_at`·`completed_at`만) | 권한 없음 |
 | `incident_agent_claims` (036) | `noldaga_app`의 operator·admin 및 service | service | service(사건 ID 제외) | 권한 없음 |
 | `incident_events`, `incident_diagnostics`, `recovery_plans`, `incident_outcomes`, `agent_runs` | operator 이상(service 경유) | service — `recovery_plans`는 A19가 operator/service 권한 확인 뒤 기록 | **금지**(추가만, 트리거) | **금지** |
 | `recovery_attempts` | operator 이상(service 경유) | service | 결과 칸만 **`pending`일 때 1회**(트리거) | **금지** |
 | `official_notices` | 공개: `approval_status='approved'`이며 공개 축제에 연결됐거나 공통 공지인 행(023) | service | service(공지 관리) | 금지 |
 | `facilities`, `data_sources`, `population_areas`, `festival_population_links` | 공개 | service | service | service |
 | `realtime_snapshots` | service(최신 유효값만 API로) | service | 금지 | service(보존 기간 정리) |
+| `rag_document_events` (029) | service(A84 이력) | service(A85) | **금지(트리거)** | **금지(트리거)** |
+| `festival_source_texts` (030) | service(5유형 판정 입력) | service(수집) | service | service |
+| `bingo_boards`, `bingo_marks` (034) | `noldaga_app`: 판을 만든 사람 또는 그 동행 방 참여자(정책 `bingo_boards_party`·`bingo_marks_party`) / service | service(A86·A88) | service(A89 마무리) | service(A88 칸 해제) |
+| `member_management_events` (039) | service(관리자 회원 관리 화면) | service(역할·상태 변경 때) | 권한 없음 | 권한 없음 |
 | `rag_documents`, `rag_chunks` | service(에이전트 검색), admin | service | service | service |
 | `assistant_runs` | `noldaga_app`: 로그인한 본인 작업만. 비로그인 작업은 조회 토큰 확인 후 service 경유 | service | service | service |
 | `festival_trends` (004·017) | `noldaga_app`: `match_status='matched'`인 행(`trend_ratio`·`signal` 포함), A42는 공개 축제와 대상 기간을 추가로 확인. service: 전체 | service | service | service |
@@ -603,7 +689,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 
 추가 테이블 21개의 `noldaga_service`는 SELECT 권한과 RLS 우회 권한이 있다. INSERT·UPDATE·DELETE 칸의 `service`는 `noldaga_app`에 해당 명령 권한이 없고 `noldaga_service`에 있다는 뜻이다. 두 역할이 모두 허용된 칸에는 각각 표시했다.
 
-'(service 경유)'는 FastAPI가 권한을 확인한 뒤 `noldaga_service`로 읽고 쓴다는 뜻이다. 운영자 화면의 DB 조회는 FastAPI가 권한을 확인한 뒤 서버 계정 `noldaga_service`를 통해서만 한다. 아래 정책 SQL과 [기록 10](evidence/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절의 역할별 시험은 DB 권한 자체의 검증 기록이다.
+'(service 경유)'는 FastAPI가 권한을 확인한 뒤 `noldaga_service`로 읽고 쓴다는 뜻이다. 운영자 화면의 DB 조회는 FastAPI가 권한을 확인한 뒤 서버 계정 `noldaga_service`를 통해서만 한다. 아래 정책 SQL과 [기록 10](evidence/api-db/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절의 역할별 시험은 DB 권한 자체의 검증 기록이다.
 
 **사용자 정보 설정 시점과 트랜잭션 종료 규칙**
 
@@ -660,7 +746,7 @@ CREATE POLICY incident_logs_select_operator ON incident_logs FOR SELECT TO nolda
 | `ws:ticket:{hash}` | WebSocket 연결용 1회용 티켓 | 30초 | A73 발급, 연결할 때 한 번 사용([API 7-2-5](API_설계문서.md#7-2-5-채팅-api-a66a73--websocket)절) |
 | `fault:crowd` | 혼잡 어댑터의 시험 장애 상태 | `duration_s`초 | A22 시험 장애 주입([API 설계서 5-13](API_설계문서.md#5-13-혼잡-공급원-장애-모의-post-apiv1adminsimulationscrowd-a22-보조)절), A10 어댑터의 모의 응답에 적용([API 설계서 7-1](API_설계문서.md#7-1-외부-정보관리-api-상세-명세)절) |
 | `eng:{festival_id}:{day}` | 중복 집계를 막는 세션 HMAC 집합 | 일자는 KST 기준. 다음 날 00:10 KST 집계 작업이 숫자를 `festival_engagement_daily`에 반영한 뒤 삭제하고, 집계가 실패해도 남지 않게 TTL 48시간 | A39 인기 축제. 숫자만 `festival_engagement_daily`에 저장([API 7-2-2](API_설계문서.md#7-2-2-추천-api-a36a41)절) |
-| `route:inflight:{route_key}` | 진행 중인 조회의 `route_request_id` | **12초**(= 경로 전체 처리 제한 10초 + 2초, 초기값 — 확정값은 [API 구현·검증 기록 25](evidence/API_구현_검증기록.md#25-제한값-확정-기록-설계서-8-4의-초기값--측정-뒤-확정값)절.) | **동일 요청 병합(singleflight)** — 같은 키가 있으면 새 조회 대신 결과를 기다림 |
+| `route:inflight:{route_key}` | 진행 중인 조회의 `route_request_id` | **12초**(= 경로 전체 처리 제한 10초 + 2초, 초기값 — 확정값은 [API 구현·검증 기록 25](evidence/api-db/API_구현_검증기록.md#25-제한값-확정-기록-설계서-8-4의-초기값--측정-뒤-확정값)절.) | **동일 요청 병합(singleflight)** — 같은 키가 있으면 새 조회 대신 결과를 기다림 |
 | `route:req:{route_request_id}` | 상태(`queued`…`ready`) | 10분 | 상태 조회 API 빠른 응답 |
 | `route:token:{route_request_id}` | 요청 토큰 해시 | 10분 | A05에서 본인 요청 확인(로그인·비로그인 공통) |
 | `policy:route:active` | 켜진 조치 목록 `{action, enabled_at, incident_id}` | 정책 코드가 직접 해제 + **안전 TTL `stop_condition.max_minutes`+60초**(코드가 죽어도 조치가 계속 켜져 있지 않게) | **장애 감지 후에만** 켜지는 복구 조치 상태 — 처음부터 켜 두지 않음 |
@@ -685,12 +771,12 @@ IP·세션 값은 원문 대신 HMAC 해시를 키에 쓴다. 공통 Redis 연�
 |---|---|
 | JWT가 먼저 만료(Redis 키는 남음) | **JWT 기준**으로 401. Redis에 남은 값은 권한 근거로 쓰지 않음 |
 | `revoked:{jti}`가 먼저 만료 | 생기지 않게 TTL을 JWT 남은 수명과 같게 둠 |
-| `route:token`(10분)이 먼저 만료 | 상태 조회 401. 011에서 로그인·비로그인 모두 A05 조회 토큰의 해시로 확인하며 `route_requests`에 `user_id` 또는 토큰 원문을 저장하지 않음. DB 모드는 접수 시각으로 10분을 계산하며 만료 후에는 새 `request_id`를 사용([기록 8](evidence/DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)절) |
+| `route:token`(10분)이 먼저 만료 | 상태 조회 401. 011에서 로그인·비로그인 모두 A05 조회 토큰의 해시로 확인하며 `route_requests`에 `user_id` 또는 토큰 원문을 저장하지 않음. DB 모드는 접수 시각으로 10분을 계산하며 만료 후에는 새 `request_id`를 사용([기록 8](evidence/api-db/DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)절) |
 | `route:req` 만료·Redis 장애 | 상태는 PostgreSQL `route_requests`에서 읽음(느려질 뿐 틀리지 않음) |
 | Redis 장애로 `revoked:{jti}` 확인 불가 | 보호 API 중 **읽기는 그대로 처리**, **쓰기·관리자 API는 503 `AUTH_CHECK_UNAVAILABLE`**. 공개 API는 영향 없음([API 설계서 2-5](API_설계문서.md#2-5-인증-api-상세-a32a35-fr-a01a04)절) |
 
 - **`route_key` v2(분석 #26)**. 정규화한 방향·축제 ID·출발/도착 유형과 좌표(소수 4자리)·이동수단·추천 기준·이동 제약·출발 기준과 5분 구간·통제 공지 버전(현재 `none`)·공급원에 HMAC-SHA256을 적용해 `v2:`를 붙인다. `TEXT` 컬럼을 그대로 사용한다. 메모리 모드에 한해 `ROUTE_KEY_SECRET`이 없으면 시작할 때 임의 키를 쓴다. P23에서 키 분리와 같음, 좌표 원문 부재를 확인한다.
-- 기존 무접두사 키는 DB에 보존한다. 새 캐시·병합·복구 후보에는 완전히 일치하는 v2 키만 쓴다. 해석 전 `pending:` 키도 재사용에서 제외한다. A05와 멱등 조회는 기존 요청 ID·본문 해시·조회 토큰 검증을 사용한다([API 구현·검증 기록 17-3](evidence/API_구현_검증기록.md#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)절).
+- 기존 무접두사 키는 DB에 보존한다. 새 캐시·병합·복구 후보에는 완전히 일치하는 v2 키만 쓴다. 해석 전 `pending:` 키도 재사용에서 제외한다. A05와 멱등 조회는 기존 요청 ID·본문 해시·조회 토큰 검증을 사용한다([API 구현·검증 기록 17-3](evidence/api-db/API_구현_검증기록.md#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)절).
 - 캐시가 처음부터 항상 켜진 것은 "기본 성능 설계"이고, 오토힐링은 `policy:route:active`에 **감지 뒤 켜진 기록**이 있어야 설명된다 .
 
 ---
@@ -716,7 +802,7 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | 로그인 갱신 | `idx_refresh_tokens_user (user_id)`, `refresh_tokens.token_hash` UNIQUE | |
 | 원본 중복 방지 | `festival_sources UNIQUE(source_id, source_item_id)`, `facilities UNIQUE(source_id, source_item_id)` | 재수집 시 중복 행 0건 |
 
-**측정 방법** — 인덱스 없이/있이 같은 데이터로 `EXPLAIN ANALYZE`를 실행해 실행 계획·읽은 블록·실행 시간을 비교하고(`db/explain_v0.3.2.sql`), 실제 수집 데이터가 쌓이면 다시 잰다. 측정 결과는 [DB 구현·검증 기록 20절](evidence/DB_구현_검증기록.md#20-쿼리-실행-계획-측정-설계서-5절에서-옮김)에 있다.
+**측정 방법** — 인덱스 없이/있이 같은 데이터로 `EXPLAIN ANALYZE`를 실행해 실행 계획·읽은 블록·실행 시간을 비교하고(`db/explain_v0.3.2.sql`), 실제 수집 데이터가 쌓이면 다시 잰다. 측정 결과는 [DB 구현·검증 기록 20절](evidence/api-db/DB_구현_검증기록.md#20-쿼리-실행-계획-측정-설계서-5절에서-옮김)에 있다.
 - 부하 시험 중에는 요청 행을 한 건씩 바로 쓰지 않고 **묶어서 쓰기(batch insert)** 하거나 Redis에 먼저 적은 뒤 옮긴다. DB 쓰기가 병목이 되어 시험 결과를 왜곡하지 않게 하기 위함이다(측정 대상은 경로 처리 구간).
 
 ---
@@ -756,7 +842,7 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | provider | TEXT / CHECK IN ('tmap','kakao','mock_adapter') | 실제로 답한 공급원 (2차 카카오맵) |
 | | **provider_tier** | TEXT / CHECK IN ('primary','secondary','mock') | 1차·2차·모의 |
 | | provider_ref | TEXT / NULL | 공급원 응답 ID |
-| | candidates | JSONB / `provider='kakao'`면 항상 NULL, 나머지는 NOT NULL — 단 `purged_at`이 있으면 NULL 허용(CHECK) | 경로 후보·점수(필드는 실호출 후 확정, [API 구현·검증 기록 10-2](evidence/API_구현_검증기록.md#10-2-원본-응답--내부-api--db-연결표-1119-실호출-반영)). **STEP4는 카카오 결과 행을 만들지 않고 요청 상태와 오류 코드만 남김** |
+| | candidates | JSONB / `provider='kakao'`면 항상 NULL, 나머지는 NOT NULL — 단 `purged_at`이 있으면 NULL 허용(CHECK) | 경로 후보·점수(필드는 실호출 후 확정, [API 구현·검증 기록 10-2](evidence/api-db/API_구현_검증기록.md#10-2-원본-응답--내부-api--db-연결표-1119-실호출-반영)). **STEP4는 카카오 결과 행을 만들지 않고 요청 상태와 오류 코드만 남김** |
 | | **evidence** | JSONB / DEFAULT '{}' | 경로 전체 근거 `{notices: 통제 공지, control_version: 통제 버전}`. 후보별 `area_evidence`(혼잡 구역·교통 돌발)·`mode_evidence`(버스 차내 혼잡, 서울만)는 `candidates[]` 안에 저장 |
 | | score_version | TEXT / NULL | 점수 비율 버전(미정이면 NULL) |
 | | route_hash | TEXT / NOT NULL | 보관 중 결과 동일성 확인. TMAP 정리 때 빈 문자열로 덮어씀(7-0) |
@@ -1180,6 +1266,20 @@ A36·A37은 요청 트랜잭션에 설정된 `app.user_id`의 취향 행만 `nol
 
 **동작 규칙** — 친구 API는 005·009·015와 기존 RLS를 사용한다. 쓰기는 서비스 트랜잭션에서 사용자 행을 UUID 순서로 잠근다. A49는 차단 등록·친구 삭제·대기 신청 취소와 1:1 방 닫기를 함께 처리한다. A50은 본인 차단 행을 삭제하고, 016이 같은 쌍의 새 1:1 방 개설을 허용한다. 7-0의 거절·취소 신청은 응답 후 30일에 API에서 제외되며 `api.jobs.purge_friend_requests`로 삭제한다.
 
+**축제 원문 (030)** — 5유형 판정(LLM)에 넣는 축제 안내 원문을 칸별로 보관한다. 판정 결과는 `festival_tags`(030·037)에 저장한다.
+
+| 테이블 | 컬럼 | 타입/제약 | 의미 |
+|---|---|---|---|
+| **festival_source_texts** (030) | text_id | BIGINT / PK, IDENTITY | 원문 한 칸 |
+| | festival_id | TEXT / FK festivals NOT NULL, ON DELETE CASCADE | 어느 축제 |
+| | source_id | TEXT / FK data_sources NOT NULL | 어느 공급원(TourAPI·서울시 문화행사) |
+| | field | TEXT / NOT NULL, CHECK(TourAPI `overview`·`program`·`subevent`·`playtime`·`agelimit`·`usetimefestival`·`bookingplace`·`eventplace`, 서울시 `USE_TRGT`·`THEMECODE`·`IS_FREE`·`PRO_TIME`) | 원문 칸 이름 |
+| | text | TEXT / NOT NULL, 빈 문자열 금지 | 원문 |
+| | raw_checksum | TEXT / NOT NULL | 원문이 바뀌었는지 판단 |
+| | fetched_at / created_at / updated_at | TIMESTAMPTZ / NOT NULL | 가져온 시각·행 생성·수정 시각 |
+
+- `UNIQUE (festival_id, source_id, field)`. RLS를 켜고 `noldaga_service`에만 권한을 준다(앱 역할 권한 없음).
+
 ### 6-7. 공식 공지 관리 이력
 
 | 테이블 | 컬럼 | 타입/제약 | 의미 |
@@ -1300,7 +1400,7 @@ A79는 007 RLS 세션에서 `author_id = app_current_user()`로 작성 글, `app
 | | action | TEXT / `NOT NULL`, A77 조치 5종 CHECK | 실제로 적용한 조치 |
 | | note | TEXT / `NOT NULL` | 운영자 처리 메모. 서비스 역할만 읽고 추가 가능 |
 
-- **1:1 방 재개설:** 차단 시 기존 방을 `closed`로 전환한다. 차단 해제 뒤에도 기존 방은 닫힌 채 유지하고, 다시 친구가 된 두 사람이 대화를 시작할 때 새 방을 만든다(A49·A50·A67). 016은 007의 전역 UNIQUE를 `status <> 'closed'` 부분 UNIQUE로 바꾼다. 닫힌 방의 키는 보존하고 닫히지 않은 방은 사용자 쌍당 한 개만 허용한다([기록 8](evidence/DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)·[기록 10](evidence/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)).
+- **1:1 방 재개설:** 차단 시 기존 방을 `closed`로 전환한다. 차단 해제 뒤에도 기존 방은 닫힌 채 유지하고, 다시 친구가 된 두 사람이 대화를 시작할 때 새 방을 만든다(A49·A50·A67). 016은 007의 전역 UNIQUE를 `status <> 'closed'` 부분 UNIQUE로 바꾼다. 닫힌 방의 키는 보존하고 닫히지 않은 방은 사용자 쌍당 한 개만 허용한다([기록 8](evidence/api-db/DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)·[기록 10](evidence/api-db/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)).
 - `chat_rooms`의 행 제약 `CHECK ((room_type = 'direct') = (direct_key IS NOT NULL))`, `CHECK (room_type <> 'friend_group' OR name IS NOT NULL)`, `CHECK (status = 'active' OR read_only_at IS NOT NULL OR status = 'closed')`.
 - `companion_posts`의 행 제약 `CHECK (approved_count BETWEEN 0 AND capacity)`, `CHECK (status NOT IN ('ended','cancelled') OR ended_at IS NOT NULL)`, `CHECK (hidden_at IS NULL OR hidden_by IS NOT NULL)`.
 - `companion_applications`의 행 제약 `CHECK (status = 'pending' OR decided_at IS NOT NULL)`. 부분 UNIQUE 인덱스 `uq_companion_applications_active`는 `status IN ('pending','approved','rejected')`인 행에서 `(post_id, applicant_id)`의 중복을 막는다.
@@ -1310,6 +1410,21 @@ A79는 007 RLS 세션에서 `author_id = app_current_user()`로 작성 글, `app
 - `reports`의 행 제약 `CHECK (status IN ('received','reviewing') OR (handled_by IS NOT NULL AND handled_at IS NOT NULL))`.
 - `chat_admin_access`의 `trg_chat_admin_access_append_only` 트리거가 열람 기록의 수정·삭제를 막는다.
 
+**회원 관리 이력 (039)** — 관리자 회원 관리 화면(`/api/v1/admin/members`)에서 역할·상태를 바꿀 때 남기는 기록이다.
+
+| 테이블 | 컬럼 | 타입/제약 | 의미 |
+|---|---|---|---|
+| **member_management_events** (039) | event_id | BIGINT / PK, IDENTITY | 처리 1건 |
+| | user_id | UUID / FK users NOT NULL | 대상 회원 |
+| | actor_id | UUID / FK users NOT NULL | 처리한 관리자 |
+| | action | TEXT / `CHECK IN ('role_changed','status_changed')` | 역할 변경·상태 변경 |
+| | previous_value / new_value | TEXT / NOT NULL | 바꾸기 전·후 값 |
+| | reason | TEXT / NOT NULL, 1–300자 | 처리 사유 |
+| | report_id | TEXT / FK reports, NULL | 신고를 처리하며 바꾼 경우 그 신고 |
+| | created_at | TIMESTAMPTZ / NOT NULL DEFAULT `statement_timestamp()` | 처리 시각 |
+
+- 인덱스 `member_management_events_user_idx (user_id, event_id DESC)`. RLS를 켜고 `noldaga_service`에 SELECT·INSERT만 준다.
+
 ### 6-9. 정기 작업 (026)
 
 | 테이블 | 컬럼 | 타입/제약 | 의미 |
@@ -1318,6 +1433,30 @@ A79는 007 RLS 세션에서 `author_id = app_current_user()`로 작성 글, `app
 | | last_success_slot | TIMESTAMPTZ / `NOT NULL` | 마지막으로 성공한 실행 회차. 같은 회차를 두 번 실행하지 않음. 실패하면 같은 회차 안에서 다시 실행할 때 재시도하고, 다음 회차로 넘어가면 그 회차만 실행(지난 실패 회차는 건너뜀) |
 
 - RLS를 켜고 `noldaga_service`에만 SELECT·INSERT·UPDATE를 준다(앱 역할 권한 없음). 실행기는 `python -m api.jobs.scheduler`(7-0).
+
+### 6-10. 축제 현장 기능 — 빙고 (034)
+
+A86–A89·A91·A92가 쓴다(API 설계문서 7-5). 판 하나는 3×3 칸이고, 체크는 칸마다 한 행이다.
+
+| 테이블 | 컬럼 | 타입/제약 | 의미 |
+|---|---|---|---|
+| **bingo_boards** (034) | board_id | TEXT / PK, `^bgb_` | 빙고판 |
+| | festival_id | TEXT / FK festivals NOT NULL | 어느 축제 |
+| | owner_id | UUID / FK users NOT NULL | 판을 만든 사람(마무리 권한) |
+| | room_id | TEXT / FK chat_rooms, NULL | 동행 방 판이면 그 방, 혼자 하는 판은 NULL |
+| | source | TEXT / `DEFAULT 'template' CHECK IN ('template','ai')` | 미션을 고른 방법 |
+| | cells | JSONB / NOT NULL, 길이 9인 배열 | 칸 9개(`kind`·`label`) |
+| | status | TEXT / `DEFAULT 'active' CHECK IN ('active','closed')` | 진행 중·마무리 |
+| | created_at / closed_at | TIMESTAMPTZ / `closed`면 closed_at NOT NULL | 만든 시각·마무리 시각 |
+| **bingo_marks** (034) | board_id | TEXT / PK, FK bingo_boards ON DELETE CASCADE | 어느 판 |
+| | cell_no | SMALLINT / PK, 0–8 | 칸 번호(가운데 4번은 자동) |
+| | marked_by | UUID / FK users, NULL | 체크한 사람(자동 체크는 NULL) |
+| | marked_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | 체크 시각 |
+| | near_venue | BOOLEAN / NULL | 확장용(반경 확인 결과만, 좌표는 저장 안 함) |
+
+- 부분 UNIQUE `uq_bingo_solo (festival_id, owner_id)`·`uq_bingo_room (festival_id, room_id)`는 `status='active'`인 판에만 적용한다 → 사람마다(혼자) 또는 방마다 진행 중인 판은 하나.
+- `PRIMARY KEY (board_id, cell_no)`라 같은 칸을 동시에 체크해도 한 행만 남는다.
+- 부스 확인 숫자용 041은 한태경 브랜치에서 작업 중이다. `main`에 병합되면 이 절에 더한다.
 
 ---
 ## 7. 관계·운영 규칙
@@ -1334,11 +1473,11 @@ A79는 007 RLS 세션에서 `author_id = app_current_user()`로 작성 글, `app
 | **성공 집계** | 경로 제공 성공 = `route_results.validation_status IN ('verified_basic','constraint_unverified','control_unverified')` 이고 제한 시간 안에 완료된 건. `accepted_count`는 성공에 넣지 않음 |
 | **장애 감지·복구 초기 SLO** | 귀가 조회 p95가 3초를 초과한 상태가 30초 이어지면 장애, 3초 이하가 5분 유지되면 복구. 숫자 확정은 [API 설계서 8-4](API_설계문서.md#8-4-제한값-기준표-단일-기준)절 규칙을 따름([API 설계서 5-9](API_설계문서.md#5-9-복구-시험-설계-감지부터-경로-제공-회복까지)·[8-4](API_설계문서.md#8-4-제한값-기준표-단일-기준)절) |
 | **사건 결과 1건** | `incident_outcomes.incident_id` PK → 사건당 최종 결과 하나. 시도별 결과는 `recovery_attempts`에만 |
-| **감사 기록 보존** | `incident_events`·`agent_runs`·`incident_diagnostics`·`recovery_plans`·`recovery_attempts`·`incident_outcomes`는 UPDATE/DELETE를 막고(RLS·트리거 6개, [기록 10](evidence/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T6) 추가만 허용. `incident_logs`는 `status`·`closed_at`만 바꿀 수 있고, 바꿀 때마다 `incident_events`에 이력을 남김 |
+| **감사 기록 보존** | `incident_events`·`agent_runs`·`incident_diagnostics`·`recovery_plans`·`recovery_attempts`·`incident_outcomes`는 UPDATE/DELETE를 막고(RLS·트리거 6개, [기록 10](evidence/api-db/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T6) 추가만 허용. `incident_logs`는 `status`·`closed_at`만 바꿀 수 있고, 바꿀 때마다 `incident_events`에 이력을 남김 |
 | **캐시 무효화** | 023은 승인·재검토·수동 종료 시 해당 축제의 DB 캐시를 즉시 만료시키고, 새 DB 캐시의 유효 시간을 다음 효력 전이로 제한한다. A04/A25는 같은 축제의 최신 통제 버전으로 v2 키를 만들어 이전 메모리 캐시와 진행 중인 조회의 재사용을 차단한다. 공통 공지는 모든 축제에 반영한다. |
 | **시간대** | 모든 시각은 TIMESTAMPTZ(UTC 저장), API에서 `+09:00`으로 변환. 시간대 없는 TIMESTAMP는 쓰지 않음 |
-| **ID 형식** | [03 문서 2](API_설계문서.md#2-공통-규칙-설계-원칙id-형식오류-형식--모든-api-공통)절과 같은 접두사를 CHECK로 강제(`fst_`·`rr_`·`inc_`·`diag_`·`rp_`·`ra_`·`sim_`·`ar_`·`run_`·`rv_`·`rt_`). 잘못된 형식은 DB가 거부([기록 10](evidence/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T7) |
-| **캐시·대체 경로 유효성** | `route_results.source_type`이 `cache`·`alternate`면 `validity_check`가 없으면 저장 거부(CHECK, [기록 10](evidence/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T8) |
+| **ID 형식** | [03 문서 2](API_설계문서.md#2-공통-규칙-설계-원칙id-형식오류-형식--모든-api-공통)절과 같은 접두사를 CHECK로 강제(`fst_`·`rr_`·`inc_`·`diag_`·`rp_`·`ra_`·`sim_`·`ar_`·`run_`·`rv_`·`rt_`). 잘못된 형식은 DB가 거부([기록 10](evidence/api-db/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T7) |
+| **캐시·대체 경로 유효성** | `route_results.source_type`이 `cache`·`alternate`면 `validity_check`가 없으면 저장 거부(CHECK, [기록 10](evidence/api-db/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T8) |
 | **확장 규칙 ** | 새 서비스 기능은 기존 테이블의 컬럼 의미를 바꾸지 않고 **새 테이블을 추가**한다(필요하면 `festivals`·`profiles`를 FK로 참조). 추가할 때 ERD·관계 표·RLS 표·DDL을 함께 고치고 문서 버전을 올린다. 위치 공유처럼 개인정보가 생기면 보존 기간·동의를 먼저 정한다 |
 
 | 항목 | 설계 |
@@ -1377,7 +1516,7 @@ A79는 007 RLS 세션에서 `author_id = app_current_user()`로 작성 글, `app
 | 외부 실시간 값(도착·돌발·날씨·혼잡·자전거) | `realtime_snapshots` / Redis `ext:*` | DB 7일 / Redis 30초–10분 | 행 삭제 / 키 자동 삭제 | 없음 | 화면은 최신값만 씀. 혼잡 예측 근거는 7일이면 충분 | 확정 |
 | 축제 검토 결정 | `festival_review_queue`·`festival_change_history` | 서비스 기간 | 축제 숨김 시 관련 행과 감사 이력 보존 | 결정·사유·처리자 ID·변경 전후 값 | FR-D12·D14, A24·A55·A56 | 설계 고정 |
 | 축제·공지·시설 | `festivals`·`official_notices`·`facilities` 등 | 서비스 기간(삭제 대신 숨김) | 원본에서 사라지면 `published_at`으로 숨김 | `festival_change_history` | FR-D10 관심·후기 연결 보존 | 설계 고정 |
-| 외부 원본 JSON(근거 파일) | 팀 문서함·GitHub `evidence/` | TMAP·카카오: **24시간 안 삭제 → 합성 예시**로 대체 / 공공데이터: 프로젝트 종료까지 | 원본 파일 | 호출 시각·조건·HTTP 상태·결과 코드 표([API 구현·검증 기록 10](evidence/API_구현_검증기록.md#10-실제-호출-근거-현재-확보분)절) | 약관 | 외부 고정 |
+| 외부 원본 JSON(근거 파일) | 팀 문서함·GitHub `evidence/` | TMAP·카카오: **24시간 안 삭제 → 합성 예시**로 대체 / 공공데이터: 프로젝트 종료까지 | 원본 파일 | 호출 시각·조건·HTTP 상태·결과 코드 표([API 구현·검증 기록 10](evidence/api-db/API_구현_검증기록.md#10-실제-호출-근거-현재-확보분)절) | 약관 | 외부 고정 |
 
 **(2) 사용자 입력·개인정보**
 
@@ -1449,7 +1588,7 @@ DB 접속 설정은 기존 환경을 사용한다. 저장소 루트에서 `bash 
 |---|---|
 | 기록 시점 | A80 탈퇴 트랜잭션이 **커밋된 뒤** 한 줄 추가(롤백된 탈퇴는 남기지 않음). 기록에 실패해도 탈퇴는 유지하고 서버 오류 로그를 남김 → 복원 때 운영자가 그 계정을 수동 확인 |
 | 내용 | `{"user_id", "deleted_at"}`만(이메일·닉네임 등 개인정보 없음), 한 줄에 하나(JSON Lines) |
-| 위치 | 설정 `WITHDRAWAL_LOG_PATH`의 파일. **DB 볼륨·DB 백업과 다른 저장 위치**여야 함(같은 곳이면 복원 때 함께 되돌아감). 실제 경로는 배포 환경마다 정하고 [DB 구현·검증 기록](evidence/DB_구현_검증기록.md)의 '진행 상태'에 적음 |
+| 위치 | 설정 `WITHDRAWAL_LOG_PATH`의 파일. **DB 볼륨·DB 백업과 다른 저장 위치**여야 함(같은 곳이면 복원 때 함께 되돌아감). 실제 경로는 배포 환경마다 정하고 [DB 구현·검증 기록](evidence/api-db/DB_구현_검증기록.md)의 '진행 상태'에 적음 |
 | 복원 절차 | (1) 백업 복원 → (2) `python -m api.jobs.reapply_withdrawals`(먼저 `--dry-run`으로 대상 수 확인) → (3) 서비스 재개. (2)는 기록의 계정마다 A80과 같은 정리를 다시 실행하고, 이미 `status='deleted'`인 계정과 없는 계정은 건너뜀(여러 번 실행해도 결과 같음) |
 | 보존 | `WITHDRAWAL_LOG_KEEP_DAYS`(기본 8일 = DB 백업 보존 7일 + 1일). 매일 06:00 정기 작업 `prune_withdrawal_log`가 지난 줄을 지움 |
 | 권한 | 서버 계정만 읽고 씀. 앱 사용자·에이전트에는 넘기지 않음 |
@@ -1466,7 +1605,7 @@ DB 접속 설정은 기존 환경을 사용한다. 저장소 루트에서 `bash 
 
 ### 7-1. 신규 테이블 (기획서 최신본 5.19 13개 + 신고·관리자 열람 기록 2개)
 
-> 기획서 13개와 신고·관리자 열람 기록 2개의 시험 범위와 결과는 [DB 구현·검증 기록 21절](evidence/DB_구현_검증기록.md#21-시험확인-상태-메모-설계서에서-옮김-1125)에 있다.
+> 기획서 13개와 신고·관리자 열람 기록 2개의 시험 범위와 결과는 [DB 구현·검증 기록 21절](evidence/api-db/DB_구현_검증기록.md#21-시험확인-상태-메모-설계서에서-옮김-1125)에 있다.
 
 **권한 정책** — 권한 정책의 RLS·GRANT(005·007)와 1:1 새 방 개설 규칙(016·021)을 따른다.
 
@@ -1504,7 +1643,7 @@ DB 접속 설정은 기존 환경을 사용한다. 저장소 루트에서 `bash 
 | 데이터 | 사용자 본인 | 다른 사용자 | 관리자 | 에이전트(LLM 포함) | 삭제·탈퇴·차단 뒤 | DB 행 접근 제한(RLS) ↔ 서버 검사 |
 |---|---|---|---|---|---|---|
 | 귀가 요청·결과(`route_requests`·`route_results`) | A05 요청 토큰으로 자기 요청만(로그인 여부 공통) | 불가 | 운영 지표(service 경유) | 경로 도구 결과만(좌표 원문 없음) | 장소 HMAC 해시와 TMAP 요약 최대 24시간 보관(7-0). 30일 뒤 행 삭제와 운영 정리 연동은 예정 | 메모리 모드는 메모리 토큰 비교. DB 모드(011)는 서비스 계정으로 토큰 해시 비교 |
-| 축제(`festivals`·`festival_sources`) | A02·A03은 승인·게시된 축제만(TourAPI `lclsSystm2=EV01`) | 같음 | 전체(검토 대기 포함) | API를 통해 승인·게시된 축제만 | 재수집에서 비축제 또는 미분류 공개 행은 검토 대기로 전환하고 게시 시각을 비움. 관리자 숨김 상태와 게시 시각은 보존 | 018 RLS와 서버 A02·A03은 `category='festival' AND source_class_level2='EV01' AND review_status='approved' AND published_at IS NOT NULL`을 적용. 010 원본 참조 정책은 같은 범위의 축제 행과 조인 |
+| 축제(`festivals`·`festival_sources`) | A02·A03은 승인·게시된 축제·공연·행사만(TourAPI `lclsSystm2` EV01–EV03, 031) | 같음 | 전체(검토 대기 포함) | API를 통해 승인·게시된 축제만 | 재수집에서 비축제 또는 미분류 공개 행은 검토 대기로 전환하고 게시 시각을 비움. 관리자 숨김 상태와 게시 시각은 보존 | 018 RLS와 서버 A02·A03은 `category='festival' AND source_class_level2='EV01' AND review_status='approved' AND published_at IS NOT NULL`을 적용했고, 031부터 `source_class_level2 IN ('EV01','EV02','EV03')`(category 조건 없음)으로 넓혔다. 010 원본 참조 정책은 같은 범위의 축제 행과 조인 |
 | 동행 채팅 메시지 | 참여 중인 방만 | 같은 방 참여자 | **신고된 메시지 1건만**. 방 신고는 방 정보·신고 사유로 처리. 메시지를 보여 주기 전에 `chat_admin_access`에 열람 이유를 기록(A77) | 넘기지 않음 | 동행 종료 3일 뒤 접근 차단·삭제(7-0), 탈퇴 시 작성자 표시 ‘알 수 없음’ | RLS: 방 멤버 함수(007). A77 서버가 열람 이유를 먼저 기록한 뒤 보여 줌. 열람 기록은 수정·삭제 불가(트리거) |
 | 가입 정보(출생연도·성별) | 본인 | 동행 글 작성자가 **대기·승인된 신청자만**(`app_applicant_profile`, 009) | 운영 필요 시 | 넘기지 않음 | 탈퇴 시 NULL(A80) | 함수 안 조건 = 서버 조건 |
 | 차단 관계 | 자기가 차단한 목록 | 서로 검색·신청 불가(닉네임 검색 양쪽 제외, 009). A60 동행 신청·A62 승인은 서비스 트랜잭션에서 양방향 차단 검사 | 신고 처리 때 | 넘기지 않음 | 차단 해제 시 차단 관계 삭제. 닫힌 1:1 방과 이전 대화는 열지 않으며, 새 대화는 새 방에서 시작 | `app_find_user_by_nickname`(009) |
@@ -1551,5 +1690,15 @@ SQL 원문은 아래 파일이 기준이다. 적용 순서는 번호 순이고, 
 | 026 | [`db/026_jobs.sql`](db/026_jobs.sql) | 정기 작업 성공 회차(`scheduled_job_runs`)·경로 요청 30일 보존 외래 키 |
 | 027 | [`db/027_src2.sql`](db/027_src2.sql) | 서울시 문화행사 2차 공급원 근거 칸 |
 | 028 | [`db/028_review-fix.sql`](db/028_review-fix.sql) | 경로 캐시 메타가 결과와 따로 만료되도록 외래 키 조정 |
+| 029 | [`db/029_rag-review.sql`](db/029_rag-review.sql) | RAG 공식 문서 승인·반려·대체 이력(`rag_document_events`, A83–A85) |
+| 030 | [`db/030_five_types.sql`](db/030_five_types.sql) | 맞춤 추천 5유형: 축제 원문(`festival_source_texts`)·판정 칸(`festival_tags` 확장) |
+| 031 | [`db/031_public_events.sql`](db/031_public_events.sql) | 공연·행사(EV02·EV03)도 공개 대상에 넣음, 바뀐 축제는 변경 이력에 기록 |
+| 032 | [`db/032_five_types_visible.sql`](db/032_five_types_visible.sql) | 5유형 판정 중 추천·조건부만 앱(A38)에 보이게 함 |
+| 033 | [`db/033_rag_document_provenance.sql`](db/033_rag_document_provenance.sql) | RAG 문서 키·근거 목록·재확인 기한(`doc_key`·`basis_sources`·`recheck_at`) |
+| 034 | [`db/034_festival_bingo.sql`](db/034_festival_bingo.sql) | 축제 빙고판·칸 체크(`bingo_boards`·`bingo_marks`, A86–A89) |
+| 035 | [`db/035_recovery_reservations.sql`](db/035_recovery_reservations.sql) | 복구 조치 예약(`recovery_reservations`)·계획 제출 기록·지표의 사건 연결 |
+| 036 | [`db/036_incident_agent_claims.sql`](db/036_incident_agent_claims.sql) | Agent 워커의 사건 선점(`incident_agent_claims`) |
 | 037 | [`db/037_five_types_v17.sql`](db/037_five_types_v17.sql) | 5유형 v1.7의 점수·충실도 NULL 허용, 보류 사유 추가, 최신 버전 노출 정책. [되돌리기](db/037_five_types_v17_down.sql)는 NULL 행이 남아 있으면 중단 |
+| 038 | [`db/038_recovery_retry_circuit.sql`](db/038_recovery_retry_circuit.sql) | 복구 조치 종류에 `bounded_retry`·`circuit_breaker` 추가 |
+| 039 | [`db/039_member_management.sql`](db/039_member_management.sql) | 관리자 회원 역할·상태 변경 이력(`member_management_events`) |
 - 004의 `festival_trends` 수집 범위와 컬럼은 6-4절과 017을 따른다. 010의 적용 이유(A03 `source_ref`를 앱 역할로 읽기 위해 공개 축제의 원본 번호 칸만 열고, 3절 (6) 역할 분리를 지킴)는 파일 머리 주석에 있다.

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { readableTextColor } from "../shared/canvasExport";
 import { coverRect, formatStamp } from "../frame/composeFrame";
-import { beatIndex, colorAt, effectiveBeatMs } from "./beat";
+import { COLOR_HOLD_BEATS, beatIndex, breathDelayMs, colorAt, colorPeriodMs, crowdBarOffsetMs, waveOffsetMs } from "./beat";
 import { syncClock } from "./clockSync";
 
 const PALETTE = ["#FFB547", "#FF6F91", "#7AA7FF", "#5EE0B5"];
@@ -20,9 +20,36 @@ describe("박자 → 색", () => {
     expect(colorAt(1200 * 5, 1200, PALETTE)).toBe(PALETTE[1]);
   });
 
-  it("B-3 움직임 줄이기 설정이면 2배 느리다", () => {
-    expect(effectiveBeatMs(1200, true)).toBe(2400);
-    expect(effectiveBeatMs(1200, false)).toBe(1200);
+  it("색은 박자 60번(3초 박자면 3분)마다 한 번만 바뀐다", () => {
+    const period = colorPeriodMs(3000);
+    expect(period).toBe(3000 * COLOR_HOLD_BEATS);
+    expect(colorAt(period - 1, period, PALETTE)).toBe(PALETTE[0]);
+    expect(colorAt(period, period, PALETTE)).toBe(PALETTE[1]);
+  });
+});
+
+describe("숨쉬기·객석 물결", () => {
+  it("늦게 켠 기기도 같은 밝기 위치에서 시작한다", () => {
+    // 박자 3초, 서버 시각이 박자 시작 후 1.2초 → 애니메이션을 1.2초 진행된 상태로 붙인다.
+    expect(breathDelayMs(30_000 + 1_200, 3000)).toBe(-1200);
+    expect(breathDelayMs(30_000, 3000)).toBe(0);
+    // 두 기기가 다른 시각에 켜도 (켠 시각 + 경과) 기준 위치가 같다.
+    const a = 30_000 + 500;
+    const b = a + 7 * 3000 + 400;
+    expect((-breathDelayMs(a, 3000) + 400) % 3000).toBe(-breathDelayMs(b, 3000));
+  });
+
+  it("자리마다 0.6초씩 늦게 밝아지고, 물결을 끄면 모두 같다", () => {
+    expect([0, 1, 2].map((s) => waveOffsetMs(s as 0 | 1 | 2))).toEqual([0, 600, 1200]);
+    expect(waveOffsetMs(null)).toBe(0);
+    const t = 90_000 + 2_000;
+    expect(breathDelayMs(t, 3000, waveOffsetMs(1))).toBe(-1400);
+  });
+
+  it("물결 그림의 각 자리 가운데 막대는 그 자리 휴대폰과 같은 순간에 밝아진다", () => {
+    expect([1, 4, 7].map(crowdBarOffsetMs)).toEqual([0, 600, 1200]);
+    const offsets = Array.from({ length: 9 }, (_, i) => crowdBarOffsetMs(i));
+    expect(offsets).toEqual([...offsets].sort((x, y) => x - y)); // 왼쪽부터 차례로
   });
 });
 

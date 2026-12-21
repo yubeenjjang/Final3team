@@ -5,8 +5,9 @@
 """
 import zlib
 
-# 색 전환은 1.2초에 한 번: 광과민성 기준(초당 3회 미만)보다 충분히 느리다.
-BEAT_MS = 1200
+# 숨쉬기 한 번(밝아졌다 어두워짐)이 3초. 깜빡임이 아니라 천천히 변해 광과민성 기준(초당 3회 미만)보다 한참 느리다.
+# 색은 화면에서 박자 60번(약 3분)마다 한 번만 바꾼다(frontend glow/beat.ts COLOR_HOLD_BEATS).
+BEAT_MS = 3000
 MIN_BEAT_MS = 400
 
 PALETTES: tuple[tuple[str, ...], ...] = (
