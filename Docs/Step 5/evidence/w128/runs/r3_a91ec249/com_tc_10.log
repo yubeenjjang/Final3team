@@ -1,0 +1,26 @@
+[  0.0s] === COM-TC-10 시작 (main 5f2a24a, 시험 묶음 nolw128) ===
+[  3.4s] 준비: A·B 1:1 방에 B 메시지 2건, B의 동행 글 1건, O는 운영자 역할
+[  3.4s] 1) A가 메시지·모집 글·회원 B 신고, 중복·본인·안 보이는 대상·비로그인
+[  3.5s]   └ 기록 1_submit: {"message":"201","post":"201","user":"201","duplicate_same_day":"409:REPORT_ALREADY_SUBMITTED","self":"400:VALIDATION_ERROR","outsider_U_message":"404:NOT_FOUND","anon":"401:UNAUTHORIZED","rows":"3"}
+[  3.5s] 2) 신고 목록·상세: 일반 사용자 A·U, 신고 대상 B, 비로그인, 운영자 O
+[  3.5s]   └ 기록 2a_forbidden: {"reporter_A":"403:FORBIDDEN","user_U":"403:FORBIDDEN","target_B":"403:FORBIDDEN","anon":"401:UNAUTHORIZED"}
+ERROR:  chat_admin_access 테이블은 추가만 할 수 있습니다
+CONTEXT:  PL/pgSQL function forbid_change() line 3 at RAISE
+[  3.6s]   └ 기록 2b_operator: {"list":"200 세 건 포함=true","detail":"200","status_after_open":"reviewing","message_body":"신고될 메시지","access_id":true,"access_log_rows":"0→1","access_log_delete":"거부: ERROR:  chat_admin_access 테이블은 추가만 할 수 있습니다"}
+[  3.6s] 3) O가 처리: 메시지 숨기기, 모집 글 숨기기, 회원 정지. 다시 처리·대상 다른 조치·일반 사용자 처리
+[  3.7s]   └ 기록 3a_hide_message: {"decide":"200 actioned","again":"403:FORBIDDEN","user_decide":"403:FORBIDDEN","wrong_action":"403:FORBIDDEN","a_history":["평범한 메시지"],"db_deleted_at":"t"}
+[  3.7s]   └ 기록 3b_hide_post: {"decide":"200 actioned","in_festival_list":false,"detail_U":"404:NOT_FOUND","apply_U":"404:NOT_FOUND"}
+[  3.8s]   └ 기록 3c_block_user: {"decide":"200 actioned","b_status":"disabled","b_login":"403:ACCOUNT_DISABLED","b_old_token":"401:UNAUTHORIZED","b_ws_send":401,"block_operator":"201"}
+[  3.9s]   └ 기록 3d_handled_record: {"status":"actioned","moderation":{"action":"hide_message","note":"욕설 확인","handled_by":"657b8e5e-55dc-49d2-aaca-b4830f65060e","handler_name":"o10mxwuzmj6","handled_at":"2026-12-21T05:53:19.125230Z"},"db":"actioned|hide_message|욕설 확인|t"}
+[  3.9s] 4) W가 만든 단체방(A·U 초대, A 먼저 수락)과 W의 동행 글 준비 → W 화면에서 탈퇴
+[ 11.4s]   └ 기록 4_withdraw: {"after_page":"/","user":"deleted|f|t","profile":"NULL|NULL|NULL","friends_rows":"0","group_members":"W:member:left,A:owner:joined,U:member:joined","w_post":"cancelled","login_again":"401:INVALID_CREDENTIALS","old_token":"401:UNAUTHORIZED","a_sees_w_message":["(이름 없음):탈퇴 전 W 메시지"],"a_friends_list_has_w":false}
+[ 11.4s] 5) 보존 경계: 동행방 3개(read_only_at 72시간-1분/72시간/72시간+1분), 친구 1:1 방 메시지 3건(30일-1분/30일/30일+1분)+새 메시지
+[ 22.2s]   └ 기록 5a_before_job: {"db":{"동행_keep":"true,-","동행_edge":"true,-","동행_old":"true,-","친구_old":"true,-","친구_edge":"true,-","친구_keep":"true,-","친구_new":"true,-"},"api_U":{"동행":{"keep":["새 참여자가 동행에 합류했어요.","동행 keep 메시지"],"edge":[],"old":[]},"친구":["3:친구 keep 메시지","4:친구 new 메시지"]}}
+[ 22.7s]   └ 기록 5b_job1: {"out":"purge_chat status=ok messages=9 notifications=0"}
+[ 23.0s]   └ 기록 5c_after_job: {"db":{"동행_keep":"true,-","동행_edge":"false,05:53:38.075296","동행_old":"false,05:53:38.075296","친구_old":"false,05:53:38.075296","친구_edge":"false,05:53:38.075296","친구_keep":"true,-","친구_new":"true,-"},"api_U":{"동행":{"keep":["새 참여자가 동행에 합류했어요.","동행 keep 메시지"],"edge":[],"old":[]},"친구":["3:친구 keep 메시지","4:친구 new 메시지"]},"api_A_friend":["3:친구 keep 메시지","4:친구 new 메시지"],"seq_order":"1x,2x,3o,4o"}
+[ 25.4s]   └ 기록 5d_job2: {"out":"purge_chat status=ok messages=0 notifications=0","deleted_at_unchanged":true}
+[ 25.4s]   └ 기록 5e_report_expired_message: {"submit":"404:NOT_FOUND","admin_body":"신고 불가"}
+[ 25.4s] 6) 운영자 O로 관리자 화면 신고 목록·상세
+[ 32.8s]   └ 기록 6_admin_ui: {"url":"/admin/reports","text":""}
+[ 43.8s]   └ 기록 6b_operator_other_pages: {"landed":{"/admin/members":"/admin/reports","/admin/operations":"/admin/reports","/admin/festival-management":"/admin/reports","/admin/audit-logs":"/admin/reports"},"menu":"ADMIN CONSOLE 관리자 세션으로 접속 서비스 관리 신고 관리 놀다가 홈 로그아웃"}
+[ 44.0s] === COM-TC-10 끝. 결과 파일: com10_result.json ===
