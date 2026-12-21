@@ -1,0 +1,1595 @@
+{
+  "quota_before": {
+    "route": {},
+    "crowd": {
+      "seoul_citydata": 2
+    },
+    "info": {}
+  },
+  "quota_after": {
+    "route": {
+      "kakao": 5,
+      "kakao_walk": 4
+    },
+    "crowd": {
+      "seoul_citydata": 6
+    },
+    "info": {}
+  },
+  "facilities": [
+    {
+      "facility_id": "2534",
+      "name": "광화문(세종문화회관)",
+      "mode": "subway",
+      "lat": 37.571525,
+      "lng": 126.97717,
+      "distance_m": 274,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "0151",
+      "name": "시청",
+      "mode": "subway",
+      "lat": 37.565715,
+      "lng": 126.977088,
+      "distance_m": 376,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "0152",
+      "name": "종각",
+      "mode": "subway",
+      "lat": 37.570161,
+      "lng": 126.982923,
+      "distance_m": 485,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "0202",
+      "name": "을지로입구",
+      "mode": "subway",
+      "lat": 37.566014,
+      "lng": 126.982618,
+      "distance_m": 559,
+      "area_code": "POI003",
+      "area_name": "명동 관광특구",
+      "area_distance_m": 0.0,
+      "mapping_reason": null,
+      "crowd_level": "보통",
+      "observed_at": "2026-12-21T09:15:00+09:00",
+      "fresh": true,
+      "observation_reason": null
+    },
+    {
+      "facility_id": "0201",
+      "name": "시청",
+      "mode": "subway",
+      "lat": 37.563588,
+      "lng": 126.975411,
+      "distance_m": 639,
+      "area_code": "POI009",
+      "area_name": "광화문·덕수궁",
+      "area_distance_m": 0.0,
+      "mapping_reason": null,
+      "crowd_level": "약간 붐빔",
+      "observed_at": "2026-12-21T09:15:00+09:00",
+      "fresh": true,
+      "observation_reason": null
+    },
+    {
+      "facility_id": "0317",
+      "name": "경복궁(정부서울청사)",
+      "mode": "subway",
+      "lat": 37.575762,
+      "lng": 126.97353,
+      "distance_m": 824,
+      "area_code": "POI067",
+      "area_name": "서촌",
+      "area_distance_m": 21.862112706423,
+      "mapping_reason": null,
+      "crowd_level": "여유",
+      "observed_at": "2026-12-21T09:15:00+09:00",
+      "fresh": true,
+      "observation_reason": null
+    },
+    {
+      "facility_id": "101000338",
+      "name": "청계광장",
+      "mode": "bus",
+      "lat": 37.569011,
+      "lng": 126.978207,
+      "distance_m": 54.2,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "101000316",
+      "name": "광화문",
+      "mode": "bus",
+      "lat": 37.5689435666,
+      "lng": 126.97688533,
+      "distance_m": 64.8,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "101000226",
+      "name": "광화문",
+      "mode": "bus",
+      "lat": 37.5687990002,
+      "lng": 126.976906787,
+      "distance_m": 68.5,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "101900009",
+      "name": "조선일보",
+      "mode": "bus",
+      "lat": 37.5687339805,
+      "lng": 126.976883066,
+      "distance_m": 73.8,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "100000034",
+      "name": "광화문역6번출구.광화문빌딩",
+      "mode": "bus",
+      "lat": 37.5695035518,
+      "lng": 126.976863742,
+      "distance_m": 80.4,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "101000039",
+      "name": "서울신문사",
+      "mode": "bus",
+      "lat": 37.5683632936,
+      "lng": 126.977364705,
+      "distance_m": 81.9,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "101000286",
+      "name": "시청.서울신문사",
+      "mode": "bus",
+      "lat": 37.568299316,
+      "lng": 126.977364724,
+      "distance_m": 88.8,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "101000275",
+      "name": "광화문코리아나호텔",
+      "mode": "bus",
+      "lat": 37.5684013914,
+      "lng": 126.97690745,
+      "distance_m": 96.7,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "100000385",
+      "name": "광화문역",
+      "mode": "bus",
+      "lat": 37.5702396638,
+      "lng": 126.977880299,
+      "distance_m": 131.4,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "100000025",
+      "name": "광화문역6번출구",
+      "mode": "bus",
+      "lat": 37.5700448348,
+      "lng": 126.97640724,
+      "distance_m": 150.4,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "100000178",
+      "name": "광화문역",
+      "mode": "bus",
+      "lat": 37.5698777913,
+      "lng": 126.976155195,
+      "distance_m": 155.5,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "100000384",
+      "name": "광화문역",
+      "mode": "bus",
+      "lat": 37.5701416811,
+      "lng": 126.976353442,
+      "distance_m": 161.5,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "101900006",
+      "name": "시청역1호선.서울시청",
+      "mode": "bus",
+      "lat": 37.5673960903,
+      "lng": 126.977339075,
+      "distance_m": 188.0,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "100000030",
+      "name": "광화문역7번출구",
+      "mode": "bus",
+      "lat": 37.570365,
+      "lng": 126.975837,
+      "distance_m": 211.3,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "100000361",
+      "name": "광화문",
+      "mode": "bus",
+      "lat": 37.5699344106,
+      "lng": 126.975426123,
+      "distance_m": 214.3,
+      "area_code": "POI009",
+      "area_name": "광화문·덕수궁",
+      "area_distance_m": 0.0,
+      "mapping_reason": null,
+      "crowd_level": "약간 붐빔",
+      "observed_at": "2026-12-21T09:15:00+09:00",
+      "fresh": true,
+      "observation_reason": null
+    },
+    {
+      "facility_id": "100000077",
+      "name": "서린동.SK서린빌딩",
+      "mode": "bus",
+      "lat": 37.5692639006,
+      "lng": 126.980094789,
+      "distance_m": 221.5,
+      "area_code": "POI006",
+      "area_name": "종로·청계 관광특구",
+      "area_distance_m": 0.0,
+      "mapping_reason": null,
+      "crowd_level": "여유",
+      "observed_at": "2026-12-21T09:15:00+09:00",
+      "fresh": true,
+      "observation_reason": null
+    },
+    {
+      "facility_id": "100000329",
+      "name": "광화문",
+      "mode": "bus",
+      "lat": 37.5703374879,
+      "lng": 126.975569498,
+      "distance_m": 227.4,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "100000175",
+      "name": "광화문",
+      "mode": "bus",
+      "lat": 37.5703903277,
+      "lng": 126.975256162,
+      "distance_m": 253.2,
+      "area_code": "POI009",
+      "area_name": "광화문·덕수궁",
+      "area_distance_m": 0.0,
+      "mapping_reason": null,
+      "crowd_level": "약간 붐빔",
+      "observed_at": "2026-12-21T09:15:00+09:00",
+      "fresh": true,
+      "observation_reason": null
+    },
+    {
+      "facility_id": "100000093",
+      "name": "종로1가",
+      "mode": "bus",
+      "lat": 37.5699857899,
+      "lng": 126.980325715,
+      "distance_m": 261.2,
+      "area_code": "POI006",
+      "area_name": "종로·청계 관광특구",
+      "area_distance_m": 0.0,
+      "mapping_reason": null,
+      "crowd_level": "여유",
+      "observed_at": "2026-12-21T09:15:00+09:00",
+      "fresh": true,
+      "observation_reason": null
+    },
+    {
+      "facility_id": "100000330",
+      "name": "종로1가",
+      "mode": "bus",
+      "lat": 37.57037,
+      "lng": 126.980129,
+      "distance_m": 265.6,
+      "area_code": "POI006",
+      "area_name": "종로·청계 관광특구",
+      "area_distance_m": 13.100005220108287,
+      "mapping_reason": null,
+      "crowd_level": "여유",
+      "observed_at": "2026-12-21T09:15:00+09:00",
+      "fresh": true,
+      "observation_reason": null
+    },
+    {
+      "facility_id": "100000095",
+      "name": "종로1가",
+      "mode": "bus",
+      "lat": 37.5704,
+      "lng": 126.980187,
+      "distance_m": 271.7,
+      "area_code": "POI006",
+      "area_name": "종로·청계 관광특구",
+      "area_distance_m": 16.480893237982514,
+      "mapping_reason": null,
+      "crowd_level": "여유",
+      "observed_at": "2026-12-21T09:15:00+09:00",
+      "fresh": true,
+      "observation_reason": null
+    },
+    {
+      "facility_id": "100000331",
+      "name": "종로1가",
+      "mode": "bus",
+      "lat": 37.569954334,
+      "lng": 126.980826099,
+      "distance_m": 301.3,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "100900176",
+      "name": "KT광화문지사",
+      "mode": "bus",
+      "lat": 37.5719202128,
+      "lng": 126.977397234,
+      "distance_m": 316.1,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    },
+    {
+      "facility_id": "101000227",
+      "name": "시청.덕수궁",
+      "mode": "bus",
+      "lat": 37.566254,
+      "lng": 126.976921,
+      "distance_m": 319.0,
+      "area_code": null,
+      "area_name": null,
+      "area_distance_m": 0.0,
+      "mapping_reason": "competing_areas",
+      "crowd_level": null,
+      "observed_at": null,
+      "fresh": false,
+      "observation_reason": "not_queried"
+    }
+  ],
+  "runs": [
+    {
+      "direction": "visit",
+      "http_status": 200,
+      "elapsed_ms": 3525,
+      "facility_outcomes": [
+        {
+          "candidate_id": "c6",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "route_name_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c2",
+          "mode": "subway",
+          "facility_name": "광화문(세종문화회관)",
+          "facility_reason": null,
+          "identified": true,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c1",
+          "mode": "subway",
+          "facility_name": "을지로입구",
+          "facility_reason": null,
+          "identified": true,
+          "festival_walk_connected": true,
+          "full_route_connected": true
+        },
+        {
+          "candidate_id": "c3",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c4",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c5",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c8",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c7",
+          "mode": "subway",
+          "facility_name": "광화문(세종문화회관)",
+          "facility_reason": null,
+          "identified": true,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c12",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c10",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c11",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c13",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        }
+      ],
+      "facility_identified_count": 3,
+      "festival_walk_connected_count": 1,
+      "full_route_connected_count": 1,
+      "recommendation_types": [
+        "accessible",
+        "fastest",
+        "fewest_transfers",
+        "less_crowded",
+        "min_walk"
+      ],
+      "less_crowded_recommendation": {
+        "candidate_id": null,
+        "status": "insufficient",
+        "reason": "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요."
+      },
+      "score_version": null,
+      "crowd_status": null,
+      "nearby_diagnostics": {
+        "walk_targets": [
+          {
+            "candidate_id": "c1",
+            "mode": "subway",
+            "facility_id": "0202",
+            "area_code": "POI003"
+          }
+        ],
+        "walk_api_calls": 2,
+        "transit_api_calls": 2,
+        "supplement_attempts": [
+          {
+            "facility_mode": "bus",
+            "facility_id": "100000077",
+            "reason": "target_facility_mismatch",
+            "transit_candidates": 9,
+            "facility_match_count": 0,
+            "walk_attempts": 0,
+            "candidate_diagnostics": [
+              {
+                "candidate_id": "c1",
+                "reason": "target_facility_mismatch"
+              },
+              {
+                "candidate_id": "c2",
+                "reason": "target_facility_mismatch"
+              },
+              {
+                "candidate_id": "c3",
+                "reason": "stop_sequence_unmatched"
+              },
+              {
+                "candidate_id": "c4",
+                "reason": "stop_sequence_unmatched"
+              },
+              {
+                "candidate_id": "c5",
+                "reason": "stop_sequence_unmatched"
+              },
+              {
+                "candidate_id": "c6",
+                "reason": "stop_sequence_unmatched"
+              },
+              {
+                "candidate_id": "c7",
+                "reason": "stop_sequence_unmatched"
+              },
+              {
+                "candidate_id": "c8",
+                "reason": "stop_sequence_unmatched"
+              },
+              {
+                "candidate_id": "c10",
+                "reason": "stop_sequence_unmatched"
+              }
+            ]
+          },
+          {
+            "facility_mode": "subway",
+            "facility_id": "0317",
+            "reason": "detour_exceeded",
+            "transit_candidates": 10,
+            "facility_match_count": 1,
+            "walk_attempts": 1,
+            "candidate_diagnostics": [
+              {
+                "candidate_id": "c1",
+                "reason": "detour_exceeded",
+                "walk_source": "api"
+              }
+            ]
+          }
+        ],
+        "facility_count": 30,
+        "mapped_count": 9,
+        "observed_count": 9
+      },
+      "route_status": "ready",
+      "provider": "kakao",
+      "candidate_count": 12,
+      "decision_status": "insufficient",
+      "decision_reason": "insufficient_connected_facilities",
+      "nearby_timing_ms": {
+        "discovery": 243.2,
+        "mapping": 189.9,
+        "citydata": 338.1,
+        "walk": 116.1,
+        "supplement": 1075.7,
+        "connection": 46.4,
+        "total": 2009.5
+      },
+      "v2_diagnostics": null,
+      "selected_candidate_id": null,
+      "selected_facility": null,
+      "evaluations": [
+        {
+          "candidate_id": "c1",
+          "duration_min": 40,
+          "facility": {
+            "facility_id": "0202",
+            "name": "을지로입구",
+            "lat": 37.566014,
+            "lng": 126.982618,
+            "line": "2호선",
+            "direction": [
+              "0216",
+              "0202"
+            ],
+            "status": "identified",
+            "mode": "subway",
+            "role": "alight",
+            "distance_m": 558.7
+          },
+          "area_code": "POI003",
+          "area_name": "명동 관광특구",
+          "level": "보통",
+          "observed_at": "2026-12-21T09:15:00+09:00",
+          "reason": "observed",
+          "facility_diagnostic": null,
+          "walk_diagnostic": {
+            "last": {
+              "status": "added",
+              "reason": null,
+              "source": "api",
+              "distance_m": 747,
+              "duration_min": 12
+            }
+          }
+        },
+        {
+          "candidate_id": "c2",
+          "duration_min": 39,
+          "facility": {
+            "facility_id": "2534",
+            "name": "광화문(세종문화회관)",
+            "lat": 37.571525,
+            "lng": 126.97717,
+            "line": "5호선",
+            "direction": [
+              "2536",
+              "2534"
+            ],
+            "status": "identified",
+            "mode": "subway",
+            "role": "alight",
+            "distance_m": 274.3
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "unobserved_facility",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c3",
+          "duration_min": 40,
+          "facility": {
+            "status": "facility_unverified",
+            "reason": "stop_sequence_unmatched",
+            "diagnostic": {
+              "category": "stop_names_or_version_unresolved",
+              "matching_routes": 1,
+              "forward_gapped_routes": 0,
+              "reverse_gapped_routes": 0
+            }
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "facility_unverified",
+          "facility_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c4",
+          "duration_min": 41,
+          "facility": {
+            "status": "facility_unverified",
+            "reason": "stop_sequence_unmatched",
+            "diagnostic": {
+              "category": "stop_names_or_version_unresolved",
+              "matching_routes": 1,
+              "forward_gapped_routes": 0,
+              "reverse_gapped_routes": 0
+            }
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "facility_unverified",
+          "facility_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c5",
+          "duration_min": 43,
+          "facility": {
+            "status": "facility_unverified",
+            "reason": "stop_sequence_unmatched",
+            "diagnostic": {
+              "category": "stop_names_or_version_unresolved",
+              "matching_routes": 1,
+              "forward_gapped_routes": 0,
+              "reverse_gapped_routes": 0
+            }
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "facility_unverified",
+          "facility_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c6",
+          "duration_min": 37,
+          "facility": {
+            "status": "facility_unverified",
+            "reason": "route_name_unmatched",
+            "diagnostic": {
+              "category": "route_name_unmatched",
+              "matching_routes": 0
+            }
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "facility_unverified",
+          "facility_diagnostic": {
+            "category": "route_name_unmatched",
+            "matching_routes": 0
+          },
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c7",
+          "duration_min": 49,
+          "facility": null,
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "detour_exceeded",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c8",
+          "duration_min": 46,
+          "facility": {
+            "status": "facility_unverified",
+            "reason": "stop_sequence_unmatched",
+            "diagnostic": {
+              "category": "stop_names_or_version_unresolved",
+              "matching_routes": 1,
+              "forward_gapped_routes": 0,
+              "reverse_gapped_routes": 0
+            }
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "facility_unverified",
+          "facility_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c10",
+          "duration_min": 72,
+          "facility": null,
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "detour_exceeded",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c11",
+          "duration_min": 72,
+          "facility": null,
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "detour_exceeded",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c12",
+          "duration_min": 71,
+          "facility": null,
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "detour_exceeded",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c13",
+          "duration_min": 75,
+          "facility": null,
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "detour_exceeded",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        }
+      ],
+      "v2_status": null,
+      "error_code": null,
+      "provider_calls": [
+        {
+          "endpoint": "transit",
+          "elapsed_ms": 636.5
+        },
+        {
+          "endpoint": "walk",
+          "elapsed_ms": 109.0
+        },
+        {
+          "endpoint": "transit",
+          "elapsed_ms": 461.8
+        },
+        {
+          "endpoint": "transit",
+          "elapsed_ms": 422.0
+        },
+        {
+          "endpoint": "walk",
+          "elapsed_ms": 94.0
+        }
+      ],
+      "citydata_lookups": [
+        "POI003",
+        "POI009",
+        "POI067",
+        "POI006"
+      ],
+      "time_audit": [
+        {
+          "query_index": 2,
+          "candidate_id": "c1",
+          "provider_total_min": 36,
+          "added_walk_min": 20,
+          "combined_min": 56,
+          "baseline_fastest_min": 37,
+          "detour_min": 19,
+          "detour_ratio": 1.5135
+        }
+      ],
+      "baseline_fastest_min": 37,
+      "v2_call_count": 0,
+      "quota_after": {
+        "route": {
+          "kakao": 3,
+          "kakao_walk": 2
+        },
+        "crowd": {
+          "seoul_citydata": 6
+        },
+        "info": {}
+      }
+    },
+    {
+      "direction": "return",
+      "http_status": 200,
+      "elapsed_ms": 1501,
+      "facility_outcomes": [
+        {
+          "candidate_id": "c6",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c3",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c2",
+          "mode": "subway",
+          "facility_name": "광화문(세종문화회관)",
+          "facility_reason": null,
+          "identified": true,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c1",
+          "mode": "subway",
+          "facility_name": "을지로입구",
+          "facility_reason": null,
+          "identified": true,
+          "festival_walk_connected": true,
+          "full_route_connected": true
+        },
+        {
+          "candidate_id": "c5",
+          "mode": "bus",
+          "facility_name": "광화문역6번출구",
+          "facility_reason": null,
+          "identified": true,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c4",
+          "mode": "bus",
+          "facility_name": "광화문역6번출구",
+          "facility_reason": null,
+          "identified": true,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c7",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "route_name_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c13",
+          "mode": "bus",
+          "facility_name": "서린동.SK서린빌딩",
+          "facility_reason": null,
+          "identified": true,
+          "festival_walk_connected": true,
+          "full_route_connected": true
+        },
+        {
+          "candidate_id": "c8",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c9",
+          "mode": "subway",
+          "facility_name": "광화문(세종문화회관)",
+          "facility_reason": null,
+          "identified": true,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c10",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c11",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        },
+        {
+          "candidate_id": "c12",
+          "mode": null,
+          "facility_name": null,
+          "facility_reason": "stop_sequence_unmatched",
+          "identified": false,
+          "festival_walk_connected": false,
+          "full_route_connected": false
+        }
+      ],
+      "facility_identified_count": 6,
+      "festival_walk_connected_count": 2,
+      "full_route_connected_count": 2,
+      "recommendation_types": [
+        "accessible",
+        "fastest",
+        "fewest_transfers",
+        "less_crowded",
+        "min_walk"
+      ],
+      "less_crowded_recommendation": {
+        "candidate_id": "c13",
+        "status": "available",
+        "crowd_advantage": true,
+        "selection_basis": "lower_crowd_level",
+        "reason": "축제 주변 승하차 시설의 관측 구역 중 혼잡 등급이 더 낮은 경로예요."
+      },
+      "score_version": null,
+      "crowd_status": null,
+      "nearby_diagnostics": {
+        "walk_targets": [
+          {
+            "candidate_id": "c1",
+            "mode": "subway",
+            "facility_id": "0202",
+            "area_code": "POI003"
+          }
+        ],
+        "walk_api_calls": 2,
+        "transit_api_calls": 1,
+        "supplement_attempts": [
+          {
+            "facility_mode": "bus",
+            "facility_id": "100000077",
+            "reason": "connected",
+            "transit_candidates": 13,
+            "facility_match_count": 1,
+            "walk_attempts": 1,
+            "candidate_diagnostics": [
+              {
+                "candidate_id": "c1",
+                "reason": "target_facility_mismatch"
+              },
+              {
+                "candidate_id": "c2",
+                "reason": "connected",
+                "walk_source": "api"
+              }
+            ]
+          }
+        ],
+        "facility_count": 30,
+        "mapped_count": 9,
+        "observed_count": 9
+      },
+      "route_status": "ready",
+      "provider": "kakao",
+      "candidate_count": 13,
+      "decision_status": "recommended",
+      "decision_reason": "lowest_level_then_duration",
+      "nearby_timing_ms": {
+        "discovery": 240.1,
+        "mapping": 211.0,
+        "citydata": 1.7,
+        "walk": 147.9,
+        "supplement": 450.1,
+        "connection": 64.6,
+        "total": 1115.4
+      },
+      "v2_diagnostics": null,
+      "selected_candidate_id": "c13",
+      "selected_facility": {
+        "facility_id": "100000077",
+        "name": "서린동.SK서린빌딩",
+        "lat": 37.5692639006,
+        "lng": 126.980094789,
+        "route_id": "100100338",
+        "line": "7018",
+        "direction": [
+          "100000077",
+          "100000023"
+        ],
+        "status": "identified",
+        "mode": "bus",
+        "role": "board",
+        "distance_m": 221.5
+      },
+      "evaluations": [
+        {
+          "candidate_id": "c1",
+          "duration_min": 40,
+          "facility": {
+            "facility_id": "0202",
+            "name": "을지로입구",
+            "lat": 37.566014,
+            "lng": 126.982618,
+            "line": "2호선",
+            "direction": [
+              "0202",
+              "0216"
+            ],
+            "status": "identified",
+            "mode": "subway",
+            "role": "board",
+            "distance_m": 558.7
+          },
+          "area_code": "POI003",
+          "area_name": "명동 관광특구",
+          "level": "보통",
+          "observed_at": "2026-12-21T09:15:00+09:00",
+          "reason": "observed",
+          "facility_diagnostic": null,
+          "walk_diagnostic": {
+            "first": {
+              "status": "added",
+              "reason": null,
+              "source": "api",
+              "distance_m": 821,
+              "duration_min": 13
+            }
+          }
+        },
+        {
+          "candidate_id": "c2",
+          "duration_min": 39,
+          "facility": {
+            "facility_id": "2534",
+            "name": "광화문(세종문화회관)",
+            "lat": 37.571525,
+            "lng": 126.97717,
+            "line": "5호선",
+            "direction": [
+              "2534",
+              "2536"
+            ],
+            "status": "identified",
+            "mode": "subway",
+            "role": "board",
+            "distance_m": 274.3
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "unobserved_facility",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c3",
+          "duration_min": 38,
+          "facility": {
+            "status": "facility_unverified",
+            "reason": "stop_sequence_unmatched",
+            "diagnostic": {
+              "category": "stop_names_or_version_unresolved",
+              "matching_routes": 1,
+              "forward_gapped_routes": 0,
+              "reverse_gapped_routes": 0
+            }
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "facility_unverified",
+          "facility_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c4",
+          "duration_min": 42,
+          "facility": {
+            "facility_id": "100000025",
+            "name": "광화문역6번출구",
+            "lat": 37.5700448348,
+            "lng": 126.97640724,
+            "route_id": "100100085",
+            "line": "600",
+            "direction": [
+              "100000025",
+              "101000035"
+            ],
+            "status": "identified",
+            "mode": "bus",
+            "role": "board",
+            "distance_m": 150.4
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "unobserved_facility",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c5",
+          "duration_min": 42,
+          "facility": {
+            "facility_id": "100000025",
+            "name": "광화문역6번출구",
+            "lat": 37.5700448348,
+            "lng": 126.97640724,
+            "route_id": "100100339",
+            "line": "7019",
+            "direction": [
+              "100000025",
+              "101000038"
+            ],
+            "status": "identified",
+            "mode": "bus",
+            "role": "board",
+            "distance_m": 150.4
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "unobserved_facility",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c6",
+          "duration_min": 37,
+          "facility": {
+            "status": "facility_unverified",
+            "reason": "stop_sequence_unmatched",
+            "diagnostic": {
+              "category": "stop_names_or_version_unresolved",
+              "matching_routes": 1,
+              "forward_gapped_routes": 0,
+              "reverse_gapped_routes": 0
+            }
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "facility_unverified",
+          "facility_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c7",
+          "duration_min": 42,
+          "facility": {
+            "status": "facility_unverified",
+            "reason": "route_name_unmatched",
+            "diagnostic": {
+              "category": "route_name_unmatched",
+              "matching_routes": 0
+            }
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "facility_unverified",
+          "facility_diagnostic": {
+            "category": "route_name_unmatched",
+            "matching_routes": 0
+          },
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c8",
+          "duration_min": 46,
+          "facility": {
+            "status": "facility_unverified",
+            "reason": "stop_sequence_unmatched",
+            "diagnostic": {
+              "category": "stop_names_or_version_unresolved",
+              "matching_routes": 1,
+              "forward_gapped_routes": 0,
+              "reverse_gapped_routes": 0
+            }
+          },
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "facility_unverified",
+          "facility_diagnostic": {
+            "category": "stop_names_or_version_unresolved",
+            "matching_routes": 1,
+            "forward_gapped_routes": 0,
+            "reverse_gapped_routes": 0
+          },
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c9",
+          "duration_min": 49,
+          "facility": null,
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "detour_exceeded",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c10",
+          "duration_min": 75,
+          "facility": null,
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "detour_exceeded",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c11",
+          "duration_min": 75,
+          "facility": null,
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "detour_exceeded",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c12",
+          "duration_min": 79,
+          "facility": null,
+          "area_code": null,
+          "area_name": null,
+          "level": null,
+          "observed_at": null,
+          "reason": "detour_exceeded",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        },
+        {
+          "candidate_id": "c13",
+          "duration_min": 44,
+          "facility": {
+            "facility_id": "100000077",
+            "name": "서린동.SK서린빌딩",
+            "lat": 37.5692639006,
+            "lng": 126.980094789,
+            "route_id": "100100338",
+            "line": "7018",
+            "direction": [
+              "100000077",
+              "100000023"
+            ],
+            "status": "identified",
+            "mode": "bus",
+            "role": "board",
+            "distance_m": 221.5
+          },
+          "area_code": "POI006",
+          "area_name": "종로·청계 관광특구",
+          "level": "여유",
+          "observed_at": "2026-12-21T09:15:00+09:00",
+          "reason": "observed",
+          "facility_diagnostic": null,
+          "walk_diagnostic": null
+        }
+      ],
+      "v2_status": null,
+      "error_code": null,
+      "provider_calls": [
+        {
+          "endpoint": "transit",
+          "elapsed_ms": 323.3
+        },
+        {
+          "endpoint": "walk",
+          "elapsed_ms": 133.8
+        },
+        {
+          "endpoint": "transit",
+          "elapsed_ms": 302.6
+        },
+        {
+          "endpoint": "walk",
+          "elapsed_ms": 116.1
+        }
+      ],
+      "citydata_lookups": [
+        "POI003",
+        "POI009",
+        "POI067",
+        "POI006"
+      ],
+      "time_audit": [
+        {
+          "query_index": 1,
+          "candidate_id": "c2",
+          "provider_total_min": 38,
+          "added_walk_min": 6,
+          "combined_min": 44,
+          "baseline_fastest_min": 37,
+          "detour_min": 7,
+          "detour_ratio": 1.1892
+        }
+      ],
+      "baseline_fastest_min": 37,
+      "v2_call_count": 0,
+      "quota_after": {
+        "route": {
+          "kakao": 5,
+          "kakao_walk": 4
+        },
+        "crowd": {
+          "seoul_citydata": 6
+        },
+        "info": {}
+      }
+    }
+  ],
+  "startup": {
+    "bis_shared_cache": true,
+    "bis_prewarm_ms": 6677.0,
+    "subway_facilities": 6,
+    "bus_facilities": 24,
+    "limits": {
+      "kakao": 6,
+      "kakao_walk": 4,
+      "seoul_citydata": 18
+    }
+  }
+}

@@ -152,10 +152,11 @@ def _rejected_endpoint_gap_m(body: object, target: tuple[float, float], *, first
 def enrich_access_walks(
     candidates: list[dict[str, object]], origin: tuple[float, float], destination: tuple[float, float],
     get: Callable[[str, dict[str, float]], dict[str, Any]], quota: QuotaGuard,
-    *, festival_side: str | None = None,
-) -> None:
+    *, festival_side: str | None = None, max_lookups: int = MAX_WALK_LOOKUPS,
+) -> int:
     """Mutate only verified missing first/last walks; cache lasts one minute."""
-    remaining = MAX_WALK_LOOKUPS
+    remaining = max(0, min(MAX_WALK_LOOKUPS, max_lookups))
+    initial = remaining
     for candidate in candidates:
         legs = candidate.get("legs")
         if not isinstance(legs, list) or not legs:
@@ -278,3 +279,4 @@ def enrich_access_walks(
                 for before, after in zip(legs, legs[1:])
             )
         ) else "provided_segments_only"
+    return initial - remaining

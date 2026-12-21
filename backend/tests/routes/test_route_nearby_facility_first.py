@@ -1,4 +1,5 @@
 """Offline facility-first recommendation and complete-route checks."""
+import asyncio
 from datetime import datetime
 from types import SimpleNamespace as NS
 
@@ -98,3 +99,36 @@ async def test_equal_level_uses_total_duration(observed, monkeypatch):
     assert result["status"] == "recommended" and result["recommended_candidate_id"] == "b"
     assert result["reason"] == "same_level_shorter_route"
     assert result["crowd_advantage"] is False
+
+async def test_timeout_retains_completed_stage_diagnostics(observed, monkeypatch):
+    async def slow_get_area(area):
+        await asyncio.sleep(1)
+    monkeypatch.setattr(engine.seoul_crowd, "get_service", lambda: NS(get_area=slow_get_area))
+    progress = {}
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.05):
+            await engine.compare_facility_first(
+                [candidate("a", 37.501), candidate("b", 37.502)],
+                "return", *FESTIVAL, now=NOW, other_endpoint=HOME,
+                offload_mapping=True, diagnostics=progress)
+    assert progress["stage"] == "citydata"
+    assert progress["candidate_count"] == 2
+    assert progress["facility_count"] == 2
+    assert progress["mapped_count"] == 2
+    assert progress["area_count"] == 2
+    assert all(progress["timing_ms"][key] >= 0 for key in ("discovery", "mapping", "citydata"))
+
+
+async def test_discovery_offloaded_without_changing_decision(observed, monkeypatch):
+    original = engine.nearby_facilities
+    def slow_discovery(*args):
+        import time
+        time.sleep(0.05)
+        return original(*args)
+    monkeypatch.setattr(engine, "nearby_facilities", slow_discovery)
+    ticking = asyncio.create_task(asyncio.sleep(0.01))
+    result = await engine.compare_facility_first(
+        [candidate("a", 37.501), candidate("b", 37.502, 22)],
+        "return", *FESTIVAL, now=NOW, other_endpoint=HOME, offload_mapping=True)
+    assert ticking.done()
+    assert result["recommended_candidate_id"] == "b"

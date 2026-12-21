@@ -59,6 +59,7 @@ class RouteQuery:
     destination: Coordinates
     depart_at: datetime | None = None
     festival_side: Literal["first", "last"] | None = None
+    defer_festival_walk: bool = False
 
 
 @dataclass

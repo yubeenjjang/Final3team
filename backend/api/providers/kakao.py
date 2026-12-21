@@ -152,7 +152,8 @@ class KakaoClient(RouteProviderClient):
             if excluded and daytime:
                 candidates = daytime
                 notices.append(_NIGHT_BUS_EXCLUDED_NOTICE.format(count=excluded))
-        if os.environ.get("KAKAO_ACCESS_WALK_ENABLED", "false").lower() == "true":
+        if (not query.defer_festival_walk and
+                os.environ.get("KAKAO_ACCESS_WALK_ENABLED", "false").lower() == "true"):
             try:
                 enrich_access_walks(candidates, query.origin, query.destination, self._get, QuotaGuard(),
                                     festival_side=query.festival_side)

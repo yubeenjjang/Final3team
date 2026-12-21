@@ -221,10 +221,11 @@ def set_public_crowd_preload_ready(ready: bool) -> None:
     _PUBLIC_CROWD_PRELOAD_READY = ready
 
 
-@lru_cache(maxsize=2)
 def _secondary_bus_catalog(folder: str):
-    from api.services.bus_route_link_map import load_bus_route_catalog
-    return load_bus_route_catalog(Path(folder))
+    # Reuse STEP 49's startup BIS catalog. A separate cache reparsed the same
+    # four CSVs on the first nearby request, consuming the Kakao sync window.
+    from api.services.route_step49_kakao_adapter import resolve_bis_catalog
+    return resolve_bis_catalog(folder)
 
 
 def _bus_catalog_if_available():
@@ -238,8 +239,36 @@ def _bus_catalog_if_available():
         return None
 
 
+def _diverse_supplement_targets(selected: dict, observed: dict, connected: set) -> list:
+    """Keep crowd-grade priority; use both modes when a grade offers them."""
+    from api.services.route_nearby_crowd import LEVELS
+
+    ranked = sorted(
+        ((key, value[0]) for key, value in selected.items()
+         if key in observed and key not in connected),
+        key=lambda item: (LEVELS.index(observed[item[0]][1]["level"]),
+                          item[1].get("distance_m", float("inf"))))
+    if not ranked:
+        return []
+    first = ranked[0]
+    first_level = observed[first[0]][1]["level"]
+    same_level = [item for item in ranked[1:]
+                  if observed[item[0]][1]["level"] == first_level]
+    second = next((item for item in same_level if item[0][0] != first[0][0]), None)
+    if second is None:
+        remaining = same_level or [item for item in ranked[1:]
+                                   if observed[item[0]][1]["level"] != first_level]
+        if remaining:
+            next_level = observed[remaining[0][0]][1]["level"]
+            second = next((item for item in remaining
+                           if observed[item[0]][1]["level"] == next_level
+                           and item[0][0] != first[0][0]), remaining[0])
+    return [first, second] if second is not None else [first]
+
+
 async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
-                           semaphore: asyncio.Semaphore, query: RouteQuery | None = None) -> dict | None:
+                           semaphore: asyncio.Semaphore, query: RouteQuery | None = None,
+                           service: "RealRouteService | None" = None) -> dict | None:
     from api.services import route_nearby_crowd, seoul_crowd
     from api.services.route_decision_budget import decision_budget, checkpoint
     from api.services.route_station_population import DEFAULT_COLLECTION_TIMEOUT_S
@@ -247,15 +276,39 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
     if not seoul_crowd.uses_real_crowd() or record.run_id is not None:
         return None
 
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    progress: dict = {"stage": "preflight", "candidate_count": len(getattr(source, "candidates", ())),
+                      "timing_ms": {}, "evaluations": []}
+
     def withheld(reason):
+        rows = list(progress.get("evaluations", []))
+        reasons = {}
+        for row in rows:
+            code = row.get("reason") or "in_progress"
+            reasons[code] = reasons.get(code, 0) + 1
         return {"status": "insufficient", "reason": reason, "recommended_candidate_id": None,
-                "crowd_advantage": False, "evaluations": [], "source": "서울시 실시간 도시데이터"}
+                "crowd_advantage": False, "evaluations": rows, "source": "서울시 실시간 도시데이터",
+                "timing_ms": {**progress.get("timing_ms", {}),
+                              "total": round((loop.time() - started) * 1000, 1)},
+                "diagnostics": {"stage": progress.get("stage"),
+                                "candidate_count": progress.get("candidate_count"),
+                                "facility_count": progress.get("facility_count", 0),
+                                "mapped_count": progress.get("mapped_count", 0),
+                                "observed_count": progress.get("observed_count", 0),
+                                "area_count": progress.get("area_count", 0),
+                                "citydata_error_count": progress.get("citydata_error_count", 0),
+                                "evaluated_count": len(rows), "failure_counts": reasons,
+                                "walk_targets": progress.get("walk_targets", []),
+                                "walk_api_calls": progress.get("walk_api_calls", 0),
+                                "transit_api_calls": progress.get("transit_api_calls", 0),
+                                "supplement_attempts": progress.get("supplement_attempts", []),
+                                "internal_error_code": reason.upper()}}
 
     festival = record.festival
     if festival is None or festival.region_code != "SEOUL":
         return withheld("unsupported_region")
     kakao = source.provider == "kakao"
-    loop = asyncio.get_running_loop()
     if kakao and (record.accepted or not _PUBLIC_CROWD_PRELOAD_READY):
         return withheld("insufficient_sync_time")
     limit = record.deadline if record.accepted and not kakao else record.sync_deadline
@@ -268,16 +321,196 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                 catalog = None
                 if any(leg.get("mode") == "bus" for item in source.candidates for leg in item.get("legs", [])):
                     catalog = await asyncio.to_thread(_bus_catalog_if_available)
+                from api.providers.kakao_walk import enrich_access_walks, _walk_leg_result
+                from api.services.route_nearby_facility import identify_facility, has_verified_festival_walk
+                from api.services.seoul_areas import point_distance_m
+                provider = service._kakao() if (service is not None and kakao) else None
+                enabled = (query is not None and query.defer_festival_walk
+                           and isinstance(provider, KakaoClient))
+                walk_used = 0
+                verified_walks: dict[tuple, dict] = {}
+
+                async def prepare_walks(rows):
+                    nonlocal walk_used
+                    if not enabled or not rows:
+                        return
+                    def enrich():
+                        return enrich_access_walks(
+                            rows, query.origin, query.destination, provider._get, service._quota,
+                            festival_side=query.festival_side,
+                            max_lookups=min(2 - walk_used, len(rows)))
+                    walk_used += await asyncio.to_thread(enrich)
+                    progress["walk_api_calls"] = walk_used
+
+                async def supplement(selected, observed, fastest):
+                    nonlocal walk_used
+                    if not enabled or source.provider != "kakao":
+                        return []
+                    origin, destination = query.origin, query.destination
+                    other = origin if record.direction == "visit" else destination
+                    connected = {
+                        (row["facility"]["mode"], row["facility"]["facility_id"])
+                        for row in progress["evaluations"] if row.get("level") is not None}
+                    targets = _diverse_supplement_targets(selected, observed, connected)
+                    attempts = progress.setdefault("supplement_attempts", [])
+                    accepted = []
+                    accepted_keys = set()
+                    for key, target in targets:
+                        checkpoint()
+                        attempt = {"facility_mode": key[0], "facility_id": key[1],
+                                   "reason": None, "transit_candidates": 0,
+                                   "facility_match_count": 0, "walk_attempts": 0,
+                                   "candidate_diagnostics": []}
+                        attempts.append(attempt)
+                        if loop.time() + 0.9 >= deadline:
+                            attempt["reason"] = "insufficient_sync_time"
+                            break
+                        if walk_used >= 2 and not verified_walks:
+                            attempt["reason"] = "walk_budget_exceeded"
+                            break
+                        target_point = target["lat"], target["lng"]
+                        targeted = RouteQuery(
+                            origin if record.direction == "visit" else target_point,
+                            target_point if record.direction == "visit" else destination,
+                            query.depart_at, query.festival_side, True)
+                        try:
+                            progress["transit_api_calls"] = progress.get("transit_api_calls", 0) + 1
+                            result = await asyncio.to_thread(
+                                service._query_provider, "kakao", targeted, deadline, loop.time)
+                        except ProviderError as error:
+                            attempt["reason"] = "transit_" + error.kind
+                            if error.kind in ("config", "quota", "bad_request"):
+                                break
+                            continue
+                        attempt["transit_candidates"] = len(result.candidates)
+                        if not result.candidates:
+                            attempt["reason"] = "no_route"
+                            continue
+                        for candidate in result.candidates:
+                            checkpoint()
+                            candidate_diag = {"candidate_id": candidate.get("candidate_id"),
+                                              "reason": None}
+                            attempt["candidate_diagnostics"].append(candidate_diag)
+                            facility = identify_facility(
+                                candidate, record.direction, festival.lat, festival.lng, catalog)
+                            if (facility.get("status") != "identified"
+                                    or (facility["mode"], facility["facility_id"]) != key):
+                                candidate_diag["reason"] = (
+                                    facility.get("reason") if facility.get("status") != "identified"
+                                    else "target_facility_mismatch")
+                                attempt["reason"] = "target_facility_mismatch"
+                                continue
+                            attempt["facility_match_count"] += 1
+                            legs = candidate.get("legs")
+                            if not isinstance(legs, list) or not legs:
+                                attempt["reason"] = "missing_legs"
+                                candidate_diag["reason"] = "missing_legs"
+                                continue
+                            end_leg = legs[-1] if record.direction == "visit" else legs[0]
+                            path = end_leg.get("path")
+                            if not isinstance(path, list) or len(path) < 2:
+                                attempt["reason"] = "missing_path"
+                                candidate_diag["reason"] = "missing_path"
+                                continue
+                            endpoint = path[-1] if record.direction == "visit" else path[0]
+                            if point_distance_m(*endpoint, *target_point) > 100:
+                                attempt["reason"] = "facility_endpoint_mismatch"
+                                candidate_diag["reason"] = "facility_endpoint_mismatch"
+                                continue
+                            walk_start, walk_end = (
+                                (tuple(endpoint), (festival.lat, festival.lng))
+                                if record.direction == "visit" else
+                                ((festival.lat, festival.lng), tuple(endpoint)))
+                            walk_key = (*walk_start, *walk_end)
+                            walk = verified_walks.get(walk_key)
+                            reason = None
+                            if walk is not None:
+                                candidate_diag["walk_source"] = "verified_request_cache"
+                            else:
+                                if walk_used >= 2:
+                                    attempt["reason"] = "walk_budget_exceeded"
+                                    candidate_diag["reason"] = "walk_budget_exceeded"
+                                    break
+                                if loop.time() + 0.35 >= deadline:
+                                    attempt["reason"] = "insufficient_sync_time"
+                                    candidate_diag["reason"] = "insufficient_sync_time"
+                                    break
+                                try:
+                                    if not service._quota.try_acquire("kakao_walk"):
+                                        attempt["reason"] = "walk_quota"
+                                        candidate_diag["reason"] = "walk_quota"
+                                        break
+                                    walk_used += 1
+                                    attempt["walk_attempts"] += 1
+                                    progress["walk_api_calls"] = walk_used
+                                    body = await asyncio.to_thread(
+                                        provider._get, "/v2/routing/walk",
+                                        {"start_x": walk_start[1], "start_y": walk_start[0],
+                                         "end_x": walk_end[1], "end_y": walk_end[0]})
+                                    walk, reason = _walk_leg_result(body, walk_start, walk_end)
+                                except ProviderError as error:
+                                    attempt["reason"] = "walk_" + error.kind
+                                    candidate_diag["reason"] = attempt["reason"]
+                                    if error.kind in ("config", "quota", "bad_request"):
+                                        return accepted
+                                    break
+                                if walk is not None:
+                                    verified_walks[walk_key] = dict(walk)
+                                    candidate_diag["walk_source"] = "api"
+                            if walk is None:
+                                attempt["reason"] = reason or "walk_unverified"
+                                candidate_diag["reason"] = attempt["reason"]
+                                # Preserve the other lookup for another facility.
+                                break
+                            # Every leg comes from a provider; only join proven endpoints.
+                            candidate["legs"] = (legs + [walk] if record.direction == "visit"
+                                                 else [walk] + legs)
+                            candidate["duration_min"] += walk["duration_min"]
+                            if type(candidate.get("walk_m")) is int:
+                                candidate["walk_m"] += walk["distance_m"]
+                            if type(candidate.get("distance_m")) is int:
+                                candidate["distance_m"] += walk["distance_m"]
+                            if (candidate["duration_min"] > fastest + 15
+                                    or candidate["duration_min"] > fastest * 1.30):
+                                attempt["reason"] = "detour_exceeded"
+                                candidate_diag["reason"] = "detour_exceeded"
+                                break
+                            if not has_verified_festival_walk(
+                                    candidate, record.direction, festival.lat, festival.lng,
+                                    facility, other):
+                                attempt["reason"] = "full_route_unverified"
+                                candidate_diag["reason"] = "full_route_unverified"
+                                break
+                            used_ids = {item["candidate_id"] for item in source.candidates + accepted}
+                            next_id = 1
+                            while "c" + str(next_id) in used_ids:
+                                next_id += 1
+                            candidate["candidate_id"] = "c" + str(next_id)
+                            accepted.append(candidate)
+                            accepted_keys.add(key)
+                            attempt["reason"] = "connected"
+                            candidate_diag["reason"] = "connected"
+                            break
+                        all_keys = connected | accepted_keys
+                        if (len(all_keys) >= 2 and
+                                len({observed[k][0].code for k in all_keys}) >= 2):
+                            break
+                    return accepted
+
                 decision = await route_nearby_crowd.compare_facility_first(
                     source.candidates, record.direction, festival.lat, festival.lng, catalog,
                     offload_mapping=True,
                     other_endpoint=(query.origin if record.direction == "visit" else query.destination)
                     if query is not None else None,
+                    diagnostics=progress,
+                    walk_enricher=prepare_walks if enabled else None,
+                    extra_routes=supplement if enabled else None,
                 )
                 checkpoint()
                 return decision
     except TimeoutError:
-        return withheld("nearby_timeout")
+        return withheld("insufficient_sync_time" if progress.get("stage") == "supplement"
+                        else "nearby_timeout")
     except Exception:
         return withheld("nearby_lookup_failed")
 
@@ -816,7 +1049,8 @@ class RealRouteService:
 
         source = result.result if isinstance(result, _CachedRoute) else result if isinstance(result, ProviderResult) else None
         if source is not None:
-            record.nearby_crowd_decision = await _nearby_decision(record, source, self._crowd_semaphore, query)
+            record.nearby_crowd_decision = await _nearby_decision(
+                record, source, self._crowd_semaphore, query, self)
             if record.nearby_crowd_decision is not None:
                 decided_at = datetime.now(KST)
                 record.nearby_crowd_decision = {
@@ -826,7 +1060,11 @@ class RealRouteService:
                 }
 
         if record.direction == "return":
-            if source is not None:
+            if source is not None and record.nearby_crowd_decision is not None:
+                # Facility-first CityData is the requested crowd decision. Keep
+                # the whole-route v2 path for requests without that decision.
+                record.crowd_status = "not_applicable"
+            elif source is not None:
                 if source.provider == "kakao":
                     # Keep the provider result inside this A04 task. Never leave a
                     # background thread or a replayable crowd result for Kakao.
@@ -1076,8 +1314,11 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
         record.festival = festival
         origin = await self._coordinates(request.origin, festival)
         destination = await self._coordinates(request.destination, festival)
+        from api.services import seoul_crowd
+        deferred = (festival.region_code == "SEOUL" and seoul_crowd.uses_real_crowd()
+                    and record.run_id is None)
         return RouteQuery(origin, destination, record.depart_at,
-                          "last" if record.direction == "visit" else "first")
+                          "last" if record.direction == "visit" else "first", deferred)
 
     @staticmethod
     def _validate_festival(request: RouteRequest, festival: FestivalDetail | None) -> None:
@@ -1456,7 +1697,7 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
         }
         if record.nearby_crowd_decision is not None:
             payload["nearby_crowd_decision"] = record.nearby_crowd_decision
-        if record.direction == "return":
+        if record.direction == "return" and record.crowd_status != "not_applicable":
             from api.services.route_crowding import attach_v2_response
             payload["crowd_status"] = record.crowd_status
             if record.crowd_status in {"ready", "failed"}:

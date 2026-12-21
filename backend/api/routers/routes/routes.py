@@ -84,7 +84,7 @@ async def submit_return_route(
     if uses_real_route_request(request, internal=internal is not None):
         service = real_routes.get_service()
         status, body = await service.create_route("return", route, submitted_body, run_id=run_id)
-        if body.get("route_status") == "ready" and body.get("score_version") != "crowd-v2":
+        if body.get("route_status") == "ready" and "nearby_crowd_decision" not in body and body.get("score_version") != "crowd-v2":
             body = route_crowding.attach_v2_response(body, None)
         if body.get("route_status") == "ready":
             await service.prepare_return_incidents(body, getattr(request.state, "utic_store", None))
@@ -159,7 +159,7 @@ async def get_return_route(
             secondary_selected = True
         else:
             body = await service.get_route_response("return", route_request_id, effective_token)
-        if body.get("route_status") == "ready" and body.get("score_version") != "crowd-v2":
+        if body.get("route_status") == "ready" and "nearby_crowd_decision" not in body and body.get("score_version") != "crowd-v2":
             try:
                 followup = await service.crowd_followup_response(route_request_id, effective_token)
             except Exception as error:
@@ -173,7 +173,7 @@ async def get_return_route(
                 else:
                     body["crowd_status"] = followup["crowd_status"]
                     body = route_crowding.attach_v2_response(body, followup)
-        if body.get("route_status") == "ready" and body.get("score_version") != "crowd-v2":
+        if body.get("route_status") == "ready" and "nearby_crowd_decision" not in body and body.get("score_version") != "crowd-v2":
             body = route_crowding.attach_v2_response(body, None)
         if not secondary_selected and body["route_status"] == "ready":
             await service.prepare_return_incidents(body, getattr(request.state, "utic_store", None))

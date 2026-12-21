@@ -3,7 +3,7 @@
 from math import isfinite
 from api.providers.bus_crowding import MATCH_DISTANCE_M
 from api.services import metro_map, metro_station_access as metro
-from api.services.bus_route_identity import identify_bus_leg
+from api.services.route_step49_kakao_adapter import _identify_bus_leg_with_gapped_path_fallback
 from api.services.bus_route_link_map import BusRouteLinkCatalog
 from api.services.route_road_mapping import _point
 from api.services.seoul_areas import point_distance_m
@@ -86,9 +86,9 @@ def _subway(leg: dict, index: int) -> dict:
 def _bus(leg: dict, index: int, catalog: BusRouteLinkCatalog | None) -> dict:
     if catalog is None:
         return _unknown("missing_bus_catalog")
-    match = identify_bus_leg(leg, catalog)
+    match = _identify_bus_leg_with_gapped_path_fallback(leg, catalog)
     if match["status"] != "identified":
-        return _unknown(match["reason"])
+        return {**_unknown(match["reason"]), "diagnostic": match.get("diagnostic")}
     ids = match["stop_ids"]
     for stop, code in zip(leg["stops"], ids, strict=True):
         if "lat" in stop or "lng" in stop:

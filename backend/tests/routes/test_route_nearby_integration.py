@@ -19,7 +19,7 @@ def nearby(routes, monkeypatch):
     monkeypatch.setenv("CROWD_PROVIDER", "real")
     lookup = {row["station_id"]: row for row in load_stations()}
     stations = [lookup["0317"], lookup["0318"]]
-    state = NS(levels=["붐빔", "여유"], calls=[])
+    state = NS(levels=["붐빔", "여유"], calls=[], v2_calls=[])
     original = routes.tmap.query
 
     def query(request):
@@ -51,6 +51,7 @@ def nearby(routes, monkeypatch):
                                       population_min=1, population_max=2))
 
     async def v2(*args, **kwargs):
+        state.v2_calls.append(True)
         return {"score_version": "crowd-v2", "observation_decision": {"scope": "observed_segments", "candidate_id": "c1",
                                          "costs": {}, "message": "기존 관측 판정"}}
 
@@ -73,8 +74,12 @@ def test_nearby_submit_and_authorized_poll(routes, nearby, path, expected, role)
     assert ready["nearby_crowd_decision"]["status"] == "recommended"
     assert ready["nearby_crowd_decision"]["evaluations"][0]["facility"]["role"] == role
     assert ready["route_recommendations"]["less_crowded"]["candidate_id"] == expected
+    assert len(ready["route_recommendations"]) == 5
+    assert nearby.v2_calls == []
     if path == _RETURN:
-        assert ready["observation_decision"]["candidate_id"] == "c1"
+        assert ready.get("crowd_status") is None
+        assert ready.get("crowd_comparison_status") is None
+        assert ready.get("score_version") is None
         polled = routes.client.get(f"{path}/{ready['route_request_id']}", headers={_TOKEN: response.headers[_TOKEN]})
     else:
         # Synchronous visit has no access token. Replay the same idempotent request.
@@ -102,7 +107,8 @@ def test_general_route_survives_without_v2_promotion(routes, nearby, monkeypatch
     assert response.status_code == 200
     ready = response.json()
     assert ready["route_status"] == "ready" and len(ready["route_candidates"]) == 2
-    assert ready["observation_decision"]["candidate_id"] == "c1"
+    assert ready.get("observation_decision") is None
+    assert nearby.v2_calls == []
     assert ready["route_recommendations"]["less_crowded"]["candidate_id"] == ("c1" if case == "tied" else None)
     assert ready["recommended_candidate_id"] == ("c1" if case == "tied" else None)
     if case == "tied":
@@ -113,6 +119,11 @@ def test_general_route_survives_without_v2_promotion(routes, nearby, monkeypatch
     assert ready["nearby_crowd_decision"]["reason"] == {
         "tied": "same_level_shorter_route", "missing": "insufficient_connected_facilities",
         "failure": "nearby_lookup_failed", "timeout": "nearby_timeout"}[case]
+    if case in {"failure", "timeout"}:
+        diagnostics = ready["nearby_crowd_decision"]["diagnostics"]
+        assert diagnostics["candidate_count"] == 2
+        assert diagnostics["internal_error_code"] == ready["nearby_crowd_decision"]["reason"].upper()
+        assert ready["nearby_crowd_decision"]["timing_ms"]["total"] >= 0
     assert len(routes.tmap.queries) == 1
 
 
@@ -160,7 +171,7 @@ def test_kakao_accepted_cannot_start_nearby_work(monkeypatch):
     assert decision["reason"] == "insufficient_sync_time"
 
 
-def test_nearby_runs_before_v2(routes, nearby, monkeypatch):
+def test_nearby_skips_v2(routes, nearby, monkeypatch):
     from api.services import real_routes
 
     order = []
@@ -178,7 +189,7 @@ def test_nearby_runs_before_v2(routes, nearby, monkeypatch):
     monkeypatch.setattr(real_routes, "_nearby_decision", measured)
     monkeypatch.setattr(routes.service, "_collect_crowd_v2", v2)
     assert routes.client.post(_RETURN, json=_BODY).status_code == 200
-    assert order.index("nearby") < order.index("v2")
+    assert order == ["nearby"]
 
 
 def test_stored_decision_expiry_withholds_recommendation():
@@ -232,3 +243,46 @@ def test_db_evidence_survives_new_service(routes, nearby, monkeypatch):
     failure, replay = other._db_status("return", route_id, record.access_token)
     assert failure is None
     assert replay["nearby_crowd_decision"]["recommended_candidate_id"] == "c2"
+
+
+@pytest.mark.parametrize("direction", ["visit", "return"])
+def test_step05_j_mock_timeout_preserves_diagnostics(monkeypatch, direction):
+    from api.services import real_routes
+    from api.services import route_station_population
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
+    monkeypatch.setattr(route_station_population, "DEFAULT_COLLECTION_TIMEOUT_S", 0.02)
+    async def slow(*args, **kwargs):
+        progress = kwargs["diagnostics"]
+        progress.update(stage="citydata", facility_count=2, mapped_count=2,
+                        area_count=2, timing_ms={"discovery": 1.0, "mapping": 2.0})
+        await asyncio.sleep(1)
+    monkeypatch.setattr(route_nearby_crowd, "compare_facility_first", slow)
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        record = NS(run_id=None, festival=NS(region_code="SEOUL", lat=37.5, lng=127.0),
+                    accepted=False, deadline=loop.time() + 2,
+                    sync_deadline=loop.time() + 1.2, direction=direction)
+        source = NS(provider="kakao", candidates=[{"candidate_id": "c1", "legs": []}])
+        return await real_routes._nearby_decision(record, source, asyncio.Semaphore(1))
+    decision = asyncio.run(run())
+    assert decision["reason"] == "nearby_timeout"
+    assert decision["timing_ms"]["discovery"] == 1.0
+    assert decision["timing_ms"]["mapping"] == 2.0
+    assert decision["diagnostics"]["stage"] == "citydata"
+    assert decision["diagnostics"]["candidate_count"] == 1
+    assert decision["diagnostics"]["internal_error_code"] == "NEARBY_TIMEOUT"
+
+
+def test_nearby_bus_catalog_reuses_step49_loader(monkeypatch):
+    from api.services import real_routes, route_step49_kakao_adapter
+    catalog = object()
+    seen = []
+    def resolve(folder):
+        seen.append(folder)
+        return catalog
+    monkeypatch.setattr(route_step49_kakao_adapter, "resolve_bis_catalog", resolve)
+    monkeypatch.setenv("ROUTE_TOPIS_ROAD_DATA_DIR", "/fixture/road_source")
+    assert real_routes._bus_catalog_if_available() is catalog
+    assert seen == ["/fixture/road_source"]
