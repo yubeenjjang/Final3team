@@ -1,6 +1,6 @@
 # 놀다가 Auto-Healing 구현 결과서 — 1차 피드백 보완본
 
-최신 보완일: **2026-12-22**. 최초 1차본: `e2aae95`. 최신 제품 교차 검증은 **main 43b2d4db**, 이전 실제 모델 제한 시험은 **86bbd33a** 기준이다. 최신 main의 모의·DB 검증과 과거 실제 모델·부하 결과를 합쳐 한 번의 완주로 표시하지 않는다.
+최신 보완일: **2026-12-22**. 최초 1차본: `e2aae95`. Healing 교차 검증은 **main 43b2d4db·yubeen ba3b8716**, 후속 MCP 큐 검증은 **main c80e4b06**, 이전 실제 모델 제한 시험은 **86bbd33a** 기준이다. 최신 main의 모의·DB 검증과 과거 실제 모델·부하 결과를 합쳐 한 번의 완주로 표시하지 않는다.
 
 ## 1. 확인된 성과와 남은 확인
 
@@ -29,7 +29,7 @@ main **43b2d4db** 원본을 별도 추출해 기존 Healing 90건·응답 유실
 | 자연 종료 SQL | 원자성·실패 롤백·재시도·중복 종료 차단. B1 및 일반 Agent 보류의 자연 정상 종료 확인 | 합성 정상 시계열·평가 시각이며 실제 부하의 300초 유지 시험 아님 |
 | 모델 설정 | 누락·빈 모델 시작 차단, 명시 모델 사용 회귀 통과 | 최신 main 실제 모델 재시험은 아직 미실행 |
 | 일반 Recovery 보류 | 즉시 선점 해제, 다음 판단 +300초, 대기 중 idle, 3회 소진 unresolved·예약/시도 0·종료 이벤트 1건 | 입력 재조회 3회 확인. 새로운 실관측 창 반영과 실제 LLM 재판단은 별도 |
-| 409 중복 제출 분류 | 중복 거부는 유지. DUPLICATE_PLAN·AGENT_RUN_ALREADY_SUBMITTED가 claim_lost_409로 분류됨 | yubeen ba3b8716에서 구분·동일 토큰 해제 및 새 소유자 선점 보존 확인. main 0c195a30에는 아직 미반영 |
+| 409 중복 제출 분류 | 중복 거부는 유지. DUPLICATE_PLAN·AGENT_RUN_ALREADY_SUBMITTED가 claim_lost_409로 분류됨 | yubeen ba3b8716에서 구분·동일 토큰 해제 및 새 소유자 선점 보존 확인. 당시 main 0c195a30에는 미반영. 이후 main c80e4b06의 수정 코드 존재 확인(전체 Healing 재실행과 구분) |
 
 [최신 main 보류 연결·회귀 증빙](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_main43b2d4db_%EB%B3%B4%EB%A5%98%EC%97%B0%EA%B2%B0_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-21.md). DB는 새 일회용 PostgreSQL 17(pgvector), Redis 7, 001~040이다. 추가 두 사례의 재시도 가능 시각과 합성 정상 30개 창을 제어했으므로 실제 5분 대기·실부하 복구 시간으로 쓰지 않는다.
 
@@ -39,7 +39,7 @@ main **43b2d4db** 원본을 별도 추출해 기존 Healing 90건·응답 유실
 
 **yubeen ba3b8716** 원본에서 Healing **105건**(409 분류 9건 포함)과 별도 A19·선점 DB **8건**을 교차 검증했다. 최종 실패·skip 0건이며 main 43b2d4db의 이전 수치와 합산하지 않는다. 중복 거부는 `duplicate_rejected`, 실제 선점 상실은 `claim_lost_409`로 구분하고, 재선점한 다른 워커의 토큰은 보존했다. 실제 A19 거부와 워커 분류는 별도 시험이며 하나의 전 과정 실행으로 표시하지 않는다.
 
-최초 모델명 누락 환경에서는 104건 통과·1건 실패했고, 모의 환경에 모델명만 명시해 새 DB·Redis로 재실행했다. 제품 변경·유료 호출은 없었다. 시험 DB는 040, 확인한 원격 main은 0c195a30(이 수정 미반영)이다. [409 교차 검증·최초 실패·최종 출력](evidence/healing-worker/Healing_ba3b8716_409분류_교차검증_2026-12-22.md)은 결과서 선별 반영 시 JSON·출력과 함께 반영해야 한다.
+최초 모델명 누락 환경에서는 104건 통과·1건 실패했고, 모의 환경에 모델명만 명시해 새 DB·Redis로 재실행했다. 제품 변경·유료 호출은 없었다. 시험 당시 DB는 040, 원격 main은 0c195a30(이 수정 미반영)이었다. 이후 c80e4b06에서 동일 분류 수정 코드가 포함됐음을 확인했다. [409 교차 검증·최초 실패·최종 출력](evidence/healing-worker/Healing_ba3b8716_409분류_교차검증_2026-12-22.md)은 결과서 선별 반영 시 JSON·출력과 함께 반영해야 한다.
 
 ## 3. 판정 기준과 W51 본시험
 
@@ -140,10 +140,11 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 |---|---|
 | [MCP·RAG 안정화](https://github.com/yubeenjjang/Final3team/blob/a394931b7afe3d77d3b4275e084daa23dca499b0/Docs/Step%204/evidence/MCP_RAG_%EC%95%88%EC%A0%95%ED%99%94_%EA%B2%80%EC%A6%9D_2026-12-18.md) | main 2f9a29e 반영 개인 브랜치 회귀 584건·하위 39건, 별도 RAG 조합 DB 17건, 공식 이미지 MCP 시험. Auto-Healing 복구 성공 근거 아님 |
 | [MCP·HTTP 실제 모델·날씨 비교](https://github.com/yubeenjjang/Final3team/blob/ba06a43a978d753abd8f8845117a2731d78214aa/Docs/Step%204/evidence/agent-integration/MCP_HTTP_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8_%EB%82%A0%EC%94%A8_%EB%B9%84%EA%B5%90_2026-12-21.md) | 실제 모델 5회·기상청 전송 2회, 예상 USD 0.0021864. 단일 쌍·캐시 조건이 달라 속도·비용 우월성 근거 아님. A06 큐·Supervisor 완주 시험 아님 |
-| [MCP 새 이미지·읽기 전용 검증](https://github.com/yubeenjjang/Final3team/blob/8a1a4ca757c4a2b1f7a709590d47b0be039c5a81/Docs/Step%204/evidence/agent-integration/MCP_%EC%9D%BD%EA%B8%B0%EC%A0%84%EC%9A%A9_%EC%9B%8C%EC%BB%A4%ED%98%B8%ED%99%98_2026-12-21.md) | 공식 Dockerfile 새 이미지에서 77건 통과, 모의 모델·외부 호출 0. MCP는 main c80e4b06 반영. 이 77건은 당시 개인 브랜치 이미지 시험이며, 통합 후 실제 A06 큐 연결·운영 활성화 확인은 별도 |
+| [MCP 새 이미지·읽기 전용 검증](https://github.com/yubeenjjang/Final3team/blob/8a1a4ca757c4a2b1f7a709590d47b0be039c5a81/Docs/Step%204/evidence/agent-integration/MCP_%EC%9D%BD%EA%B8%B0%EC%A0%84%EC%9A%A9_%EC%9B%8C%EC%BB%A4%ED%98%B8%ED%99%98_2026-12-21.md) | 공식 Dockerfile 새 이미지에서 77건 통과, 모의 모델·외부 호출 0. MCP는 main c80e4b06 반영. 이 77건은 당시 개인 브랜치 이미지 시험이며, 통합 main c80e4b06의 모의 큐 연속 검증은 후속 증빙 참조. 실제 모델 큐·운영 활성화는 별도 |
 | [RAG 기존 청크 발췌 보완](evidence/rag/RAG_기존청크_공개줄_발췌경계_검증_2026-12-22.md) | 12/22 개인 브랜치의 공개 줄 발췌 변경. Agent 573건·하위 39건 통과(1건 건너뜀), 별도 DB 17건 통과. 공개 줄 내부 공격 문구는 남아 B-14 전체 완료 아님. Auto-Healing 복구 효과와 별개 |
 | [RAG 공개 줄 출력 보류](evidence/rag/RAG_공개줄_공격패턴_출력보류_검증_2026-12-22.md) | 후속 제한 패턴·등록 출처 링크 검사. Agent 601건·하위 39건 통과(1건 건너뜀), 별도 DB 17건 통과. 실제 모델 W72·실제 기존 청크 점검 미실행으로 B-14 부분 해결 유지 |
 | [RAG QA 반례 후속 보완](evidence/rag/RAG_QA반례_공개줄_후속검증_2026-12-22.md) | main c80e4b06 포함 작업본에서 QA 원본 12표본 일치, Agent 620건·하위 39건 통과(1건 건너뜀), 별도 DB 17건 통과. 알려진 우회 보완이며 B-14 부분 해결·W72 미실행 유지 |
+| [main MCP·A06 큐 연속 검증](evidence/agent-integration/MCP_main_c80e4b06_A06큐_연속검증_2026-12-22.md) | main c80e4b06 원본·새 DB041·Redis·별도 API/워커/spawn·실제 MCP에서 모의 세 작업 및 중복 접수 검증. 별도 귀가/RAG 경계 5건 통과. 실제 모델·브라우저·복구 성능 시험 아님 |
 | [모델 설정 차단·M1 대조](https://github.com/yubeenjjang/Final3team/blob/d40e24459ad1de9376d300a36b3cede957e5828e/Docs/Step%204/evidence/Healing_%EB%AA%A8%EB%8D%B8%EC%84%A4%EC%A0%95_%EC%B0%A8%EB%8B%A8_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-18.md) | yubeen a02a9ce 별도 복사본 23건 통과. main 반영·최신판 연속 실행 아님 |
 | [정책·DB·Redis 교차 검증](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Healing_0a776e4_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D.md) | 0a776e44 원본 111건 통과·1건 실패 당시 기록. 이후 수정·시험과 합산하지 않음 |
 | [JBB 최종 제출 묶음](evidence/data_submission/jbb_package/README.md) | 최종 main 5619b8a 지시문, 235개 표본에서 차단 115/115·과차단 0/120. 범위 밖 안내를 통과로 보는 판정이며 복구 시험 아님 |
