@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from api.auth.tokens import unauthorized
+from api.repositories.chat import close_direct_room, direct_pair
 from api.repositories.notifications import add as add_notifications
 from api.schemas.friends import (
     ACTION_STATUS,
@@ -190,7 +191,9 @@ def _delete_friend(db: Session, pair: dict[str, UUID]) -> None:
 def delete_friend(actor: UUID, other: UUID) -> None:
     with service_db_session() as db:
         lock_users(db, actor, other)
-        _delete_friend(db, _pair(actor, other))
+        pair = direct_pair(actor, other)
+        close_direct_room(db, pair)
+        _delete_friend(db, pair)
 
 
 def block_user(actor: UUID, other: UUID) -> None:
@@ -201,16 +204,13 @@ def block_user(actor: UUID, other: UUID) -> None:
             INSERT INTO public.user_blocks (blocker, blocked) VALUES (:actor, :other)
             ON CONFLICT (blocker, blocked) DO NOTHING
         """), {"actor": actor, "other": other})
-        pair = _pair(actor, other)
+        pair = direct_pair(actor, other)
         _delete_friend(db, pair)
         db.execute(text("""
             UPDATE public.friend_requests SET status = 'cancelled', responded_at = statement_timestamp()
             WHERE status = 'pending' AND least(from_user, to_user) = :a AND greatest(from_user, to_user) = :b
         """), pair)
-        db.execute(text("""
-            UPDATE public.chat_rooms SET status = 'closed'
-            WHERE direct_key = :key AND room_type = 'direct' AND status <> 'closed'
-        """), {"key": f"{pair['a']}|{pair['b']}"})
+        close_direct_room(db, pair, by_block=True)
 
 
 def unblock_user(actor: UUID, other: UUID) -> bool:

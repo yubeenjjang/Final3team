@@ -25,9 +25,29 @@ _STATIONS = "SearchSTNBySubwayLineInfo"
 _TIMETABLE = "SearchLastTrainTimeByIDService"
 _WEEK_TAG = {"weekday": "1", "saturday": "2", "holiday": "3"}
 _DIRECTION_TAG = {"상행": "1", "내선": "1", "하행": "2", "외선": "2"}
+# 갱신 기준은 우주항공청 연도별 월력요항과 「관공서의 공휴일에 관한 규정」이다.
+# 다음 해 월력요항 발표 또는 공휴일 변경 고시 때 대체·임시공휴일을 포함해 날짜를 갱신한다.
+_PUBLIC_HOLIDAYS = frozenset({
+    date(2026, 12, 25),  # 성탄절
+    date(2027, 1, 1),  # 신정
+    date(2027, 2, 5), date(2027, 2, 6), date(2027, 2, 7), date(2027, 2, 8),  # 설·대체
+    date(2027, 3, 1),  # 삼일절
+    date(2027, 5, 1), date(2027, 5, 3),  # 노동절·대체
+    date(2027, 5, 5),  # 어린이날
+    date(2027, 5, 13),  # 부처님오신날
+    date(2027, 6, 6),  # 현충일
+    date(2027, 7, 17), date(2027, 7, 19),  # 제헌절·대체
+    date(2027, 8, 15), date(2027, 8, 16),  # 광복절·대체
+    date(2027, 9, 14), date(2027, 9, 15), date(2027, 9, 16),  # 추석
+    date(2027, 10, 3), date(2027, 10, 4),  # 개천절·대체
+    date(2027, 10, 9), date(2027, 10, 11),  # 한글날·대체
+    date(2027, 12, 25), date(2027, 12, 27),  # 성탄절·대체
+})
 
 
 def day_type(day: date) -> str:
+    if day in _PUBLIC_HOLIDAYS:
+        return "holiday"
     return {5: "saturday", 6: "holiday"}.get(day.weekday(), "weekday")
 
 

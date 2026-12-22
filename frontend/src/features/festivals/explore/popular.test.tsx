@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeaturedFestivals } from "./FeaturedFestivals";
 import { FestivalExploreView } from "./FestivalExploreView";
@@ -90,5 +90,63 @@ describe("A39 popular fallback UI", () => {
 
     expect(await screen.findByText("참여 지표가 모여 최근 등록순으로 보여드려요.")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/festivals/popular"))).toBe(true);
+  });
+});
+
+describe("A38 and A41 list filters", () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    cleanup();
+    globalThis.fetch = originalFetch;
+  });
+
+  it("combines region and dates for A38 and omits the status buttons", async () => {
+    const urls: URL[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      urls.push(url);
+      const page = Number(url.searchParams.get("page")) || 1;
+      return Response.json({ items: [{ ...SAMPLE_ITEM, festival_id: `fst_page${page}` }], total: 21, page });
+    }) as typeof fetch;
+
+    render(<FestivalExploreView mode="list" personalized />);
+    expect(screen.queryByRole("group", { name: "축제 상태" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("지역 선택"), { target: { value: "SEOUL" } });
+    fireEvent.change(screen.getByLabelText("시작일"), { target: { value: "2026-12-01" } });
+    fireEvent.change(screen.getByLabelText("종료일"), { target: { value: "2026-12-31" } });
+    fireEvent.click(screen.getByRole("button", { name: "날짜 적용" }));
+
+    const matches = (page: string) => urls.some((url) =>
+      url.pathname.endsWith("/festivals/recommended") && url.searchParams.get("region") === "SEOUL" &&
+      url.searchParams.get("page") === page && url.searchParams.get("date_from") === "2026-12-01" &&
+      url.searchParams.get("date_to") === "2026-12-31" && !url.searchParams.has("status"));
+    await waitFor(() => expect(matches("1")).toBe(true));
+    fireEvent.click(await screen.findByRole("button", { name: "더 보기" }));
+    await waitFor(() => expect(matches("2")).toBe(true));
+  });
+
+  it("uses A41 cards in the home carousel, festival tab and recent list", async () => {
+    const paths: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      paths.push(path);
+      const item = path.endsWith("/festivals/recent")
+        ? { ...SAMPLE_ITEM, festival_id: "fst_recent1", name: "최근 등록 테스트 축제" }
+        : SAMPLE_ITEM;
+      return Response.json({ items: [item], total: 1, page: 1, fallback: null });
+    }) as typeof fetch;
+
+    const home = render(<FeaturedFestivals title="새로 올라온 축제" recent />);
+    expect(await screen.findByText("최근 등록 테스트 축제")).toBeInTheDocument();
+    home.unmount();
+
+    const festivals = render(<FestivalExploreView />);
+    const carousel = await screen.findByLabelText("새로 올라온 축제 카드 목록");
+    expect(within(carousel).getByText("최근 등록 테스트 축제")).toBeInTheDocument();
+    festivals.unmount();
+
+    render(<FestivalExploreView mode="list" listTitle="새로 올라온 축제" recent />);
+    expect(await screen.findByText("최근 등록 테스트 축제")).toBeInTheDocument();
+    expect(paths.filter((path) => path.endsWith("/festivals/recent"))).toHaveLength(3);
   });
 });

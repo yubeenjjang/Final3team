@@ -4,6 +4,7 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field
 
+from api.recommend.nol_types import PROMPT_VERSION
 from api.schemas.common import MockResponse
 
 RegionCode = Literal[
@@ -156,14 +157,14 @@ class DiscoverFestivalPage(FestivalPage):
 
 
 class RecommendedFestivalItem(FestivalListItem):
-    score: int | None
+    score: int | None  # 규칙 판정(nol-types-v1)은 늘 0~100 정수. 형식은 main과 같이 null 허용
     applied_tags: list[str]
     recommendation_reason: list[str]
 
 
 class RecommendedFestivalPage(BaseModel):
     items: list[RecommendedFestivalItem]
-    score_version: str = "five-types-v1.7"
+    score_version: str = PROMPT_VERSION
     total: int
     page: int
     page_size: int

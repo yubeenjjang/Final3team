@@ -7,8 +7,10 @@ from starlette.websockets import WebSocketDisconnect
 
 from api.realtime import chat_socket
 from api.request_logs import _PrivateRequestFilter
-from api.services import mock_chat
+from api.services import mock_chat, mock_friends
 from api.services.chat import ChatIdentity, ChatRooms
+
+from .test_friends import BLOCKS, FRIENDS, act, send as send_friend_request
 
 BASE = "/api/v1"
 ROOMS = f"{BASE}/chat-rooms"
@@ -56,6 +58,75 @@ def send(ws, room, client_id, body):
 
 def subscribe(ws, room, seq):
     ws.send_json({"type": "subscribe", "room_id": room, "after_seq": seq})
+
+
+def create_direct(client, headers, friend):
+    return client.post(ROOMS, headers=headers, json={"type": "direct", "friend_id": str(friend)})
+
+
+def befriend(client, sender, recipient, recipient_id):
+    request = send_friend_request(client, sender, str(recipient_id))
+    assert request.status_code == 201
+    assert act(client, recipient, request.json()["request_id"], "accept").json()["status"] == "accepted"
+
+
+def exercise_direct_room_after_friend_delete(client, alice, a, bob, b):
+    initial = create_direct(client, a, bob)
+    assert initial.status_code == 201
+    room = initial.json()["room_id"]
+    history = f"{ROOMS}/{room}/messages"
+    with client.websocket_connect(connect_url(client, a)) as ws:
+        subscribe(ws, room, 0)
+        assert send(ws, room, "before-delete", "이전 대화")["seq"] == 1
+        assert ws.receive_json()["type"] == "message"
+        assert client.delete(f"{FRIENDS}/{bob}", headers=a).status_code == 204
+        assert client.delete(f"{FRIENDS}/{alice}", headers=b).status_code == 204
+        assert ws.receive_json() == {"type": "room_status", "room_id": room, "status": "closed"}
+        assert send(ws, room, "closed-send-a", "닫힌 방")["code"] == "FORBIDDEN"
+    with client.websocket_connect(connect_url(client, b)) as ws:
+        assert send(ws, room, "closed-send-b", "닫힌 방")["code"] == "FORBIDDEN"
+    for headers in (a, b):
+        rows = client.get(LIST, headers=headers, params={"filter": "past"}).json()["items"]
+        assert [(row["room_id"], row["status"], row["my_status"]) for row in rows] == [(room, "closed", "joined")]
+        response = client.get(history, headers=headers)
+        assert response.status_code == 200
+        assert [row["body"] for row in response.json()["items"]] == ["이전 대화"]
+    assert create_direct(client, a, bob).json()["error"]["code"] == "NOT_FRIENDS"
+
+    befriend(client, a, b, bob)
+    assert client.get(LIST, headers=b).json()["items"][0]["status"] == "closed"
+    reopened = create_direct(client, b, alice)
+    assert reopened.status_code == 200 and reopened.json() == {"room_id": room}
+    for headers in (a, b):
+        row, = client.get(LIST, headers=headers).json()["items"]
+        assert (row["room_id"], row["status"], row["my_status"]) == (room, "active", "joined")
+        assert [item["body"] for item in client.get(history, headers=headers).json()["items"]] == ["이전 대화"]
+    with client.websocket_connect(connect_url(client, b)) as ws:
+        assert send(ws, room, "after-reopen", "다시 시작")["seq"] == 2
+    return room
+
+
+def exercise_direct_send_without_friendship(client, a, b, room, remove_friendship):
+    with client.websocket_connect(connect_url(client, a)) as ws:
+        saved = send(ws, room, "legacy-first", "이전 대화")
+        assert saved["type"] == "ack"
+        remove_friendship()
+        assert client.get(LIST, headers=a).json()["items"][0]["status"] == "active"
+        assert send(ws, room, "legacy-first", "이전 대화") == saved
+        assert send(ws, room, "legacy-new-a", "새 대화").get("code") == "FORBIDDEN"
+    with client.websocket_connect(connect_url(client, b)) as ws:
+        assert send(ws, room, "legacy-new-b", "새 대화")["code"] == "FORBIDDEN"
+    history = client.get(f"{ROOMS}/{room}/messages", headers=b).json()["items"]
+    assert [message["body"] for message in history] == ["이전 대화"]
+
+
+def test_mock_legacy_active_direct_room_rejects_new_send(client, mock):
+    (alice, a), (bob, b) = (signup(client, i) for i in range(2))
+    pair = frozenset((UUID(alice), UUID(bob)))
+    mock.friendships.add(pair)
+    room = create_direct(client, a, bob).json()["room_id"]
+    # The previous deletion behavior removed only the friendship.
+    exercise_direct_send_without_friendship(client, a, b, room, lambda: mock.friendships.remove(pair))
 
 
 def test_mock_group_invite_membership_history_and_notifications(client, mock):
@@ -155,6 +226,22 @@ def test_mock_direct_room_block_and_reopen(client, mock):
     assert client.get(f"{ROOMS}/{room}/messages", headers=b).status_code == 403
     new = client.post(ROOMS, headers=a, json=params)
     assert new.status_code == 201 and new.json()["room_id"] != room
+
+
+def test_mock_direct_room_friend_delete_reopen_and_block(client, mock, monkeypatch):
+    monkeypatch.setattr(mock_friends, "store", mock_friends.MockFriends())
+    (alice, a), (bob, b) = (signup(client, i) for i in range(2))
+    befriend(client, a, b, bob)
+    room = exercise_direct_room_after_friend_delete(client, alice, a, bob, b)
+
+    assert client.delete(f"{FRIENDS}/{bob}", headers=a).status_code == 204
+    assert not mock.rooms[room].closed_by_block
+    assert client.put(f"{BLOCKS}/{bob}", headers=a).status_code == 200
+    assert client.delete(f"{BLOCKS}/{bob}", headers=a).status_code == 204
+    befriend(client, b, a, alice)
+    new = create_direct(client, a, bob)
+    assert new.status_code == 201 and new.json()["room_id"] != room
+    assert client.get(f"{ROOMS}/{room}/messages", headers=b).status_code == 403
 
 
 def test_tickets_expire_once_and_redact_query(client, mock):

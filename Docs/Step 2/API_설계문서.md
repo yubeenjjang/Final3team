@@ -524,13 +524,17 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 |---|---|---|
 | `fastest` (기본) | **최단시간 경로** (FR-R01) | 소요 시간 |
 | `less_crowded` | **혼잡 회피 경로** (FR-R02) | 혼잡(지역·차내) — 구간 단위 근거가 있을 때만, 지역 혼잡을 길 혼잡으로 단정하지 않음 |
-| `accessible` | **교통약자 배려** (FR-R03) | 계단·승강기·통제 데이터가 확인된 범위만 — **없으면 `not_verifiable`** |
+| `accessible` | **교통약자 배려** (FR-R03) | 지하철역 지상 연결·이용 승강장 엘리베이터, 환승 횟수, 도보 거리·구간 수 |
 | `min_walk` | **최소 도보 경로** (FR-R04) — 노약자·보행 약자를 위해 **엘리베이터·에스컬레이터 등 보행 부담이 적은 동선과 도보 구간**을 안내. '최단 거리'가 아님 | 도보 거리·계단 회피(시설 데이터 확인 범위) |
 | `fewest_transfers` | **최소 환승 경로** (FR-R05) | 환승 횟수 |
 
 경로 유형 이름은 기획서와 같게 `less_crowded`·`min_walk`를 쓴다. '최단 거리'는 따로 두지 않는다.
 
-- `accessible`의 승강기 판정에서 다른 운영사와 함께 쓰는 역은 서울교통공사 자료에 지상 엘리베이터가 없으면 해당 역을 `unknown`으로 표시한다.
+- A04·A05의 `elevator_status`는 승차·하차역의 지상 연결과 이용 승강장을 모두 확인한다. 같은 역에서 갈아탈 때는 내리는 노선과 타는 노선의 이용 승강장을 각각 확인한다.
+- 승차 방향은 구간의 다음 역, 하차 방향은 직전 역의 반대쪽 방면으로 비교한다. 한 엘리베이터에 양쪽 방면이 적혀 있거나 방면 표기가 없으면 해당 승강장의 후보로 본다. 방향이나 역 안 기록을 확인하지 못하면 역 상태는 `unknown`이다.
+- 서울교통공사 1~8호선 가동 현황을 우선 적용하며, 해당 역·호선 자료가 없으면 KRIC 설치 자료를 확인한다. 다른 운영사와 함께 쓰는 역의 지상 연결을 해당 노선 자료에서 확인하지 못하면 서울교통공사 기준 `unknown`으로 표시한다. KRIC 자료를 쓰면 `accessibility_reason`에 설치 정보 기준과 가동 여부 미확인을 표시한다.
+- KRIC로 판정하는 승·하차역에 지상 연결 기록이 없으면 같은 역의 다른 노선에서 지상 연결을 확인한다. 이 기록으로 `available`이 되면 `accessibility_reason`에 사용한 노선을 표시한다. 승강장은 이용하는 노선의 자료로 확인한다. 지상 연결을 확인할 기록이 없으면 `unknown`으로 표시한다.
+- `accessible_status`는 확인 범위에 따라 `verified`, `partially_verified`, `unverified`, `blocked`로 표시한다. 승강기 점검 중이거나 승차·하차에 필요한 지상 연결이 없으면 `blocked`로 맨 뒤에 정렬한다. 같은 상태에서는 `accessibility_score`가 높을수록 우선하며 도보 거리를 모르면 최대 25점을 감점한다. 도보 계단·경사와 버스 구간은 승강기 판정 범위에서 제외한다.
 
 점수 = 시간·거리·비용·혼잡에 기준별 비율을 곱한 합(낮을수록 좋음). **비율은 실제 응답을 넣어 보고 정한다**(지금은 미정). 점수와 쓴 비율 버전을 응답(`score`, `score_version`)에 남긴다.
 
@@ -2482,7 +2486,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 #### 7-2-1. 축제를 5가지 취향으로 분류하는 방법
 
-서버는 공식 원문을 기준표 v1.7과 함께 LLM에 전달한다. 한 축제에서 다섯 유형 각각을 `충분`·`일부`·`거의 없음`·`알 수 없음` 중 하나로 판정한다. 유형별로 그 동행이 누릴 구체적인 프로그램이나 경험이 축제의 중심인지 확인한다.
+수동 판정용 v1.7은 공식 원문을 기준표와 함께 LLM에 전달한다. 한 축제에서 다섯 유형 각각을 `충분`·`일부`·`거의 없음`·`알 수 없음` 중 하나로 판정한다. 유형별로 그 동행이 누릴 구체적인 프로그램이나 경험이 축제의 중심인지 확인한다.
 
 | 취향과 DB 태그 | ‘충분’을 판단할 때 확인하는 근거 |
 |---|---|
@@ -2494,8 +2498,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 - `충분`인 유형마다 추천 또는 보류 한 건을 기록한다. 같은 경험이 여러 유형의 기준을 각각 충족하면 모두 추천할 수 있다.
 - 서버는 활동·중심·판단 인용을 공백 정리 후 공식 원문에서 확인한다. 원문과 불일치한 인용이 있으면 해당 유형을 제외한다. JSON 형식·유형·단계·추천과 보류의 관계가 올바른 응답에서만 판정 행을 저장한다.
-- 정기 작업 `classify_five_types`는 축제 수집 다음 순서에 KST 매일 06시 회차로 실행한다. 공개된 진행·예정 축제·공연·행사(EV01~03) 중 v1.7 판정이 없는 행사가 대상이다. 기본은 꺼져 있으며 `FIVE_TYPES_AUTO=true`와 `OPENAI_API_KEY` 설정이 필요하다. `FIVE_TYPES_DAILY_MAX_CALLS` 기본값은 30이다. 모델은 `FIVE_TYPES_MODEL`로 바꿀 수 있으며 기본값은 `gpt-6.2-sol`이다.
-- A38은 저장된 판정을 사용한다. 축제에 v1.7 판정이 있으면 v1.7만 사용하고, 유형별 최신 판정이 `recommended`인 경우에만 노출한다. v1.7 판정이 없는 축제는 기존 추천·조건부 판정을 사용할 수 있다.
+- 정기 작업 `classify_nol_types`는 KST 매일 06시 회차에서 켜져 있는 축제 수집 작업(`collect_festivals`·`collect_seoul_culture`)이 모두 성공한 뒤 공개 축제를 판정한다. 수집이 재시도에서 성공하면 같은 날 판정한다. 축제·유형별 최신 판정과 비교해 원문 체크섬이나 점수·근거 등 저장 값이 달라졌을 때 새 행을 추가한다.
+- A38은 LLM 호출 없이 계산한 규칙 점수기 `nol-types-v1`의 유형별 최신 판정을 사용한다. 막힘은 `excluded`로 저장한다. 반려견은 동반 허용·공원·시설을 확인할 수 있는 원문 인용 근거가 없으면 `below`로 저장한다. 혼자 유형에서 조 편성 인원으로 인한 감점은 2명 이상부터 적용한다. A38은 `recommended` 판정만 노출한다. `python -m api.recommend.nol_types.cli`로 수동 실행할 수 있다. 기존 v1.7 판정은 보관한다.
 
 #### 7-2-2. 추천 API (A36–A41)
 
@@ -2503,7 +2507,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 |---|---|---|---|---|
 | **A36** `GET /api/v1/me/festival-preferences` | — | `{scenarios[], onboarding_status, updated_at}` (행이 없으면 `onboarding_status:"pending"`) | user, 본인만(RLS, T29e) | 401 |
 | **A37** `PUT /api/v1/me/festival-preferences` | `{scenarios: [5개 중 0–5개], skip: bool}` — 반려견은 `scenarios`에 `pet`으로 | 200 A36과 같은 모양 | user. `skip=true` 또는 빈 배열 → `skipped`(FR-REC04), 1개 이상 → `completed`. 바꾸면 다음 A38부터 다시 계산(FR-REC05) | 401 / 422(모르는 값 — DB도 거부, T29a) |
-| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. KST 기준 진행 중인 축제를 먼저, 예정 축제는 시작일이 가까운 순으로 정렬하고 `festival_id`로 순서를 확정한다. `recommendation_reason`은 확인된 인용을 사용한 고정 문구다. 예: "공식 안내에 '야간 포토존 운영'이 있어요". 일치 축제가 없으면 `items:[]`, `fallback:"all_festivals"`(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
+| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. 원점수(`answers.raw_score`)가 큰 순으로 정렬한다. 여러 유형을 고르면 필터를 통과한 후보의 유형별 순위 백분위 중 가장 큰 값을 사용한다. 동률이면 KST 기준 진행 중 먼저 → 예정 시작일이 가까운 순 → `festival_id` 순이다. `score`는 가장 높은 순위를 준 유형의 0~100 표시용 점수(원점수 반올림, 100 상한)다. `recommendation_reason`은 그 유형의 문장부터 중복 없이 최대 3개를 담는다. 예를 들면 "공식 안내에 '에어바운스'가 있어요", "지하철역에서 약 350m 거리예요". `date_from`이 `date_to`보다 늦거나 두 날짜 차이가 366일을 넘으면 422를 반환한다. 페이지 범위를 넘으면 `items`는 빈 배열이며 `total`은 필터 적용 후 전체 건수다. `fallback`은 추천 후보가 0개일 때만 `all_festivals`다(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
 | **A39** `GET /api/v1/festivals/popular` | `region` · `page` | `{items[] {…카드 필드, views_7d, favorites_7d}, window:"7d", fallback}` | 공개. 최근 7일 `festival_engagement_daily` 합. **사람 1명 하루 1회**만 셈(Redis `eng:{festival_id}:{day}`에 세션 HMAC 집합 → 하루 끝에 숫자만 DB로, 테스트·봇 User-Agent 제외). 지표가 20건 미만이면 `fallback:"recent"`로 A41 목록 | 422 |
 | **A40** `GET /api/v1/festivals/discover` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) · `seed`(선택) | `{items[] {…A02 카드 필드}, seed, total, page, page_size, is_mock}` | 공개. A41과 같은 공개 조건으로 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `md5(seed \|\| ':' \|\| festival_id)` 오름차순, 동률이면 `festival_id` 오름차순. 다음 페이지에 응답의 `seed`를 보내 같은 순서를 유지한다(FR-REC11). 범위를 넘으면 `items: []` | 422 `VALIDATION_ERROR` |
 | **A41** `GET /api/v1/festivals/recent` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) | `{items[] {…A02 카드 필드, published_at}, total, page, page_size, is_mock}` | 공개. 승인·게시된 축제 중 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `festivals.published_at` 최신순(KST로 응답), 같은 시각이면 `festival_id` 오름차순. 재수집해도 최초 공개일 유지(FR-REC13) | 422 |
@@ -2526,11 +2530,11 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 | 필드 | 위치 | 타입 | 필수 | 제약·설명 |
 |---|---|---|---|---|
-| `region` | query | string | 아니요 | 시·도 코드, 2-1절. A40은 `ALL`도 허용하며 기본 `ALL` |
+| `region` | query | string | 아니요 | 시·도 코드, 2-1절. A38·A40은 `ALL`도 허용하며 기본 `ALL` |
 | `page` | query | int | 아니요 | 조회할 페이지 번호. A40은 1 이상, 기본 1 |
 | `scenarios` | query | string | A38 선택 | 비로그인일 때 쉼표로 구분한 취향 코드, 로그인 시 저장 취향이 기본 |
-| `date_from` | query | string(date) | A38 선택 | 축제 기간 필터 시작일 |
-| `date_to` | query | string(date) | A38 선택 | 축제 기간 필터 종료일 |
+| `date_from` | query | string(date) | A38 선택 | 축제 기간 필터 시작일(YYYY-MM-DD). `date_from ≤ date_to`, 최대 366일 — 어기면 422 |
+| `date_to` | query | string(date) | A38 선택 | 축제 기간 필터 종료일(YYYY-MM-DD). `date_from ≤ date_to`, 최대 366일 — 어기면 422 |
 | `page_size` | query | int | A38·A40·A41 선택 | 페이지당 최대 50건. A40은 1~50건, A40·A41 기본 20건 |
 | `seed` | query | string | A40 선택 | 영문·숫자·`-`·`_`로 1~64자. 생략 시 서버가 KST 날짜와 `secrets`로 뽑은 16진수 8자를 이어 `YYYYMMDD-xxxxxxxx` 형식으로 생성 |
 
@@ -2547,14 +2551,14 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `items[].event_status` | 응답 | string | 예 | `upcoming`·`ongoing`. A40·A41은 `needs_review` 포함 |
 | `items[].thumbnail_url` | 응답 | string 또는 null | 예 | 카드 이미지 URL |
 | `items[].image_credit` | 응답 | string 또는 null | 예 | 이미지 출처(4-2절) |
-| `items[].score` | 응답 | int 또는 null | A38 예 | v1.7 판정은 null, 옛 판정만 있으면 저장된 점수. 정렬에는 사용하지 않는다. |
-| `items[].applied_tags` | 응답 | array<string> | A38 예 | 적용한 검증 태그(`festival_tags.tag`, 7-2-1절) |
-| `items[].recommendation_reason` | 응답 | array<string> | A38 예 | 검증된 근거 문장으로 만든 고정 추천 문구 |
-| `score_version` | 응답 | string | A38 예 | 응답에 적용하는 판정 계약 버전 `five-types-v1.7` |
+| `items[].score` | 응답 | int | A38 예 | 가장 높은 순위를 준 유형의 0~100 표시 점수. 원점수를 반올림하고 100을 상한으로 적용한다. |
+| `items[].applied_tags` | 응답 | array<string> | A38 예 | 추천에 적용한 유형(`festival_tags.tag`, 7-2-1절)을 코드순으로 정렬 |
+| `items[].recommendation_reason` | 응답 | array<string> | A38 예 | 규칙 점수기의 근거 문장. 중복 없이 최대 3개 |
+| `score_version` | 응답 | string | A38 예 | 응답에 적용하는 판정 계약 버전 `nol-types-v1` |
 | `total` | 응답 | int | A38·A40·A41 예 | 필터 적용 후 전체 건수 |
 | `page` | 응답 | int | A38·A40·A41 예 | 응답 페이지 번호 |
 | `page_size` | 응답 | int | A38·A40·A41 예 | 적용한 페이지 크기 |
-| `fallback` | 응답 | string | 조건부 | A38 일치 축제가 없으면 `all_festivals`, A39 지표가 20건 미만이면 `recent` |
+| `fallback` | 응답 | string | 조건부 | A38은 추천 후보가 0개일 때만 `all_festivals`, A39 지표가 20건 미만이면 `recent` |
 | `window` | 응답 | string | A39 예 | `7d`, 인기 지표 집계 기간 |
 | `items[].views_7d` | 응답 | int | A39 인기 항목 | 최근 7일 상세 조회 합계(`detail_views`) |
 | `items[].favorites_7d` | 응답 | int | A39 인기 항목 | 최근 7일 관심 추가 합계(`favorites_added`) |
@@ -2564,7 +2568,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 #### 7-2-3. 친구 API (A43–A50)
 
-**동작 규칙** — A43–A50은 `AUTH_PROVIDER=db`면 PostgreSQL, 기본은 mock 모드이다. A43은 사용자별 최근 60초에 20회까지 허용하며 Redis 연동 전에는 API 프로세스 메모리에 횟수를 보관한다. A47은 1페이지부터 20건씩 반환한다. A49에서 기존 1:1 방을 닫고, A50은 실제 차단 삭제가 끝나면 채팅 연동 함수 `notify_chat_unblocked`를 호출한다. 새 1:1 방 개설은 A67에서 처리한다.
+**동작 규칙** — A43–A50은 `AUTH_PROVIDER=db`면 PostgreSQL, 기본은 mock 모드이다. A43은 사용자별 최근 60초에 20회까지 허용하며 Redis 연동 전에는 API 프로세스 메모리에 횟수를 보관한다. A47은 1페이지부터 20건씩 반환한다. A48은 친구 관계를 삭제하면서 운영자 조치 이력이 없는 `active` 1:1 방을 닫는다. 두 참가자는 이전 대화를 읽을 수 있다. 다시 친구가 된 뒤 A67을 호출하면 친구 삭제로 닫혔고 두 사람이 입장 상태인 방을 재개한다. 운영자가 신고 처리(A77)로 정한 읽기 전용 상태는 친구 삭제와 재친구 이후에도 유지된다. A50은 실제 차단 삭제가 끝나면 채팅 연동 함수 `notify_chat_unblocked`를 호출한다. A49로 차단한 방은 계속 닫아 두며, 차단 해제(A50)와 재친구 이후 A67에서 새 방을 만든다.
 
 | API | 요청 | 응답 | 권한·규칙 | 오류 |
 |---|---|---|---|---|
@@ -2573,7 +2577,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | **A45** `GET /api/v1/me/friend-requests` | 쿼리 `box`: `received`(기본)·`sent` | `{items[] {request_id, user_id, display_name, status, created_at}}` | user, 당사자만(RLS, T33c) | 401 |
 | **A46** `POST /api/v1/friend-requests/{request_id}/{action}` | `action`: `accept`·`reject`(받은 사람) / `cancel`(보낸 사람) | 200 `{request_id, status}` | 정해진 사람만. `accept`는 **한 트랜잭션**으로 신청 상태 변경 + `friendships` 1행(작은 ID가 `user_a`) | 401 / 403 / 404 / 409 `REQUEST_NOT_PENDING` |
 | **A47** `GET /api/v1/me/friends` | `page` | `{items[] {user_id, display_name, since}}` | user, 당사자만 | 401 |
-| **A48** `DELETE /api/v1/me/friends/{user_id}` | — | 204 (친구가 아니어도 204, 멱등) | user | 401 |
+| **A48** `DELETE /api/v1/me/friends/{user_id}` | — | 204 (친구가 아니어도 204, 멱등) | user. 같은 트랜잭션에서 운영자 조치 이력이 없는 `active` 1:1 방을 `closed`로 전환한다. 두 참가자는 이전 대화를 읽을 수 있다. 운영자가 읽기 전용으로 만든 방과 차단으로 닫힌 방의 상태는 보존한다. 재친구 뒤 같은 방을 재개하는 조건은 A67을 따른다. | 401 |
 | **A49** `PUT /api/v1/me/blocks/{user_id}` | — | 200 `{blocked: true}` | user. **한 트랜잭션**: 차단 추가 + 친구 관계 삭제 + 대기 중 신청 `cancelled`. 차단당한 사람은 차단 사실을 볼 수 없음(T33d). 두 사람의 1:1 방은 `closed`로 전환하고 차단 해제 뒤에도 닫힌 채 유지. 다시 대화하려면 새 방에서 시작(A50·A67). 공동 단체방·동행방은 남음(서로의 메시지 숨김은 범위 밖) | 401 / 422(자기 자신) |
 | **A50** `DELETE /api/v1/me/blocks/{user_id}` | — | 204 | user. 차단을 풀어도 친구 관계는 자동 복원하지 않으며 **기존 1:1 방은 닫힌 채 유지**. 다시 친구가 된 뒤 새 방에서 대화를 시작(A67) | 401 |
 
@@ -2721,12 +2725,14 @@ A57의 글 필드는 `items[]` 안에 있으며, A59는 글 한 건과 본인 �
 
 **동작 규칙** — A66–A73 및 WebSocket을 구현했다. `AUTH_PROVIDER=db`는 007·016·021_chat과 RLS를 사용하며 기본값은 모의이다. 연결 표와 브로드캐스트는 단일 서버 메모리를 사용한다. A69는 정의되지 않은 동작에 `404 NOT_FOUND`를 반환한다. 실제 WebSocket 서버 실행과 연동 함수는 [채팅 구현 명세](../../backend/Doc/chat/SPEC.md)를 따른다.
 
+친구 삭제(A48)로 닫힌 1:1 방은 두 참가자가 이전 대화를 읽을 수 있으며, WebSocket에서 새 메시지를 보내면 `FORBIDDEN`을 반환한다. 다시 친구가 된 뒤 A67을 호출하면 친구 삭제로 닫혔고 두 참가자가 `joined` 상태인 방이 `active`로 돌아간다. 기존 대화와 읽음 위치를 보존한다. 운영자 조치로 읽기 전용이 된 방은 A67로 다시 열어도 기존 ID와 읽기 전용 상태를 유지한다. 이전 버전에서 방 상태가 바뀌었더라도 읽기 전용 처리 시각이 남아 있으면 재개 및 새 메시지 전송을 거부한다. 퇴장한 멤버가 있거나 차단으로 닫힌 방은 계속 닫힌 채 유지하며, 다시 대화를 시작할 때 새 방을 만든다.
+
 정기 작업이 30일 지난 친구 채팅과 종료 72시간이 지난 동행방의 메시지 본문을 비우고 삭제 시각을 기록한다. DB는 메시지 순서를 보존한다.
 
 | API | 요청 | 응답 | 권한·규칙 | 오류 |
 |---|---|---|---|---|
 | **A66** `GET /api/v1/me/chat-rooms` | `filter`: `all`·`companion`·`friend`·`past` | `{items[] {room_id, room_type, name, status, last_message_at, unread_count, my_status}}` — 없으면 `items:[]` + `empty_hint`("동행을 찾거나 친구를 추가해 보세요", FR-COM20) | user, 내가 `invited`·`joined`인 방만(RLS) | 401 |
-| **A67** `POST /api/v1/chat-rooms` | 1:1 `{type:"direct", friend_id}` / 단체 `{type:"friend_group", name(1–40), invitee_ids[2–19]}` | 201 `{room_id}` (열린 1:1 방이 이미 있으면 **200 + 기존 `room_id`**) | user. **실제 친구만**(`friendships`), 차단 관계 제외(FR-COM14·15). 차단 해제 뒤 닫힌 방은 재사용하지 않으며 새 대화에는 새 방 생성(DB 6-8). 단체방은 만든 사람이 방장, 나머지는 `invited` | 401 / 403 `NOT_FRIENDS`·`BLOCKED` / 422 |
+| **A67** `POST /api/v1/chat-rooms` | 1:1 `{type:"direct", friend_id}` / 단체 `{type:"friend_group", name(1–40), invitee_ids[2–19]}` | 새 방이면 201 `{room_id}`. 기존 1:1 방을 그대로 반환하거나 재개하면 200 `{room_id}` | user. **실제 친구만**(`friendships`), 차단 관계 제외(FR-COM14·15). 친구 삭제로 닫힌 방만 두 사람이 `joined`이면 재개한다. 운영자가 읽기 전용으로 만든 방은 상태를 유지한 채 반환한다. 차단으로 닫힌 방에 대해서는 재친구 뒤 새 방을 만든다. 단체방은 만든 사람이 방장, 나머지는 `invited` | 401 / 403 `NOT_FRIENDS`·`BLOCKED` / 422 |
 | **A68** `POST /api/v1/chat-rooms/{room_id}/invitations` | `{invitee_ids[]}` | 200 | 단체방 **방장만**, 친구만, 동행방에는 초대 불가(FR-COM08). 초대 알림 | 401 / 403 / 409 |
 | **A69** `POST /api/v1/chat-rooms/{room_id}/{action}` | `accept`·`decline`(초대받은 사람) / `leave`(멤버) | 200 `{room_id, my_status}` | `accept` 하면 그때부터(`joined_at`) 메시지가 보임 — **이전 메시지는 안 보임**(FR-COM16, T38f). 방장이 나가면 **가장 먼저 들어온 멤버가 방장**(FR-COM17). 동행방은 `leave` 대신 신청 취소·종료 흐름 | 401 / 403 / 404 `NOT_FOUND`(지원하지 않는 동작) / 409 |
 | **A70** `PATCH /api/v1/chat-rooms/{room_id}` | `{name}` | 200 | 단체방 방장만(FR-COM17) | 401 / 403 / 422 |
@@ -2834,7 +2840,7 @@ A68 초대와 A70 이름 변경의 성공 응답(200) 본문은 아래와 같다
 
 이벤트 종류와 알림 내용의 `type`은 위 메시지 표의 두 항목을 각각 가리킨다.
 
-- **전송 처리 순서:** ① 멤버·차단·방 상태 확인 → ② 한 트랜잭션에서 `chat_rooms.last_seq + 1`로 순서 발급 + `chat_messages` 저장 → ③ commit 성공 뒤 `ack` → ④ Redis 최근 메시지 갱신·Pub/Sub 발행. 같은 `client_message_id` 재전송은 DB UNIQUE(T38b)로 **처음 저장된 메시지의 `ack`를 다시** 보냄(중복 저장 없음). Redis 실패는 전송 성공에 영향 없음(읽을 때 DB로).
+- **전송 처리 순서** ① 멤버 자격과 1:1 차단 여부를 확인한다. ② 같은 `client_message_id`로 이미 저장된 메시지는 기존 `ack`를 반환한다(DB UNIQUE, T38b). ③ 새 메시지는 방이 `active`여야 하며, 1:1 방은 운영자 조치 이력이 없고 두 참가자가 입장 중인 현재 친구여야 한다. 친구 관계가 없거나 차단 상태면 `FORBIDDEN`을 반환한다. 이전 버전에서 친구 삭제 뒤 `active`로 남은 방에도 같은 조건을 적용한다. ④ 한 트랜잭션에서 `chat_rooms.last_seq + 1`로 순서를 발급하고 `chat_messages`에 저장한다. ⑤ commit 성공 뒤 `ack`를 보내고 Redis 최근 메시지 갱신·Pub/Sub 발행을 한다. Redis 실패 시 조회는 DB를 사용한다.
 - 전송 제한: 사람당 초당 5개·방당 초당 20개(초기값, 8-4). 사용자 대화는 AI·RAG에 넣지 않음(5.20).
 
 #### 7-2-6. 알림·신고·마이페이지·탈퇴·비밀번호 변경 (A74–A80·A82)
@@ -2954,6 +2960,7 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 | `items[].message` | 응답 | string 또는 null | 예 | 내가 보낸 신청 메시지, 200자 이하 |
 | `items[].status` | 응답 | string | 예 | `pending`·`approved`·`rejected`·`cancelled` |
 | `items[].created_at` | 응답 | string(date-time) | 예 | 신청 시각 |
+| `items[].post_status` | 응답 | string 또는 null | 예 | 글 상태. `open` 모집 중, `full` 정원 충족 또는 모집 마감, `ended` 종료, `cancelled` 취소. A57·A59와 같이 만남 시각에서 자동 종료 설정 시간(기본 12시간)이 지난 `open`·`full` 글은 `ended`. 관리자가 숨기는 등 신청자가 글을 열람할 수 없으면 `null` |
 
 **A80 탈퇴 요청 (204)**
 
@@ -3375,7 +3382,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | `CHAT_RATE_USER` / `CHAT_RATE_ROOM` | 초당 5개 / 초당 20개 | WebSocket 전송 제한 | 도배 방지 | 초기값 |
 | `WS_TICKET_TTL_S` | 30초 | WebSocket 연결 표 | 1회용 표 | 초기값 |
 | `CHAT_REDIS_RECENT` | 방당 최근 100개(24시간) | Redis 최근 메시지 | 빠른 조회(DB 7-0) | 확정 |
-| `FIVE_TYPES_AUTO` / `FIVE_TYPES_DAILY_MAX_CALLS` | 꺼짐 / 30회 | v1.7 정기 판정 활성화 및 KST 하루 호출 상한(7-2-1) | OpenAI 키 없으면 건너뜀 | 기본값 |
+| `FIVE_TYPES_AUTO` / `FIVE_TYPES_DAILY_MAX_CALLS` | — | 더 이상 쓰지 않음(12/21 정기 작업 교체). `.env.example`·compose 정리는 담당자 확인 후 | — | 사용 종료 |
 | `TREND_CRAWL_SCHEDULE` / `TREND_STALE_H` | 6시간마다 / 12시간 | A42 수집 주기·신선도 기준 | 실패·한도 초과·12시간 초과는 출처별로 적용. 두 출처 모두 점수를 낼 수 없으면 마지막 성공 목록을 `stale`로 표시(7-1) | 확정 |
 | `TREND_SCORE_WEIGHTS` | `naver_datalab: 0.6`, `visitkorea: 0.4` | A42 최종 점수 | 두 점수가 있을 때 가중합. 한쪽만 있으면 해당 점수 그대로 사용 | 확정 |
 | `TREND_MIN_RELATIVE` | 0.01 | A42 최근 7일 검색 신호 하한 | 같은 요청의 기준점('축제') 최근 7일 평균 대비 1% 미만은 `no_signal` | 확정 |

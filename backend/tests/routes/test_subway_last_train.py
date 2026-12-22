@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
 import httpx2
@@ -17,6 +17,21 @@ _STATION_ROWS = [
     {"STATION_CD": "0222", "STATION_NM": "강남역(부역명)", "LINE_NUM": "02호선", "FR_CODE": "222"},
     {"STATION_CD": "D07", "STATION_NM": "강남", "LINE_NUM": "신분당선", "FR_CODE": "D07"},
 ]
+
+
+@pytest.mark.parametrize(("day", "expected"), [
+    (date(2026, 12, 24), "weekday"),
+    (date(2026, 12, 25), "holiday"),
+    (date(2026, 12, 26), "saturday"),
+    (date(2027, 1, 1), "holiday"),
+    (date(2027, 2, 5), "holiday"),
+    (date(2027, 2, 6), "holiday"),
+    (date(2027, 2, 7), "holiday"),
+    (date(2027, 2, 8), "holiday"),
+    (date(2027, 2, 9), "weekday"),
+])
+def test_last_train_day_type(day, expected):
+    assert subway_last_train.day_type(day) == expected
 
 
 def _response(service, rows=(), *, code="INFO-000"):
@@ -96,6 +111,7 @@ async def _boarding(body):
     ("상행", "1", 18, 23, "weekday", "1"), ("내선", "1", 19, 3, "weekday", "1"),
     ("하행", "2", 19, 4, "saturday", "2"), ("외선", "2", 20, 4, "holiday", "3"),
     ("상행", "1", 21, 0, "holiday", "3"),
+    ("상행", "1", 25, 22, "holiday", "3"), ("상행", "1", 26, 3, "holiday", "3"),
 ])
 async def test_selected_subway_last_train_uses_realtime_direction_and_service_day(
     monkeypatch, supplier, direction, tag, day, hour, day_type, week_tag,

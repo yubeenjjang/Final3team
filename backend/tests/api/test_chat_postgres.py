@@ -1,6 +1,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from threading import Barrier, Event
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -17,7 +18,11 @@ from api.schemas.companions import MeetingPlace
 from api.services.chat import ChatRooms
 from shared.db import session as sessions
 
-from .test_chat import INBOX, ROOMS, connect_url, send, subscribe
+from .test_chat import (
+    INBOX, ROOMS, befriend, connect_url, create_direct, exercise_direct_room_after_friend_delete,
+    exercise_direct_send_without_friendship, send, subscribe,
+)
+from .test_friends import BLOCKS, FRIENDS, act, send as send_friend_request
 
 pytestmark = pytest.mark.db
 
@@ -80,10 +85,15 @@ def database(client, monkeypatch):
                 db.execute(text("""
                     DELETE FROM public.chat_rooms WHERE room_id = ANY(CAST(:rooms AS text[]))
                 """), {"rooms": room_ids})
+                for table, column, other in (("friendships", "user_a", "user_b"),
+                                             ("friend_requests", "from_user", "to_user")):
+                    db.execute(text(f"""
+                        DELETE FROM public.{table}
+                        WHERE {column} = ANY(CAST(:uids AS uuid[])) OR {other} = ANY(CAST(:uids AS uuid[]))
+                    """), params)
                 for table, column in (("notifications", "user_id"), ("user_blocks", "blocker"),
-                                      ("friendships", "user_a"), ("profiles", "user_id"), ("users", "user_id")):
-                    extra = " OR user_b = ANY(CAST(:uids AS uuid[]))" if table == "friendships" else ""
-                    db.execute(text(f"DELETE FROM public.{table} WHERE {column} = ANY(CAST(:uids AS uuid[])){extra}"), params)
+                                      ("profiles", "user_id"), ("users", "user_id")):
+                    db.execute(text(f"DELETE FROM public.{table} WHERE {column} = ANY(CAST(:uids AS uuid[]))"), params)
         finally:
             service.dispose()
 
@@ -173,6 +183,98 @@ def test_postgres_concurrent_direct_create_send_and_block(client, database):
     assert new_room.status_code == 201 and new_room.json()["room_id"] != room
     ChatRooms.close_direct_room_on_unblock(alice, bob)
     assert create((a, bob)).json()["room_id"] == new_room.json()["room_id"]
+
+
+def test_postgres_legacy_active_direct_room_rejects_new_send(client, database):
+    engine, (alice, bob, _, _), (a, b, _, _) = database
+    room = create_direct(client, a, bob).json()["room_id"]
+
+    def remove_friendship():
+        # The previous deletion behavior removed only the friendship.
+        low, high = sorted((alice, bob))
+        with engine.begin() as db:
+            db.execute(text("DELETE FROM public.friendships WHERE user_a = :a AND user_b = :b"),
+                       {"a": low, "b": high})
+
+    exercise_direct_send_without_friendship(client, a, b, room, remove_friendship)
+
+
+def test_postgres_direct_room_friend_delete_reopen_and_block(client, database):
+    service, (alice, bob, _, _), (a, b, _, _) = database
+    room = exercise_direct_room_after_friend_delete(client, alice, a, bob, b)
+
+    assert client.delete(f"{FRIENDS}/{bob}", headers=a).status_code == 204
+    with service.begin() as db:
+        assert db.execute(text("""
+            SELECT status, closed_by_block FROM public.chat_rooms WHERE room_id = :room
+        """), {"room": room}).one() == ("closed", False)
+    assert client.put(f"{BLOCKS}/{bob}", headers=a).status_code == 200
+    assert client.delete(f"{BLOCKS}/{bob}", headers=a).status_code == 204
+    befriend(client, b, a, alice)
+    new = create_direct(client, a, bob)
+    assert new.status_code == 201 and new.json()["room_id"] != room
+    for headers in (a, b):
+        assert client.get(f"{ROOMS}/{room}/messages", headers=headers).status_code == 403
+    with service.begin() as db:
+        assert db.execute(text("""
+            SELECT status, closed_by_block FROM public.chat_rooms WHERE room_id = :room
+        """), {"room": room}).one() == ("closed", True)
+
+
+def test_postgres_concurrent_friend_delete_refriend_and_direct_create(client, database):
+    service, (alice, bob, _, _), (a, b, _, _) = database
+    original = create_direct(client, a, bob).json()["room_id"]
+    start = Barrier(3, timeout=5)
+    deleted = Event()
+
+    def remove_friend():
+        start.wait()
+        try:
+            return client.delete(f"{FRIENDS}/{bob}", headers=a)
+        finally:
+            deleted.set()
+
+    def refriend():
+        start.wait()
+        request = send_friend_request(client, b, str(alice))
+        if request.status_code == 409:
+            assert request.json()["error"]["code"] == "ALREADY_FRIENDS"
+            assert deleted.wait(timeout=5)
+            request = send_friend_request(client, b, str(alice))
+        assert request.status_code == 201
+        assert act(client, a, request.json()["request_id"], "accept").status_code == 200
+        return create_direct(client, b, alice)
+
+    def open_during_delete():
+        start.wait()
+        return create_direct(client, a, bob)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        removal, reopening, opening = (pool.submit(fn) for fn in (remove_friend, refriend, open_during_delete))
+        assert removal.result(timeout=15).status_code == 204
+        assert reopening.result(timeout=15).status_code == 200
+        response = opening.result(timeout=15)
+        if response.status_code == 403:
+            assert response.json()["error"]["code"] == "NOT_FRIENDS"
+        else:
+            assert response.status_code == 200 and response.json()["room_id"] == original
+
+    with service.begin() as db:
+        rooms = db.execute(text("""
+            SELECT room_id, status FROM public.chat_rooms WHERE direct_key = :key
+        """), {"key": "|".join(sorted((str(alice), str(bob))))}).all()
+        assert rooms == [(original, "active")]
+
+
+def test_postgres_direct_room_stays_closed_after_member_leaves(client, database):
+    _, (alice, bob, _, _), (a, b, _, _) = database
+    room = create_direct(client, a, bob).json()["room_id"]
+    assert client.delete(f"{FRIENDS}/{bob}", headers=a).status_code == 204
+    assert client.post(f"{ROOMS}/{room}/leave", headers=b).json()["my_status"] == "left"
+    befriend(client, a, b, bob)
+    new = create_direct(client, a, bob)
+    assert new.status_code == 201 and new.json()["room_id"] != room
+    assert client.get(f"{ROOMS}/{room}/messages", headers=b).status_code == 403
 
 
 def test_postgres_direct_room_list_shows_peer_only_to_members(client, database):

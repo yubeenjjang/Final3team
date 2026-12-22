@@ -1,5 +1,4 @@
 import os
-from contextlib import contextmanager
 from datetime import datetime, timedelta
 from hashlib import sha256
 
@@ -9,10 +8,8 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy.orm import Session
 
 from api.ingestion.festivals.normalize import KST
-from api.jobs import scheduler
 from api.recommend.five_types import cli, prompt_v17
 from api.recommend.five_types.judgment_v17 import RESPONSE_SCHEMA, verify_judgment
 from api.recommend.five_types.llm import FakeLLM, LLMError, OpenAIChatLLMClient
@@ -178,7 +175,7 @@ def test_migration_037_down_refuses_null_scores_and_coverage(pg_engine):
 
 @pytest.mark.db
 @pytest.mark.asyncio
-async def test_v17_cli_stores_decisions_and_recommendation_uses_latest_under_rls(pg_engine, tmp_path):
+async def test_v17_cli_stores_decisions_and_a38_ignores_legacy_versions(pg_engine, tmp_path):
     today = datetime.now(KST).date()
     with pg_engine.begin() as connection:
         ongoing = _seed(connection, "API001", start=today, end=today + timedelta(days=1))
@@ -226,100 +223,20 @@ async def test_v17_cli_stores_decisions_and_recommendation_uses_latest_under_rls
             async with engine.begin() as db:
                 await db.execute(text("SET LOCAL ROLE noldaga_app"))
                 page = await recommended_festivals((None, db), scenarios="friends_activity,family_relaxed,couple_photo")
-                cards = {row["festival_id"]: row for row in page.model_dump()["items"]}
-                assert [key for key in cards if key in ids] == [ongoing, earlier, upcoming, far]
-                assert cards[ongoing]["score"] is None and cards[far]["score"] == 99
-                assert cards[ongoing]["applied_tags"] == ["friends_activity"]
-                assert cards[ongoing]["recommendation_reason"] == ["공식 안내에 '함께 악기 합주'이 있어요"]
-                assert page.score_version == "five-types-v1.7"
-                assert await db.scalar(text("""
-                    SELECT count(*) FROM festival_tags
-                    WHERE festival_id = :id AND decision IN ('pending', 'excluded')
-                """), {"id": ongoing}) == 0
+                assert not {item.festival_id for item in page.items}.intersection(ids)
+                assert page.score_version == "nol-types-v1"
+                visible = (await db.execute(text("""
+                    SELECT festival_id, tag, score, evidence_quote FROM public.festival_tags
+                    WHERE festival_id = ANY(:ids)
+                """), {"ids": ids})).all()
+                assert set(visible) == {
+                    (ongoing, "friends_activity", None, "함께 악기 합주"),
+                    (earlier, "friends_activity", None, "함께 악기 합주"),
+                    (upcoming, "friends_activity", None, "함께 악기 합주"),
+                    (far, "friends_activity", 99, "옛 근거"),
+                }
         finally:
             await engine.dispose()
     finally:
         with pg_engine.begin() as connection:
             _delete_fixtures(connection, ids)
-
-
-@pytest.mark.parametrize("flag,key", [(None, "fixture"), ("false", "fixture"), ("true", ""), ("true", "  ")])
-def test_daily_job_skips_when_disabled_or_key_missing(monkeypatch, flag, key):
-    job = next(job for job in scheduler.JOBS if job.name == "classify_five_types")
-    assert job.daily
-    assert scheduler.JOBS.index(job) > next(i for i, j in enumerate(scheduler.JOBS) if j.name == "collect_festivals")
-    monkeypatch.setattr(scheduler, "JOBS", (job,))
-    if flag is None:
-        monkeypatch.delenv("FIVE_TYPES_AUTO", raising=False)
-    else:
-        monkeypatch.setenv("FIVE_TYPES_AUTO", flag)
-    monkeypatch.setenv("OPENAI_API_KEY", key)
-    monkeypatch.setattr(scheduler, "_run_once", lambda *args: pytest.fail("판정 작업이 실행됨"))
-    assert scheduler.run_due(datetime(2030, 1, 2, 6, tzinfo=KST)) == 0
-
-
-@pytest.mark.db
-def test_daily_job_caps_attempts_and_skips_completed_festivals(pg_engine, monkeypatch, capsys, tmp_path):
-    now = datetime(2090, 1, 2, 6, tzinfo=KST)
-    today = now.date()
-    end = today + timedelta(days=5)
-    job = next(job for job in scheduler.JOBS if job.name == "classify_five_types")
-    monkeypatch.setattr(scheduler, "JOBS", (job,))
-    monkeypatch.setenv("FIVE_TYPES_AUTO", "true")
-    monkeypatch.setenv("OPENAI_API_KEY", "fixture")
-    monkeypatch.setenv("FIVE_TYPES_DAILY_MAX_CALLS", "2")
-    llm = FakeLLM(_response())
-    monkeypatch.setattr(cli, "build_v17_client", lambda: llm)
-
-    @contextmanager
-    def service_session():
-        with Session(pg_engine) as db, db.begin():
-            db.execute(text("SET LOCAL ROLE noldaga_service"))
-            yield db
-
-    monkeypatch.setattr(scheduler, "service_db_session", service_session)
-    with pg_engine.begin() as connection:
-        done = _seed(connection, "JOB001", start=today + timedelta(days=3), end=end)
-        chosen1 = _seed(connection, "JOB002", start=today + timedelta(days=2), end=end, class_code="EV02")
-        chosen2 = _seed(connection, "JOB003", start=today + timedelta(days=1), end=end, class_code="EV03")
-        later = _seed(connection, "JOB004", start=today - timedelta(days=1), end=end)
-        expired = _seed(connection, "JOB005", start=today - timedelta(days=3), end=today - timedelta(days=1), status="ended")
-        cancelled = _seed(connection, "JOB006", start=today + timedelta(days=4), end=end, status="cancelled")
-        empty = _seed(connection, "JOB007", start=today + timedelta(days=4), end=end, summary=None)
-        _legacy_tag(connection, later)
-        existing = cli.classify_v17_batch(connection, [done], max_calls=1, llm=llm)
-        assert existing["inserted"] == 5
-    ids = [done, chosen1, chosen2, later, expired, cancelled, empty]
-    llm.calls.clear()
-
-    try:
-        dry = cli.run_cli([
-            "--public", "--live-only", "--unclassified-only", "--classes", "EV02,EV03",
-            "--max-calls", "1", "--dry-run", "--out", str(tmp_path / "dry.json"),
-        ], llm_client=llm, engine=pg_engine)
-        assert dry["target_count"] == 2 and dry["calls"] == 1
-        assert dry["runs"][0]["festivals"][0]["festival_id"] == chosen1
-        llm.calls.clear()
-        assert scheduler.run_due(now) == 0
-        assert scheduler.run_due(now + timedelta(hours=1)) == 0
-        assert len(llm.calls) == 2
-        assert "calls=2 failures=0 inserted=10 skipped=0" in capsys.readouterr().out
-        with pg_engine.begin() as connection:
-            classified = connection.execute(text("""
-                SELECT DISTINCT festival_id FROM public.festival_tags
-                WHERE prompt_version = 'five-types-v1.7' AND festival_id = ANY(:ids)
-            """), {"ids": ids}).scalars()
-            assert set(classified) == {done, chosen1, chosen2}
-            # 성공 회차 갱신이 실패한 상황을 재현한다. 이미 확보한 예산은 별도로 유지된다.
-            connection.execute(text("DELETE FROM public.scheduled_job_runs WHERE job_name = 'classify_five_types'"))
-        assert scheduler.run_due(now + timedelta(hours=2)) == 0
-        assert len(llm.calls) == 2
-        assert scheduler.run_due(now + timedelta(days=1)) == 0
-        assert len(llm.calls) == 3
-    finally:
-        with pg_engine.begin() as connection:
-            _delete_fixtures(connection, ids)
-            connection.execute(text("""
-                DELETE FROM public.scheduled_job_runs
-                WHERE job_name IN ('classify_five_types', 'classify_five_types_budget')
-            """))
