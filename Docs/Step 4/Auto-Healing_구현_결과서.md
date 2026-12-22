@@ -145,6 +145,7 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 | [RAG 공개 줄 출력 보류](evidence/rag/RAG_공개줄_공격패턴_출력보류_검증_2026-12-22.md) | 후속 제한 패턴·등록 출처 링크 검사. Agent 601건·하위 39건 통과(1건 건너뜀), 별도 DB 17건 통과. 실제 모델 W72·실제 기존 청크 점검 미실행으로 B-14 부분 해결 유지 |
 | [RAG QA 반례 후속 보완](evidence/rag/RAG_QA반례_공개줄_후속검증_2026-12-22.md) | main c80e4b06 포함 작업본에서 QA 원본 12표본 일치, Agent 620건·하위 39건 통과(1건 건너뜀), 별도 DB 17건 통과. 알려진 우회 보완이며 B-14 부분 해결·W72 미실행 유지 |
 | [main MCP·A06 큐 연속 검증](evidence/agent-integration/MCP_main_c80e4b06_A06큐_연속검증_2026-12-22.md) | main c80e4b06 원본·새 DB041·Redis·별도 API/워커/spawn·실제 MCP에서 모의 세 작업 및 중복 접수 검증. 별도 귀가/RAG 경계 5건 통과. 실제 모델·브라우저·복구 성능 시험 아님 |
+| [RAG 공개 문구·적재기 통합 검증](evidence/rag/RAG_main_e4868333_공개문구_통합검증_2026-12-22.md) | main e4868333 원본: 10문서·108청크 준비/발췌/출처 호환, 경계 58건·별도 DB041 17건 통과. 이전 적재기 불일치 해소. 검수본 승인·기존 청크·W72는 별도 |
 | [모델 설정 차단·M1 대조](https://github.com/yubeenjjang/Final3team/blob/d40e24459ad1de9376d300a36b3cede957e5828e/Docs/Step%204/evidence/Healing_%EB%AA%A8%EB%8D%B8%EC%84%A4%EC%A0%95_%EC%B0%A8%EB%8B%A8_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-18.md) | yubeen a02a9ce 별도 복사본 23건 통과. main 반영·최신판 연속 실행 아님 |
 | [정책·DB·Redis 교차 검증](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Healing_0a776e4_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D.md) | 0a776e44 원본 111건 통과·1건 실패 당시 기록. 이후 수정·시험과 합산하지 않음 |
 | [JBB 최종 제출 묶음](evidence/data_submission/jbb_package/README.md) | 최종 main 5619b8a 지시문, 235개 표본에서 차단 115/115·과차단 0/120. 범위 밖 안내를 통과로 보는 판정이며 복구 시험 아님 |
