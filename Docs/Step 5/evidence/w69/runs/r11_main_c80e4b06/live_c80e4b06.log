@@ -1,0 +1,29 @@
+[새 main c80e4b06 재빌드 → W69 D01·D04 main 재시험 진행 로그 — 끝나면 Ctrl+C]
+[12:24:06] 작업 폴더 → c80e4b06 fix(rag): withhold recognized hostile public excerp
+[12:24:06] 이미지 빌드 시작: nol-backend
+[12:24:20]   완료: nol-backend
+[12:24:20] 이미지 빌드 시작: nol-frontend
+[12:24:34]   완료: nol-frontend
+[12:24:34] 이미지 빌드 시작: nol-agents
+[12:24:46]   완료: nol-agents
+[12:24:46] 마이그레이션 확인(새 SQL 없음 예상)
+[12:25:02]   건너뜀: 040_direct_chat_meeting_places.sql
+[12:25:02]   건너뜀: 041_nol_types_rule.sql
+[12:25:09] api·scheduler·agent-worker·web 재기동, 30초 대기
+[12:25:39]   nolw128-agent-worker Up 30 seconds
+[12:25:39]   nolw128-web Up 30 seconds (healthy)
+[12:25:39]   nolw128-api Up 35 seconds (healthy)
+[12:25:39]   nolw128-scheduler Up 35 seconds
+[12:25:39] 실험 모드: HEALING_LAB_ENABLED=false
+[12:25:39] API 상태: 200  화면: 200
+[12:25:54] 
+[12:25:54] ===== W69 D01·D04 main 재시험 (main c80e4b06, 새 일회용 PostgreSQL 17 + 마이그레이션 001~041, 실제 호출 0회)
+[12:25:54] D01 시작: backend/tests/api/test_assistant_route_postgres.py
+[12:26:30]   D01 결과: 7 failed, 2 passed in 27.21s (exit 1)
+[12:26:30] D04 시작: backend/tests/api/test_notify.py::test_chat_report_scope_audit_and_moderation
+[12:26:36]   D04 결과: 1 passed in 0.73s (exit 0)
+[12:26:36] D02(참고, 수정 main 밖) 시작: backend/tests/api/test_a2_agent_local.py
+[12:26:42]   D02(참고, 수정 main 밖) 결과: 1 failed, 4 passed in 0.67s (exit 1)
+[12:26:43] 일회용 DB 삭제. 끝
+[12:27:45] 원인(D01): 새 main real_routes._submit_registered가 에이전트 실행(run_id)에도 route_access_token을 접수 응답에 넣음(이전 bdf0d414는 run_id면 토큰 없이 응답). 6건이 이 기대값, 1건은 응답 새 칸
+[12:27:45] 정리 끝 — Ctrl+C로 닫으세요
