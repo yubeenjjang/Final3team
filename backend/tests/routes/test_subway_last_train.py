@@ -138,7 +138,7 @@ async def test_selected_subway_last_train_uses_realtime_direction_and_service_da
 @pytest.mark.parametrize(("failure", "status", "call_count"), [
     ("missing_key", "unknown", 0), ("unmatched_train", "unknown", 0), ("no_realtime", "unknown", 0),
     ("invalid_direction", "unknown", 0), ("wrong_station_line", "unknown", 1), ("ambiguous_code", "unknown", 1),
-    ("no_timetable", "unknown", 2), ("timeout", "unknown", 2), ("kakao", "unsupported", 0),
+    ("no_timetable", "unknown", 2), ("timeout", "unknown", 2), ("kakao", "unknown", 2),
     ("outside_seoul", "unsupported", 0),
 ])
 async def test_last_service_failure_keeps_boarding_unchanged(monkeypatch, supplier, failure, status, call_count):
