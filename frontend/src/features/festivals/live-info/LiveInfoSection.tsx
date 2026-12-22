@@ -42,6 +42,7 @@ const liveSourceLabels: Record<string, string> = {
   seoul_topis: "서울시 교통정보센터",
   kma: "기상청",
   operator: "운영자",
+  admin_manual: "운영자 등록",
 };
 
 function CrowdObservation({ observedAt, source }: { observedAt?: string | null; source?: string }) {
