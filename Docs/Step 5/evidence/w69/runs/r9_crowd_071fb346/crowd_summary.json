@@ -1,0 +1,162 @@
+[
+ {
+  "scenario": "B2",
+  "trial": {
+   "trial_id": "ca2ed6a0-d824-4239-b7c7-3cc1a0409e84",
+   "incident_id": "inc_01MADSWTF0QN58DWC6XBQ90EYQ",
+   "early_warning": {
+    "at": "2026-12-22T02:39:10.000632+00:00",
+    "signal": "server_error",
+    "lead_seconds": 29
+   },
+   "warning_only": false,
+   "skip_warning": false,
+   "warning_cleared": false,
+   "recovery_hold": "model_deferred",
+   "status": "failed",
+   "scenario": "B2",
+   "judge_mode": "rules",
+   "injected_at": "2026-12-22T02:39:00+00:00",
+   "expires_at": "2026-12-22T02:40:50+00:00",
+   "released_at": "2026-12-22T02:39:40.038509+00:00",
+   "release_reason": "failed",
+   "threshold_ms": 3000,
+   "validation_windows": 3,
+   "observed_windows": 5,
+   "required_windows": 5
+  },
+  "outcome": "[{\"final_mode\":\"unresolved\",\"responder_type\":\"none\",\"ui_data_mode\":\"unavailable\",\"mttr_s\":null,\"offered_requests\":0,\"verified_route_count\":0}]",
+  "incident": "{\"status\":\"closed\",\"failure_domain\":\"crowd_upstream\",\"closed_at\":\"2026-12-22T02:39:40.04142+00:00\"}",
+  "attempts": "[]",
+  "plans": "[]",
+  "events": "[{\"event_id\":54,\"incident_id\":\"inc_01MADSWTF0QN58DWC6XBQ90EYQ\",\"from_status\":null,\"to_status\":\"open\",\"actor\":\"detector\",\"ref_id\":null,\"note\":\"detected\",\"occurred_at\":\"2026-12-22T02:39:40.0004+00:00\",\"created_at\":\"2026-12-22T02:39:40.000914+00:00\"}, \n {\"event_id\":55,\"incident_id\":\"inc_01MADSWTF0QN58DWC6XBQ90EYQ\",\"from_status\":\"open\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":\"diag_01MADSWTFJCTZFYQX0NYNX9WGJ\",\"note\":\"diagnosis_recorded\",\"occurred_at\":\"2026-12-22T02:39:40.018773+00:00\",\"created_at\":\"2026-12-22T02:39:40.01687+00:00\"}, \n {\"event_id\":56,\"incident_id\":\"inc_01MADSWTF0QN58DWC6XBQ90EYQ\",\"from_status\":\"diagnosing\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"injection_released_failed\",\"occurred_at\":\"2026-12-22T02:39:40.038509+00:00\",\"created_at\":\"2026-12-22T02:39:40.038767+00:00\"}, \n {\"event_id\":57,\"incident_id\":\"inc_01MADSWTF0QN58DWC6XBQ90EYQ\",\"from_status\":\"diagnosing\",\"to_status\":\"closed\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"closed\",\"occurred_at\":\"2026-12-22T02:39:40.04142+00:00\",\"created_at\":\"2026-12-22T02:39:40.041091+00:00\"}]"
+ },
+ {
+  "scenario": "B5",
+  "trial": {
+   "trial_id": "d8b84f2a-625e-4b6e-be55-b840885af36d",
+   "incident_id": "inc_01MADSYYTNWFWNTNQTYB4Z8R6T",
+   "early_warning": {
+    "at": "2026-12-22T02:40:20.005549+00:00",
+    "signal": "stale",
+    "lead_seconds": 29
+   },
+   "warning_only": false,
+   "skip_warning": false,
+   "warning_cleared": false,
+   "recovery_hold": "model_deferred",
+   "status": "failed",
+   "scenario": "B5",
+   "judge_mode": "rules",
+   "injected_at": "2026-12-22T02:40:10+00:00",
+   "expires_at": "2026-12-22T02:42:00+00:00",
+   "released_at": "2026-12-22T02:40:50.021013+00:00",
+   "release_reason": "failed",
+   "threshold_ms": 3000,
+   "validation_windows": 3,
+   "observed_windows": 5,
+   "required_windows": 5
+  },
+  "outcome": "[{\"final_mode\":\"unresolved\",\"responder_type\":\"none\",\"ui_data_mode\":\"unavailable\",\"mttr_s\":null,\"offered_requests\":0,\"verified_route_count\":0}]",
+  "incident": "{\"status\":\"closed\",\"failure_domain\":\"crowd_upstream\",\"closed_at\":\"2026-12-22T02:40:50.02276+00:00\"}",
+  "attempts": "[]",
+  "plans": "[]",
+  "events": "[{\"event_id\":58,\"incident_id\":\"inc_01MADSYYTNWFWNTNQTYB4Z8R6T\",\"from_status\":null,\"to_status\":\"open\",\"actor\":\"detector\",\"ref_id\":null,\"note\":\"detected\",\"occurred_at\":\"2026-12-22T02:40:50.005213+00:00\",\"created_at\":\"2026-12-22T02:40:50.005674+00:00\"}, \n {\"event_id\":59,\"incident_id\":\"inc_01MADSYYTNWFWNTNQTYB4Z8R6T\",\"from_status\":\"open\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":\"diag_01MADSYYV2H56K6NXX4KFPCAA7\",\"note\":\"diagnosis_recorded\",\"occurred_at\":\"2026-12-22T02:40:50.018706+00:00\",\"created_at\":\"2026-12-22T02:40:50.017937+00:00\"}, \n {\"event_id\":60,\"incident_id\":\"inc_01MADSYYTNWFWNTNQTYB4Z8R6T\",\"from_status\":\"diagnosing\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"injection_released_failed\",\"occurred_at\":\"2026-12-22T02:40:50.021013+00:00\",\"created_at\":\"2026-12-22T02:40:50.02114+00:00\"}, \n {\"event_id\":61,\"incident_id\":\"inc_01MADSYYTNWFWNTNQTYB4Z8R6T\",\"from_status\":\"diagnosing\",\"to_status\":\"closed\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"closed\",\"occurred_at\":\"2026-12-22T02:40:50.02276+00:00\",\"created_at\":\"2026-12-22T02:40:50.02258+00:00\"}]"
+ },
+ {
+  "scenario": "B1",
+  "trial": {
+   "trial_id": "75f8bc62-f053-4faa-8986-48f36a51189c",
+   "incident_id": "inc_01MADT13623KDAYSCY94JCWV55",
+   "early_warning": {
+    "at": "2026-12-22T02:41:30.001980+00:00",
+    "signal": "connect",
+    "lead_seconds": 30
+   },
+   "warning_only": false,
+   "skip_warning": false,
+   "warning_cleared": false,
+   "recovery_hold": "model_deferred",
+   "status": "failed",
+   "scenario": "B1",
+   "judge_mode": "rules",
+   "injected_at": "2026-12-22T02:41:20+00:00",
+   "expires_at": "2026-12-22T02:43:10+00:00",
+   "released_at": "2026-12-22T02:42:00.023080+00:00",
+   "release_reason": "failed",
+   "threshold_ms": 3000,
+   "validation_windows": 3,
+   "observed_windows": 5,
+   "required_windows": 5
+  },
+  "outcome": "[{\"final_mode\":\"unresolved\",\"responder_type\":\"none\",\"ui_data_mode\":\"unavailable\",\"mttr_s\":null,\"offered_requests\":0,\"verified_route_count\":0}]",
+  "incident": "{\"status\":\"closed\",\"failure_domain\":\"crowd_upstream\",\"closed_at\":\"2026-12-22T02:42:00.026223+00:00\"}",
+  "attempts": "[]",
+  "plans": "[]",
+  "events": "[{\"event_id\":62,\"incident_id\":\"inc_01MADT13623KDAYSCY94JCWV55\",\"from_status\":null,\"to_status\":\"open\",\"actor\":\"detector\",\"ref_id\":null,\"note\":\"detected\",\"occurred_at\":\"2026-12-22T02:42:00.002617+00:00\",\"created_at\":\"2026-12-22T02:42:00.003055+00:00\"}, \n {\"event_id\":63,\"incident_id\":\"inc_01MADT13623KDAYSCY94JCWV55\",\"from_status\":\"open\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":\"diag_01MADT136J56JW5FDK8NS0GPQM\",\"note\":\"diagnosis_recorded\",\"occurred_at\":\"2026-12-22T02:42:00.019068+00:00\",\"created_at\":\"2026-12-22T02:42:00.017991+00:00\"}, \n {\"event_id\":64,\"incident_id\":\"inc_01MADT13623KDAYSCY94JCWV55\",\"from_status\":\"diagnosing\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"injection_released_failed\",\"occurred_at\":\"2026-12-22T02:42:00.02308+00:00\",\"created_at\":\"2026-12-22T02:42:00.023344+00:00\"}, \n {\"event_id\":65,\"incident_id\":\"inc_01MADT13623KDAYSCY94JCWV55\",\"from_status\":\"diagnosing\",\"to_status\":\"closed\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"closed\",\"occurred_at\":\"2026-12-22T02:42:00.026223+00:00\",\"created_at\":\"2026-12-22T02:42:00.025976+00:00\"}]"
+ },
+ {
+  "scenario": "B3",
+  "trial": {
+   "trial_id": "8e7d4dfe-ceff-4e7a-b072-e7c2ca85a197",
+   "incident_id": "inc_01MADT37HKE6NY5AYY61HJRQB4",
+   "early_warning": {
+    "at": "2026-12-22T02:42:40.004155+00:00",
+    "signal": "timeout",
+    "lead_seconds": 29
+   },
+   "warning_only": false,
+   "skip_warning": false,
+   "warning_cleared": false,
+   "recovery_hold": "model_deferred",
+   "status": "failed",
+   "scenario": "B3",
+   "judge_mode": "rules",
+   "injected_at": "2026-12-22T02:42:30+00:00",
+   "expires_at": "2026-12-22T02:44:20+00:00",
+   "released_at": "2026-12-22T02:43:10.046282+00:00",
+   "release_reason": "failed",
+   "threshold_ms": 3000,
+   "validation_windows": 3,
+   "observed_windows": 5,
+   "required_windows": 5
+  },
+  "outcome": "[{\"final_mode\":\"unresolved\",\"responder_type\":\"none\",\"ui_data_mode\":\"unavailable\",\"mttr_s\":null,\"offered_requests\":0,\"verified_route_count\":0}]",
+  "incident": "{\"status\":\"closed\",\"failure_domain\":\"crowd_upstream\",\"closed_at\":\"2026-12-22T02:43:10.050828+00:00\"}",
+  "attempts": "[]",
+  "plans": "[]",
+  "events": "[{\"event_id\":66,\"incident_id\":\"inc_01MADT37HKE6NY5AYY61HJRQB4\",\"from_status\":null,\"to_status\":\"open\",\"actor\":\"detector\",\"ref_id\":null,\"note\":\"detected\",\"occurred_at\":\"2026-12-22T02:43:10.003285+00:00\",\"created_at\":\"2026-12-22T02:43:10.004742+00:00\"}, \n {\"event_id\":67,\"incident_id\":\"inc_01MADT37HKE6NY5AYY61HJRQB4\",\"from_status\":\"open\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":\"diag_01MADT37JG8PGA3H8XATC4V2YN\",\"note\":\"diagnosis_recorded\",\"occurred_at\":\"2026-12-22T02:43:10.032757+00:00\",\"created_at\":\"2026-12-22T02:43:10.029164+00:00\"}, \n {\"event_id\":68,\"incident_id\":\"inc_01MADT37HKE6NY5AYY61HJRQB4\",\"from_status\":\"diagnosing\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"injection_released_failed\",\"occurred_at\":\"2026-12-22T02:43:10.046282+00:00\",\"created_at\":\"2026-12-22T02:43:10.04688+00:00\"}, \n {\"event_id\":69,\"incident_id\":\"inc_01MADT37HKE6NY5AYY61HJRQB4\",\"from_status\":\"diagnosing\",\"to_status\":\"closed\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"closed\",\"occurred_at\":\"2026-12-22T02:43:10.050828+00:00\",\"created_at\":\"2026-12-22T02:43:10.050304+00:00\"}]"
+ },
+ {
+  "scenario": "B4",
+  "trial": {
+   "trial_id": "24caabbe-55ef-4335-9936-777df1900153",
+   "incident_id": "inc_01MADT5BX4WB3QQTFRAYN8WS71",
+   "early_warning": {
+    "at": "2026-12-22T02:43:50.005023+00:00",
+    "signal": "rate_limited",
+    "lead_seconds": 29
+   },
+   "warning_only": false,
+   "skip_warning": false,
+   "warning_cleared": false,
+   "recovery_hold": "model_deferred",
+   "status": "failed",
+   "scenario": "B4",
+   "judge_mode": "rules",
+   "injected_at": "2026-12-22T02:43:40+00:00",
+   "expires_at": "2026-12-22T02:45:30+00:00",
+   "released_at": "2026-12-22T02:44:20.042842+00:00",
+   "release_reason": "failed",
+   "threshold_ms": 3000,
+   "validation_windows": 3,
+   "observed_windows": 5,
+   "required_windows": 5
+  },
+  "outcome": "[{\"final_mode\":\"unresolved\",\"responder_type\":\"none\",\"ui_data_mode\":\"unavailable\",\"mttr_s\":null,\"offered_requests\":0,\"verified_route_count\":0}]",
+  "incident": "{\"status\":\"closed\",\"failure_domain\":\"crowd_upstream\",\"closed_at\":\"2026-12-22T02:44:20.04833+00:00\"}",
+  "attempts": "[]",
+  "plans": "[]",
+  "events": "[{\"event_id\":70,\"incident_id\":\"inc_01MADT5BX4WB3QQTFRAYN8WS71\",\"from_status\":null,\"to_status\":\"open\",\"actor\":\"detector\",\"ref_id\":null,\"note\":\"detected\",\"occurred_at\":\"2026-12-22T02:44:20.004619+00:00\",\"created_at\":\"2026-12-22T02:44:20.006323+00:00\"}, \n {\"event_id\":71,\"incident_id\":\"inc_01MADT5BX4WB3QQTFRAYN8WS71\",\"from_status\":\"open\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":\"diag_01MADT5BY3NDE3Z9QA54WPF4FH\",\"note\":\"diagnosis_recorded\",\"occurred_at\":\"2026-12-22T02:44:20.036317+00:00\",\"created_at\":\"2026-12-22T02:44:20.032602+00:00\"}, \n {\"event_id\":72,\"incident_id\":\"inc_01MADT5BX4WB3QQTFRAYN8WS71\",\"from_status\":\"diagnosing\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"injection_released_failed\",\"occurred_at\":\"2026-12-22T02:44:20.042842+00:00\",\"created_at\":\"2026-12-22T02:44:20.043388+00:00\"}, \n {\"event_id\":73,\"incident_id\":\"inc_01MADT5BX4WB3QQTFRAYN8WS71\",\"from_status\":\"diagnosing\",\"to_status\":\"closed\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"closed\",\"occurred_at\":\"2026-12-22T02:44:20.04833+00:00\",\"created_at\":\"2026-12-22T02:44:20.047598+00:00\"}]"
+ }
+]
