@@ -7,6 +7,7 @@ import re
 from dataclasses import asdict
 from functools import lru_cache
 from typing import Any
+from unicodedata import normalize
 
 from api.errors import ApiError
 from api.providers import subway_last_train, transit_arrivals
@@ -15,7 +16,7 @@ from api.providers.bus_crowding import (
     read_bus_positions, read_crowding, read_verified_arrivals, route_number, stop_name,
 )
 from api.providers.festival_source import FestivalSource, FestivalSourceError
-from api.services import real_festival_info
+from api.services import metro_station_access, real_festival_info
 from api.services.metro_accessibility import normalize_station_name
 from api.services.mock_routes import mock_boarding_arrivals, mock_last_service
 
@@ -180,13 +181,16 @@ async def _bus_evidence(
     return crowding, [boarding for _, boarding in pairs]
 
 
+def _subway_line_name(value: str) -> str:
+    return re.sub(r"^(?:수도권|서울|지하철|도시철도)+", "", normalize_station_name(value).casefold())
+
+
 def _subway_direction(leg: dict[str, Any]) -> tuple[str, str, str] | None:
     raw_line = leg.get("line")
     stops = leg.get("stops")
     if not isinstance(raw_line, str) or not isinstance(stops, list) or len(stops) < 2:
         return None
-    line = re.sub(r"^(?:수도권|서울|지하철|도시철도)+", "", normalize_station_name(raw_line).casefold())
-    line_id = _SUBWAY_LINE_IDS.get(line)
+    line_id = _SUBWAY_LINE_IDS.get(_subway_line_name(raw_line))
     board, following = stops[:2]
     if not line_id or not isinstance(board, dict) or not isinstance(following, dict):
         return None
@@ -195,6 +199,51 @@ def _subway_direction(leg: dict[str, Any]) -> tuple[str, str, str] | None:
     if not board_name or not next_name or board_name == next_name:
         return None
     return board_name, line_id, next_name
+
+
+def _station_master_name(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    name = re.sub(r"\([^)]*\)$", "", normalize("NFKC", value).strip()).removesuffix("역")
+    return "".join(char for char in name.casefold() if char.isalnum())
+
+
+def _station_master_line(value: str) -> str:
+    line = "".join(normalize("NFKC", value).split())
+    line = re.sub(r"^(?:수도권|서울|지하철)+(?=[1-9]호선$)", "", line)
+    return "".join(char for char in line.casefold() if char.isalnum())
+
+
+def _kakao_boarding_coordinates(leg: dict[str, Any]) -> tuple[float, float] | None:
+    stops = leg.get("stops")
+    if not isinstance(stops, list) or not stops or not isinstance(stops[0], dict):
+        return None
+    stop = stops[0]
+    lat, lng = stop.get("lat"), stop.get("lng")
+    if (
+        type(lat) in (int, float) and type(lng) in (int, float)
+        and -90 <= lat <= 90 and -180 <= lng <= 180
+    ):
+        return lat, lng
+
+    name = _station_master_name(stop.get("name"))
+    raw_line = leg.get("line")
+    if not name or not isinstance(raw_line, str) or not (line := _station_master_line(raw_line)):
+        return None
+
+    stations: dict[str, list[dict[str, Any]]] = {}
+    for station in metro_station_access.load_stations():
+        if _station_master_name(station["name"]) == name:
+            stations.setdefault(_station_master_line(station["line"]), []).append(station)
+    matches = stations.get(line)
+    if not matches:
+        # Route labels may include direction or express annotations.
+        route_line = _subway_line_name(normalize("NFKC", raw_line))
+        if route_line in _SUBWAY_LINE_IDS:
+            matches = stations.get(_station_master_line(route_line))
+    if matches and len(matches) == 1:
+        return matches[0]["lat"], matches[0]["lng"]
+    return None
 
 
 async def _subway_trains(station: str) -> list[transit_arrivals.SubwayTrain]:
@@ -216,9 +265,29 @@ async def _subway_evidence(provider: str, legs: list[dict[str, Any]]) -> list[di
     day = subway_last_train.service_day(client.now())
     day_type = subway_last_train.day_type(day)
     boarding_mock = provider == "mock_adapter" or not real_festival_info.uses_real_info("transit")
-    unsupported = {index for index, leg in subway_legs if provider == "kakao" or _boarding_outside_seoul(leg)}
+    kakao_unavailable = {}
+    unsupported = set()
+    for index, leg in subway_legs:
+        if provider == "kakao":
+            coordinates = _kakao_boarding_coordinates(leg)
+            if coordinates is None:
+                kakao_unavailable[index] = "unknown"
+            elif _outside_seoul(*coordinates):
+                kakao_unavailable[index] = "unsupported"
+        elif _boarding_outside_seoul(leg):
+            unsupported.add(index)
+
     results = {}
     for index, _ in subway_legs:
+        if index in kakao_unavailable:
+            status = kakao_unavailable[index]
+            results[index] = _boarding_leg(
+                index, "subway", _SUBWAY_SOURCE, status,
+                last_service=_last_service(
+                    subway_last_train.SOURCE, unsupported=status == "unsupported", day_type=day_type,
+                ),
+            )
+            continue
         last_service = _last_service(subway_last_train.SOURCE, unsupported=index in unsupported, day_type=day_type)
         if boarding_mock and index not in unsupported:
             last_service = mock_last_service("subway")
@@ -233,6 +302,8 @@ async def _subway_evidence(provider: str, legs: list[dict[str, Any]]) -> list[di
 
     by_station: dict[str, list[tuple[int, str, str]]] = {}
     for index, leg in subway_legs:
+        if index in kakao_unavailable:
+            continue
         if direction := _subway_direction(leg):
             station, line_id, next_station = direction
             by_station.setdefault(station, []).append((index, line_id, next_station))

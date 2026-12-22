@@ -750,7 +750,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `legs[].arrivals[].bus_type` | string 또는 null | 버스에만 포함. `general`, `low_floor`, `articulated` 중 하나. 공급원 값이 없거나 유효하지 않으면 null |
 | `legs[].arrivals[].is_last` | boolean 또는 null | 이 차량의 막차 여부. 공급원 값이 없거나 유효하지 않으면 null |
 | `legs[].last_service` | object | 해당 승차 구간의 막차 시각 정보. 이 객체의 상태는 구간 및 전체 승차 정보 상태에 영향을 주지 않는다 |
-| `legs[].last_service.status` | string | 시각을 확인하면 `available`, 확인 불가·키 없음·시간 초과는 `unknown`, 카카오맵·서울 범위 밖은 `unsupported` |
+| `legs[].last_service.status` | string | 시각을 확인하면 `available`, 확인 불가·키 없음·시간 초과는 `unknown`, 지원 범위 밖은 `unsupported` |
 | `legs[].last_service.source` | string | `seoul_bus_15000314`, `seoul_subway_last_train`, `mock` 중 하나 |
 | `legs[].last_service.day_type` | string | 지하철 운행일 유형. `weekday`, `saturday`, `holiday` 중 하나. 버스는 생략 |
 | `legs[].last_service.departures` | array | 버스는 1개, 지하철은 다른 종착역별 최대 3개. `unknown`·`unsupported`는 빈 배열 |
@@ -759,6 +759,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 - 버스는 기존 혼잡 조회가 확정한 승차 정류장 행의 `busType1/2`·`isLast1/2`를 사용한다. 혼잡 값이 비어 있어도 승차 정보는 채운다. 승차 정류장 행을 확정하면 `available`, 확인에 실패하면 `unknown`, 서울 범위 밖·카카오맵은 `unsupported`다.
 - 지하철은 `TRANSIT_PROVIDER=real` 및 `SEOUL_SUBWAY_API_KEY` 설정 시 A26과 같은 승차역 캐시(30초)를 사용한다. 선택 후보의 고유 승차역을 한 번씩 조회하고, `subwayId`가 노선과 일치하며 `trainLineNm`의 다음 역 방면이 같은 열차를 도착 순서대로 최대 두 개 제공한다. 키 없음·노선 불명·일치 행 없음·조회 실패·시간 초과는 해당 구간을 `unknown`으로 반환한다.
+- 카카오 지하철은 승차역 좌표가 유효하면 그 좌표를 사용하고, 없으면 공식 역 목록에서 역 이름과 노선이 일치하는 역 한 곳을 확인한다. 역을 확인할 수 없으면 승차·막차 모두 `unknown`, 확인한 좌표가 서울 지원 범위 밖이면 모두 `unsupported`로 반환한다.
 - 버스 공급원이 `mock`이거나 미설정이면 1번 버스 `bus_type: "low_floor"`·`is_last: false`를 제공한다. 지하철은 A26과 동일하게 `TRANSIT_PROVIDER`가 `real` 이외의 값(빈 값·미설정 포함)이면 1번 지하철 `is_last: false`를 제공한다. 모의 경로 후보에도 선택 시 같은 고정값을 제공한다.
 - 버스 막차는 승차 정류장의 막차 통과 시각을 제공한다. 같은 `getArrInfoByRouteAll` 행의 정류장별 값 `lastTm`이 14자리 또는 12자리이면 날짜와 시·분을 읽는다. 운행일은 KST 04:00에 바뀌며, 날짜는 운행일과 같거나 그 다음 날이어야 한다. 10자리처럼 시·분이 갖춰지지 않은 값, 유효하지 않은 시각, 범위를 벗어난 날짜는 `unknown`이다.
 - 지하철 막차는 `TRANSIT_PROVIDER=real`에서 `SEOUL_OPEN_API_KEY`로 서울 열린데이터 `SearchSTNBySubwayLineInfo`의 승차역 이름·노선(`LINE_NUM`)에 맞는 `STATION_CD`를 찾고 `SearchLastTrainTimeByIDService` 시간표를 조회한다. 승차 정보에서 이미 맞춘 실시간 열차의 방향을 사용한다. 상행·내선은 `INOUT_TAG=1`, 하행·외선은 `INOUT_TAG=2`다. 일치하는 열차를 찾지 못하거나 방향을 모르면 `unknown`이다.
