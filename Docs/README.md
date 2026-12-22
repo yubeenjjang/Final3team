@@ -24,6 +24,12 @@ Docs/
 | 수용 테스트·결함 | [수용 테스트 설계](Step%205/놀다가_수용_테스트_설계서.md) · [결함 기록 양식](Step%205/놀다가_결함_기록_양식.md) |
 | 기능별 검증 | [귀갓길 혼잡도 결과](verification/route-crowding/귀갓길_혼잡적음_최종_구현_검증결과.md) · [Auto-Healing 검증](verification/auto-healing/README.md) |
 
+## 기능별 검증 결과
+
+- 귀갓길 설계: [설계](3team/귀갓길_혼잡적음_설계문서.md) · [기능 분석](3team/귀갓길_혼잡적음_기능_구현분석.md) · [4종 데이터 구현 계획](3team/귀갓길_혼잡적음_4종데이터_구현계획.md)
+- 혼잡도 v2: [정책 구현](verification/CROWD_V2_POLICY_IMPLEMENTATION_RESULT_2026-12-03.md) · [실제 관측](verification/CROWD_V2_REAL_OBSERVATION_VALIDATION_RESULT_2026-12-03.md) · [기준 시뮬레이션](verification/CROWD_V2_THRESHOLD_SIMULATION_RESULT_2026-12-03.md) · [UI·정책 최종 검증](verification/CROWD_V2_UI_POLICY_FINAL_RESULT_2026-12-03.md) · [로컬 통합](verification/LOCAL_CROWD_V2_INTEGRATION_RESULT_2026-12-03.md)
+- Festival Auto-Healing: [A06 시연](verification/FESTIVAL_AUTOHEALING_A06_DEMO_RESULT_2026-12-03.md) · [최종 보고](verification/FESTIVAL_AUTOHEALING_FINAL_REPORT_2026-12-03.md)
+
 ## 문서 관리 기준
 
 - **설계와 검증**은 구분합니다. 설계서에는 계약과 기준을, `evidence/`에는 실행 조건·결과·원자료를 기록합니다.
