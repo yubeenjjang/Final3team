@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, Flag, History, MessagesSquare, Plug, Users } from "lucide-react";
+import { Activity, CalendarDays, FileText, Flag, History, MessagesSquare, Plug, Users } from "lucide-react";
 
 export const ADMIN_REPORTS_PATH = "/admin/reports";
 
@@ -22,6 +22,7 @@ export const adminMenu = [
       { href: "/admin/members", label: "회원 관리", description: "회원 검색과 계정 상태 조회", icon: Users },
       { href: "/admin/companions", label: "동행 모집글 관리", description: "모집글 검색과 공개·모집 상태 확인", icon: MessagesSquare },
       reportsItem,
+      { href: "/admin/rag-documents", label: "RAG 문서 관리", description: "문서 출처와 청크 검토 및 승인", icon: FileText },
     ],
   },
 ];
