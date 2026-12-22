@@ -174,22 +174,49 @@ class KakaoClient(RouteProviderClient):
         raise ProviderError("temporary", self.provider)
 
     def search_address(self, address: str) -> tuple[float, float]:
-        body = self._get("/v2/local/search/address.json", {"query": address, "size": 1})
+        normalized = " ".join(address.split())
+        body = self._get("/v2/local/search/address.json", {"query": normalized, "size": 5})
         documents = body.get("documents")
         if not isinstance(documents, list) or not documents or not isinstance(documents[0], dict):
             raise ProviderError("no_result", self.provider)
 
-        document = documents[0]
-        if not any(
-            _same_municipality(address, part["address_name"])
-            for part in (document.get("road_address"), document.get("address"), document)
-            if isinstance(part, dict) and isinstance(part.get("address_name"), str)
-        ):
+        region, local = _municipality(normalized)
+        if region is not None or local:
+            document = documents[0]
+            if not any(
+                _same_municipality(normalized, part["address_name"])
+                for part in (document.get("road_address"), document.get("address"), document)
+                if isinstance(part, dict) and isinstance(part.get("address_name"), str)
+            ):
+                raise ProviderError("no_result", self.provider)
+            try:
+                return float(document["y"]), float(document["x"])
+            except (KeyError, OverflowError, TypeError, ValueError):
+                raise ProviderError("temporary", self.provider) from None
+
+        valid_docs: list[tuple[float, float, str]] = []
+        seen_names: set[str] = set()
+        for doc in documents:
+            if not isinstance(doc, dict):
+                continue
+            try:
+                lat, lng = float(doc["y"]), float(doc["x"])
+            except (KeyError, OverflowError, TypeError, ValueError):
+                raise ProviderError("temporary", self.provider) from None
+            name = (
+                (doc.get("road_address") or {}).get("address_name")
+                or (doc.get("address") or {}).get("address_name")
+                or doc.get("address_name")
+                or f"{lat:.6f},{lng:.6f}"
+            )
+            if name not in seen_names:
+                seen_names.add(name)
+                valid_docs.append((lat, lng, str(name)))
+        if not valid_docs:
             raise ProviderError("no_result", self.provider)
-        try:
-            return float(document["y"]), float(document["x"])
-        except (KeyError, OverflowError, TypeError, ValueError):
-            raise ProviderError("temporary", self.provider) from None
+        if len(valid_docs) > 1:
+            raise ProviderError("ambiguous_address", self.provider, "여러 주소가 검색되었어요. 시·구를 함께 입력해 주세요.")
+        return valid_docs[0][0], valid_docs[0][1]
 
     def _get(self, path: str, params: dict[str, str | float | int]) -> dict[str, Any]:
         status, body = self._request_json(

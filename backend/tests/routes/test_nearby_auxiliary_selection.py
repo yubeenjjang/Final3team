@@ -109,7 +109,7 @@ async def test_mostly_congested_boundary_dedup_and_6_state_messages():
     assert mc_body["route_recommendations"]["less_crowded"]["reason"] == "주변이 대부분 혼잡해요."
     assert crowd_decision_notice(mc_body) == "주변이 대부분 혼잡해요."
 
-    # 3. Withheld + <70% or <2 areas -> "혼잡 정보를 확인하기 어려워요."
+    # 3. Withheld + <70% or <2 areas -> differentiated message
     ins_body = await attach_recommendations({
         **base,
         "nearby_crowd_decision": {
@@ -117,8 +117,28 @@ async def test_mostly_congested_boundary_dedup_and_6_state_messages():
             "recommended_candidate_id": None, "observed_area_count": 1, "evaluations": [],
         },
     })
-    assert ins_body["route_recommendations"]["less_crowded"]["reason"] == "혼잡 정보를 확인하기 어려워요."
+    assert ins_body["route_recommendations"]["less_crowded"]["reason"] == "실제로 도보·대중교통이 연결된 비교 경로가 부족해요."
     assert crowd_decision_notice(ins_body) == "혼잡 정보를 확인하기 어려워요."
+
+    # 3b. Conflicting auxiliary evidence & quieter detour
+    conf_body = await attach_recommendations({
+        **base,
+        "nearby_crowd_decision": {
+            "status": "insufficient", "reason": "conflicting_auxiliary_evidence",
+            "recommended_candidate_id": None, "evaluations": [],
+        },
+    })
+    assert conf_body["route_recommendations"]["less_crowded"]["reason"] == "주변 인파와 지하철 혼잡 정보가 서로 달라 추천하기 어려워요."
+
+    detour_body = await attach_recommendations({
+        **base,
+        "nearby_crowd_decision": {
+            "status": "insufficient", "reason": "insufficient_connected_facilities",
+            "recommended_candidate_id": None,
+            "evaluations": [{"candidate_id": "c2", "reason": "detour_exceeded", "level": "여유"}],
+        },
+    })
+    assert detour_body["route_recommendations"]["less_crowded"]["reason"] == "혼잡도가 낮은 경로가 있지만 이동 시간이 길어 추천하기 어려워요."
 
     # 4. Tied -> "혼잡도 차이가 크지 않아요."
     tied_body = await attach_recommendations({
@@ -130,6 +150,100 @@ async def test_mostly_congested_boundary_dedup_and_6_state_messages():
     })
     assert tied_body["route_recommendations"]["less_crowded"]["reason"] == "혼잡도 차이가 크지 않아요."
     assert crowd_decision_notice(tied_body) == "혼잡도 차이가 크지 않아요."
+
+
+def test_kakao_client_search_address_validation_and_ambiguity(monkeypatch):
+    from api.providers.kakao import KakaoClient
+    from api.providers.route_base import ProviderError
+
+    monkeypatch.setenv("KAKAO_REST_API_KEY", "test-key")
+    client = KakaoClient()
+
+    def stub(docs):
+        monkeypatch.setattr(client, "_request_json", lambda *a, **k: (200, {"documents": docs}))
+
+    # 1. Region-omitted single road/jibun address -> accepted
+    stub([{"y": "37.511", "x": "127.098", "address_name": "서울 송파구 잠실동 40-1",
+           "road_address": {"address_name": "서울 송파구 올림픽로 240"}}])
+    assert client.search_address("올림픽로   240") == (37.511, 127.098)
+
+    # 2. Region-omitted multiple distinct candidates -> ambiguous_address (never auto-pick)
+    stub([
+        {"y": "37.500", "x": "127.036", "address_name": "서울 강남구 역삼동 1"},
+        {"y": "35.100", "x": "129.036", "address_name": "부산 동구 초량동 1"},
+    ])
+    with pytest.raises(ProviderError) as exc:
+        client.search_address("중앙대로 1")
+    assert exc.value.kind == "ambiguous_address"
+
+    # 3. Region-specified matching -> accepted
+    stub([{"y": "37.511", "x": "127.098", "address_name": "서울 송파구 잠실동 40-1"}])
+    assert client.search_address("서울 송파구 잠실동 40-1") == (37.511, 127.098)
+
+    # 4. Region-specified mismatch -> no_result
+    stub([{"y": "35.100", "x": "129.036", "address_name": "부산 해운대구 우동 1"}])
+    with pytest.raises(ProviderError) as exc:
+        client.search_address("서울 송파구 잠실동 40-1")
+    assert exc.value.kind == "no_result"
+
+    # 5. Empty documents -> no_result
+    stub([])
+    with pytest.raises(ProviderError) as exc:
+        client.search_address("없는주소 999")
+    assert exc.value.kind == "no_result"
+
+    # 6. Invalid coordinates -> temporary
+    stub([{"y": "not-a-float", "x": "127.098", "address_name": "서울 송파구 잠실동 40-1"}])
+    with pytest.raises(ProviderError) as exc:
+        client.search_address("올림픽로 240")
+    assert exc.value.kind == "temporary"
+
+
+def test_address_first_search_priority_and_non_fallback():
+    from api.providers.route_base import ProviderError
+    from api.services.real_routes import RealRouteService
+
+    class Quota:
+        def __init__(self): self.calls = 0
+        def try_acquire(self, _p): self.calls += 1; return True
+
+    class Kakao:
+        def __init__(self, place_res, addr_res):
+            self.place_res = place_res; self.addr_res = addr_res
+            self.order = []
+        def search_place(self, q):
+            self.order.append("place")
+            if isinstance(self.place_res, Exception): raise self.place_res
+            return self.place_res
+        def search_address(self, a):
+            self.order.append("address")
+            if isinstance(self.addr_res, Exception): raise self.addr_res
+            return self.addr_res
+
+    def make(kakao):
+        svc = object.__new__(RealRouteService)
+        svc._quota = Quota()
+        svc._kakao = lambda: kakao
+        return svc
+
+    # Road address -> address first (1 call, no keyword call)
+    k1 = Kakao((0, 0, ""), (37.511, 127.098))
+    s1 = make(k1)
+    assert s1._search_place("서울 송파구 올림픽로 240") == (37.511, 127.098, "서울 송파구 올림픽로 240")
+    assert k1.order == ["address"] and s1._quota.calls == 1
+
+    # Numbered place name -> place first (not misclassified as address)
+    k2 = Kakao((37.513, 127.100, "잠실역 2번출구"), (0, 0))
+    s2 = make(k2)
+    assert s2._search_place("잠실역 2번출구") == (37.513, 127.100, "잠실역 2번출구")
+    assert k2.order == ["place"] and s2._quota.calls == 1
+
+    # Ambiguous address -> NO fallback to search_place
+    k3 = Kakao((37.5, 127.0, "x"), ProviderError("ambiguous_address", "kakao", "복수 주소"))
+    s3 = make(k3)
+    with pytest.raises(ProviderError) as exc:
+        s3._search_place("중앙대로 1")
+    assert exc.value.kind == "ambiguous_address" and k3.order == ["address"] and s3._quota.calls == 1
 
 
 def test_actual_sdot_bundle_is_discoverable_and_historical():

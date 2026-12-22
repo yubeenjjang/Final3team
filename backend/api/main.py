@@ -83,6 +83,19 @@ async def _api_lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incide
             else:
                 await run_in_threadpool(_stop_lines_index, bis_catalog)
                 await run_in_threadpool(metro_map.load_catalog)
+                from api.services.metro_station_access import load_stations
+                from api.services.route_nearby_crowd import _map_facilities
+                stations = await run_in_threadpool(load_stations)
+                station_items = stations.values() if isinstance(stations, dict) else stations
+                station_points = [
+                    {"lat": item["lat"], "lng": item["lng"]}
+                    if isinstance(item, dict)
+                    else {"lat": getattr(item, "lat", None), "lng": getattr(item, "lng", None)}
+                    for item in station_items
+                ]
+                station_points = [p for p in station_points if isinstance(p["lat"], (int, float)) and isinstance(p["lng"], (int, float))]
+                if station_points:
+                    await run_in_threadpool(_map_facilities, station_points)
         except (OSError, ValueError, KeyError) as error:
             public_crowd_preload_ready = False
             _logger.warning("BIS startup preload unavailable (%s)", type(error).__name__)

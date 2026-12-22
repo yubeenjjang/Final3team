@@ -1,6 +1,6 @@
 import { SubwayProfile } from "./SubwayProfile";
 import { useEffect, useState } from "react";
-import { Accessibility, ArrowLeftRight, BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, Route, Sparkles, TrainFront, UsersRound, Zap } from "lucide-react";
+import { Accessibility, ArrowLeftRight, BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, MapPinned, Route, Sparkles, TrainFront, UsersRound, Zap } from "lucide-react";
 import {
   KakaoMap,
   type KakaoMapMarker,
@@ -165,10 +165,14 @@ function RouteMap({ route, candidate }: { route: ReadyRoute; candidate?: RouteCa
 export function RouteNotices({ notices }: { notices?: string[] }) {
   if (!notices?.length) return null;
 
+  const important = notices.filter((notice) => /교통통제|막차|운행이 끝|운행하지 않/.test(notice) && !/경로 \d+개는 뺐/.test(notice));
+  const details = notices.filter((notice) => !important.includes(notice) && !/경로 \d+개는 뺐|혼잡 비교 근거|확인된 구간의 혼잡 정보를 비교|첫·끝 도보 정보가 없/.test(notice));
+
   return (
-    <ul aria-label="경로 안내" className="space-y-1 text-xs leading-relaxed text-muted">
-      {notices.map((notice, index) => <li key={`${notice}-${index}`}>{notice}</li>)}
-    </ul>
+    <div className="space-y-2 text-xs leading-relaxed text-muted">
+      {important.length ? <ul aria-label="경로 안내" className="space-y-1 rounded-xl bg-surface-soft px-3 py-2">{important.map((notice, index) => <li key={`${notice}-${index}`}>{notice}</li>)}</ul> : null}
+      {details.length ? <details className="rounded-xl border border-line-light px-3 py-2"><summary className="cursor-pointer font-bold text-ink">경로 정보 및 이용 안내</summary><ul aria-label={important.length ? "경로 이용 안내" : "경로 안내"} className="mt-2 space-y-1">{details.map((notice, index) => <li key={`${notice}-${index}`}>{notice}</li>)}</ul></details> : null}
+    </div>
   );
 }
 
@@ -1108,6 +1112,24 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
         ) : null}
 
         <RouteNotices notices={route.notices} />
+        <details className="rounded-xl border border-brand/20 bg-surface-soft/40 px-3 py-2.5 text-xs text-muted">
+          <summary className="cursor-pointer font-bold text-ink">혼잡도는 어떻게 판단하나요?</summary>
+          <div className="mt-3 space-y-2">
+            <div className="flex items-start gap-3 rounded-xl bg-surface px-3 py-3">
+              <MapPinned size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+              <div className="min-w-0"><h3 className="text-sm font-bold text-ink">주변 혼잡도 확인</h3><p className="mt-1 leading-5">축제 주변 1km 이내의 지하철역과 버스 정류장을 서울시 실시간 인파 정보와 비교해요.</p></div>
+            </div>
+            <div className="flex items-start gap-3 rounded-xl bg-surface px-3 py-3">
+              <Route size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+              <div className="min-w-0"><h3 className="text-sm font-bold text-ink">이동 가능한 경로 확인</h3><p className="mt-1 leading-5">실제로 이용할 수 있는 경로인지, 지나치게 돌아가는 길은 아닌지 확인해요.</p></div>
+            </div>
+            <div className="flex items-start gap-3 rounded-xl bg-surface px-3 py-3">
+              <UsersRound size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+              <div className="min-w-0"><h3 className="text-sm font-bold text-ink">추가 혼잡 정보 확인</h3><p className="mt-1 leading-5">필요한 경우 과거 보행 인파와 지하철 1~9호선 차내 혼잡도도 참고해요.</p></div>
+            </div>
+            <p className="px-1 pt-1 leading-5">충분한 혼잡도 차이와 이동 근거가 확인된 경우에만 추천해요. 정보가 부족하면 추천하지 않을 수 있어요.</p>
+          </div>
+        </details>
 
         <button
           type="button"

@@ -26,6 +26,11 @@ export function crowdUnavailableReason(reason?: string | null): string {
       return "혼잡 정보 조회 시간이 부족해 기본 경로를 보여드려요.";
     case "population_area_budget_exceeded":
       return "확인할 구역이 많아 혼잡 비교를 보류했어요. 기본 경로를 이용할 수 있어요.";
+    case "different_mode_composition":
+      return "연결된 교통수단 구성이 달라 같은 기준으로 혼잡을 비교하기 어려워요.";
+    case "unverified_evidence_origin":
+    case "synthetic_evidence_claimed_as_observed":
+      return "실시간 관측 근거를 확인할 수 없어 추천을 보류했어요.";
     default:
       return INSUFFICIENT.less_crowded;
   }
@@ -153,16 +158,33 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
         const reason = badge && !scopedReason.includes(evalItem!.level!) ? `${scopedReason}${badge}` : scopedReason;
         return { status: "available", candidate_id: candidateId, reason };
       }
+      const evals = nearby.evaluations ?? [];
+      const detourOnly = evals.length > 0 && evals.every((e) => e.reason === "detour_exceeded");
+      const hasQuieterDetour = evals.some(
+        (e) => e.reason === "detour_exceeded" && (e.level === "여유" || e.level === "보통"),
+      );
       const withholdReason =
         server?.reason ||
         (nearby.reason === "conflicting_auxiliary_evidence"
-          ? "S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리켜 추천을 보류했어요."
+          ? "주변 인파와 지하철 혼잡 정보가 서로 달라 추천하기 어려워요."
           : null) ||
         (nearby.reason === "all_congested"
           ? "주변이 대부분 혼잡해요."
-          : nearby.status === "tied" || nearby.reason === "same_level_shorter_route"
+          : nearby.status === "tied" || nearby.reason === "same_level_shorter_route" || nearby.reason === "same_level_same_duration"
             ? "혼잡도 차이가 크지 않아요."
-            : "혼잡 정보를 확인하기 어려워요.");
+            : nearby.reason === "insufficient_connected_facilities"
+              ? hasQuieterDetour
+                ? "혼잡도가 낮은 경로가 있지만 이동 시간이 길어 추천하기 어려워요."
+                : detourOnly
+                  ? "우회 시간 조건(15분·30% 이내)을 충족하는 비교 경로가 없어요."
+                  : "실제로 도보·대중교통이 연결된 비교 경로가 부족해요."
+              : nearby.reason && [
+                  "insufficient_areas", "insufficient_observed_facilities", "same_area",
+                  "no_nearby_facilities", "unsupported_region", "real_provider_unavailable",
+                  "nearby_timeout", "nearby_lookup_failed", "insufficient_sync_time", "decision_expired",
+                ].includes(nearby.reason)
+                ? "주변 실시간 혼잡 관측 정보가 부족해 비교하기 어려워요."
+                : "혼잡 정보를 확인하기 어려워요.");
       return { status: "insufficient", candidate_id: null, reason: withholdReason };
     }
     const crowdDecision = route.crowd_decision;

@@ -1,4 +1,7 @@
+import logging
 import os
+
+_logger = logging.getLogger("uvicorn.error")
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from typing import Annotated
@@ -98,6 +101,30 @@ async def submit_return_route(
     if run_id is not None:
         await run_in_threadpool(assistant_destination.delete_destination, run_id)
     body = await attach_recommendations(body)
+    if isinstance(body.get("nearby_crowd_decision"), dict):
+        nd = body["nearby_crowd_decision"]
+        diag = nd.get("diagnostics") or {}
+        evals = nd.get("evaluations") or []
+        connected_count = sum(1 for e in evals if isinstance(e, dict) and e.get("level") is not None)
+        supp_reasons = [
+            a.get("reason") for a in (diag.get("supplement_attempts") or [])
+            if isinstance(a, dict) and a.get("reason")
+        ]
+        _logger.info(
+            "nearby_diag route_request_id=%s nearby_status=%s nearby_reason=%s "
+            "facility_count=%s observed_count=%s connected_count=%s "
+            "transit_api_calls=%s walk_api_calls=%s supplement_reasons=%s timing_ms=%s",
+            body.get("route_request_id"),
+            nd.get("status"),
+            nd.get("reason"),
+            diag.get("facility_count"),
+            diag.get("observed_count"),
+            connected_count,
+            diag.get("transit_api_calls"),
+            diag.get("walk_api_calls"),
+            supp_reasons,
+            nd.get("timing_ms"),
+        )
     request.state.result_status = body["route_status"]
     request.state.route_request_id = body["route_request_id"]
     headers = {}
@@ -249,6 +276,30 @@ async def submit_visit_route(
     else:
         status, body = await create_route("visit", route, submitted_body, scenario)
     body = await attach_recommendations(body)
+    if isinstance(body.get("nearby_crowd_decision"), dict):
+        nd = body["nearby_crowd_decision"]
+        diag = nd.get("diagnostics") or {}
+        evals = nd.get("evaluations") or []
+        connected_count = sum(1 for e in evals if isinstance(e, dict) and e.get("level") is not None)
+        supp_reasons = [
+            a.get("reason") for a in (diag.get("supplement_attempts") or [])
+            if isinstance(a, dict) and a.get("reason")
+        ]
+        _logger.info(
+            "nearby_diag route_request_id=%s nearby_status=%s nearby_reason=%s "
+            "facility_count=%s observed_count=%s connected_count=%s "
+            "transit_api_calls=%s walk_api_calls=%s supplement_reasons=%s timing_ms=%s",
+            body.get("route_request_id"),
+            nd.get("status"),
+            nd.get("reason"),
+            diag.get("facility_count"),
+            diag.get("observed_count"),
+            connected_count,
+            diag.get("transit_api_calls"),
+            diag.get("walk_api_calls"),
+            supp_reasons,
+            nd.get("timing_ms"),
+        )
     request.state.result_status = body["route_status"]
     request.state.route_request_id = body["route_request_id"]
     return JSONResponse(body, status_code=status)
@@ -263,6 +314,30 @@ async def get_visit_route(
     else:
         body = await run_in_threadpool(get_route, "visit", route_request_id, token)
     body = await attach_recommendations(body)
+    if isinstance(body.get("nearby_crowd_decision"), dict):
+        nd = body["nearby_crowd_decision"]
+        diag = nd.get("diagnostics") or {}
+        evals = nd.get("evaluations") or []
+        connected_count = sum(1 for e in evals if isinstance(e, dict) and e.get("level") is not None)
+        supp_reasons = [
+            a.get("reason") for a in (diag.get("supplement_attempts") or [])
+            if isinstance(a, dict) and a.get("reason")
+        ]
+        _logger.info(
+            "nearby_diag route_request_id=%s nearby_status=%s nearby_reason=%s "
+            "facility_count=%s observed_count=%s connected_count=%s "
+            "transit_api_calls=%s walk_api_calls=%s supplement_reasons=%s timing_ms=%s",
+            body.get("route_request_id"),
+            nd.get("status"),
+            nd.get("reason"),
+            diag.get("facility_count"),
+            diag.get("observed_count"),
+            connected_count,
+            diag.get("transit_api_calls"),
+            diag.get("walk_api_calls"),
+            supp_reasons,
+            nd.get("timing_ms"),
+        )
     request.state.result_status = body["route_status"]
     request.state.route_request_id = body["route_request_id"]
     return body

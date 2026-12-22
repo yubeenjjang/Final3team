@@ -101,13 +101,34 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
                 "reason": reason_text,
             }
         else:
+            evals = decision.get("evaluations") or []
+            detour_only = bool(evals) and all(
+                e.get("reason") == "detour_exceeded" for e in evals if isinstance(e, dict)
+            )
+            has_quieter_detour = any(
+                isinstance(e, dict) and e.get("reason") == "detour_exceeded" and e.get("level") in ("여유", "보통")
+                for e in evals
+            )
+            reason_code = decision.get("reason")
             message = (
                 "주변이 대부분 혼잡해요."
-                if decision.get("mostly_congested") is True or decision.get("reason") == "all_congested"
-                else "S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리켜 추천을 보류했어요."
-                if decision.get("reason") == "conflicting_auxiliary_evidence"
+                if decision.get("mostly_congested") is True or reason_code == "all_congested"
+                else "주변 인파와 지하철 혼잡 정보가 서로 달라 추천하기 어려워요."
+                if reason_code == "conflicting_auxiliary_evidence"
                 else "혼잡도 차이가 크지 않아요."
-                if decision.get("status") == "tied" or decision.get("reason") == "same_level_shorter_route"
+                if decision.get("status") == "tied" or reason_code in ("same_level_shorter_route", "same_level_same_duration")
+                else "혼잡도가 낮은 경로가 있지만 이동 시간이 길어 추천하기 어려워요."
+                if reason_code == "insufficient_connected_facilities" and has_quieter_detour
+                else "우회 시간 조건(15분·30% 이내)을 충족하는 비교 경로가 없어요."
+                if reason_code == "insufficient_connected_facilities" and detour_only
+                else "실제로 도보·대중교통이 연결된 비교 경로가 부족해요."
+                if reason_code == "insufficient_connected_facilities"
+                else "주변 실시간 혼잡 관측 정보가 부족해 비교하기 어려워요."
+                if reason_code in (
+                    "insufficient_areas", "insufficient_observed_facilities", "same_area",
+                    "no_nearby_facilities", "unsupported_region", "real_provider_unavailable",
+                    "nearby_timeout", "nearby_lookup_failed", "insufficient_sync_time", "decision_expired",
+                )
                 else "혼잡 정보를 확인하기 어려워요."
             )
             recommendations["less_crowded"] = {

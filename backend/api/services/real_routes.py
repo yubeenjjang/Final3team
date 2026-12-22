@@ -140,6 +140,7 @@ class _TransitProvider(Protocol):
 
 class _KakaoProvider(_TransitProvider, Protocol):
     def search_place(self, query: str) -> tuple[float, float, str]: ...
+    def search_address(self, address: str) -> tuple[float, float]: ...
     def query_car(self, query: RouteQuery) -> ProviderResult: ...
 
 
@@ -1304,15 +1305,46 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
         try:
             lat, lng, _ = await asyncio.to_thread(self._search_place, endpoint.query)
         except ProviderError as error:
+            if error.kind == "ambiguous_address":
+                raise ApiError(400, "ROUTE_INVALID", "여러 주소가 검색되었어요. 시·구를 함께 입력해 주세요.") from None
             if error.kind in ("no_result", "bad_request"):
                 raise ApiError(400, "ROUTE_INVALID", "목적지를 찾을 수 없어요") from None
             raise
         return lat, lng
 
+    @staticmethod
+    def _looks_like_address(query: str) -> bool:
+        import re
+        normalized = " ".join(query.split())
+        return bool(
+            re.search(r"[가-힣0-9]+(?:대로|로|길)\s+\d+(?:-\d+)?(?:\s|$)", normalized)
+            or re.search(r"[가-힣]+(?:동|읍|면|리|가)\s+(?:산\s*)?\d+(?:-\d+)?(?:\s|$)", normalized)
+        )
+
     def _search_place(self, query: str) -> tuple[float, float, str]:
         if not self._quota.try_acquire("kakao_local"):
             raise ProviderError("quota", "kakao")
-        return self._kakao().search_place(query)
+        provider = self._kakao()
+        prefer_address = self._looks_like_address(query) and hasattr(provider, "search_address")
+        if prefer_address:
+            try:
+                lat, lng = provider.search_address(query)
+                return lat, lng, query
+            except ProviderError as error:
+                if error.kind != "no_result":
+                    raise
+            if not self._quota.try_acquire("kakao_local"):
+                raise ProviderError("quota", "kakao")
+            return provider.search_place(query)
+        try:
+            return provider.search_place(query)
+        except ProviderError as error:
+            if error.kind != "no_result" or not hasattr(provider, "search_address"):
+                raise
+        if not self._quota.try_acquire("kakao_local"):
+            raise ProviderError("quota", "kakao")
+        lat, lng = provider.search_address(query)
+        return lat, lng, query
 
     def _route_key(self, record: _RouteRecord, query: RouteQuery, provider: ProviderName) -> str:
         request = record.request
