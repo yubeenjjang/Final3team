@@ -131,12 +131,16 @@ class FestivalAgentRunner:
 
 
 class AssistantRunner:
-    def __init__(self, festival: AgentRunner) -> None:
+    def __init__(self, festival: AgentRunner, *, route: AgentRunner | None = None) -> None:
         self._festival = festival
+        self._route = route
 
     def run(self, job: RunInput, step: Callable[[str], None]) -> AgentResult:
         from agents.rag.assistant_chat import run_with_knowledge
 
+        context = job.query.context
+        if self._route is not None and (context.destination or context.route_request_id):
+            return self._route.run(job, step)
         return run_with_knowledge(job, step, self._festival)
 
 
@@ -284,8 +288,18 @@ class ScopedSupervisorRunner:
                 is_mock = is_mock or response.get("is_mock") is True
             return response
 
+        def find_departure(name: str) -> str | None:
+            from agents.festival_agent import _exact_search_selection, _search_candidates
+
+            args = {"q": name, "page_size": 10}
+            response = festival_tools.execute("search_festivals", args)
+            ok = response.get("ok") is True and response.get("is_mock") is not True
+            used_tools.append(UsedTool(tool="search_festivals", ok=ok,
+                                       error_code=(response.get("error") or {}).get("code")))
+            return _exact_search_selection(args, _search_candidates(response)) if ok else None
+
         supervisor = SupervisorAgent(FestivalAgent(festival_tools.execute), RouteAgent(call_route))
-        result = SupervisorWorkerRunner(supervisor, self._festival).run(job, step)
+        result = SupervisorWorkerRunner(supervisor, self._festival, find_departure=find_departure).run(job, step)
         if used_tools:
             return result.model_copy(update={"used_tools": result.used_tools + used_tools,
                                              "is_mock": result.is_mock or is_mock})
@@ -327,7 +341,8 @@ def _festival_runner() -> AgentRunner:
 
 
 def get_runner() -> AgentRunner:
-    return AssistantRunner(_festival_runner())
+    festival = _festival_runner()
+    return AssistantRunner(festival, route=ScopedSupervisorRunner(festival))
 
 
 def get_supervisor_runner() -> AgentRunner:

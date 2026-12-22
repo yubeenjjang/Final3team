@@ -15,12 +15,23 @@ import httpx2
 from api.providers.quota import QuotaGuard, QuotaProvider
 from api.providers.route_base import KST, private_transport_logs
 from api.schemas.festival_info import SourceError
+from api.services.api_call_status import record_result
 
 DATA_GO_KR = "https://apis.data.go.kr"
 DATA_KEY = "DATA_GO_KR_SERVICE_KEY"
 _TIMEOUT_S = 3
 _RETRY_DELAY_S = 1
 _CACHE_MAX_SIZE = 1024
+_INTEGRATION_IDS: dict[QuotaProvider, str] = {
+    "seoul_bus_station": "seoul_bus",
+    "seoul_bus_arrival": "seoul_bus",
+    "seoul_subway": "seoul_subway",
+    "tago_stop": "tago",
+    "tago_bus": "tago",
+    "kma": "kma",
+    "visit_forecast": "visit_forecast",
+    "region_demand": "visit_forecast",
+}
 
 
 class FestivalSourceError(Exception):
@@ -126,15 +137,25 @@ class FestivalSource:
             url = endpoint
             params = {**(params or {}), key_param: key}
 
+        integration = _INTEGRATION_IDS.get(source)
+        attempted_request = False
         for attempt in range(2):
             try:
                 response = await self._send(source, url, params, timeout_s)
-                return self._parse(response, parse, parse_xml)
+                attempted_request = True
+                result = self._parse(response, parse, parse_xml)
             except FestivalSourceError as exc:
+                attempted_request |= exc.error.code == "SOURCE_HTTP_ERROR"
                 delay = exc.retry_delay if exc.retry_delay is not None else _RETRY_DELAY_S
                 # 긴 Retry-After는 요청을 붙들지 않고 호출자에게 일시 오류를 반환한다.
                 if not retry or attempt or not exc.error.retryable or delay > timeout_s:
+                    if integration and attempted_request:
+                        await record_result(integration, "failed")
                     raise
+            else:
+                if integration:
+                    await record_result(integration, "success")
+                return result
             await asyncio.sleep(delay)
         raise AssertionError("외부 조회 시도가 끝났습니다.")
 

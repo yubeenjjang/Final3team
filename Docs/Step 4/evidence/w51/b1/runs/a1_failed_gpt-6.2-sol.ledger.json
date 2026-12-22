@@ -1,0 +1,17 @@
+{
+ "max_calls": 30,
+ "calls": [
+  {
+   "t": 1797558215.793853,
+   "stage": "route_incident_diagnosis",
+   "error": "HTTPError",
+   "seconds": 0.44
+  },
+  {
+   "t": 1797558628.3592079,
+   "stage": "route_incident_diagnosis",
+   "error": "HTTPError",
+   "seconds": 0.41
+  }
+ ]
+}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import type { Layer as LeafletLayer, Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
-import type { KakaoMapArea, KakaoMapMarker, KakaoMapPoint, KakaoMapStyledPolyline } from "./KakaoMap";
+import type { KakaoMapArea, KakaoMapMarker, KakaoMapPoint, KakaoMapStyledPolyline, MapViewport } from "./KakaoMap";
 import { getMapMarkerIconMarkup } from "./mapMarkerIcons";
 
 function escapeHtml(value: string): string {
@@ -16,7 +16,7 @@ export function buildOpenStreetMapLink(point: KakaoMapPoint): string {
   return `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=14/${point.lat}/${point.lng}`;
 }
 
-export function OpenStreetMap({ center, focusPoint, title, initialZoom = 14, markers = [], areas = [], styledPolylines = [], onMarkerClick, className = "h-80 w-full" }: {
+export function OpenStreetMap({ center, focusPoint, title, initialZoom = 14, markers = [], areas = [], styledPolylines = [], onMarkerClick, onViewportChange, className = "h-80 w-full" }: {
   center: KakaoMapPoint;
   focusPoint?: KakaoMapPoint;
   title: string;
@@ -24,6 +24,7 @@ export function OpenStreetMap({ center, focusPoint, title, initialZoom = 14, mar
   markers?: Array<KakaoMapMarker & { title: string; label: string }>;
   areas?: KakaoMapArea[];
   styledPolylines?: KakaoMapStyledPolyline[];
+  onViewportChange?: (viewport: MapViewport) => void;
   onMarkerClick?: (marker: KakaoMapMarker) => void;
   className?: string;
 }) {
@@ -79,6 +80,20 @@ export function OpenStreetMap({ center, focusPoint, title, initialZoom = 14, mar
   useEffect(() => {
     if (focusPoint) mapRef.current?.panTo([focusPoint.lat, focusPoint.lng]);
   }, [focusPoint, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || !onViewportChange || !map.getBounds) return;
+    const reportViewport = () => {
+      const bounds = map.getBounds();
+      onViewportChange({
+        south: bounds.getSouth(), west: bounds.getWest(), north: bounds.getNorth(), east: bounds.getEast(),
+      });
+    };
+    map.on("moveend", reportViewport);
+    reportViewport();
+    return () => { map.off("moveend", reportViewport); };
+  }, [mapReady, onViewportChange]);
 
   useEffect(() => {
     let cancelled = false;

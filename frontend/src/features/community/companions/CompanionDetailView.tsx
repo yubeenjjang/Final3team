@@ -156,7 +156,14 @@ export function CompanionDetailView({ postId }: CompanionDetailViewProps) {
       setMeetingLoading(true);
       setMeetingError(null);
       try {
-        const res = await getMeetingPlace(post!.post_id, controller.signal);
+        const requestPlace = () => getMeetingPlace(post!.post_id, controller.signal);
+        const res = await requestPlace().catch(async (error: unknown) => {
+          if (controller.signal.aborted || !(error instanceof ApiError) || (error.status !== 0 && error.status < 500)) {
+            throw error;
+          }
+          await new Promise<void>((resolve) => setTimeout(resolve, 200));
+          return requestPlace();
+        });
         if (controller.signal.aborted) return;
         setMeetingPlaceState(res);
         if (!isMeetingPlaceUndecided(res)) {

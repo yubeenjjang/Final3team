@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ApiError } from "@/lib/api/client";
+import { ADMIN_REPORTS_PATH } from "@/features/admin/menu";
 import { login } from "@/features/accounts/auth/api";
 import { DEV_ADMIN_EMAIL, DEV_ADMIN_PASSWORD, startDevAdminSession } from "@/features/admin/devSession";
 import { AuthInput, PasswordInput, primaryButton } from "@/features/accounts/auth/AuthFields";
@@ -28,11 +29,11 @@ export function AdminLogin({ demoEnabled, devEmail = "", devPassword = "" }: { d
         return;
       }
       const result = await login({ email: String(data.get("email")).trim(), password: String(data.get("password")) });
-      if (result.role !== "admin") {
-        setError("관리자 권한이 없는 계정입니다. 관리자 계정으로 로그인해 주세요.");
+      if (result.role !== "admin" && result.role !== "operator") {
+        setError("운영자 또는 관리자 권한이 없는 계정입니다.");
         return;
       }
-      router.replace("/admin");
+      router.replace(result.role === "operator" ? ADMIN_REPORTS_PATH : "/admin");
     } catch (cause) {
       setError(cause instanceof ApiError && cause.status === 401 ? "이메일 또는 비밀번호를 확인해 주세요." : "로그인할 수 없습니다. 서버 연결과 계정 권한을 확인해 주세요.");
     } finally {

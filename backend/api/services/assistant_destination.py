@@ -15,7 +15,7 @@ from typing import Protocol
 from redis import Redis
 from redis.exceptions import RedisError
 
-from api.schemas.assistant import RUN_ID_PATTERN
+from api.schemas.assistant import AssistantRequest, RUN_ID_PATTERN
 from api.schemas.routes import PlaceEndpoint
 from api.services import assistant
 
@@ -29,6 +29,34 @@ class DestinationRedis(Protocol):
     def get(self, key: str) -> bytes | str | None: ...
     def set(self, key: str, value: str, *, ex: int) -> object: ...
     def delete(self, *keys: str) -> object: ...
+
+
+_STATION_DESTINATION = re.compile(
+    r"(?<![가-힣0-9])([가-힣0-9]{1,28}역)(?:으)?로\s*(?:갈|가고|가려|가야|가요|가려고|가는|이동)"
+)
+
+
+def with_inferred_destination(request: AssistantRequest) -> AssistantRequest:
+    if request.context.destination is not None or request.context.route_request_id:
+        return request
+    from agents.conversation_memory import ConversationMemory
+    from agents.user_handoff import classify_a06_message, prepare_user_handoff
+
+    if classify_a06_message(request.message) != "supervisor":
+        return request
+    intent = prepare_user_handoff(request.message, ConversationMemory())
+    if intent is None or intent.intent != "route":
+        return request
+    matches = list(_STATION_DESTINATION.finditer(request.message))
+    if len(matches) != 1:
+        return request
+    match = matches[0]
+    destination = PlaceEndpoint(type="place", query=match[1])
+    start, end = match.span(1)
+    return request.model_copy(update={
+        "message": request.message[:start] + "목적지" + request.message[end:],
+        "context": request.context.model_copy(update={"destination": destination}),
+    })
 
 
 def destination_key(run_id: str) -> str:

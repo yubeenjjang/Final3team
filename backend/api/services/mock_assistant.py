@@ -131,12 +131,14 @@ def _accepted(run: AssistantRun) -> dict[str, object]:
     )
 
 
-def _run_real_assistant(run_id: str, request: AssistantRequest) -> dict[str, object]:
+def _run_real_assistant(
+    run_id: str, request: AssistantRequest, history: tuple[tuple[str, str], ...],
+) -> dict[str, object]:
     # Import lazily: assistant_runner imports this module for its mock fallback.
     from api.jobs.assistant_runner import AgentResult, RunInput, get_runner, is_transient
 
     try:
-        result = get_runner().run(RunInput(run_id, request), lambda _: None)
+        result = get_runner().run(RunInput(run_id, request, history), lambda _: None)
     except Exception as error:
         result = AgentResult(error_code=assistant.FAILURE_CODE, retryable=is_transient(error))
     error_code = result.error_code or (None if result.answer else assistant.FAILURE_CODE)
@@ -154,6 +156,7 @@ def _run_real_assistant(run_id: str, request: AssistantRequest) -> dict[str, obj
         "used_tools": [tool.model_dump() for tool in result.used_tools],
         "evidence": [item.model_dump(mode="json") for item in result.evidence],
         "route_request_id": result.route_request_id,
+        "selected_festival_id": result.selected_festival_id if not result.is_mock else None,
         "is_mock": result.is_mock,
     }
 
@@ -179,9 +182,26 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
                     "destination": destination, "route_request_id": approved_id,
                 }),
             })
+            history = ()
+            if assistant.uses_assistant_openai():
+                with assistant_lock:
+                    earlier = [item for item in assistant_runs.values()
+                               if item.conversation_id == run.conversation_id
+                               and (item.queued_at, item.run_id) < (run.queued_at, run.run_id)
+                               and (item.outcome or {}).get("run_status") == "succeeded"]
+                earlier = sorted(earlier, key=lambda item: (item.queued_at, item.run_id))[-8:]
+                history = tuple((item.request.message, assistant.mask_private_text(item.outcome["answer"]))
+                                for item in earlier if item.outcome and isinstance(item.outcome.get("answer"), str))
+                if not request.context.festival_id:
+                    for item in reversed(earlier):
+                        outcome = item.outcome or {}
+                        selected = outcome.get("selected_festival_id") or item.request.context.festival_id
+                        if selected:
+                            request.context.festival_id = selected
+                            break
             try:
                 run.outcome = (
-                    await run_in_threadpool(_run_real_assistant, run.run_id, request)
+                    await run_in_threadpool(_run_real_assistant, run.run_id, request, history)
                     if assistant.uses_assistant_openai()
                     else await complete_run(request, run_id=run.run_id)
                 )
@@ -205,7 +225,7 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
             "started_at": run.started_at,
             "ended_at": run.ended_at,
             "is_mock": not assistant.uses_assistant_openai(),
-            **(run.outcome or {}),
+            **{key: value for key, value in (run.outcome or {}).items() if key != "selected_festival_id"},
         }
         route_id = approved_id or (result.get("route_request_id") if not assistant.uses_assistant_openai() else None)
         route, token = await run_in_threadpool(

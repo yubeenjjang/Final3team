@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth.tokens import unauthorized
 from api.errors import ApiError
+from api.repositories.companions import EFFECTIVE_POST_STATUS_SQL, post_auto_end_cutoff
 from api.schemas.users import (
     ActivityType,
     CompanionActivity,
@@ -66,6 +67,7 @@ async def update_profile(db: AsyncSession, request: ProfileUpdate) -> Profile:
 
 
 async def get_companion_activity(db: AsyncSession, activity: ActivityType) -> CompanionActivity:
+    params = {}
     if activity == "posts":
         query = """
             SELECT post_id, festival_id, meet_at, capacity, approved_count, age_pref, gender_pref, memo, status
@@ -73,10 +75,14 @@ async def get_companion_activity(db: AsyncSession, activity: ActivityType) -> Co
             ORDER BY created_at DESC, post_id ASC
         """
     else:
-        query = """
-            SELECT application_id, post_id, message, status, created_at
-            FROM public.companion_applications WHERE applicant_id = public.app_current_user()
-            ORDER BY created_at DESC, application_id ASC
+        params["auto_before"] = post_auto_end_cutoff()
+        query = f"""
+            SELECT a.application_id, a.post_id, a.message, a.status, a.created_at,
+                   {EFFECTIVE_POST_STATUS_SQL} AS post_status
+            FROM public.companion_applications a
+            LEFT JOIN public.companion_posts p USING (post_id)
+            WHERE a.applicant_id = public.app_current_user()
+            ORDER BY a.created_at DESC, a.application_id ASC
         """
-    rows = (await db.execute(text(query))).mappings().all()
+    rows = (await db.execute(text(query), params)).mappings().all()
     return CompanionActivity(items=[dict(row) for row in rows])

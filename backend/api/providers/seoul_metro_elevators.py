@@ -12,6 +12,7 @@ import httpx2
 
 from api.data.build_seoul_metro_elevators import summarize_rows
 from api.providers.tourapi import _KeyRedactor
+from api.services.api_call_status import observe_sync_call
 
 _BASE_URL = httpx2.URL(scheme="http", host="openapi.seoul.go.kr", port=8088)
 _PAGE_SIZE = 1000
@@ -30,7 +31,7 @@ def fetch_live_elevator_summary(
     redactor = _KeyRedactor(api_key, encoded_key)
     all_rows: list[dict[str, Any]] = []
 
-    with redactor.protect_logs():
+    with observe_sync_call("seoul_elevator"), redactor.protect_logs():
         try:
             with httpx2.Client(transport=transport, trust_env=False, timeout=timeout) as client:
                 start = 1
@@ -60,6 +61,6 @@ def fetch_live_elevator_summary(
             safe_message = redactor.redact(str(error))
             raise RuntimeError(f"서울교통공사 승강기 실시간 조회 실패: {safe_message}") from None
 
-    if not all_rows:
-        raise RuntimeError("서울교통공사 승강기 실시간 조회 결과가 비어 있습니다.")
-    return summarize_rows(all_rows)
+        if not all_rows:
+            raise RuntimeError("서울교통공사 승강기 실시간 조회 결과가 비어 있습니다.")
+        return summarize_rows(all_rows)

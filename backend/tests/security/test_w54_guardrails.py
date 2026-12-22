@@ -142,10 +142,14 @@ def _admin_routes():
     return routes
 
 
-# 로컬 복구 실험 경로는 역할이 아니라 HEALING_LAB_ENABLED(기본 false)와 고정 헤더로 막는다. 따로 확인한다.
+# 운영 경로(/operations)도 관리자 전용이다(익명 401·회원 403은 아래 공통 시험).
+# 그중 로컬 복구 실험 경로는 관리자여도 APP_ENV=local·HEALING_LAB_ENABLED=true일 때만 열린다. 따로 확인한다.
+# api-status(외부 API 상태 조회)는 실험이 아닌 일반 관리자 경로라 실험 시험에서 뺀다.
 LAB_PREFIX = "/api/v1/admin/operations"
-ADMIN_ROUTES = [(m, p) for m, p in _admin_routes() if not p.startswith(LAB_PREFIX)]
-LAB_ROUTES = [(m, p) for m, p in _admin_routes() if p.startswith(LAB_PREFIX)]
+ADMIN_ROUTES = _admin_routes()
+LAB_ROUTES = [(m, re.sub("x_Test0001", "00000000-0000-4000-8000-000000000001", p)) for m, p in ADMIN_ROUTES
+              if p.startswith(LAB_PREFIX) and p != f"{LAB_PREFIX}/api-status"]
+LAB_STATUS = ("GET", f"{LAB_PREFIX}/local-recovery-trial")  # 꺼져 있으면 '사용 불가'만 알려 주는 상태 조회
 
 
 @pytest.fixture
@@ -181,16 +185,25 @@ def test_sec09_admin_routes_reject_anonymous_and_members(client, method, path, r
     assert not LEAK.search(response.text)
 
 
-@pytest.mark.parametrize("role", [None, "user", "admin"])
+@pytest.mark.parametrize("env", [{}, {"HEALING_LAB_ENABLED": "true", "APP_ENV": "prod"}], ids=["lab_off", "lab_on_prod"])
 @pytest.mark.parametrize(("method", "path"), LAB_ROUTES)
-def test_sec09_lab_routes_closed_when_lab_disabled(client, monkeypatch, method, path, role):
-    """시험 모드가 꺼져 있으면(기본값) 관리자라도, 공개된 고정 헤더를 보내도 403."""
+def test_sec09_lab_routes_closed_for_admin_when_lab_disabled(client, monkeypatch, method, path, env):
+    """실험 모드가 꺼져 있거나 운영 환경이면 관리자라도, 예전 고정 헤더를 보내도 실험을 조회·시작·중지할 수 없다."""
     monkeypatch.delenv("HEALING_LAB_ENABLED", raising=False)
-    as_role(role)
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("ROUTE_PROVIDER", "mock")
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    as_role("admin")
     response = client.request(method, path, json={"scenario": "A1"},
                               headers={"X-Healing-Lab": "noldaga-local-healing-lab"})
 
-    assert response.status_code == 403
+    if (method, path) == LAB_STATUS:
+        assert response.status_code == 200
+        assert response.json()["available"] is False and response.json()["trial"] is None
+    else:
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "HEALING_LAB_DISABLED"
     assert not LEAK.search(response.text)
 
 

@@ -24,12 +24,13 @@ import {
   askAssistant,
   type AssistantAnswer,
   type AssistantConversation,
+  type AssistantRouteContext,
 } from "./api";
 
 type ConversationTurn =
   | { id: number; status: "running"; question: string }
   | { id: number; status: "succeeded"; question: string; answer: AssistantAnswer }
-  | { id: number; status: "failed"; question: string; message: string };
+  | { id: number; status: "failed"; question: string; message: string; routeContext: AssistantRouteContext | null };
 
 const QUICK_QUESTIONS = [
   { label: "이번 주말 축제 추천해줘", icon: CalendarDays },
@@ -50,9 +51,12 @@ const CAPABILITIES = [
 export function AssistantHub() {
   const router = useRouter();
   const [question, setQuestion] = useState("");
+  const [destination, setDestination] = useState("");
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
+  const routeRequestId = useRef<string | undefined>(undefined);
+  const [routeAccess, setRouteAccess] = useState<AssistantAnswer["route"]>();
   const nextTurnId = useRef(0);
   const composer = useRef<HTMLFormElement | null>(null);
   const pendingReply = useRef<HTMLDivElement | null>(null);
@@ -69,9 +73,15 @@ export function AssistantHub() {
     target.scrollIntoView?.({ block: "end", behavior: "instant" });
   }, [latestTurn]);
 
-  async function runQuery(rawQuestion: string, retryTurnId?: number) {
+  async function runQuery(
+    rawQuestion: string,
+    routeContext: AssistantRouteContext | null = routeRequestId.current
+      ? { route_request_id: routeRequestId.current }
+      : null,
+    retryTurnId?: number,
+  ) {
     const message = rawQuestion.trim();
-    if (!message || running) return;
+    if (!message || activeRequest.current) return;
 
     const controller = new AbortController();
     const turnId = retryTurnId ?? ++nextTurnId.current;
@@ -90,10 +100,18 @@ export function AssistantHub() {
           .get("festival_id") || undefined,
         controller.signal,
         conversationAccess.current,
+        routeContext ?? undefined,
       );
       if (controller.signal.aborted) return;
       conversationAccess.current = answer.conversation;
-      if (answer.route) storeRouteAccess(answer.route);
+      const nextRouteId = answer.routeRequestId ?? answer.route?.id;
+      if (routeContext?.destination || nextRouteId) {
+        routeRequestId.current = nextRouteId;
+        setRouteAccess(answer.route);
+      }
+      if (answer.route) {
+        storeRouteAccess(answer.route);
+      }
       setTurns((current) => current.map((turn) => turn.id === turnId
         ? { id: turnId, status: "succeeded", question: message, answer }
         : turn));
@@ -103,6 +121,7 @@ export function AssistantHub() {
         ? {
             id: turnId,
             status: "failed",
+            routeContext,
             question: message,
             message: error instanceof Error ? error.message : "질문을 처리하지 못했어요.",
           }
@@ -114,7 +133,15 @@ export function AssistantHub() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void runQuery(question);
+    const query = destination.trim();
+    if (query) {
+      void runQuery(question.trim() || "귀가 경로를 알려주세요.", {
+        destination: { type: "place", query },
+      });
+      setDestination("");
+    } else {
+      void runQuery(question);
+    }
   }
 
   return (
@@ -135,7 +162,7 @@ export function AssistantHub() {
         </div>
       </header>
 
-      <main className="flex-1 px-5 pb-[calc(7rem+var(--safe-area-bottom))] pt-7 md:px-10 md:pt-10">
+      <main className="flex-1 px-5 pb-[calc(10rem+var(--safe-area-bottom))] pt-7 md:px-10 md:pt-10">
         <BoardingAnswer />
         <section className="relative overflow-hidden rounded-panel bg-gradient-to-br from-surface via-surface to-brand-soft/75 px-1 pb-5">
           <div className="relative z-10 max-w-[520px]">
@@ -179,7 +206,7 @@ export function AssistantHub() {
                         <p role="alert">{turn.message}</p>
                         <button
                           type="button"
-                          onClick={() => void runQuery(turn.question, turn.id)}
+                          onClick={() => void runQuery(turn.question, turn.routeContext, turn.id)}
                           className="mt-2 font-bold text-brand"
                         >
                           다시 물어보기
@@ -202,8 +229,8 @@ export function AssistantHub() {
                   동행 찾기
                 </Link>
                 <Link
-                  href={latestTurn.answer.route
-                    ? `/routes/return?${new URLSearchParams({ id: latestTurn.answer.route.id })}`
+                  href={routeAccess
+                    ? `/routes/return?${new URLSearchParams({ id: routeAccess.id })}`
                     : "/routes/return"}
                   prefetch={false}
                   className="assistant-action-link"
@@ -255,8 +282,19 @@ export function AssistantHub() {
       <form
         ref={composer}
         onSubmit={submit}
-        className="assistant-chat-composer fixed inset-x-0 bottom-0 z-20 mx-auto flex items-center gap-2 border-t border-line-light bg-surface/95 px-4 pb-[calc(14px+var(--safe-area-bottom))] pt-3 backdrop-blur md:px-8"
+        className="assistant-chat-composer fixed inset-x-0 bottom-0 z-20 mx-auto grid grid-cols-[auto_1fr_auto] items-center gap-2 border-t border-line-light bg-surface/95 px-4 pb-[calc(14px+var(--safe-area-bottom))] pt-3 backdrop-blur md:px-8"
       >
+        <label className="col-span-full flex items-center gap-2 text-sm font-medium text-ink">
+          귀가 목적지
+          <input
+            value={destination}
+            onChange={(event) => setDestination(event.target.value)}
+            disabled={running}
+            maxLength={100}
+            placeholder="예: 서울역"
+            className="min-w-0 flex-1 rounded-input bg-surface-muted px-3 py-2"
+          />
+        </label>
         <MessageCircleHeart className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
         <input
           value={question}
@@ -269,7 +307,7 @@ export function AssistantHub() {
         />
         <button
           type="submit"
-          disabled={running || !question.trim()}
+          disabled={running || (!question.trim() && !destination.trim())}
           aria-label="AI에게 질문하기"
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand text-surface transition-opacity disabled:opacity-40"
         >

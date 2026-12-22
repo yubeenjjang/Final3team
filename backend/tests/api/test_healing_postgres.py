@@ -1081,7 +1081,7 @@ def test_a2_end_to_end(client, healing_db, make_incident, monkeypatch):
     assert client.get(detail_url, headers=auth).json()["diagnosis"]["diagnostic_id"] == diag_id
     allowed = client.get(allowed_url, headers=auth).json()
     assert [item["action"] for item in allowed["allowed"]] == [R2]
-    assert next(item["reason"] for item in allowed["not_allowed"] if item["action"] == R1) == "독립 토글 준비 전"
+    assert next(item["reason"] for item in allowed["not_allowed"] if item["action"] == R1) == "기본 _flights 외 독립 복구 토글 미제공"
     assert allowed["limits"] == {"attempts_used": 0, "max_active_actions": 1, "max_attempts_per_incident": 3}
     diagnosis = {"incident_id": iid, "decision": "diagnosed", "cause": "capacity",
                  "evidence_refs": [inputs["metric_id"], diag_id]}
@@ -1256,7 +1256,7 @@ def test_rejections_and_decisions_without_execution(client, healing_db, make_inc
     assert_error(request_plan(client, headers, url, plan_body(refs, action=R1, rejected_actions=[])),
                  403, "ACTION_NOT_ALLOWED")
     assert_error(request_plan(client, headers, url, plan_body(
-        refs, stop_condition={"max_minutes": 6, "rollback_if": "거절 증가"},
+        refs, stop_condition={"max_minutes": 7, "rollback_if": "거절 증가"},
     )), 409, "POLICY_LIMIT_EXCEEDED")
     assert counts(engine, iid) == (0, 0, 0)
     for decision in ("defer", "reject"):
@@ -1550,7 +1550,7 @@ def test_concurrent_claims_assign_reservation_to_one_executor(client, healing_db
     gate = Barrier(2)
 
     def claim():
-        executor = healing.HealingService(healing.MockA2Policy())
+        executor = healing.HealingService(healing.W48RecoveryPolicy())
         gate.wait(timeout=10)
         return executor.claim_reservation(attempt_id)
 
@@ -1567,7 +1567,7 @@ def test_concurrent_claims_assign_reservation_to_one_executor(client, healing_db
     assert counts(engine, iid) == (1, 1, 0)
 
 
-class NewPolicy(healing.MockA2Policy):
+class NewPolicy(healing.W48RecoveryPolicy):
     def evaluate(self, *args, **kwargs):
         return super().evaluate(*args, **kwargs).model_copy(update={"policy_version": "w48-v2"})
 

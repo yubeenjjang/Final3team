@@ -289,11 +289,12 @@ async def selected_candidate(
     (default_crowding, bus_legs), subway_legs = await asyncio.gather(
         _bus_evidence(provider, legs), _subway_evidence(provider, legs),
     )
-    crowding = (
-        await _kakao_evidence(secondary_identities.get(candidate_id, []))
-        if provider == "kakao" and secondary_identities is not None
-        else default_crowding
-    )
+    if provider == "kakao" and secondary_identities is not None:
+        crowding, kakao_bus_legs = await _kakao_evidence_with_boarding(secondary_identities.get(candidate_id, []))
+        if kakao_bus_legs:
+            bus_legs = kakao_bus_legs
+    else:
+        crowding = default_crowding
     boarding_legs = sorted([*bus_legs, *subway_legs], key=lambda leg: leg["leg_index"])
     boarding = {
         "status": _status(boarding_legs),
@@ -403,14 +404,23 @@ async def _evidence(provider: str, candidate: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _kakao_evidence(identities: list[dict[str, Any]]) -> dict[str, Any]:
+    crowding, _ = await _kakao_evidence_with_boarding(identities)
+    return crowding
+
+
+async def _kakao_evidence_with_boarding(identities: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     mode = os.environ.get("BUS_CROWD_PROVIDER", "mock")
     if mode != "real":
-        return {"status": "unknown", "source": "mock", "is_mock": True}
+        return {"status": "unknown", "source": "mock", "is_mock": True}, []
 
-    async def one(identity: dict[str, Any]) -> dict[str, Any]:
+    async def one(identity: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
         index = identity["leg_index"]
         if identity.get("status") != "identified":
-            return {"leg_index": index, "status": "unknown", "reason": identity.get("reason")}
+            return (
+                {"leg_index": index, "status": "unknown", "reason": identity.get("reason")},
+                _boarding_leg(index, "bus", "seoul_bus_bis_verified", "unknown",
+                              last_service=_last_service("seoul_bus_bis_verified")),
+            )
         route_id = identity["route_id"]
         try:
             reading = await read_verified_arrivals(
@@ -418,8 +428,12 @@ async def _kakao_evidence(identities: list[dict[str, Any]]) -> dict[str, Any]:
                 identity["next_stop_id"], identity["alight_stop_id"],
             )
         except (OSError, FestivalSourceError) as exc:
-            return {"leg_index": index, "status": "timeout" if isinstance(exc, TimeoutError) or
-                    getattr(exc, "timed_out", False) else "failed", "arrivals": []}
+            st = "timeout" if isinstance(exc, TimeoutError) or getattr(exc, "timed_out", False) else "failed"
+            return (
+                {"leg_index": index, "status": st, "arrivals": []},
+                _boarding_leg(index, "bus", "seoul_bus_bis_verified", st,
+                              last_service=_last_service("seoul_bus_bis_verified")),
+            )
         arrivals = [{"arrival_order": order, "crowding": level}
                     for order, level in enumerate(reading.levels, start=1) if level is not None]
         result: dict[str, Any] = {"leg_index": index, "status": "available" if arrivals else "unknown",
@@ -430,7 +444,18 @@ async def _kakao_evidence(identities: list[dict[str, Any]]) -> dict[str, Any]:
             result["vehicle_reference"] = reference
             if reference["status"] in ("vehicle_matched", "distribution"):
                 result["status"] = "available"
-        return result
+        boarding_arrivals = [
+            {"arrival_order": order, "bus_type": arrival.bus_type, "is_last": arrival.is_last}
+            for order, arrival in enumerate(reading.arrivals, start=1)
+        ]
+        departures = (reading.last_departure,) if reading.last_departure else ()
+        boarding = _boarding_leg(
+            index, "bus", "seoul_bus_bis_verified",
+            "available" if boarding_arrivals else "unknown",
+            boarding_arrivals,
+            last_service=_last_service("seoul_bus_bis_verified", departures),
+        )
+        return result, boarding
 
     # Only identical verified route and ordered stop tuples share a reading.
     shared = {}
@@ -440,12 +465,19 @@ async def _kakao_evidence(identities: list[dict[str, Any]]) -> dict[str, Any]:
             return await one(item)
         key = tuple(item.get(k) for k in ("route_id", "board_stop_id", "next_stop_id", "alight_stop_id"))
         if not all(key):
-            return {"leg_index": item["leg_index"], "status": "unknown", "reason": "incomplete_bis_identity"}
+            return (
+                {"leg_index": item["leg_index"], "status": "unknown", "reason": "incomplete_bis_identity"},
+                _boarding_leg(item["leg_index"], "bus", "seoul_bus_bis_verified", "unknown",
+                              last_service=_last_service("seoul_bus_bis_verified")),
+            )
         if key not in shared:
             shared[key] = asyncio.create_task(one(item))
-        return {**(await shared[key]), "leg_index": item["leg_index"]}
+        crowd, board = await shared[key]
+        return {**crowd, "leg_index": item["leg_index"]}, {**board, "leg_index": item["leg_index"]}
 
-    legs = await asyncio.gather(*(read_once(item) for item in identities))
+    pairs = await asyncio.gather(*(read_once(item) for item in identities))
+    legs = [crowd for crowd, _ in pairs]
+    board_legs = [board for _, board in pairs]
     statuses = {item["status"] for item in legs}
     status = next((name for name in ("available", "timeout", "failed", "unknown") if name in statuses), "unknown")
-    return {"status": status, "source": "seoul_bus_bis_verified", "is_mock": False, "legs": legs}
+    return {"status": status, "source": "seoul_bus_bis_verified", "is_mock": False, "legs": legs}, board_legs

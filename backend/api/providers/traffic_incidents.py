@@ -3,7 +3,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from math import cos, degrees, isfinite, radians, sin, sqrt, tan
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -13,6 +13,7 @@ from api.providers.festival_source import FestivalSource, FestivalSourceError, p
 from api.providers.route_base import KST, as_kst
 from api.providers.transit_arrivals import distance_m
 from api.schemas.festival_info import TrafficIncident, TrafficIncidentSource, TrafficIncidentType
+from api.services.api_call_status import record_result
 
 INCIDENT_TTL_S = 60
 DEFAULT_RADIUS_M = 2000
@@ -89,6 +90,7 @@ async def refresh_utic(client: FestivalSource, store: UticSnapshotStore) -> None
     timeout_s = _utic_seconds("UTIC_TIMEOUT_S", 20)
     loop = asyncio.get_running_loop()
     failing = False
+    last_success_at: datetime | None = None
     while True:
         started = loop.time()
         try:
@@ -97,13 +99,20 @@ async def refresh_utic(client: FestivalSource, store: UticSnapshotStore) -> None
                 timeout_s=timeout_s, retry=False,
             )
             items = [item for row in rows if (item := _police_incident(row)) is not None]
-            await store.save(IncidentReading("police_incident", as_kst(client.now()), items))
+            observed_at = as_kst(client.now())
+            await store.save(IncidentReading("police_incident", observed_at, items))
         except Exception:
             if not failing:
                 _logger.warning("UTIC 갱신에 실패했습니다. 다음 주기에 다시 시도합니다.")
             failing = True
+            has_fallback = last_success_at is not None and (
+                as_kst(client.now()) - last_success_at <= timedelta(seconds=2 * INCIDENT_TTL_S)
+            )
+            await record_result("utic", "partial" if has_fallback else "failed")
         else:
             failing = False
+            last_success_at = observed_at
+            await record_result("utic", "success", checked_at=observed_at)
         await asyncio.sleep(max(0, refresh_s - (loop.time() - started)))
 
 

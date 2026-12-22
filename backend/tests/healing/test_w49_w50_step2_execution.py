@@ -47,7 +47,6 @@ def _find_free_port() -> int:
 
 @pytest.fixture(scope="module")
 def ephemeral_redis_url() -> str:
-    port = _find_free_port()
     name = f"nol-test-step2-redis-{uuid4().hex[:8]}"
     started = subprocess.run(
         [
@@ -58,7 +57,7 @@ def ephemeral_redis_url() -> str:
             "--name",
             name,
             "-p",
-            f"127.0.0.1:{port}:6379",
+            "127.0.0.1::6379",
             "redis:7-alpine",
             "redis-server",
             "--save",
@@ -72,6 +71,8 @@ def ephemeral_redis_url() -> str:
     if started.returncode != 0:
         pytest.skip(f"일회용 로컬 Redis를 시작할 수 없습니다: {started.stderr.strip()}")
 
+    published = subprocess.run(["docker", "port", name, "6379/tcp"], capture_output=True, text=True, check=True)
+    port = int(published.stdout.strip().rsplit(":", 1)[1])
     url = f"redis://127.0.0.1:{port}/0"
 
     async def _wait() -> None:
@@ -94,7 +95,6 @@ def ephemeral_redis_url() -> str:
 @pytest.fixture(scope="module")
 def ephemeral_postgres_urls() -> dict[str, str]:
     """루프백 전용 일회용 pgvector:pg17 컨테이너를 띄우고 001~035 마이그레이션과 역할 분리를 검증·준비한다."""
-    port = _find_free_port()
     name = f"nol-test-step2-pg-{uuid4().hex[:8]}"
     admin_pw = f"adm_{uuid4().hex}"
     app_pw = f"app_{uuid4().hex}"
@@ -109,7 +109,7 @@ def ephemeral_postgres_urls() -> dict[str, str]:
             "--name",
             name,
             "-p",
-            f"127.0.0.1:{port}:5432",
+            "127.0.0.1::5432",
             "-e",
             "POSTGRES_DB=noldaga",
             "-e",
@@ -122,6 +122,8 @@ def ephemeral_postgres_urls() -> dict[str, str]:
     if started.returncode != 0:
         pytest.skip(f"일회용 로컬 PostgreSQL을 시작할 수 없습니다: {started.stderr.strip()}")
 
+    published = subprocess.run(["docker", "port", name, "5432/tcp"], capture_output=True, text=True, check=True)
+    port = int(published.stdout.strip().rsplit(":", 1)[1])
     admin_dsn = f"postgresql://postgres:{admin_pw}@127.0.0.1:{port}/noldaga"
     try:
         ready = False

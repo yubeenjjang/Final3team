@@ -19,14 +19,21 @@ _PUBLIC_FESTIVAL = f"""
     SELECT f.start_date, f.end_date FROM public.festivals f
     WHERE f.festival_id = :festival_id AND {PUBLIC_FESTIVAL_SQL}
 """
-_POST_FIELDS = """
+EFFECTIVE_POST_STATUS_SQL = """
+    CASE WHEN p.status IN ('open', 'full') AND p.meet_at <= :auto_before
+         THEN 'ended' ELSE p.status END
+"""
+_POST_FIELDS = f"""
     p.post_id, public.app_public_display_name(p.author_id) AS author_display_name,
     p.meet_at, p.capacity, p.approved_count, p.age_pref, p.gender_pref,
     CASE WHEN p.ended_at IS NULL OR p.ended_at > statement_timestamp() - interval '72 hours'
          THEN p.memo END AS memo,
-    CASE WHEN p.status IN ('open', 'full') AND p.meet_at <= :auto_before
-         THEN 'ended' ELSE p.status END AS status
+    {EFFECTIVE_POST_STATUS_SQL} AS status
 """
+
+
+def post_auto_end_cutoff() -> datetime:
+    return rules.now_utc() - rules.auto_end_after()
 
 
 class CompanionReads:
@@ -45,7 +52,7 @@ class CompanionReads:
             WHERE status = :status ORDER BY meet_at, post_id LIMIT :size OFFSET :offset
         """), {**params, "status": status, "size": rules.PAGE_SIZE,
                "offset": min((page - 1) * rules.PAGE_SIZE, 2**63 - 1),
-               "auto_before": rules.now_utc() - rules.auto_end_after()})).mappings()
+               "auto_before": post_auto_end_cutoff()})).mappings()
         return schema.PostList(items=[schema.PostItem.model_validate(row) for row in rows])
 
     async def list_post_feed(
@@ -66,11 +73,11 @@ class CompanionReads:
             "festival_id": festival_id,
             "status": status,
             "pattern": pattern,
-            "auto_before": rules.now_utc() - rules.auto_end_after(),
+            "auto_before": post_auto_end_cutoff(),
         }
         visible_posts = f"""
             SELECT {_POST_FIELDS}, p.festival_id, f.title AS festival_name,
-                   f.thumbnail_url AS festival_thumbnail_url,
+                   f.image_url AS festival_image_url, f.thumbnail_url AS festival_thumbnail_url,
                    f.venue_name AS festival_venue_name,
                    f.region_code AS festival_region_code,
                    p.created_at
@@ -118,7 +125,7 @@ class CompanionReads:
                        LIMIT 1
                    ) AS my_application_status
             FROM public.companion_posts p WHERE p.post_id = :post_id
-        """), {"post_id": post_id, "auto_before": rules.now_utc() - rules.auto_end_after()})).mappings().one_or_none()
+        """), {"post_id": post_id, "auto_before": post_auto_end_cutoff()})).mappings().one_or_none()
         if row is None:
             raise rules.not_found()
         return schema.PostDetail.model_validate(row)
@@ -308,7 +315,19 @@ class CompanionWrites:
 
     def set_meeting_place(self, post_id: str, request: schema.MeetingPlace) -> schema.MeetingPlaceUpdated:
         post = self.own_post(post_id)
+        # Lock the room before checking membership, matching the room write lock order.
+        room_status = self.db.scalar(text("""
+            SELECT status FROM public.chat_rooms WHERE room_id = :room_id FOR UPDATE
+        """), {"room_id": post.room_id})
+        joined = self.db.scalar(text("""
+            SELECT status = 'joined' AND joined_at IS NOT NULL
+            FROM public.chat_members WHERE room_id = :room_id AND user_id = :actor FOR SHARE
+        """), {"room_id": post.room_id, "actor": self.actor_id})
+        if not joined:
+            raise rules.forbidden()
         rules.require_active(post.status, post.meet_at, rules.now_utc())
+        if room_status != "active":
+            raise rules.post_closed()
         updated_at = self.db.scalar(text("""
             INSERT INTO public.meeting_places (post_id, name, address, lat, lng, guide, updated_by)
             VALUES (:post_id, :name, :address, :lat, :lng, :guide, :actor)
@@ -320,6 +339,7 @@ class CompanionWrites:
                   (EXCLUDED.name, EXCLUDED.address, EXCLUDED.lat, EXCLUDED.lng, EXCLUDED.guide)
             RETURNING updated_at
         """), {**request.model_dump(), "post_id": post_id, "actor": self.actor_id})
+        notified_room = post.room_id if updated_at is not None else None
         if updated_at is None:
             updated_at = self.db.scalar(text("""
                 SELECT updated_at FROM public.meeting_places WHERE post_id = :post_id
@@ -327,7 +347,7 @@ class CompanionWrites:
         else:
             append_system_message(self.db, post.room_id, "만남 장소가 변경됐어요.")
             _notify_members(self.db, post, "meeting_place_changed")
-        return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=updated_at)
+        return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=updated_at, notified_room=notified_room)
 
     def change_post(self, post_id: str, action: schema.PostAction) -> schema.PostChanged:
         post = self.own_post(post_id)

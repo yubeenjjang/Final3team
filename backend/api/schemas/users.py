@@ -65,6 +65,7 @@ class CompanionApplication(BaseModel):
     message: str | None
     status: Literal["pending", "approved", "rejected", "cancelled"]
     created_at: datetime
+    post_status: Literal["open", "full", "ended", "cancelled"] | None = None
 
 
 class CompanionActivity(BaseModel):

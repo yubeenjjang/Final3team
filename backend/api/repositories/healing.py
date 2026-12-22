@@ -66,8 +66,7 @@ def transaction(*, read_only: bool = False):
     except (SQLAlchemyError, ValueError) as error:
         if session_started and isinstance(error, ValueError):
             raise
-        # SQLSTATE 22/23/42 denotes invalid data, a constraint, or SQL/schema
-        # mismatch. Retrying every tick cannot repair these permanent failures.
+        # Invalid data, constraints, and schema errors cannot heal by retrying.
         if session_started and isinstance(error, DBAPIError):
             sqlstate = getattr(error.orig, "sqlstate", None) or getattr(error.orig, "pgcode", None)
             if isinstance(sqlstate, str) and sqlstate[:2] in {"22", "23", "42"}:

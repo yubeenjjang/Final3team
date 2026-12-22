@@ -8,12 +8,12 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { FestivalImagePlaceholder } from "@/components/FestivalImagePlaceholder";
 import { RequireAuth } from "@/components/RequireAuth";
 import { getFestivalPreferences, SCENARIO_OPTIONS, type Scenario } from "@/features/accounts/profile/api";
-import { listRecommendedFestivals, type FestivalListItem } from "@/features/festivals/explore/api";
+import { listRecommendedFestivals, type RecommendedFestivalItem } from "@/features/festivals/explore/api";
 import { formatFestivalPeriod } from "@/features/festivals/explore/dday";
 import { getRegionLabel } from "@/features/festivals/explore/regions";
 
 export function RecommendationsView() {
-  const [items, setItems] = useState<FestivalListItem[]>([]);
+  const [items, setItems] = useState<RecommendedFestivalItem[]>([]);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [loading, setLoading] = useState(true);
   const carouselRef = useRef<HTMLDivElement>(null);

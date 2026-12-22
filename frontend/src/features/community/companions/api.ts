@@ -33,6 +33,7 @@ export interface CompanionPostList {
 export interface CompanionFeedPostItem extends CompanionPostItem {
   festival_id: string;
   festival_name: string;
+  festival_image_url?: string | null;
   festival_thumbnail_url: string | null;
   festival_venue_name: string | null;
   festival_region_code: string;
@@ -142,6 +143,7 @@ export interface MyCompanionApplicationItem {
   message: string | null;
   status: ApplicationStatus;
   created_at: string;
+  post_status?: PostStatus | null;
 }
 
 export function isMeetingPlaceUndecided(

@@ -168,6 +168,10 @@ interface BoardingLeg {
     bus_type?: "general" | "low_floor" | "articulated" | null;
     is_last?: boolean | null;
   }[];
+  last_service?: {
+    status: "available" | "unknown" | "unsupported";
+    departures: { departs_at: string; next_day: boolean; destination: string | null }[];
+  } | null;
 }
 
 export interface CrowdObservationV2 {

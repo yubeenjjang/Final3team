@@ -1,0 +1,160 @@
+[
+  {
+    "step": "1_submit",
+    "message": "201",
+    "post": "201",
+    "user": "201",
+    "duplicate_same_day": "409:REPORT_ALREADY_SUBMITTED",
+    "self": "400:VALIDATION_ERROR",
+    "outsider_U_message": "404:NOT_FOUND",
+    "anon": "401:UNAUTHORIZED",
+    "rows": "3"
+  },
+  {
+    "step": "2a_forbidden",
+    "reporter_A": "403:FORBIDDEN",
+    "user_U": "403:FORBIDDEN",
+    "target_B": "403:FORBIDDEN",
+    "anon": "401:UNAUTHORIZED"
+  },
+  {
+    "step": "2b_operator",
+    "list": "200 세 건 포함=true",
+    "detail": "200",
+    "status_after_open": "reviewing",
+    "message_body": "신고될 메시지",
+    "access_id": true,
+    "access_log_rows": "0→1",
+    "access_log_delete": "거부: ERROR:  chat_admin_access 테이블은 추가만 할 수 있습니다"
+  },
+  {
+    "step": "3a_hide_message",
+    "decide": "200 actioned",
+    "again": "403:FORBIDDEN",
+    "user_decide": "403:FORBIDDEN",
+    "wrong_action": "403:FORBIDDEN",
+    "a_history": [
+      "평범한 메시지"
+    ],
+    "db_deleted_at": "t"
+  },
+  {
+    "step": "3b_hide_post",
+    "decide": "200 actioned",
+    "in_festival_list": false,
+    "detail_U": "404:NOT_FOUND",
+    "apply_U": "404:NOT_FOUND"
+  },
+  {
+    "step": "3c_block_user",
+    "decide": "200 actioned",
+    "b_status": "disabled",
+    "b_login": "403:ACCOUNT_DISABLED",
+    "b_old_token": "401:UNAUTHORIZED",
+    "b_ws_send": 401,
+    "block_operator": "201"
+  },
+  {
+    "step": "3d_handled_record",
+    "status": "actioned",
+    "moderation": {
+      "action": "hide_message",
+      "note": "욕설 확인",
+      "handled_by": "8e91acdb-e412-44ad-9ae4-5f77a5510611",
+      "handler_name": "o10mxwol44w",
+      "handled_at": "2026-12-21T02:54:04.424049Z"
+    },
+    "db": "actioned|hide_message|욕설 확인|t"
+  },
+  {
+    "step": "4_withdraw",
+    "after_page": "/",
+    "user": "deleted|f|t",
+    "profile": "NULL|NULL|NULL",
+    "friends_rows": "0",
+    "group_members": "W:member:left,A:owner:joined,U:member:joined",
+    "w_post": "cancelled",
+    "login_again": "401:INVALID_CREDENTIALS",
+    "old_token": "401:UNAUTHORIZED",
+    "a_sees_w_message": [
+      "(이름 없음):탈퇴 전 W 메시지"
+    ],
+    "a_friends_list_has_w": false
+  },
+  {
+    "step": "5a_before_job",
+    "db": {
+      "동행_keep": "true,-",
+      "동행_edge": "true,-",
+      "동행_old": "true,-",
+      "친구_old": "true,-",
+      "친구_edge": "true,-",
+      "친구_keep": "true,-",
+      "친구_new": "true,-"
+    },
+    "api_U": {
+      "동행": {
+        "keep": [
+          "새 참여자가 동행에 합류했어요.",
+          "동행 keep 메시지"
+        ],
+        "edge": [],
+        "old": []
+      },
+      "친구": [
+        "3:친구 keep 메시지",
+        "4:친구 new 메시지"
+      ]
+    }
+  },
+  {
+    "step": "5b_job1",
+    "out": "purge_chat status=ok messages=9 notifications=0"
+  },
+  {
+    "step": "5c_after_job",
+    "db": {
+      "동행_keep": "true,-",
+      "동행_edge": "false,02:54:23.267527",
+      "동행_old": "false,02:54:23.267527",
+      "친구_old": "false,02:54:23.267527",
+      "친구_edge": "false,02:54:23.267527",
+      "친구_keep": "true,-",
+      "친구_new": "true,-"
+    },
+    "api_U": {
+      "동행": {
+        "keep": [
+          "새 참여자가 동행에 합류했어요.",
+          "동행 keep 메시지"
+        ],
+        "edge": [],
+        "old": []
+      },
+      "친구": [
+        "3:친구 keep 메시지",
+        "4:친구 new 메시지"
+      ]
+    },
+    "api_A_friend": [
+      "3:친구 keep 메시지",
+      "4:친구 new 메시지"
+    ],
+    "seq_order": "1x,2x,3o,4o"
+  },
+  {
+    "step": "5d_job2",
+    "out": "purge_chat status=ok messages=0 notifications=0",
+    "deleted_at_unchanged": true
+  },
+  {
+    "step": "5e_report_expired_message",
+    "submit": "404:NOT_FOUND",
+    "admin_body": "신고 불가"
+  },
+  {
+    "step": "6_admin_ui",
+    "url": "/admin/reports",
+    "text": ""
+  }
+]

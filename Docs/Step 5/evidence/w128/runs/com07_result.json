@@ -1,0 +1,68 @@
+[
+  {
+    "step": "1_direct",
+    "who": "A,B",
+    "room_type": "direct",
+    "members": "joined,joined",
+    "b_history": "200 [\"1:1 안녕 B\"]",
+    "c_history": "403:FORBIDDEN",
+    "same_room_again": true
+  },
+  {
+    "step": "2_group_created",
+    "members": "B:member:invited,C:member:invited,A:owner:joined",
+    "msgs_in_db": 2
+  },
+  {
+    "step": "3_before_accept_B",
+    "history": "403:FORBIDDEN",
+    "realtime": [
+      "error:FORBIDDEN"
+    ],
+    "realtime_bodies": 0,
+    "list_has_room": true,
+    "list_shows_secret": false,
+    "my_status": "invited",
+    "any_secret_exposed": false
+  },
+  {
+    "step": "3_before_accept_C",
+    "history": "403:FORBIDDEN",
+    "realtime": [
+      "error:FORBIDDEN"
+    ],
+    "realtime_bodies": 0,
+    "list_has_room": true,
+    "list_shows_secret": false,
+    "my_status": "invited",
+    "any_secret_exposed": false
+  },
+  {
+    "step": "4_after_accept_B",
+    "my_status": "joined",
+    "history": [
+      "text:수락 뒤 메시지"
+    ],
+    "before_seq_probe": [
+      "수락 뒤 메시지"
+    ],
+    "realtime": [
+      "수락 뒤 메시지"
+    ],
+    "page_shows_secret": false,
+    "page_shows_after": true,
+    "any_secret_exposed": false
+  },
+  {
+    "step": "5a_C_still_invited",
+    "history": "403:FORBIDDEN",
+    "exposed": false,
+    "send": "403:FORBIDDEN"
+  },
+  {
+    "step": "5b_C_decline",
+    "decline": "200",
+    "history": "403:FORBIDDEN",
+    "accept_after_decline": "409:ROOM_STATE_CONFLICT"
+  }
+]

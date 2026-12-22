@@ -382,9 +382,9 @@ function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: 
   showAccessibilityDetails: boolean;
 }) {
   const [boardingCandidate, setBoardingCandidate] = useState<RouteCandidate>();
-  const hasBusLeg = candidate.legs.some(leg => leg.mode === "bus");
+  const hasBoardingLeg = candidate.legs.some(leg => leg.mode === "bus" || leg.mode === "subway");
   useEffect(() => {
-    if (!hasBusLeg || route.direction === "visit" || !/^c[1-9][0-9]*$/.test(candidate.candidate_id)
+    if (!hasBoardingLeg || route.direction === "visit" || !/^c[1-9][0-9]*$/.test(candidate.candidate_id)
       || candidate.mode_evidence?.boarding_info) return;
     const access = route.route_access_token
       ? { id: route.route_request_id, token: route.route_access_token }
@@ -399,7 +399,7 @@ function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: 
       // The base itinerary remains available when boarding data cannot be fetched.
     });
     return () => controller.abort();
-  }, [candidate.candidate_id, candidate.mode_evidence?.boarding_info, route.direction, route.route_request_id, route.route_access_token, hasBusLeg]);
+  }, [candidate.candidate_id, candidate.mode_evidence?.boarding_info, route.direction, route.route_request_id, route.route_access_token, hasBoardingLeg]);
   const boarding = candidate.mode_evidence?.boarding_info ??
     (boardingCandidate?.candidate_id === candidate.candidate_id ? boardingCandidate.mode_evidence?.boarding_info : undefined);
   return (
@@ -419,7 +419,9 @@ function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: 
           const transit = TRANSIT_MODES.has(leg.mode);
           const stops = leg.stops ?? [];
           const firstStop = stops[0];
-          const arrivals = boarding?.legs.find(item => item.leg_index === legIndex)?.arrivals ?? [];
+          const boardingLeg = boarding?.legs.find(item => item.leg_index === legIndex);
+          const arrivals = boardingLeg?.arrivals ?? [];
+          const lastService = boardingLeg?.last_service;
           const lastStop = stops.at(-1);
           const elevators = leg.mode === "subway" ? candidate.elevator_status : undefined;
           const boardElevator = findStopElevator(elevators, firstStop, leg.line, "board");
@@ -473,6 +475,18 @@ function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: 
                         <StopElevatorInfo elevator={boardElevator} />
                       </span>
                     </p>
+                    {transit && lastService?.status === "available" && lastService.departures.length > 0 ? (
+                      <ul aria-label="막차 시각" className="space-y-1 text-muted">
+                        {lastService.departures.map(({ departs_at, next_day, destination }) => (
+                          <li key={JSON.stringify([departs_at, next_day, destination])}>
+                            <b className="text-ink">막차 {next_day ? "다음 날 " : ""}{departs_at}</b>
+                            {destination ? ` · 종착역 ${destination}` : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : transit && lastService?.status === "unknown" ? (
+                      <p className="text-muted">막차 시각 확인 불가</p>
+                    ) : null}
                     {stops.length > 2 ? (
                       <details className="ml-1 rounded-lg border border-line-light bg-surface px-2.5 py-2 text-muted">
                         <summary className="cursor-pointer font-bold text-ink">경유 정류장 {stops.length - 2}곳</summary>

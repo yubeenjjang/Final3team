@@ -84,6 +84,11 @@ class MemoryCompanions:
                 festival = store.get_public_mock_festival(post.festival_id)
                 room["festival_name"] = festival.name if festival else None
                 room["meet_at"] = post.meet_at
+                if room["my_status"] == "joined":
+                    room["companion_post_id"] = post.post_id
+                    room["can_edit_meeting_place"] = (
+                        post.author_id == str(user_id) and room["status"] == "active" and post.status in {"open", "full"}
+                    )
             return rooms
 
     def validate_meeting(self, festival_id: str, meet_at: datetime, now: datetime) -> None:
@@ -151,6 +156,7 @@ class MockCompanions:
                 **self.memory.item(post).model_dump(),
                 festival_id=post.festival_id,
                 festival_name=festival.name,
+                festival_image_url=festival.image_url,
                 festival_thumbnail_url=festival.thumbnail_url,
                 festival_venue_name=festival.venue_name,
                 festival_region_code=festival.region_code,
@@ -271,15 +277,28 @@ class MockCompanions:
             return schema.ApplicationChanged(application_id=application_id, status=status, post_status=post.status)
 
     def set_meeting_place(self, post_id: str, request: schema.MeetingPlace) -> schema.MeetingPlaceUpdated:
-        post = self.own_post(post_id)
+        post = self.memory.get_post(post_id)
+        if post.hidden and post.author_id != self.actor_id:
+            raise rules.not_found()
+        if self.actor_id != post.author_id:
+            raise rules.forbidden()
+        room_status, denied = mock_chat.mock_rooms.room_access(UUID(self.actor_id), post.room_id)
+        if denied:
+            raise rules.forbidden()
         now = rules.now_utc()
         rules.require_active(post.status, post.meet_at, now)
+        if room_status != "active":
+            raise rules.post_closed()
         values = request.model_dump()
-        if post.place is not None and post.place.model_dump(exclude={"updated_at"}) == values:
-            return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=post.place.updated_at)
-
         rooms = mock_chat.mock_rooms
         with store.auth_lock, rooms.lock:
+            current_status, denied = rooms._access(post.room_id, UUID(self.actor_id))
+            if denied:
+                raise rules.forbidden()
+            if current_status != "active":
+                raise rules.post_closed()
+            if post.place is not None and post.place.model_dump(exclude={"updated_at"}) == values:
+                return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=post.place.updated_at)
             room = rooms.rooms[post.room_id]
             timestamp = mock_chat.now()
             post.place = schema.MeetingPlaceDetail(**values, updated_at=now)
@@ -295,7 +314,7 @@ class MockCompanions:
                 member = room.members.get(user_id)
                 if member is not None and member.status == "joined":
                     rooms._add_notification(user_id, "meeting_place_changed", "companion_post", post_id, timestamp)
-        return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=now)
+        return schema.MeetingPlaceUpdated(post_id=post_id, updated_at=now, notified_room=post.room_id)
 
     def get_meeting_place(self, post_id: str) -> schema.MeetingPlaceDetail | schema.MeetingPlaceUndecided:
         post = self.memory.get_post(post_id)

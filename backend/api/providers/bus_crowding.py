@@ -15,6 +15,7 @@ from api.providers.route_base import KST, as_kst
 from api.providers.transit_arrivals import (
     BusType, LastDeparture, distance_m, last_service_flag, seoul_bus_crowding, seoul_bus_type, seoul_items, service_day,
 )
+from api.services.api_call_status import record_result
 
 MATCH_DISTANCE_M = 30
 CACHE_TTL_S = 60
@@ -77,6 +78,8 @@ class BusCrowdingReading:
     route_id: str | None = None
     board_order: int | None = None
     vehicle_ids: tuple[str | None, ...] = ()
+    arrivals: tuple[BusArrival, ...] = ()
+    last_departure: LastDeparture | None = None
 
 
 @dataclass(frozen=True)
@@ -277,8 +280,14 @@ async def read_bus_boarding(client: FestivalSource, stop: BoardingStop) -> BusBo
     key = sha256(repr(stop).encode()).hexdigest()
 
     async def bounded_load() -> tuple[tuple[BusArrival, ...], str, str | None, int | None, tuple[str | None, ...], datetime]:
-        async with asyncio.timeout(LOOKUP_TIMEOUT_S):
-            return await load()
+        try:
+            async with asyncio.timeout(LOOKUP_TIMEOUT_S):
+                result = await load()
+        except Exception:
+            await record_result("bus_crowd", "failed")
+            raise
+        await record_result("bus_crowd", "success")
+        return result
 
     arrivals, last_time, route_id, order, vehicle_ids, fetched_at = await client.cached(
         "route_bus_crowding", key, CACHE_TTL_S, bounded_load,
@@ -335,9 +344,19 @@ async def read_verified_arrivals(
         if len(matches) != 1:
             return BusCrowdingReading((), client.now())
         order, row = matches[0]
+        arrivals = tuple(
+            BusArrival(
+                seoul_bus_crowding(row, index),
+                seoul_bus_type(row, index),
+                last_service_flag(row.get(f"isLast{index}")),
+            )
+            for index in (1, 2)
+        )
+        last_dep = _last_departure(_text(row.get("lastTm")), service_day(client.now()))
         return BusCrowdingReading(
             tuple(seoul_bus_crowding(row, index) for index in (1, 2)), client.now(), route_id, order,
             tuple(_text(row.get(f"vehId{index}")) or None for index in (1, 2)),
+            arrivals, last_dep,
         )
 
     async def load() -> BusCrowdingReading:

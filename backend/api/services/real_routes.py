@@ -42,6 +42,7 @@ from api.healing.r2_runtime import (
     ROUTE_QUEUE_TIMEOUT_MESSAGE,
 )
 from api.schemas.routes import Endpoint, FestivalEndpoint, RouteDirection, RoutePreference, RouteRequest, RouteStatus
+from api.services.api_call_status import record_sync_result
 from api.services.festival_lookup import find_festival
 from api.services.metro_accessibility import (
     accessibility_notices,
@@ -1373,8 +1374,24 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
     def _query_car(self, query: RouteQuery) -> ProviderResult:
         if not self._quota.try_acquire("kakao"):
             raise ProviderError("quota", "kakao")
-        with route_metrics.timed("upstream"):
-            return self._kakao().query_car(query)
+        return self._observe_route_query("kakao_mobility", self._kakao().query_car, query)
+
+    @staticmethod
+    def _observe_route_query(
+        integration: str, lookup: Callable[[RouteQuery], ProviderResult], query: RouteQuery,
+    ) -> ProviderResult:
+        try:
+            with route_metrics.timed("upstream"):
+                result = lookup(query)
+        except ProviderError as error:
+            valid_response = error.kind in {"no_result", "service_ended", "too_close"}
+            record_sync_result(integration, "success" if valid_response else "failed")
+            raise
+        except Exception:
+            record_sync_result(integration, "failed")
+            raise
+        record_sync_result(integration, "success")
+        return result
 
     async def _fetch_tmap(self, key: str, query: RouteQuery) -> _PrimaryResult:
         try:
@@ -1432,6 +1449,8 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
         if clock() >= deadline:
             raise TimeoutError
         provider = self._tmap() if name == "tmap" else self._kakao()
+        if name == "tmap":
+            return self._observe_route_query("tmap", provider.query, query)
         with route_metrics.timed("upstream"):
             return provider.query(query)
 

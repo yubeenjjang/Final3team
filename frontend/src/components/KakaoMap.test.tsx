@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadKakaoMaps, resetKakaoLoaderForTest } from "@/lib/kakao";
+import { getKakaoSdkCheckSnapshot, loadKakaoMaps, resetKakaoLoaderForTest, subscribeKakaoSdkCheck } from "@/lib/kakao";
 import { KakaoMap } from "./KakaoMap";
 
 vi.mock("./OpenStreetMap", () => ({
@@ -35,14 +35,18 @@ describe("F11 KakaoMap", () => {
     render(<KakaoMap center={{ lat: 37.5759, lng: 126.9768 }} />);
 
     expect(screen.getByTestId("openstreet-map-fallback")).toBeInTheDocument();
+    expect(getKakaoSdkCheckSnapshot()).toBeNull();
   });
 
   it("F11 removes an invalid SDK script and allows the next load to succeed", async () => {
+    const changed = vi.fn();
+    const unsubscribe = subscribeKakaoSdkCheck(changed);
     const first = loadKakaoMaps("test-placeholder-key");
     const script = document.querySelector<HTMLScriptElement>("script[data-kakao-maps-sdk]")!;
     script.dispatchEvent(new Event("load"));
     await expect(first).rejects.toThrow("KAKAO_SDK_INVALID");
     expect(script).not.toBeInTheDocument();
+    expect(getKakaoSdkCheckSnapshot()).toMatch(/^failed\|/);
 
     const retry = loadKakaoMaps("test-placeholder-key");
     const loaded = { Map: vi.fn(), load: (ready: () => void) => ready() } as unknown as NonNullable<NonNullable<Window["kakao"]>["maps"]>;
@@ -51,6 +55,9 @@ describe("F11 KakaoMap", () => {
     expect(newScript).not.toBe(script);
     newScript.dispatchEvent(new Event("load"));
     await expect(retry).resolves.toBe(loaded);
+    expect(getKakaoSdkCheckSnapshot()).toMatch(/^success\|/);
+    expect(changed).toHaveBeenCalledTimes(2);
+    unsubscribe();
   });
 
   it("F11 times out an SDK that never calls maps.load back and shows the fallback", async () => {

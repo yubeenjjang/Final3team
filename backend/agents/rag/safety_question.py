@@ -12,6 +12,8 @@ from typing import Callable
 from urllib.parse import urlparse
 from urllib import request as urllib_request
 
+from api.services.api_call_status import observe_sync_call
+
 from agents.rag.answer_question import ANSWER_SCHEMA, DEFAULT_MODEL
 from agents.rag.embedding import MODEL, embed_texts
 from agents.rag.search import search_common_safety_evidence
@@ -149,19 +151,20 @@ def generate_openai_safety_answer(
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         method="POST",
     )
-    with urlopen(req, timeout=60) as response:
-        body = json.load(response)
-    if body.get("status") != "completed":
-        raise ValueError("safety answer did not complete")
-    texts = [part.get("text") for output in body.get("output", [])
-             if output.get("type") == "message"
-             for part in output.get("content", []) if part.get("type") == "output_text"]
-    if len(texts) != 1 or not isinstance(texts[0], str):
-        raise ValueError("expected one structured safety answer")
-    result = json.loads(texts[0])
-    if not isinstance(result, dict):
-        raise ValueError("invalid structured safety answer")
-    return result
+    with observe_sync_call("openai"):
+        with urlopen(req, timeout=60) as response:
+            body = json.load(response)
+        if body.get("status") != "completed":
+            raise ValueError("safety answer did not complete")
+        texts = [part.get("text") for output in body.get("output", [])
+                 if output.get("type") == "message"
+                 for part in output.get("content", []) if part.get("type") == "output_text"]
+        if len(texts) != 1 or not isinstance(texts[0], str):
+            raise ValueError("expected one structured safety answer")
+        result = json.loads(texts[0])
+        if not isinstance(result, dict):
+            raise ValueError("invalid structured safety answer")
+        return result
 
 
 def answer_common_safety_question(

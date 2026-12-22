@@ -1,0 +1,29 @@
+[
+  {
+    "step": "0_block",
+    "http": 200
+  },
+  {
+    "step": "1_a_owner_invites_b",
+    "create": "201",
+    "invite": "403:NOT_FRIENDS"
+  },
+  {
+    "step": "2_b_owner_invites_a",
+    "create": "201",
+    "invite": "403:NOT_FRIENDS"
+  },
+  {
+    "step": "3_a_creates_group_with_b",
+    "create": "403:NOT_FRIENDS"
+  },
+  {
+    "step": "4_b_creates_group_with_a",
+    "create": "403:NOT_FRIENDS"
+  },
+  {
+    "step": "5_blocked_party_in_rooms",
+    "a_room_has_b": "0",
+    "b_room_has_a": "0"
+  }
+]

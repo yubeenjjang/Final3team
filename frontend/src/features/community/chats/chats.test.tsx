@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAuthStateForTest, setAuthSession } from "@/lib/api/auth";
 import { ChatListView, CLOSED_DIRECT_HINT } from "./ChatListView";
@@ -75,6 +75,147 @@ describe("Chat screens", () => {
     globalThis.WebSocket = originalWebSocket;
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it("retries transient room metadata errors before showing the meeting place", async () => {
+    setAuthSession({
+      accessToken: "token-owner",
+      refreshToken: "token-refresh",
+      user: { userId: "usr-1", displayName: "모집자" },
+    });
+    let reads = 0;
+    globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/me/chat-rooms")) {
+        if (++reads === 1) return Response.json({}, { status: 500 });
+        return Response.json({ items: [{
+          room_id: "crm_ROOM0001", room_type: "companion", name: null, status: "active",
+          my_status: "joined", unread_count: 0, last_message_at: null,
+          companion_post_id: "cpo_POST0001", can_edit_meeting_place: true,
+        }] });
+      }
+      if (path.endsWith("/meeting-place")) return Response.json({ status: "undecided" });
+      if (path.endsWith("/messages")) return Response.json({ items: [], has_more: false });
+      if (path.endsWith("/ws-tickets")) return Response.json({ ticket: "ticket", expires_in: 30 });
+      return Response.json({});
+    }) as unknown as typeof fetch;
+    render(<ChatRoomView roomId="crm_ROOM0001" />);
+    expect(await screen.findByRole("region", { name: "만남 장소" })).toBeInTheDocument();
+    expect(reads).toBe(2);
+  });
+
+  it.each(["companion", "direct"] as const)("offers message-based place search in a %s room only for a message with candidates", async (roomType) => {
+    setAuthSession({
+      accessToken: "token-owner",
+      refreshToken: "token-refresh",
+      user: { userId: "usr-1", displayName: "모집자" },
+    });
+    const place = { name: "여의나루역 2번 출구", address: "서울", lat: 37.5, lng: 127 };
+    const findPlace = vi.fn(async ({ message_seq }: { message_seq: number }) =>
+      message_seq === 4
+        ? { query: place.name, items: [place], unavailable: false }
+        : { query: null, items: [], unavailable: false });
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname.endsWith("/me/chat-rooms")) {
+        return Response.json({ items: [{
+          room_id: "crm_ROOM0001", room_type: roomType, name: null, status: "active",
+          my_status: "joined", unread_count: 0, last_message_at: null,
+          ...(roomType === "companion" ? { companion_post_id: "cpo_POST0001", can_edit_meeting_place: true } : {}),
+        }] });
+      }
+      if (url.pathname.endsWith("/meeting-place/candidates")) {
+        return Response.json(await findPlace(JSON.parse(String(init?.body))));
+      }
+      if (url.pathname.endsWith("/meeting-place")) return Response.json({ status: "undecided" });
+      if (url.pathname.endsWith("/messages")) return Response.json({
+        items: url.searchParams.has("after_seq") ? [] : [
+          {
+            message_id: 41, seq: 3, msg_type: "text", body: "안녕",
+            sender_id: "usr-1", created_at: "2026-12-11T09:59:00Z",
+          },
+          {
+            message_id: 42, seq: 4, msg_type: "text", body: "여의나루역 2번 출구에서 만날까요?",
+            sender_id: "usr-1", created_at: "2026-12-11T10:00:00Z",
+          },
+        ],
+        has_more: false,
+      });
+      if (url.pathname.endsWith("/ws-tickets")) return Response.json({ ticket: "ticket", expires_in: 30 });
+      return Response.json({});
+    }) as unknown as typeof fetch;
+
+    render(<ChatRoomView roomId="crm_ROOM0001" />);
+    const placeAction = await screen.findByRole("button", { name: "이 메시지에서 장소 찾기" });
+    expect(placeAction.closest("li")).toHaveTextContent("여의나루역 2번 출구에서 만날까요?");
+    expect(screen.getAllByRole("button", { name: "이 메시지에서 장소 찾기" })).toHaveLength(1);
+    expect(findPlace).toHaveBeenNthCalledWith(1, { message_seq: 4 });
+
+    const socket = FakeWebSocket.instances[0];
+    act(() => {
+      socket.emitOpen();
+      socket.emitMessage({
+        type: "message", room_id: "crm_ROOM0001", message_id: 43, seq: 5,
+        sender_id: "usr-1", body: "좋아요",
+      });
+    });
+    await waitFor(() => expect(findPlace).toHaveBeenNthCalledWith(2, { message_seq: 5 }));
+    expect(screen.getAllByRole("button", { name: "이 메시지에서 장소 찾기" })).toHaveLength(1);
+
+    fireEvent.click(placeAction);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("button", { name: /여의나루역 2번 출구/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "만남 장소로 확정" })).toBeInTheDocument();
+    expect(findPlace).toHaveBeenNthCalledWith(3, { message_seq: 4 });
+  });
+
+  it("keeps the saved meeting place while a companion socket renews its ticket", async () => {
+    setAuthSession({
+      accessToken: "token-owner",
+      refreshToken: "token-refresh",
+      user: { userId: "usr-1", displayName: "모집자" },
+    });
+    let tickets = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/me/chat-rooms")) {
+        return Response.json({ items: [{
+          room_id: "crm_ROOM0001", room_type: "companion", name: null, status: "active",
+          my_status: "joined", unread_count: 0, last_message_at: null,
+          companion_post_id: "cpo_POST0001", can_edit_meeting_place: true,
+        }] });
+      }
+      if (path.endsWith("/meeting-place")) {
+        return Response.json({ name: "신촌역", updated_at: "2026-12-17T14:37:00Z" });
+      }
+      if (path.endsWith("/messages")) return Response.json({ items: [], has_more: false });
+      if (path.endsWith("/ws-tickets")) {
+        return Response.json({ ticket: "ticket-" + ++tickets, expires_in: 30 });
+      }
+      return Response.json({});
+    }) as typeof fetch;
+
+    render(<ChatRoomView roomId="crm_ROOM0001" />);
+    expect(await screen.findByText("신촌역")).toBeInTheDocument();
+    await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
+    const first = FakeWebSocket.instances[0];
+    act(() => {
+      first.emitOpen();
+      first.emitMessage({ type: "unsubscribed", room_id: "crm_ROOM0001", reason: "deleted" });
+      first.emitClose(4403);
+    });
+
+    expect(screen.getByText("신촌역")).toBeInTheDocument();
+    expect(screen.queryByText("닫힌 채팅방이에요.")).not.toBeInTheDocument();
+    await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(2), { timeout: 2500 });
+    const renewed = FakeWebSocket.instances[1];
+    expect(renewed.url).toContain("ticket=ticket-2");
+    act(() => renewed.emitOpen());
+    expect(screen.getByText("실시간 연결됨")).toBeInTheDocument();
+
+    act(() => renewed.emitMessage({ type: "unsubscribed", room_id: "crm_ROOM0001", reason: "removed" }));
+    expect(screen.getByText("닫힌 채팅방이에요.")).toBeInTheDocument();
+    expect(screen.queryByText("신촌역")).not.toBeInTheDocument();
   });
 
   it("renders empty hint and error state in ChatListView", async () => {

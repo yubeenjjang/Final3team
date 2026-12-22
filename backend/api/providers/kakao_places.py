@@ -12,7 +12,9 @@ from api.providers.festival_source import MemorySourceCache
 from api.providers.quota import QuotaGuard
 from api.providers.route_base import private_transport_logs
 from api.providers.transit_arrivals import distance_m
+from api.schemas.companions import MeetingPlace
 from api.schemas.festival_info import FacilityCategory, FacilityItem
+from api.services.api_call_status import record_result
 
 _URL = "https://dapi.kakao.com/v2/local/search/category.json"
 _KEYWORD_URL = "https://dapi.kakao.com/v2/local/search/keyword.json"
@@ -54,12 +56,17 @@ async def _search(
 ) -> tuple[list[Any], dict[str, Any]]:
     if not await asyncio.to_thread(quota.try_acquire, "kakao_local"):
         raise ValueError("카카오 장소 일일 조회 한도를 사용했어요.")
-    with private_transport_logs():
-        response = await client.get(url, headers={"Authorization": f"KakaoAK {key}"}, params=params)
-    response.raise_for_status()
-    body = response.json()
-    if not isinstance(body, dict) or not isinstance(body.get("documents"), list):
-        raise ValueError("카카오 장소 결과 형식이 올바르지 않아요.")
+    try:
+        with private_transport_logs():
+            response = await client.get(url, headers={"Authorization": f"KakaoAK {key}"}, params=params)
+        response.raise_for_status()
+        body = response.json()
+        if not isinstance(body, dict) or not isinstance(body.get("documents"), list):
+            raise ValueError("카카오 장소 결과 형식이 올바르지 않아요.")
+    except Exception:
+        await record_result("kakao_places", "failed")
+        raise
+    await record_result("kakao_places", "success")
     return body["documents"], body
 
 
@@ -304,3 +311,26 @@ async def nearby_places(
     except (TimeoutError, httpx2.HTTPError, OSError, ValueError, TypeError, KeyError):
         return None
     return [item.model_copy(deep=True, update={"distance_m": round(item.distance_m, 1)}) for item in items]
+
+async def search_meeting_places(query: str) -> list[MeetingPlace]:
+    """Look up public meeting place candidates using the existing Kakao quota."""
+    key = os.environ.get("KAKAO_REST_API_KEY", "").strip()
+    if not key:
+        raise ValueError("카카오 장소 검색을 사용할 수 없어요.")
+    async with httpx2.AsyncClient(timeout=_SEARCH_TIMEOUT_S, trust_env=False) as client:
+        documents, _ = await _search(
+            client, _KEYWORD_URL, key, QuotaGuard(), {"query": query, "size": 8},
+        )
+    places = []
+    for doc in documents:
+        if not isinstance(doc, dict) or not str(doc.get("place_name") or "").strip():
+            continue
+        try:
+            places.append(MeetingPlace(
+                name=doc["place_name"],
+                address=doc.get("road_address_name") or doc.get("address_name") or None,
+                lat=float(doc["y"]), lng=float(doc["x"]),
+            ))
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+    return places
