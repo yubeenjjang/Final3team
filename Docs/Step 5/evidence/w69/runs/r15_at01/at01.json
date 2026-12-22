@@ -1,0 +1,197 @@
+{
+ "notice_events_n1": [],
+ "public_F1": {
+  "is_mock": false,
+  "festival_id": "fst_01M835B57450M888RBNEFVRWWA",
+  "status": "ok",
+  "coverage": {
+   "scope": "national",
+   "region_code": "SEOUL",
+   "supported": true
+  },
+  "source": "operator",
+  "observed_at": "2026-12-22T14:20:43.347185+09:00",
+  "notices": [],
+  "error": null,
+  "items": [
+   {
+    "notice_id": "ntc_01MAE33Q6QQVR2ZJW9EQZQFS3V",
+    "type": "operation",
+    "title": "W69-AT01 142043 운영 공지(재수정)",
+    "content": "W69-AT01 142043 수정한 본문",
+    "effective_from": "2026-12-22T13:20:43+09:00",
+    "effective_to": "2026-12-24T14:20:43+09:00",
+    "source": "admin_manual",
+    "source_url": "https://example.org/w69-at01",
+    "published_at": "2026-12-22T14:20:43.267478+09:00",
+    "control_version": "cv3",
+    "targets": [],
+    "source_published_at": "2026-12-22T12:20:43+09:00",
+    "verification": {
+     "status": "verified",
+     "missing": []
+    }
+   },
+   {
+    "notice_id": "ntc_01MAE33QAAFR3ZZTSEWZJG5GQY",
+    "type": "traffic_control",
+    "title": "W69-AT01 142043 교통 통제",
+    "content": "W69-AT01 142043 시험 공지 본문",
+    "effective_from": "2026-12-22T13:20:43+09:00",
+    "effective_to": "2026-12-24T14:20:43+09:00",
+    "source": "admin_manual",
+    "source_url": "https://example.org/w69-at01",
+    "published_at": "2026-12-22T14:20:43.342938+09:00",
+    "control_version": "cv5",
+    "targets": [
+     {
+      "kind": "road_segment",
+      "name": "W69 시험 도로 구간",
+      "id": null,
+      "id_system": null,
+      "line": null,
+      "lat": 37.5692,
+      "lng": 126.9776
+     }
+    ],
+    "source_published_at": "2026-12-22T12:20:43+09:00",
+    "verification": {
+     "status": "unverified",
+     "missing": [
+      "target_ids"
+     ]
+    }
+   }
+  ]
+ },
+ "checks": [
+  {
+   "check": "운영자 등록 → 201 pending",
+   "ok": true,
+   "detail": "201 pending"
+  },
+  {
+   "check": "승인 전 공개 목록에 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "일반 회원 등록 → 403",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "check": "운영자 수정 → 200",
+   "ok": true,
+   "detail": "200 pending"
+  },
+  {
+   "check": "일반 회원 수정 → 403",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "check": "일반 회원 승인 → 403",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "check": "관리자 승인 → approved",
+   "ok": true,
+   "detail": "200 {'notice_id': 'ntc_01MAE33Q6QQVR2ZJW9EQZQFS3V', 'approval_status': 'approved', 'control_version': 'cv1'}"
+  },
+  {
+   "check": "승인 뒤 공개 목록에 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "원문·출처·게시/효력 시각이 응답에 있음",
+   "ok": true,
+   "detail": "{\"content\": \"W69-AT01 142043 수정한 본문\", \"source_url\": \"https://example.org/w69-at01\", \"source_published_at\": \"2026-12-22T12:20:43+09:00\", \"effective_from\": \"2026-12-22T13:20:43+09:00\", \"effective_to\": \"2026-12-24T14:20:43+09:00\"}"
+  },
+  {
+   "check": "승인된 공지 재수정 → pending",
+   "ok": true,
+   "detail": "200 pending"
+  },
+  {
+   "check": "재수정 뒤 공개 목록에서 빠짐",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "notice_events에 등록·수정·승인·재수정 이력(변경 전후 값·시각)",
+   "ok": true,
+   "detail": "재조회: create·update·approve·update·approve 5행, 모두 actor·before/after 값·시각 있음(첫 조회는 스크립트 SQL 형 변환 오류)"
+  },
+  {
+   "check": "효력 종료 공지는 현재 목록에 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "다른 축제 공지가 섞이지 않음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "다른 축제 공지는 그 축제에만 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "운영 공지와 교통 통제가 type으로 구분",
+   "ok": true,
+   "detail": "{\"ntc_01MAE33Q6QQVR2ZJW9EQZQFS3V\": \"operation\", \"ntc_01MAE33QAAFR3ZZTSEWZJG5GQY\": \"traffic_control\"}"
+  },
+  {
+   "check": "active_only=false에서도 종료 공지는 효력 종료 시각이 과거로 나옴",
+   "ok": true,
+   "detail": "{\"effective_to\": \"2026-12-21T14:20:43+09:00\", \"status\": null}"
+  },
+  {
+   "check": "통제 공지 승인 대기 중엔 같은 경로 요청 그대로(통제 변경 없음)",
+   "ok": true,
+   "detail": "null"
+  },
+  {
+   "check": "반려 → rejected, 공개 목록 없음",
+   "ok": true,
+   "detail": "{'notice_id': 'ntc_01MAE33QB9GSRG5W70PXWTEBBE', 'approval_status': 'rejected', 'control_version': None}"
+  },
+  {
+   "check": "반려 뒤에도 경로 통제 변경 없음",
+   "ok": true,
+   "detail": "null"
+  },
+  {
+   "check": "승인 → 통제 버전 반환",
+   "ok": true,
+   "detail": "{'notice_id': 'ntc_01MAE33QBTQ806K1GW9MJH58V7', 'approval_status': 'approved', 'control_version': 'cv6'}"
+  },
+  {
+   "check": "승인 뒤 같은 경로 재요청 → ROUTE_CONTROL_CHANGED",
+   "ok": true,
+   "detail": "200 {\"code\": \"ROUTE_CONTROL_CHANGED\", \"message\": \"공식 교통통제가 바뀌었어요. 경로를 다시 조회해 주세요.\", \"retryable\": true}"
+  },
+  {
+   "check": "새 경로 요청에 승인된 통제 공지 안내 포함",
+   "ok": true,
+   "detail": "{\"status\": \"ready\", \"verification\": \"control_unverified\", \"notices\": [\"공식 교통통제 공지 (/api/v1/festivals/fst_01M835B57450M888RBNEFVRWWA/notices) W69-AT01 142043 교통 통제, W69-AT01 142043 통제 승인\", \"공식 교통통제 반영 여부를 확인하지 못했어요.\"]}"
+  },
+  {
+   "check": "승인·반려 이력(반려 사유 포함)",
+   "ok": true,
+   "detail": "create| / reject|W69 반려 시험 / create| / approve|"
+  }
+ ],
+ "created": [
+  "ntc_01MAE33Q6QQVR2ZJW9EQZQFS3V",
+  "ntc_01MAE33Q9Q2S0WWDP5RVNHYGMB",
+  "ntc_01MAE33QA27YSE60GHCQMN7GDM",
+  "ntc_01MAE33QAAFR3ZZTSEWZJG5GQY",
+  "ntc_01MAE33QB9GSRG5W70PXWTEBBE",
+  "ntc_01MAE33QBTQ806K1GW9MJH58V7"
+ ]
+}
