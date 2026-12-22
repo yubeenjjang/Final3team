@@ -26,8 +26,11 @@ _NETWORK_CALLS = {
         "getaddrinfo", "gethostbyname", "gethostbyname_ex", "gethostbyaddr", "getnameinfo",
     },
 }
-# 앱을 프로세스 안에서 부르는 전송(네트워크를 쓰지 않음). 클라이언트에 transport=로 바로 넘길 때만 허용한다.
-_IN_PROCESS_TRANSPORTS = {"httpx.ASGITransport", "httpx2.ASGITransport", "httpx.WSGITransport", "httpx2.WSGITransport"}
+# executor의 MockTransport도 프로세스 안에서 응답을 생성한다. transport=로 바로 넘길 때만 허용한다.
+_IN_PROCESS_TRANSPORTS = {
+    "httpx.ASGITransport", "httpx2.ASGITransport", "httpx.WSGITransport", "httpx2.WSGITransport",
+    "httpx.MockTransport", "httpx2.MockTransport",
+}
 
 _REAL_API_MODULES = {
     "providers/kakao.py", "providers/tmap.py", "providers/tourapi.py",
@@ -36,6 +39,7 @@ _REAL_API_MODULES = {
     "providers/festival_source.py", "providers/kakao_places.py", "providers/subway_last_train.py",
     "recommend/five_types/llm.py",
     "services/real_routes.py", "services/seoul_crowd.py", "services/festival_store.py",
+    "services/meeting_place_keyword.py",  # db·openai 모드에서 키가 있을 때만 OpenAI 호출
 }
 
 
@@ -252,6 +256,7 @@ def test_R5_detects_network_calls_in_mock_code(code: str) -> None:
     "import httpx2\nhttpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url='http://testserver')",
     "import httpx as h\nh.Client(transport=h.WSGITransport(app=app))",
     "from httpx2 import AsyncClient, ASGITransport\nAsyncClient(transport=ASGITransport(app=app))",
+    "import httpx2\nhttpx2.AsyncClient(transport=httpx2.MockTransport(respond))",
 ])
 def test_R5_allows_in_process_app_clients(code: str) -> None:
     assert not _network_calls(code)
@@ -275,6 +280,7 @@ def test_R5_allows_urls_and_excludes_real_adapters(tmp_path: Path) -> None:
         ),
         "providers/tourapi.py": "import httpx\nhttpx.get(source_url)",
         "providers/mock_example.py": "import httpx\nhttpx.get(source_url)",
+        "services/meeting_place_keyword.py": "import httpx2\nhttpx2.AsyncClient()",
         "ingestion/tourapi_snapshot.py": 'source_url = "https://apis.data.go.kr/example"',
     }
     for name, code in sources.items():

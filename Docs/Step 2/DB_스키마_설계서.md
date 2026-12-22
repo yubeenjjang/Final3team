@@ -27,10 +27,12 @@
 
 **기준 자료:** [놀다가 기획서](../Step%201/놀다가_기획서.md), [WBS](../Step%201/놀다가_WBS.md), 팀 자체 평가 30문항(BFCL), 수업 가이드 「DB 스키마 설계서 작성법」.
 
+**스키마 기준:** 마이그레이션 001–041. 마지막 적용 번호는 [041](db/041_nol_types_rule.sql)이다.
+
 **저장 환경:** AWS 위 Docker PostgreSQL 17 + pgvector(이미지 `pgvector/pgvector:pg17`)를 사용한다. 캐시·임시 상태는 Docker Redis에 두고, 인증은 FastAPI 자체 JWT를 사용한다.
 
 > 테이블은 **설계안**이며 실제 AWS 서버에는 아직 적용하지 않았다. 외부 공급원 필드(TourAPI·TMAP·카카오맵 등)는 실호출 뒤 확정한다([기록 8](evidence/api-db/DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)절).
-> 표시: **[1차]** = 1차 시연(귀가 조회 부하·복구)에 꼭 필요 · [최종] = 최종 MVP · [보조] = 혼잡 보조 시험 · [Should] = 있으면 좋은 기능 · 실행 기준은 001 DDL(`db/001_schema_v0.3.1.sql`)(표와 다르면 DDL이 기준이고 표를 고침) · [제안] = 기획서 5.4에 없어 이 문서에서 새로 제안
+> 표시: **[1차]** = 1차 시연(귀가 조회 부하·복구)에 꼭 필요 · [최종] = 최종 MVP · [보조] = 혼잡 보조 시험 · [Should] = 있으면 좋은 기능 · 실행 기준은 부록의 마이그레이션 SQL(표와 다르면 SQL이 기준이고 표를 고침) · [제안] = 기획서 5.4에 없어 이 문서에서 새로 제안
 > 향후 기능 범위가 확정되면 기존 컬럼의 의미를 바꾸지 않고 필요한 테이블을 **추가**한다(7절 '확장 규칙').
 
 ## 0. 핵심 데이터 흐름
@@ -76,7 +78,7 @@
 
 ## 1. ERD 관계 명세
 
-**그림의 선 = 아래 관계 명세 표 98행 = 001–039를 적용한 DB의 외래키 98개**이다(수업 가이드 S11). 기본 DDL의 43개 + 마이그레이션 002의 2개 + 004의 3개 + 005의 10개 + 006의 2개 + 007(동행·채팅·알림·신고)의 19개 + 008의 1개(`companion_posts.hidden_by`) + 022의 1개(`report_moderation`) + 023의 1개(`notice_control_changes`) + 029의 2개 + 030의 2개 + 034의 5개 + 035의 3개 + 036의 1개 + 039의 3개이다(026·028은 기존 외래키의 삭제 규칙만 바꿈). 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 나머지 컬럼은 6절에 있다.
+**그림의 선 = 아래 관계 명세 표 99행 = 001–041을 적용한 DB의 외래키 99개**이다(수업 가이드 S11). 기본 DDL의 43개 + 마이그레이션 002의 2개 + 004의 3개 + 005의 10개 + 006의 2개 + 007(동행·채팅·알림·신고)의 19개 + 008의 1개(`companion_posts.hidden_by`) + 022의 1개(`report_moderation`) + 023의 1개(`notice_control_changes`) + 029의 2개 + 030의 2개 + 034의 5개 + 035의 3개 + 036의 1개 + 039의 3개 + 040의 1개(`direct_chat_meeting_places.room_id`)이다(026·028은 기존 외래키의 삭제 규칙만 바꿈). 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 나머지 컬럼은 6절에 있다.
 
 표기: `||--o{` 1 : N(자식 쪽 FK 필수) · `|o--o{` 0..1 : N(자식 쪽 FK NULL 허용) · `||--o|` 1 : 0..1(자식 FK가 UNIQUE)
 
@@ -358,6 +360,9 @@ erDiagram
         text post_id PK, FK
         uuid updated_by FK
     }
+    direct_chat_meeting_places {
+        text room_id PK, FK
+    }
     chat_members {
         text room_id PK, FK
         uuid user_id PK, FK
@@ -390,6 +395,7 @@ erDiagram
     companion_posts ||--o{ companion_applications : "post_id"
     users ||--o{ companion_applications : "applicant_id"
     companion_posts ||--o| meeting_places : "만남 장소"
+    chat_rooms ||--o| direct_chat_meeting_places : "1:1 만남 장소"
     profiles |o--o{ companion_posts : "hidden_by"
     users ||--o{ meeting_places : "updated_by"
     chat_rooms ||--o{ chat_members : "room_id"
@@ -558,6 +564,7 @@ erDiagram
 | 96 | `users` | 1 : N | `member_management_events` | `member_management_events.user_id → users.user_id`(대상 회원) | 예 | 039 |
 | 97 | `users` | 1 : N | `member_management_events` | `member_management_events.actor_id → users.user_id`(처리한 관리자) | 예 | 039 |
 | 98 | `reports` | 0..1 : N | `member_management_events` | `member_management_events.report_id → reports.report_id`(신고로 처리한 경우) | 아니요(NULL 허용) | 039 |
+| 99 | `chat_rooms` | 1 : 0..1 | `direct_chat_meeting_places` | `direct_chat_meeting_places.room_id → chat_rooms.room_id`(PK, ON DELETE CASCADE) | 예 | 040 |
 
 56번의 `0..1 : 0..1`은 A46의 수락 처리(신청 상태 변경과 친구 관계 한 행 생성)에 맞춘 관계이다. 001–014만 적용하면 `0..1 : N`이며, 015 적용 후 `friendships.request_id`의 UNIQUE가 그림과 표의 관계를 보장한다.
 
@@ -636,7 +643,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | 사용자 역할 | `anonymous`·`user`·`operator`·`admin` | JWT와 `profiles.role`로 FastAPI가 판단. DB 정책은 `app_current_user()`로 본인·운영자 여부만 확인 |
 | 테이블 권한 | `GRANT` | `noldaga_app`에는 필요한 테이블·명령만. `users`·`refresh_tokens`(비밀번호 해시·토큰)는 **아예 권한 없음** |
 | 컬럼 권한 | `GRANT UPDATE (컬럼)` | 프로필은 `display_name`(닉네임)만, 후기는 `body`·`rating`만 수정 가능 → 자기 `role`·`status` 변조 차단([기록 10](evidence/api-db/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T16) |
-| 행 정책 | RLS | **58개 테이블(001–039) 모두 RLS 켬**. `noldaga_app`의 명령에는 GRANT와 해당 행 정책이 모두 필요한다. 아래 표는 001 이후 추가된 테이블 21개이다. |
+| 행 정책 | RLS | **59개 테이블(001–041) 모두 RLS 켬**. `noldaga_app`의 명령에는 GRANT와 해당 행 정책이 모두 필요하다. |
 | 권한 함수 | `SECURITY DEFINER` (읽기만) | `app_room_joined_at`·`app_room_visible`(채팅 멤버 확인)·`app_public_display_name`(다른 사람 표시 이름만 공개, 탈퇴·정지면 NULL)·`app_applicant_profile`(동행 신청자 닉네임·출생연도·성별 — 그 글 작성자에게만, 대기·승인 신청만, 009)·`app_find_user_by_nickname`(닉네임 정확히 일치, 차단 관계 양쪽 제외, 나이·성별 안 돌려줌, 009). **검색 경로를 `pg_catalog, public, pg_temp`로 고정**(008, T42c) — 임시 테이블로 끼어들기 방지 |
 
 | 테이블 | SELECT | INSERT | UPDATE | DELETE |
@@ -668,7 +675,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `assistant_runs` | `noldaga_app`: 로그인한 본인 작업만. 비로그인 작업은 조회 토큰 확인 후 service 경유 | service | service | service |
 | `festival_trends` (004·017) | `noldaga_app`: `match_status='matched'`인 행(`trend_ratio`·`signal` 포함), A42는 공개 축제와 대상 기간을 추가로 확인. service: 전체 | service | service | service |
 | `user_festival_preferences` | `noldaga_app`: 본인만 | `noldaga_app`: 본인만, service | `noldaga_app`: 본인만, service | service |
-| `festival_tags` | `noldaga_app`: 추천·조건부 행 중 037의 노출 정책을 충족한 행. service: 전체 | service | service | service |
+| `festival_tags` (041) | `noldaga_app`: `festival_tags_public`이 `decision IN ('recommended', 'conditional')`, `festivals` RLS로 같은 축제 행 조회 가능, `festival_tag_visible_v2(festival_id, tag, tag_id, prompt_version)` 통과를 모두 요구한다(7-2절). service: 전체 | service | service | service |
 | `festival_engagement_daily` | `noldaga_app`: 공개(`USING (true)`) | service | service | service |
 | `friend_requests` | `noldaga_app`: 보낸 사람·받은 사람 | service | service | service |
 | `friendships` | `noldaga_app`: 두 친구 당사자 | service | service | service |
@@ -679,6 +686,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `companion_posts` | `noldaga_app`: 숨김 처리하지 않은 글 또는 본인 작성 글(008) | service | service | service |
 | `companion_applications` | `noldaga_app`: 신청자 또는 해당 모집 글 작성자 | service | service | service |
 | `meeting_places` | `noldaga_app`: 연결된 방에서 `joined`이며 입장 시각이 있는 멤버 | service | service | service |
+| `direct_chat_meeting_places` (040) | `noldaga_app`: `direct_chat_meeting_places_members` 정책이 `app_chat_can_read(room_id)`로 허용한 행. service: 전체 | service | service | 권한 없음 |
 | `chat_members` | `noldaga_app`: 그 방에서 `invited`·`joined`인 사용자가 방의 멤버 행을 조회(`app_room_visible`) | service | service | service |
 | `chat_messages` | `noldaga_app`: `joined` 멤버의 입장 시각 이후(`created_at >= app_room_joined_at(room_id)`)이며 `deleted_at IS NULL`인 메시지. operator·admin의 신고 메시지 열람은 service 경유(A77) | service | service | service |
 | `notifications` | `noldaga_app`: 본인 알림만 | service | `noldaga_app`: 본인 알림의 `read_at`만, service | service |
@@ -687,7 +695,9 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `report_moderation` (022) | service(운영 조치·메모) | service | 권한 없음 | 권한 없음 |
 | `scheduled_job_runs` (026) | service | service | service | 권한 없음 |
 
-추가 테이블 21개의 `noldaga_service`는 SELECT 권한과 RLS 우회 권한이 있다. INSERT·UPDATE·DELETE 칸의 `service`는 `noldaga_app`에 해당 명령 권한이 없고 `noldaga_service`에 있다는 뜻이다. 두 역할이 모두 허용된 칸에는 각각 표시했다.
+`noldaga_service`는 001 이후 추가된 테이블의 SELECT 권한과 RLS 우회 권한이 있다. INSERT·UPDATE·DELETE 칸의 `service`는 `noldaga_app`에 해당 명령 권한이 없고 `noldaga_service`에 있다는 뜻이다. 두 역할이 모두 허용된 칸에는 각각 표시했다.
+
+041의 `festival_tag_visible_v2(text, text, bigint, text)`는 테이블 소유자가 생성하는 `STABLE SECURITY DEFINER` 조회 함수다. 함수의 `search_path`는 `pg_catalog, pg_temp`로 고정하고 `festival_tags`는 `public` 스키마로 명시한다. `PUBLIC` 실행 권한을 회수하고 `noldaga_app`에 `EXECUTE`를 부여한다. 함수는 태그 이력 전체에서 버전별 공개 대상 행을 판별하며, 축제 공개 조건은 정책에서 앱 역할의 `festivals` RLS로 검사한다.
 
 '(service 경유)'는 FastAPI가 권한을 확인한 뒤 `noldaga_service`로 읽고 쓴다는 뜻이다. 운영자 화면의 DB 조회는 FastAPI가 권한을 확인한 뒤 서버 계정 `noldaga_service`를 통해서만 한다. 아래 정책 SQL과 [기록 10](evidence/api-db/DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절의 역할별 시험은 DB 권한 자체의 검증 기록이다.
 
@@ -797,6 +807,7 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | 지표 시간창(A16) | `UNIQUE NULLS NOT DISTINCT (simulation_id, phase, window_at)` | 운영 중(시뮬레이션 없음) 지표도 중복 방지 |
 | 사건 목록·상세(A14·A15) | `idx_incident_status (status, detected_at DESC)`, `idx_incident_sim`, `idx_incident_domain`, `idx_incident_events`, `idx_agent_runs_incident`, `idx_diagnostics_incident`, `idx_recovery_plans_incident`, `idx_recovery_attempts_incident` | |
 | 축제 변경 이력 | `idx_change_history (festival_id, changed_at DESC)` | |
+| 축제·유형별 최신 규칙 판정(A38·정기 작업) | `idx_festival_tags_nol_latest (festival_id, tag, decided_at DESC NULLS LAST, tag_id DESC)` | 041. `prompt_version = 'nol-types-v1'`인 행의 부분 인덱스 |
 | 축제 검토 대기열 | `idx_festival_review_queue_listing` 상태·생성 시각·ID, `idx_festival_review_queue_pending_reason` 축제·사유 | 019. 두 번째는 대기 상태에 대한 부분 인덱스 |
 | RAG 문서 | `idx_rag_documents_festival (festival_id, approval_status)`, `idx_rag_chunks_embedding`(hnsw) | |
 | 로그인 갱신 | `idx_refresh_tokens_user (user_id)`, `refresh_tokens.token_hash` UNIQUE | |
@@ -808,7 +819,7 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 ---
 ## 6. 엔터티 정의
 
-모든 컬럼에 **타입/제약·의미**를 적었고, **모든 테이블에 PK가 있고, `report_moderation`(신고당 조치 1행, `updated_at`만)·`scheduled_job_runs`(작업당 1행)를 뺀 모든 테이블에 `created_at TIMESTAMPTZ`가 있다**. 값이 정해진 컬럼은 허용 값을 CHECK로 적었다.
+모든 컬럼에 **타입/제약·의미**를 적었고, **모든 테이블에 PK가 있고, `report_moderation`(신고당 조치 1행, `updated_at`만)·`scheduled_job_runs`(작업당 1행)·`direct_chat_meeting_places`(방당 장소 1행, `updated_at`만)를 뺀 모든 테이블에 `created_at TIMESTAMPTZ`가 있다**. 값이 정해진 컬럼은 허용 값을 CHECK로 적었다.
 
 ### 6-1. [1차] 경로 (귀가·가는 길)
 
@@ -1220,23 +1231,23 @@ A36·A37은 요청 트랜잭션에 설정된 `app.user_id`의 취향 행만 `nol
 | | onboarding_status | TEXT / `NOT NULL DEFAULT 'pending' CHECK (onboarding_status IN ('pending','completed','skipped'))` | 취향 입력 진행 상태 |
 | | updated_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 취향의 마지막 수정 시각 |
 | | created_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 행 생성 시각 |
-| **festival_tags** (005·030·032·037) | tag_id | BIGSERIAL / `PRIMARY KEY` | 축제 태그 판정 ID |
+| **festival_tags** (005·030·032·037·041) | tag_id | BIGSERIAL / `PRIMARY KEY` | 축제 태그 판정 ID |
 | | festival_id | TEXT / `NOT NULL REFERENCES festivals(festival_id)` | 분류할 축제 |
 | | tag | TEXT / `NOT NULL CHECK (tag IN ('family_relaxed','friends_activity','couple_photo','pet','solo'))` | 동행 유형 |
 | | status | TEXT / `NOT NULL DEFAULT 'candidate' CHECK (status IN ('candidate','verified','rejected','insufficient','revoked'))` | 태그 검증 상태 |
 | | rule_id | TEXT / `NOT NULL` | 후보를 만든 분류 규칙 ID |
-| | evidence_field | TEXT / NULL, 030의 허용 필드 제약 | 대표 인용의 원문 필드. 반려견 추천은 030의 허용 필드가 필요하다. |
+| | evidence_field | TEXT / NULL, 030·041의 허용 필드 제약 | 대표 인용의 원문 필드. 공통 허용 값은 `overview`·`program`·`subevent`·`agelimit`·`playtime`·`festivaltype`·`cat3`·`visit_forecast`·`USE_TRGT`·`THEMECODE`·`usetimefestival`·`bookingplace`·`pet_api`이다. 041은 `nol-types-v1`에만 `title`·`eventplace`·`IS_FREE`·`PRO_TIME`을 추가로 허용한다. |
 | | evidence_quote | TEXT / NULL, `CHECK (char_length(evidence_quote) <= 300)` | 공식 원문에서 인용한 근거 문장 |
-| | source_checksum | TEXT / `NOT NULL`, `UNIQUE (festival_id, tag, source_checksum, rule_id, prompt_version)` | 분류에 사용한 원문 묶음의 체크섬 |
+| | source_checksum | TEXT / `NOT NULL` | 분류 입력의 체크섬. 041의 부분 UNIQUE 인덱스 `idx_festival_tags_legacy_unique`는 `prompt_version IS DISTINCT FROM 'nol-types-v1'`인 행에 기존 키 `(festival_id, tag, source_checksum, rule_id, prompt_version)`의 유일성을 적용한다. |
 | | verified_by | TEXT / NULL, `CHECK (verified_by IN ('llm','rule','admin'))` | 검증 주체 |
 | | model | TEXT / NULL | 검증에 사용한 LLM 모델 ID |
-| | prompt_version | TEXT / NULL | 검증에 사용한 프롬프트 버전 |
+| | prompt_version | TEXT / NULL | LLM 프롬프트 또는 판정 형식 버전. `nol-types-v1`은 규칙 판정 행을 식별한다. 이 행은 `verified_by='rule'`, `status='candidate'`, `model=NULL`로 저장한다. 규칙 ID는 `rule_id`에 둔다. |
 | | decided_at | TIMESTAMPTZ / NULL | 검증 판정 시각 |
 | | created_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 행 생성 시각 |
-| | decision | TEXT / NOT NULL | v1.7 추천은 `recommended`, 보류는 `pending`, 제외는 `excluded` |
+| | decision | TEXT / NOT NULL | v1.7 추천은 `recommended`, 보류는 `pending`, 제외는 `excluded`. `nol-types-v1`은 추천이면 `recommended`, 제외 사유가 있으면 `excluded`, 제외 사유가 없는 반려견 유형에 대표 인용이 없으면 `below`를 기록한다. |
 | | pending_reason | TEXT / NULL | 보류에만 필요. v1.7 값은 `insufficient_core_evidence` |
-| | score, coverage | INT / NULL, 각각 0~100 | 기존 판정의 점수·충실도. v1.7은 둘 다 NULL |
-| | answers | JSONB / NOT NULL | 유형별 판단·이유·인용 및 추천·보류·제외 상세 |
+| | score, coverage | INT / NULL, 각각 0~100 | 판정의 점수·충실도. v1.7은 둘 다 NULL. `nol-types-v1`의 `score`는 원점수를 반올림해 0~100으로 제한한 표시 점수이며, `coverage`는 NULL이다. |
+| | answers | JSONB / `NOT NULL DEFAULT '{}'::jsonb` | 유형별 판단 상세. `nol-types-v1`은 `version`(판정 형식 버전), `raw_score`(소수점 6자리로 반올림한 원점수), `reasons`(사용자에게 보여 줄 추천 이유 배열), `why`(규칙 판정 상세 이유 배열), `blocked`(제외 사유 또는 JSON null)를 저장한다. A38은 지역·기간 필터를 통과한 후보의 `raw_score`로 유형별 상대 순위를 계산하고, `reasons`에서 중복을 빼 최대 3개를 응답한다. |
 | **festival_engagement_daily** (005) | festival_id | TEXT / `NOT NULL REFERENCES festivals(festival_id)` | 지표를 집계한 축제 |
 | | day | DATE / `NOT NULL`, `PRIMARY KEY (festival_id, day)` | 지표의 집계 일자 |
 | | detail_views | INT / `NOT NULL DEFAULT 0 CHECK (detail_views >= 0)` | 중복·봇을 거른 상세 조회 수 |
@@ -1258,15 +1269,15 @@ A36·A37은 요청 트랜잭션에 설정된 `app.user_id`의 취향 행만 `nol
 | | created_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 차단 등록 시각. 차단으로 닫힌 기존 1:1 방은 차단 해제 뒤에도 닫힌 채 유지 |
 
 - `user_festival_preferences`의 행 제약 `CHECK (onboarding_status <> 'completed' OR cardinality(scenarios) >= 1)`.
-- `festival_tags`에서 `verified` 행은 대표 인용·원문 필드·검증 주체·시각이 필요하고, LLM 판정은 모델·프롬프트 버전이 필요하다. `pet`의 추천·조건부·검증 완료 행에는 `overview`·`program`·`subevent`·`agelimit`·`pet_api` 중 하나가 필요하다.
-- 037의 앱 조회 정책은 옛 판정의 보존과 새 판정의 노출을 규정한다. 축제에 v1.7 행이 있으면 그 축제의 옛 버전 행을 가린다. v1.7은 유형마다 가장 최근 판정의 공개 여부를 적용하므로 이후 보류·제외된 유형을 이전 추천에서 다시 가져오지 않는다.
+- `festival_tags`에서 `verified` 행은 대표 인용·원문 필드·검증 주체·시각이 필요하고, LLM 판정은 모델·프롬프트 버전이 필요하다. `pet`의 추천·조건부·검증 완료 행은 기본 인용 칸(`overview`·`program`·`subevent`·`agelimit`·`pet_api`)을 쓴다. `nol-types-v1`은 `title`·`eventplace`도 쓸 수 있다. 같은 버전의 규칙 추천 후보(`verified_by='rule'`, `status='candidate'`, `decision='recommended'`)는 위 필드 제약에서 허용하는 다른 칸도 `evidence_quote`와 함께 쓸 수 있다.
+- `nol-types-v1` 저장기는 축제·유형별 최신 행과 입력 체크섬 및 판정 값을 비교해, 새 조합이거나 달라진 값이 있으면 행을 추가한다. 원문이나 판정이 과거 값으로 되돌아와도 직전 행과 다르면 새 이력으로 남는다. 앱에 노출할 행은 7-2절을 따른다.
 - `friend_requests`의 행 제약 `CHECK (from_user <> to_user)`, `CHECK (status = 'pending' OR responded_at IS NOT NULL)`. 부분 UNIQUE 인덱스 `uq_friend_requests_pending`은 `status = 'pending'`인 행에서 `(LEAST(from_user, to_user), GREATEST(from_user, to_user))`의 중복을 막는다.
 - `friendships`의 행 제약 `CHECK (user_a < user_b)`. 015의 `UNIQUE (request_id)`는 신청이 연결된 경우에 적용된다. 여러 관계의 `request_id`가 NULL일 수 있다.
 - `user_blocks`의 행 제약 `CHECK (blocker <> blocked)`.
 
 **동작 규칙** — 친구 API는 005·009·015와 기존 RLS를 사용한다. 쓰기는 서비스 트랜잭션에서 사용자 행을 UUID 순서로 잠근다. A49는 차단 등록·친구 삭제·대기 신청 취소와 1:1 방 닫기를 함께 처리한다. A50은 본인 차단 행을 삭제하고, 016이 같은 쌍의 새 1:1 방 개설을 허용한다. 7-0의 거절·취소 신청은 응답 후 30일에 API에서 제외되며 `api.jobs.purge_friend_requests`로 삭제한다.
 
-**축제 원문 (030)** — 5유형 판정(LLM)에 넣는 축제 안내 원문을 칸별로 보관한다. 판정 결과는 `festival_tags`(030·037)에 저장한다.
+**축제 원문 (030)** — 5유형 판정에 넣는 축제 안내 원문을 칸별로 보관한다. 기존 LLM 판정과 `classify_nol_types`의 규칙 판정은 `festival_tags`에 버전별로 저장한다(030·037·041).
 
 | 테이블 | 컬럼 | 타입/제약 | 의미 |
 |---|---|---|---|
@@ -1354,6 +1365,13 @@ A79는 007 RLS 세션에서 `author_id = app_current_user()`로 작성 글, `app
 | | updated_by | UUID / `NOT NULL REFERENCES users(user_id)` | 장소 정보를 마지막으로 바꾼 사용자 |
 | | updated_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 장소 정보를 마지막으로 바꾼 시각 |
 | | created_at | TIMESTAMPTZ / `NOT NULL DEFAULT now()` | 장소 정보 생성 시각 |
+| **direct_chat_meeting_places** (040) | room_id | TEXT / `PRIMARY KEY REFERENCES chat_rooms(room_id) ON DELETE CASCADE` | 친구 1:1 방의 만남 장소. 방당 최대 1행 |
+| | name | TEXT / `NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 60)` | 양쪽 공백을 뺀 이름이 1~60자 |
+| | address | TEXT / NULL | 만남 장소 주소 |
+| | lat | DOUBLE PRECISION / NULL, `CHECK (lat BETWEEN 33 AND 39)` | 위도 |
+| | lng | DOUBLE PRECISION / NULL, `CHECK (lng BETWEEN 124 AND 132)` | 경도 |
+| | guide | TEXT / NULL, `CHECK (char_length(guide) <= 300)` | 만남 장소 안내 |
+| | updated_at | TIMESTAMPTZ / `NOT NULL DEFAULT clock_timestamp()` | 장소 정보를 마지막으로 저장한 시각 |
 | **chat_members** (007) | room_id | TEXT / `NOT NULL REFERENCES chat_rooms(room_id)` | 소속 채팅방 |
 | | user_id | UUID / `NOT NULL REFERENCES users(user_id)`, `PRIMARY KEY (room_id, user_id)` | 채팅방 멤버 |
 | | role | TEXT / `NOT NULL DEFAULT 'member' CHECK (role IN ('owner','member'))` | 방장·멤버 역할 |
@@ -1429,10 +1447,11 @@ A79는 007 RLS 세션에서 `author_id = app_current_user()`로 작성 글, `app
 
 | 테이블 | 컬럼 | 타입/제약 | 의미 |
 |---|---|---|---|
-| **scheduled_job_runs** (026) | job_name | TEXT / PK | 정기 작업 이름(수집·보존 정리·동행 종료·경로 결과 정리) |
+| **scheduled_job_runs** (026) | job_name | TEXT / PK | 정기 작업 이름(수집·보존 정리·동행 종료·경로 결과 정리·`classify_nol_types`) |
 | | last_success_slot | TIMESTAMPTZ / `NOT NULL` | 마지막으로 성공한 실행 회차. 같은 회차를 두 번 실행하지 않음. 실패하면 같은 회차 안에서 다시 실행할 때 재시도하고, 다음 회차로 넘어가면 그 회차만 실행(지난 실패 회차는 건너뜀) |
 
 - RLS를 켜고 `noldaga_service`에만 SELECT·INSERT·UPDATE를 준다(앱 역할 권한 없음). 실행기는 `python -m api.jobs.scheduler`(7-0).
+- 041 적용 환경에서 `classify_nol_types`는 06:00 KST 회차의 TourAPI 수집과 활성화된 서울시 문화행사 수집 뒤 실행한다. 해당 회차에 수집 오류나 잠금 경합이 있으면 판정을 미룬다. 작업은 `festivals`·`festival_source_texts`·`facilities`를 읽어 승인·게시된 EV01–EV03 중 취소되지 않은 축제마다 5유형을 판정한다. 변경된 `festival_tags` 행을 추가하고, 같은 서비스 트랜잭션에서 `scheduled_job_runs`의 `job_name='classify_nol_types'` 행에 `last_success_slot`을 기록한다.
 
 ### 6-10. 축제 현장 기능 — 빙고 (034)
 
@@ -1456,7 +1475,7 @@ A86–A89·A91·A92가 쓴다(API 설계문서 7-5). 판 하나는 3×3 칸이�
 
 - 부분 UNIQUE `uq_bingo_solo (festival_id, owner_id)`·`uq_bingo_room (festival_id, room_id)`는 `status='active'`인 판에만 적용한다 → 사람마다(혼자) 또는 방마다 진행 중인 판은 하나.
 - `PRIMARY KEY (board_id, cell_no)`라 같은 칸을 동시에 체크해도 한 행만 남는다.
-- 부스 확인 숫자용 041은 한태경 브랜치에서 작업 중이다. `main`에 병합되면 이 절에 더한다.
+- 부스 확인 숫자 마이그레이션이 `main`에 병합되면 이 절에 더한다.
 
 ---
 ## 7. 관계·운영 규칙
@@ -1538,7 +1557,7 @@ A80은 비밀번호 재확인 뒤 `noldaga_service` 단일 트랜잭션으로 �
 | 축제 취향 | `user_festival_preferences`(005) | 탈퇴할 때까지 | 탈퇴 시 행 삭제 | 없음 | FR-REC16 본인만 | 설계 고정 |
 | 친구 신청 | `friend_requests`(005) | 대기 중은 응답할 때까지, **거절·취소된 신청은 30일** | 행 삭제 | 없음 | 재신청 판단에 잠시 필요 | 확정 |
 | 친구 관계·차단 | `friendships`·`user_blocks`(005) | 삭제·차단 해제·탈퇴할 때까지 | 행 삭제(차단 해제해도 친구 관계 자동 복원 안 함) | 없음 | 권한 정책(7-1). 1:1 방은 차단 해제 뒤에도 닫힌 채 유지 | 확정 |
-| 축제 태그 | `festival_tags`(005·030·032·037) | 축제가 있는 동안 버전별 판정 이력을 보존 | — | 근거 문장·모델·프롬프트 버전 | 추천 이유 근거 추적 | 설계 고정 |
+| 축제 태그 | `festival_tags`(005·030·032·037·041) | 축제가 있는 동안 규칙 판정을 포함한 버전별 판정 이력을 보존 | — | 근거 문장·모델·판정 버전 | 추천 이유 근거 추적 | 설계 고정 |
 | 동행 모집 글·신청·만남 장소 | `companion_posts`·`companion_applications`·`meeting_places`(007) | 동행 종료·취소 뒤 3일(채팅과 같이) — 글의 공개 정보(축제·인원·상태)만 남김 | 만남 장소 행·신청 메시지·글 메모(`memo`) 삭제 | 글 ID·상태·인원(통계) | 동행 단기 보관 | 확정 |
 | 동행방 메시지 | `chat_messages`(`companion` 방) | **동행 종료 뒤 3일** | 본문 NULL·`deleted_at`(순서 번호는 남김, T41a) | 방·순서 | 기획서 '동행 채팅 단기 보관' | 확정 |
 | 친구 채팅 메시지 | `chat_messages`(`direct`·`friend_group`) | **최근 30일** | 30일 지난 메시지 본문 NULL·`deleted_at` | 방·순서 | 기획서 '친구 채팅 기간 제한' | 확정 |
@@ -1624,13 +1643,14 @@ DB 접속 설정은 기존 환경을 사용한다. 저장소 루트에서 `bash 
 | 구분 | 테이블 | 역할 | 저장소·보관(7-0) |
 |---|---|---|---|
 | 추천 005 | `user_festival_preferences` | 사용자별 취향(5가지 `family_relaxed`·`friends_activity`·`couple_photo`·`pet`·`solo` 복수 선택(반려견은 `pet` 값 하나 — 별도 칸 없음, 아기 동반은 범위 밖), 온보딩 `pending`·`completed`·`skipped`), 본인만(RLS) | PostgreSQL |
-| 추천 005·030·032·037 | `festival_tags` | 5유형별 최신 판정·근거. 각 축제에 v1.7이 있으면 해당 버전만 추천에 사용한다. 보류·제외는 앱 계정에 비공개다. | PostgreSQL |
+| 추천 005·030·032·037·041 | `festival_tags` | 5유형별 판정·근거 이력. A38은 공개 축제의 유형별 최신 `nol-types-v1` 추천을 조회한다. | PostgreSQL |
 | 추천 005 | `festival_engagement_daily` | 축제별 일자·상세 조회·관심 추가 수(사람 1명 하루 1회, 숫자만 — 인기 A39) | PostgreSQL |
 | 동행 007 | `companion_posts` | 축제·작성자·모집 조건·정원·만남 시각·상태 | PostgreSQL |
 | 동행 007 | `companion_applications` | 신청·승인/거절/취소 | PostgreSQL |
 | 동행 007 | `meeting_places` | 만남 장소·좌표(승인 멤버만 조회) | PostgreSQL |
 | 친구 005 | `friend_requests` · `friendships` · `user_blocks` (+ 닉네임 중복 금지 `uq_profiles_nickname`, 009) | 친구 신청(대기 중은 두 사람 사이 1개만)·관계(한 쌍 1행)·차단(차단당한 사람은 못 봄), 쓰기는 서버 코드만 ([03 문서 7-2-3](API_설계문서.md#7-2-3-친구-api-a43a50)) | PostgreSQL. 친구 검색은 **닉네임 정확히 일치**(`app_find_user_by_nickname`, 009) |
 | 채팅 007 | `chat_rooms` · `chat_members` | 방 종류(`companion`·`direct`·`friend_group`)·멤버·권한. 차단으로 닫힌 1:1 방은 닫힌 채 보존(6-8) | PostgreSQL |
+| 채팅 040 | `direct_chat_meeting_places` | 친구 1:1 방의 만남 장소. 위도·경도는 둘 다 있거나 둘 다 NULL이어야 한다. | PostgreSQL. 방 삭제 시 함께 삭제(6-8) |
 | 채팅 007 | `chat_messages` | 메시지(방별 순서 `seq`, `client_message_id` 중복 방지, 시스템 메시지) | **Redis = 최근 100개·24시간·실시간 전달**, **PostgreSQL = 원본**. 동행 채팅 **종료 뒤 3일**, 친구 채팅 **최근 30일**(7-0) |
 | 알림 007 | `notifications` | 신청·승인·친구 수락·초대·장소 변경, 읽음 | PostgreSQL(종류에 따라 Redis) |
 
@@ -1644,10 +1664,20 @@ DB 접속 설정은 기존 환경을 사용한다. 저장소 루트에서 `bash 
 |---|---|---|---|---|---|---|
 | 귀가 요청·결과(`route_requests`·`route_results`) | A05 요청 토큰으로 자기 요청만(로그인 여부 공통) | 불가 | 운영 지표(service 경유) | 경로 도구 결과만(좌표 원문 없음) | 장소 HMAC 해시와 TMAP 요약 최대 24시간 보관(7-0). 30일 뒤 행 삭제와 운영 정리 연동은 예정 | 메모리 모드는 메모리 토큰 비교. DB 모드(011)는 서비스 계정으로 토큰 해시 비교 |
 | 축제(`festivals`·`festival_sources`) | A02·A03은 승인·게시된 축제·공연·행사만(TourAPI `lclsSystm2` EV01–EV03, 031) | 같음 | 전체(검토 대기 포함) | API를 통해 승인·게시된 축제만 | 재수집에서 비축제 또는 미분류 공개 행은 검토 대기로 전환하고 게시 시각을 비움. 관리자 숨김 상태와 게시 시각은 보존 | 018 RLS와 서버 A02·A03은 `category='festival' AND source_class_level2='EV01' AND review_status='approved' AND published_at IS NOT NULL`을 적용했고, 031부터 `source_class_level2 IN ('EV01','EV02','EV03')`(category 조건 없음)으로 넓혔다. 010 원본 참조 정책은 같은 범위의 축제 행과 조인 |
+| 축제 판정(`festival_tags`, 041) | A38은 로그인한 사용자에게 공개 축제의 최신 `nol-types-v1` 추천만 반환 | 같은 공개 조건 | 서비스 역할은 전체 이력 조회 가능(3절) | — | 축제 공개가 해제되면 태그도 앱 역할에서 숨김. 최신 비공개 판정은 이전 추천을 대체 | `festival_tags_public`은 앱 역할로 축제 행을 조회할 수 있고, `decision`이 `recommended` 또는 `conditional`이며, 아래 버전별 조건을 통과한 행만 허용. A38은 `nol-types-v1`의 `recommended` 중 `candidate`·`verified`만 사용 |
 | 동행 채팅 메시지 | 참여 중인 방만 | 같은 방 참여자 | **신고된 메시지 1건만**. 방 신고는 방 정보·신고 사유로 처리. 메시지를 보여 주기 전에 `chat_admin_access`에 열람 이유를 기록(A77) | 넘기지 않음 | 동행 종료 3일 뒤 접근 차단·삭제(7-0), 탈퇴 시 작성자 표시 ‘알 수 없음’ | RLS: 방 멤버 함수(007). A77 서버가 열람 이유를 먼저 기록한 뒤 보여 줌. 열람 기록은 수정·삭제 불가(트리거) |
+| 친구 1:1 만남 장소(`direct_chat_meeting_places`, 040) | 열람이 허용된 1:1 방의 참여자 | 같은 방 참여자 | — | — | 차단으로 방이 닫혔거나 두 참여자 중 한쪽이 상대를 차단한 상태면 열람 제한. 방 삭제 시 장소 행도 삭제 | RLS의 `app_chat_can_read(room_id)`가 참여 상태와 차단 여부를 확인. 서버는 1:1 방인지 확인하고, 활성 방의 참여자만 서비스 역할을 통해 장소를 저장 |
 | 가입 정보(출생연도·성별) | 본인 | 동행 글 작성자가 **대기·승인된 신청자만**(`app_applicant_profile`, 009) | 운영 필요 시 | 넘기지 않음 | 탈퇴 시 NULL(A80) | 함수 안 조건 = 서버 조건 |
 | 차단 관계 | 자기가 차단한 목록 | 서로 검색·신청 불가(닉네임 검색 양쪽 제외, 009). A60 동행 신청·A62 승인은 서비스 트랜잭션에서 양방향 차단 검사 | 신고 처리 때 | 넘기지 않음 | 차단 해제 시 차단 관계 삭제. 닫힌 1:1 방과 이전 대화는 열지 않으며, 새 대화는 새 방에서 시작 | `app_find_user_by_nickname`(009) |
 | 챗봇 질문·작업 | 본인(세션 또는 `run_token`) | 불가 | 마스킹된 기록만 | 질문 문장 + 선택 축제 | 보존 기간 뒤 삭제(7-0) | RLS·토큰 해시(002) |
+
+**041 버전별 공개 조건** — `festival_tag_visible_v2`는 결정값과 관계없이 판정 이력 전체를 비교한다. 최신 행은 `decided_at DESC NULLS LAST, tag_id DESC` 순으로 고른다. 최신 행의 결정이 보류·제외·기준 미달이면 공개 정책의 결정 조건에서 걸러지고 이전 추천도 숨겨진다.
+
+| `prompt_version` | 함수가 공개 후보로 판정하는 행 |
+|---|---|
+| `nol-types-v1` | 같은 축제·유형의 최신 `nol-types-v1` 행 |
+| `five-types-v1.7` | 같은 축제·유형에 `nol-types-v1` 행이 없을 때 최신 `five-types-v1.7` 행 |
+| 그 밖의 버전 또는 NULL | 해당 축제 전체에 위 두 버전의 행이 없을 때의 기존 행 |
 
 **A55·A56 동작 규칙 (6-3·7-0·7-1절)** — 024에 `admin_manual` 공급원, 관리자 사유·작업자 컬럼과 중복 확인 인덱스를 추가했다. 검증된 관리자 요청은 서비스 계정으로 실행한다. A55는 저장된 축제와 중복이면 기존 축제의 019 대기열에 제안을 추가한다. A56은 축제 행을 잠그고 변경과 컬럼별 이력을 같은 트랜잭션에 보관한다. 숨김 뒤에도 행·최초 게시 시각과 감사 이력을 보존한다. 수집은 관리자 수정 칸을 보존하고 달라진 공급원 값을 A24 `conflict`로 제안한다. 024 되돌리기는 작업자 식별자가 기록된 감사 이력이 있을 때 중단한다.
 
@@ -1701,4 +1731,6 @@ SQL 원문은 아래 파일이 기준이다. 적용 순서는 번호 순이고, 
 | 037 | [`db/037_five_types_v17.sql`](db/037_five_types_v17.sql) | 5유형 v1.7의 점수·충실도 NULL 허용, 보류 사유 추가, 최신 버전 노출 정책. [되돌리기](db/037_five_types_v17_down.sql)는 NULL 행이 남아 있으면 중단 |
 | 038 | [`db/038_recovery_retry_circuit.sql`](db/038_recovery_retry_circuit.sql) | 복구 조치 종류에 `bounded_retry`·`circuit_breaker` 추가 |
 | 039 | [`db/039_member_management.sql`](db/039_member_management.sql) | 관리자 회원 역할·상태 변경 이력(`member_management_events`) |
+| 040 | [`db/040_direct_chat_meeting_places.sql`](db/040_direct_chat_meeting_places.sql) | 친구 1:1 방당 만남 장소 1행과 참여자 열람 정책. [되돌리기](db/040_direct_chat_meeting_places_down.sql)는 테이블과 장소 기록을 삭제 |
+| 041 | [`db/041_nol_types_rule.sql`](db/041_nol_types_rule.sql) | `nol-types-v1` 전용 인용 필드, 기존 버전용 부분 UNIQUE·규칙 판정 최신 조회 인덱스, `festival_tag_visible_v2`와 공개 축제 태그 정책. [되돌리기](db/041_nol_types_rule_down.sql)는 규칙 판정 행을 삭제하고 037 공개 정책과 030의 인용·유일성 제약을 복원 |
 - 004의 `festival_trends` 수집 범위와 컬럼은 6-4절과 017을 따른다. 010의 적용 이유(A03 `source_ref`를 앱 역할로 읽기 위해 공개 축제의 원본 번호 칸만 열고, 3절 (6) 역할 분리를 지킴)는 파일 머리 주석에 있다.

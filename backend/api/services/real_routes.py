@@ -1,6 +1,7 @@
 import asyncio
 import hmac
 import json
+import logging
 import os
 import secrets
 from base64 import b32encode
@@ -35,7 +36,7 @@ from api.healing.r2_runtime import (
     ROUTE_QUEUE_TIMEOUT_CODE, ROUTE_QUEUE_TIMEOUT_MESSAGE, R2DistributedGate, R2QueueTimeoutError,
 )
 from api.schemas.routes import Endpoint, FestivalEndpoint, RouteDirection, RoutePreference, RouteRequest, RouteStatus
-from api.services.api_call_status import record_sync_result
+from api.services.api_call_status import CallResult, record_sync_result
 from api.services.festival_lookup import find_festival
 from api.services.metro_accessibility import (
     accessibility_notices,
@@ -64,6 +65,14 @@ _PREFERENCE_FIELDS = {
     "fewest_transfers": ("transfers", "duration_min", "walk_m"),
     "min_walk": ("walk_m", "duration_min", "transfers"),
 }
+_logger = logging.getLogger(__name__)
+
+
+def _record_route_call(integration: str, status: CallResult) -> None:
+    try:
+        record_sync_result(integration, status)
+    except Exception:
+        _logger.warning("경로 공급원 호출 상태 기록에 실패했습니다.")
 
 
 def _rank_candidates(
@@ -664,12 +673,12 @@ class RealRouteService:
                 result = lookup(query)
         except ProviderError as error:
             valid_response = error.kind in {"no_result", "service_ended", "too_close"}
-            record_sync_result(integration, "success" if valid_response else "failed")
+            _record_route_call(integration, "success" if valid_response else "failed")
             raise
         except Exception:
-            record_sync_result(integration, "failed")
+            _record_route_call(integration, "failed")
             raise
-        record_sync_result(integration, "success")
+        _record_route_call(integration, "success")
         return result
 
     async def _fetch_tmap(self, key: str, query: RouteQuery) -> _PrimaryResult:

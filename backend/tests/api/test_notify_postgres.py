@@ -9,12 +9,29 @@ from api.repositories import reports as repository
 from api.repositories.chat import ChatRooms
 from shared.db import session as sessions
 
-from .test_chat import INBOX, ROOMS
+from .test_chat import INBOX, ROOMS, create_direct
 from .test_chat_postgres import database
 from .test_friends_postgres import _concurrent
-from .test_notify import ADMIN, REPORTS, decide, submit
+from .test_notify import ADMIN, REPORTS, assert_moderated_direct_room_stays_unsendable, decide, submit
 
 pytestmark = pytest.mark.db
+
+
+@pytest.mark.parametrize("refriend, status", [
+    (False, "read_only"), (True, "read_only"), (False, "closed"), (False, "active"),
+], ids=["open", "refriend", "legacy-closed", "legacy-active"])
+def test_postgres_moderated_direct_room_stays_unsendable(client, database, refriend, status):
+    _, (alice, bob, _, operator), (a, b, _, _) = database
+    created = create_direct(client, a, bob)
+    assert created.status_code == 201
+    room = created.json()["room_id"]
+    with sessions.service_db_session() as db:
+        # Apply the same state change as A77 without persisting its append-only review record.
+        repository._apply_action(db, room, "close_room", operator)
+        if status != "read_only":
+            db.execute(text("UPDATE public.chat_rooms SET status = :status WHERE room_id = :room"),
+                       {"status": status, "room": room})
+    assert_moderated_direct_room_stays_unsendable(client, alice, a, bob, b, room, refriend=refriend, status=status)
 
 
 def test_postgres_report_scope_concurrency_rls_and_audit(client, database, monkeypatch):
