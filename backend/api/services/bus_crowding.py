@@ -214,6 +214,13 @@ def _station_master_line(value: str) -> str:
     return "".join(char for char in line.casefold() if char.isalnum())
 
 
+def _coordinates_with_same_seoul_coverage(stations: list[dict[str, Any]]) -> tuple[float, float] | None:
+    if len({_outside_seoul(station["lat"], station["lng"]) for station in stations}) == 1:
+        first = stations[0]
+        return first["lat"], first["lng"]
+    return None
+
+
 def _kakao_boarding_coordinates(leg: dict[str, Any]) -> tuple[float, float] | None:
     stops = leg.get("stops")
     if not isinstance(stops, list) or not stops or not isinstance(stops[0], dict):
@@ -227,23 +234,24 @@ def _kakao_boarding_coordinates(leg: dict[str, Any]) -> tuple[float, float] | No
         return lat, lng
 
     name = _station_master_name(stop.get("name"))
-    raw_line = leg.get("line")
-    if not name or not isinstance(raw_line, str) or not (line := _station_master_line(raw_line)):
+    if not name:
         return None
 
-    stations: dict[str, list[dict[str, Any]]] = {}
-    for station in metro_station_access.load_stations():
-        if _station_master_name(station["name"]) == name:
-            stations.setdefault(_station_master_line(station["line"]), []).append(station)
-    matches = stations.get(line)
-    if not matches:
-        # Route labels may include direction or express annotations.
-        route_line = _subway_line_name(normalize("NFKC", raw_line))
-        if route_line in _SUBWAY_LINE_IDS:
-            matches = stations.get(_station_master_line(route_line))
-    if matches and len(matches) == 1:
-        return matches[0]["lat"], matches[0]["lng"]
-    return None
+    stations = [
+        station for station in metro_station_access.load_stations()
+        if _station_master_name(station["name"]) == name
+    ]
+    if not stations:
+        return None
+    coordinates = _coordinates_with_same_seoul_coverage(stations)
+    if coordinates is not None:
+        return coordinates
+
+    raw_line = leg.get("line")
+    if not isinstance(raw_line, str) or not (line := _station_master_line(raw_line)):
+        return None
+    matches = [station for station in stations if _station_master_line(station["line"]) == line]
+    return _coordinates_with_same_seoul_coverage(matches)
 
 
 async def _subway_trains(station: str) -> list[transit_arrivals.SubwayTrain]:

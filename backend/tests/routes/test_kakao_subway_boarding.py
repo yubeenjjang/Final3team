@@ -137,12 +137,48 @@ async def test_kakao_secondary_selection_uses_its_compact_subway_leg(suppliers):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("line", "board", "following"), [
+    pytest.param("9호선", "봉은사역", "삼성중앙", id="bongeunsa-extension"),
+    pytest.param("9호선", "종합운동장", "봉은사", id="sports-complex-extension"),
+    pytest.param("수인분당선", "선릉", "한티", id="seolleung-bundang"),
+    pytest.param("1호선", "신도림", "구로", id="sindorim-gyeongbu"),
+    pytest.param("1호선", "구로", "가산디지털단지", id="guro-gyeongbu"),
+    pytest.param("5호선", "양평", "영등포구청", id="yangpyeong-seoul"),
+])
+async def test_kakao_catalog_station_returns_mock_boarding(monkeypatch, suppliers, line, board, following):
+    monkeypatch.setenv("TRANSIT_PROVIDER", "mock")
+    boarding = (await _evidence(_body(_subway(line, board, following))))["boarding_info"]
+    assert boarding["status"] == "available"
+    assert boarding["legs"][0]["status"] == "available"
+    assert boarding["legs"][0]["last_service"]["status"] == "available"
+    for supplier in suppliers:
+        supplier.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("line", ["미확인", ""], ids=["unknown-line", "missing-line"])
+@pytest.mark.parametrize(("mode", "status"), [("real", "unknown"), ("mock", "available")])
+async def test_kakao_inside_station_with_unknown_line(monkeypatch, suppliers, line, mode, status):
+    # 역 이름만으로 서울 범위를 판단하면 모의 승차 정보도 제공한다.
+    # 실시간 승차·막차 조회는 여전히 노선 정보가 필요하다.
+    monkeypatch.setenv("TRANSIT_PROVIDER", mode)
+    boarding = (await _evidence(_body(_subway(line=line))))["boarding_info"]
+    assert boarding["status"] == status
+    assert boarding["legs"][0]["status"] == status
+    assert boarding["legs"][0]["last_service"]["status"] == status
+    for supplier in suppliers:
+        supplier.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("leg", "status"), [
-    pytest.param(_subway(board="서면", following="부암"), "unknown", id="station-not-in-catalog"),
-    pytest.param(_subway(line="미확인"), "unknown", id="unknown-line"),
-    pytest.param(_subway(line=""), "unknown", id="missing-line"),
+    pytest.param(_subway(line="2호선", board="서면", following="부암"), "unknown", id="station-not-in-catalog"),
     pytest.param(_subway(board=None), "unknown", id="missing-station-name"),
     pytest.param(_subway(line="경강선", board="판교역", following="이매"), "unsupported", id="outside-seoul"),
+    pytest.param(_subway("인천1호선", "인천터미널", "문학경기장"), "unsupported", id="incheon-terminal"),
+    pytest.param(_subway("수인분당선", "원인재", "연수"), "unsupported", id="all-woninjae-matches-outside-seoul"),
+    pytest.param(_subway("중앙선", "양평", "원덕"), "unsupported", id="yangpyeong-catalog-line"),
+    pytest.param(_subway("경의중앙선", "양평", "원덕"), "unknown", id="yangpyeong-unmatched-catalog-line"),
     pytest.param(_subway(lat=35.1, lng=129.0), "unsupported", id="supplied-outside-coordinates"),
 ])
 @pytest.mark.parametrize("mode", ["real", "mock"])
@@ -160,17 +196,41 @@ async def test_kakao_unavailable_station_skips_both_suppliers(monkeypatch, suppl
 
 
 @pytest.mark.asyncio
-async def test_kakao_duplicate_normalized_name_and_line_are_ambiguous(monkeypatch, suppliers):
+async def test_kakao_duplicate_normalized_name_and_line_inside_seoul(monkeypatch, suppliers):
     stations = (
         {"station_id": "first", "name": "강남", "line": "2호선", "lat": 37.49, "lng": 127.03},
         {"station_id": "second", "name": "강남역（부역명）", "line": "서울 ２호선", "lat": 37.50, "lng": 127.04},
     )
     monkeypatch.setattr(metro_station_access, "load_stations", lambda: stations)
     boarding = (await _evidence(_body(_subway())))["boarding_info"]
-    assert boarding["status"] == "unknown"
+    # 같은 이름과 노선의 행이 여러 개여도 모두 서울 안이면 승차역을 확인할 수 있다.
+    assert boarding["status"] == "available"
+    assert boarding["legs"][0]["last_service"]["status"] == "available"
+    trains, departures = suppliers
+    trains.assert_awaited_once_with("강남")
+    departures.assert_awaited_once_with("강남", "수도권 2호선", "내선", _DAY)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("line", "outside_line", "status"), [
+    pytest.param("경의중앙선", "경의중앙선", "unsupported", id="matching-outside-line"),
+    pytest.param("9호선", "경의중앙선", "unknown", id="no-matching-line"),
+    pytest.param("5호선", "서울 ５호선", "unknown", id="matching-line-still-mixed"),
+])
+async def test_kakao_catalog_mixed_coverage_uses_matching_line(monkeypatch, suppliers, line, outside_line, status):
+    # 실제 목록의 서울 밖 양평은 중앙선으로 표기되어 있어 경의중앙선 일치 사례를 고정값으로 검증한다.
+    stations = (
+        {"name": "양평", "line": "5호선", "lat": 37.52, "lng": 126.89},
+        {"name": "양평역(부역명)", "line": outside_line, "lat": 37.49, "lng": 127.49},
+    )
+    monkeypatch.setattr(metro_station_access, "load_stations", lambda: stations)
+    boarding = (await _evidence(_body(_subway(line, "양평", "원덕"))))["boarding_info"]
+    assert boarding["status"] == status
+    assert boarding["legs"][0]["status"] == status
     assert boarding["legs"][0]["arrivals"] == []
-    assert boarding["legs"][0]["last_service"]["status"] == "unknown"
-    assert boarding["legs"][0]["last_service"]["departures"] == []
+    last_service = boarding["legs"][0]["last_service"]
+    assert last_service["status"] == status
+    assert last_service["departures"] == []
     for supplier in suppliers:
         supplier.assert_not_awaited()
 
