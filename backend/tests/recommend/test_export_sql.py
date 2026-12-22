@@ -40,7 +40,10 @@ def test_render_export_sql_uses_safe_literals_and_conflict_key():
     assert "''첫 축제''\n겨울 🎆 \\\\" in rendered
     assert "::jsonb" in rendered
     assert "COALESCE(exact.festival_id, by_source.festival_id)" in rendered
-    assert "ON CONFLICT (festival_id, tag, source_checksum, rule_id, prompt_version) DO NOTHING" in rendered
+    assert (
+        "ON CONFLICT (festival_id, tag, source_checksum, rule_id, prompt_version) "
+        "WHERE prompt_version IS DISTINCT FROM 'nol-types-v1' DO NOTHING"
+    ) in rendered
     assert "skipped_existing_rows, skipped_missing_festivals" in rendered
     assert "-- FROM public.festival_tags WHERE prompt_version = 'five-types-v1.7';" in rendered
 

@@ -47,6 +47,7 @@ export interface ApiRequestOptions {
   timeoutMs?: number;
   skipAuth?: boolean;
   skipAuthRefresh?: boolean;
+  onResponse?: (response: Response) => void;
   onResponseHeaders?: (headers: Headers) => void;
 }
 
@@ -427,6 +428,8 @@ async function sendRequest<T>(
     const headerRequestId = response.headers.get("X-Request-ID") ?? requestId;
     throw toApiError(response.status, errorBody, headerRequestId);
   }
+
+  options.onResponse?.(response);
 
   if (response.status === 204) {
     return undefined as T;

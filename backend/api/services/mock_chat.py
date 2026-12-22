@@ -40,6 +40,9 @@ class Room:
     sent: dict[tuple[UUID, str], tuple[int, int]] = field(default_factory=dict)
     meeting_place: MeetingPlaceDetail | None = None
 
+    def both_joined(self) -> bool:
+        return len(self.members) == 2 and all(member.status == "joined" for member in self.members.values())
+
 
 class MockChatRooms:
     def __init__(self) -> None:
@@ -82,13 +85,23 @@ class MockChatRooms:
             self._add_notification(user, "room_invited", "chat_room", room_id, timestamp)
         return invited
 
+    def _direct_rooms(self, pair: frozenset[UUID]):
+        return ((room_id, room) for room_id, room in reversed(self.rooms.items())
+                if room.room_type == "direct" and room.members.keys() == pair)
+
     def create(self, user_id: UUID, request: DirectRoom | GroupRoom) -> tuple[str, bool]:
         with self.lock:
             if isinstance(request, DirectRoom):
                 friend = invitees([request.friend_id], user_id)[0]
                 self._friends(user_id, [friend], direct=True)
-                for room_id, room in self.rooms.items():
-                    if room.room_type == "direct" and room.status != "closed" and room.members.keys() == {friend, user_id}:
+                pair = frozenset((user_id, friend))
+                for room_id, room in self._direct_rooms(pair):
+                    if room.status != "closed":
+                        return room_id, False
+                    if not room.closed_by_block and room.both_joined():
+                        if room.read_only_at is not None:
+                            return room_id, False
+                        room.status = "active"
                         return room_id, False
                 room_id = f"crm_{ULID()}"
                 self.rooms[room_id] = Room("direct", members={
@@ -172,10 +185,24 @@ class MockChatRooms:
                 room.status = "read_only"
             room.read_only_at = ended_at
 
+    def remove_friendship(self, actor: UUID, other: UUID, *, by_block: bool = False) -> None:
+        pair = frozenset((actor, other))
+        with self.lock:
+            if by_block:
+                self.blocks.add((actor, other))
+            self.friendships.discard(pair)
+            for _, room in self._direct_rooms(pair):
+                if room.closed_by_block:
+                    continue
+                if (room.status == "active" and room.read_only_at is None
+                        or by_block and (room.status != "closed" or room.both_joined())):
+                    room.status = "closed"
+                    room.closed_by_block = by_block
+
     def close_direct_room_on_unblock(self, user_a: UUID, user_b: UUID) -> None:
         with self.lock:
-            for room in self.rooms.values():
-                if room.room_type == "direct" and room.status != "closed" and room.members.keys() == {user_a, user_b}:
+            for _, room in self._direct_rooms(frozenset((user_a, user_b))):
+                if room.status != "closed":
                     room.status = "closed"
                     room.closed_by_block = True
 
@@ -215,7 +242,13 @@ class MockChatRooms:
                 message_id, seq = room.sent[key]
                 return message_id, seq, False
             if status != "active":
+                if room.room_type == "direct" and room.both_joined():
+                    raise forbidden()
                 raise read_only()
+            if room.room_type == "direct" and (
+                room.read_only_at is not None or not room.both_joined() or frozenset(room.members) not in self.friendships
+            ):
+                raise forbidden()
             charge(user_id, room_id)
             message_id, seq = next(self.ids), len(room.messages) + 1
             room.sent[key] = message_id, seq

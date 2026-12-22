@@ -203,8 +203,10 @@ def test_scheduler_is_opt_in_at_six_and_runs_after_tourapi(monkeypatch):
     assert all(call.args[0].name != "collect_seoul_culture" for call in run.call_args_list)
     run.reset_mock()
     assert scheduler.run_due(NOW) == 0
-    tourapi, seoul = [call.args[0] for call in run.call_args_list[-2:]]
-    assert (tourapi.name, seoul.name) == ("collect_festivals", "collect_seoul_culture")
+    names = [call.args[0].name for call in run.call_args_list]
+    tourapi, seoul = (run.call_args_list[names.index(name)].args[0] for name in ("collect_festivals", "collect_seoul_culture"))
+    # 12/21 정기 규칙 판정(classify_nol_types)이 늘 켜져 두 수집 뒤에 돌므로, 끝 두 개가 아니라 이름으로 찾고 순서를 확인
+    assert names.index("collect_festivals") + 1 == names.index("collect_seoul_culture") < names.index("classify_nol_types")
     assert seoul.lock is tourapi.lock is locks.FESTIVALS
     assert run.call_args.args[1] == NOW
 

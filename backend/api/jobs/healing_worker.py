@@ -328,6 +328,7 @@ class IncidentCycleReceipt:
         "policy_rejected",
         "rule_submitted",
         "claim_lost_409",
+        "duplicate_rejected",
         "claim_expired",
         "diagnosis_missing_for_candidate",
         "failed_released",
@@ -556,6 +557,21 @@ class AutoHealingWorker:
             )
         except ApiError as exc:
             if exc.status == 409:
+                if exc.code in {"DUPLICATE_PLAN", "AGENT_RUN_ALREADY_SUBMITTED"}:
+                    logger.info("Recovery duplicate rejected for %s: %s", incident_id, exc.code)
+                    try:
+                        await asyncio.to_thread(
+                            self.service.release_incident_claim, incident_id, claim_token,
+                            reason=f"duplicate_rejected:{exc.code}",
+                        )
+                    except ApiError as release_error:
+                        if release_error.status != 409:
+                            raise
+                        guard.record_claim_lost(release_error)
+                        return IncidentCycleReceipt(status="claim_lost_409", incident_id=incident_id,
+                                                    detail=f"{exc.code}; {release_error.code}: {release_error.message}")
+                    return IncidentCycleReceipt(status="duplicate_rejected", incident_id=incident_id,
+                                                detail=exc.code)
                 if exc.code in {"POLICY_LIMIT_EXCEEDED", "POLICY_CHANGED", "ACTIVE_PLAN"}:
                     await self._safe_release_claim(incident_id, claim_token, reason=f"policy_rejected:{exc.code}")
                     return IncidentCycleReceipt(status="policy_rejected", incident_id=incident_id,

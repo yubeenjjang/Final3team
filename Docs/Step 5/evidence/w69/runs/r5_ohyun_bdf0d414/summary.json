@@ -1,0 +1,20 @@
+{
+  "base_commit": "origin/ohyun bdf0d414 (main 미병합, D01·D03 수정 fad3f653, D04 기대값 962e803d)",
+  "overlay": "backend/tests/api/test_a2_agent_local.py 를 origin/dayoung 5f004a42 판으로 교체(D02 시험 기대값 정정)",
+  "run_date": "2026-12-22",
+  "live_calls": 0,
+  "fresh_db_migration": "001~041 (new tmpfs pgvector/pg17)",
+  "target_run": {
+    "tests": "api/test_assistant_route_postgres.py, api/test_step1_common.py, api/test_a2_agent_local.py, api/test_notify.py",
+    "result": "52 passed, 0 skipped",
+    "by_file": {"test_assistant_route_postgres": 9, "test_step1_common": 28, "test_a2_agent_local": 5, "test_notify": 10}
+  },
+  "full_run": "2633 passed, 30 skipped, 41 subtests passed in 182.65s (0 failed)",
+  "skipped_same_as_8615fc6d": true,
+  "previously_failing_now_pass": [
+    "api.test_a2_agent_local::test_baseline_from_real_db_reaches_diagnosis (D02)",
+    "api.test_assistant_route_postgres 8건 (D01)",
+    "api.test_notify::test_chat_report_scope_audit_and_moderation (D04)",
+    "api.test_step1_common::test_R5_no_external_calls (D03)"
+  ]
+}

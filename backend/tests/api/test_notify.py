@@ -3,12 +3,12 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from api.services import mock_chat, mock_reports
+from api.services import mock_chat, mock_friends, mock_reports
 
-from .test_chat import INBOX, ROOMS, connect_url, send, signup
+from .test_chat import INBOX, LIST, ROOMS, befriend, connect_url, create_direct, send, signup
 from .test_chat import mock as mock_chat_state
 from .test_companions import APPLICATIONS, POSTS, clock, post_body
-from .test_friends import act as friend_act
+from .test_friends import FRIENDS, act as friend_act
 from .test_friends import send as friend_send
 
 REPORTS = "/api/v1/reports"
@@ -33,6 +33,42 @@ def submit(client, headers, kind, target, **changes):
 
 def decide(client, reviewer, report_id, action):
     return client.post(ADMIN, headers=reviewer, json={"report_id": report_id, "action": action, "note": "검토 완료"})
+
+
+def moderate_direct_room(client, a, bob, reviewer):
+    created = create_direct(client, a, bob)
+    assert created.status_code == 201
+    room = created.json()["room_id"]
+    report = submit(client, a, "chat_room", room)
+    assert report.status_code == 201
+    report_id = report.json()["report_id"]
+    assert decide(client, reviewer, report_id, "close_room").json()["status"] == "actioned"
+    return room
+
+
+def assert_moderated_direct_room_stays_unsendable(client, alice, a, bob, b, room, *, refriend, status):
+    if refriend:
+        assert client.delete(f"{FRIENDS}/{bob}", headers=a).status_code == 204
+        befriend(client, a, b, bob)
+    response = create_direct(client, b, alice)
+    assert response.status_code == 200 and response.json() == {"room_id": room}
+    with client.websocket_connect(connect_url(client, b)) as ws:
+        assert send(ws, room, "moderated-new", "새 대화").get("code") == "FORBIDDEN"
+    rooms = client.get(LIST, headers=b).json()["items"]
+    assert [(row["room_id"], row["status"]) for row in rooms] == [(room, status)]
+
+
+@pytest.mark.parametrize("refriend, status", [
+    (False, "read_only"), (True, "read_only"), (False, "closed"), (False, "active"),
+], ids=["open", "refriend", "legacy-closed", "legacy-active"])
+def test_mock_moderated_direct_room_stays_unsendable(client, mock_chat_state, review, monkeypatch, refriend, status):
+    monkeypatch.setattr(mock_friends, "store", mock_friends.MockFriends())
+    (alice, a), (bob, b) = (signup(client, i) for i in range(2))
+    befriend(client, a, b, bob)
+    room = moderate_direct_room(client, a, bob, review)
+    # Old code could change the status while leaving the moderator's timestamp in place.
+    mock_chat_state.rooms[room].status = status
+    assert_moderated_direct_room_stays_unsendable(client, alice, a, bob, b, room, refriend=refriend, status=status)
 
 
 def test_notification_workflows_and_retention(client, mock_chat_state, clock, monkeypatch):
@@ -103,7 +139,8 @@ def test_chat_report_scope_audit_and_moderation(client, mock_chat_state, review)
     assert room_view.json()["message"] is None
     assert room_view.json()["report"]["status"] == "reviewing"
     message_view = client.get(ADMIN, headers=review, params={"report_id": message_report}).json()
-    assert set(message_view) == {"report", "room", "message", "access_id"}
+    assert set(message_view) == {"report", "room", "message", "access_id", "moderation"}
+    assert message_view["moderation"] is None
     assert set(message_view["message"]) == {"message_id", "seq", "sender_id", "body", "created_at"}
     assert message_view["message"]["sender_id"] == alice
     assert message_view["message"]["body"] == "신고 대상"

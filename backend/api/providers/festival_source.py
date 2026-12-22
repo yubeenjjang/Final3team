@@ -38,6 +38,7 @@ class FestivalSourceError(Exception):
     def __init__(
         self, message: str = "공급원 응답을 처리할 수 없어요.", *,
         http: bool = False, retryable: bool = True, retry_delay: float | None = None,
+        timed_out: bool = False,
     ) -> None:
         self.error = SourceError(
             code="SOURCE_HTTP_ERROR" if http else "SOURCE_RESULT_ERROR",
@@ -45,6 +46,7 @@ class FestivalSourceError(Exception):
             retryable=retryable,
         )
         self.retry_delay = retry_delay
+        self.timed_out = timed_out
         super().__init__(message)
 
 
@@ -175,7 +177,7 @@ class FestivalSource:
                     ) as client:
                         return await client.get(url, params=params, follow_redirects=False)
             except (TimeoutError, httpx2.TimeoutException):
-                raise FestivalSourceError("공급원 응답 시간이 초과됐어요.", http=True) from None
+                raise FestivalSourceError("공급원 응답 시간이 초과됐어요.", http=True, timed_out=True) from None
             except (httpx2.RequestError, httpx2.InvalidURL, UnicodeError):
                 raise FestivalSourceError("공급원 요청에 실패했어요.", http=True) from None
 

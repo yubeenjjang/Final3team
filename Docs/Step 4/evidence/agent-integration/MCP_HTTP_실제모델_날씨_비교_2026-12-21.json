@@ -1,0 +1,83 @@
+{
+  "status": "completed",
+  "model_calls": [
+    {
+      "stage": "preflight",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "input_tokens": 10,
+      "output_tokens": 2,
+      "elapsed_ms": 1765.572
+    },
+    {
+      "stage": "completion",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "input_tokens": 1428,
+      "output_tokens": 18,
+      "elapsed_ms": 1247.022
+    },
+    {
+      "stage": "completion",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "input_tokens": 5031,
+      "output_tokens": 218,
+      "elapsed_ms": 3936.642
+    },
+    {
+      "stage": "completion",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "input_tokens": 1428,
+      "output_tokens": 18,
+      "elapsed_ms": 995.347
+    },
+    {
+      "stage": "completion",
+      "http_status": 200,
+      "model": "gpt-4o-mini-2024-07-18",
+      "input_tokens": 5031,
+      "output_tokens": 156,
+      "elapsed_ms": 3293.292
+    }
+  ],
+  "arms": [
+    {
+      "transport": "http",
+      "weather_calls": 1,
+      "tool_elapsed_ms": 1108.614,
+      "weather_evidence": {
+        "festival_id": "fst_000001",
+        "source": "kma",
+        "status": "ok",
+        "observed_at": "2026-12-21T04:00:00+00:00"
+      },
+      "weather_sha256": "1a682a83166e20783b733fc57e8410c2466af5f5d9883a8a9a81c583ccab6e56",
+      "answer_sha256": "c979e6bd53aa8439dd26329cbaba3bbb646dcc0c55cb8cbe5e06e873bbf39ac8",
+      "elapsed_ms": 6293.493
+    },
+    {
+      "transport": "mcp",
+      "weather_calls": 1,
+      "tool_elapsed_ms": 674.93,
+      "weather_evidence": {
+        "festival_id": "fst_000001",
+        "source": "kma",
+        "status": "ok",
+        "observed_at": "2026-12-21T04:00:00+00:00"
+      },
+      "weather_sha256": "1a682a83166e20783b733fc57e8410c2466af5f5d9883a8a9a81c583ccab6e56",
+      "answer_sha256": "f9cbe171f3c1067e6108f6f96426343c3b1e2d8a6f16a2e0ee5eadc286acee61",
+      "elapsed_ms": 4964.475
+    }
+  ],
+  "prompt_sha256": "4e871c8ff73d01d7afd46851064cf5a6eca94f93e9262102c1fa755f6f2f40d8",
+  "scope": "Festival runner only; not A06 queue or browser; single pair",
+  "same_weather_snapshot": true,
+  "model_attempts": 5,
+  "weather_attempts": 2,
+  "input_tokens": 12928,
+  "output_tokens": 412,
+  "estimated_usd": "0.0021864"
+}

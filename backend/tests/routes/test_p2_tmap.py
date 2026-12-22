@@ -263,3 +263,18 @@ def test_skips_malformed_itinerary_without_losing_valid_candidates() -> None:
 
     assert [candidate["candidate_id"] for candidate in result.candidates] == ["c1", "c2"]
     assert [candidate["duration_min"] for candidate in result.candidates] == [10, 11]
+
+
+def test_official_station_list_preserves_stop_order_and_ids() -> None:
+    payload = json.loads((FIXTURES / "tmap_seoul.json").read_text(encoding="utf-8"))
+    legs = payload["metaData"]["plan"]["itineraries"][0]["legs"]
+    leg_index, leg = next((i, leg) for i, leg in enumerate(legs) if leg.get("passStopList"))
+    stops = leg["passStopList"].pop("stations")
+    leg["passStopList"]["stationList"] = stops
+    with httpx2.Client(transport=httpx2.MockTransport(
+        lambda request: httpx2.Response(200, json=payload)
+    )) as http:
+        result = TmapClient(http).query(QUERY)
+    assert [stop["id"] for stop in result.candidates[0]["legs"][leg_index]["stops"]] == [
+        stop["stationID"] for stop in stops
+    ]

@@ -7,6 +7,7 @@ only candidates with the same missing-access pattern may be compared.
 from collections.abc import Mapping, Sequence
 from math import isfinite
 from typing import Any, Literal
+from api.services.route_decision_budget import checkpoint
 
 SCORE_VERSION = "crowd-v2"
 MIN_SIGNAL_COVERAGE = 0.60
@@ -77,6 +78,7 @@ def evaluate_crowd_v2(
 
     assessed = []
     for index, (candidate, duration) in enumerate(zip(original, durations, strict=True)):
+        checkpoint()
         candidate_id = ids[index]
         walk = walks.get(candidate_id)
         station = stations.get(candidate_id)

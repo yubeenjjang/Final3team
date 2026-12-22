@@ -354,12 +354,12 @@ def test_pdf_chat_uses_only_the_selected_passage_and_its_approved_source(monkeyp
 
     category = "accessibility"
     url = "https://example.test/official"
-    excerpt = "운영 여부는 확인되지 않았습니다.\n방문 전 주최 측에 문의하세요."
+    excerpt = "운영 여부는 확인되지 않았습니다."
     row = {
         "document_id": "fixture", "title": "편의시설 안내", "publisher": "팀", "authored_by": "team",
         "source_url": url, "basis_sources": [{"title": "공식 공지", "url": url}],
         "pdf_section": "K02-06 · PDF 2쪽", "chunk_source_urls": [url],
-        "content": f"K02-06 수유실\n- **안내:** {excerpt}",
+        "content": f"K02-06 수유실\n- **안내:** {excerpt}\n내부 검토용 메모는 공개하지 않습니다.",
     }
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ASSISTANT_RAG_EMBEDDING_VERSION", "fixture")

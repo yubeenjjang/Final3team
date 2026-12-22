@@ -1,0 +1,16 @@
+{
+  "source_files_unchanged": 751,
+  "result_sha256": "ad7a4823119e38c048ee7c3f1d98b71e56b56a951b6886af6c0eb6909c6dce4c",
+  "audit_sha256": "4fa9c9eb6612dcac29bd854ff6d2605296dc768c021a205c26938db72162602e",
+  "published_script_redaction": "local checkout path only; original SHA is in audit manifest",
+  "provider_endpoints": {
+    "getUltraSrtNcst": 1,
+    "getVilageFcst": 1
+  },
+  "actual_model_requests": 5,
+  "actual_weather_provider_requests": 2,
+  "cached_input_tokens": 6400,
+  "estimated_usd_without_cache_discount": "0.0021864",
+  "comparison_limit": "single ordered pair; HTTP cold provider cache then MCP warm cache; no latency superiority claim",
+  "estimated_usd_with_reported_cache_discount": "0.0017064"
+}
