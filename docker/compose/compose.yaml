@@ -108,6 +108,12 @@ services:
       ROUTE_PROVIDER: ${ROUTE_PROVIDER:-}
       ROUTE_TMAP_DAILY_LIMIT: ${ROUTE_TMAP_DAILY_LIMIT:-10}
       ROUTE_KAKAO_LOCAL_DAILY_LIMIT: ${ROUTE_KAKAO_LOCAL_DAILY_LIMIT:-1000}
+      KAKAO_ACCESS_WALK_ENABLED: ${KAKAO_ACCESS_WALK_ENABLED:-false}
+      ROUTE_KAKAO_WALK_DAILY_LIMIT: ${ROUTE_KAKAO_WALK_DAILY_LIMIT:-100}
+      ROUTE_STEP45_DATA_DIR: ${ROUTE_STEP45_DATA_DIR:-/app/noldaga-data/open_data/step45}
+      ROUTE_SDOT_LOCATIONS_FILE: ${ROUTE_SDOT_LOCATIONS_FILE:-/app/noldaga-data/sdot_source/seoul_sdot_sensor_locations_2025-11-13.xlsx}
+      ROUTE_TOPIS_ROAD_DATA_DIR: ${ROUTE_TOPIS_ROAD_DATA_DIR:-}
+      ROUTE_ROAD_SOURCE_DIR: ${ROUTE_ROAD_SOURCE_DIR:-}
       ROUTE_STORE: ${ROUTE_STORE:-}
       ROUTE_METRICS_ENABLED: "${ROUTE_METRICS_ENABLED:-false}"
       ROUTE_DETECTION_P95_MS: "${ROUTE_DETECTION_P95_MS:-}"
@@ -145,6 +151,8 @@ services:
       ASSISTANT_ALLOW_MOCK_DATA: ${ASSISTANT_ALLOW_MOCK_DATA:-}
       ASSISTANT_INTERNAL_API_BASE: http://127.0.0.1:8000/api/v1
       HEALING_LAB_ENABLED: ${HEALING_LAB_ENABLED:-false}
+      HEALING_R2_MAX_CONCURRENCY: ${HEALING_R2_MAX_CONCURRENCY:-4}
+      ROUTE_QUEUE_MAX: ${ROUTE_QUEUE_MAX:-50}
       HEALING_RUNS_DIR: /var/lib/noldaga/healing-runs
       CROWD_RECHECK_TOKEN: ${CROWD_RECHECK_TOKEN:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -158,6 +166,19 @@ services:
       - "127.0.0.1:${NOL_API_PORT:-8000}:8000"
     volumes:
       - nol-state:/var/lib/noldaga
+      # 원본 루트가 700이어도 non-root API가 읽도록 접근 가능한 하위 디렉터리만 마운트한다.
+      - type: bind
+        source: ${NOL_SDOT_CSV_DIR:-../../output}
+        target: /app/noldaga-data/open_data/step45
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NOL_SDOT_LOCATION_DIR:-../../output}
+        target: /app/noldaga-data/sdot_source
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       role-passwords:
         condition: service_completed_successfully

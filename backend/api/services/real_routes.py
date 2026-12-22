@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import hmac
 import json
 import logging
@@ -10,6 +11,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import lru_cache
 from math import inf
+from pathlib import Path
 from typing import Protocol
 
 from sqlalchemy import RowMapping
@@ -33,7 +35,12 @@ from api.repositories.route_store import TOKEN_TTL, RouteStore, stored_candidate
 from api.schemas.festivals import FestivalDetail
 from api.healing import metrics as route_metrics
 from api.healing.r2_runtime import (
-    ROUTE_QUEUE_TIMEOUT_CODE, ROUTE_QUEUE_TIMEOUT_MESSAGE, R2DistributedGate, R2QueueTimeoutError,
+    R2DistributedGate,
+    R2QueueTimeoutError,
+    ROUTE_OVERLOADED_CODE,
+    ROUTE_OVERLOADED_MESSAGE,
+    ROUTE_QUEUE_TIMEOUT_CODE,
+    ROUTE_QUEUE_TIMEOUT_MESSAGE,
 )
 from api.schemas.routes import Endpoint, FestivalEndpoint, RouteDirection, RoutePreference, RouteRequest, RouteStatus
 from api.services.api_call_status import CallResult, record_sync_result
@@ -56,6 +63,7 @@ from api.services.mock_routes import (
 )
 
 _SYNC_WAIT_S = 3
+_KAKAO_SYNC_WAIT_S = 8
 _REQUEST_LIMIT_S = 10
 _FLIGHT_LIMIT_S = 12
 _CACHE_TTL_S = 60
@@ -105,6 +113,12 @@ class _Failure:
 
 _UPSTREAM_ERROR = _Failure(*_FAILURES["async_unavailable"])
 _TIMEOUT = _Failure(*_FAILURES["async_timeout"], status="timed_out")
+_QUEUE_TIMEOUT = _Failure(
+    ROUTE_QUEUE_TIMEOUT_CODE, ROUTE_QUEUE_TIMEOUT_MESSAGE, True, status="timed_out", http_status=504,
+)
+_ROUTE_OVERLOADED = _Failure(
+    ROUTE_OVERLOADED_CODE, ROUTE_OVERLOADED_MESSAGE, True, status="rejected", http_status=503,
+)
 _SECONDARY_ONLY = _Failure(*_FAILURES["async_secondary_sync_only"])
 _QUOTA_EXCEEDED = _Failure(*_FAILURES["async_quota_exceeded"])
 _RESULT_EXPIRED = _Failure("ROUTE_RESULT_EXPIRED", "경로가 만료됐어요. 다시 조회해 주세요.", True)
@@ -135,6 +149,7 @@ class _TransitProvider(Protocol):
 
 class _KakaoProvider(_TransitProvider, Protocol):
     def search_place(self, query: str) -> tuple[float, float, str]: ...
+    def search_address(self, address: str) -> tuple[float, float]: ...
     def query_car(self, query: RouteQuery) -> ProviderResult: ...
 
 
@@ -148,7 +163,27 @@ class _CachedRoute:
     valid_until: datetime
     result: ProviderResult | None = field(repr=False)
     request_keys: set[str] = field(default_factory=set, repr=False)
+    nearby_by_id: dict[str, dict] = field(default_factory=dict, repr=False)
     db_route_ids: set[str] = field(default_factory=set, repr=False)
+    incidents: dict | None = field(default=None, repr=False)
+    incident_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
+
+
+@dataclass
+class _SecondarySelection:
+    token: str = field(repr=False)
+    valid_until: datetime
+    control_version: str
+    festival_id: str
+    candidates: list[dict[str, object]] = field(repr=False)
+    bus_legs: dict[str, list[dict[str, object]]] = field(repr=False)
+    subway_legs: dict[str, list[dict[str, object]]] = field(default_factory=dict, repr=False)
+    crowd_summary: dict[str, object] | None = field(default=None, repr=False)
+    crowd_status: str = "pending"
+    identification_task: asyncio.Task[None] | None = field(default=None, repr=False)
+    station_task: asyncio.Task[None] | None = field(default=None, repr=False)
+    incidents: dict | None = field(default=None, repr=False)
+    incident_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
 
 @dataclass
@@ -172,8 +207,11 @@ class _RouteRecord:
     route_key: str | None = None
     source_type: str = "fresh"
     control: ControlSnapshot = field(default_factory=ControlSnapshot)
+    nearby_crowd_decision: dict | None = field(default=None, repr=False)
     crowd_v2: dict[str, object] | None = field(default=None, repr=False)
+    crowd_status: str = "pending"
     run_id: str | None = None
+    kakao_sync: bool = False
 
 
 _RouteOutcome = _CachedRoute | ProviderResult | _Failure
@@ -182,6 +220,311 @@ _PrimaryResult = _CachedRoute | _Failure | ErrorKind
 
 def uses_real_routes() -> bool:
     return os.environ.get("ROUTE_PROVIDER") in {"real", "kakao_car"}
+
+
+# Each worker sets this after its startup preload. A failed public-data preload
+# must not trigger a second file read while holding a Kakao ProviderResult.
+_PUBLIC_CROWD_PRELOAD_READY = True
+
+
+def set_public_crowd_preload_ready(ready: bool) -> None:
+    global _PUBLIC_CROWD_PRELOAD_READY
+    _PUBLIC_CROWD_PRELOAD_READY = ready
+
+
+def _secondary_bus_catalog(folder: str):
+    # Reuse STEP 49's startup BIS catalog. A separate cache reparsed the same
+    # four CSVs on the first nearby request, consuming the Kakao sync window.
+    from api.services.route_step49_kakao_adapter import resolve_bis_catalog
+    return resolve_bis_catalog(folder)
+
+
+def _bus_catalog_if_available():
+    folder = os.environ.get("ROUTE_TOPIS_ROAD_DATA_DIR")
+    local = Path(__file__).resolve().parents[3] / "output" / "road_source"
+    if not folder and (local / "bus_routes.csv").exists():
+        folder = str(local)
+    try:
+        return _secondary_bus_catalog(folder) if folder else None
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def _diverse_supplement_targets(selected: dict, observed: dict, connected: set) -> list:
+    """Keep crowd-grade priority; use both modes when a grade offers them."""
+    from api.services.route_nearby_crowd import LEVELS
+
+    ranked = sorted(
+        ((key, value[0]) for key, value in selected.items()
+         if key in observed and key not in connected),
+        key=lambda item: (LEVELS.index(observed[item[0]][1]["level"]),
+                          item[1].get("distance_m", float("inf"))))
+    if not ranked:
+        return []
+    first = ranked[0]
+    first_level = observed[first[0]][1]["level"]
+    same_level = [item for item in ranked[1:]
+                  if observed[item[0]][1]["level"] == first_level]
+    second = next((item for item in same_level if item[0][0] != first[0][0]), None)
+    if second is None:
+        remaining = same_level or [item for item in ranked[1:]
+                                   if observed[item[0]][1]["level"] != first_level]
+        if remaining:
+            next_level = observed[remaining[0][0]][1]["level"]
+            second = next((item for item in remaining
+                           if observed[item[0]][1]["level"] == next_level
+                           and item[0][0] != first[0][0]), remaining[0])
+    return [first, second] if second is not None else [first]
+
+
+async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
+                           semaphore: asyncio.Semaphore, query: RouteQuery | None = None,
+                           service: "RealRouteService | None" = None) -> dict | None:
+    from api.services import route_nearby_crowd, seoul_crowd
+    from api.services.route_decision_budget import decision_budget, checkpoint
+    from api.services.route_station_population import DEFAULT_COLLECTION_TIMEOUT_S
+
+    if record.run_id is not None:
+        return None
+
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    progress: dict = {"stage": "preflight", "candidate_count": len(getattr(source, "candidates", ())),
+                      "timing_ms": {}, "evaluations": []}
+
+    def withheld(reason):
+        rows = list(progress.get("evaluations", []))
+        reasons = {}
+        for row in rows:
+            code = row.get("reason") or "in_progress"
+            reasons[code] = reasons.get(code, 0) + 1
+        return {"status": "insufficient", "reason": reason, "recommended_candidate_id": None,
+                "crowd_advantage": False, "evaluations": rows, "source": "서울시 실시간 도시데이터",
+                "timing_ms": {**progress.get("timing_ms", {}),
+                              "total": round((loop.time() - started) * 1000, 1)},
+                "diagnostics": {"stage": progress.get("stage"),
+                                "candidate_count": progress.get("candidate_count"),
+                                "facility_count": progress.get("facility_count", 0),
+                                "mapped_count": progress.get("mapped_count", 0),
+                                "observed_count": progress.get("observed_count", 0),
+                                "area_count": progress.get("area_count", 0),
+                                "citydata_error_count": progress.get("citydata_error_count", 0),
+                                "evaluated_count": len(rows), "failure_counts": reasons,
+                                "walk_targets": progress.get("walk_targets", []),
+                                "walk_api_calls": progress.get("walk_api_calls", 0),
+                                "transit_api_calls": progress.get("transit_api_calls", 0),
+                                "supplement_attempts": progress.get("supplement_attempts", []),
+                                "internal_error_code": reason.upper()}}
+
+    festival = record.festival
+    if festival is None or festival.region_code != "SEOUL":
+        return withheld("unsupported_region")
+    kakao = source.provider == "kakao"
+    if kakao and (record.accepted or not _PUBLIC_CROWD_PRELOAD_READY):
+        return withheld("insufficient_sync_time")
+    limit = record.deadline if record.accepted and not kakao else record.sync_deadline
+    deadline = min(limit - (0.80 if kakao else 0.45), loop.time() + DEFAULT_COLLECTION_TIMEOUT_S)
+    if loop.time() >= deadline:
+        return withheld("insufficient_sync_time")
+    try:
+        async with asyncio.timeout_at(deadline), semaphore:
+            with decision_budget(deadline):
+                catalog = None
+                if any(leg.get("mode") == "bus" for item in source.candidates for leg in item.get("legs", [])):
+                    catalog = await asyncio.to_thread(_bus_catalog_if_available)
+                from api.providers.kakao_walk import enrich_access_walks, _walk_leg_result
+                from api.services.route_nearby_facility import identify_facility, has_verified_festival_walk
+                from api.services.seoul_areas import point_distance_m
+                provider = service._kakao() if (service is not None and kakao) else None
+                enabled = (query is not None and query.defer_festival_walk
+                           and isinstance(provider, KakaoClient))
+                walk_used = 0
+                verified_walks: dict[tuple, dict] = {}
+
+                async def prepare_walks(rows):
+                    nonlocal walk_used
+                    if not enabled or not rows:
+                        return
+                    def enrich():
+                        return enrich_access_walks(
+                            rows, query.origin, query.destination, provider._get, service._quota,
+                            festival_side=query.festival_side,
+                            max_lookups=min(2 - walk_used, len(rows)))
+                    walk_used += await asyncio.to_thread(enrich)
+                    progress["walk_api_calls"] = walk_used
+
+                async def supplement(selected, observed, fastest):
+                    nonlocal walk_used
+                    if not enabled or source.provider != "kakao":
+                        return []
+                    origin, destination = query.origin, query.destination
+                    other = origin if record.direction == "visit" else destination
+                    connected = {
+                        (row["facility"]["mode"], row["facility"]["facility_id"])
+                        for row in progress["evaluations"] if row.get("level") is not None}
+                    targets = _diverse_supplement_targets(selected, observed, connected)
+                    attempts = progress.setdefault("supplement_attempts", [])
+                    accepted = []
+                    accepted_keys = set()
+                    for key, target in targets:
+                        checkpoint()
+                        attempt = {"facility_mode": key[0], "facility_id": key[1],
+                                   "reason": None, "transit_candidates": 0,
+                                   "facility_match_count": 0, "walk_attempts": 0,
+                                   "candidate_diagnostics": []}
+                        attempts.append(attempt)
+                        if loop.time() + 0.9 >= deadline:
+                            attempt["reason"] = "insufficient_sync_time"
+                            break
+                        if walk_used >= 2 and not verified_walks:
+                            attempt["reason"] = "walk_budget_exceeded"
+                            break
+                        target_point = target["lat"], target["lng"]
+                        targeted = RouteQuery(
+                            origin if record.direction == "visit" else target_point,
+                            target_point if record.direction == "visit" else destination,
+                            query.depart_at, query.festival_side, True)
+                        try:
+                            progress["transit_api_calls"] = progress.get("transit_api_calls", 0) + 1
+                            result = await asyncio.to_thread(
+                                service._query_provider, "kakao", targeted, deadline, loop.time)
+                        except ProviderError as error:
+                            attempt["reason"] = "transit_" + error.kind
+                            if error.kind in ("config", "quota", "bad_request"):
+                                break
+                            continue
+                        attempt["transit_candidates"] = len(result.candidates)
+                        if not result.candidates:
+                            attempt["reason"] = "no_route"
+                            continue
+                        for candidate in result.candidates:
+                            checkpoint()
+                            candidate_diag = {"candidate_id": candidate.get("candidate_id"),
+                                              "reason": None}
+                            attempt["candidate_diagnostics"].append(candidate_diag)
+                            facility = identify_facility(
+                                candidate, record.direction, festival.lat, festival.lng, catalog)
+                            if (facility.get("status") != "identified"
+                                    or (facility["mode"], facility["facility_id"]) != key):
+                                candidate_diag["reason"] = (
+                                    facility.get("reason") if facility.get("status") != "identified"
+                                    else "target_facility_mismatch")
+                                attempt["reason"] = "target_facility_mismatch"
+                                continue
+                            attempt["facility_match_count"] += 1
+                            legs = candidate.get("legs")
+                            if not isinstance(legs, list) or not legs:
+                                attempt["reason"] = "missing_legs"
+                                candidate_diag["reason"] = "missing_legs"
+                                continue
+                            end_leg = legs[-1] if record.direction == "visit" else legs[0]
+                            path = end_leg.get("path")
+                            if not isinstance(path, list) or len(path) < 2:
+                                attempt["reason"] = "missing_path"
+                                candidate_diag["reason"] = "missing_path"
+                                continue
+                            endpoint = path[-1] if record.direction == "visit" else path[0]
+                            if point_distance_m(*endpoint, *target_point) > 100:
+                                attempt["reason"] = "facility_endpoint_mismatch"
+                                candidate_diag["reason"] = "facility_endpoint_mismatch"
+                                continue
+                            walk_start, walk_end = (
+                                (tuple(endpoint), (festival.lat, festival.lng))
+                                if record.direction == "visit" else
+                                ((festival.lat, festival.lng), tuple(endpoint)))
+                            walk_key = (*walk_start, *walk_end)
+                            walk = verified_walks.get(walk_key)
+                            reason = None
+                            if walk is not None:
+                                candidate_diag["walk_source"] = "verified_request_cache"
+                            else:
+                                if walk_used >= 2:
+                                    attempt["reason"] = "walk_budget_exceeded"
+                                    candidate_diag["reason"] = "walk_budget_exceeded"
+                                    break
+                                if loop.time() + 0.35 >= deadline:
+                                    attempt["reason"] = "insufficient_sync_time"
+                                    candidate_diag["reason"] = "insufficient_sync_time"
+                                    break
+                                try:
+                                    if not service._quota.try_acquire("kakao_walk"):
+                                        attempt["reason"] = "walk_quota"
+                                        candidate_diag["reason"] = "walk_quota"
+                                        break
+                                    walk_used += 1
+                                    attempt["walk_attempts"] += 1
+                                    progress["walk_api_calls"] = walk_used
+                                    body = await asyncio.to_thread(
+                                        provider._get, "/v2/routing/walk",
+                                        {"start_x": walk_start[1], "start_y": walk_start[0],
+                                         "end_x": walk_end[1], "end_y": walk_end[0]})
+                                    walk, reason = _walk_leg_result(body, walk_start, walk_end)
+                                except ProviderError as error:
+                                    attempt["reason"] = "walk_" + error.kind
+                                    candidate_diag["reason"] = attempt["reason"]
+                                    if error.kind in ("config", "quota", "bad_request"):
+                                        return accepted
+                                    break
+                                if walk is not None:
+                                    verified_walks[walk_key] = dict(walk)
+                                    candidate_diag["walk_source"] = "api"
+                            if walk is None:
+                                attempt["reason"] = reason or "walk_unverified"
+                                candidate_diag["reason"] = attempt["reason"]
+                                # Preserve the other lookup for another facility.
+                                break
+                            # Every leg comes from a provider; only join proven endpoints.
+                            candidate["legs"] = (legs + [walk] if record.direction == "visit"
+                                                 else [walk] + legs)
+                            candidate["duration_min"] += walk["duration_min"]
+                            if type(candidate.get("walk_m")) is int:
+                                candidate["walk_m"] += walk["distance_m"]
+                            if type(candidate.get("distance_m")) is int:
+                                candidate["distance_m"] += walk["distance_m"]
+                            if (candidate["duration_min"] > fastest + 15
+                                    or candidate["duration_min"] > fastest * 1.30):
+                                attempt["reason"] = "detour_exceeded"
+                                candidate_diag["reason"] = "detour_exceeded"
+                                break
+                            if not has_verified_festival_walk(
+                                    candidate, record.direction, festival.lat, festival.lng,
+                                    facility, other):
+                                attempt["reason"] = "full_route_unverified"
+                                candidate_diag["reason"] = "full_route_unverified"
+                                break
+                            used_ids = {item["candidate_id"] for item in source.candidates + accepted}
+                            next_id = 1
+                            while "c" + str(next_id) in used_ids:
+                                next_id += 1
+                            candidate["candidate_id"] = "c" + str(next_id)
+                            accepted.append(candidate)
+                            accepted_keys.add(key)
+                            attempt["reason"] = "connected"
+                            candidate_diag["reason"] = "connected"
+                            break
+                        all_keys = connected | accepted_keys
+                        if (len(all_keys) >= 2 and
+                                len({observed[k][0].code for k in all_keys}) >= 2):
+                            break
+                    return accepted
+
+                decision = await route_nearby_crowd.compare_facility_first(
+                    source.candidates, record.direction, festival.lat, festival.lng, catalog,
+                    offload_mapping=True,
+                    departure_at=getattr(record, "depart_at", None),
+                    other_endpoint=(query.origin if record.direction == "visit" else query.destination)
+                    if query is not None else None,
+                    diagnostics=progress,
+                    walk_enricher=prepare_walks if enabled else None,
+                    extra_routes=supplement if enabled else None,
+                )
+                checkpoint()
+                return decision
+    except TimeoutError:
+        return withheld("insufficient_sync_time" if progress.get("stage") == "supplement"
+                        else "nearby_timeout")
+    except Exception:
+        return withheld("nearby_lookup_failed")
 
 
 def _stored_route_token(secret: bytes, route_id: str) -> str:
@@ -199,6 +542,7 @@ class RealRouteService:
         now: Callable[[], datetime] | None = None,
         store: RouteStore | None = None,
         controls: ControlReader | None = None,
+        r2_gate: R2DistributedGate | None = None,
     ) -> None:
         self._tmap = tmap
         self._kakao = kakao
@@ -210,12 +554,15 @@ class RealRouteService:
         self._secret = secret.encode() if secret else _STARTUP_SECRET
         self._store = store
         self._controls = controls
-        self._r2_gate = R2DistributedGate()
+        self._r2_gate = r2_gate if r2_gate is not None else R2DistributedGate()
         self._records: dict[str, _RouteRecord] = {}
         self._request_keys: dict[str, _RouteRecord] = {}
         self._cache: dict[str, _CachedRoute] = {}
         self._db_match_results: dict[str, _CachedRoute] = {}
+        self._secondary_selections: dict[str, _SecondarySelection] = {}
         self._flights: dict[str, asyncio.Task[_PrimaryResult]] = {}
+        self._crowd_tasks: dict[str, asyncio.Task[None]] = {}
+        self._crowd_semaphore = asyncio.Semaphore(4)
 
     async def create_route(
         self, direction: RouteDirection, request: RouteRequest, body: dict[str, object],
@@ -230,9 +577,18 @@ class RealRouteService:
 
         control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
         record = self._request_keys.get(request_key)
+        # Never reuse a transient unavailable/secondary-only failure on retry.
+        if (record is not None and record.task is None and record.failure is not None
+                and record.failure.status == "unavailable" and run_id is None):
+            self._request_keys.pop(request_key, None)
+            self._records.pop(record.route_id, None)
+            record = None
         if record is None:
             if run_id is not None:
                 self._validate_mode(request)
+            if not await self._claim_request_key(request_key, body_hash):
+                raise ApiError(409, "ROUTE_REQUEST_IN_PROGRESS",
+                               "같은 요청 ID가 다른 작업자에서 이미 처리되고 있어요.")
             record = self._register(direction, request, request_key, body_hash, control, run_id=run_id)
         elif record.run_id != run_id:
             raise ApiError(403, "FORBIDDEN", "이 경로 요청에 접근할 수 없어요.")
@@ -242,6 +598,22 @@ class RealRouteService:
             return 200, self._control_changed(record.route_id, request.festival_id, control)
         return await self._submit_registered(record, request)
 
+    async def _claim_request_key(self, request_key: str, body_hash: str) -> bool:
+        """A bounded cross-worker guard for memory-backed requests."""
+        try:
+            from shared.redis import get_redis
+            redis = get_redis()
+            if redis is None:
+                return True
+            claimed = await redis.set(f"noldaga:route:request:{request_key}", body_hash,
+                                      ex=600, nx=True)
+            return bool(claimed)
+        except Exception:
+            # Redis loss must not silently permit duplicate paid provider calls.
+            if os.environ.get("REDIS_URL"):
+                raise ApiError(503, "ROUTE_DEDUP_UNAVAILABLE", "경로 중복 호출 방지 상태를 확인할 수 없어요.", True)
+            return True
+
     @staticmethod
     def _validate_mode(request: RouteRequest) -> None:
         if os.environ.get("ROUTE_PROVIDER") == "kakao_car" and request.travel_mode not in {"car", "taxi"}:
@@ -250,18 +622,21 @@ class RealRouteService:
     async def _submit_registered(
         self, record: _RouteRecord, request: RouteRequest,
     ) -> tuple[int, dict[str, object]]:
-        if record.run_id is not None:
-            record.accepted = True
-            return 202, self._accepted_payload(record.direction, record.route_id)
         secondary = None
         task = record.task
         if task is not None and not record.accepted:
             remaining = max(0, record.sync_deadline - asyncio.get_running_loop().time())
             done, _ = await asyncio.wait((task,), timeout=remaining)
+            if not done and record.kakao_sync:
+                remaining = max(0, record.sync_deadline - asyncio.get_running_loop().time())
+                done, _ = await asyncio.wait((task,), timeout=remaining)
             if done:
                 secondary = task.result()
             else:
                 record.accepted = True
+
+        if record.run_id is not None and not record.kakao_sync:
+            record.accepted = True
 
         if record.accepted:
             return 202, self._accepted_payload(record.direction, record.route_id, record.access_token)
@@ -270,10 +645,20 @@ class RealRouteService:
             control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
             if record.control.version != control.version:
                 return 200, self._control_changed(record.route_id, request.festival_id, control)
-            return 200, self._ready_payload(record, request, result)
+            payload = self._ready_payload(record, request, result)
+            if isinstance(result, ProviderResult) and result.provider == "kakao":
+                record.crowd_v2 = None
+                record.nearby_crowd_decision = None
+            return 200, payload
         failure = record.failure
         if failure is not None and failure.http_status != 200:
-            raise ApiError(failure.http_status, failure.code, failure.message, failure.retryable)
+            raise ApiError(
+                failure.http_status,
+                failure.code,
+                failure.message,
+                failure.retryable,
+                retry_after=1 if failure.code == ROUTE_OVERLOADED_CODE else None,
+            )
         return 200, self._status_payload(record)
 
     async def get_route_response(
@@ -301,6 +686,199 @@ class RealRouteService:
         cached = self._db_match_results.get(route_id)
         result = self._live_result(cached) if cached is not None else None
         return result.candidates if result is not None else None
+
+    def departure_at_for_selection(self, route_id: str) -> datetime | None:
+        record = self._records.get(route_id)
+        return record.depart_at if record is not None else None
+
+    def _incident_entry(self, route_id: str):
+        record = self._records.get(route_id)
+        entry = (self._secondary_selections.get(route_id) or self._db_match_results.get(route_id)
+                 or (record.cached if record else None))
+        return entry if entry and self._now() < entry.valid_until else None
+
+    async def prepare_return_incidents(self, body, store):
+        """Called only for a ready POST or authorized poll, before geometry is discarded."""
+        from api.services.route_traffic_context import prepare_incidents
+
+        entry = self._incident_entry(body["route_request_id"])
+        if entry is None:
+            return
+        async with entry.incident_lock:
+            if entry.incidents is None:
+                entry.incidents = await prepare_incidents(body["route_candidates"], store, now=self._now())
+
+    def selected_return_incidents(self, route_id, candidate_id):
+        from api.services.route_traffic_context import selected_incidents
+
+        entry = self._incident_entry(route_id)
+        reference = (entry.incidents or {}).get(candidate_id) if entry else None
+        return selected_incidents(reference, now=self._now())
+
+    def has_secondary_selection(self, route_id: str) -> bool:
+        entry = self._secondary_selections.get(route_id)
+        return entry is not None and self._now() < entry.valid_until
+
+    async def secondary_selection(self, route_id: str, access_token: str | None, candidate_id: str, *, reference_only: bool = False) -> tuple[dict[str, object], dict[str, list[dict[str, object]]], dict[str, list[dict[str, object]]]] | None:
+        entry = self._secondary_selections.get(route_id)
+        if entry is None:
+            return None
+        if not access_token:
+            raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰을 보내 주세요.")
+        if not secrets.compare_digest(access_token.encode(), entry.token.encode()):
+            raise ApiError(403, "FORBIDDEN", "이 경로를 조회할 수 없는 토큰입니다.")
+        if self._now() >= entry.valid_until:
+            self._secondary_selections.pop(route_id, None)
+            raise ApiError(410, "ROUTE_RESULT_EXPIRED", "선택 후보 정보가 만료됐어요. 경로를 다시 찾아 주세요.")
+        if entry.control_version != self._control_snapshot(entry.festival_id).version:
+            raise ApiError(409, CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE)
+        selected = next((c for c in entry.candidates if c.get("candidate_id") == candidate_id), None)
+        if selected is None:
+            raise ApiError(404, "ROUTE_CANDIDATE_NOT_FOUND", "선택한 경로 후보를 찾을 수 없어요.")
+        legs = selected.get("legs") or []
+        buses = [i for i, leg in enumerate(legs) if leg.get("mode") == "bus"]
+        tasks = []
+        if not reference_only:
+            if buses and entry.identification_task is not None:
+                tasks.append(entry.identification_task)
+            if any(leg.get("mode") == "subway" for leg in legs) and entry.station_task is not None:
+                tasks.append(entry.station_task)
+        if tasks:
+            # Keep the shared tasks alive for other selections, even on timeout.
+            await asyncio.wait(tasks, timeout=8)
+        identities = entry.bus_legs
+        if buses and not reference_only and candidate_id not in identities:
+            identities = {candidate_id: [{"leg_index": i, "status": "unobserved",
+                                         "reason": "bis_identification_pending"} for i in buses]}
+        if self._now() >= entry.valid_until:
+            self._secondary_selections.pop(route_id, None)
+            raise ApiError(410, "ROUTE_RESULT_EXPIRED", "선택 후보 정보가 만료됐어요. 경로를 다시 찾아 주세요.")
+        body: dict[str, object] = {
+            "route_request_id": route_id, "route_status": "ready", "direction": "return",
+            "provider": "kakao", "provider_tier": "secondary", "is_mock": False,
+            "route_candidates": entry.candidates, "festival_id": entry.festival_id,
+        }
+        from api.services.route_crowding import attach_v2_response
+        body["crowd_status"] = entry.crowd_status
+        if entry.crowd_summary is None:
+            body["score_version"] = "crowd-v2"
+            return body, identities, entry.subway_legs
+        return attach_v2_response(body, entry.crowd_summary), identities, entry.subway_legs
+
+    def _remember_secondary(self, record: _RouteRecord, result: ProviderResult) -> None:
+        # 공급자 원문·사용자 입력은 저장하지 않는다. 버스 선형은 비동기 식별 작업에서만 잠깐 사용한다.
+        summaries: list[dict[str, object]] = []
+        bus_inputs: dict[str, list[tuple[int, dict[str, object]]]] = {}
+        subway_inputs: dict[str, list[tuple[int, dict[str, object]]]] = {}
+        for candidate in result.candidates:
+            fields = ("candidate_id", "summary", "duration_min", "distance_m", "walk_m",
+                      "walk_m_scope", "transfers", "fare_krw", "service_running")
+            summary = {key: candidate[key] for key in fields if key in candidate}
+            legs = candidate.get("legs") if isinstance(candidate.get("legs"), list) else []
+            summary["legs"] = [{key: leg[key] for key in ("mode", "line", "duration_min", "distance_m") if key in leg}
+                               for leg in legs if isinstance(leg, dict)]
+            for compact, original in zip(summary["legs"], (x for x in legs if isinstance(x, dict))):
+                if compact.get("mode") != "subway":
+                    continue
+                stops = original.get("stops")
+                if isinstance(stops, list):
+                    compact["stops"] = [{"name": stop.get("name")} for stop in stops if isinstance(stop, dict)]
+                for key in ("onboard_direction", "boarding_at", "boarding_window_start",
+                            "boarding_window_end", "service_day_kind", "holiday_status"):
+                    if key in original:
+                        compact[key] = original[key]
+            summaries.append(summary)
+            bus_inputs[str(candidate["candidate_id"])] = [
+                (index, {key: leg[key] for key in ("mode", "line", "stops", "path") if key in leg})
+                for index, leg in enumerate(legs) if isinstance(leg, dict) and leg.get("mode") == "bus"
+            ]
+            subway_inputs[str(candidate["candidate_id"])] = [
+                (index, {key: leg[key] for key in ("line", "stops") if key in leg})
+                for index, leg in enumerate(legs) if isinstance(leg, dict) and leg.get("mode") == "subway"
+            ]
+        entry = _SecondarySelection(
+            record.access_token, self._now() + timedelta(seconds=_CACHE_TTL_S),
+            record.control.version, record.festival_id, summaries, {},
+            crowd_summary=None if result.provider == "kakao" else record.crowd_v2,
+            crowd_status="expired" if result.provider == "kakao" else record.crowd_status,
+        )
+        self._secondary_selections[record.route_id] = entry
+        if any(bus_inputs.values()):
+            entry.identification_task = asyncio.create_task(self._resolve_secondary_bus(entry, bus_inputs))
+        if any(subway_inputs.values()):
+            entry.station_task = asyncio.create_task(self._resolve_secondary_stations(entry, subway_inputs))
+        # 메모리 항목 수를 제한한다. 만료된 항목은 다음 요청에서 정리한다.
+        if len(self._secondary_selections) > 256:
+            expired = [key for key, value in self._secondary_selections.items() if self._now() >= value.valid_until]
+            for key in expired:
+                self._secondary_selections.pop(key, None)
+            if len(self._secondary_selections) > 256:
+                self._secondary_selections.pop(next(iter(self._secondary_selections)))
+
+    async def _resolve_secondary_bus(
+        self, entry: _SecondarySelection, bus_inputs: dict[str, list[tuple[int, dict[str, object]]]],
+    ) -> None:
+        from api.services.bus_route_identity import identify_bus_leg
+        from api.services.access_connection_points import verified_bus_points
+
+        def resolve():
+            catalog = _bus_catalog_if_available() if any(bus_inputs.values()) else None
+            verified: dict[str, list[dict[str, object]]] = {}
+            for candidate_id, legs in bus_inputs.items():
+                resolved = []
+                for index, leg in legs:
+                    identity = identify_bus_leg(leg, catalog) if catalog is not None else {
+                        "status": "unobserved", "reason": "bis_catalog_unavailable"}
+                    stop_ids = identity.get("stop_ids", [])
+                    connection = (verified_bus_points(leg, identity, Path(folder), catalog)
+                                  if catalog is not None and folder and identity["status"] == "identified"
+                                  else {"status": "unconfirmed", "reason": "bis_identity_unverified", "points": []})
+                    resolved.append({"leg_index": index, "status": identity["status"],
+                                     "reason": identity.get("reason"), "route_id": identity.get("route_id"),
+                                     "board_stop_id": identity.get("board_stop_id"),
+                                     "next_stop_id": stop_ids[1] if len(stop_ids) > 1 else None,
+                                     "alight_stop_id": identity.get("alight_stop_id"),
+                                     "basis": identity.get("basis"),
+                                     "connection_status": connection["status"],
+                                     "connection_reason": connection["reason"],
+                                     "connection_points": connection["points"]})
+                verified[candidate_id] = resolved
+            return verified
+
+        try:
+            entry.bus_legs = await asyncio.to_thread(resolve)
+        except Exception:
+            entry.bus_legs = {
+                candidate_id: [{"leg_index": index, "status": "unobserved",
+                                "reason": "bis_identification_failed"} for index, _ in legs]
+                for candidate_id, legs in bus_inputs.items()
+            }
+        finally:
+            bus_inputs.clear()
+
+    async def _resolve_secondary_stations(self, entry: _SecondarySelection, subway_inputs: dict) -> None:
+        from api.services.access_connection_points import default_data_folder, subway_entrance_points
+
+        def resolve():
+            subway_verified: dict[str, list[dict[str, object]]] = {}
+            exit_folder = default_data_folder()
+            for candidate_id, legs in subway_inputs.items():
+                resolved = []
+                for index, leg in legs:
+                    stops = leg.get("stops")
+                    for role, stop in (("board", stops[0]), ("alight", stops[-1])) if isinstance(stops, list) and len(stops) >= 2 else ():
+                        connection = subway_entrance_points(stop, leg.get("line"), exit_folder)
+                        resolved.append({"mode": "subway", "leg_index": index, "role": role,
+                                         **connection})
+                subway_verified[candidate_id] = resolved
+            return subway_verified
+
+        try:
+            entry.subway_legs = await asyncio.to_thread(resolve)
+        except Exception:
+            entry.subway_legs = {}
+        finally:
+            subway_inputs.clear()
 
     def get_route(
         self, direction: RouteDirection, route_id: str, access_token: str | None
@@ -472,33 +1050,43 @@ class RealRouteService:
                     query = await self._resolve_query(record)
                     result = await self._find_route(record, query)
         except R2QueueTimeoutError:
-            result = _Failure(ROUTE_QUEUE_TIMEOUT_CODE, ROUTE_QUEUE_TIMEOUT_MESSAGE, True, status="timed_out")
+            result = _QUEUE_TIMEOUT
         except TimeoutError:
             result = _TIMEOUT
         except DBPoolTimeout:
             result = _DB_BUSY
         except ApiError as error:
-            result = _Failure(error.code, error.message, error.retryable, http_status=error.status)
+            if error.code == ROUTE_OVERLOADED_CODE:
+                result = _ROUTE_OVERLOADED
+            else:
+                result = _Failure(error.code, error.message, error.retryable, http_status=error.status)
         except ProviderError as error:
             result = _PROVIDER_FAILURES.get(error.kind, _UPSTREAM_ERROR)
         except Exception:
             result = _UPSTREAM_ERROR
 
-        if record.direction == "return":
-            source = result.result if isinstance(result, _CachedRoute) else result if isinstance(result, ProviderResult) else None
-            if source is not None:
-                try:
-                    record.crowd_v2 = await self._collect_crowd_v2(record, source)
-                except Exception:
-                    from api.services import route_crowding
-                    from api.services.route_crowding_v2 import evaluate_crowd_v2
-                    record.crowd_v2 = route_crowding.v2_response_summary({
-                        **evaluate_crowd_v2(source.candidates, [], []),
-                        "reason": "population_collection_failed",
-                    })
+        source = result.result if isinstance(result, _CachedRoute) else result if isinstance(result, ProviderResult) else None
+        if source is not None:
+            record.nearby_crowd_decision = await _nearby_decision(
+                record, source, self._crowd_semaphore, query, self)
+            if record.nearby_crowd_decision is not None:
+                decided_at = datetime.now(KST)
+                record.nearby_crowd_decision = {
+                    **record.nearby_crowd_decision,
+                    "decided_at": decided_at.isoformat(),
+                    "valid_until": (decided_at + timedelta(seconds=_CACHE_TTL_S)).isoformat(),
+                }
+
+        if record.direction == "return" and source is not None:
+            # Facility-first CityData is the sole crowd decision. Legacy v2
+            # fallback and follow-up collection are disabled.
+            record.crowd_status = "not_applicable"
 
         if self._store is not None:
-            if record.direction == "return" and isinstance(result, _CachedRoute) and self._live_result(result) is not None:
+            if (record.direction == "return" or record.nearby_crowd_decision is not None) and (
+                    isinstance(result, _CachedRoute) and self._live_result(result) is not None):
+                if record.nearby_crowd_decision is not None:
+                    result.nearby_by_id[record.route_id] = record.nearby_crowd_decision
                 result.db_route_ids.add(record.route_id)
                 self._db_match_results[record.route_id] = result
             try:
@@ -510,7 +1098,11 @@ class RealRouteService:
                 result = _DB_UNAVAILABLE
 
         # 카카오 본문은 대기 중인 접수 응답에만 넘긴다.
-        record.accepted |= asyncio.get_running_loop().time() >= record.sync_deadline
+        record.accepted |= (asyncio.get_running_loop().time() >= record.sync_deadline and
+                            not (isinstance(result, ProviderResult) and result.provider == "kakao"))
+        if record.accepted and isinstance(result, ProviderResult) and result.provider == "kakao":
+            record.crowd_v2 = None
+            record.nearby_crowd_decision = None
         record.updated_at = self._now()
         record.task = None
         # 메모리 모드에서는 A05의 유효한 TMAP 응답을 만드는 동안만 원문을 보관한다.
@@ -525,23 +1117,140 @@ class RealRouteService:
         if isinstance(result, ProviderResult):
             record.failure = _SECONDARY_ONLY
             if not record.accepted:
+                if record.direction == "return" and result.provider == "kakao":
+                    self._remember_secondary(record, result)
                 return result
         else:
             record.failure = result
-            if self._store is None and result.http_status != 200 and not record.accepted:
+            if self._store is None and result.http_status != 200 and not record.accepted and record.run_id is None:
                 del self._records[record.route_id]
                 del self._request_keys[record.request_key]
         return None
 
-    async def _collect_crowd_v2(self, record: _RouteRecord, source: ProviderResult) -> dict[str, object]:
+    async def _run_crowd_followup(self, record: _RouteRecord, source: ProviderResult) -> None:
+        try:
+            async with self._crowd_semaphore:
+                record.crowd_v2 = await self._collect_crowd_v2(record, source)
+                record.crowd_status = "ready"
+        except asyncio.CancelledError:
+            record.crowd_status = "expired"
+            raise
+        except Exception:
+            from api.services import route_crowding
+            from api.services.route_crowding_v2 import evaluate_crowd_v2
+            record.crowd_v2 = await asyncio.to_thread(
+                route_crowding.v2_response_summary,
+                {
+                    **evaluate_crowd_v2(source.candidates, [], []),
+                    "reason": "population_collection_failed",
+                },
+            )
+            record.crowd_status = "failed"
+        finally:
+            self._crowd_tasks.pop(record.route_id, None)
+            entry = self._secondary_selections.get(record.route_id)
+            if entry is not None and self._now() < entry.valid_until:
+                entry.crowd_summary = record.crowd_v2
+                entry.crowd_status = record.crowd_status
+            if source.provider != "kakao":
+                await self._store_crowd_redis(record.route_id, record.crowd_status, record.crowd_v2,
+                                              token=record.access_token, provider=source.provider)
+
+    async def _register_crowd_redis(self, record: _RouteRecord, source: ProviderResult) -> None:
+        try:
+            from shared.redis import get_redis
+            redis = get_redis()
+            if redis is None:
+                return
+            if source.provider == "kakao":
+                return
+            data = {"crowd_status": "pending", "crowd_v2": None, "provider": source.provider,
+                    "token_hash": hashlib.sha256(record.access_token.encode()).hexdigest(),
+                    "festival_id": record.festival_id, "control_version": record.control.version}
+            await redis.set(f"noldaga:route:crowd:{record.route_id}",
+                            json.dumps(data, ensure_ascii=False), ex=_CACHE_TTL_S, nx=True)
+        except Exception:
+            pass
+
+    async def _load_crowd_redis(self, route_id: str) -> dict[str, object] | None:
+        try:
+            from shared.redis import get_redis
+            redis = get_redis()
+            if redis is not None:
+                raw = await redis.get(f"noldaga:route:crowd:{route_id}")
+                if raw:
+                    data = json.loads(raw)
+                    if isinstance(data, dict):
+                        return data
+        except Exception:
+            pass
+        return None
+
+    async def _store_crowd_redis(self, route_id: str, crowd_status: str, crowd_v2: dict[str, object] | None,
+                                 *, token: str | None = None, provider: str) -> None:
+        if provider == "kakao":
+            return
+        try:
+            from shared.redis import get_redis
+            redis = get_redis()
+            if redis is not None:
+                key = f"noldaga:route:crowd:{route_id}"
+                if token is None:
+                    return
+                script = """local raw=redis.call('GET',KEYS[1]); if not raw then return 0 end
+local state=cjson.decode(raw); if state.crowd_status~='pending' or state.token_hash~=ARGV[1] then return 0 end
+state.crowd_status=ARGV[2]; state.crowd_v2=cjson.decode(ARGV[3]);
+redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
+                await redis.eval(script, 1, key, hashlib.sha256(token.encode()).hexdigest(),
+                                 crowd_status, json.dumps(crowd_v2, ensure_ascii=False, default=str))
+        except Exception:
+            pass
+
+    async def crowd_followup_response(self, route_id: str, access_token: str | None) -> dict[str, object]:
+        if not access_token:
+            raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰을 보내 주세요.")
+        entry = self._secondary_selections.get(route_id)
+        if entry is not None:
+            if not secrets.compare_digest(access_token.encode(), entry.token.encode()):
+                raise ApiError(403, "FORBIDDEN", "이 경로를 조회할 수 없는 토큰입니다.")
+            if self._now() >= entry.valid_until:
+                raise ApiError(410, "ROUTE_RESULT_EXPIRED", "혼잡 조회가 만료됐어요.")
+            if entry.control_version != self._control_snapshot(entry.festival_id).version:
+                raise ApiError(409, CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE)
+            record = self._records.get(route_id)
+            status = entry.crowd_status if entry.crowd_status == "expired" and entry.crowd_summary is None else (
+                record.crowd_status if record else entry.crowd_status)
+            summary = entry.crowd_summary
+        else:
+            data = await self._load_crowd_redis(route_id)
+            if data is None:
+                raise ApiError(410, "ROUTE_RESULT_EXPIRED", "혼잡 조회가 만료됐어요.")
+            if data.get("provider") == "kakao" or data.get("provider") is None:
+                raise ApiError(410, "ROUTE_RESULT_EXPIRED", "혼잡 조회가 만료됐어요.")
+            if not secrets.compare_digest(hashlib.sha256(access_token.encode()).hexdigest(),
+                                          str(data.get("token_hash", ""))):
+                raise ApiError(403, "FORBIDDEN", "이 경로를 조회할 수 없는 토큰입니다.")
+            if data.get("control_version") != self._control_snapshot(str(data.get("festival_id"))).version:
+                raise ApiError(409, CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE)
+            status, summary = data.get("crowd_status"), data.get("crowd_v2")
+        public = {"route_request_id": route_id, "route_status": "ready", "crowd_status": status}
+        if status in {"ready", "failed"} and isinstance(summary, dict):
+            public.update(summary)
+        return public
+
+    async def _collect_crowd_v2(
+        self, record: _RouteRecord, source: ProviderResult, *,
+        inline_summary: bool = False, collection_budget: float | None = None,
+    ) -> dict[str, object]:
         from api.services import route_crowding
         from api.services.route_crowding_v2 import evaluate_crowd_v2
+        from api.services.route_station_population import DEFAULT_COLLECTION_TIMEOUT_S
 
         loop = asyncio.get_running_loop()
         began = loop.time()
         deadline = record.sync_deadline if began < record.sync_deadline and not record.accepted else record.deadline
         remaining = max(0.0, deadline - began - 0.15)  # leave response/persistence headroom
-        budget = min(2.0, remaining)
+        budget = min(DEFAULT_COLLECTION_TIMEOUT_S, remaining) if collection_budget is None else min(collection_budget, remaining)
         comparison: dict[str, object]
         if record.festival is None or record.festival.region_code != "SEOUL":
             comparison = {**evaluate_crowd_v2(source.candidates, [], []), "reason": "unsupported_region"}
@@ -551,12 +1260,17 @@ class RealRouteService:
             try:
                 comparison = await route_crowding.collect_v2_comparison(
                     source.candidates, provider=source.provider, timeout_s=budget,
+                    **({"decision_deadline": record.sync_deadline - 0.30} if inline_summary else {}),
                 )
             except Exception:
                 comparison = {**evaluate_crowd_v2(source.candidates, [], []), "reason": "population_collection_failed"}
-        summary = route_crowding.v2_response_summary(comparison)
+        if inline_summary and loop.time() >= record.sync_deadline - 0.80:
+            raise TimeoutError("crowd_decision_start_budget_exhausted")
+        summary = (route_crowding.v2_response_summary(
+            comparison, decision_deadline=record.sync_deadline - 0.30) if inline_summary
+                   else await asyncio.to_thread(route_crowding.v2_response_summary, comparison))
         diagnostics = dict(summary.get("crowd_collection_diagnostics", {}))
-        diagnostics.update(route_lookup_elapsed_ms=round((began - (record.sync_deadline - _SYNC_WAIT_S)) * 1000, 1),
+        diagnostics.update(route_lookup_elapsed_ms=round((began - (record.deadline - _REQUEST_LIMIT_S)) * 1000, 1),
                            crowd_elapsed_ms=round((loop.time() - began) * 1000, 1),
                            crowd_time_budget_ms=round(budget * 1000, 1),
                            response_reserve_ms=150.0)
@@ -574,7 +1288,11 @@ class RealRouteService:
         record.festival = festival
         origin = await self._coordinates(request.origin, festival)
         destination = await self._coordinates(request.destination, festival)
-        return RouteQuery(origin, destination, record.depart_at)
+        from api.services import seoul_crowd
+        deferred = (festival.region_code == "SEOUL" and seoul_crowd.uses_real_crowd()
+                    and record.run_id is None)
+        return RouteQuery(origin, destination, record.depart_at,
+                          "last" if record.direction == "visit" else "first", deferred)
 
     @staticmethod
     def _validate_festival(request: RouteRequest, festival: FestivalDetail | None) -> None:
@@ -596,15 +1314,46 @@ class RealRouteService:
         try:
             lat, lng, _ = await asyncio.to_thread(self._search_place, endpoint.query)
         except ProviderError as error:
+            if error.kind == "ambiguous_address":
+                raise ApiError(400, "ROUTE_INVALID", "여러 주소가 검색되었어요. 시·구를 함께 입력해 주세요.") from None
             if error.kind in ("no_result", "bad_request"):
                 raise ApiError(400, "ROUTE_INVALID", "목적지를 찾을 수 없어요") from None
             raise
         return lat, lng
 
+    @staticmethod
+    def _looks_like_address(query: str) -> bool:
+        import re
+        normalized = " ".join(query.split())
+        return bool(
+            re.search(r"[가-힣0-9]+(?:대로|로|길)\s+\d+(?:-\d+)?(?:\s|$)", normalized)
+            or re.search(r"[가-힣]+(?:동|읍|면|리|가)\s+(?:산\s*)?\d+(?:-\d+)?(?:\s|$)", normalized)
+        )
+
     def _search_place(self, query: str) -> tuple[float, float, str]:
         if not self._quota.try_acquire("kakao_local"):
             raise ProviderError("quota", "kakao")
-        return self._kakao().search_place(query)
+        provider = self._kakao()
+        prefer_address = self._looks_like_address(query) and hasattr(provider, "search_address")
+        if prefer_address:
+            try:
+                lat, lng = provider.search_address(query)
+                return lat, lng, query
+            except ProviderError as error:
+                if error.kind != "no_result":
+                    raise
+            if not self._quota.try_acquire("kakao_local"):
+                raise ProviderError("quota", "kakao")
+            return provider.search_place(query)
+        try:
+            return provider.search_place(query)
+        except ProviderError as error:
+            if error.kind != "no_result" or not hasattr(provider, "search_address"):
+                raise
+        if not self._quota.try_acquire("kakao_local"):
+            raise ProviderError("quota", "kakao")
+        lat, lng = provider.search_address(query)
+        return lat, lng, query
 
     def _route_key(self, record: _RouteRecord, query: RouteQuery, provider: ProviderName) -> str:
         request = record.request
@@ -654,7 +1403,11 @@ class RealRouteService:
             observation = route_metrics.current_observation()
             if observation is not None:
                 observation.emit("shared")
-        outcome = await asyncio.shield(flight)
+        if record.source_type == "shared":
+            with route_metrics.timed("shared_upstream_wait"):
+                outcome = await asyncio.shield(flight)
+        else:
+            outcome = await asyncio.shield(flight)
         if isinstance(outcome, str):
             return await self._fallback(record, query, outcome)
         return outcome
@@ -709,6 +1462,9 @@ class RealRouteService:
         if loop.time() >= sync_deadline:
             return _SECONDARY_ONLY
         # 카카오 결과는 각 요청의 동기 응답에서만 제공한다.
+        record.kakao_sync = True
+        record.sync_deadline = min(record.deadline, record.deadline - _REQUEST_LIMIT_S + _KAKAO_SYNC_WAIT_S)
+        sync_deadline = record.sync_deadline
         record.route_key = self._route_key(record, query, "kakao")
         record.source_type = "fresh"
         try:
@@ -747,12 +1503,15 @@ class RealRouteService:
 
     def _expire_cache(self, cached: _CachedRoute) -> None:
         cached.result = None
+        cached.incidents = None
         for request_key in cached.request_keys:
             self._request_keys[request_key].request = None
+            self._request_keys[request_key].nearby_crowd_decision = None
         cached.request_keys.clear()
         for route_id in cached.db_route_ids:
             self._db_match_results.pop(route_id, None)
         cached.db_route_ids.clear()
+        cached.nearby_by_id.clear()
         if self._cache.get(cached.key) is cached:
             del self._cache[cached.key]
 
@@ -785,6 +1544,7 @@ class RealRouteService:
                     "evidence": json.dumps({
                         "notices": result.notices, "control_version": record.control.version,
                         "crowd_v2": record.crowd_v2,
+                        "nearby_crowd_decision": record.nearby_crowd_decision,
                     }, ensure_ascii=False),
                     "route_hash": self._private_hash("result", candidates),
                     "source_type": record.source_type,
@@ -868,6 +1628,8 @@ class RealRouteService:
                 "score_version": None,
                 "notices": control.apply_to(notices, request["festival_id"]),
             })
+            if isinstance(evidence.get("nearby_crowd_decision"), dict):
+                payload["nearby_crowd_decision"] = evidence["nearby_crowd_decision"]
             if direction == "return" and isinstance(evidence.get("crowd_v2"), dict):
                 from api.services.route_crowding import attach_v2_response
                 payload = attach_v2_response(payload, evidence["crowd_v2"])
@@ -956,9 +1718,23 @@ class RealRouteService:
             "notices": record.control.apply_to(notices, festival.festival_id),
             "is_mock": False,
         }
-        if record.direction == "return":
+        if record.nearby_crowd_decision is not None:
+            payload["nearby_crowd_decision"] = record.nearby_crowd_decision
+        if record.direction == "return" and record.crowd_status != "not_applicable":
             from api.services.route_crowding import attach_v2_response
-            payload = attach_v2_response(payload, record.crowd_v2)
+            payload["crowd_status"] = record.crowd_status
+            if record.crowd_status in {"ready", "failed"}:
+                payload = attach_v2_response(payload, record.crowd_v2)
+            else:
+                payload["score_version"] = "crowd-v2"
+            if (os.environ.get("APP_ENV", "").lower() != "prod" and
+                    os.environ.get("ROUTE_MULTISOURCE_EXPERIMENT_ENABLED", "false").lower() == "true"):
+                from api.services.route_public_context import initial_experimental_evidence
+                payload["multisource_initial_experiment"] = initial_experimental_evidence(
+                    ranked, payload.get("observation_decision"), departure_at=record.depart_at,
+                    public_data_dir=os.environ.get("ROUTE_PUBLIC_DATA_DIR"),
+                    step45_dir=os.environ.get("ROUTE_STEP45_DATA_DIR"),
+                    crowd_decision=payload.get("crowd_decision"))
         return payload
 
     @staticmethod

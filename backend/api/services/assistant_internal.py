@@ -263,7 +263,9 @@ def _read_return_route(route_id: str) -> tuple[dict, str]:
     return mock_routes.peek_return_route(route_id), binding.access_token
 
 
-def return_route_status(route_id: str | None, used_tools: list[dict]) -> tuple[dict | None, str | None]:
+def return_route_status(
+    route_id: str | None, used_tools: list[dict], *, allow_sync_completion: bool = False,
+) -> tuple[dict | None, str | None]:
     failures = [
         tool["error_code"] for tool in used_tools
         if tool.get("tool") in assistant.ROUTE_TOOLS and not tool.get("ok") and tool.get("error_code")
@@ -290,7 +292,21 @@ def return_route_status(route_id: str | None, used_tools: list[dict]) -> tuple[d
         candidate.get("candidate_id") and candidate.get("service_running") is not False
         for candidate in (body.get("route_candidates") or [])
     ):
-        return {"status": "ready", "code": None, "retry_after_s": None}, token
+        from agents.roles.route import crowd_decision_notice
+
+        ready = {"status": "ready", "code": None, "retry_after_s": None}
+        if body.get("crowd_status") in {"pending", "ready", "failed"}:
+            ready["crowd_status"] = body["crowd_status"]
+        notice = crowd_decision_notice(body)
+        if notice:
+            ready["crowd_notice"] = notice
+        return ready, token
     fallback = {"timed_out": "ROUTE_TIMEOUT", "rejected": "ROUTE_OVERLOADED"}.get(status, "ROUTE_NO_RESULT")
     code = (body.get("error") or {}).get("code") or fallback
+    if (allow_sync_completion and code == "ROUTE_SECONDARY_SYNC_ONLY" and
+            any(tool.get("tool") == "request_return_route" and tool.get("ok") is True
+                and tool.get("route_request_id") == route_id
+                and tool.get("completion_kind") == "kakao_sync_valid" for tool in used_tools)):
+        return {"status": "ready", "code": None, "retry_after_s": None,
+                "requery_available": False}, None
     return {"status": "failed", "code": code, "retry_after_s": None}, token

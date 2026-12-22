@@ -1,7 +1,10 @@
 """Attach observed Seoul crowd evidence to an existing less_crowded route response."""
 
 import asyncio
+import os
+import time
 from collections.abc import Mapping
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from api.services.route_crowding_score import SCORE_VERSION, ObservationKey, evaluate_candidates
@@ -14,6 +17,7 @@ from api.services.route_station_population import (
 )
 from api.services.route_road_mapping import evaluate_bus_road_mapping
 from api.services.route_crowding_v2 import evaluate_crowd_v2
+from api.services.route_decision_budget import checkpoint
 
 COMPARISON_NOTICE = "확인된 구간의 혼잡 정보를 비교했어요. 확인되지 않은 구간도 있어요."
 UNAVAILABLE_NOTICE = "혼잡 비교 근거가 부족해 빠른 경로 순서로 안내해요."
@@ -88,23 +92,116 @@ async def collect_bus_road_mapping_evidence(
         return []
 
 
+def _parse_iso_aware(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return dt if dt.utcoffset() is not None else None
+
+
+def _build_v2_crowd_decision(
+    candidates: list[Mapping[str, Any]],
+    citydata_decision: Mapping[str, Any] | None,
+    *,
+    evaluated_at: Any = None,
+    is_mock: bool = False,
+    withheld_reason: str | None = None,
+) -> dict[str, Any]:
+    """Compute the unified Alternative D crowd_decision without altering ops ranking."""
+    from api.services.route_step47_multisource_selection import (
+        build_crowd_decision_view,
+        select_less_crowded_candidate,
+    )
+
+    kst = timezone(timedelta(hours=9))
+    clock = _parse_iso_aware(evaluated_at) or datetime.now(kst)
+    if withheld_reason is not None or is_mock:
+        valid_ids = [
+            c["candidate_id"] for c in candidates
+            if isinstance(c, Mapping) and isinstance(c.get("candidate_id"), str)
+        ]
+        reason = withheld_reason or ("mock_route_unobserved" if is_mock else "observation_unavailable")
+        return build_crowd_decision_view(
+            {
+                "selection_status": "withheld",
+                "crowd_recommendation_mode": "insufficient_observation",
+                "recommendation_level": "withheld",
+                "selected_candidate_id": None,
+                "fastest_candidate_id": valid_ids[0] if valid_ids else None,
+                "selection_tier": None,
+                "selection_basis": [],
+                "feasible_cohort": valid_ids,
+                "compared_ids": [],
+                "uncompared_eligible_ids": valid_ids,
+                "uncompared_reasons": {cid: reason for cid in valid_ids},
+                "comparison_coverage": "none",
+                "cohort_coverage_ratio": 0.0,
+                "reason": reason,
+                "limitations": ["관측 근거가 부족하거나 지원 범위 밖이라 혼잡 비교를 보류했습니다."],
+            },
+            is_mock=is_mock,
+        )
+
+    step45_dir = os.environ.get("ROUTE_STEP45_DATA_DIR") or None
+    road_source_dir = os.environ.get("ROUTE_ROAD_SOURCE_DIR") or None
+    public_data_dir = os.environ.get("ROUTE_PUBLIC_DATA_DIR") or None
+    bus_flows = None
+    if public_data_dir:
+        checkpoint()
+        try:
+            from api.services.route_public_context import cached_public_flows
+            _, bus = cached_public_flows(str(public_data_dir))
+            bus_flows = bus if bus else None
+        except Exception:
+            bus_flows = None
+    checkpoint()
+    raw_rows = [dict(c) for c in candidates if isinstance(c, Mapping) and isinstance(c.get("candidate_id"), str)]
+    try:
+        from api.services.route_step49_kakao_adapter import enrich_candidates_for_selection
+        enriched = enrich_candidates_for_selection(
+            raw_rows, road_source_dir=road_source_dir, step45_dir=step45_dir,
+        )
+    except Exception:
+        enriched = raw_rows
+    checkpoint()
+    staged = select_less_crowded_candidate(
+        enriched,
+        departure_at=clock,
+        now=clock,
+        citydata_decision=citydata_decision,
+        bus_flows=bus_flows,
+        step45_dir=step45_dir,
+    )
+    checkpoint()
+    return build_crowd_decision_view(staged, is_mock=False)
+
+
 async def collect_v2_comparison(
     candidates: list[dict[str, Any]], *, provider: str,
     max_area_lookups: int = DEFAULT_AREA_LOOKUP_BUDGET,
     timeout_s: float = DEFAULT_COLLECTION_TIMEOUT_S,
     include_road_diagnostics: bool = False,
+    decision_deadline: float | None = None,
 ) -> dict[str, Any]:
     """Opt-in internal comparison only; does not alter A04/A05 or v1 ranking."""
     from api.services import seoul_crowd
 
     diagnostics: dict[str, Any] = {}
+    def checkpoint() -> None:
+        if decision_deadline is not None and time.monotonic() >= decision_deadline:
+            raise TimeoutError("crowd_decision_budget_exhausted")
     try:
+        checkpoint()
         if not seoul_crowd.uses_real_crowd():
             return evaluate_crowd_v2(candidates, [], [], evidence_kind="unknown")
         walk, station = await collect_walk_and_station_population_evidence(
             candidates, provider=provider, max_area_lookups=max_area_lookups,
             timeout_s=timeout_s, diagnostics=diagnostics,
         )
+        checkpoint()
         road = []
         if include_road_diagnostics:
             related = tuple(dict.fromkeys(
@@ -114,10 +211,12 @@ async def collect_v2_comparison(
             ))
             road = await collect_bus_road_mapping_evidence(candidates, related_area_ids=related)
         result = evaluate_crowd_v2(candidates, walk, station, road, evidence_kind="observed")
+        checkpoint()
         source_evidence = {}
         by_walk = {item["candidate_id"]: item for item in walk}
         by_station = {item["candidate_id"]: item for item in station}
         for candidate in candidates:
+            checkpoint()
             code = candidate["candidate_id"]
             p = by_walk.get(code, {})
             s = by_station.get(code, {})
@@ -126,26 +225,59 @@ async def collect_v2_comparison(
                     {key: area.get(key) for key in ("area_id", "source", "status", "level", "observed_at")}
                     for area in p.get("areas", [])]},
                 "S": {"status": s.get("status", "unknown"), "deduplicated_count": s.get("deduplicated_count", 0),
-                      "points": [{key: point.get(key) for key in (
-                          "station_id", "line", "area_id", "source", "status", "level", "observed_at",
-                          "match_method", "role")}
-                          for point in s.get("points", [])]},
+                      "points": [{
+                          **{key: point.get(key) for key in (
+                              "station_id", "line", "area_id", "source", "status", "level", "observed_at",
+                              "match_method", "role")},
+                          **{key: point[key] for key in (
+                              "area_ids", "level_range", "mapping_resolution", "loss_reason")
+                              if key in point},
+                      } for point in s.get("points", [])]},
             }
-        return {**result, "collection_diagnostics": diagnostics, "source_evidence": source_evidence}
+        from api.services.route_observation_comparison import compare_observed_segments, decide_observation_scope
+
+        eval_dt = _parse_iso_aware(diagnostics.get("evaluated_at")) or datetime.now(timezone.utc)
+        observed = compare_observed_segments([c["candidate_id"] for c in candidates], walk, station,
+                                             now=eval_dt, evidence_kind="observed")
+        checkpoint()
+        decision = decide_observation_scope(candidates, observed)
+        checkpoint()
+        crowd_decision = _build_v2_crowd_decision(
+            candidates, decision, evaluated_at=decision.get("evaluated_at"), is_mock=False,
+        )
+        checkpoint()
+        return {**result, "collection_diagnostics": diagnostics, "source_evidence": source_evidence,
+                "observation_decision": decision, "crowd_decision": crowd_decision}
     except PopulationCollectionBudgetExceeded:
         reason = "population_area_budget_exceeded"
     except TimeoutError:
         reason = "population_collection_timeout"
     except Exception:
         reason = "population_collection_failed"
+        diagnostics["status"] = "failed"
     result = evaluate_crowd_v2(candidates, [], [], evidence_kind="unknown")
     return {**result, "reason": reason, "collection_diagnostics": diagnostics}
 
 
-def v2_response_summary(comparison: Mapping[str, Any]) -> dict[str, Any]:
+def v2_response_summary(comparison: Mapping[str, Any], *, decision_deadline: float | None = None) -> dict[str, Any]:
     """Project private v2 evidence into a geometry-free, persistable API summary."""
+    candidates = comparison.get("candidates", [])
+    ranked = comparison.get("ranked_comparable_candidate_ids", [])
+    compared = comparison.get("crowd_comparison_status") == "compared"
+    comparison_scope = ("all_candidates" if len(ranked) == len(candidates) else "comparable_subset") if compared else "none"
+    assessed = {item["candidate_id"]: item for item in comparison.get("evaluations", [])}
+    excluded_candidates = []
+    for candidate in candidates:
+        candidate_id = candidate.get("candidate_id")
+        if not isinstance(candidate_id, str) or (compared and candidate_id in ranked):
+            continue
+        reasons = assessed.get(candidate_id, {}).get("reasons") or [comparison.get("reason", "observation_unavailable")]
+        excluded_candidates.append({"candidate_id": candidate_id, "reasons": reasons})
     evaluations = []
     for item in comparison.get("evaluations", []):
+        checkpoint()
+        if decision_deadline is not None and time.monotonic() >= decision_deadline:
+            raise TimeoutError("crowd_summary_budget_exhausted")
         candidate = next((candidate for candidate in comparison.get("candidates", [])
                           if candidate.get("candidate_id") == item["candidate_id"]), {})
         has_bus = any(leg.get("mode") == "bus" for leg in candidate.get("legs", []) if isinstance(leg, dict))
@@ -163,10 +295,14 @@ def v2_response_summary(comparison: Mapping[str, Any]) -> dict[str, Any]:
                               "score": None, "included_in_score": False}},
         })
     return {
+        **({"observation_decision": comparison["observation_decision"]} if "observation_decision" in comparison else {}),
+        **({"crowd_decision": comparison["crowd_decision"]} if "crowd_decision" in comparison else {}),
         "score_version": "crowd-v2",
         "crowd_comparison_status": comparison.get("crowd_comparison_status", "insufficient"),
         "recommended_candidate_id": comparison.get("recommended_candidate_id"),
         "ranked_comparable_candidate_ids": comparison.get("ranked_comparable_candidate_ids", []),
+        "comparison_scope": comparison_scope,
+        "excluded_candidates": excluded_candidates,
         "crowd_comparison_reason": comparison.get("reason"),
         "crowd_evidence_kind": comparison.get("evidence_kind", "unknown"),
         "crowd_collection_diagnostics": comparison.get("collection_diagnostics", {}),
@@ -184,7 +320,48 @@ def attach_v2_response(body: dict[str, Any], summary: Mapping[str, Any] | None) 
         "status": "insufficient", "score": None, "R": None, "included_in_score": False,
     })} for candidate in body.get("route_candidates", [])]
     public = {key: value for key, value in summary.items() if key != "candidate_evaluations"}
-    return {**body, **public, "route_candidates": candidates}
+    # A persisted weighted comparison has no independent observation decision.
+    # Keep its evidence for diagnostics, but never promote its score to a route proposal.
+    decision = public.get("observation_decision") or {
+        "scope": "withheld", "candidate_id": None, "eligible_ids": [], "costs": {}, "signals": {}, "pairs": [],
+        "message": {"population_collection_timeout": "혼잡 조회 시간이 초과됐어요.",
+                    "population_area_budget_exceeded": "조회 구역 한도를 넘어 추천을 보류했어요.",
+                    "population_collection_failed": "혼잡 자료 조회에 실패했어요."}.get(
+                        public.get("crowd_comparison_reason"), "신선한 혼잡 비교 근거가 부족해요.")}
+    for candidate in candidates:
+        candidate["crowd_evidence_v2"] = {**candidate["crowd_evidence_v2"], "score": None}
+    region_code = (body.get("coverage") or {}).get("region_code") if isinstance(body.get("coverage"), Mapping) else None
+    comp_reason = public.get("crowd_comparison_reason")
+    guard_reasons = {
+        "insufficient_sync_time",
+        "population_area_budget_exceeded",
+        "population_collection_timeout",
+        "population_collection_failed",
+        "unsupported_region",
+    }
+    if body.get("is_mock") is True:
+        crowd_decision = _build_v2_crowd_decision(candidates, None, is_mock=True)
+    elif region_code is not None and region_code != "SEOUL":
+        crowd_decision = _build_v2_crowd_decision(candidates, None, withheld_reason="unsupported_region")
+    elif comp_reason in guard_reasons and "observation_decision" not in public:
+        crowd_decision = _build_v2_crowd_decision(candidates, None, withheld_reason=str(comp_reason))
+    elif isinstance(public.get("crowd_decision"), Mapping):
+        crowd_decision = dict(public["crowd_decision"])
+    else:
+        crowd_decision = _build_v2_crowd_decision(
+            candidates,
+            decision,
+            evaluated_at=decision.get("evaluated_at") or body.get("queried_at"),
+            is_mock=False,
+        )
+    return {**body, **public, "observation_decision": decision, "crowd_decision": crowd_decision,
+            "crowd_comparison_reason": decision["scope"] if "observation_decision" in public else public.get("crowd_comparison_reason"), "excluded_candidates": [
+                {"candidate_id": cid, "reasons": ["excessive_detour"]}
+                for cid, cost in decision["costs"].items() if not cost["within_detour"]],
+            "recommended_candidate_id": decision["candidate_id"],
+            "ranked_comparable_candidate_ids": [], "comparison_scope": "none",
+            "crowd_comparison_status": "compared" if decision["candidate_id"] else "insufficient",
+            "route_candidates": candidates}
 
 
 def _walk_area(leg: Mapping[str, Any], areas: tuple[SeoulArea, ...]) -> SeoulArea | None:

@@ -14,19 +14,19 @@ function capture(page: Page, name: string) {
 }
 
 function routeResults(page: Page) {
-  return page.getByRole("region", { name: "AI 추천 귀가 경로" });
+  return page.getByRole("region", { name: "AI 추천 경로 비교" });
 }
 
 test("F6 서울을 선택하면 축제 카드 두 개가 보인다", async ({ page }) => {
-  await page.goto("/festivals");
+  await page.goto("/festivals/all");
   const cards = page.getByTestId(/^festival-card-/);
-  await expect(page.getByTestId("festival-card-fst_000003")).toBeVisible();
+  await expect(cards.filter({ has: page.getByRole("heading", { name: "부산 빛 축제" }) })).toBeVisible();
   await capture(page, "f6-01-festivals");
 
   await page.getByRole("combobox", { name: "지역 선택" }).selectOption({ label: "서울" });
   await expect(cards).toHaveCount(2);
-  await expect(page.getByTestId("festival-card-fst_000001")).toBeVisible();
-  await expect(page.getByTestId("festival-card-fst_000002")).toBeVisible();
+  await expect(cards.filter({ has: page.getByRole("heading", { name: "광화문 겨울빛 축제" }) })).toBeVisible();
+  await expect(cards.filter({ has: page.getByRole("heading", { name: "한강 겨울 별빛 축제" }) })).toBeVisible();
   await capture(page, "f6-02-seoul");
 });
 
@@ -58,19 +58,21 @@ test("F7 없는 축제는 안내를 표시하고 목록으로 돌아갈 수 있�
 
 test("F8 서울역 귀가를 요청하면 38분 경로 카드가 보인다", async ({ page }) => {
   await page.goto(returnPath);
+  await page.getByRole("button", { name: "출발지와 도착지 바꾸기" }).click();
   await page.getByRole("textbox", { name: "도착지" }).fill("서울역");
   const submit = page.getByRole("button", { name: "집으로 가는 길 찾기" });
   await expect(submit).toBeEnabled();
   await capture(page, "f8-01-return-form");
 
   await submit.click();
-  const card = routeResults(page).getByRole("button", { name: /38분/ });
-  await expect(card.getByText("38분", { exact: true })).toBeVisible();
+  const card = routeResults(page).getByRole("button", { name: /가장 빠른.*38분/ }).first();
+  await expect(card).toBeVisible();
   await capture(page, "f8-02-return-result");
 });
 
 test("F8 async_timeout 시나리오에서 시간 초과와 다시 시도가 보인다", async ({ page }) => {
   await page.goto(returnPath);
+  await page.getByRole("button", { name: "출발지와 도착지 바꾸기" }).click();
   await page.getByRole("combobox", { name: "시나리오" }).selectOption("async_timeout");
   await page.getByRole("textbox", { name: "도착지" }).fill("서울역");
   const submit = page.getByRole("button", { name: "집으로 가는 길 찾기" });
@@ -85,19 +87,19 @@ test("F8 async_timeout 시나리오에서 시간 초과와 다시 시도가 보�
 
 test("F9 홈 AI 답변에서 귀가 경로 카드로 이동한다", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /오늘,\s*어디서 놀까\?/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /오늘,\s*여기서 놀다가!/ })).toBeVisible();
   await capture(page, "f9-01-home");
 
   await page.getByRole("textbox", { name: "AI 질문 입력" }).fill("서울역으로 귀가하는 길 알려줘");
   await page.getByRole("button", { name: "AI에게 질문하기" }).click();
   await expect(page.getByRole("status").filter({ hasText: "경로를 찾았어요." })).toBeVisible();
-  const routeLink = page.getByRole("link", { name: "귀가 경로 보기" });
+  const routeLink = page.locator('a[href^="/routes/return?id="]').filter({ hasText: "귀가 경로 보기" });
   await expect(routeLink).toBeVisible();
   await capture(page, "f9-02-assistant-answer");
 
   await routeLink.click();
   await expect(page).toHaveURL(/\/routes\/return\?id=[^&]+$/);
-  await expect(routeResults(page).getByRole("button", { name: /38분/ })).toBeVisible();
+  await expect(routeResults(page).getByRole("button", { name: /가장 빠른.*38분/ }).first()).toBeVisible();
   await capture(page, "f9-03-assistant-route");
 });
 

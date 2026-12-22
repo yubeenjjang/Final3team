@@ -1,5 +1,8 @@
 import asyncio
 import itertools
+import time
+
+import pytest
 
 from api.healing import metrics
 
@@ -79,6 +82,21 @@ def test_insufficient_sample_or_nonconsecutive_windows_restart_duration():
     assert state["since"] == 120 and outcome is None
 
 
+def test_insufficient_samples_keep_rejection_and_timeout_safety_signal_separate():
+    windows = [{"samples": [4500] * 2, "rejections": 1, "timeouts": 0},
+               {"samples": [], "rejections": 0, "timeouts": 1},
+               {"samples": [], "rejections": 0, "timeouts": 0}]
+    state, detection = metrics.detect(windows, 100, 3000, {})
+    assert detection is not None
+    assert detection.sample_status == "insufficient_sample"
+    assert detection.p95_ms is None and detection.threshold_exceeded_for_s == 0
+    assert state["active"] is False and state["safety_active"] is True
+    state, again = metrics.detect(windows, 110, 3000, state)
+    assert again is None  # latch repeated safety windows
+    state, _ = metrics.detect([{"samples": []}] * 3, 120, 3000, state)
+    assert state["safety_active"] is False
+
+
 def test_middleware_uses_shared_collector_without_waiting_for_storage(monkeypatch):
     class Sink:
         def __init__(self):
@@ -121,3 +139,79 @@ def test_shared_request_keeps_its_share_observation_if_fallback_runs():
     rows = event_rows(100, 1, [800])
     rows["r0:shared:1"] = {}
     assert metrics.aggregate(100, rows, []).metric.shared_request_count == 1
+
+
+def test_internal_route_excludes_upstream_and_shared_wait_without_duplicate_upstream_sample():
+    class Sink:
+        def __init__(self):
+            self.events = []
+
+        def emit(self, observation, kind, details):
+            self.events.append((kind, details))
+
+    sink = Sink()
+    observation = metrics.RequestObservation(sink, "one", 0, time.monotonic())
+    token = metrics._observation.set(observation)
+    try:
+        with metrics.timed("internal_route"):
+            time.sleep(0.015)
+            with metrics.timed("upstream"):
+                time.sleep(0.025)
+            with metrics.timed("shared_upstream_wait"):
+                time.sleep(0.015)
+            time.sleep(0.015)
+    finally:
+        metrics._observation.reset(token)
+    internal = [details["ms"] for kind, details in sink.events if kind == "internal"]
+    upstream = [details["ms"] for kind, details in sink.events if kind == "upstream"]
+    assert len(internal) == len(upstream) == 1
+    assert 20 <= internal[0] < 55
+    assert 15 <= upstream[0] < 40
+
+
+def test_internal_route_timer_preserves_exceptions():
+    observation = metrics.RequestObservation(type("Sink", (), {"emit": lambda *args: None})(),
+                                             "one", 0, time.monotonic())
+    token = metrics._observation.set(observation)
+    try:
+        with pytest.raises(ValueError, match="failure"):
+            with metrics.timed("internal_route"):
+                raise ValueError("failure")
+    finally:
+        metrics._observation.reset(token)
+
+
+def test_return_route_records_injected_resolve_delay_as_internal(monkeypatch):
+    from tests.routes.test_p9_real_routes import _BODY, _RETURN, routes  # noqa: F401
+
+    class Sink:
+        def __init__(self):
+            self.events = []
+
+        def emit(self, observation, kind, details):
+            self.events.append((kind, details))
+
+    # The route fixture uses synthetic providers and the global socket guard.
+    fixture = routes.__wrapped__(monkeypatch)
+    route_case = next(fixture)
+    sink = Sink()
+    monkeypatch.setattr(metrics, "_collector", sink)
+    original = route_case.service._resolve_query
+
+    async def delayed(record):
+        await asyncio.sleep(0.06)
+        return await original(record)
+
+    monkeypatch.setattr(route_case.service, "_resolve_query", delayed)
+    try:
+        response = route_case.client.post(_RETURN, json=_BODY)
+        assert response.status_code == 200
+        internal = [data["ms"] for kind, data in sink.events if kind == "internal"]
+        upstream = [data["ms"] for kind, data in sink.events if kind == "upstream"]
+        assert internal and max(internal) >= 50
+        assert upstream
+    finally:
+        try:
+            next(fixture)
+        except StopIteration:
+            pass

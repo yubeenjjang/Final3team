@@ -7,6 +7,19 @@ from agents.tools import ROUTE_TOOLS, ToolExecutor
 
 
 class RouteAgentTests(unittest.TestCase):
+    def test_historical_first_boarding_proposal_uses_backend_id_only(self):
+        data = {"route_request_id": "RR01", "route_status": "ready",
+                "completed_valid_route": True, "provider": "mock",
+                "route_candidates": [{"candidate_id": "c1"}, {"candidate_id": "c2"}],
+                "multisource_initial_experiment": {
+                    "experimental_candidate_id": "c1", "scope": "historical_first_boarding_only"}}
+        result = RouteAgent._interpret({"ok": True, "data": data}, "request_return_route")
+        self.assertIn("1번 경로", result.answer)
+        self.assertIn("전체 경로 혼잡 추천은 아닙니다", result.answer)
+        self.assertEqual(result.evidence["multisource_initial_experiment"]["experimental_candidate_id"], "c1")
+        data["multisource_initial_experiment"]["experimental_candidate_id"] = "foreign"
+        assert "과거 평균 범위" not in RouteAgent._interpret({"ok": True, "data": data}, "request_return_route").answer
+
     def test_ready_exposes_provenance_without_route_body(self):
         def call(name, args):
             self.assertEqual(name, "request_return_route")
@@ -148,3 +161,71 @@ class RouteAgentTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_route_agent_exposes_selected_historical_profile():
+    profile = {"status": "partial", "source": "seoul_metro_2026_q3_historical", "legs": [
+        {"leg_index": 0, "slots": [{"time_slot": "8시00분", "value_pct": 48.5}]}]}
+    def call(name, arguments):
+        assert name == "get_route_request_status"
+        assert arguments == {"route_request_id": "RR01", "candidate_id": "c1"}
+        return {"ok": True, "data": {"route_request_id": "RR01", "route_status": "ready",
+                                    "subway_onboard_reference": profile}}
+
+    result = RouteAgent(call).check_status("RR01", "c1")
+    assert result.outcome == "answered"
+    assert result.evidence["subway_onboard_reference"] == profile
+    assert "과거" in result.answer
+
+
+def test_agent_names_only_confirmed_historical_directions():
+    historical = {"status": "partial", "legs": [
+        {"status": "unmatched", "board_station": "미확인역"},
+        {"status": "partial", "board_station": "충무로", "direction": "하선",
+         "profiles": [{"day_kind": "일요일", "slots": []}]},
+    ]}
+    agent = RouteAgent(lambda *_: {"ok": True, "data": {
+        "route_status": "ready", "route_request_id": "RR01", "subway_onboard_reference": historical,
+    }})
+    answer = agent.check_status("RR01", "c1").answer
+    assert "충무로 하선" in answer and "일요일" in answer and "실시간 정보가 아닙니다" in answer
+    assert "미확인역" not in answer and "미확정" in answer
+
+
+def test_manual_first_boarding_comparison():
+    from api.services.subway_onboard_reference import selected_reference
+    def candidate(cid,a,b):
+        return dict(candidate_id=cid, duration_min=31, transfers=0, legs=[
+            dict(mode="subway",line="1호선",stops=[dict(name=a),dict(name=b)])])
+    a,b = candidate("a","서울역","시청"),candidate("b","시청","종각")
+    profile = selected_reference(a,[a,b])
+    agent = RouteAgent(lambda *args: {"ok":True,"data":{"route_request_id":"r","route_status":"ready",
+                                                        "subway_onboard_reference":profile}})
+    assert "61.8%" not in agent.check_status("r","a").answer
+    answer = agent.check_status("r","a",comparison_slot="평일 8시00분").answer
+    assert "61.8% (비교 중 최저)" in answer and "76.6%" in answer
+
+
+
+def test_canonical_decision_validates_selection_and_mock_before_describing_candidate():
+    decision = {
+        "schema_version": "crowd-d-v1", "crowd_recommendation_mode": "historical_subway_conditional",
+        "selection_status": "selected", "selected_candidate_id": "c2",
+    }
+    data = {
+        "route_request_id": "RR01", "route_status": "ready", "completed_valid_route": True,
+        "route_candidates": [{"candidate_id": "c1"}, {"candidate_id": "c2"}],
+        "crowd_decision": decision,
+        "observation_decision": {"scope": "observed_segments", "message": "구형 추천"},
+    }
+
+    def answer(**metadata):
+        return RouteAgent._interpret({"ok": True, "data": data, **metadata}, "request_return_route").answer
+
+    assert "과거 지하철 통계 기준 2번 경로" in answer()
+    assert "구형 추천" not in answer()
+    assert "2번 경로" not in answer(is_mock=True)
+    decision["selection_status"] = "withheld"
+    assert "혼잡 적음 추천을 보류했습니다" in answer()
+    assert "2번 경로" not in answer()
