@@ -389,7 +389,7 @@ def _completion(client: httpx2.Client, url: str, headers: dict[str, str], model:
         return _message(client.post(url, headers=headers, json=payload))
 
 
-def run(job, step):
+def run(job, step, *, tool_executor_factory=None):
     """Return an AgentResult-compatible mapping for ``FestivalAgentRunner``."""
 
     step("supervisor")
@@ -415,7 +415,7 @@ def run(job, step):
         ))
     messages.append({"role": "user", "content": user_content})
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    tool_executor = ToolExecutor(
+    tool_executor = (tool_executor_factory or ToolExecutor)(
         os.environ.get("ASSISTANT_INTERNAL_API_BASE", "http://127.0.0.1:8000/api/v1"),
         FESTIVAL_TOOLS,
         **({"crowd_demo_scenario": os.environ["ASSISTANT_CROWD_DEMO_SCENARIO"]}

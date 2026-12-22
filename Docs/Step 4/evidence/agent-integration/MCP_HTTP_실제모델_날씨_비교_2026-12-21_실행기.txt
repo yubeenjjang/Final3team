@@ -1,0 +1,150 @@
+"""One approved HTTP/MCP pair. Never writes keys, model text or provider URLs."""
+import os, sys, json, time, threading, socket, logging, hashlib
+from pathlib import Path
+from datetime import datetime, timezone
+from dotenv import dotenv_values
+
+root = Path('<local-checkout>')
+run = Path(__file__).resolve().parent
+source = run / 'source'
+secrets = dotenv_values(root / '.env')
+model_key = secrets.get('OPENAI_API_KEY')
+weather_key = secrets.get('DATA_GO_KR_SERVICE_KEY')
+if not model_key or not weather_key:
+    raise RuntimeError('required_key_missing')
+for key in list(os.environ):
+    if key not in ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'PYTHONIOENCODING'):
+        del os.environ[key]
+os.environ.update(PYTHON_DOTENV_DISABLED='1', APP_ENV='local', FESTIVAL_DATA='mock',
+    WEATHER_PROVIDER='real', UTIC_ENABLED='false', ASSISTANT_ALLOW_MOCK_DATA='false',
+    ASSISTANT_PROVIDER='openai', OPENAI_MODEL='gpt-4o-mini', OPENAI_API_KEY=model_key,
+    DATA_GO_KR_SERVICE_KEY=weather_key, KMA_DAILY_LIMIT='8',
+    FESTIVAL_INFO_QUOTA_FILE=str(run / 'quota.json'))
+del model_key, weather_key, secrets
+os.chdir(run)
+sys.path[:0] = [str(source / 'backend'), str(source)]
+
+import httpx2
+import uvicorn
+from fastapi import FastAPI, Request
+from api.providers.festival_source import FestivalSource
+from api.routers.festivals import info
+from api.services import real_festival_info
+from api.mocks.store import get_public_mock_festival
+from agents.mcp_tools.live_trial import compare, _post
+from agents.mcp_tools.trial_limits import TrialStopped
+
+provider_calls, model_calls, inbound = [], [], []
+lock = threading.Lock()
+manifest = {'product_commit': '5d01423e', 'started_at': datetime.now(timezone.utc).isoformat(),
+    'scope': 'isolated weather API router + unchanged Festival runner; HTTP/MCP single pair',
+    'festival_metadata': 'public mock catalog fixture fst_000001; real KMA observations for fixture location',
+    'openai_limit': 6, 'kma_wire_limit': 8, 'estimated_model_budget_usd': '0.02',
+    'database_or_redis_connected': False,
+    'prompt_sha256': None, 'source_archive_sha256': hashlib.sha256((run / 'source.tar').read_bytes()).hexdigest(),
+    'harness_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
+
+def save():
+    (run / 'audit.json').write_text(json.dumps({'manifest': manifest, 'provider_calls': provider_calls,
+        'model_calls': model_calls, 'inbound': inbound}, ensure_ascii=False, indent=2), encoding='utf-8')
+
+class CountedWeather(httpx2.AsyncBaseTransport):
+    async def handle_async_request(self, request):
+        if (request.url.scheme != 'https' or request.url.host != 'apis.data.go.kr'
+                or request.url.path not in (
+                '/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst',
+                '/1360000/VilageFcstInfoService_2.0/getVilageFcst')):
+            raise RuntimeError('unexpected_external_provider')
+        with lock:
+            if len(provider_calls) >= 8:
+                raise RuntimeError('external_weather_cap')
+            row = {'ordinal': len(provider_calls)+1, 'endpoint': request.url.path.rsplit('/',1)[-1],
+                   'started_at': datetime.now(timezone.utc).isoformat()}
+            provider_calls.append(row)
+            save()
+        start = time.perf_counter()
+        try:
+            # Actual httpx transport, retries disabled. Count every outbound attempt.
+            async with httpx2.AsyncHTTPTransport(retries=0) as transport:
+                response = await transport.handle_async_request(request)
+                await response.aread()
+                row['http_status'] = response.status_code
+                return response
+        except Exception as exc:
+            row['error_type'] = type(exc).__name__
+            raise
+        finally:
+            row['elapsed_ms'] = round((time.perf_counter()-start)*1000,3)
+            save()
+
+def counted_post(payload):
+    if len(model_calls) >= 6:
+        raise TrialStopped('model_wire_cap')
+    row = {'ordinal': len(model_calls)+1, 'started_at': datetime.now(timezone.utc).isoformat()}
+    model_calls.append(row)
+    save()
+    start = time.perf_counter()
+    try:
+        response = _post(payload)
+        row['http_status'] = response.status_code
+        if response.is_success:
+            body = response.json()
+            row.update(model=body.get('model'), usage=body.get('usage'))
+        return response
+    except Exception as exc:
+        row['error_type'] = type(exc).__name__
+        raise
+    finally:
+        row['elapsed_ms'] = round((time.perf_counter()-start)*1000,3)
+        save()
+
+festival = get_public_mock_festival('fst_000001')
+assert festival and festival.lat is not None and festival.lng is not None
+weather_service = real_festival_info.FestivalInfoService(FestivalSource(transport=CountedWeather()))
+real_festival_info.get_service = lambda: weather_service
+app = FastAPI()
+app.include_router(info.router, prefix='/api/v1')
+
+@app.middleware('http')
+async def weather_only(request: Request, call_next):
+    if request.method != 'GET' or request.url.path != '/api/v1/festivals/fst_000001/weather':
+        from fastapi.responses import JSONResponse
+        return JSONResponse({'error': {'code': 'TRIAL_ENDPOINT_BLOCKED'}}, status_code=403)
+    row = {'ordinal':len(inbound)+1,'started_at':datetime.now(timezone.utc).isoformat()}
+    inbound.append(row)
+    response = await call_next(request)
+    row['http_status'] = response.status_code
+    return response
+
+with socket.socket() as sock:
+    sock.bind(('127.0.0.1',0))
+    port = sock.getsockname()[1]
+server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', port=port, access_log=False,
+                                      log_level='critical', lifespan='off'))
+thread = threading.Thread(target=server.run, daemon=True)
+thread.start()
+try:
+    for _ in range(100):
+        if server.started:
+            break
+        time.sleep(.05)
+    else:
+        raise RuntimeError('isolated_api_start_timeout')
+    os.environ['ASSISTANT_INTERNAL_API_BASE'] = f'http://127.0.0.1:{port}/api/v1'
+    result = compare('fst_000001', post=counted_post)
+    manifest['prompt_sha256'] = result['prompt_sha256']
+    (run / 'result.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
+    print(json.dumps({'status': result['status'], 'model_calls':len(model_calls),
+        'weather_wire_calls':len(provider_calls),'internal_api_calls':len(inbound),
+        'estimated_usd':result['estimated_usd']},ensure_ascii=False),flush=True)
+except BaseException as exc:
+    manifest['setup_or_run_error_type'] = type(exc).__name__
+    print(json.dumps({'status':'stopped','error_type':type(exc).__name__}),flush=True)
+finally:
+    server.should_exit = True
+    thread.join(timeout=20)
+    manifest['finished_at'] = datetime.now(timezone.utc).isoformat()
+    manifest['api_thread_stopped'] = not thread.is_alive()
+    save()
+    os.environ.pop('OPENAI_API_KEY',None)
+    os.environ.pop('DATA_GO_KR_SERVICE_KEY',None)

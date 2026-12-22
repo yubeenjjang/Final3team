@@ -1,0 +1,44 @@
+{
+  "source_commit": "14be29d1c9012c4c1641ab637162394658193d1f",
+  "included_main": "8615fc6d",
+  "image": "nol-mcp-readonly:20261221",
+  "image_id": "sha256:5af747c8363df2af3cdf416113161d881289fe0e3368902253cc8e1941bdfcfd",
+  "official_dockerfile": "docker/images/agents/Dockerfile",
+  "fresh_build": true,
+  "backend_code_bind_mounted_in_final_run": false,
+  "build_source_sha256": "6d66f364febff4dc9d9a1719014386e531ade19595a146e26e2fe9ed436b6579",
+  "probe_sha256": "e9c28b517353ac5d7051f37a2c6b384eb05e744ca5168cb914d01034db4e133b",
+  "final": {
+    "passed": 77,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 32.8
+  },
+  "precheck": {
+    "passed": 77,
+    "seconds": 37.62,
+    "image": "nol-mcp-stability:20261218",
+    "latest_code_mounted_readonly": true,
+    "same_cases_not_added_to_final_total": true
+  },
+  "filesystem_probe": {
+    "uid": 10001,
+    "code_readonly": true,
+    "home_readonly": true,
+    "tmp_writable": true
+  },
+  "network": "none",
+  "rootfs": "read-only",
+  "tmpfs": "/tmp 64MB mode 1777",
+  "capabilities": "all dropped",
+  "no_new_privileges": true,
+  "actual_llm_calls": 0,
+  "actual_external_api_calls": 0,
+  "cost_usd": 0,
+  "limitations": [
+    "mock models and loopback upstream only",
+    "no actual A06 queue worker loop",
+    "not production activation",
+    "not live model in readonly container"
+  ]
+}
