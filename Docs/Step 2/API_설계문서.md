@@ -687,12 +687,20 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 |---|---|---|
 | 1 | 호출 목적 | 202로 접수된 귀가 요청의 처리 상태·결과 확인(FR-R14), 사용자가 선택한 후보의 버스 혼잡·저상버스·대중교통 막차 여부 확인. 화면 폴링, Route Agent(`get_route_request_status`) |
 | 2 | 요청 헤더 | `X-Request-ID`(선택) · 화면 호출은 `X-Route-Access-Token: rrt_…`(필수). A06 워커 호출은 A04와 같은 내부 헤더 3개를 보낸다. |
-| 3 | 경로·쿼리 | `route_request_id`: string, 필수, `^rr_[0-9A-Za-z]{6,26}$` · `candidate_id`: 선택 쿼리, string, 최대 16자, `^c[1-9][0-9]*$`. 화면에서 경로를 선택한 뒤 전달한다. |
+| 3 | 경로·쿼리 | `route_request_id`: string, 필수, `^rr_[0-9A-Za-z]{6,26}$` · `candidate_id`: 선택 쿼리, string, 최대 16자, `^c[1-9][0-9]*$`. 화면에서 경로를 선택한 뒤 전달한다. · `crowd_only`·`subway_only`·`multisource_experiment`: 선택 쿼리, boolean, 기본 `false`(아래 '선택 쿼리' 표) |
 | 4 | 요청 본문 | 없음 |
 | 5 | 검증·권한 | 형식 오류 422 · 토큰 없음 401 · 다른 요청의 토큰 403 · 없는 ID 404. DB 저장 모드(`ROUTE_STORE=db`)의 조회 토큰은 접수 후 10분 유효하며 만료 시 401이다. 기본 메모리 모드와 모의 모드는 별도의 시간 만료를 검사하지 않고, 서버 메모리에 해당 요청 기록이 남아 있는 동안 토큰 일치 여부를 검사한다([기록 17-3](evidence/api-db/API_구현_검증기록.md#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)) |
 | 6 | 정상 응답 | **200** — 요청 처리가 실패했어도 '조회'는 성공이므로 200. 실패는 `route_status`·`error`로 알림(수업 가이드 S29). 경로는 `ready`일 때만 `route_candidates`에 담음 |
 | 7 | 오류 응답 | 401 `UNAUTHORIZED` / 403 `FORBIDDEN` / 404 `ROUTE_REQUEST_NOT_FOUND`·`ROUTE_CANDIDATE_NOT_FOUND`(`ready` 응답 내 후보 없음) / 422 `VALIDATION_ERROR` |
 | 8 | 실행 규칙 | 조회는 멱등이며 DB 모드는 조회 중 만료된 TMAP 본문을 정리할 수 있음. 폴링 간격 2초·최대 5회(초기값), 그 뒤엔 '확인 불가' 안내 |
+
+**선택 쿼리 (기본값 모두 `false`)** — 같은 조회 토큰 검사를 거친 뒤 적용한다.
+
+| 쿼리 | 쓰는 곳 | 동작 |
+|---|---|---|
+| `crowd_only=true` | 귀갓길 화면의 혼잡 결과 다시 받기 | 실제 경로(`ROUTE_PROVIDER=real`)에서만 쓴다. 경로를 다시 만들지 않고 `route_request_id`·`route_status`·`crowd_status`와 혼잡 요약만 돌려준다. 혼잡 결과가 만료되면 410 `ROUTE_RESULT_EXPIRED`, 통제 정보가 바뀌었으면 409 `ROUTE_CONTROL_CHANGED` |
+| `subway_only=true` | 선택한 후보의 지하철 참고 정보만 받기 | `candidate_id`와 함께 보내고 `ready`일 때 적용한다. `subway_onboard_reference`·`traffic_incidents_reference`·`observation_decision`만 담은 짧은 응답을 돌려준다. 후보가 없으면 404 `ROUTE_CANDIDATE_NOT_FOUND` |
+| `multisource_experiment=true` | 개발용 혼잡 자료 비교 실험 | `candidate_id`가 있고 `ready`이며, `APP_ENV`가 `prod`가 아니고 `ROUTE_MULTISOURCE_EXPERIMENT_ENABLED=true`일 때만 응답에 `multisource_experiment`를 붙인다. 조건이 맞지 않으면 무시한다 |
 
 실제 경로의 메모리 모드에서 경로 결과의 60초 보관 시간은 조회 토큰 유효기간과 별개다. 토큰으로 A05를 호출해도 결과가 만료되어 `ROUTE_RESULT_EXPIRED`가 나올 수 있으며, 서버 재시작으로 요청 기록이 사라지면 조회할 수 없다.
 
