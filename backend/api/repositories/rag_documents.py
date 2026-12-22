@@ -160,7 +160,8 @@ class PostgresRagDocumentStore:
     @staticmethod
     def _check_approvable(
         session: Session, document_id: UUID, festival_id: str | None, source_url: str,
-        basis_sources: list[RagBasisSource] | None,
+        # 클래스 안의 list 메서드와 이름이 겹치므로 문자열로 둔다(Python 3.13에서 정의 때 평가됨).
+        basis_sources: "list[RagBasisSource] | None",
     ) -> None:
         # 문서 잠금과 함께 검수한 청크가 승인 트랜잭션 중 바뀌지 않게 한다.
         chunks = session.execute(text(f"""
