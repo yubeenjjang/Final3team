@@ -1,0 +1,54 @@
+{
+ "is_mock": false,
+ "festival_id": "fst_01M835BMB1QD1DFYQEN3GR8FVK",
+ "status": "ok",
+ "coverage": {
+  "scope": "national",
+  "region_code": "SEOUL",
+  "supported": true
+ },
+ "source": "visit_forecast",
+ "observed_at": "2026-12-22T12:47:51.562390+09:00",
+ "notices": [],
+ "error": null,
+ "forecast": {
+  "status": "ok",
+  "attraction": "청계광장",
+  "days": [
+   {
+    "date": "2026-12-22",
+    "rate": 90.07
+   },
+   {
+    "date": "2026-12-23",
+    "rate": 80.98
+   },
+   {
+    "date": "2026-12-24",
+    "rate": 73.76
+   },
+   {
+    "date": "2026-12-25",
+    "rate": 65.48
+   },
+   {
+    "date": "2026-12-26",
+    "rate": 86.69
+   },
+   {
+    "date": "2026-12-27",
+    "rate": 44
+   },
+   {
+    "date": "2026-12-28",
+    "rate": 50.68
+   }
+  ]
+ },
+ "region_demand": {
+  "indicator": "타권역 방문자 비중",
+  "value": 116.24,
+  "base_month": "2026-11",
+  "area_name": "중구"
+ }
+}
