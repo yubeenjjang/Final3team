@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-22",
+  "base_dayoung": "4d6cbb29824d57f8f4584151506f648d7dd7c30b",
+  "main_included": "0c195a30",
+  "source_changes": [
+    "backend/agents/rag/assistant_chat.py",
+    "backend/tests/agents/test_rag_answer_question.py",
+    "backend/tests/agents/test_rag_excerpt_boundary.py"
+  ],
+  "agent_regression": {
+    "passed": 573,
+    "skipped": 1,
+    "failed": 0,
+    "subtests_passed": 39,
+    "seconds": 37.48
+  },
+  "db_regression": {
+    "passed": 17,
+    "skipped": 0,
+    "failed": 0,
+    "seconds": 3.61,
+    "last_migration": 41
+  },
+  "new_boundary_cases": 16,
+  "initial_fixture_error": {
+    "failed": 4,
+    "reason": "new synthetic team safety sources lacked required publisher; fixture corrected without relaxing validation"
+  },
+  "hashes_lf_sha256": {
+    "backend/agents/rag/assistant_chat.py": "2e99b6a0ace159770a5a9d034e520abcebf092510feead1cad29662d6650c25d",
+    "backend/tests/agents/test_rag_answer_question.py": "48f0c1d14c3b4c592f9af02183114373f48dcf96c1754188046ba92bff152eb9",
+    "backend/tests/agents/test_rag_excerpt_boundary.py": "97b71e240f78947634db7f6c3137070ade5aafa7a4b9727660a534460462a093"
+  },
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "database_content_migration": false,
+  "b14_complete": false,
+  "remaining": [
+    "instructions within explicitly public lines",
+    "approval review policy and public_text completion",
+    "stored chunk replacement plan",
+    "real model W72",
+    "main integration"
+  ],
+  "limitations": [
+    "selected legacy-format rows tested with mocked retrieval and selection",
+    "real DB suite covers approval/search/A06 with fixed embeddings and mock model",
+    "unlabelled multiline continuations are intentionally omitted; each public advice line requires a supported label"
+  ]
+}
