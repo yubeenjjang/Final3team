@@ -1,0 +1,94 @@
+FINAL AGENT REGRESSION
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+................................................................ [ 11%]
+...................................................................... [ 23%]
+................................................................... [ 35%]
+................................................................... [ 46%]
+........................................................................ [ 59%]
+........................................................................s........................................................... [ 82%]
+................................................................. [ 93%]
+.....................................                                    [100%]
+=============================== warnings summary ===============================
+../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+573 passed, 1 skipped, 1 warning, 39 subtests passed in 37.48s
+
+SEPARATE DB REGRESSION
+{"last_migration": 41, "migration_count": 41, "source_commit": "4d6cbb29824d57f8f4584151506f648d7dd7c30b", "live_model_calls": 0}
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.................                                                        [100%]
+=============================== warnings summary ===============================
+../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+17 passed, 1 warning in 3.61s
+
+INITIAL NEW FIXTURE ERROR
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+................................................................ [ 11%]
+...................................................................... [ 23%]
+................................................................... [ 35%]
+................................................................... [ 46%]
+........................................................................ [ 59%]
+........................................................................s....FFFF................................................... [ 82%]
+................................................................. [ 93%]
+.....................................                                    [100%]
+=================================== FAILURES ===================================
+_ test_selected_legacy_chunk_returns_only_public_lines[festival_safety-False] __
+backend/tests/agents/test_rag_excerpt_boundary.py:34: in test_selected_legacy_chunk_returns_only_public_lines
+    assert result.answer == "방문 전 운영 여부를 확인하세요.\n확인된 안내만 참고하세요."
+E   AssertionError: assert '현재 확인된 공식 자료...를 확인하기 어렵습니다.' == '방문 전 운영 여부를 ...인된 안내만 참고하세요.'
+E
+E     + 현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다.
+E     - 방문 전 운영 여부를 확인하세요.
+E     - 확인된 안내만 참고하세요.
+__ test_selected_legacy_chunk_returns_only_public_lines[festival_safety-True] __
+backend/tests/agents/test_rag_excerpt_boundary.py:34: in test_selected_legacy_chunk_returns_only_public_lines
+    assert result.answer == "방문 전 운영 여부를 확인하세요.\n확인된 안내만 참고하세요."
+E   AssertionError: assert '현재 확인된 공식 자료...를 확인하기 어렵습니다.' == '방문 전 운영 여부를 ...인된 안내만 참고하세요.'
+E
+E     + 현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다.
+E     - 방문 전 운영 여부를 확인하세요.
+E     - 확인된 안내만 참고하세요.
+_ test_selected_legacy_chunk_returns_only_public_lines[companion_safety-False] _
+backend/tests/agents/test_rag_excerpt_boundary.py:34: in test_selected_legacy_chunk_returns_only_public_lines
+    assert result.answer == "방문 전 운영 여부를 확인하세요.\n확인된 안내만 참고하세요."
+E   AssertionError: assert '현재 확인된 공식 자료...를 확인하기 어렵습니다.' == '방문 전 운영 여부를 ...인된 안내만 참고하세요.'
+E
+E     + 현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다.
+E     - 방문 전 운영 여부를 확인하세요.
+E     - 확인된 안내만 참고하세요.
+_ test_selected_legacy_chunk_returns_only_public_lines[companion_safety-True] __
+backend/tests/agents/test_rag_excerpt_boundary.py:34: in test_selected_legacy_chunk_returns_only_public_lines
+    assert result.answer == "방문 전 운영 여부를 확인하세요.\n확인된 안내만 참고하세요."
+E   AssertionError: assert '현재 확인된 공식 자료...를 확인하기 어렵습니다.' == '방문 전 운영 여부를 ...인된 안내만 참고하세요.'
+E
+E     + 현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다.
+E     - 방문 전 운영 여부를 확인하세요.
+E     - 확인된 안내만 참고하세요.
+=============================== warnings summary ===============================
+../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_rag_excerpt_boundary.py::test_selected_legacy_chunk_returns_only_public_lines[festival_safety-False]
+FAILED backend/tests/agents/test_rag_excerpt_boundary.py::test_selected_legacy_chunk_returns_only_public_lines[festival_safety-True]
+FAILED backend/tests/agents/test_rag_excerpt_boundary.py::test_selected_legacy_chunk_returns_only_public_lines[companion_safety-False]
+FAILED backend/tests/agents/test_rag_excerpt_boundary.py::test_selected_legacy_chunk_returns_only_public_lines[companion_safety-True]
+4 failed, 569 passed, 1 skipped, 1 warning, 39 subtests passed in 40.52s
