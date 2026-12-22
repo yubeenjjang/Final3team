@@ -29,11 +29,17 @@ main **43b2d4db** 원본을 별도 추출해 기존 Healing 90건·응답 유실
 | 자연 종료 SQL | 원자성·실패 롤백·재시도·중복 종료 차단. B1 및 일반 Agent 보류의 자연 정상 종료 확인 | 합성 정상 시계열·평가 시각이며 실제 부하의 300초 유지 시험 아님 |
 | 모델 설정 | 누락·빈 모델 시작 차단, 명시 모델 사용 회귀 통과 | 최신 main 실제 모델 재시험은 아직 미실행 |
 | 일반 Recovery 보류 | 즉시 선점 해제, 다음 판단 +300초, 대기 중 idle, 3회 소진 unresolved·예약/시도 0·종료 이벤트 1건 | 입력 재조회 3회 확인. 새로운 실관측 창 반영과 실제 LLM 재판단은 별도 |
-| 409 중복 제출 분류 | 중복 거부는 유지. DUPLICATE_PLAN·AGENT_RUN_ALREADY_SUBMITTED가 claim_lost_409로 분류됨 | 유빈님이 실제 선점 상실과 구분하고 유효한 본인 선점만 안전하게 해제하도록 수정·회귀 예정이라고 회신. 수정 커밋 교차 검증 전 |
+| 409 중복 제출 분류 | 중복 거부는 유지. DUPLICATE_PLAN·AGENT_RUN_ALREADY_SUBMITTED가 claim_lost_409로 분류됨 | yubeen ba3b8716에서 구분·동일 토큰 해제 및 새 소유자 선점 보존 확인. main 0c195a30에는 아직 미반영 |
 
 [최신 main 보류 연결·회귀 증빙](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_main43b2d4db_%EB%B3%B4%EB%A5%98%EC%97%B0%EA%B2%B0_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-21.md). DB는 새 일회용 PostgreSQL 17(pgvector), Redis 7, 001~040이다. 추가 두 사례의 재시도 가능 시각과 합성 정상 30개 창을 제어했으므로 실제 5분 대기·실부하 복구 시간으로 쓰지 않는다.
 
 [이전 main 8615fc6d의 35건·MTTR DB 관찰](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_main8615fc6d_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-21.md)은 당시 범위로 보존한다. 이전 main e518253의 미반영 상태와 86bbd33a 실제 모델 제한 시험은 [당시 보완 결과서](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_dayoung_%EA%B2%B0%EA%B3%BC%EC%84%9C_2026-12-21.md), [통합 전 점검](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%ED%94%BC%EB%93%9C%EB%B0%B1_%ED%86%B5%ED%95%A9%ED%8C%90%EC%A0%90%EA%B2%80_2026-12-18.md), [실제 모델 제한 시험](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_86bbd33a_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8_%EC%A0%9C%ED%95%9C%EC%8B%9C%ED%97%98_2026-12-21.md)에 남긴다. 과거 시험을 최신 main에서 재실행한 것으로 소급하지 않는다.
+
+### 12/22 후속 브랜치: 409 분류 수정
+
+**yubeen ba3b8716** 원본에서 Healing **105건**(409 분류 9건 포함)과 별도 A19·선점 DB **8건**을 교차 검증했다. 최종 실패·skip 0건이며 main 43b2d4db의 이전 수치와 합산하지 않는다. 중복 거부는 `duplicate_rejected`, 실제 선점 상실은 `claim_lost_409`로 구분하고, 재선점한 다른 워커의 토큰은 보존했다. 실제 A19 거부와 워커 분류는 별도 시험이며 하나의 전 과정 실행으로 표시하지 않는다.
+
+최초 모델명 누락 환경에서는 104건 통과·1건 실패했고, 모의 환경에 모델명만 명시해 새 DB·Redis로 재실행했다. 제품 변경·유료 호출은 없었다. 시험 DB는 040, 확인한 원격 main은 0c195a30(이 수정 미반영)이다. [409 교차 검증·최초 실패·최종 출력](evidence/healing-worker/Healing_ba3b8716_409분류_교차검증_2026-12-22.md)은 결과서 선별 반영 시 JSON·출력과 함께 반영해야 한다.
 
 ## 3. 판정 기준과 W51 본시험
 
@@ -143,7 +149,7 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 | 강사 피드백 | 이번 보완 | 아직 필요한 실행 |
 |---|---|---|
 | 1. 앞부분 성과·한계 | 1절 요약표 완료 | 없음(새 결과 발생 시 갱신) |
-| 2. 최신 통합판 연속 실행 | main 43b2d4db 고정 판단 회귀 91건·추가 보류 연결 2건 통과. 보류 해제·3회 소진 종료 확인 | 최신 main의 실제 모델·실부하 최종 종료·300초 정상 복귀 및 응답 유실 결합 시험, 409 분류는 별도 |
+| 2. 최신 통합판 연속 실행 | main 43b2d4db 고정 판단 회귀 91건·추가 보류 연결 2건 통과. 보류 해제·3회 소진 종료 확인 | 최신 main의 실제 모델·실부하 최종 종료·300초 정상 복귀 및 응답 유실 결합 시험. 409 분류는 ba3b8716 검증 완료·main 반영 후 확인 필요 |
 | 3. AI 비교 조건 | 조건 미확보와 기존 시범의 연결 확인 의미 명시 | 복수 조치 실행 가능 조건 확정 후 동일 코드 B0/B1/M1 비교 |
 | 4. LogHub 서비스 복구 | 신호 대응·표본 감지·별도 합성 시험 분리 | 실제 사건·시각·조치·재검증·관리자 화면 확보 |
 | 5. 본문·이력·링크 | 최신 본문과 보완 이력 분리, 실행 ID·원자료·고정 증빙 연결 | 선별 병합 후 제출 경로에서도 링크 재확인 |
