@@ -37,6 +37,26 @@ function formatAreaDistance(distanceM: number): string {
   return `${Math.round(distanceM)}m`;
 }
 
+const crowdSourceLabels: Record<CrowdResponse["source"], string> = {
+  seoul_citydata: "서울시 실시간 도시데이터",
+  seoul_topis: "서울시 교통정보센터",
+  kma: "기상청",
+  operator: "운영자",
+};
+
+function CrowdObservation({ observedAt, source }: { observedAt?: string | null; source?: string }) {
+  if (!observedAt && !source) return null;
+
+  return (
+    <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-muted">
+      {observedAt ? (
+        <span>관측 시각 <time dateTime={observedAt}>{formatDateTimeShort(observedAt)}</time></span>
+      ) : null}
+      {source ? <span>출처 {source}</span> : null}
+    </p>
+  );
+}
+
 function formatArrivalTime(etaSeconds?: number | null, message?: string | null) {
   if (etaSeconds === 0) return "곧 도착";
   if (typeof etaSeconds === "number" && etaSeconds > 0) {
@@ -164,8 +184,11 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
   const weatherLoading = weatherState.resolvedId !== festivalId;
   const noticesLoading = noticesState.resolvedId !== festivalId;
   const transitLoading = transitState.resolvedId !== festivalId;
-  const nearbyAreas = crowdState.data?.nearby_areas ?? [];
-  const fallbackAreas = crowdState.data?.areas ?? [];
+  const crowd = crowdState.data;
+  const nearbyAreas = crowd?.nearby_areas ?? [];
+  const fallbackAreas = crowd?.areas ?? [];
+  const crowdSource = crowd?.is_mock ? "모의 데이터"
+    : crowd?.source ? crowdSourceLabels[crowd.source] ?? crowd.source : undefined;
 
   return (
     <section aria-label="현장 정보" className="space-y-3">
@@ -189,8 +212,13 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
             <p className="text-xs text-muted">불러오는 중…</p>
           ) : crowdState.error ? (
             <p className="text-xs font-medium text-brand">{crowdState.error}</p>
-          ) : crowdState.data?.status === "unsupported" ? (
-            <p className="text-xs text-muted">이 지역은 아직 지원하지 않아요</p>
+          ) : crowd?.status === "unsupported" ? (
+            <p className="text-xs text-muted">
+              {crowd.notices?.find((notice) => notice.trim()) ??
+                (crowd.coverage?.region_code === "SEOUL"
+                  ? "이 축제의 주변 혼잡 정보를 제공하지 않아요"
+                  : "이 지역은 아직 지원하지 않아요")}
+            </p>
           ) : crowdState.data?.status === "unavailable" ? (
             <p className="text-xs font-medium text-brand">
               {crowdState.data.error?.message ?? "혼잡 정보를 불러올 수 없어요"}
@@ -230,10 +258,13 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
                       )}
                     </div>
                     {area.data ? (
-                      <p className="text-[11px] text-muted">
-                        추정 인구 {area.data.population_min.toLocaleString("ko-KR")}~
-                        {area.data.population_max.toLocaleString("ko-KR")}명
-                      </p>
+                      <>
+                        <p className="text-[11px] text-muted">
+                          추정 인구 {area.data.population_min.toLocaleString("ko-KR")}~
+                          {area.data.population_max.toLocaleString("ko-KR")}명
+                        </p>
+                        <CrowdObservation observedAt={area.data.observed_at} source={crowdSource} />
+                      </>
                     ) : area.error?.message ? (
                       <p className="text-[11px] text-muted">{area.error.message}</p>
                     ) : null}
@@ -275,6 +306,7 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
                       추정 인구 {area.population_min.toLocaleString("ko-KR")}~
                       {area.population_max.toLocaleString("ko-KR")}명
                     </p>
+                    <CrowdObservation observedAt={area.observed_at} source={crowdSource} />
                   </li>
                 ))}
               </ul>
