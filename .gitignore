@@ -40,6 +40,8 @@ backend/api/.healing-runs/
 
 # Local output artifacts. Shared evidence belongs in tracked Docs/**/evidence/
 # or explicitly staged result documents; existing tracked files stay tracked.
+/output/*
+!/output/.gitkeep
 /output/*.log
 /output/*.csv
 /output/*.zip

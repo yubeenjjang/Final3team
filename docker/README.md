@@ -23,6 +23,16 @@ docker/
 
 ## 처음 실행 (Ubuntu / WSL, 저장소 루트에서)
 
+이미지 빌드에는 Bash 4 이상과 `flock`이 필요합니다. macOS에서 Homebrew를 사용한다면 아래 명령으로 설치하고, 실행할 터미널의 PATH에 추가한 뒤 `./docker/build.sh` 또는 `./docker/start.sh`를 실행하세요.
+
+```bash
+brew install bash flock
+export PATH="$(brew --prefix)/bin:$PATH"
+bash --version
+```
+
+Compose 기본 bind 디렉터리인 `output/`은 Git의 `.gitkeep`으로 준비됩니다. 원본이 필요한 기능과 사용자 지정 경로는 [혼잡 기능 원본 데이터 준비](../Docs/RUN-LOCAL.md#8-혼잡-기능-원본-데이터-준비)를 참고하세요.
+
 ```bash
 # 준비: WSL 홈(~/)에 저장소를 받고(/mnt/c 아래 X — CRLF 문제), Docker(Engine+compose 또는 Desktop WSL 연동) 설치
 cp .env.example .env            # 설정 파일 만들기 (LF 줄바꿈). API 키는 실제 데이터가 필요할 때 DM으로 받아 채움
