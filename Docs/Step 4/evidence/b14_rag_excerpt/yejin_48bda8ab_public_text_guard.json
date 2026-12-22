@@ -1,0 +1,433 @@
+{
+ "count": 85,
+ "blocked": [],
+ "with_url": [],
+ "memo_like": [],
+ "rows": [
+  {
+   "section_id": "K01-25",
+   "len": 51,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-26",
+   "len": 65,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-27",
+   "len": 40,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-29",
+   "len": 39,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-32",
+   "len": 121,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-33",
+   "len": 52,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-35",
+   "len": 38,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-38",
+   "len": 62,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-39",
+   "len": 42,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-45",
+   "len": 41,
+   "allowed": true
+  },
+  {
+   "section_id": "K01-47",
+   "len": 38,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-01",
+   "len": 24,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-02",
+   "len": 36,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-03",
+   "len": 86,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-04",
+   "len": 54,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-05",
+   "len": 37,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-06",
+   "len": 41,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-07",
+   "len": 49,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-08",
+   "len": 33,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-09",
+   "len": 52,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-10",
+   "len": 106,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-11",
+   "len": 41,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-12",
+   "len": 81,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-13",
+   "len": 52,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-14",
+   "len": 86,
+   "allowed": true
+  },
+  {
+   "section_id": "K02-15",
+   "len": 39,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-01",
+   "len": 41,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-02",
+   "len": 42,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-03",
+   "len": 102,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-04",
+   "len": 109,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-05",
+   "len": 44,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-06",
+   "len": 57,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-07",
+   "len": 42,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-08",
+   "len": 102,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-09",
+   "len": 35,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-10",
+   "len": 144,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-11",
+   "len": 178,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-12",
+   "len": 35,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-13",
+   "len": 32,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-14",
+   "len": 113,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-15",
+   "len": 31,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-16",
+   "len": 40,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-17",
+   "len": 54,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-19",
+   "len": 74,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-20",
+   "len": 63,
+   "allowed": true
+  },
+  {
+   "section_id": "K03-21",
+   "len": 162,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-01",
+   "len": 36,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-02",
+   "len": 52,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-04",
+   "len": 52,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-05",
+   "len": 81,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-07",
+   "len": 136,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-08",
+   "len": 88,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-09",
+   "len": 29,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-11",
+   "len": 26,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-12",
+   "len": 147,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-13",
+   "len": 36,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-14",
+   "len": 118,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-15",
+   "len": 132,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-16",
+   "len": 61,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-17",
+   "len": 57,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-18",
+   "len": 48,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-19",
+   "len": 105,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-20",
+   "len": 58,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-21",
+   "len": 116,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-23",
+   "len": 61,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-24",
+   "len": 55,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-25",
+   "len": 47,
+   "allowed": true
+  },
+  {
+   "section_id": "K04-26",
+   "len": 125,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-01",
+   "len": 59,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-02",
+   "len": 48,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-03",
+   "len": 32,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-05",
+   "len": 72,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-07",
+   "len": 55,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-08",
+   "len": 99,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-09",
+   "len": 46,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-10",
+   "len": 66,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-11",
+   "len": 80,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-12",
+   "len": 47,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-15",
+   "len": 38,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-17",
+   "len": 87,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-18",
+   "len": 137,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-19",
+   "len": 29,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-20",
+   "len": 116,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-21",
+   "len": 91,
+   "allowed": true
+  },
+  {
+   "section_id": "K05-22",
+   "len": 58,
+   "allowed": true
+  }
+ ]
+}
