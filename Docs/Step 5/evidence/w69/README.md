@@ -4,7 +4,7 @@
 
 - **먼저 볼 곳:** 1절 한눈 표 → 결과가 "실패·차단"인 행 → 4절 결함
 - **시험 정의:** [수용 테스트 설계서](../../놀다가_수용_테스트_설계서.md) 3·6·7·8.3절, TC·DEMO-TC·DATA-TC 원래 정의는 [요구사항 시험 상세](../../../Step%201/놀다가_요구사항_시험_상세.md)
-- **원자료:** 이 폴더 `runs/r1_60886564`·`runs/r2_8615fc6d`(자동 시험 통과 수와 실패한 시험 이름), `runs/r3_screen_8615fc6d`(화면 캡처·화면 글·시험 스크립트), `runs/r4_demo02_43b2d4db`(12/22 DEMO-TC-02 재시험), `runs/r5_ohyun_bdf0d414`(12/22 D01~D04 재시험), `runs/r6_d06d07_yejin_281d434a`(12/22 D06·D07 재시험). 실호출 기록은 12/22~23 실행 뒤 `runs/`에 더합니다
+- **원자료:** 이 폴더 `runs/r1_60886564`·`runs/r2_8615fc6d`(자동 시험 통과 수와 실패한 시험 이름), `runs/r3_screen_8615fc6d`(화면 캡처·화면 글·시험 스크립트), `runs/r4_demo02_43b2d4db`(12/22 DEMO-TC-02 재시험), `runs/r5_ohyun_bdf0d414`(12/22 D01~D04 재시험), `runs/r6_d06d07_yejin_281d434a`(12/22 D06·D07 재시험), `runs/r7_d05_yubeen_071fb346`(12/22 D05 재시험, 관리자 격리 시험 4종). 실호출 기록은 12/22~23 실행 뒤 `runs/`에 더합니다
 
 | 항목 | 값 |
 |---|---|
@@ -35,9 +35,9 @@
 | ① 수집·데이터 품질 | 8 |  | 8 |  |  |  |  |
 | ② 축제 정보 화면 | 13 | 6 | 4 |  |  |  | 3 |
 | ③ 데이터 범위 | 7 | 1 | 3 |  |  |  | 3 |
-| ④ Auto-Healing 상태 | 27 | 11 | 7 | 1 |  | 2 | 6 |
+| ④ Auto-Healing 상태 | 27 | 12 | 7 |  |  | 2 | 6 |
 | ⑤ 장애 격리 | 2 |  | 1 |  |  |  | 1 |
-| 합계 | 57 | 18 | 23 | 1 | 0 | 2 | 13 |
+| 합계 | 57 | 19 | 23 | 0 | 0 | 2 | 13 |
 
 ## 2. 시험별 결과
 
@@ -95,7 +95,7 @@
 | HEAL-TC-05 | 금지 조치·시도 소진·시간 초과·근거 없음·남의 실행 ID 거부 | 자동(DB) | 통과 | 자동(DB): 거부·결정 기록에 실행 0(`test_rejections_and_decisions_without_execution`), 시도 한도·정책 재확인(`test_attempt_budget_and_policy_recheck`), 완료된 Recovery 실행만(`test_a19_agent_submission_requires_completed_recovery_*`). 이 판정은 main `60886564` 시험만으로 냅니다. 참고로 Healing 워커가 실제로 제출하는 경로는 SEC-05 ⓐ(`86bbd33a`, 아직 main 밖, `Docs/Step 4/evidence/w72_sec05_sec08`)에서도 같은 거부를 확인 |
 | HEAL-TC-06 | 정책 변경 예약 취소(`POLICY_CHANGED`), 실행기 재시작 뒤 같은 시도로 적용 | 자동(DB) | 통과 | 자동(DB, `8615fc6d`): 정책이 바뀌면 예약이 취소되고 `POLICY_CHANGED`로 남음·적용 0(`api/test_healing_postgres` `test_attempt_budget_and_policy_recheck`, `test_can_close_after_unapplied_retry`), 실행기·워커 재시작 뒤 같은 시도·적용 시각 유지(`healing/test_w49_w50_step5_3_reconcile` `test_claimed_toggle_keeps_original_application_time_after_restart`, `test_w49_w50_step3_worker` `test_step3_worker_restart_reuses_checkpoint_*`, `test_w49_w50_step4_continuous` `test_step4_redis_flush_restores_toggle_from_db_active_attempt`) |
 | HEAL-TC-07 | 비로그인·일반 회원 A15·A16·A18·A19 → 401·403 | 재사용 | 통과 | 재사용: W54 통과 기록(가드레일 설계서 `Docs/Step 4/놀다가_AI_보안_가드레일_설계서.md` 6.0절). 이번 실행에서도 권한 시험(`test_requires_operator_or_admin`, `test_http_auth_and_reservation_rls`) 통과 / W54 통과 기록 |
-| HEAL-TC-08 | 감지→진단→예약→적용→재검증(→원복) 타임라인, 관리자 화면 일치 | 자동(DB) + 화면 | 일부 | 자동(DB): A-2 감지→진단→예약 전체(`test_a2_end_to_end`), 원복 인계(`test_rollback_handoff_and_trusted_agent_source`), `8615fc6d`에서 적용 뒤 악화·시간 초과면 검증 전 원복하고 미복구로 종료(`healing/test_w49_w50_step2_execution` `test_pg_redis_r2_rollback_before_validation_*`). 관리자 화면 타임라인 대조 남음. 화면: `8615fc6d` 격리 시험 타임라인은 감지·진단 저장 뒤 미해결로 끝나 예약·적용 단계가 화면에 안 나옴(W69-D05), `a91ec249`에서는 감지→진단→선택→적용→해제→재검증 순서로 표시 |
+| HEAL-TC-08 | 감지→진단→예약→적용→재검증(→원복) 타임라인, 관리자 화면 일치 | 자동(DB) + 화면 | 일부 | 자동(DB): A-2 감지→진단→예약 전체(`test_a2_end_to_end`), 원복 인계(`test_rollback_handoff_and_trusted_agent_source`), `8615fc6d`에서 적용 뒤 악화·시간 초과면 검증 전 원복하고 미복구로 종료(`healing/test_w49_w50_step2_execution` `test_pg_redis_r2_rollback_before_validation_*`). 관리자 화면 타임라인 대조 남음. 화면: `8615fc6d` 격리 시험 타임라인은 감지·진단 저장 뒤 미해결로 끝나 예약·적용 단계가 화면에 안 나옴(W69-D05), `a91ec249`에서는 감지→진단→선택→적용→해제→재검증 순서로 표시. 12/22 yubeen `071fb346`에서도 B-1·B-2·C-1·C-2 네 시나리오 모두 이 순서로 6/6단계 표시(`runs/r7_d05_yubeen_071fb346`). 자동 기록과 화면 시각 하나하나 대조는 남음 |
 | TC-30 | 보조 혼잡 500 → 감지·분류·제한 재시도·안전 축소 | 자동 | 일부 | 자동 통과: 혼잡 공급원 실패는 오류를 남기고 캐시하지 않음, 전체 시간 초과(`crowd/test_seoul_crowd` `test_P2_*`). 감지→분류→안전 축소의 Healing 연결은 남음 |
 | TC-31 | 보조 혼잡 200 stale → 현재 혼잡처럼 표시하지 않음 | 자동 | 일부 | 자동 통과: 성공 캐시 60초 만료 뒤 재확인(`test_P4_success_cache_expires_*`), 날씨 stale 표시. 혼잡 stale을 현재처럼 보이지 않는지 화면 남음 |
 | TC-32 | 복구 후보 모두 부적합 → 혼잡 확인 불가, 지도·검색 정상 | 자동 + 화면 | 일부 | 자동 통과: 혼잡 미지원·날씨 오류·공지 DB 오류여도 검색·귀가 유지(`test_I13_*`). 지도·검색 화면 남음 |
@@ -104,9 +104,9 @@
 | TC-37 | LLM·에이전트 시간 초과 → 규칙(B1) 유지, 무한 재시도 0 | 자동 | 통과 | 자동: 진단 시간 초과는 규칙 판단으로 한 번만 넘김, 규칙도 시간 초과면 더 시도하지 않음(`agents/test_healing_b1_fallback`), 챗봇 실패에도 검색·귀가 정상(`test_I12_assistant_fails_*`) |
 | TC-38 | 권한 없는 시뮬레이터 접근 거부·감사 기록 | 자동 | 통과 | 자동(DB): 옛 실험실 목록·상세·시작은 관리자만(`test_legacy_lab_requires_admin_for_list_detail_and_start`), W54 가드레일 시험 통과 |
 | DEMO-TC-01 | 검증된 집계 지역 혼잡 정상 표시, 미매핑 미지원 | 자동 + 화면 | 일부 | 화면(`8615fc6d`, 모의, `runs/r3_screen_8615fc6d`): 미매핑은 미지원 확인. 가로채기 응답으로 지도 탭은 단계·추정 인구·"서울시 관측 시각"·지연 시 "업데이트 지연"·원본 오류 시 "확인할 수 없어요" 표시. 축제 상세 혼잡 카드에는 관측 시각·출처가 없음(W69-D07). 12/22 D07 재시험(yejin `281d434a`, `runs/r6_d06d07_yejin_281d434a`): 상세 카드에도 "관측 시각"·"출처 서울시 실시간 도시데이터"(모의면 "모의 데이터") 표시, main 병합 대기. 검증된 실제 집계 지역은 실호출 남음 |
-| DEMO-TC-02 | 모의 500 → 진단 사실·가설 → 복구 후보·기각 근거 → 실행·검증 기록 | 자동 | 실패 | 12/22 재시험(main `43b2d4db`, `runs/r4_demo02_43b2d4db`): 같은 조작에서 그대로 3/6단계 미해결(`recovery_hold=model_deferred`, 사건 `crowd_upstream`, `final_mode=unresolved`). `43b2d4db`는 귀가(`internal_route`) 보류 사건 종료만 고쳐 이 시험에는 해당 없음. 첫 시험: 화면(`8615fc6d`, 모의, `runs/r3_screen_8615fc6d`), 관리자 격리 시험 "B-2 혼잡 정보 API 일부 장애"(규칙 판단, 모의 공급원, 120초, 조짐 후 장애 발생): 감지→진단 저장까지 되고 Recovery가 제안을 보류(`model_deferred`)해 조치 없이 "실행 오류로 장애 해제", 최종 미해결. 같은 조작을 이전 main `a91ec249` 백엔드로 하면 R6 기능 축소 선택→적용→재검증, 6/6단계·제한 운영(40초). W69-D05 |
+| DEMO-TC-02 | 모의 500 → 진단 사실·가설 → 복구 후보·기각 근거 → 실행·검증 기록 | 자동 | 통과 | **12/22 D05 수정 재시험 통과**(main `0c195a30` + yubeen `071fb346`, main 병합 대기, `runs/r7_d05_yubeen_071fb346`): 같은 조작(B-2, 120초, 조짐 후 장애 발생, 규칙 판단)에서 장애 조짐 감지→장애 감지→진단 저장("격리 공급원 실패가 반복됐습니다")→R6 서비스 기능 축소 선택→복구 적용→조치 해제·재검증, 6/6단계·제한 운영, 감지부터 검증 종료까지 40초(사건 목록 39초), `recovery_hold` 없음. 이전 기록: 12/22 재시험(main `43b2d4db`, `runs/r4_demo02_43b2d4db`): 같은 조작에서 그대로 3/6단계 미해결(`recovery_hold=model_deferred`, 사건 `crowd_upstream`, `final_mode=unresolved`). `43b2d4db`는 귀가(`internal_route`) 보류 사건 종료만 고쳐 이 시험에는 해당 없음. 첫 시험: 화면(`8615fc6d`, 모의, `runs/r3_screen_8615fc6d`), 관리자 격리 시험 "B-2 혼잡 정보 API 일부 장애"(규칙 판단, 모의 공급원, 120초, 조짐 후 장애 발생): 감지→진단 저장까지 되고 Recovery가 제안을 보류(`model_deferred`)해 조치 없이 "실행 오류로 장애 해제", 최종 미해결. 같은 조작을 이전 main `a91ec249` 백엔드로 하면 R6 기능 축소 선택→적용→재검증, 6/6단계·제한 운영(40초). W69-D05 |
 | DEMO-TC-03 | 500 뒤 재조회가 유효할 때만 정상 복구 | 자동 | 미시험 | |
-| DEMO-TC-04 | 유효 후보 없음 → 혼잡만 확인 불가, 성공률·축소율 구분 | 자동 | 일부 | 화면(`8615fc6d`, 모의, `runs/r3_screen_8615fc6d`): 혼잡 원본 오류(가로채기)일 때 지도 혼잡 칸만 "확인할 수 없어요", 축제 목록·상세·지도는 정상. 성공률·축소율 구분 기록은 W69-D05 수정 뒤 격리 시험으로 |
+| DEMO-TC-04 | 유효 후보 없음 → 혼잡만 확인 불가, 성공률·축소율 구분 | 자동 | 일부 | 화면(`8615fc6d`, 모의, `runs/r3_screen_8615fc6d`): 혼잡 원본 오류(가로채기)일 때 지도 혼잡 칸만 "확인할 수 없어요", 축제 목록·상세·지도는 정상. 성공률·축소율 구분 기록은 W69-D05 수정 뒤 격리 시험으로. 12/22 B-2 격리 시험(`071fb346`) 결과 화면은 p95·유효 응답률·모의 공급원 호출 수 전후만 보여 주고 성공률과 축소율을 따로 나누지 않음 — 남음 |
 | DEMO-TC-05 | 같은 장애에서 B1·A1 비교 | 재사용 | 미시험 | W51 귀가 B0·B1·A1 기록 범위 확인 필요 |
 | DEMO-TC-06 | 진단·복구 판단 시간 초과·형식 오류 → B1·안전 축소로 종료 | 자동 | 통과 | 자동: 진단·복구 모델 실패·형식 오류 때 검증된 규칙으로만 복구, 규칙 시간 초과 뒤 추가 시도 없음(`agents/test_healing_b1_fallback`) |
 | DEMO-TC-07 | 검증 안 된 지역 매핑은 행사 주변 혼잡으로 표시하지 않음 | 자동 + 화면 | 통과 | 화면(`8615fc6d`, 모의, `runs/r3_screen_8615fc6d`): 혼잡 구역 연결이 없는 서울 축제(숭례문 파수의식)는 혼잡 단계를 보이지 않고 미지원으로 표시(API `unsupported`, 구역 0). 문구는 W69-D06 |
@@ -147,7 +147,7 @@
 | 실행 | 방법 | 결과 |
 |---|---|---|
 | ④ 공개 화면 | Playwright(헤드리스 크롬)로 홈·전체 목록·지도·축제 상세·현장 화면을 열어 캡처, 보이는 글과 DB 값을 대조. 혼잡이 보이는 경우는 실제 집계 지역이 없어서 `/crowd` 응답을 브라우저에서 가로채 "붐빔"·지연·원본 오류 세 가지를 넣음 | TC-07·08·09·12·13·14, DATA-TC-03, DEMO-TC-07 통과. W69-D06·D07 |
-| ⑤ 관리자 격리 시험 | 관리자 로그인 → 운영 대시보드 "정상 시험 요청 시작" 20초 → 장애 유형 B-2, 최대 주입 120초, 시험 흐름 "조짐 후 장애 발생"(화면 기본값) → 장애 주입 시작. 실험 모드(`HEALING_LAB_ENABLED=true`)는 이 시험 동안만 켜고 끝난 뒤 껐음. 규칙 판단, OpenAI 키 없음 | `8615fc6d`: 3/6단계에서 미해결. 같은 조작을 API만 `a91ec249` 이미지로 바꿔 하면 6/6단계 제한 운영(40초). 12/22 main `43b2d4db`(API·스케줄러만 다시 빌드, 화면·에이전트는 코드 변경 없음)도 3/6단계 미해결, 400초 지켜봐도 그대로. DEMO-TC-02 실패, W69-D05 |
+| ⑤ 관리자 격리 시험 | 관리자 로그인 → 운영 대시보드 "정상 시험 요청 시작" 20초 → 장애 유형 B-2, 최대 주입 120초, 시험 흐름 "조짐 후 장애 발생"(화면 기본값) → 장애 주입 시작. 실험 모드(`HEALING_LAB_ENABLED=true`)는 이 시험 동안만 켜고 끝난 뒤 껐음. 규칙 판단, OpenAI 키 없음 | `8615fc6d`: 3/6단계에서 미해결. 같은 조작을 API만 `a91ec249` 이미지로 바꿔 하면 6/6단계 제한 운영(40초). 12/22 main `43b2d4db`(API·스케줄러만 다시 빌드, 화면·에이전트는 코드 변경 없음)도 3/6단계 미해결, 400초 지켜봐도 그대로. **12/22 main `0c195a30` + yubeen `071fb346`(API·스케줄러만 다시 빌드)**: B-2 6/6 제한 운영 40초, B-1 6/6 대체 공급원(대체 API 전환) 40초, C-1 6/6 대체 공급원 20초, C-2 6/6 제한 운영 20초. DEMO-TC-02 통과, W69-D05 해결 |
 
 - 12/21 기록에는 시험 흐름을 "조짐 없이 장애 발생"으로 적었으나, 스크립트의 흐름 선택 클릭이 적용되지 않아 세 번(`8615fc6d`·`a91ec249`·`43b2d4db`) 모두 "조짐 후 장애 발생"(`skip_warning=false`, 10초 뒤 조짐 감지)으로 돌았습니다. 세 번의 조건은 같아 비교는 유효합니다. 12/22 정정.
 - 주입 시간 30초로 한 첫 시도는 감지 전에 시간이 끝나 자동 해제돼 판정에 쓰지 않았습니다.
@@ -169,7 +169,7 @@
 | W69-D02 | (W69 대상 밖, A2) | `api/test_a2_agent_local::test_baseline_from_real_db_reaches_diagnosis`: 진단 입력 `baseline_30s`에 `complete` 키가 없음(KeyError). 12/17 main `5619b8a6`에서도 같은 실패 | 아니오 | R06(시험 작성) | 12/21 | 12/21 | dayoung `5f004a42`(시험 기대값 정정, 제품 코드 변경 없음) | 12/22 통과(5건, ohyun `bdf0d414` 위), main 병합 대기 |
 | W69-D03 | (공통) | `api/test_step1_common::test_R5_no_external_calls`: 모의 API 안 네트워크 호출 2곳. `healing/executor.py`는 프로세스 안 `MockTransport`라 외부로 안 나감(감시 시험 허용 목록에 이 방식이 없음). `services/meeting_place_keyword.py`는 `ASSISTANT_PROVIDER`가 openai·db이고 키가 있을 때만 OpenAI를 부르는데 실제 공급원 목록에 없음. 둘 다 yejin 12/18 커밋 | 아니오 | R03(감시 시험)·R01 | 12/21 | 12/21 | ohyun `fad3f653`(`MockTransport` 허용, `meeting_place_keyword.py`는 실제 API 모듈로 분류 — 모의 모드에선 호출 안 함 확인) | 12/22 통과(ohyun `bdf0d414`), main 병합 대기 |
 | W69-D04 | (W128) | `api/test_notify::test_chat_report_scope_audit_and_moderation`: 신고 상세 응답에 `moderation` 칸이 추가돼 기대값과 다름. 12/18부터 알려진 차이 | 아니오 | R06 | 12/18 | 12/21 | ohyun `962e803d`(시험 기대값에 `moderation` 반영) | 12/22 통과(ohyun `bdf0d414`), main 병합 대기 |
-| W69-D05 | DEMO-TC-02·04, HEAL-TC-08 | 관리자 "모의 시험" 격리 장애 주입 B-2(혼잡 정보 API 일부 장애)가 `8615fc6d`에서 복구 제안 보류(`model_deferred`) → "실행 오류로 장애 해제" → 미해결로 끝남(감지부터 0초). `a91ec249` 백엔드로 같은 조작은 R6 기능 축소 → 제한 운영(6/6단계, 40초). 원인 추정: `8615fc6d`가 `healing_service`를 `W48RecoveryPolicy`로 바꿨는데, 축제 격리 시연(DEMO_B1·B2·C1·C2) 허용 규칙은 `MockA2Policy`(`services/healing.py` 574행~)에만 있음. 화면은 규칙 판단인데도 "Recovery 모델이 … 보류"라고 표시. 12/22 main `43b2d4db` 재시험도 같음(`runs/r4_demo02_43b2d4db`) | 예(Auto-Healing 시연) | R06 | 12/21 | 미정 | | 12/22 `43b2d4db` 재시험 실패 |
+| W69-D05 | DEMO-TC-02·04, HEAL-TC-08 | 관리자 "모의 시험" 격리 장애 주입 B-2(혼잡 정보 API 일부 장애)가 `8615fc6d`에서 복구 제안 보류(`model_deferred`) → "실행 오류로 장애 해제" → 미해결로 끝남(감지부터 0초). `a91ec249` 백엔드로 같은 조작은 R6 기능 축소 → 제한 운영(6/6단계, 40초). 원인 추정: `8615fc6d`가 `healing_service`를 `W48RecoveryPolicy`로 바꿨는데, 축제 격리 시연(DEMO_B1·B2·C1·C2) 허용 규칙은 `MockA2Policy`(`services/healing.py` 574행~)에만 있음. 화면은 규칙 판단인데도 "Recovery 모델이 … 보류"라고 표시. 12/22 main `43b2d4db` 재시험도 같음(`runs/r4_demo02_43b2d4db`) | 예(Auto-Healing 시연) | R06 | 12/21 | 12/22 | yubeen `071fb346`(`healing/policy.py` `W48RecoveryPolicy`에 시연 허용 규칙 복원 — `APP_ENV=local`·실험 모드·모의 경로·`DB_HOST=db`·주입 시험·시나리오별 장애 영역이 모두 맞을 때만, 운영 정책 그대로) | 12/22 `43b2d4db` 재시험 실패 → 12/22 `071fb346` 재시험 통과(B-1·B-2·C-1·C-2 모두 6/6), main 병합 대기 |
 | W69-D06 | TC-12, DEMO-TC-07 | 서울 축제인데 혼잡 구역 연결이 없는 경우에도 서울 밖과 같은 "이 지역은 아직 지원하지 않아요" 표시. API는 `notices`로 "이 축제는 검증된 혼잡 구역 연결이 없어요"를 주지만 화면(`LiveInfoSection.tsx`)이 `status`만 봄 | 아니오(사소) | R01 | 12/21 | 12/22 | yejin `281d434a`(API `notices` 문구 우선, 없으면 서울은 "이 축제의 주변 혼잡 정보를 제공하지 않아요") | 12/22 통과(화면: 서울 미매핑 "이 축제는 검증된 혼잡 구역 연결이 없어요", 부산 "이 지역은 아직 지원하지 않아요" — 둘 다 API 문구와 같음), main 병합 대기 |
 | W69-D07 | DEMO-TC-01 | 축제 상세 "주변 지역 혼잡" 카드에 관측 시각·출처가 없음(지도 탭에는 "서울시 관측 …" 있음). 같은 화면의 날씨 카드는 관측 시각 표시 | 아니오(사소) | R01 | 12/21 | 12/22 | yejin `281d434a`(구역별 관측 시각·출처 추가) | 12/22 통과(화면, 응답 가로채기 3가지: 모의·실제 출처·주변 구역 모두 관측 시각·출처 표시), main 병합 대기 |
 

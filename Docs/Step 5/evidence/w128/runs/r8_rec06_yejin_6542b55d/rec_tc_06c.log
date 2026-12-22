@@ -1,0 +1,35 @@
+[  0.0s] === REC-TC-06 시작 (yejin 6542b55d, 시험 묶음 nolw128) ===
+[  0.1s] 실제 추천 45건을 바탕으로 네 경우를 만든다
+[  1.4s] photo_none / /recommendations
+[  3.9s]   └ 기록 photo_none/recommendations: {"cards_total":5,"rec_cards":5,"broken_images":[],"empty_articles":0,"messages":[],"alerts":[]}
+[  3.9s] photo_none / /
+[  6.6s]   └ 기록 photo_none/home: {"cards_total":8,"rec_cards":6,"broken_images":[],"empty_articles":0,"messages":["전체보기"],"alerts":[]}
+[  6.6s] photo_none / /festivals
+[  9.2s]   └ 기록 photo_none/festivals_tab: {"cards_total":9,"rec_cards":6,"broken_images":[],"empty_articles":0,"messages":["전체 축제","전체보기"],"alerts":[]}
+[  9.2s] photo_none / /festivals/all?section=personal
+[ 11.9s]   └ 기록 photo_none/personal_all: {"cards_total":20,"rec_cards":20,"broken_images":[],"empty_articles":0,"messages":[],"alerts":[]}
+[ 11.9s] tags_none / /recommendations
+[ 14.4s]   └ 기록 tags_none/recommendations: {"cards_total":5,"rec_cards":5,"broken_images":[],"empty_articles":0,"messages":[],"alerts":[]}
+[ 14.4s] tags_none / /
+[ 17.1s]   └ 기록 tags_none/home: {"cards_total":8,"rec_cards":6,"broken_images":[],"empty_articles":0,"messages":["전체보기"],"alerts":[]}
+[ 17.1s] tags_none / /festivals
+[ 19.7s]   └ 기록 tags_none/festivals_tab: {"cards_total":9,"rec_cards":6,"broken_images":[],"empty_articles":0,"messages":["전체 축제","전체보기"],"alerts":[]}
+[ 19.7s] tags_none / /festivals/all?section=personal
+[ 22.6s]   └ 기록 tags_none/personal_all: {"cards_total":20,"rec_cards":20,"broken_images":[],"empty_articles":0,"messages":[],"alerts":[]}
+[ 22.6s] zero / /recommendations
+[ 25.0s]   └ 기록 zero/recommendations: {"cards_total":0,"rec_cards":0,"broken_images":[],"empty_articles":0,"messages":["없어요","전체 축제"],"alerts":["선택한 취향에 맞는 축제가 없어요."]}
+[ 25.0s] zero / /
+[ 27.8s]   └ 기록 zero/home: {"cards_total":4,"rec_cards":2,"broken_images":[],"empty_articles":0,"messages":["준비 중이에요","전체보기"],"alerts":[]}
+[ 27.8s] zero / /festivals
+[ 30.6s]   └ 기록 zero/festivals_tab: {"cards_total":5,"rec_cards":2,"broken_images":[],"empty_articles":0,"messages":["없어요","전체 축제","전체보기"],"alerts":["취향에 맞는 축제가 아직 없어요."]}
+[ 30.6s] zero / /festivals/all?section=personal
+[ 33.0s]   └ 기록 zero/personal_all: {"cards_total":0,"rec_cards":0,"broken_images":[],"empty_articles":0,"messages":["없어요"],"alerts":[]}
+[ 33.0s] api_500 / /recommendations
+[ 35.4s]   └ 기록 api_500/recommendations: {"cards_total":0,"rec_cards":0,"broken_images":[],"empty_articles":0,"messages":["불러오지 못했어요","다시 시도"],"alerts":["추천 축제를 불러오지 못했어요."]}
+[ 35.4s] api_500 / /
+[ 38.2s]   └ 기록 api_500/home: {"cards_total":4,"rec_cards":2,"broken_images":[],"empty_articles":0,"messages":["불러오지 못했어요","전체보기","다시 시도"],"alerts":["축제를 불러오지 못했어요."]}
+[ 38.2s] api_500 / /festivals
+[ 40.9s]   └ 기록 api_500/festivals_tab: {"cards_total":5,"rec_cards":2,"broken_images":[],"empty_articles":0,"messages":["불러오지 못했어요","전체 축제","전체보기","다시 시도"],"alerts":["맞춤 추천을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."]}
+[ 40.9s] api_500 / /festivals/all?section=personal
+[ 43.4s]   └ 기록 api_500/personal_all: {"cards_total":0,"rec_cards":0,"broken_images":[],"empty_articles":0,"messages":["다시 시도"],"alerts":[]}
+[ 43.5s] === REC-TC-06 끝. 결과 파일: rec06_result.json ===
