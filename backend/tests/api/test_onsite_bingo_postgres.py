@@ -145,6 +145,39 @@ def test_db_A9_card_numbers_match_marks(client, bingo_room):
     assert (card["done"], card["people"]) == (4, 2)
 
 
+# ---------------------------------------------------------------- A112 마무리 취소
+def test_db_A112_reopen_owner_today_and_single_active(client, bingo_room):
+    engine, board = bingo_room["engine"], bingo_room["board"]
+    owner, member, outsider = (bingo_room[who][0] for who in ("owner", "member", "outsider"))
+    url = f"/api/v1/bingo/{board['board_id']}"
+    cell = _first_mission(board)
+    code = lambda response: (response.status_code, response.json()["error"]["code"])  # noqa: E731
+    client.put(f"{url}/cells/{cell}", headers=member)
+    assert client.post(f"{url}/close", headers=owner).json()["can_reopen"] is True
+
+    assert code(client.post(f"{url}/reopen", headers=outsider)) == (404, "BINGO_NOT_FOUND")
+    assert client.get(url, headers=member).json()["can_reopen"] is False
+    assert code(client.post(f"{url}/reopen", headers=member)) == (403, "BINGO_REOPEN_FORBIDDEN")
+    opened = client.post(f"{url}/reopen", headers=owner)
+    assert opened.status_code == 200 and (opened.json()["status"], opened.json()["done"]) == ("active", 2)
+    assert _count(engine, "SELECT closed_at IS NULL FROM public.bingo_boards WHERE board_id = :b", b=board["board_id"])
+    assert client.delete(f"{url}/cells/{cell}", headers=member).json()["done"] == 1
+
+    # 같은 방에서 새 판을 시작했으면 DB 제약이 막고, 예전 판은 마감된 채로 남는다
+    client.post(f"{url}/close", headers=owner)
+    newer = client.post(f"/api/v1/festivals/{bingo_room['festival_id']}/bingo", headers=owner,
+                        json={"room_id": bingo_room["room_id"]})
+    assert newer.status_code == 201
+    assert code(client.post(f"{url}/reopen", headers=owner)) == (409, "BINGO_ALREADY_ACTIVE")
+    assert client.get(url, headers=owner).json()["status"] == "closed"
+
+    client.post(f"/api/v1/bingo/{newer.json()['board_id']}/close", headers=owner)
+    with engine.begin() as db:
+        db.execute(text("UPDATE public.bingo_boards SET created_at = created_at - interval '1 day' WHERE board_id = :b"),
+                   {"b": board["board_id"]})
+    assert code(client.post(f"{url}/reopen", headers=owner)) == (409, "BINGO_REOPEN_EXPIRED")
+
+
 # ---------------------------------------------------------------- A92 진행 중인 내 축제
 def test_db_A92_onsite_festivals_order_and_limit(client, bingo_room, monkeypatch):
     engine, festival_id = bingo_room["engine"], bingo_room["festival_id"]

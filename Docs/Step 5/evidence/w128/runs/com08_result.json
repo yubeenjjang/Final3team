@@ -1,0 +1,132 @@
+[
+  {
+    "step": "1a_B_end",
+    "result": "403:FORBIDDEN"
+  },
+  {
+    "step": "1b_B_cancel",
+    "result": "403:FORBIDDEN"
+  },
+  {
+    "step": "2a_ended_by_author",
+    "post_status": "ended",
+    "ended_at": "12-21 11:42",
+    "meet_at": "12-31 15:00",
+    "room_status": "read_only",
+    "read_only_at": "12-21 11:42",
+    "notif_B": "companion_ended"
+  },
+  {
+    "step": "2b_cancelled_before_meet",
+    "post_status": "cancelled",
+    "ended_at": "12-21 11:42",
+    "meet_at": "12-31 16:00",
+    "room_status": "read_only",
+    "read_only_at": "12-21 11:42",
+    "notif_B": "companion_cancelled"
+  },
+  {
+    "step": "3a_before_job",
+    "db": {
+      "post_status": "open",
+      "ended_at": "",
+      "meet_at": "12-20 22:42",
+      "room_status": "active",
+      "read_only_at": ""
+    },
+    "api_status": "ended",
+    "cancel_after_meet": "409:POST_CLOSED"
+  },
+  {
+    "step": "3b_job",
+    "output": "ended=1 memos=0 places=0 applications=0 messages=0"
+  },
+  {
+    "step": "3c_after_job",
+    "post_status": "ended",
+    "ended_at": "12-21 10:42",
+    "meet_at": "12-20 22:42",
+    "room_status": "read_only",
+    "read_only_at": "12-21 10:42",
+    "notif_B": "companion_ended",
+    "job_again": "ended=0 memos=0 places=0 applications=0 messages=0"
+  },
+  {
+    "step": "4_three_states",
+    "detail": {
+      "①종료": "ended",
+      "②취소": "cancelled",
+      "③자동": "ended"
+    },
+    "mine_api": "200",
+    "mine": [
+      "③approved",
+      "②approved",
+      "①approved"
+    ]
+  },
+  {
+    "step": "5_①_room",
+    "send": {
+      "events": [
+        "room_status:read_only",
+        "message",
+        "error:ROOM_READ_ONLY"
+      ],
+      "saved": 0
+    },
+    "history": "200 n=2",
+    "place_put": "409:POST_CLOSED",
+    "apply_new": "409:POST_CLOSED"
+  },
+  {
+    "step": "5_②_room",
+    "send": {
+      "events": [
+        "room_status:read_only",
+        "message",
+        "error:ROOM_READ_ONLY"
+      ],
+      "saved": 0
+    },
+    "history": "200 n=2",
+    "place_put": "409:POST_CLOSED",
+    "apply_new": "409:POST_CLOSED"
+  },
+  {
+    "step": "5_③_room",
+    "send": {
+      "events": [
+        "room_status:read_only",
+        "message",
+        "error:ROOM_READ_ONLY"
+      ],
+      "saved": 0
+    },
+    "history": "200 n=2",
+    "place_put": "409:POST_CLOSED",
+    "apply_new": "409:POST_CLOSED"
+  },
+  {
+    "step": "5_direct_room",
+    "status": "active",
+    "send": {
+      "events": [
+        "ack",
+        "message"
+      ],
+      "saved": 1
+    },
+    "friends": 1
+  },
+  {
+    "step": "6a_ui_room",
+    "input_present": 1,
+    "input_enabled": false,
+    "text": "수성빛예술제 · 12. 31. 동행 실시간 연결됨 종료된 대화예요. 이전 메시지만 확인할 수 있어요. 만남 장소 아직 만남 장소가 정해지지 않았어요. 새 참여자가 동행에 합류했어요. a8mxwo5rpb 종료 전 메시지 15 오전 11:42"
+  },
+  {
+    "step": "6b_ui_mine",
+    "text": "같이 놀다가! 같은 축제를 즐길 동행을 찾아보세요. 채팅 모집 글쓰기 동행 모집 찾기 내 동행 내가 쓴 글 보낸 신청 작성한 동행 모집 글이 없어요."
+  }
+]

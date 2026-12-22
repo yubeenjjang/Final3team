@@ -26,6 +26,7 @@ class BingoBoard(BaseModel):
     source: Literal["template", "ai"]
     status: Literal["active", "closed"]
     is_owner: bool
+    can_reopen: bool   # 내가 오늘(KST) 만든 판. 마무리해도 오늘 안에는 다시 열 수 있다(A112)
     cells: list[BingoCell]
     done: int
     lines: int

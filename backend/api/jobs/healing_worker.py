@@ -32,7 +32,6 @@ from sqlalchemy import text
 
 from agents.healing_model import generate_diagnosis, generate_recovery
 from agents.healing_worker_adapter import prepare_healing_job
-from agents.reflection_model import DEFAULT_MODEL as DEFAULT_HEALING_MODEL
 from api.errors import ApiError
 from api.healing.b1 import prepare_b1_candidate
 from api.healing.policy import (
@@ -54,6 +53,7 @@ from api.healing.validation import (
 )
 from api.schemas.healing import MetricsQuery
 from api.schemas.healing import RecoveryPlanInput
+from api.repositories import healing as healing_store
 from api.services import healing as healing_module
 
 logger = logging.getLogger(__name__)
@@ -749,9 +749,11 @@ class AutoHealingWorker:
                 "unsupported_cause",
             }):
                 if (_utc(self._clock()) - guard.claimed_at).total_seconds() >= 300:
+                    await self._safe_release_claim(incident_id, claim_token, reason="agent_deferred:time_budget")
                     return IncidentCycleReceipt(status="no_candidate", incident_id=incident_id,
                                                 detail="b1_fallback_time_budget_exhausted")
                 return await self._submit_b1(incident_id, claim_token, guard)
+            await self._safe_release_claim(incident_id, claim_token, reason="agent_deferred:no_candidate")
             status = ("diagnosis_timeout" if diagnosis_timed_out else
                       "insufficient_sample" if reason == "insufficient_sample" else
                       "diagnosis_inconclusive" if reason == "invalid_observation" else
@@ -768,6 +770,7 @@ class AutoHealingWorker:
         # 진단이 필요한 후보인데 diagnosis_record가 없으면 제출하지 않음
         if diagnosis_record is None:
             await self.checkpoint_store.delete(incident_id)
+            await self._safe_release_claim(incident_id, claim_token, reason="agent_deferred:missing_diagnosis")
             return IncidentCycleReceipt(
                 status="diagnosis_missing_for_candidate",
                 incident_id=incident_id,
@@ -899,13 +902,13 @@ class AutoHealingWorker:
             rows = db.execute(
                 text(
                     "SELECT i.incident_id, i.failure_domain, i.detected_at, i.detection_rule, "
-                    "       i.before_metrics, c.release_reason "
+                    "       i.before_metrics, c.release_reason, c.fencing_seq, c.retry_not_before "
                     "FROM public.incident_logs i "
                     "JOIN public.incident_agent_claims c ON c.incident_id = i.incident_id "
-                    "WHERE i.status = 'open' "
+                    "WHERE i.status IN ('open', 'diagnosing') "
                     "  AND i.failure_domain = 'internal_route' "
                     "  AND c.released_at IS NOT NULL "
-                    "  AND c.release_reason LIKE 'b1_deferred:%' "
+                    "  AND (c.release_reason LIKE 'b1_deferred:%' OR c.release_reason LIKE 'agent_deferred:%') "
                     "  AND NOT EXISTS (SELECT 1 FROM public.recovery_attempts a WHERE a.incident_id = i.incident_id) "
                     "  AND NOT EXISTS (SELECT 1 FROM public.incident_outcomes o WHERE o.incident_id = i.incident_id) "
                     "  AND NOT EXISTS ("
@@ -925,6 +928,7 @@ class AutoHealingWorker:
         *,
         closed_at: datetime,
         after_metrics: dict[str, Any],
+        unresolved: bool = False,
     ) -> bool:
         """행 잠금 하에 타 워커 선점·조치가 없음을 재확인한 뒤 보류 사건을 자연 정상 복귀로 종료한다."""
         store = getattr(self.service, "store", None)
@@ -933,7 +937,8 @@ class AutoHealingWorker:
         with store.transaction() as db:
             row = db.execute(
                 text(
-                    "SELECT i.status, i.detected_at, c.released_at, c.release_reason, c.lease_expires_at "
+                    "SELECT i.status, i.detected_at, c.released_at, c.release_reason, "
+                    "       c.lease_expires_at, c.fencing_seq, c.retry_not_before "
                     "FROM public.incident_logs i "
                     "JOIN public.incident_agent_claims c ON c.incident_id = i.incident_id "
                     "WHERE i.incident_id = :iid "
@@ -943,9 +948,15 @@ class AutoHealingWorker:
             ).mappings().first()
             if (
                 row is None
-                or row["status"] != "open"
+                or row["status"] not in {"open", "diagnosing"}
                 or row["released_at"] is None
-                or not str(row["release_reason"] or "").startswith("b1_deferred:")
+                or not str(row["release_reason"] or "").startswith(("b1_deferred:", "agent_deferred:"))
+                or (unresolved and (
+                    not str(row["release_reason"]).startswith("agent_deferred:")
+                    or int(row["fencing_seq"]) < self.claim_max_attempts
+                    or row["retry_not_before"] is None
+                    or _utc(row["retry_not_before"]) > closed_at
+                ))
             ):
                 return False
             has_activity = db.execute(
@@ -969,32 +980,25 @@ class AutoHealingWorker:
                     "INSERT INTO public.incident_outcomes "
                     "  (incident_id, final_mode, responder_type, ui_data_mode, "
                     "   verified_route_count, offered_requests, mttr_s, evidence_refs, closed_at) "
-                    "VALUES (:iid, 'normal_recovered', 'rule', 'normal', "
+                    "VALUES (:iid, :mode, :responder, :ui_mode, "
                     "        :verified, :offered, NULL, CAST(:refs AS text[]), :closed_at)"
                 ),
                 {
                     "iid": incident_id,
+                    "mode": "unresolved" if unresolved else "normal_recovered",
+                    "responder": "agent" if str(row["release_reason"]).startswith("agent_deferred:") else "rule",
+                    "ui_mode": "unavailable" if unresolved else "normal",
                     "verified": verified,
                     "offered": offered,
-                    "refs": ["natural_recovery_without_action"],
+                    "refs": ["agent_deferred_attempts_exhausted" if unresolved else "natural_recovery_without_action"],
                     "closed_at": closed_at,
                 },
             )
-            db.execute(
-                text(
-                    "UPDATE public.incident_logs "
-                    "SET status = 'closed', closed_at = :closed_at "
-                    "WHERE incident_id = :iid"
-                ),
-                {"iid": incident_id, "closed_at": closed_at},
-            )
-            db.execute(
-                text(
-                    "INSERT INTO public.incident_events "
-                    "  (incident_id, from_status, to_status, changed_at, note) "
-                    "VALUES (:iid, 'open', 'closed', :closed_at, 'natural_recovery_5m_without_action')"
-                ),
-                {"iid": incident_id, "closed_at": closed_at},
+            healing_store.set_status(db, incident_id, "closed", closed_at)
+            healing_store.append_event(
+                db, incident_id, row["status"], "closed", closed_at,
+                "rule_policy", None,
+                "agent_deferred_attempts_exhausted" if unresolved else "natural_recovery_5m_without_action",
             )
             return True
 
@@ -1037,6 +1041,21 @@ class AutoHealingWorker:
                 )
                 if closed:
                     closed_ids.append(incident_id)
+            elif (
+                str(item["release_reason"]).startswith("agent_deferred:")
+                and int(item["fencing_seq"]) >= self.claim_max_attempts
+                and item["retry_not_before"] is not None
+                and _utc(item["retry_not_before"]) <= now
+            ):
+                closed = await asyncio.to_thread(
+                    self._close_deferred_incident_if_eligible,
+                    incident_id,
+                    closed_at=now,
+                    after_metrics=outcome.after_metrics,
+                    unresolved=True,
+                )
+                if closed:
+                    closed_ids.append(incident_id)
         return closed_ids
 
     async def run_once(self) -> WorkerTickReceipt:
@@ -1075,7 +1094,7 @@ def _default_offline_judges() -> tuple[Callable[[dict[str, Any]], dict[str, Any]
 def build_llm_judges(
     *,
     api_key: str,
-    model: str = DEFAULT_HEALING_MODEL,
+    model: str,
     urlopen: Any = None,
 ) -> tuple[Callable[[dict[str, Any]], dict[str, Any]], Callable[[dict[str, Any]], dict[str, Any]]]:
     """[D2] `agents.healing_model`의 `generate_diagnosis`/`generate_recovery`를 연결한다.
@@ -1083,8 +1102,8 @@ def build_llm_judges(
     - HTTP 호출당 최대 8초, 재시도 1회, 대기 1초, 단계별 17초 기준은 `healing_model.py` 내부 계약을 그대로 따른다.
     - 워커에서 추가 모델 재시도나 B1 자동 폴백을 수행하지 않는다.
     """
-    if not api_key or not model:
-        raise RuntimeError("HEALING_JUDGE_MODE=llm 실행에는 OPENAI_API_KEY와 모델명이 필요합니다.")
+    if not api_key or not model.strip():
+        raise RuntimeError("HEALING_JUDGE_MODE=llm requires OPENAI_API_KEY and a non-empty OPENAI_MODEL.")
 
     def diagnosis_judge(context: dict[str, Any]) -> dict[str, Any]:
         kwargs: dict[str, Any] = {"api_key": api_key, "model": model}
@@ -1125,7 +1144,9 @@ def resolve_worker_judges(
         return _default_offline_judges()
 
     resolved_key = (api_key if api_key is not None else os.getenv("OPENAI_API_KEY", "")).strip()
-    resolved_model = (model if model is not None else os.getenv("OPENAI_MODEL", "")).strip() or DEFAULT_HEALING_MODEL
+    resolved_model = (model if model is not None else os.getenv("OPENAI_MODEL", "")).strip()
+    if not resolved_model:
+        raise RuntimeError("HEALING_JUDGE_MODE=llm requires a non-empty OPENAI_MODEL.")
     return build_llm_judges(api_key=resolved_key, model=resolved_model, urlopen=urlopen)
 
 

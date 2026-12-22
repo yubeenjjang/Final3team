@@ -1,0 +1,271 @@
+{
+  "model": "gpt-4o-mini",
+  "max_calls": 10,
+  "budget_usd": 0.02,
+  "input_usd_per_million": 0.15,
+  "output_usd_per_million": 0.6,
+  "reserved_or_used_usd": 0.0014774999999999994,
+  "stopped": null,
+  "calls": [
+    {
+      "ordinal": 1,
+      "stage": "preflight",
+      "started_unix": 1797819958.0809627,
+      "reserved_usd": 0.00063705,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 10,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 3,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 13
+      },
+      "cost_usd": 3.2999999999999997e-06,
+      "seconds": 2.235
+    },
+    {
+      "ordinal": 2,
+      "stage": "preflight",
+      "started_unix": 1797820286.1979637,
+      "reserved_usd": 0.00063705,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 10,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 3,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 13
+      },
+      "cost_usd": 3.2999999999999997e-06,
+      "seconds": 2.3
+    },
+    {
+      "ordinal": 3,
+      "stage": "route_incident_diagnosis",
+      "started_unix": 1797820428.8752897,
+      "reserved_usd": 0.0015001499999999998,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 1080,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 37,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 1117
+      },
+      "cost_usd": 0.00018419999999999998,
+      "seconds": 1.872
+    },
+    {
+      "ordinal": 4,
+      "stage": "route_incident_recovery",
+      "started_unix": 1797820430.7524426,
+      "reserved_usd": 0.0013893,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 927,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 98,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 1025
+      },
+      "cost_usd": 0.00019784999999999996,
+      "seconds": 2.013
+    },
+    {
+      "ordinal": 5,
+      "stage": "route_incident_diagnosis",
+      "started_unix": 1797820457.9253886,
+      "reserved_usd": 0.0014717999999999999,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 1006,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 40,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 1046
+      },
+      "cost_usd": 0.0001749,
+      "seconds": 1.046
+    },
+    {
+      "ordinal": 6,
+      "stage": "route_incident_recovery",
+      "started_unix": 1797820458.9759045,
+      "reserved_usd": 0.0013501499999999998,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 809,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 52,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 861
+      },
+      "cost_usd": 0.00015255,
+      "seconds": 1.284
+    },
+    {
+      "ordinal": 7,
+      "stage": "route_incident_diagnosis",
+      "started_unix": 1797820545.541108,
+      "reserved_usd": 0.0015087,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 1097,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 104,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 1201
+      },
+      "cost_usd": 0.00022695,
+      "seconds": 2.897
+    },
+    {
+      "ordinal": 8,
+      "stage": "route_incident_recovery",
+      "started_unix": 1797820548.4435432,
+      "reserved_usd": 0.0013982999999999999,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 944,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 70,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 1014
+      },
+      "cost_usd": 0.0001836,
+      "seconds": 1.359
+    },
+    {
+      "ordinal": 9,
+      "stage": "route_incident_diagnosis",
+      "started_unix": 1797820579.973675,
+      "reserved_usd": 0.0014715,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 1010,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 74,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 1084
+      },
+      "cost_usd": 0.00019590000000000002,
+      "seconds": 1.698
+    },
+    {
+      "ordinal": 10,
+      "stage": "route_incident_recovery",
+      "started_unix": 1797820581.6754458,
+      "reserved_usd": 0.0013498499999999999,
+      "model": "gpt-4o-mini-2024-07-18",
+      "status": "completed",
+      "usage": {
+        "input_tokens": 813,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 55,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 868
+      },
+      "cost_usd": 0.00015495,
+      "seconds": 1.837
+    }
+  ]
+}

@@ -8,7 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError, TimeoutError as DBPoolTimeout
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError, TimeoutError as DBPoolTimeout
 from sqlalchemy.orm import Session
 
 from api.errors import ApiError
@@ -66,6 +66,11 @@ def transaction(*, read_only: bool = False):
     except (SQLAlchemyError, ValueError) as error:
         if session_started and isinstance(error, ValueError):
             raise
+        # Invalid data, constraints, and schema errors cannot heal by retrying.
+        if session_started and isinstance(error, DBAPIError):
+            sqlstate = getattr(error.orig, "sqlstate", None) or getattr(error.orig, "pgcode", None)
+            if isinstance(sqlstate, str) and sqlstate[:2] in {"22", "23", "42"}:
+                raise ApiError(500, "HEALING_STORE_QUERY_INVALID", "복구 기록 쿼리를 처리할 수 없어요.", False) from None
         raise ApiError(503, "HEALING_STORE_UNAVAILABLE", "복구 기록 저장소에 연결할 수 없어요.", True) from None
 
 
