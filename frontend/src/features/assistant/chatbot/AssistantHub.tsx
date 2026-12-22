@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BoardingAnswer } from "./BoardingAnswer";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -162,6 +163,7 @@ export function AssistantHub() {
       </header>
 
       <main className="flex-1 px-5 pb-[calc(10rem+var(--safe-area-bottom))] pt-7 md:px-10 md:pt-10">
+        <BoardingAnswer />
         <section className="relative overflow-hidden rounded-panel bg-gradient-to-br from-surface via-surface to-brand-soft/75 px-1 pb-5">
           <div className="relative z-10 max-w-[520px]">
             <h1 className="text-[30px] font-black tracking-[-0.045em] text-ink md:text-4xl">

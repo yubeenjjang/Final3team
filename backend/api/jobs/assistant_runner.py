@@ -34,6 +34,8 @@ class UsedTool(BaseModel):
                   "get_official_notices", "request_return_route", "get_route_request_status", "search_knowledge"]
     ok: bool
     error_code: Code | None = None
+    route_request_id: str | None = Field(default=None, pattern=ROUTE_REQUEST_ID_PATTERN)
+    completion_kind: Literal["kakao_sync_valid"] | None = None
 
 
 class EvidenceReference(BaseModel):
@@ -154,7 +156,7 @@ def _route_error_code(error: object) -> str:
     return code if isinstance(code, str) and code in _ROUTE_ERROR_CODES else "TOOL_HTTP_ERROR"
 
 
-def _route_metadata(status: int, body: object) -> dict | None:
+def _route_metadata(status: int, body: object, *, allow_sync_completion: bool = False) -> dict | None:
     if status == 401:
         return {"error": {"code": "ROUTE_ACCESS_EXPIRED"}}
     if not isinstance(body, dict):
@@ -174,12 +176,23 @@ def _route_metadata(status: int, body: object) -> dict | None:
             metadata[key] = body[key]
     if body.get("provider") in ("tmap", "kakao", "mock_adapter"):
         metadata["provider"] = body["provider"]
+    if (allow_sync_completion and status == 200 and metadata.get("route_request_id")
+            and metadata.get("route_status") == "ready"
+            and metadata.get("completed_valid_route") is True
+            and metadata.get("provider") == "kakao" and metadata.get("is_mock") is False):
+        metadata["completion_kind"] = "kakao_sync_valid"
     queried_at = body.get("queried_at")
     if isinstance(queried_at, str):
         try:
             metadata["queried_at"] = datetime.fromisoformat(queried_at).isoformat()
         except ValueError:
             pass
+    if route_status == "ready" and body.get("crowd_decision") is not None:
+        from agents.roles.route import crowd_decision_notice
+
+        notice = crowd_decision_notice(body)
+        if notice:
+            metadata["crowd_notice"] = notice
     if body.get("error"):
         metadata["error"] = {"code": _route_error_code(body["error"])}
     return metadata
@@ -238,10 +251,14 @@ class ScopedSupervisorRunner:
             for name, value in internal_headers.items():
                 request.add_unredirected_header(name, value)
             status, _, body = send(request, timeout_s)
-            return status, {}, _route_metadata(status, body)
+            return status, {}, _route_metadata(
+                status, body, allow_sync_completion=method == "POST" and url == return_url,
+            )
 
         festival_tools = ToolExecutor(base_url, FESTIVAL_TOOLS, transport=scoped_transport)
-        route_tools = ToolExecutor(base_url, ROUTE_TOOLS, transport=scoped_transport)
+        # A04 may use the approved 8-second Kakao synchronous window. Keep the
+        # caller alive through the existing 10-second whole-request limit.
+        route_tools = ToolExecutor(base_url, ROUTE_TOOLS, transport=scoped_transport, timeout_s=10.0)
         used_tools: list[UsedTool] = []
         is_mock = False
 
@@ -255,8 +272,19 @@ class ScopedSupervisorRunner:
             else:
                 response = route_tools.execute(name, args, operation_id=job.run_id)
             if name in assistant.ROUTE_TOOLS:
-                used_tools.append(UsedTool(tool=name, ok=response["ok"],
-                                           error_code=(response.get("error") or {}).get("code")))
+                data = response.get("data") if response["ok"] else None
+                sync_route_id = (
+                    data.get("route_request_id") if name == "request_return_route"
+                    and isinstance(data, dict) and data.get("completion_kind") == "kakao_sync_valid"
+                    and data.get("route_status") == "ready"
+                    and data.get("completed_valid_route") is True else None
+                )
+                used_tools.append(UsedTool(
+                    tool=name, ok=response["ok"],
+                    error_code=(response.get("error") or {}).get("code"),
+                    route_request_id=sync_route_id,
+                    completion_kind="kakao_sync_valid" if sync_route_id else None,
+                ))
                 is_mock = is_mock or response.get("is_mock") is True
             return response
 

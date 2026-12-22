@@ -209,7 +209,12 @@ def route_answer(
         return ROUTE_FORBIDDEN_ANSWER
     if status == "failed" and route["code"] in ("ROUTE_ACCESS_EXPIRED", "ROUTE_RESULT_EXPIRED"):
         return ROUTE_EXPIRED_ANSWER
-    return {"ready": ROUTE_ANSWER, "pending": ROUTE_PENDING_ANSWER}.get(status, ROUTE_CHECK_ANSWER)
+    if status == "failed" and route["code"] == "ROUTE_SECONDARY_SYNC_ONLY":
+        return "이 경로는 다시 조회할 수 없어요. 새 귀가 경로를 요청하거나 기존 귀가 화면을 확인해 주세요."
+    if status == "ready":
+        notice = route.get("crowd_notice")
+        return f"{ROUTE_ANSWER} {notice}" if isinstance(notice, str) and notice else ROUTE_ANSWER
+    return ROUTE_PENDING_ANSWER if status == "pending" else ROUTE_CHECK_ANSWER
 
 
 class AssistantRateLimit(Protocol):

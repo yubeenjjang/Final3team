@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy.exc import SQLAlchemyError, TimeoutError as DBPoolTimeout
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError, TimeoutError as DBPoolTimeout
 
 from api.auth.tokens import AccessClaims
 from api.deps import CurrentUser, get_current_user
@@ -175,3 +175,29 @@ def test_transaction_preserves_pool_timeout_handler(monkeypatch):
     monkeypatch.setattr(store, "service_db_session", session)
     with pytest.raises(DBPoolTimeout), store.transaction():
         raise DBPoolTimeout("test pool exhausted")
+
+
+@pytest.mark.parametrize(("sqlstate", "status", "code", "retryable"), [
+    ("42703", 500, "HEALING_STORE_QUERY_INVALID", False),
+    ("23502", 500, "HEALING_STORE_QUERY_INVALID", False),
+    ("08006", 503, "HEALING_STORE_UNAVAILABLE", True),
+])
+def test_transaction_distinguishes_permanent_sql_from_connection_failure(
+    monkeypatch, sqlstate, status, code, retryable,
+):
+    @contextmanager
+    def session():
+        yield object()
+
+    class DatabaseFailure(Exception):
+        pass
+
+    monkeypatch.setattr(store, "service_db_session", session)
+    with pytest.raises(ApiError) as caught, store.transaction():
+        failure = DatabaseFailure("sensitive statement should stay private")
+        failure.sqlstate = sqlstate
+        raise DBAPIError("private SQL", {}, failure)
+    assert (caught.value.status, caught.value.code, caught.value.retryable) == (
+        status, code, retryable,
+    )
+    assert "sensitive" not in str(caught.value)

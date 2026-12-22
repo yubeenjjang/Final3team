@@ -233,6 +233,39 @@ class W48RecoveryPolicy:
         else:
             denied["bounded_queue_adjust"] = r2_denial or "내부 과부하·공급원 정상 조건 미충족"
 
+        # The local admin trial used these isolated supplier actions before the
+        # HTTP service switched from MockA2Policy to W48RecoveryPolicy.
+        baseline = incident.get("before_metrics")
+        baseline = baseline.get("metrics_baseline") if isinstance(baseline, Mapping) else None
+        detection = incident.get("before_metrics")
+        detection = detection.get("detection") if isinstance(detection, Mapping) else None
+        demo = baseline.get("festival_demo") if isinstance(baseline, Mapping) else None
+        failures = detection.get("failures") if isinstance(detection, Mapping) else None
+        trial_enabled = (
+            os.getenv("APP_ENV") == "local"
+            and os.getenv("HEALING_LAB_ENABLED") == "true"
+            and os.getenv("ROUTE_PROVIDER") == "mock"
+            and os.getenv("DB_HOST") == "db"
+        )
+        if (trial_enabled and incident.get("injected_test") is True
+                and simulation is not None and simulation.get("code_version") == "festival-provider-demo"
+                and demo in {"DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2"}
+                and incident.get("failure_domain") == (
+                    "route_upstream" if demo in {"DEMO_B1", "DEMO_C1"} else "crowd_upstream")
+                and isinstance(failures, Mapping)
+                and sum(value for value in failures.values() if type(value) is int and value > 0) >= 2
+                and (demo.startswith("DEMO_B") or (
+                    type(detection.get("route_p95_ms")) in (int, float)
+                    and detection["route_p95_ms"] > 3000
+                    and type(detection.get("route_threshold_seconds")) is int
+                    and detection["route_threshold_seconds"] >= 30))):
+            action = "fallback_provider_switch" if demo in {"DEMO_B1", "DEMO_C1"} else "safe_degrade"
+            denied.pop(action, None)
+            allowed.append(AllowedAction(
+                action=action, preconditions={"isolated_trial": True},
+                limits={"max_minutes": 5}, rollback_if=ROLLBACK_CONDITION,
+            ))
+
         bounded_used = max(0, min(int(attempts_used), self.max_attempts_per_incident))
         return AllowedActions(
             incident_id=str(incident["incident_id"]),

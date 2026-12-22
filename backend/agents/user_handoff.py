@@ -20,6 +20,7 @@ from agents.safety_gate import emergency_notice
 _ROUTE = re.compile(r"귀가|돌아가|집에|길찾기|경로|가는\s*길")
 _STATUS = re.compile(r"상태|결과|완료|진행|어떻게\s*됐|다시\s*확인")
 _CROWD = re.compile(r"혼잡|붐비|사람\s*많")
+_LESS_CROWDED_ROUTE = re.compile(r"혼잡\s*(?:이\s*)?적|덜\s*붐비|사람\s*(?:이\s*)?적")
 _NOTICES = re.compile(r"공지|통제|운영\s*안내")
 _DETAIL = re.compile(r"상세|정보|장소|언제|일정")
 _SEARCH = re.compile(r"축제|행사|페스티벌|찾아|추천")
@@ -61,10 +62,13 @@ def prepare_user_handoff(
     """Return one unambiguous request, or None for an unsupported/mixed intent."""
     if not isinstance(message, str) or not message.strip() or _OTHER_INTENT.search(message):
         return None
-    route = bool(_ROUTE.search(message)) or bool(route_request_id and _STATUS.search(message))
-    crowd = bool(_CROWD.search(message))
+    less_crowded = bool(_LESS_CROWDED_ROUTE.search(message))
+    route = (bool(_ROUTE.search(message)) or bool(route_request_id and _STATUS.search(message))
+             or bool(less_crowded and re.search(r"길|경로", message)))
+    crowd = bool(_CROWD.search(message)) or less_crowded
     notices = bool(_NOTICES.search(message))
-    if sum((route, crowd, notices)) > 1:
+    less_crowded_route = route and less_crowded
+    if sum((route, crowd and not less_crowded_route, notices)) > 1:
         return None
     if route:
         if _STATUS.search(message):
@@ -74,7 +78,8 @@ def prepare_user_handoff(
                 destination = PlaceEndpoint.model_validate(destination).model_dump(exclude_none=True)
             except ValueError:
                 destination = None
-        return SupervisorRequest("route", destination=destination)
+        return SupervisorRequest("route", destination=destination,
+                                 route_preference="less_crowded" if less_crowded_route else "fastest")
     if crowd:
         return SupervisorRequest("crowd")
     if notices:

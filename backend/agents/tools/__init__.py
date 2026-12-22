@@ -183,13 +183,18 @@ class ToolExecutor:
             headers["Content-Type"] = "application/json"
         elif name == "get_route_request_status":
             route_id = args.get("route_request_id")
-            if set(args) != {"route_request_id"} or not isinstance(route_id, str) or not route_id:
+            if set(args) - {"route_request_id", "candidate_id"} or not isinstance(route_id, str) or not route_id:
                 return self._failure("VALIDATION_ERROR", "경로 요청 ID가 필요합니다")
             token = self._route_tokens.get(route_id)
             if not token:
                 return self._failure("FORBIDDEN", "이 대화에서 발급한 경로 토큰이 없습니다")
             headers["X-Route-Access-Token"] = token
             path = "/routes/return/" + quote(route_id, safe="")
+            if "candidate_id" in args:
+                candidate_id = args["candidate_id"]
+                if not isinstance(candidate_id, str) or not re.fullmatch(r"c[1-9][0-9]{0,14}", candidate_id):
+                    return self._failure("VALIDATION_ERROR", "후보 ID가 올바르지 않습니다")
+                path += "?" + urlencode({"candidate_id": candidate_id, "subway_only": "true"})
 
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
         request = Request(self.base_url + path, data=data, headers=headers, method=method)
@@ -212,7 +217,11 @@ class ToolExecutor:
             )
         if name == "request_return_route":
             route_id, token = body.get("route_request_id"), body.get("route_access_token")
-            if isinstance(route_id, str) and isinstance(token, str):
+            if body.get("route_status") == "ready" and not token:
+                # A04 synchronous responses carry the selection token only in headers.
+                token = next((value for key, value in response_headers.items()
+                              if key.lower() == "x-route-access-token"), None)
+            if isinstance(route_id, str) and isinstance(token, str) and token:
                 self._route_tokens[route_id] = token
         if name in {"request_return_route", "get_route_request_status"}:
             # 토큰과 공급원 경로 본문은 장기 보관되는 에이전트 출력으로 넘기지 않습니다.

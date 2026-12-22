@@ -176,8 +176,8 @@ def _multiprocess_worker_burst(
                 tmap=lambda: provider,
                 kakao=lambda: provider,
                 quota=_UnlimitedQuota(),
+                r2_gate=gate,
             )
-            service._r2_gate = gate
 
             async def _single(idx: int) -> str:
                 lng = round(126.90 + worker_index * 0.05 + idx * 0.002, 6)
@@ -622,8 +622,8 @@ def test_r2_inactive_and_redis_failure_preserve_baseline_return_route_behavior()
         tmap=lambda: provider,
         kakao=lambda: provider,
         quota=_UnlimitedQuota(),
+        r2_gate=broken_gate,
     )
-    service._r2_gate = broken_gate
 
     async def _run() -> None:
         os.environ["FESTIVAL_DATA"] = "mock"
@@ -670,8 +670,8 @@ def test_r2_queue_timeout_maps_to_timed_out_route_queue_timeout(local_redis_url:
                 tmap=lambda: provider,
                 kakao=lambda: provider,
                 quota=_UnlimitedQuota(),
+                r2_gate=gate,
             )
-            service._r2_gate = gate
 
             async def _call(idx: int):
                 payload = {
@@ -691,9 +691,7 @@ def test_r2_queue_timeout_maps_to_timed_out_route_queue_timeout(local_redis_url:
                 (second_res[0], (second_res[1].get("error") or {}).get("code")),
             ]
             assert (200, None) in codes
-            # The route service records queue expiry as a timed-out route result.
-            assert (200, "ROUTE_QUEUE_TIMEOUT") in codes
-            assert any(result[1].get("route_status") == "timed_out" for result in (first_res, second_res))
+            assert (504, "ROUTE_QUEUE_TIMEOUT") in codes
             await disable_r2_toggle(redis, active_key=active_key, key_prefix=key_prefix)
 
     asyncio.run(_run())
