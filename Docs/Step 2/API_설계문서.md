@@ -687,12 +687,20 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 |---|---|---|
 | 1 | 호출 목적 | 202로 접수된 귀가 요청의 처리 상태·결과 확인(FR-R14), 사용자가 선택한 후보의 버스 혼잡·저상버스·대중교통 막차 여부 확인. 화면 폴링, Route Agent(`get_route_request_status`) |
 | 2 | 요청 헤더 | `X-Request-ID`(선택) · 화면 호출은 `X-Route-Access-Token: rrt_…`(필수). A06 워커 호출은 A04와 같은 내부 헤더 3개를 보낸다. |
-| 3 | 경로·쿼리 | `route_request_id`: string, 필수, `^rr_[0-9A-Za-z]{6,26}$` · `candidate_id`: 선택 쿼리, string, 최대 16자, `^c[1-9][0-9]*$`. 화면에서 경로를 선택한 뒤 전달한다. |
+| 3 | 경로·쿼리 | `route_request_id`: string, 필수, `^rr_[0-9A-Za-z]{6,26}$` · `candidate_id`: 선택 쿼리, string, 최대 16자, `^c[1-9][0-9]*$`. 화면에서 경로를 선택한 뒤 전달한다. · `crowd_only`·`subway_only`·`multisource_experiment`: 선택 쿼리, boolean, 기본 `false`(아래 '선택 쿼리' 표) |
 | 4 | 요청 본문 | 없음 |
 | 5 | 검증·권한 | 형식 오류 422 · 토큰 없음 401 · 다른 요청의 토큰 403 · 없는 ID 404. DB 저장 모드(`ROUTE_STORE=db`)의 조회 토큰은 접수 후 10분 유효하며 만료 시 401이다. 기본 메모리 모드와 모의 모드는 별도의 시간 만료를 검사하지 않고, 서버 메모리에 해당 요청 기록이 남아 있는 동안 토큰 일치 여부를 검사한다([기록 17-3](evidence/api-db/API_구현_검증기록.md#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)) |
 | 6 | 정상 응답 | **200** — 요청 처리가 실패했어도 '조회'는 성공이므로 200. 실패는 `route_status`·`error`로 알림(수업 가이드 S29). 경로는 `ready`일 때만 `route_candidates`에 담음 |
 | 7 | 오류 응답 | 401 `UNAUTHORIZED` / 403 `FORBIDDEN` / 404 `ROUTE_REQUEST_NOT_FOUND`·`ROUTE_CANDIDATE_NOT_FOUND`(`ready` 응답 내 후보 없음) / 422 `VALIDATION_ERROR` |
 | 8 | 실행 규칙 | 조회는 멱등이며 DB 모드는 조회 중 만료된 TMAP 본문을 정리할 수 있음. 폴링 간격 2초·최대 5회(초기값), 그 뒤엔 '확인 불가' 안내 |
+
+**선택 쿼리 (기본값 모두 `false`)** — 같은 조회 토큰 검사를 거친 뒤 적용한다.
+
+| 쿼리 | 쓰는 곳 | 동작 |
+|---|---|---|
+| `crowd_only=true` | 귀갓길 화면의 혼잡 결과 다시 받기 | 실제 경로(`ROUTE_PROVIDER=real`)에서만 쓴다. 경로를 다시 만들지 않고 `route_request_id`·`route_status`·`crowd_status`와 혼잡 요약만 돌려준다. 혼잡 결과가 만료되면 410 `ROUTE_RESULT_EXPIRED`, 통제 정보가 바뀌었으면 409 `ROUTE_CONTROL_CHANGED` |
+| `subway_only=true` | 선택한 후보의 지하철 참고 정보만 받기 | `candidate_id`와 함께 보내고 `ready`일 때 적용한다. `subway_onboard_reference`·`traffic_incidents_reference`·`observation_decision`만 담은 짧은 응답을 돌려준다. 후보가 없으면 404 `ROUTE_CANDIDATE_NOT_FOUND` |
+| `multisource_experiment=true` | 개발용 혼잡 자료 비교 실험 | `candidate_id`가 있고 `ready`이며, `APP_ENV`가 `prod`가 아니고 `ROUTE_MULTISOURCE_EXPERIMENT_ENABLED=true`일 때만 응답에 `multisource_experiment`를 붙인다. 조건이 맞지 않으면 무시한다 |
 
 실제 경로의 메모리 모드에서 경로 결과의 60초 보관 시간은 조회 토큰 유효기간과 별개다. 토큰으로 A05를 호출해도 결과가 만료되어 `ROUTE_RESULT_EXPIRED`가 나올 수 있으며, 서버 재시작으로 요청 기록이 사라지면 조회할 수 없다.
 
@@ -750,7 +758,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `legs[].arrivals[].bus_type` | string 또는 null | 버스에만 포함. `general`, `low_floor`, `articulated` 중 하나. 공급원 값이 없거나 유효하지 않으면 null |
 | `legs[].arrivals[].is_last` | boolean 또는 null | 이 차량의 막차 여부. 공급원 값이 없거나 유효하지 않으면 null |
 | `legs[].last_service` | object | 해당 승차 구간의 막차 시각 정보. 이 객체의 상태는 구간 및 전체 승차 정보 상태에 영향을 주지 않는다 |
-| `legs[].last_service.status` | string | 시각을 확인하면 `available`, 확인 불가·키 없음·시간 초과는 `unknown`, 카카오맵·서울 범위 밖은 `unsupported` |
+| `legs[].last_service.status` | string | 시각을 확인하면 `available`, 확인 불가·키 없음·시간 초과는 `unknown`, 지원 범위 밖은 `unsupported` |
 | `legs[].last_service.source` | string | `seoul_bus_15000314`, `seoul_subway_last_train`, `mock` 중 하나 |
 | `legs[].last_service.day_type` | string | 지하철 운행일 유형. `weekday`, `saturday`, `holiday` 중 하나. 버스는 생략 |
 | `legs[].last_service.departures` | array | 버스는 1개, 지하철은 다른 종착역별 최대 3개. `unknown`·`unsupported`는 빈 배열 |
@@ -759,6 +767,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 - 버스는 기존 혼잡 조회가 확정한 승차 정류장 행의 `busType1/2`·`isLast1/2`를 사용한다. 혼잡 값이 비어 있어도 승차 정보는 채운다. 승차 정류장 행을 확정하면 `available`, 확인에 실패하면 `unknown`, 서울 범위 밖·카카오맵은 `unsupported`다.
 - 지하철은 `TRANSIT_PROVIDER=real` 및 `SEOUL_SUBWAY_API_KEY` 설정 시 A26과 같은 승차역 캐시(30초)를 사용한다. 선택 후보의 고유 승차역을 한 번씩 조회하고, `subwayId`가 노선과 일치하며 `trainLineNm`의 다음 역 방면이 같은 열차를 도착 순서대로 최대 두 개 제공한다. 키 없음·노선 불명·일치 행 없음·조회 실패·시간 초과는 해당 구간을 `unknown`으로 반환한다.
+- 카카오 지하철은 승차역 좌표가 유효하면 그 좌표를 사용한다. 좌표가 없거나 유효하지 않으면 공식 역 목록에서 정규화한 역 이름으로 찾고, 같은 이름의 역이 서울 지원 범위 안팎으로 갈릴 때만 노선이 일치하는 역으로 좁힌다. 범위 안팎을 확정할 수 없으면 승차·막차 모두 `unknown`, 범위 밖으로 확인하면 모두 `unsupported`로 반환한다.
 - 버스 공급원이 `mock`이거나 미설정이면 1번 버스 `bus_type: "low_floor"`·`is_last: false`를 제공한다. 지하철은 A26과 동일하게 `TRANSIT_PROVIDER`가 `real` 이외의 값(빈 값·미설정 포함)이면 1번 지하철 `is_last: false`를 제공한다. 모의 경로 후보에도 선택 시 같은 고정값을 제공한다.
 - 버스 막차는 승차 정류장의 막차 통과 시각을 제공한다. 같은 `getArrInfoByRouteAll` 행의 정류장별 값 `lastTm`이 14자리 또는 12자리이면 날짜와 시·분을 읽는다. 운행일은 KST 04:00에 바뀌며, 날짜는 운행일과 같거나 그 다음 날이어야 한다. 10자리처럼 시·분이 갖춰지지 않은 값, 유효하지 않은 시각, 범위를 벗어난 날짜는 `unknown`이다.
 - 지하철 막차는 `TRANSIT_PROVIDER=real`에서 `SEOUL_OPEN_API_KEY`로 서울 열린데이터 `SearchSTNBySubwayLineInfo`의 승차역 이름·노선(`LINE_NUM`)에 맞는 `STATION_CD`를 찾고 `SearchLastTrainTimeByIDService` 시간표를 조회한다. 승차 정보에서 이미 맞춘 실시간 열차의 방향을 사용한다. 상행·내선은 `INOUT_TAG=1`, 하행·외선은 `INOUT_TAG=2`다. 일치하는 열차를 찾지 못하거나 방향을 모르면 `unknown`이다.

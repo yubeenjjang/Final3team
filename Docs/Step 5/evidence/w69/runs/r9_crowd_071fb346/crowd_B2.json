@@ -1,0 +1,32 @@
+{
+ "scenario": "B2",
+ "trial": {
+  "trial_id": "ca2ed6a0-d824-4239-b7c7-3cc1a0409e84",
+  "incident_id": "inc_01MADSWTF0QN58DWC6XBQ90EYQ",
+  "early_warning": {
+   "at": "2026-12-22T02:39:10.000632+00:00",
+   "signal": "server_error",
+   "lead_seconds": 29
+  },
+  "warning_only": false,
+  "skip_warning": false,
+  "warning_cleared": false,
+  "recovery_hold": "model_deferred",
+  "status": "failed",
+  "scenario": "B2",
+  "judge_mode": "rules",
+  "injected_at": "2026-12-22T02:39:00+00:00",
+  "expires_at": "2026-12-22T02:40:50+00:00",
+  "released_at": "2026-12-22T02:39:40.038509+00:00",
+  "release_reason": "failed",
+  "threshold_ms": 3000,
+  "validation_windows": 3,
+  "observed_windows": 5,
+  "required_windows": 5
+ },
+ "outcome": "[{\"final_mode\":\"unresolved\",\"responder_type\":\"none\",\"ui_data_mode\":\"unavailable\",\"mttr_s\":null,\"offered_requests\":0,\"verified_route_count\":0}]",
+ "incident": "{\"status\":\"closed\",\"failure_domain\":\"crowd_upstream\",\"closed_at\":\"2026-12-22T02:39:40.04142+00:00\"}",
+ "attempts": "[]",
+ "plans": "[]",
+ "events": "[{\"event_id\":54,\"incident_id\":\"inc_01MADSWTF0QN58DWC6XBQ90EYQ\",\"from_status\":null,\"to_status\":\"open\",\"actor\":\"detector\",\"ref_id\":null,\"note\":\"detected\",\"occurred_at\":\"2026-12-22T02:39:40.0004+00:00\",\"created_at\":\"2026-12-22T02:39:40.000914+00:00\"}, \n {\"event_id\":55,\"incident_id\":\"inc_01MADSWTF0QN58DWC6XBQ90EYQ\",\"from_status\":\"open\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":\"diag_01MADSWTFJCTZFYQX0NYNX9WGJ\",\"note\":\"diagnosis_recorded\",\"occurred_at\":\"2026-12-22T02:39:40.018773+00:00\",\"created_at\":\"2026-12-22T02:39:40.01687+00:00\"}, \n {\"event_id\":56,\"incident_id\":\"inc_01MADSWTF0QN58DWC6XBQ90EYQ\",\"from_status\":\"diagnosing\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"injection_released_failed\",\"occurred_at\":\"2026-12-22T02:39:40.038509+00:00\",\"created_at\":\"2026-12-22T02:39:40.038767+00:00\"}, \n {\"event_id\":57,\"incident_id\":\"inc_01MADSWTF0QN58DWC6XBQ90EYQ\",\"from_status\":\"diagnosing\",\"to_status\":\"closed\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"closed\",\"occurred_at\":\"2026-12-22T02:39:40.04142+00:00\",\"created_at\":\"2026-12-22T02:39:40.041091+00:00\"}]"
+}

@@ -1,0 +1,14 @@
+[11:45:47 +   0s] 관리자 로그인 완료. 정상 시험 요청 시작(20초)
+[11:46:07 +  20s] ===== B2: 500 한 번 뒤 재조회 정상 → 정상 복구 기대 (DEMO-TC-03)
+[11:46:12 +  25s]   상태 running · 조짐 - · 사건 - · 보류 - · 해제 -
+[11:46:32 +  45s]   상태 running · 조짐 있음 · 사건 - · 보류 - · 해제 -
+[11:47:02 +  75s]   상태 running · 조짐 있음 · 사건 생성 · 보류 - · 해제 -
+[11:47:42 + 115s]   상태 completed · 조짐 있음 · 사건 생성 · 보류 - · 해제 completed
+[11:47:46 + 118s]   사건 결과: final_mode=['normal_recovered'] · 화면 데이터=['normal_recovered'] · 복구 시도=[('bounded_retry', 'improved')]
+[11:47:56 + 128s] ===== B1: 원본 연결 실패 → 유효 캐시 기대 (DEMO-TC-08)
+[11:48:01 + 133s]   상태 running · 조짐 - · 사건 - · 보류 - · 해제 -
+[11:48:21 + 153s]   상태 running · 조짐 있음 · 사건 - · 보류 - · 해제 -
+[11:48:51 + 184s]   상태 running · 조짐 있음 · 사건 생성 · 보류 - · 해제 -
+[11:49:31 + 224s]   상태 completed · 조짐 있음 · 사건 생성 · 보류 - · 해제 completed
+[11:49:35 + 227s]   사건 결과: final_mode=['valid_cache'] · 화면 데이터=['valid_cache'] · 복구 시도=[('valid_cache_serve', 'improved')]
+[11:49:45 + 237s] 끝. 결과 crowd_summary.json

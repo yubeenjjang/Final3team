@@ -26,6 +26,24 @@ def _usable_source_url(value: object) -> bool:
         return False
 
 
+def _select_public_text(body: str, public_text: object, section_id: str) -> str | None:
+    """Use only the excerpt explicitly selected in the review manifest."""
+    if public_text is None:
+        return None
+    if not isinstance(public_text, str):
+        raise ValueError(f"invalid public_text for {section_id}")
+    excerpt = " ".join(public_text.split())
+    if not excerpt:
+        return None
+    if excerpt not in " ".join(body.split()):
+        raise ValueError(f"public_text does not match PDF section {section_id}")
+    return excerpt
+
+
+def _format_public_chunk(section_id: str, title: str, public_text: str) -> str:
+    return f"{section_id} {title}\n- **안내:** {public_text}"
+
+
 def prepare(package: Path) -> list[dict]:
     from pypdf import PdfReader
 
@@ -70,6 +88,7 @@ def prepare(package: Path) -> list[dict]:
         if not bases:
             raise ValueError(f"no document-level provenance links: {key}")
         chunks = []
+        has_unreviewed_sections = False
         supersedes = set(document.get("supersedes", []))
         retired_ids = set(document.get("retired_section_ids", []))
         if supersedes and not retired_ids:
@@ -82,6 +101,7 @@ def prepare(package: Path) -> list[dict]:
             if not section["source_ids"]:
                 # Preserve it in the manifest/PDF for review, but do not make an
                 # unsupported passage eligible for local or production answers.
+                has_unreviewed_sections = True
                 continue
             end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
             block = text[match.end():end]
@@ -90,29 +110,31 @@ def prepare(package: Path) -> list[dict]:
                 raise ValueError(f"missing PDF source footer: {match[1]}")
             if re.findall(r"\[([SI]\d{2})\]", footer[0]) != section["source_ids"]:
                 raise ValueError(f"source IDs do not match for {match[1]}")
-            paragraphs = [" ".join(part.split()) for part in block[:footer.start()].split("\n\n")]
-            body = "\n".join(part for part in paragraphs if part)
-            if not body:
-                raise ValueError(f"empty PDF section: {match[1]}")
-            if key == "app-guide-ko" and section["id"] == "K05-13":
-                body = re.sub(r"2026년 12월 11일 확인한 yejin 브랜치 코드에는.*?(?=긴급:)", "", body, flags=re.S).strip()
-            if key == "app-guide-ko" and section["id"] == "K05-15":
-                body = re.sub(r"신고를 접수했다는 이유만으로.*?운영 문서를 기준으로 안내해야 한다\.", "", body, flags=re.S).strip()
-            if not body:
-                continue
-            source_urls = [ref["url"] for sid in section["source_ids"] for ref in sources[sid]]
+            source_urls = list(dict.fromkeys(ref["url"] for sid in section["source_ids"] for ref in sources[sid]))
             if not source_urls:
+                has_unreviewed_sections = True
+                continue
+            public_text = _select_public_text(block[:footer.start()], section.get("public_text"), section["id"])
+            if public_text is None:
+                has_unreviewed_sections = True
                 continue
             page = section["page_start"]
             if not isinstance(page, int) or not 1 <= page <= len(reader.pages):
                 raise ValueError(f"invalid PDF page: {match[1]}")
             chunks.append({
-                "content": f'{match[1]} {section["title"]}\n- **안내:** {body}',
-                "section_id": section["id"], "source_urls": list(dict.fromkeys(source_urls)),
+                "content": _format_public_chunk(section["id"], section["title"], public_text),
+                "public_text": public_text, "section_title": section["title"],
+                "section_id": section["id"], "source_urls": source_urls,
                 "pdf_section": f'{section["id"]} · PDF {page}쪽',
                 "scope": metadata["scope"], "region": section.get("region")
                 or ("seoul" if section["id"] in {"K02-03", "K02-10", "K02-12", "K02-13", "K02-14"} else None),
             })
+        if not chunks:
+            continue
+        if has_unreviewed_sections:
+            # A partial review pack must not retire existing approved sections.
+            supersedes.clear()
+            retired_ids.clear()
         documents.append({
             "metadata": metadata, "title": filename[:-4].split("_", 1)[1].rsplit("_", 1)[0].replace("_", " "),
             "basis_sources": bases, "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),
@@ -122,7 +144,35 @@ def prepare(package: Path) -> list[dict]:
     return documents
 
 
+def _prepared_content(document: dict) -> list[str]:
+    if document["metadata"]["approval_status"] != "pending":
+        raise ValueError("only pending PDF review documents can be loaded")
+    content = []
+    basis_urls = {source["url"] for source in document["basis_sources"]}
+    for row in document["chunks"]:
+        public_text = row.get("public_text")
+        title = row.get("section_title")
+        section_id = row["section_id"]
+        if not isinstance(public_text, str) or not public_text.strip() or not isinstance(title, str) or not title.strip():
+            raise ValueError(f"prepare again to select a public excerpt for {section_id}")
+        public_chunk = _format_public_chunk(section_id, title, public_text)
+        if row.get("content") != public_chunk:
+            raise ValueError(f"prepared content differs from the public excerpt for {section_id}")
+        source_urls = row.get("source_urls")
+        if (not isinstance(source_urls, list) or not source_urls
+                or any(not _usable_source_url(url) or url not in basis_urls for url in source_urls)):
+            raise ValueError(f"missing or invalid public excerpt sources for {section_id}")
+        content.append(public_chunk)
+    if not content:
+        raise ValueError("PDF review document has no public excerpts")
+    return content
+
+
 def load(documents: list[dict]) -> None:
+    prepared = [(document, _prepared_content(document)) for document in documents]
+    if not prepared:
+        return
+
     from agents.rag.embedding import MODEL, embed_texts
     from agents.rag.ingest_pending import store_pending_document
     from agents.rag.search import CHAT_CATEGORIES
@@ -140,14 +190,11 @@ def load(documents: list[dict]) -> None:
             if cursor.fetchone()[0].split("/")[0] != socket.gethostbyname("db"):
                 raise RuntimeError("database connection differs from the local Compose sibling")
         connection.rollback()
-        for document in documents:
+        for document, content in prepared:
             metadata, bases, chunks = (document[key] for key in ("metadata", "basis_sources", "chunks"))
             category = metadata["category"]
             if category == "festival_guide" and metadata["scope"] == "global":
                 category = "festival_common_guide"
-            content = [row["content"] for row in chunks]
-            if not content:
-                raise ValueError(f"document has no source-backed pending sections: {metadata['document_key']}")
             vectors, _ = embed_texts(content, key)
             # A pending replacement must leave the current published material available.
             # The published search checks replacement metadata after approval.

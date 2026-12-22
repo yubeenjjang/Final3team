@@ -1,0 +1,169 @@
+{
+ "trial_id": "69ff24c7-4fe5-4e74-89b5-ade9c4007c64",
+ "incident_id": "inc_01MADR27F2N42B3J6Q1186PANV",
+ "early_warning": {
+  "at": "2026-12-22T02:07:10.004906+00:00",
+  "signal": "timeout"
+ },
+ "warning_only": false,
+ "skip_warning": false,
+ "warning_cleared": false,
+ "recovery_hold": null,
+ "status": "completed",
+ "scenario": "DEMO_C1",
+ "judge_mode": "rules",
+ "injected_at": "2026-12-22T02:07:00+00:00",
+ "expires_at": "2026-12-22T02:08:50+00:00",
+ "released_at": "2026-12-22T02:08:00.032197+00:00",
+ "release_reason": "completed",
+ "series": [
+  {
+   "at": "2026-12-22T02:06:50+00:00",
+   "phase": "baseline",
+   "p95_ms": 270.5,
+   "mean_ms": 265.15,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": null,
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 81.3,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:07:00+00:00",
+   "phase": "fault",
+   "p95_ms": 263.7,
+   "mean_ms": 260.45,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0.2,
+   "valid_rate": 0.8,
+   "provider_calls": 8,
+   "peak": 1,
+   "signal": "timeout",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 352.9,
+     "valid": false,
+     "signal": "timeout"
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:07:10+00:00",
+   "phase": "fault",
+   "p95_ms": 4294.1,
+   "mean_ms": 3402.972222222222,
+   "offered_requests": 24,
+   "window_seconds": 10,
+   "error_rate": 0.25,
+   "valid_rate": 0.75,
+   "provider_calls": 18,
+   "peak": 18,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.2,
+     "valid": false,
+     "signal": "connect"
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:07:20+00:00",
+   "phase": "fault",
+   "p95_ms": 4292.6,
+   "mean_ms": 3399.4166666666665,
+   "offered_requests": 24,
+   "window_seconds": 10,
+   "error_rate": 0.25,
+   "valid_rate": 0.75,
+   "provider_calls": 18,
+   "peak": 18,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.4,
+     "valid": false,
+     "signal": "connect"
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:07:30+00:00",
+   "phase": "fault",
+   "p95_ms": 4289.5,
+   "mean_ms": 3397.572222222222,
+   "offered_requests": 24,
+   "window_seconds": 10,
+   "error_rate": 0.25,
+   "valid_rate": 0.75,
+   "provider_calls": 18,
+   "peak": 18,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.3,
+     "valid": false,
+     "signal": "connect"
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:07:50+00:00",
+   "phase": "after_action",
+   "p95_ms": 1673.9,
+   "mean_ms": 992.0916666666667,
+   "offered_requests": 24,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 24,
+   "peak": 4,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.3,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "카카오",
+     "latency_ms": 84.5,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 20
+  }
+ ],
+ "threshold_ms": 3000,
+ "validation_windows": 1,
+ "observed_windows": 4,
+ "required_windows": 5
+}

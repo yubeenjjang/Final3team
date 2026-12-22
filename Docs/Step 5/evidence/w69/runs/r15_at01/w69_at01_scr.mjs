@@ -1,0 +1,13 @@
+import { chromium } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+const OUT = process.env.W128_OUT, F1 = "fst_01M835B57450M888RBNEFVRWWA";
+const b = await chromium.launch({ executablePath: process.env.W128_CHROME });
+const pg = await (await b.newContext({ viewport: { width: 1280, height: 900 }, locale: "ko-KR", timezoneId: "Asia/Seoul" })).newPage();
+await pg.goto(`http://127.0.0.1:13002/festivals/${F1}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+await pg.waitForTimeout(3000);
+const box = pg.locator('[data-testid="live-info-notices"]').first();
+await box.scrollIntoViewIfNeeded().catch(() => {});
+await box.screenshot({ path: `${OUT}/at01_notices_card.png` }).catch(() => {});
+const t = await box.innerText().catch(() => "");
+writeFileSync(`${OUT}/at01_notices_card.txt`, t); console.log(t);
+await b.close();

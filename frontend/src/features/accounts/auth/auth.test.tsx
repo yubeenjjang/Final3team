@@ -81,8 +81,17 @@ describe("F10 auth flow", () => {
       if (path.endsWith("/me/festival-preferences")) {
         return Response.json({ scenarios: [], onboarding_status: "pending", updated_at: null });
       }
-      if (path.endsWith("/festivals")) {
-        return Response.json({ items: [festival] });
+      if (path.endsWith("/festivals/popular")) {
+        return Response.json({ items: [], total: 0, page: 1, page_size: 4, window: "7d", fallback: null });
+      }
+      if (path.endsWith("/festivals/recent")) {
+        return Response.json({
+          is_mock: true,
+          items: [{ ...festival, published_at: "2026-11-01T00:00:00+09:00" }],
+          total: 1,
+          page: 1,
+          page_size: 4,
+        });
       }
       if (path.endsWith("/me/favorites")) {
         return Response.json({ is_mock: true, items: [], total: 0, page: 1, page_size: 100 });

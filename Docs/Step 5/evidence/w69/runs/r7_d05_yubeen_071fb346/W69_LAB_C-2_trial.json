@@ -1,0 +1,235 @@
+{
+ "trial_id": "4f55e107-7fa0-4072-b898-613dfc119cfa",
+ "incident_id": "inc_01MADR73Q3GBFQMGFPG057F9DA",
+ "early_warning": {
+  "at": "2026-12-22T02:09:50.004198+00:00",
+  "signal": "timeout"
+ },
+ "warning_only": false,
+ "skip_warning": false,
+ "warning_cleared": false,
+ "recovery_hold": null,
+ "status": "completed",
+ "scenario": "DEMO_C2",
+ "judge_mode": "rules",
+ "injected_at": "2026-12-22T02:09:40+00:00",
+ "expires_at": "2026-12-22T02:11:30+00:00",
+ "released_at": "2026-12-22T02:10:40.025834+00:00",
+ "release_reason": "completed",
+ "series": [
+  {
+   "at": "2026-12-22T02:09:30+00:00",
+   "phase": "baseline",
+   "p95_ms": 271.8,
+   "mean_ms": 267.68,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": null,
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 83.7,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 83.5,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 83.5,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:09:40+00:00",
+   "phase": "fault",
+   "p95_ms": 282.7,
+   "mean_ms": 269.19,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": "timeout",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 353.4,
+     "valid": false,
+     "signal": "timeout"
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 80.6,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 80.5,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:09:50+00:00",
+   "phase": "fault",
+   "p95_ms": 4331.9,
+   "mean_ms": 3594.7090909090907,
+   "offered_requests": 24,
+   "window_seconds": 10,
+   "error_rate": 0.08333333333333333,
+   "valid_rate": 0.9166666666666666,
+   "provider_calls": 24,
+   "peak": 24,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 0.4,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 84.7,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 84.6,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:10:00+00:00",
+   "phase": "fault",
+   "p95_ms": 4353.8,
+   "mean_ms": 3612.968181818182,
+   "offered_requests": 24,
+   "window_seconds": 10,
+   "error_rate": 0.08333333333333333,
+   "valid_rate": 0.9166666666666666,
+   "provider_calls": 24,
+   "peak": 24,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 0.1,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 85.8,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 85.8,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:10:10+00:00",
+   "phase": "fault",
+   "p95_ms": 4317.8,
+   "mean_ms": 3585.909090909091,
+   "offered_requests": 24,
+   "window_seconds": 10,
+   "error_rate": 0.08333333333333333,
+   "valid_rate": 0.9166666666666666,
+   "provider_calls": 24,
+   "peak": 24,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 0.4,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 84.4,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 84.5,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:10:30+00:00",
+   "phase": "after_action",
+   "p95_ms": 1675.3,
+   "mean_ms": 987.0916666666667,
+   "offered_requests": 24,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 24,
+   "peak": 4,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "혼잡 정보 A",
+     "latency_ms": 0.4,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "혼잡 정보 B",
+     "latency_ms": 81.9,
+     "valid": true,
+     "signal": null
+    },
+    {
+     "name": "혼잡 정보 C",
+     "latency_ms": 81.9,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 20
+  }
+ ],
+ "threshold_ms": 3000,
+ "validation_windows": 1,
+ "observed_windows": 4,
+ "required_windows": 5
+}

@@ -1,0 +1,266 @@
+FFFF.FFF.                                                                [100%]
+=================================== FAILURES ===================================
+________ test_a06_postgres_route_registration_retry_followup_and_status ________
+
+client = <starlette.testclient.TestClient object at 0x10e856a50>
+database = (Engine(postgresql+psycopg://noldaga_service:***@127.0.0.1:15436/noldaga), (UUID('33f4a116-5cdd-4463-81da-1b855f226b98...TY0LCJleHAiOjE3OTc5MTA1NjR9.YOtXOk75gqBNjP3f_HOSqgdFH7-XfXAb5H9NyswVjEY'}], 'a06-95ab734a-5105-4325-8ce3-1d3b90298465')
+festival_id = 'fst_588ac048ea2d423d9775'
+route_flow = (FakeProvider(name='tmap', clock=Clock(now=datetime.datetime(2026, 12, 22, 3, 26, 4, 633509, tzinfo=datetime.timezone....festival_walk=False)], searches=[]), <backend.tests.api.test_assistant_internal_route.FakeRedis object at 0x10f2aa660>)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10f24e060>
+
+    def test_a06_postgres_route_registration_retry_followup_and_status(
+        client, database, festival_id, route_flow, monkeypatch,
+    ):
+        db, _, (owner, _), prefix = database
+        tmap, redis = route_flow
+        detail = client.get(f"/api/v1/festivals/{festival_id}")
+        assert detail.status_code == 200 and detail.json()["festival_id"] == festival_id
+>       queue, claim, run, route, internal, body = _register(client, festival_id, prefix, owner)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend/tests/api/test_assistant_route_postgres.py:107: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x10e856a50>
+festival_id = 'fst_588ac048ea2d423d9775'
+request_id = 'a06-95ab734a-5105-4325-8ce3-1d3b90298465'
+owner = {'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJub2xkYWdhLWFwaSIsInN1YiI6IjMzZjRhMTE2LTVjZGQ...0LTg3ZjYtZmVmMDFhNzA0YTg3IiwiaWF0IjoxNzk3OTA5OTY0LCJleHAiOjE3OTc5MTA1NjR9.3DZkS66wkVmzX3lM2iNyllxwr1hK3aqVKnRH3s6VGTE'}
+
+    def _register(client, festival_id, request_id, owner=None):
+        queue, claim, run, headers, body = _claim_route_run(client, festival_id, request_id, owner)
+        response = client.post(RETURN_ROUTE, headers=headers, json=body)
+        assert response.status_code == 202, response.json()
+        assert "X-Route-Access-Token" not in response.headers
+        route = response.json()
+>       assert "route_access_token" not in route
+E       AssertionError: assert 'route_access_token' not in {'route_request_id': 'rr_01MADWHSW8BC8B8F0DJ5AF872K', 'route_status': 'queued', 'status_url': '/api/v1/routes/return/rr_01MADWHSW8BC8B8F0DJ5AF872K', 'retry_after_s': 2, ...}
+
+backend/tests/api/test_assistant_route_postgres.py:83: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  api.healing.r2_runtime:r2_runtime.py:857 W50 R2 gate unavailable with no active toggle; falling back to baseline route execution
+---------------------------- Captured log teardown -----------------------------
+WARNING  api.services.real_routes:real_routes.py:83 경로 공급원 호출 상태 기록에 실패했습니다.
+____________ test_a06_postgres_followup_rejects_other_owners[True] _____________
+
+client = <starlette.testclient.TestClient object at 0x10f22dd10>
+database = (Engine(postgresql+psycopg://noldaga_service:***@127.0.0.1:15436/noldaga), (UUID('5c5e3e48-c8d3-4488-aa90-afcc0b1ebfea...TY3LCJleHAiOjE3OTc5MTA1Njd9.TyVFXrBrmQvj2Z6Z0SCSeVNa3JeBEt9N5aPx46kuf_k'}], 'a06-ff3403ac-4135-4083-9e4a-2644d38ae303')
+festival_id = 'fst_272118a7ae6b43cc89b3'
+route_flow = (FakeProvider(name='tmap', clock=Clock(now=datetime.datetime(2026, 12, 22, 3, 26, 7, 777944, tzinfo=datetime.timezone....festival_walk=False)], searches=[]), <backend.tests.api.test_assistant_internal_route.FakeRedis object at 0x10f18de50>)
+logged_in = True
+
+    @pytest.mark.parametrize("logged_in", [True, False])
+    def test_a06_postgres_followup_rejects_other_owners(client, database, festival_id, route_flow, logged_in):
+        db, _, (owner, other), prefix = database
+        tmap, _ = route_flow
+>       queue, claim, run, route, internal, _ = _register(client, festival_id, prefix, owner if logged_in else None)
+                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend/tests/api/test_assistant_route_postgres.py:185: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x10f22dd10>
+festival_id = 'fst_272118a7ae6b43cc89b3'
+request_id = 'a06-ff3403ac-4135-4083-9e4a-2644d38ae303'
+owner = {'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJub2xkYWdhLWFwaSIsInN1YiI6IjVjNWUzZTQ4LWM4ZDM...0LWJkMzYtYWUyYzQwZmMzODUyIiwiaWF0IjoxNzk3OTA5OTY3LCJleHAiOjE3OTc5MTA1Njd9.7BG0EeZfwQZYCBYBJI_3Uh_rDwULeE46MkJOuBUE8OU'}
+
+    def _register(client, festival_id, request_id, owner=None):
+        queue, claim, run, headers, body = _claim_route_run(client, festival_id, request_id, owner)
+        response = client.post(RETURN_ROUTE, headers=headers, json=body)
+        assert response.status_code == 202, response.json()
+        assert "X-Route-Access-Token" not in response.headers
+        route = response.json()
+>       assert "route_access_token" not in route
+E       AssertionError: assert 'route_access_token' not in {'route_request_id': 'rr_01MADWHWXTJYVDQEK2HH9W07RB', 'route_status': 'queued', 'status_url': '/api/v1/routes/return/rr_01MADWHWXTJYVDQEK2HH9W07RB', 'retry_after_s': 2, ...}
+
+backend/tests/api/test_assistant_route_postgres.py:83: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  api.healing.r2_runtime:r2_runtime.py:857 W50 R2 gate unavailable with no active toggle; falling back to baseline route execution
+---------------------------- Captured log teardown -----------------------------
+WARNING  api.services.real_routes:real_routes.py:83 경로 공급원 호출 상태 기록에 실패했습니다.
+____________ test_a06_postgres_followup_rejects_other_owners[False] ____________
+
+client = <starlette.testclient.TestClient object at 0x10f260f50>
+database = (Engine(postgresql+psycopg://noldaga_service:***@127.0.0.1:15436/noldaga), (UUID('c8a7bdde-a6c2-4d3a-9d95-047f5abd3e70...TcwLCJleHAiOjE3OTc5MTA1NzB9.rG_wldX1GKeVcPu6LgWUDJNUtE4h1B6eUsh-rEpZeUY'}], 'a06-23da10ef-d8b2-4cc6-bde9-2fd309c9b61d')
+festival_id = 'fst_4bd80eae4c8a41808c67'
+route_flow = (FakeProvider(name='tmap', clock=Clock(now=datetime.datetime(2026, 12, 22, 3, 26, 10, 871163, tzinfo=datetime.timezone...festival_walk=False)], searches=[]), <backend.tests.api.test_assistant_internal_route.FakeRedis object at 0x10f0eb9d0>)
+logged_in = False
+
+    @pytest.mark.parametrize("logged_in", [True, False])
+    def test_a06_postgres_followup_rejects_other_owners(client, database, festival_id, route_flow, logged_in):
+        db, _, (owner, other), prefix = database
+        tmap, _ = route_flow
+>       queue, claim, run, route, internal, _ = _register(client, festival_id, prefix, owner if logged_in else None)
+                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend/tests/api/test_assistant_route_postgres.py:185: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x10f260f50>
+festival_id = 'fst_4bd80eae4c8a41808c67'
+request_id = 'a06-23da10ef-d8b2-4cc6-bde9-2fd309c9b61d', owner = None
+
+    def _register(client, festival_id, request_id, owner=None):
+        queue, claim, run, headers, body = _claim_route_run(client, festival_id, request_id, owner)
+        response = client.post(RETURN_ROUTE, headers=headers, json=body)
+        assert response.status_code == 202, response.json()
+        assert "X-Route-Access-Token" not in response.headers
+        route = response.json()
+>       assert "route_access_token" not in route
+E       AssertionError: assert 'route_access_token' not in {'route_request_id': 'rr_01MADWHZYWVF6ED395HG5JPJPN', 'route_status': 'queued', 'status_url': '/api/v1/routes/return/rr_01MADWHZYWVF6ED395HG5JPJPN', 'retry_after_s': 2, ...}
+
+backend/tests/api/test_assistant_route_postgres.py:83: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  api.healing.r2_runtime:r2_runtime.py:857 W50 R2 gate unavailable with no active toggle; falling back to baseline route execution
+---------------------------- Captured log teardown -----------------------------
+WARNING  api.services.real_routes:real_routes.py:83 경로 공급원 호출 상태 기록에 실패했습니다.
+______________ test_a04_postgres_same_run_concurrent_registration ______________
+
+client = <starlette.testclient.TestClient object at 0x10f24f100>
+database = (Engine(postgresql+psycopg://noldaga_service:***@127.0.0.1:15436/noldaga), (UUID('c701b856-0cee-4810-a8e9-859227591e88...TczLCJleHAiOjE3OTc5MTA1NzN9.cKjhn4J4F7eXM8du1qqfIbIoDNB3PYlhuh2zLm2pieg'}], 'a06-b7cc80a9-e3b9-4791-b6dc-3929b8aab080')
+festival_id = 'fst_1ac47c258ee84d3980fd'
+route_flow = (FakeProvider(name='tmap', clock=Clock(now=datetime.datetime(2026, 12, 22, 3, 26, 13, 942103, tzinfo=datetime.timezone...festival_walk=False)], searches=[]), <backend.tests.api.test_assistant_internal_route.FakeRedis object at 0x10f207360>)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10f2bae00>
+
+    def test_a04_postgres_same_run_concurrent_registration(client, database, festival_id, route_flow, monkeypatch):
+        db, _, (owner, _), prefix = database
+        tmap, _ = route_flow
+        _, _, run, internal, body = _claim_route_run(client, festival_id, prefix, owner)
+        barrier = Barrier(2)
+        register = RouteStore.register
+    
+        def register_together(store, values):
+            barrier.wait(timeout=5)
+            return register(store, values)
+    
+        monkeypatch.setattr(RouteStore, "register", register_together)
+        with ThreadPoolExecutor(max_workers=2) as threads:
+            requests = [
+                threads.submit(client.post, RETURN_ROUTE, headers=internal, json={**body, "request_id": f"concurrent-{i}"})
+                for i in range(2)
+            ]
+            first, second = (request.result(timeout=10) for request in requests)
+        assert first.status_code == second.status_code == 202
+>       assert first.json() == second.json()
+E       AssertionError: assert {'route_reque...er_s': 2, ...} == {'route_reque...er_s': 2, ...}
+E         
+E         Omitting 5 identical items, use -vv to show
+E         Right contains 1 more item:
+E         {'route_access_token': 'rrt_XT5AEX2IXO6URLFKVWWLGTBC'}
+E         Use -v to get more diff
+
+backend/tests/api/test_assistant_route_postgres.py:248: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  api.healing.r2_runtime:r2_runtime.py:857 W50 R2 gate unavailable with no active toggle; falling back to baseline route execution
+---------------------------- Captured log teardown -----------------------------
+WARNING  api.services.real_routes:real_routes.py:83 경로 공급원 호출 상태 기록에 실패했습니다.
+_____ test_a06_postgres_route_token_does_not_extend_conversation_ownership _____
+
+client = <starlette.testclient.TestClient object at 0x10f28a450>
+database = (Engine(postgresql+psycopg://noldaga_service:***@127.0.0.1:15436/noldaga), (UUID('9317dbd7-582e-48c7-af46-815084a1f9eb...TgwLCJleHAiOjE3OTc5MTA1ODB9.k96A78kwxvs6Sxc_YqiTHLap4VCBC2w7jck3aJDAUt8'}], 'a06-fd6bdff2-6ba1-41d4-a409-caad75ed2a65')
+festival_id = 'fst_be81369ac8e24c6f83cf'
+route_flow = (FakeProvider(name='tmap', clock=Clock(now=datetime.datetime(2026, 12, 22, 3, 26, 20, 168031, tzinfo=datetime.timezone...festival_walk=False)], searches=[]), <backend.tests.api.test_assistant_internal_route.FakeRedis object at 0x10f253770>)
+
+    def test_a06_postgres_route_token_does_not_extend_conversation_ownership(client, database, festival_id, route_flow):
+        db, _, (owner, _), prefix = database
+        tmap, _ = route_flow
+>       queue, claim, origin, route, internal, _ = _register(client, festival_id, prefix, owner)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend/tests/api/test_assistant_route_postgres.py:278: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x10f28a450>
+festival_id = 'fst_be81369ac8e24c6f83cf'
+request_id = 'a06-fd6bdff2-6ba1-41d4-a409-caad75ed2a65'
+owner = {'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJub2xkYWdhLWFwaSIsInN1YiI6IjkzMTdkYmQ3LTU4MmU...xLThjOTQtMjFhYjhmNWIyZGMwIiwiaWF0IjoxNzk3OTA5OTgwLCJleHAiOjE3OTc5MTA1ODB9.opQ7VH3eX4PLxtu7Q8VtO-mT9RSjQQnygXxoqq6SMzo'}
+
+    def _register(client, festival_id, request_id, owner=None):
+        queue, claim, run, headers, body = _claim_route_run(client, festival_id, request_id, owner)
+        response = client.post(RETURN_ROUTE, headers=headers, json=body)
+        assert response.status_code == 202, response.json()
+        assert "X-Route-Access-Token" not in response.headers
+        route = response.json()
+>       assert "route_access_token" not in route
+E       AssertionError: assert 'route_access_token' not in {'route_request_id': 'rr_01MADWJ90YV9VBNC4VH179KJF5', 'route_status': 'queued', 'status_url': '/api/v1/routes/return/rr_01MADWJ90YV9VBNC4VH179KJF5', 'retry_after_s': 2, ...}
+
+backend/tests/api/test_assistant_route_postgres.py:83: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  api.healing.r2_runtime:r2_runtime.py:857 W50 R2 gate unavailable with no active toggle; falling back to baseline route execution
+---------------------------- Captured log teardown -----------------------------
+WARNING  api.services.real_routes:real_routes.py:83 경로 공급원 호출 상태 기록에 실패했습니다.
+___ test_a06_postgres_finish_links_registered_route_without_agent_id[False] ____
+
+client = <starlette.testclient.TestClient object at 0x10f11d9d0>
+database = (Engine(postgresql+psycopg://noldaga_service:***@127.0.0.1:15436/noldaga), (UUID('bde337c9-4a1d-40d5-8d3f-59a4abe5c3ec...TgzLCJleHAiOjE3OTc5MTA1ODN9.GrtOQ_R8XWRU0IgtzyFKMpNKQW0aVi_RD25xWQ3sCRA'}], 'a06-382719ea-72c8-4ef7-a016-d9c698f29f61')
+festival_id = 'fst_8b059b5bba574a5ca442'
+route_flow = (FakeProvider(name='tmap', clock=Clock(now=datetime.datetime(2026, 12, 22, 3, 26, 23, 272546, tzinfo=datetime.timezone...festival_walk=False)], searches=[]), <backend.tests.api.test_assistant_internal_route.FakeRedis object at 0x10e870160>)
+failed = False
+
+    @pytest.mark.parametrize("failed", [False, True])
+    def test_a06_postgres_finish_links_registered_route_without_agent_id(client, database, festival_id, route_flow, failed):
+        db, _, (owner, _), prefix = database
+        tmap, _ = route_flow
+>       queue, claim, run, route, internal, _ = _register(client, festival_id, prefix, owner)
+                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend/tests/api/test_assistant_route_postgres.py:303: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x10f11d9d0>
+festival_id = 'fst_8b059b5bba574a5ca442'
+request_id = 'a06-382719ea-72c8-4ef7-a016-d9c698f29f61'
+owner = {'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJub2xkYWdhLWFwaSIsInN1YiI6ImJkZTMzN2M5LTRhMWQ...1LWI3NDYtMTY1YTQ5MTI2ODViIiwiaWF0IjoxNzk3OTA5OTgzLCJleHAiOjE3OTc5MTA1ODN9.2poGGzIRsOYybH0J7pcywsyRy2uqeUWQHRx9bC-noHA'}
+
+    def _register(client, festival_id, request_id, owner=None):
+        queue, claim, run, headers, body = _claim_route_run(client, festival_id, request_id, owner)
+        response = client.post(RETURN_ROUTE, headers=headers, json=body)
+        assert response.status_code == 202, response.json()
+        assert "X-Route-Access-Token" not in response.headers
+        route = response.json()
+>       assert "route_access_token" not in route
+E       AssertionError: assert 'route_access_token' not in {'route_request_id': 'rr_01MADWJC30NJSKE3Y3WVF9ECD8', 'route_status': 'queued', 'status_url': '/api/v1/routes/return/rr_01MADWJC30NJSKE3Y3WVF9ECD8', 'retry_after_s': 2, ...}
+
+backend/tests/api/test_assistant_route_postgres.py:83: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  api.healing.r2_runtime:r2_runtime.py:857 W50 R2 gate unavailable with no active toggle; falling back to baseline route execution
+---------------------------- Captured log teardown -----------------------------
+WARNING  api.services.real_routes:real_routes.py:83 경로 공급원 호출 상태 기록에 실패했습니다.
+____ test_a06_postgres_finish_links_registered_route_without_agent_id[True] ____
+
+client = <starlette.testclient.TestClient object at 0x10f11f240>
+database = (Engine(postgresql+psycopg://noldaga_service:***@127.0.0.1:15436/noldaga), (UUID('066a2061-6c59-4ef4-aea2-71f4e54e732f...Tg2LCJleHAiOjE3OTc5MTA1ODZ9.pxaJjNGmHqZmjsmV4gQhkX6S-xn3kiw89wkDI7WmtJs'}], 'a06-1079b2bb-be8a-4a1d-b3d9-aa6e9fff705c')
+festival_id = 'fst_e0f662ac426e46b18c9b'
+route_flow = (FakeProvider(name='tmap', clock=Clock(now=datetime.datetime(2026, 12, 22, 3, 26, 26, 408212, tzinfo=datetime.timezone...festival_walk=False)], searches=[]), <backend.tests.api.test_assistant_internal_route.FakeRedis object at 0x10e871e10>)
+failed = True
+
+    @pytest.mark.parametrize("failed", [False, True])
+    def test_a06_postgres_finish_links_registered_route_without_agent_id(client, database, festival_id, route_flow, failed):
+        db, _, (owner, _), prefix = database
+        tmap, _ = route_flow
+>       queue, claim, run, route, internal, _ = _register(client, festival_id, prefix, owner)
+                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend/tests/api/test_assistant_route_postgres.py:303: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x10f11f240>
+festival_id = 'fst_e0f662ac426e46b18c9b'
+request_id = 'a06-1079b2bb-be8a-4a1d-b3d9-aa6e9fff705c'
+owner = {'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJub2xkYWdhLWFwaSIsInN1YiI6IjA2NmEyMDYxLTZjNTk...mLWI1MmMtMzdkYjE4MzAwNzU3IiwiaWF0IjoxNzk3OTA5OTg2LCJleHAiOjE3OTc5MTA1ODZ9._JOIALKoeGEDP4OcilePAaFMyFUFH3RJgz4_G2RcQP8'}
+
+    def _register(client, festival_id, request_id, owner=None):
+        queue, claim, run, headers, body = _claim_route_run(client, festival_id, request_id, owner)
+        response = client.post(RETURN_ROUTE, headers=headers, json=body)
+        assert response.status_code == 202, response.json()
+        assert "X-Route-Access-Token" not in response.headers
+        route = response.json()
+>       assert "route_access_token" not in route
+E       AssertionError: assert 'route_access_token' not in {'route_request_id': 'rr_01MADWJF4T0F042S9H9VSFFFH9', 'route_status': 'queued', 'status_url': '/api/v1/routes/return/rr_01MADWJF4T0F042S9H9VSFFFH9', 'retry_after_s': 2, ...}
+
+backend/tests/api/test_assistant_route_postgres.py:83: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  api.healing.r2_runtime:r2_runtime.py:857 W50 R2 gate unavailable with no active toggle; falling back to baseline route execution
+---------------------------- Captured log teardown -----------------------------
+WARNING  api.services.real_routes:real_routes.py:83 경로 공급원 호출 상태 기록에 실패했습니다.
+7 failed, 2 passed in 27.21s
+exit 1

@@ -1,0 +1,37 @@
+{
+ "main": {
+  "documents": 5,
+  "chunks": 102,
+  "retired_sections": 24,
+  "chunks_without_public_text": 18,
+  "chunks_much_longer_than_public_text": 81,
+  "without_public_text_ids": [
+   "K01-28",
+   "K01-30",
+   "K01-36",
+   "K01-40",
+   "K01-43",
+   "K01-46",
+   "K01-48",
+   "K02-16",
+   "K02-17",
+   "K04-03",
+   "K04-06",
+   "K04-10",
+   "K04-22",
+   "K05-04",
+   "K05-06",
+   "K05-13",
+   "K05-14",
+   "K05-16"
+  ]
+ },
+ "r01_9bb87fd7": {
+  "documents": 5,
+  "chunks": 85,
+  "retired_sections": 0,
+  "chunks_without_public_text": 0,
+  "chunks_much_longer_than_public_text": 0,
+  "without_public_text_ids": []
+ }
+}

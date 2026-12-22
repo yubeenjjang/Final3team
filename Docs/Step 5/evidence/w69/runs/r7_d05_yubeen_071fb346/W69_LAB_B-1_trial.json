@@ -1,0 +1,227 @@
+{
+ "trial_id": "3f57d01e-741e-470a-96a2-63e04b23c529",
+ "incident_id": "inc_01MADQWQP2BJEJA20KXE7ENN8F",
+ "early_warning": {
+  "at": "2026-12-22T02:04:10.006123+00:00",
+  "signal": "timeout"
+ },
+ "warning_only": false,
+ "skip_warning": false,
+ "warning_cleared": false,
+ "recovery_hold": null,
+ "status": "completed",
+ "scenario": "DEMO_B1",
+ "judge_mode": "rules",
+ "injected_at": "2026-12-22T02:04:00+00:00",
+ "expires_at": "2026-12-22T02:05:50+00:00",
+ "released_at": "2026-12-22T02:05:20.059721+00:00",
+ "release_reason": "completed",
+ "series": [
+  {
+   "at": "2026-12-22T02:03:50+00:00",
+   "phase": "baseline",
+   "p95_ms": 278.3,
+   "mean_ms": 269.52,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": null,
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 85.4,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:04:00+00:00",
+   "phase": "fault",
+   "p95_ms": null,
+   "mean_ms": null,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 1,
+   "valid_rate": 0,
+   "provider_calls": 0,
+   "peak": 0,
+   "signal": "timeout",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 353.2,
+     "valid": false,
+     "signal": "timeout"
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:04:10+00:00",
+   "phase": "fault",
+   "p95_ms": null,
+   "mean_ms": null,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 1,
+   "valid_rate": 0,
+   "provider_calls": 0,
+   "peak": 0,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.3,
+     "valid": false,
+     "signal": "connect"
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:04:20+00:00",
+   "phase": "fault",
+   "p95_ms": null,
+   "mean_ms": null,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 1,
+   "valid_rate": 0,
+   "provider_calls": 0,
+   "peak": 0,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.4,
+     "valid": false,
+     "signal": "connect"
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:04:30+00:00",
+   "phase": "fault",
+   "p95_ms": null,
+   "mean_ms": null,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 1,
+   "valid_rate": 0,
+   "provider_calls": 0,
+   "peak": 0,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.2,
+     "valid": false,
+     "signal": "connect"
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:04:50+00:00",
+   "phase": "after_action",
+   "p95_ms": 266.7,
+   "mean_ms": 262.39,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.4,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "카카오",
+     "latency_ms": 84.3,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:05:00+00:00",
+   "phase": "after_action",
+   "p95_ms": 266.3,
+   "mean_ms": 261.94,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.3,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "카카오",
+     "latency_ms": 81.2,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  },
+  {
+   "at": "2026-12-22T02:05:10+00:00",
+   "phase": "after_action",
+   "p95_ms": 265.8,
+   "mean_ms": 262.94,
+   "offered_requests": 10,
+   "window_seconds": 10,
+   "error_rate": 0,
+   "valid_rate": 1,
+   "provider_calls": 10,
+   "peak": 1,
+   "signal": "connect",
+   "action_counts": {},
+   "providers": [
+    {
+     "name": "TMAP",
+     "latency_ms": 0.3,
+     "valid": false,
+     "signal": "connect"
+    },
+    {
+     "name": "카카오",
+     "latency_ms": 85.2,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "queue_depth_max": 0
+  }
+ ],
+ "threshold_ms": 3000,
+ "validation_windows": 3,
+ "observed_windows": 4,
+ "required_windows": 5
+}

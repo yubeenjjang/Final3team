@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeaturedFestivals } from "./FeaturedFestivals";
 import { FestivalExploreView } from "./FestivalExploreView";
+vi.mock("@/features/accounts/profile/useFestivalPreferenceStatus", () => ({
+  useFestivalPreferenceStatus: () => "completed",
+}));
 
 const SAMPLE_ITEM = {
   festival_id: "fst_000001",
@@ -148,5 +151,41 @@ describe("A38 and A41 list filters", () => {
     render(<FestivalExploreView mode="list" listTitle="새로 올라온 축제" recent />);
     expect(await screen.findByText("최근 등록 테스트 축제")).toBeInTheDocument();
     expect(paths.filter((path) => path.endsWith("/festivals/recent"))).toHaveLength(3);
+  });
+});
+
+describe("personal recommendations in the festival tab", () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    cleanup();
+    globalThis.fetch = originalFetch;
+  });
+
+  it("keeps the personalized section and explains when there are no results", async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      const items = path.endsWith("/festivals") ? [SAMPLE_ITEM] : [];
+      return Response.json({ items, total: items.length, page: 1, fallback: null });
+    }) as typeof fetch;
+
+    render(<FestivalExploreView />);
+
+    expect(await screen.findByRole("status")).toHaveTextContent("취향에 맞는 축제가 아직 없어요.");
+    expect(screen.getByRole("heading", { name: "나만을 위한 축제" })).toBeInTheDocument();
+  });
+
+  it("keeps the personalized section and explains recommendation API errors", async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/festivals/recommended")) throw new Error("요청 실패");
+      const items = path.endsWith("/festivals") ? [SAMPLE_ITEM] : [];
+      return Response.json({ items, total: items.length, page: 1, fallback: null });
+    }) as typeof fetch;
+
+    render(<FestivalExploreView />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("맞춤 추천을 불러오지 못했어요.");
+    expect(screen.getByRole("heading", { name: "나만을 위한 축제" })).toBeInTheDocument();
   });
 });

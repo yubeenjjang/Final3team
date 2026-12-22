@@ -34,10 +34,18 @@ describe("admin management workflows", () => {
       report_id: "rpt_Fixture1", target_type: "companion_post", target_id: "cpo_Fixture1",
       reason: "spam", status: "received", created_at: "2026-12-15T00:00:00Z",
     };
-    apiGet.mockResolvedValueOnce({ items: [report] });
-    apiGet.mockResolvedValueOnce({ report, room: null, message: null, access_id: null });
-    apiGet.mockResolvedValueOnce({ items: [] });
-    apiPost.mockResolvedValue({ status: "actioned" });
+    let status = report.status;
+    apiGet.mockImplementation(async (_path: string, options?: { query?: { report_id?: string } }) => {
+      const currentReport = { ...report, status };
+      if (options?.query?.report_id === report.report_id) {
+        return { report: currentReport, room: null, message: null, access_id: null };
+      }
+      return { items: [currentReport] };
+    });
+    apiPost.mockImplementation(async () => {
+      status = "actioned";
+      return { status };
+    });
 
     render(<ReportsManagement />);
     fireEvent.click(await screen.findByRole("button", { name: "상세 보기" }));
@@ -51,6 +59,8 @@ describe("admin management workflows", () => {
       report_id: report.report_id, action: "hide_post", note: "신고 내용 확인",
     }));
     expect(await screen.findByText(/신고를 조치 완료 처리/)).toBeInTheDocument();
+    expect(await screen.findByText("처리 결과")).toBeInTheDocument();
+    expect(await screen.findByText(/^조치 완료 ·/)).toBeInTheDocument();
   });
 
   it("includes the viewed document checksum and reason in a RAG rejection", async () => {
