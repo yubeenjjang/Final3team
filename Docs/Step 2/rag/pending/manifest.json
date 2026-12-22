@@ -101,7 +101,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "한국관광공사의 전국 축제 정보는 축제를 탐색하고 관련 상세 안내를 찾는 데 활용할 수 있다."
         },
         {
           "id": "K01-26",
@@ -116,7 +117,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "같은 이름의 축제라도 개최 기간, 관람 가능 시간, 휴무일, 입장 마감 시각, 프로그램 일정이 매년 달라질 수 있다."
         },
         {
           "id": "K01-27",
@@ -130,7 +132,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "여러 장소에서 동시에 열리는 행사는 이동 시간을 포함해 일정을 계획한다."
         },
         {
           "id": "K01-28",
@@ -144,7 +147,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "방문 시간과 실내외 환경에 맞춰 편한 신발, 날씨에 적합한 옷, 필요한 개인 물품, 충전된 휴대전화 등을 준비한다."
         },
         {
           "id": "K01-29",
@@ -158,7 +162,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "축제의 일반 입장료와 공연·체험·놀이시설 이용료는 서로 다를 수 있다."
         },
         {
           "id": "K01-30",
@@ -172,7 +177,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "예약 방식은 온라인 사전 예매, 현장 발권, 선착순 접수 등 행사별로 다르다."
         },
         {
           "id": "K01-31",
@@ -199,7 +205,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "비가 온다는 이유만으로 전액 환불이 보장되거나 환불이 불가능하다고 단정하지 않는다."
         },
         {
           "id": "K01-33",
@@ -213,7 +220,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "축제에는 상설 전시, 시간별 공연, 체험 부스, 예약형 프로그램 등 다양한 운영 방식이 있다."
         },
         {
           "id": "K01-34",
@@ -239,7 +247,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "유모차 이동 제한이나 대여·보관 여부는 행사장과 프로그램마다 다르다."
         },
         {
           "id": "K01-36",
@@ -253,7 +262,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "야외 행사라는 이유만으로 반려동물 동반이 허용되는 것은 아니다."
         },
         {
           "id": "K01-37",
@@ -279,7 +289,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "행사장 안내도에서 일반 및 접근 가능한 화장실, 안내소, 휴식 공간, 수유실, 물품보관소 등의 위치를 확인한다."
         },
         {
           "id": "K01-39",
@@ -293,7 +304,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "한국관광공사 열린관광의 편의정보는 확인 항목을 파악하는 데 활용할 수 있다."
         },
         {
           "id": "K01-40",
@@ -307,7 +319,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "대중교통 이용 시 하차 지점, 행사장까지의 이동 경로, 귀가 시간대 막차 등을 확인한다."
         },
         {
           "id": "K01-41",
@@ -346,7 +359,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "축제 음식은 구매 전에 메뉴, 제공량, 가격, 추가요금과 결제 수단을 확인한다."
         },
         {
           "id": "K01-44",
@@ -372,7 +386,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "비, 강풍, 폭염, 한파 등으로 행사 일정이나 프로그램이 변경될 수 있다."
         },
         {
           "id": "K01-46",
@@ -386,7 +401,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "정원 초과, 안전통제, 시설 점검, 운영 사정 등으로 일부 출입이나 프로그램 참여가 제한될 수 있다."
         },
         {
           "id": "K01-47",
@@ -403,7 +419,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "영수증, 가격 안내, 판매 부스명, 발생 시각과 장소 등을 보관한다."
         },
         {
           "id": "K01-48",
@@ -418,7 +435,8 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "분실물은 행사 공식 안내소 또는 물품 접수처에 문의하고 발견 위치와 물품 특징을 기록한다."
         }
       ],
       "page_count": 6,
@@ -544,7 +562,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "먼저 동반자의 필요한 이동 지원을 확인한다."
         },
         {
           "id": "K02-02",
@@ -560,7 +579,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "출발지부터 관람 구역까지 단차 없는 연속 동선이 있는지 확인한다."
         },
         {
           "id": "K02-03",
@@ -575,7 +595,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "서울에서는 서울동행맵 및 역 운영기관의 최신 편의시설 정보를 참고할 수 있다."
         },
         {
           "id": "K02-04",
@@ -590,7 +611,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "입구와 관람 지점 사이 거리, 앉아서 쉬는 공간, 가까운 화장실과 대중교통 하차 위치를 확인한다."
         },
         {
           "id": "K02-05",
@@ -606,7 +628,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "행사장의 유모차 반입 규정과 계단 없는 출입 동선을 먼저 확인한다."
         },
         {
           "id": "K02-06",
@@ -622,7 +645,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "수유 공간, 기저귀를 교환할 장소, 손을 씻을 시설과 그 위치를 확인한다."
         },
         {
           "id": "K02-07",
@@ -638,7 +662,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "이동로의 장애물, 안내 인력, 음성 설명, 점자 또는 큰 글자 안내 자료 등을 확인한다."
         },
         {
           "id": "K02-08",
@@ -653,7 +678,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "수어 통역, 자막, 문자 공지, 필담 가능 여부를 확인한다."
         },
         {
           "id": "K02-09",
@@ -668,7 +694,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "오래 서 있지 않아도 되는 관람 구역, 휴식 장소, 화장실과 대중교통 접근성을 우선 확인한다."
         },
         {
           "id": "K02-10",
@@ -683,7 +710,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "지역마다 이동지원 서비스의 대상, 사전 등록, 호출 및 예약 방법이 다르다."
         },
         {
           "id": "K02-11",
@@ -699,7 +727,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "장애인 화장실의 위치, 출입구, 내부 공간과 관람석 접근 경로를 확인한다."
         },
         {
           "id": "K02-12",
@@ -714,7 +743,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "확인된 무장애 경로가 없으면 접근 가능 또는 불가능을 단정하지 않는다."
         },
         {
           "id": "K02-13",
@@ -729,7 +759,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "서울시설공단의 장애인콜택시는 중증보행장애인 등 공단이 정한 대상에게 제공되는 특별교통수단이다."
         },
         {
           "id": "K02-14",
@@ -743,7 +774,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "저상버스는 승하차 단차를 줄여 이동을 돕지만 노선 전체 차량이나 정류장 전부가 동일하게 접근 가능한 것은 아니다."
         },
         {
           "id": "K02-15",
@@ -757,7 +789,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "일반 반려동물 반입 규정을 장애인 보조견에 그대로 적용해서는 안 된다."
         },
         {
           "id": "K02-16",
@@ -772,7 +805,8 @@
           "origin": "v1.2 추가 · 팀 일반 안내",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "큰 음향, 점멸 조명, 밀집한 관람객 등 감각 자극이 부담스러운 경우에는 본인에게 필요한 지원을 먼저 확인한다."
         },
         {
           "id": "K02-17",
@@ -786,7 +820,8 @@
           "origin": "v1.2 추가 · 팀 일반 안내",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "축제장 입장 전에 접근 가능한 출구, 비상 통로, 안내소와 대피 지원 요청 방법을 확인한다."
         }
       ],
       "page_count": 5,
@@ -987,7 +1022,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "출입로, 귀가 교통편, 혼잡 구역과 공식 기상·운영 공지를 미리 확인한다."
         },
         {
           "id": "K03-02",
@@ -1002,7 +1038,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "주변 이동 흐름을 살피고 가능한 안전한 방향으로 혼잡 구역을 일찍 벗어난다."
         },
         {
           "id": "K03-03",
@@ -1017,7 +1054,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "군중의 압력으로 스스로 걷기 어려울 때는 흐름에 역행해 밀어내지 말고 균형을 유지한다."
         },
         {
           "id": "K03-04",
@@ -1032,7 +1070,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "스스로 일어설 수 없다면 팔다리를 몸쪽으로 모으고 팔로 머리를 보호한다."
         },
         {
           "id": "K03-05",
@@ -1046,7 +1085,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "침수된 길이나 하천변·저지대에 가까이 가지 말고 안내된 안전한 곳으로 이동한다."
         },
         {
           "id": "K03-06",
@@ -1060,7 +1100,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "천둥이 들리거나 번개가 보이면 야외 관람을 멈추고 안전한 실내 건물이나 완전히 닫힌 차량으로 이동한다."
         },
         {
           "id": "K03-07",
@@ -1075,7 +1116,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "더운 시간대의 야외 활동을 줄이고 그늘이나 냉방 가능한 장소에서 자주 쉰다."
         },
         {
           "id": "K03-08",
@@ -1089,7 +1131,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "어지러움, 메스꺼움, 두통 등 더위로 인한 증상이 나타나면 활동을 즉시 중단하고 그늘 또는 냉방 공간으로 이동해 몸을 식힌다."
         },
         {
           "id": "K03-09",
@@ -1105,7 +1148,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "체감온도와 최신 기상특보를 확인하고 장시간 야외 체류를 줄인다."
         },
         {
           "id": "K03-10",
@@ -1119,7 +1163,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "화재 사실을 주변에 알리고 안전요원과 비상 안내에 따라 이동한다."
         },
         {
           "id": "K03-11",
@@ -1133,7 +1178,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "먼저 주변이 안전한지 확인하고 쓰러진 사람의 반응을 확인한다."
         },
         {
           "id": "K03-12",
@@ -1148,7 +1194,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "가까운 안전요원이나 공식 안내소에 즉시 알리고 경찰에 신고한다."
         },
         {
           "id": "K03-13",
@@ -1163,7 +1210,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "가까운 안전요원과 경찰에 알리고 안전한 환경에서 보호한다."
         },
         {
           "id": "K03-14",
@@ -1177,7 +1225,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "행사 안내소와 해당 구역의 분실물 접수처에 문의한다."
         },
         {
           "id": "K03-15",
@@ -1192,7 +1241,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "강풍이 불거나 태풍 특보가 있으면 야외 관람을 자제한다."
         },
         {
           "id": "K03-16",
@@ -1207,7 +1257,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "눈이 많이 내릴 때는 외출을 줄이고 기상특보와 대중교통 정보를 확인한다."
         },
         {
           "id": "K03-17",
@@ -1222,7 +1273,8 @@
           "origin": "v1.2 추가 · 인파수칙 적용 팀 안내",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "대규모 공연 관람 시 이동 통로, 출입구, 비상 통로를 비워 두고 지정된 관람 구역에서 머무른다."
         },
         {
           "id": "K03-18",
@@ -1248,7 +1300,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "먹거리 판매 부스 이용 전 손을 씻고, 충분히 가열된 음식과 안전한 물을 선택한다."
         },
         {
           "id": "K03-20",
@@ -1263,7 +1316,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "기상 악화, 인파 위험 또는 시설 문제로 관람을 중단하라는 안내가 나오면 지정된 대피 방향과 출입 제한을 따른다."
         },
         {
           "id": "K03-21",
@@ -1278,7 +1332,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "가족이나 동반자가 헤어질 상황에 대비하여 알아보기 쉬운 합류 장소를 정한다."
         }
       ],
       "page_count": 7,
@@ -1437,7 +1492,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "가능하면 밝고 다른 방문객이나 직원이 있는 공개된 장소를 정한다."
         },
         {
           "id": "K04-02",
@@ -1453,7 +1509,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "동의하지 않는 일정은 거절하고, 본인이 편한 시간과 공개 장소에서만 만나겠다고 정할 수 있다."
         },
         {
           "id": "K04-03",
@@ -1468,7 +1525,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "인증 배지가 실제 제공되는 경우에도 배지는 서비스가 표시한 확인 항목만 뜻한다."
         },
         {
           "id": "K04-04",
@@ -1485,7 +1543,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "주소, 근무지, 개인 연락처, 신분증 사진, 비밀번호나 인증번호를 불필요하게 전달하지 않는다."
         },
         {
           "id": "K04-05",
@@ -1502,7 +1561,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "외부 메신저 이용은 본인이 동의할 때만 한다."
         },
         {
           "id": "K04-06",
@@ -1518,7 +1578,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "처음 만나는 사람에게 선입금을 하지 말고 공식 예매처에서 직접 구매 가능한지 확인한다."
         },
         {
           "id": "K04-07",
@@ -1534,7 +1595,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "추가 송금을 멈추고 이용한 은행에 가능한 대응(지급정지·반환 문의 등)을 요청한다."
         },
         {
           "id": "K04-08",
@@ -1550,7 +1612,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "확인되지 않은 링크나 QR로 개인 정보·계좌 정보·비밀번호·인증번호를 입력하지 않는다."
         },
         {
           "id": "K04-09",
@@ -1566,7 +1629,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "원치 않는 차량 탑승과 장소 이동은 거절할 수 있다."
         },
         {
           "id": "K04-10",
@@ -1582,7 +1646,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "음료나 음식이 의심되면 더 섭취하지 않고 직원이나 안전요원에게 도움을 요청한다."
         },
         {
           "id": "K04-11",
@@ -1599,7 +1664,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "원치 않는 말이나 접촉을 받아들일 의무는 없다."
         },
         {
           "id": "K04-12",
@@ -1615,7 +1681,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "가능하다면 사람과 직원이 있는 안전한 장소로 이동하고 도움을 요청한다."
         },
         {
           "id": "K04-13",
@@ -1631,7 +1698,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "범죄인지 판단되지 않더라도 원치 않는 만남을 계속할 의무는 없다."
         },
         {
           "id": "K04-14",
@@ -1647,7 +1715,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "가능하면 직원·안전요원·다른 사람들이 있는 곳으로 이동하고 집으로 바로 향하여 주소를 노출하지 않는다."
         },
         {
           "id": "K04-15",
@@ -1663,7 +1732,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "원치 않는 연락에 계속 응답할 의무는 없다."
         },
         {
           "id": "K04-16",
@@ -1680,7 +1750,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "중앙디지털성범죄피해자지원센터는 성적 촬영물이나 비동의 유포 피해에 관한 상담과 삭제지원 가능 여부를 안내한다."
         },
         {
           "id": "K04-17",
@@ -1697,7 +1768,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "성적 촬영물 등 디지털성범죄 관련 피해는 중앙디지털성범죄피해자지원센터에 상담·삭제지원 여부를 문의한다."
         },
         {
           "id": "K04-18",
@@ -1714,7 +1786,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "현재 위협이나 신변 위험은 112, 구조·구급이 필요한 상황은 119에 즉시 연락한다."
         },
         {
           "id": "K04-19",
@@ -1732,7 +1805,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "직접 개입하여 본인과 다른 사람의 안전을 위험에 빠뜨리지 않는다."
         },
         {
           "id": "K04-20",
@@ -1748,7 +1822,8 @@
           "origin": "v1.2 추가 · 팀 예방수칙",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 6
+          "page_start": 6,
+          "public_text": "프로필 사진, 이름, 인증 배지는 상대방의 실제 신원 전체나 만남의 안전성을 증명하지 않는다."
         },
         {
           "id": "K04-21",
@@ -1764,7 +1839,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 6
+          "page_start": 6,
+          "public_text": "온라인에서 알게 된 사람이 미성년자에게 보호자 몰래 만날 것을 요구하거나 성적 대화, 사진, 영상 또는 금전·선물과 연 결된 요구를 하는 경우 응하지 않고 신뢰할 수 있는 어른이나 지원기관에 도움을 요청한다."
         },
         {
           "id": "K04-22",
@@ -1780,7 +1856,8 @@
           "origin": "v1.2 추가 · 팀 예방수칙",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 6
+          "page_start": 6,
+          "public_text": "원하지 않으면 명확히 거절하거나 공개된 장소에서 동행을 마칠 수 있다."
         },
         {
           "id": "K04-23",
@@ -1797,7 +1874,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 6
+          "page_start": 6,
+          "public_text": "요구를 따르는 것이 피해 중단을 보장하지 않으므로, 안전을 우선하여 경찰 또는 전문 상담기관의 도움을 받는다."
         },
         {
           "id": "K04-24",
@@ -1815,7 +1893,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 6
+          "page_start": 6,
+          "public_text": "대면 성폭력 피해자는 해바라기센터 등에서 상담, 의료, 법률·수사 및 심리 지원을 문의할 수 있다."
         },
         {
           "id": "K04-25",
@@ -1832,7 +1911,8 @@
           "origin": "v1.2 추가",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 7
+          "page_start": 7,
+          "public_text": "피해 경험을 이야기하는 사람에게 책임을 묻거나 자세한 내용을 반복하여 캐묻지 않는다."
         },
         {
           "id": "K04-26",
@@ -1848,7 +1928,8 @@
           "origin": "v1.2 추가 · 팀 운영수칙",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 7
+          "page_start": 7,
+          "public_text": "앱 신고와 차단은 서비스 운영정책에 따른 조치이며 경찰의 긴급 출동이나 법률상 보호조치를 대신하지 않는다."
         }
       ],
       "page_count": 8,
@@ -2112,7 +2193,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "놀다가의 사용자 화면에서 신고 메뉴가 실제 제공되는지 아직 확인되지 않았다."
         },
         {
           "id": "K05-14",
@@ -2141,7 +2223,8 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "신고를 접수했다는 이유만으로 채팅 본문이 자동 보존되는 것은 아니다."
         },
         {
           "id": "K05-16",
@@ -2241,7 +2324,8 @@
           "origin": "v1.2 추가 · 설계/코드 일부 확인 / 실행 검증 필요",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "참고 자료는 원문 기관과 놀다가 운영팀 작성 문서를 구분하고 해당 축제 회차나 앱 버전과 일치해야 한다."
         }
       ],
       "page_count": 6,
