@@ -37,7 +37,7 @@ function formatAreaDistance(distanceM: number): string {
   return `${Math.round(distanceM)}m`;
 }
 
-const crowdSourceLabels: Record<CrowdResponse["source"], string> = {
+const liveSourceLabels: Record<string, string> = {
   seoul_citydata: "서울시 실시간 도시데이터",
   seoul_topis: "서울시 교통정보센터",
   kma: "기상청",
@@ -50,10 +50,65 @@ function CrowdObservation({ observedAt, source }: { observedAt?: string | null; 
   return (
     <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-muted">
       {observedAt ? (
-        <span>관측 시각 <time dateTime={observedAt}>{formatDateTimeShort(observedAt)}</time></span>
+        <span>관측 <time dateTime={observedAt}>{formatDateTimeShort(observedAt)}</time></span>
       ) : null}
       {source ? <span>출처 {source}</span> : null}
     </p>
+  );
+}
+
+type LiveNotice = NonNullable<NoticeResponse["items"]>[number] & {
+  source_published_at?: string | null;
+};
+
+function getNoticeSourceUrl(value?: string | null): URL | null {
+  if (!value) return null;
+
+  try {
+    const url = new URL(value);
+    if ((url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password) {
+      return url;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+function NoticeMetadata({ notice }: { notice: LiveNotice }) {
+  const sourceUrl = getNoticeSourceUrl(notice.source_url);
+  const sourceCode = notice.source?.trim();
+  const source = sourceCode ? liveSourceLabels[sourceCode] ?? sourceCode : sourceUrl?.hostname;
+
+  return (
+    <div className="mt-1 space-y-1 text-[11px] text-muted">
+      <p>
+        출처: {source ?? "미제공"}{" "}
+        {sourceUrl ? (
+          <a
+            className="font-semibold text-brand underline underline-offset-2"
+            href={sourceUrl.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={"원문 보기: " + notice.title}
+          >
+            원문 보기
+          </a>
+        ) : null}
+      </p>
+      <p>
+        원문 게시: {notice.source_published_at ? (
+          <time dateTime={notice.source_published_at}>
+            {formatDateTimeShort(notice.source_published_at)}
+          </time>
+        ) : "미제공"}
+      </p>
+      <p>
+        적용 기간: {formatDateTimeShort(notice.effective_from) || "시작 미제공"} ~{" "}
+        {formatDateTimeShort(notice.effective_to) || "종료 미제공"}
+      </p>
+    </div>
   );
 }
 
@@ -188,7 +243,7 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
   const nearbyAreas = crowd?.nearby_areas ?? [];
   const fallbackAreas = crowd?.areas ?? [];
   const crowdSource = crowd?.is_mock ? "모의 데이터"
-    : crowd?.source ? crowdSourceLabels[crowd.source] ?? crowd.source : undefined;
+    : crowd?.source ? liveSourceLabels[crowd.source] ?? crowd.source : undefined;
 
   return (
     <section aria-label="현장 정보" className="space-y-3">
@@ -263,7 +318,7 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
                           추정 인구 {area.data.population_min.toLocaleString("ko-KR")}~
                           {area.data.population_max.toLocaleString("ko-KR")}명
                         </p>
-                        <CrowdObservation observedAt={area.data.observed_at} source={crowdSource} />
+                        <CrowdObservation observedAt={area.data.observed_at ?? crowd?.observed_at} source={crowdSource} />
                       </>
                     ) : area.error?.message ? (
                       <p className="text-[11px] text-muted">{area.error.message}</p>
@@ -306,7 +361,7 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
                       추정 인구 {area.population_min.toLocaleString("ko-KR")}~
                       {area.population_max.toLocaleString("ko-KR")}명
                     </p>
-                    <CrowdObservation observedAt={area.observed_at} source={crowdSource} />
+                    <CrowdObservation observedAt={area.observed_at ?? crowd?.observed_at} source={crowdSource} />
                   </li>
                 ))}
               </ul>
@@ -486,10 +541,7 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
                   <p className="mt-1 text-xs leading-relaxed text-muted">
                     {notice.content}
                   </p>
-                  <p className="mt-1 text-[11px] text-muted">
-                    적용 기간: {formatDateTimeShort(notice.effective_from)} ~{" "}
-                    {formatDateTimeShort(notice.effective_to)}
-                  </p>
+                  <NoticeMetadata notice={notice} />
                 </li>
               ))}
             </ul>
