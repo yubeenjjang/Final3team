@@ -235,7 +235,7 @@
 | **A74–A77·A80** | — | `/api/v1/me/notifications`(+`/read`), `/api/v1/reports`, `/api/v1/admin/reports`, `DELETE /api/v1/me` | user / A77은 operator·admin | **알림·신고·탈퇴**(7-2-6). 마이페이지는 7-2-6절 | FR-COM21–24 | 최종 |
 | **A78·A79** | GET·PATCH / GET | `/api/v1/me/profile`, `/api/v1/me/companion-activity` | user | **본인 프로필·내 동행 내역**(7-2-6) | FR-COM22 | 최종 |
 | **A82** | POST | `/api/v1/me/password` | user | **비밀번호 변경**: 현재 비밀번호 확인 → 새 비밀번호 저장. 이 기기는 즉시 로그아웃(폐기 저장소 장애 때의 예외는 7-2-6), 모든 기기의 Refresh 폐기(다른 기기의 남은 Access는 만료까지) | FR-COM22 | 최종 |
-| **A83–A85** | GET / GET / POST | `/api/v1/admin/rag-documents`, `/{document_id}`, `/{document_id}/review` | operator·admin | **RAG 공식 문서 관리**: 목록·상세·승인/반려. 승인한 문서만 챗봇 검색에 쓰임 (7-4) | W27 | 최종 |
+| **A83–A85** | GET / GET / POST | `/api/v1/admin/rag-documents`, `/{document_id}`, `/{document_id}/review` | operator·admin | **RAG 공식 문서 관리**: 목록·상세·승인/반려. A85는 승인 전에 공개 줄과 청크 전체를 검사하며, 승인한 문서만 챗봇 검색에 쓰임 (7-4) | W27 | 최종 |
 | **A86–A89** | POST / GET / PUT·DELETE / POST·GET | `/api/v1/festivals/{festival_id}/bingo`, `/api/v1/bingo/{board_id}`, `/{board_id}/cells/{cell_no}`, `/{board_id}/close`·`/{board_id}/card` | user | **축제 빙고·오늘의 축제 카드**: 판 만들기·조회·칸 체크/해제·마무리·카드 (7-5) | — | 최종 |
 | **A90** | GET | `/api/v1/festivals/{festival_id}/glow` | 없음 | **응원봉 모드**: 진행 중 여부·서버 시각·박자·축제 색 (7-5) | — | 최종 |
 | **A91** | GET | `/api/v1/festivals/{festival_id}/bingo/mine` | user | 이 축제에서 내가 볼 수 있는 빙고판 목록 (7-5) | — | 최종 |
@@ -336,6 +336,7 @@ Content-Type: application/json
 | 코드 | HTTP | 의미 |
 |---|---|---|
 | `VALIDATION_ERROR` | 422 | 입력 형식 오류(Pydantic) 또는 A24 게시 조건 미충족 |
+| `RAG_CONTENT_UNSAFE` | 422 | A85 승인 내용 검사 실패. `error.details`에 청크 번호와 사유 종류를 반환 |
 | `UNAUTHORIZED` / `FORBIDDEN` | 401 / 403 | 인증 없음·만료 / 권한 부족·타인 자원 |
 | `RATE_LIMITED` | 429 | 요청 수 제한 초과 |
 | `DB_POOL_TIMEOUT` | 503 | DB 연결 풀 대기 시간 초과(DB-14). `retryable=true`, `Retry-After: 1`(초) |
@@ -3156,8 +3157,11 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 |---|---|---|---|---|
 | **A83** `GET /api/v1/admin/rag-documents` | 쿼리 `approval_status`(`pending`·`approved`·`rejected`), `festival_id`, `page`(1부터), `page_size`(1–100, 기본 20) | 200 `{items[], page, page_size, total}`. 항목: `document_id`, `festival_id`, `title`, `category`, `authored_by`, `source_url`, `publisher`, 게시·효력·수집 시각, `approval_status`, `approved_by`·`approved_at`, `checksum`, `chunk_count`, `doc_key`, `recheck_at`, `recheck_overdue` | `profiles.role`이 `operator`·`admin` | 401 / 403 / 422 |
 | **A84** `GET /api/v1/admin/rag-documents/{document_id}` | 경로 UUID | 200 A83 항목 + `chunks[]`(조각 번호·미리보기·임베딩 모델/버전), 처리 이력 `events[]`(`approve`·`reject`·`supersede`), `basis_sources[]` | 〃 | 404 `RAG_DOCUMENT_NOT_FOUND` |
-| **A85** `POST /api/v1/admin/rag-documents/{document_id}/review` | `{decision: approve\|reject, checksum, reason?}` — 반려는 `reason`(1–300자) 필수, `checksum`은 검토한 내용의 값 | 200 `{document_id, approval_status, approved_by, approved_at, effective_from, effective_to, superseded_document_ids[]}`. 서버가 운영자 ID·시각을 기록하고 이력을 남김. 승인 시 대체 조건에 맞는 기존 승인본의 효력을 닫음 | 〃 | 404 / 409 `RAG_DOCUMENT_ALREADY_REVIEWED`·`RAG_DOCUMENT_CHANGED`(checksum 불일치)·`RAG_DOCUMENT_EMPTY`·`RAG_FESTIVAL_NOT_PUBLIC` / 503 `RAG_DOCUMENT_STORE_UNAVAILABLE` |
+| **A85** `POST /api/v1/admin/rag-documents/{document_id}/review` | `{decision: approve\|reject, checksum, reason?}` — 반려는 `reason`(1–300자) 필수, `checksum`은 검토한 내용의 값 | 200 `{document_id, approval_status, approved_by, approved_at, effective_from, effective_to, superseded_document_ids[]}`. 서버가 운영자 ID·시각을 기록하고 이력을 남김. 승인 시 대체 조건에 맞는 기존 승인본의 효력을 닫음 | 〃. 승인 전에 전체 청크 검사 | 404 / 409 `RAG_DOCUMENT_ALREADY_REVIEWED`·`RAG_DOCUMENT_CHANGED`(checksum 불일치)·`RAG_DOCUMENT_EMPTY`·`RAG_FESTIVAL_NOT_PUBLIC` / 422 `RAG_CONTENT_UNSAFE` / 503 `RAG_DOCUMENT_STORE_UNAVAILABLE` |
 
+- A85는 문서의 검토 상태와 checksum을 확인한 뒤 승인 요청이면 청크 존재, 연결된 축제의 공개 여부, 청크 내용을 순서대로 검사한다. 반려는 청크 검사를 건너뛴다.
+- 공개 줄은 챗봇과 동일한 표제로 추출한다. 공개 줄에서는 지시 변경·비밀값 요구 패턴, 위험한 링크, 미등록 링크를 검사한다. 허용 링크는 문서 `source_url`과 `basis_sources[].url`에 등록된 HTTPS 주소이며 청크에 출처 목록이 있으면 두 목록의 교집합을 사용한다. 청크 전체에서는 지시 패턴만 검사한다.
+- 검출 건이 있으면 상태와 처리 이력을 그대로 두고 422 `RAG_CONTENT_UNSAFE`를 반환한다. `error.details`는 `{chunk_index, reasons[]}` 배열이다. `public_directive`는 공개 줄 지시 패턴, `link`는 공개 발췌의 링크 검사 실패, `directive`는 청크 전체 지시 패턴을 뜻한다. 공개 발췌에 지시 패턴과 링크가 함께 걸리면 `public_directive`를 표시한다. 발견 문장은 오류 응답과 요청 로그에서 제외한다.
 - 담당: `admin/rag_documents.py`·`repositories/rag_documents.py`(권오현), 검색·답변 연결은 `backend/agents/`(한다영).
 
 ### 7-5. 축제 현장 기능 (A86–A92·A112)

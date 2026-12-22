@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from api.schemas.common import ErrorDetail
 from api.schemas.festivals import FESTIVAL_ID_PATTERN
 from api.schemas.notices import ApprovalStatus, Reason
 
@@ -104,3 +105,20 @@ class RagDocumentReviewResult(BaseModel):
     effective_from: datetime | None
     effective_to: datetime | None
     superseded_document_ids: list[UUID]
+
+
+RagContentReason = Literal["public_directive", "link", "directive"]
+
+
+class RagContentIssue(TypedDict):
+    chunk_index: int
+    reasons: list[RagContentReason]
+
+
+class RagContentUnsafeDetail(ErrorDetail):
+    code: Literal["RAG_CONTENT_UNSAFE"] = "RAG_CONTENT_UNSAFE"
+    details: list[RagContentIssue]
+
+
+class RagContentUnsafeResponse(BaseModel):
+    error: RagContentUnsafeDetail

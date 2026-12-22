@@ -13,9 +13,10 @@ from sqlalchemy.orm import Session
 from api.errors import ApiError
 from api.festival_visibility import PUBLIC_FESTIVAL_SQL
 from api.schemas.rag_documents import (
-    RagChunkPreview, RagDocumentDetail, RagDocumentEvent, RagDocumentItem, RagDocumentPage,
+    RagBasisSource, RagChunkPreview, RagDocumentDetail, RagDocumentEvent, RagDocumentItem, RagDocumentPage,
     RagDocumentQuery, RagDocumentReview, RagDocumentReviewResult,
 )
+from api.services.rag_content import RagContentUnsafe, check_chunk
 from api.services.rag_documents import (
     MAX_PREVIEW_CHUNKS, PREVIEW_CHARS, already_reviewed, checksum_mismatch, document_not_found,
     festival_not_public, no_chunks, store_unavailable, supersede_cutoff,
@@ -33,6 +34,7 @@ _FILTER = """
     WHERE (CAST(:status AS text) IS NULL OR d.approval_status = :status)
       AND (CAST(:festival_id AS text) IS NULL OR d.festival_id = :festival_id)
 """
+_CHUNK_CONTENT = "c.chunk_index, c.content, c.metadata->'source_urls' AS chunk_source_urls"
 
 
 class PostgresRagDocumentStore:
@@ -88,7 +90,7 @@ class PostgresRagDocumentStore:
     def review(self, document_id: UUID, payload: RagDocumentReview, actor: UUID) -> RagDocumentReviewResult:
         with self._transaction() as session:
             row = session.execute(text("""
-                SELECT document_id, festival_id, doc_key, source_url, approval_status, checksum,
+                SELECT document_id, festival_id, doc_key, source_url, basis_sources, approval_status, checksum,
                        effective_from, effective_to, approved_by, approved_at
                 FROM public.rag_documents WHERE document_id = :id FOR UPDATE
             """), {"id": document_id}).mappings().one_or_none()
@@ -108,7 +110,7 @@ class PostgresRagDocumentStore:
                             {"approval_status": "pending"}, {"approval_status": "rejected"})
                 status, approved_by, approved_at, effective_to = "rejected", None, None, row["effective_to"]
             else:
-                self._check_approvable(session, document_id, row["festival_id"])
+                self._check_approvable(session, document_id, row["festival_id"], row["source_url"], row["basis_sources"])
                 # 문서 키를 먼저 잠그고, 키 없는 승인과도 직렬화되도록 원문 URL을 잠근다.
                 if row["doc_key"] is not None:
                     session.execute(text("""
@@ -156,15 +158,48 @@ class PostgresRagDocumentStore:
         )
 
     @staticmethod
-    def _check_approvable(session: Session, document_id: UUID, festival_id: str | None) -> None:
-        if session.execute(text("SELECT EXISTS (SELECT 1 FROM public.rag_chunks WHERE document_id = :id)"),
-                           {"id": document_id}).scalar_one() is not True:
+    def _check_approvable(
+        session: Session, document_id: UUID, festival_id: str | None, source_url: str,
+        basis_sources: list[RagBasisSource] | None,
+    ) -> None:
+        # 문서 잠금과 함께 검수한 청크가 승인 트랜잭션 중 바뀌지 않게 한다.
+        chunks = session.execute(text(f"""
+            SELECT {_CHUNK_CONTENT} FROM public.rag_chunks c
+            WHERE c.document_id = :id ORDER BY c.chunk_index FOR SHARE
+        """), {"id": document_id}).mappings().all()
+        if not chunks:
             raise no_chunks()
         if festival_id is not None and session.execute(text(f"""
             SELECT f.festival_id FROM public.festivals f
             WHERE f.festival_id = :festival_id AND {PUBLIC_FESTIVAL_SQL} FOR KEY SHARE
         """), {"festival_id": festival_id}).scalar_one_or_none() is None:
             raise festival_not_public()
+        issues = []
+        for chunk in chunks:
+            issue = check_chunk(**chunk, source_url=source_url, basis_sources=basis_sources)
+            if issue is not None:
+                issues.append(issue)
+        if issues:
+            raise RagContentUnsafe(issues)
+
+    def audit_active_content(self) -> Iterator[dict[str, object]]:
+        with self._transaction() as session:
+            session.execute(text("SET TRANSACTION READ ONLY"))
+            rows = session.execute(text(f"""
+                SELECT d.document_id, d.doc_key, d.source_url, d.basis_sources, {_CHUNK_CONTENT}
+                FROM public.rag_documents d JOIN public.rag_chunks c ON c.document_id = d.document_id
+                WHERE d.approval_status = 'approved'
+                  AND (d.effective_from IS NULL OR d.effective_from <= statement_timestamp())
+                  AND (d.effective_to IS NULL OR d.effective_to > statement_timestamp())
+                ORDER BY d.document_id, c.chunk_index
+            """), execution_options={"yield_per": 100}).mappings()
+            for row in rows:
+                issue = check_chunk(
+                    row["chunk_index"], row["content"], source_url=row["source_url"],
+                    basis_sources=row["basis_sources"], chunk_source_urls=row["chunk_source_urls"],
+                )
+                if issue is not None:
+                    yield {"document_id": str(row["document_id"]), "doc_key": row["doc_key"], **issue}
 
     @staticmethod
     def _event(
