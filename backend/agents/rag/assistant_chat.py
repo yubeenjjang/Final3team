@@ -20,6 +20,7 @@ from agents.rag.edition_info import (
 from agents.rag.embedding import MODEL, embed_texts
 from agents.rag.safety_question import answer_from_safety_retrieval
 from agents.rag.relevance import select_relevant_candidate
+from agents.rag.output_guard import excerpt_allowed
 from agents.rag.search import search_chat_candidates
 from agents.safety_gate import emergency_notice
 from api.jobs.assistant_runner import (
@@ -170,7 +171,7 @@ def _answer_section(question: str, row: dict, category: str) -> str | None:
     # Never include unlabelled continuation lines or cross an empty public line.
     content = "\n".join(line.strip() for line in _PUBLIC_NOTE.findall(row["content"])
                         if line.strip())
-    if not content:
+    if not content or not excerpt_allowed(content, row):
         return None
     if category not in ("festival_safety", "companion_safety"):
         return content

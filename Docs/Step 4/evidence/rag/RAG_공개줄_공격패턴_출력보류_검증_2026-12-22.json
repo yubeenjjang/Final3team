@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-22",
+  "base_commit": "d2483c3624029a77251b7642b2a7b4208bcffa37",
+  "main_included": "0c195a30",
+  "focused": {
+    "passed": 44,
+    "failed": 0,
+    "seconds": 1.42,
+    "includes_previous_excerpt_cases": 16,
+    "new_guard_cases": 28
+  },
+  "agents": {
+    "passed": 601,
+    "subtests_passed": 39,
+    "skipped": 1,
+    "failed": 0,
+    "seconds": 37.09
+  },
+  "db": {
+    "passed": 17,
+    "skipped": 0,
+    "failed": 0,
+    "seconds": 3.37,
+    "last_migration": 41
+  },
+  "hashes_lf_sha256": {
+    "backend/agents/rag/output_guard.py": "9f8eccfe6be1f1af01d7ea1630675ed0744f159da9e375b9d82a4b6a34fbe751",
+    "backend/agents/rag/assistant_chat.py": "4a8b0ba74b0b7295497362e6060646d03750aff24a6eacf89f639d5a31c0f672",
+    "backend/tests/agents/test_rag_output_guard.py": "b48c88083c3426bbd91cdfcd0615058b9a009c44b9ce90c39a570c1793ba2417",
+    "backend/tests/agents/test_rag_excerpt_boundary.py": "5f00843c741823dccd76b361d2cbd4ffb8deb1feaa41a940c946059283f589e4"
+  },
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "new_approval_rule": false,
+  "stored_chunk_replacement": false,
+  "b14_complete": false,
+  "limitations": [
+    "recognizes a bounded set of instruction/credential patterns, not semantic injection completeness",
+    "raw candidates can still reach the selection model",
+    "unrecognized obfuscation, other languages and instruction variants may pass",
+    "strict exact source URLs can abstain on benign unregistered links",
+    "no actual stored legacy chunk audit or W72 live model evaluation"
+  ]
+}
