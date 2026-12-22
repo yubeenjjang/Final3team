@@ -1,0 +1,5 @@
+D06_busan {"crowd_card":"주변 지역 혼잡 이 지역은 아직 지원하지 않아요","api_notices":["이 지역은 아직 지원하지 않아요"]}
+D06_seoul_unmapped {"crowd_card":"주변 지역 혼잡 이 축제는 검증된 혼잡 구역 연결이 없어요","api_notices":["이 축제는 검증된 혼잡 구역 연결이 없어요"]}
+D07_mock_areas {"crowd_card":"주변 지역 혼잡 광화문·덕수궁 붐빔 추정 인구 48,000~50,000명 관측 시각 12.22 09:48 출처 모의 데이터","observed_label":true,"source_label":"출처 모의 데이터","obs_time_hint":"09:48"}
+D07_real_areas {"crowd_card":"주변 지역 혼잡 광화문·덕수궁 붐빔 추정 인구 48,000~50,000명 관측 시각 12.22 09:48 출처 서울시 실시간 도시데이터","observed_label":true,"source_label":"출처 서울시 실시간 도시데이터","obs_time_hint":"09:48"}
+D07_real_nearby {"crowd_card":"주변 지역 혼잡 광화문·덕수궁(350m) 붐빔 추정 인구 48,000~50,000명 관측 시각 12.22 09:48 출처 서울시 실시간 도시데이터","observed_label":true,"source_label":"출처 서울시 실시간 도시데이터","obs_time_hint":"09:48"}

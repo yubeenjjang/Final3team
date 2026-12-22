@@ -1,0 +1,443 @@
+{
+ "detail": [
+  {
+   "festival_id": "fst_01M835BB96NZSX7T6FG6WQ3GDR",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835B5KGXN3E8EE2QQAX3415",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "입장료 무료 (체험 프로그램 유료)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835C3SN128KWYPPKJ29QJZZ",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "- 5㎞ 7,000원- 10㎞ 10,000원※ 초등학생 이상 참가비 있음(미성년자는 반드시 일솔자 동반)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835B431ECNC43DWY6KJNTHS",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835B653HV37Y61F5NS060GB",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835AQZVR6TRF2ESTFEC07W6",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BHNJWSPT6AKYKMPTBHCQ",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "[3종 경기]- 1매 30,000원",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BKGH0VP7ZCCYSN8EKPW9",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "입장료 무료(일부 체험프로그램 유료)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BTVQW7NY0EFPQNBJ31QD",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "운영처 별로 상이함※ 자세한 이용요금은 홈페이지 참조",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835ATT7DEDA10489CBGTZTB",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "동물행복런 10,000원(이외 프로그램 무료)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BFY8HB640ZJ7BHYNESNC",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BZAFTPKQ5YPMFP8Q4R4Z",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835ARC5FBJTVD0DWJND478B",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835C0QX7V6N6H17A5TXH28W",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "1,000원",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835B5R357RJH3AFJZV7HHW0",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BRMARK534ZDP5204EAG5",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료 (일부유료)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835ATVPSNJ9AGYEYZYWA8K9",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835C09JGF7H9YYDFK27G2HJ",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835AX6JSEPVW85Y1X6SB5Z5",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료 (일부 프로그램 유료)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BPS7MJTDJKJXM5HEA6FG",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BM0Q8DDSEAZTDFTBRGNP",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BWBTS0VK1BGMAF4X3F8K",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BF6Y0P93Q2NYYVTVWYZE",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "입장료 무료(체험부스 유료)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M8SPGQ61FH4NE6XQXXE69PE6",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "- 전석 50,000원- 예술인패스 본인 / 10인 이상 단체 30% 할인※ 청년문화패스 적용 가능",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BWQGK2H8QP4W3RE3C59G",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료(일부 체험 유료)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BQ9A7YFSWVRWAPNHYHGG",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "유료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BA0YZBZG09K2HN7249ND",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835AM1DTMR45GQ9GAHFY6TR",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "입장료 무료 (체험, 농수산물 판매부스, 먹거리부스 등 유료)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835AWK8Q0RMGP0GKJWPVGNJ",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료 (일부 프로그램 유료)",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835C329YPEDDPHE3CZSK3P2",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": false,
+   "fee_api": "무료",
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BTC2H3QJTDAK3VFP3NS0",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": true,
+   "fee_api": null,
+   "ok": true
+  },
+  {
+   "festival_id": "fst_01M835BE8NYD24YJEK18CYRVKJ",
+   "status": 200,
+   "overview_same": true,
+   "fee_same": true,
+   "fee_db_empty": true,
+   "fee_api": null,
+   "ok": true
+  }
+ ],
+ "facilities": [
+  {
+   "festival_id": "fst_01M835B8P6FABQ1C8H33HAR2FV",
+   "title": "아시아프 (ASYAAF 100)",
+   "http": 200,
+   "status": "ok",
+   "is_mock": false,
+   "source": "facilities_db",
+   "categories_status": {
+    "toilet": "ok",
+    "parking": "ok",
+    "hospital": "ok",
+    "emergency": "ok",
+    "subway_station": "ok",
+    "bus_stop": "ok",
+    "bike_zone": "ok",
+    "taxi_stand": "unverified",
+    "locker": "unsupported",
+    "pharmacy": "unsupported"
+   },
+   "counts": {
+    "toilet": 50,
+    "parking": 7,
+    "hospital": 2,
+    "emergency": 2,
+    "subway_station": 6,
+    "bus_stop": 50,
+    "bike_zone": 50
+   },
+   "items": 167,
+   "not_in_db_or_moved": [],
+   "beyond_radius": [],
+   "notices": []
+  },
+  {
+   "festival_id": "fst_01M835C2ET0VSV8AMQ978W356N",
+   "title": "20세기 사진 거장전 - 빛, 시간을 멈추다",
+   "http": 200,
+   "status": "ok",
+   "is_mock": false,
+   "source": "facilities_db",
+   "categories_status": {
+    "toilet": "ok",
+    "parking": "ok",
+    "hospital": "ok",
+    "emergency": "ok",
+    "subway_station": "ok",
+    "bus_stop": "ok",
+    "bike_zone": "ok",
+    "taxi_stand": "unverified",
+    "locker": "unsupported",
+    "pharmacy": "unsupported"
+   },
+   "counts": {
+    "toilet": 50,
+    "parking": 7,
+    "hospital": 2,
+    "emergency": 2,
+    "subway_station": 6,
+    "bus_stop": 50,
+    "bike_zone": 50
+   },
+   "items": 167,
+   "not_in_db_or_moved": [],
+   "beyond_radius": [],
+   "notices": []
+  },
+  {
+   "festival_id": "fst_01M835BH2735ACPAT5TD3VAT7E",
+   "title": "제18회 서울건축문화제",
+   "http": 200,
+   "status": "ok",
+   "is_mock": false,
+   "source": "facilities_db",
+   "categories_status": {
+    "toilet": "ok",
+    "parking": "ok",
+    "hospital": "ok",
+    "emergency": "ok",
+    "subway_station": "ok",
+    "bus_stop": "ok",
+    "bike_zone": "ok",
+    "taxi_stand": "unverified",
+    "locker": "unsupported",
+    "pharmacy": "unsupported"
+   },
+   "counts": {
+    "toilet": 50,
+    "parking": 7,
+    "hospital": 2,
+    "emergency": 2,
+    "subway_station": 6,
+    "bus_stop": 50,
+    "bike_zone": 50
+   },
+   "items": 167,
+   "not_in_db_or_moved": [],
+   "beyond_radius": [],
+   "notices": []
+  },
+  {
+   "festival_id": "fst_01M835BB96NZSX7T6FG6WQ3GDR",
+   "title": "영주 소백산 철쭉제",
+   "http": 200,
+   "status": "unverified",
+   "is_mock": false,
+   "source": "facilities_db",
+   "categories_status": {
+    "toilet": "unverified",
+    "parking": "unverified",
+    "hospital": "unverified",
+    "emergency": "unverified",
+    "subway_station": "unverified",
+    "bus_stop": "unverified",
+    "bike_zone": "unverified",
+    "taxi_stand": "unverified",
+    "locker": "unsupported",
+    "pharmacy": "unsupported"
+   },
+   "counts": {},
+   "items": 0,
+   "not_in_db_or_moved": [],
+   "beyond_radius": [],
+   "notices": []
+  },
+  {
+   "festival_id": "fst_01M835B5KGXN3E8EE2QQAX3415",
+   "title": "서천 자연산 광어 도미 축제",
+   "http": 200,
+   "status": "unverified",
+   "is_mock": false,
+   "source": "facilities_db",
+   "categories_status": {
+    "toilet": "unverified",
+    "parking": "unverified",
+    "hospital": "unverified",
+    "emergency": "unverified",
+    "subway_station": "unverified",
+    "bus_stop": "unverified",
+    "bike_zone": "unverified",
+    "taxi_stand": "unverified",
+    "locker": "unsupported",
+    "pharmacy": "unsupported"
+   },
+   "counts": {},
+   "items": 0,
+   "not_in_db_or_moved": [],
+   "beyond_radius": [],
+   "notices": []
+  }
+ ]
+}
