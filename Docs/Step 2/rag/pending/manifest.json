@@ -59,9 +59,9 @@
           "license_status": "pending_review"
         },
         "S05": {
-          "title": "한국소비자원 · 소비자상담 절차 안내",
-          "url": "https://www.kca.go.kr/odr/pg/ma/cnsutInfo.do",
-          "status": "2026-12-11 공개 검색 결과·본문 발췌 확인",
+          "title": "한국소비자원 · 기상 악화로 이용하지 못한 예약과 공연 입장료 환급 사례",
+          "url": "https://www.kca.go.kr/webzine/board/view?div=kca_2606&linkId=1024&menuId=MENU00306",
+          "status": "2026-12-22 공개 본문 또는 공식 검색 색인에서 해당 주제 재확인",
           "role": "1372 소비자상담 안내",
           "license_status": "pending_review"
         },
@@ -147,8 +147,7 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 1,
-          "public_text": "방문 시간과 실내외 환경에 맞춰 편한 신발, 날씨에 적합한 옷, 필요한 개인 물품, 충전된 휴대전화 등을 준비한다."
+          "page_start": 1
         },
         {
           "id": "K01-29",
@@ -177,8 +176,7 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 2,
-          "public_text": "예약 방식은 온라인 사전 예매, 현장 발권, 선착순 접수 등 행사별로 다르다."
+          "page_start": 2
         },
         {
           "id": "K01-31",
@@ -206,7 +204,7 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 2,
-          "public_text": "비가 온다는 이유만으로 전액 환불이 보장되거나 환불이 불가능하다고 단정하지 않는다."
+          "public_text": "예매 또는 유료 체험 결제 전 취소 가능 기간, 수수료, 변경 방법, 미참석 시 처리, 행사 주최 측 취소 시 환불 절차를 확인한다. 비가 온다는 이유만으로 전액 환불이 보장되거나 환불이 불가능하다고 단정하지 않는다."
         },
         {
           "id": "K01-33",
@@ -262,8 +260,7 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 3,
-          "public_text": "야외 행사라는 이유만으로 반려동물 동반이 허용되는 것은 아니다."
+          "page_start": 3
         },
         {
           "id": "K01-37",
@@ -319,8 +316,7 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 3,
-          "public_text": "대중교통 이용 시 하차 지점, 행사장까지의 이동 경로, 귀가 시간대 막차 등을 확인한다."
+          "page_start": 3
         },
         {
           "id": "K01-41",
@@ -359,8 +355,7 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 4,
-          "public_text": "축제 음식은 구매 전에 메뉴, 제공량, 가격, 추가요금과 결제 수단을 확인한다."
+          "page_start": 4
         },
         {
           "id": "K01-44",
@@ -401,8 +396,7 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 5,
-          "public_text": "정원 초과, 안전통제, 시설 점검, 운영 사정 등으로 일부 출입이나 프로그램 참여가 제한될 수 있다."
+          "page_start": 5
         },
         {
           "id": "K01-47",
@@ -435,8 +429,7 @@
           "origin": "v1.3 전국 공통 가이드 신규 작성",
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
-          "page_start": 5,
-          "public_text": "분실물은 행사 공식 안내소 또는 물품 접수처에 문의하고 발견 위치와 물품 특징을 기록한다."
+          "page_start": 5
         }
       ],
       "page_count": 6,
@@ -519,9 +512,9 @@
           "license_status": "pending_review"
         },
         "S04": {
-          "title": "서울특별시 · 교통약자 이동편의 제공",
-          "url": "https://www.seoul.go.kr/policy/view.do?id=54",
-          "status": "동일 정책 페이지 검색 발췌 대조",
+          "title": "서울특별시 · 교통약자 이동편의와 서울동행맵",
+          "url": "https://mediahub.seoul.go.kr/archives/2020279",
+          "status": "2026-12-22 공개 본문 또는 공식 검색 색인에서 해당 주제 재확인",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
         },
@@ -596,7 +589,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "서울에서는 서울동행맵 및 역 운영기관의 최신 편의시설 정보를 참고할 수 있다."
+          "public_text": "서울에서는 서울동행맵 및 역 운영기관의 최신 편의시설 정보를 참고할 수 있다. 엘리베이터 위치와 고장·점검 여부는 별 개이므로 현재 운행 여부를 확인한다."
         },
         {
           "id": "K02-04",
@@ -711,7 +704,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "지역마다 이동지원 서비스의 대상, 사전 등록, 호출 및 예약 방법이 다르다."
+          "public_text": "서울은 장애인콜택시 및 서울동행맵 등 이동 지원 정보를 제공한다. 방문 지역의 교통약자 이동지원센터 또는 교통 운영기관에서 이용 자격, 현재 배차 여부, 휠체어 탑승 조건을 직접 확인한 다."
         },
         {
           "id": "K02-11",
@@ -744,7 +737,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "확인된 무장애 경로가 없으면 접근 가능 또는 불가능을 단정하지 않는다."
+          "public_text": "확인된 무장애 경로가 없으면 접근 가능 또는 불가능을 단정하지 않는다. 가까운 운영요원이나 역무원에게 안전한 대체 동선 및 이동 지원을 요청한다."
         },
         {
           "id": "K02-13",
@@ -775,7 +768,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "저상버스는 승하차 단차를 줄여 이동을 돕지만 노선 전체 차량이나 정류장 전부가 동일하게 접근 가능한 것은 아니다."
+          "public_text": "서울동행맵은 저상버스 승하차 지원 예약 및 역사 편의시설 확인 기능을 소개한다. 실제 서비스 적용 노선, 예약 성공 및 차량 상태는 운영기관에서 확인한다."
         },
         {
           "id": "K02-15",
@@ -805,8 +798,7 @@
           "origin": "v1.2 추가 · 팀 일반 안내",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4,
-          "public_text": "큰 음향, 점멸 조명, 밀집한 관람객 등 감각 자극이 부담스러운 경우에는 본인에게 필요한 지원을 먼저 확인한다."
+          "page_start": 4
         },
         {
           "id": "K02-17",
@@ -820,8 +812,7 @@
           "origin": "v1.2 추가 · 팀 일반 안내",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 4,
-          "public_text": "축제장 입장 전에 접근 가능한 출구, 비상 통로, 안내소와 대피 지원 요청 방법을 확인한다."
+          "page_start": 4
         }
       ],
       "page_count": 5,
@@ -853,9 +844,9 @@
       "records": [],
       "sources": {
         "S01": {
-          "title": "행정안전부·정책브리핑 · 대규모 모임, 인파사고 대비 국민행동요령 (2025-10-23)",
-          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148952859",
-          "status": "이번 공개 본문/검색 발췌 대조",
+          "title": "행정안전부·경찰청 · 다중운집 인파사고 대비 국민행동요령",
+          "url": "https://www.mois.go.kr/frt/bbs/type002/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000530&nttId=122455",
+          "status": "2026-12-22 공개 본문 또는 공식 검색 색인에서 해당 주제 재확인",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
         },
@@ -930,9 +921,9 @@
           "license_status": "pending_review"
         },
         "S12": {
-          "title": "경찰청 LOST112 · 유실물 신고절차",
-          "url": "https://www.lost112.go.kr/html.do?html=%2Fprevent%2FlostDeclare&ptitle=%EC%9C%A0%EC%8B%A4%EB%AC%BC%EC%8B%A0%EA%B3%A0%EC%A0%88%EC%B0%A8&sub=F&title=%EC%9C%A0%EC%8B%A4%EB%AC%BC%EC%A2%85%ED%95%A9%EC%95%88%EB%82%B4",
-          "status": "기존 출처 · 이번 본문 미재확인",
+          "title": "경찰청 LOST112 · 분실물 처리절차",
+          "url": "https://www.lost112.go.kr/html.do?html=%2Flost%2FlostProceds&sub=LS",
+          "status": "2026-12-22 공개 본문 또는 공식 검색 색인에서 해당 주제 재확인",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
         },
@@ -966,15 +957,15 @@
         },
         "S17": {
           "title": "질병관리청 국가건강정보포털 · 심폐소생술",
-          "url": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6226",
-          "status": "이번 공개 본문/검색 발췌 대조",
+          "url": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6869",
+          "status": "2026-12-22 공개 본문 또는 공식 검색 색인에서 해당 주제 재확인",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
         },
         "S18": {
-          "title": "경찰청 안전Dream · 사전등록 및 신고 방법",
-          "url": "https://www.safe182.go.kr/cont/homeLogContents.do?contentsNm=intro_safeDream_tab2",
-          "status": "이번 공개 본문/검색 발췌 대조",
+          "title": "경찰청 · 안전Dream 실종 예방 사전등록",
+          "url": "https://www.police.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1007&q_bbscttSn=20260526135135185",
+          "status": "2026-12-22 공개 본문 또는 공식 검색 색인에서 해당 주제 재확인",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
         },
@@ -1000,9 +991,9 @@
           "license_status": "pending_review"
         },
         "S22": {
-          "title": "식품의약품안전처 · 겨울 식중독, 노로바이러스 (2026-11-23)",
-          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976273",
-          "status": "이번 공개 본문/검색 발췌 대조",
+          "title": "식품의약품안전처 · 식중독 예방 6대 요령",
+          "url": "https://www.mfds.go.kr/brd/m_827/view.do?seq=3609",
+          "status": "2026-12-22 공개 본문 또는 공식 검색 색인에서 해당 주제 재확인",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
         }
@@ -1055,7 +1046,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "군중의 압력으로 스스로 걷기 어려울 때는 흐름에 역행해 밀어내지 말고 균형을 유지한다."
+          "public_text": "군중의 압력으로 스스로 걷기 어려울 때는 흐름에 역행해 밀어내지 말고 균형을 유지한다. 양팔을 가슴 앞에 두어 호흡 공 간을 확보하고, 떨어진 소지품을 줍기 위해 몸을 굽히지 않는다."
         },
         {
           "id": "K03-04",
@@ -1071,7 +1062,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "스스로 일어설 수 없다면 팔다리를 몸쪽으로 모으고 팔로 머리를 보호한다."
+          "public_text": "가능하면 주변에 도움을 요청한다. 스스로 일어설 수 없다면 팔다리를 몸쪽으로 모으고 팔로 머리를 보호한다. 몸을 최대 한 작게 말아 추가 충격을 줄인다. 구조와 치료가 필요하면 119에 신고한다."
         },
         {
           "id": "K03-05",
@@ -1132,7 +1123,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "어지러움, 메스꺼움, 두통 등 더위로 인한 증상이 나타나면 활동을 즉시 중단하고 그늘 또는 냉방 공간으로 이동해 몸을 식힌다."
+          "public_text": "긴급: 의식이 흐려지거나 쓰러지는 등 심각한 증상이 있으면 즉시 119에 신고하고 구급대 안내에 따라 몸을 식힌다. 의식 이 없거나 삼킬 수 없는 사람에게 음식이나 물을 주지 않는다."
         },
         {
           "id": "K03-09",
@@ -1164,7 +1155,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "화재 사실을 주변에 알리고 안전요원과 비상 안내에 따라 이동한다."
+          "public_text": "화재 사실을 주변에 알리고 안전요원과 비상 안내에 따라 이동한다. 실내에서는 일반 엘리베이터를 이용하지 말고 안전한 피난 동선 또는 대피 공간 안내를 따른다. 연기·불길이 있는 길로 무리하게 이동하지 않는다. 대피를 지연하지 않는 범위에서 119에 신고한다."
         },
         {
           "id": "K03-11",
@@ -1179,7 +1170,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "먼저 주변이 안전한지 확인하고 쓰러진 사람의 반응을 확인한다."
+          "public_text": "먼저 주변이 안전한지 확인하고 쓰러진 사람의 반응을 확인한다. 반응이 없으면 지체하지 말고 119에 신고하고 주변 사 람에게 자동심장충격기(AED)를 요청한다. 정상적으로 숨을 쉬는지 119 상담원의 도움으로 확인한다. 긴급: 반응이 없고 호흡이 없거나 비정상적인 경우에는 119 지시에 따라 바로 가슴압박을 시작한다."
         },
         {
           "id": "K03-12",
@@ -1226,7 +1217,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "행사 안내소와 해당 구역의 분실물 접수처에 문의한다."
+          "public_text": "행사 안내소와 해당 구역의 분실물 접수처에 문의한다. 찾지 못하면 경찰청 LOST112에서 습득물 검색·분실 신고를 하 거나 가까운 경찰관서에서 신고할 수 있다. 분실 장소·시간과 물품 특징을 기록한다."
         },
         {
           "id": "K03-15",
@@ -1301,7 +1292,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 5,
-          "public_text": "먹거리 판매 부스 이용 전 손을 씻고, 충분히 가열된 음식과 안전한 물을 선택한다."
+          "public_text": "먹거리 판매 부스 이용 전 손을 씻고, 충분히 가열된 음식과 안전한 물을 선택한다. 식재료와 조리 상태가 의심되면 섭취 하지 않는다."
         },
         {
           "id": "K03-20",
@@ -1333,7 +1324,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 5,
-          "public_text": "가족이나 동반자가 헤어질 상황에 대비하여 알아보기 쉬운 합류 장소를 정한다."
+          "public_text": "경찰청 안전Dream의 사전등록 제도는 실종 예방 및 신속한 발견을 위한 제도이다. 경찰 안내의 실종아동등 범위에는 아동뿐 아니라 일부 장애인 및 치매환자도 포함된다. 동반자가 실종된 경우 지체 없이 현장 안전요원과 경찰에 알린다. 실종 신고·상담 182, 긴급 위험 시 112를 이용한다."
         }
       ],
       "page_count": 7,
@@ -1400,9 +1391,9 @@
           "license_status": "pending_review"
         },
         "S05": {
-          "title": "경찰청 사이버안전지킴이 · 스미싱 예방수칙",
-          "url": "https://cyberbureau.police.go.kr/prevention/prevention3.jsp?mid=020303",
-          "status": "공식 페이지 접속 확인 · 세부 본문 추가 검수",
+          "title": "경찰청 · QR코드 범죄 큐싱 사기 주의보",
+          "url": "https://www.police.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1007&q_bbscttSn=20231031175911478",
+          "status": "2026-12-22 공개 본문 또는 공식 검색 색인에서 해당 주제 재확인",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
         },
@@ -1414,9 +1405,9 @@
           "license_status": "pending_review"
         },
         "S07": {
-          "title": "119안전신고센터 · 소소심 캠페인",
-          "url": "https://www.119.go.kr/Center119/sense03.do",
-          "status": "기존 출처 · 이번 본문 미재확인",
+          "title": "소방청 · 119 구급신고 요령",
+          "url": "https://www.nfa.go.kr/nfa/safetyinfo/emergencyservice/119emergencydeclaration/",
+          "status": "2026-12-22 공개 본문 또는 공식 검색 색인에서 해당 주제 재확인",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
         },
@@ -1525,8 +1516,7 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 1,
-          "public_text": "인증 배지가 실제 제공되는 경우에도 배지는 서비스가 표시한 확인 항목만 뜻한다."
+          "page_start": 1
         },
         {
           "id": "K04-04",
@@ -1562,7 +1552,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "외부 메신저 이용은 본인이 동의할 때만 한다."
+          "public_text": "외부 메신저 이용은 본인이 동의할 때만 한다. 낯선 링크·파일·앱의 설치 요청이나 인증번호 요구는 피하고, 앱 설치는 공 식 앱 마켓을 이용한다."
         },
         {
           "id": "K04-06",
@@ -1578,8 +1568,7 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 2,
-          "public_text": "처음 만나는 사람에게 선입금을 하지 말고 공식 예매처에서 직접 구매 가능한지 확인한다."
+          "page_start": 2
         },
         {
           "id": "K04-07",
@@ -1596,7 +1585,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "추가 송금을 멈추고 이용한 은행에 가능한 대응(지급정지·반환 문의 등)을 요청한다."
+          "public_text": "범죄 피해가 의심되면 경찰에 신고 하고 긴급 신고는 112를 이용한다. 이체 영수증, 계좌정보, 약속 내용과 대화 기록을 안전하게 보관한다. 사이버사기 피해의 경우 ECRM에서 접수 절차를 확 인할 수 있고 경찰서 방문·진술이 필요할 수 있다."
         },
         {
           "id": "K04-08",
@@ -1613,7 +1602,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "확인되지 않은 링크나 QR로 개인 정보·계좌 정보·비밀번호·인증번호를 입력하지 않는다."
+          "public_text": "확인되지 않은 링크나 QR로 개인 정보·계좌 정보·비밀번호·인증번호를 입력하지 않는다. 공식 예매처의 주소나 앱을 직 접 찾아 동일한 절차가 있는지 확인한다."
         },
         {
           "id": "K04-09",
@@ -1646,8 +1635,7 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 3,
-          "public_text": "음료나 음식이 의심되면 더 섭취하지 않고 직원이나 안전요원에게 도움을 요청한다."
+          "page_start": 3
         },
         {
           "id": "K04-11",
@@ -1682,7 +1670,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "가능하다면 사람과 직원이 있는 안전한 장소로 이동하고 도움을 요청한다."
+          "public_text": "가능하다면 사람과 직원이 있는 안전한 장소로 이동하고 도움을 요청한다. 위협적인 상대를 설득하거나 맞서 싸우는 것보 다 안전 확보가 우선이다. 긴급: 위협이 진행 중이거나 이동을 막는다면 112에 신고한다. 말하기 어려울 때는 112 문자 신고를 이용할 수 있다."
         },
         {
           "id": "K04-13",
@@ -1716,7 +1704,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "가능하면 직원·안전요원·다른 사람들이 있는 곳으로 이동하고 집으로 바로 향하여 주소를 노출하지 않는다."
+          "public_text": "가능하면 직원·안전요원·다른 사람들이 있는 곳으로 이동하고 집으로 바로 향하여 주소를 노출하지 않는다. 지금 따라오 고 있거나 위협을 느끼는 경우 즉시 112에 신고한다. 말하기 어려우면 문자로 신고할 수 있다."
         },
         {
           "id": "K04-15",
@@ -1733,7 +1721,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "원치 않는 연락에 계속 응답할 의무는 없다."
+          "public_text": "원치 않는 연락에 계속 응답할 의무는 없다. 안전이 확보되면 차단·알림 제한·계정 공개 범위 조정 등을 고려한다. 관련 메시지와 접촉 시각 등을 안전하게 보관하고 지속적인 괴롭힘·위협은 경찰에 알린다. 현재 위험하면 112가 우선이 다."
         },
         {
           "id": "K04-16",
@@ -1806,7 +1794,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 5,
-          "public_text": "직접 개입하여 본인과 다른 사람의 안전을 위험에 빠뜨리지 않는다."
+          "public_text": "직접 개입하여 본인과 다른 사람의 안전을 위험에 빠뜨리지 않는다. 안전한 위치에서 운영요원 또는 경찰에게 실제 관찰 한 상황을 알린다. 긴급 위협은 112, 부상·구조는 119에 신고한다."
         },
         {
           "id": "K04-20",
@@ -1823,7 +1811,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 6,
-          "public_text": "프로필 사진, 이름, 인증 배지는 상대방의 실제 신원 전체나 만남의 안전성을 증명하지 않는다."
+          "public_text": "사실과 다른 소개가 의심 되거나 상대가 급하게 신뢰를 요구할 때는 추가 만남·송금·정보 제공을 보류한다."
         },
         {
           "id": "K04-21",
@@ -1856,8 +1844,7 @@
           "origin": "v1.2 추가 · 팀 예방수칙",
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
-          "page_start": 6,
-          "public_text": "원하지 않으면 명확히 거절하거나 공개된 장소에서 동행을 마칠 수 있다."
+          "page_start": 6
         },
         {
           "id": "K04-23",
@@ -1929,7 +1916,7 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 7,
-          "public_text": "앱 신고와 차단은 서비스 운영정책에 따른 조치이며 경찰의 긴급 출동이나 법률상 보호조치를 대신하지 않는다."
+          "public_text": "앱 신고와 차단은 서비스 운영정책에 따른 조치이며 경찰의 긴급 출동이나 법률상 보호조치를 대신하지 않는다. 현재 상 대가 따라오거나 폭행·협박을 하는 등 긴급한 상황에는 앱 화면 조작보다 안전 확보와 112 신고를 우선한다."
         }
       ],
       "page_count": 8,
@@ -1966,16 +1953,30 @@
         "I01": {
           "title": "NOLDAGA_RAG_구성안.md v1.0, 3.5절·6절·7절; NOLDAGA_RAG_설계안.md v1.0, 1절·4절·6절. 현재 배포 화면 및 정책 재확인 필요.",
           "url": null,
-          "status": "기존 출처 · 이번 본문 미재확인",
+          "status": "기존 원자료 미재확인 · 공개 저장소 고정 커밋의 계약·구현·검수 대기 안내로 발췌 근거 보완",
           "role": "내부 근거",
-          "license_status": "internal_review"
+          "license_status": "internal_review",
+          "internal_paths": [
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/README.md",
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md",
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/Docs/Step%202/rag/pending/K05_%EB%86%80%EB%8B%A4%EA%B0%80_%EC%84%9C%EB%B9%84%EC%8A%A4_%EC%9D%B4%EC%9A%A9_%EC%95%88%EB%82%B4.md",
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/Docs/Step%202/rag/pending/K04_%EB%8F%99%ED%96%89_%EC%95%88%EC%A0%84_%EB%B0%8F_%EB%B2%94%EC%A3%84_%EC%98%88%EB%B0%A9.md",
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/frontend/src/features/festivals/map/crowdLayer.ts",
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/frontend/src/features/routes/return/ReturnRouteResults.tsx",
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/frontend/src/features/community/chats/MeetingPlacePanel.tsx",
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/backend/agents/rag/safety_question.py"
+          ]
         },
         "I02": {
           "title": "동행안전_RAG_통합안.md v3(2026-12-09), 4절 및 5절. 해당 문서의 코드 점검 기록이며 최신 브랜치를 직접 재검증한 결과는 아님.",
           "url": null,
-          "status": "기존 출처 · 이번 본문 미재확인",
+          "status": "기존 원자료 미재확인 · 공개 저장소 고정 커밋의 계약·구현·검수 대기 안내로 발췌 근거 보완",
           "role": "내부 근거",
-          "license_status": "internal_review"
+          "license_status": "internal_review",
+          "internal_paths": [
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/Docs/Step%202/rag/pending/K05_%EB%86%80%EB%8B%A4%EA%B0%80_%EC%84%9C%EB%B9%84%EC%8A%A4_%EC%9D%B4%EC%9A%A9_%EC%95%88%EB%82%B4.md",
+            "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md"
+          ]
         },
         "I03": {
           "title": "yejin 브랜치 · 신고 등록 API 및 스키마 (reports.py, 2026-12-11 확인)",
@@ -2024,7 +2025,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "축제를 탐색하고 방문을 준비하며 현장 정보, 동행 찾기, 귀갓길 비교를 제공하는 축제 통합 안내 서비스다."
         },
         {
           "id": "K05-02",
@@ -2038,7 +2040,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "사용자가 선택한 관심사나 동반 유형 등을 바탕으로 관련 축제를 찾고 비교하는 기능이다."
         },
         {
           "id": "K05-03",
@@ -2052,7 +2055,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 1
+          "page_start": 1,
+          "public_text": "관심 축제를 저장하고 나중에 모아보는 방식으로 설계되었다."
         },
         {
           "id": "K05-04",
@@ -2080,7 +2084,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "놀다가의 기획 기준으로 축제 검색 범위는 전국이며 실시간 도시 인구 기반 혼잡도 제공 범위는 서울시 관측 지역을 중심 으로 한다."
         },
         {
           "id": "K05-06",
@@ -2108,7 +2113,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "지역별 관측 범위, 외부 데이터 조회 실패, 갱신 지연 등으로 일부 정보가 제공되지 않을 수 있다."
         },
         {
           "id": "K05-08",
@@ -2122,7 +2128,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "빠른 길은 예상 소요시간, 혼잡 적은 길은 확보된 혼잡 관측 정보, 이동 편한 길은 도보·환승 및 실제 확인 가능한 접근성 정보 등을 고려해 후보를 비교하는 방향으로 설계되었다."
         },
         {
           "id": "K05-09",
@@ -2136,7 +2143,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "이동 편한 추천과 휠체어로 실제 통행 가능한 무장애 동선은 동일하지 않을 수 있다."
         },
         {
           "id": "K05-10",
@@ -2150,7 +2158,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 2
+          "page_start": 2,
+          "public_text": "같은 축제를 함께 방문할 사람을 모집하거나 참여하고, 대화를 통해 일정과 만남 장소를 조율할 수 있도록 하는 기능이다."
         },
         {
           "id": "K05-11",
@@ -2164,7 +2173,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "기획상 채팅 중 등장한 장소 의도를 기반으로 실제 지도 장소 후보를 조회해 제안할 수 있다. AI 후보는 참여자 합의나 최 종 확정과 구별한다."
         },
         {
           "id": "K05-12",
@@ -2178,7 +2188,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 3
+          "page_start": 3,
+          "public_text": "안전한 상황에서 동행 모집·신청 상태와 채팅방에 표시된 취소·나가기 기능을 확인한다."
         },
         {
           "id": "K05-13",
@@ -2193,8 +2204,7 @@
           "origin": "v1.2 내용·근거 보완",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 3,
-          "public_text": "놀다가의 사용자 화면에서 신고 메뉴가 실제 제공되는지 아직 확인되지 않았다."
+          "page_start": 3
         },
         {
           "id": "K05-14",
@@ -2252,7 +2262,8 @@
           "origin": "기존 문서 검토",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "동행 안전 안내의 목표는 특정 상황에서 주의할 점과 대응 방법을 제공하는 것이다. 상대방의 프로필이나 말만으로 범죄 자 또는 안전한 사람을 판정할 수 없다."
         },
         {
           "id": "K05-18",
@@ -2282,7 +2293,8 @@
           "origin": "v1.2 추가 · 기획 기반 / 배포 확인 필요",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "방문 전 해당 회차 주최 측의 공식 안내를 확인한다."
         },
         {
           "id": "K05-20",
@@ -2296,7 +2308,8 @@
           "origin": "v1.2 추가 · 기획 기반 / 배포 확인 필요",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 4
+          "page_start": 4,
+          "public_text": "추천 축제나 경로가 없다는 이유만으로 해당 지역에 축제가 없거나 안전한 귀갓길이 존재하지 않는다고 결론 내릴 수 없 다. 적용 조건, 검색 범위, 관측 구역, 외부 데이터 장애 등으로 결과가 부족할 수 있다."
         },
         {
           "id": "K05-21",
@@ -2310,7 +2323,8 @@
           "origin": "v1.2 추가 · 운영 원칙 초안",
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
-          "page_start": 5
+          "page_start": 5,
+          "public_text": "동행 모집 및 채팅에는 축제명, 만남 시간과 공개된 장소 등 만남에 필요한 정보만 공유한다. 계정 비밀번호, 인증번호, 신 분증 및 금융정보 등은 전달하지 않는다."
         },
         {
           "id": "K05-22",
