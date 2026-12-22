@@ -1,0 +1,18 @@
+[W69 DATA-TC-04·06 진행 로그 — 실제 외부 호출 없음. 끝나면 Ctrl+C]
+[12:33:25] api를 시설 DB 모드(FACILITIES_PROVIDER=real)로 재기동, 카카오 키는 비움(외부 호출 0회)
+FACILITIES_PROVIDER=real KAKAO_KEY_LEN=0
+[12:33:59] ① 소개·입장료 원본 일치: 32/32 (입장료 있는 축제 30, 없는 축제 30 — 없는 축제에 문구를 지어내지 않는지)
+[12:34:00] ② 아시아프 (ASYAAF 100) (fst_01M835B8P6FABQ1C8H33HAR2FV): 상태 ok, 항목 167, DB 원본과 다름 0, 1km 밖 0
+[12:34:00]    분류별: {'toilet': 50, 'parking': 7, 'hospital': 2, 'emergency': 2, 'subway_station': 6, 'bus_stop': 50, 'bike_zone': 50} | 자전거 ok · 택시 unverified · 물품보관함 unsupported · 약국 unsupported
+[12:34:00] ② 20세기 사진 거장전 - 빛, 시간을 멈 (fst_01M835C2ET0VSV8AMQ978W356N): 상태 ok, 항목 167, DB 원본과 다름 0, 1km 밖 0
+[12:34:00]    분류별: {'toilet': 50, 'parking': 7, 'hospital': 2, 'emergency': 2, 'subway_station': 6, 'bus_stop': 50, 'bike_zone': 50} | 자전거 ok · 택시 unverified · 물품보관함 unsupported · 약국 unsupported
+[12:34:00] ② 제18회 서울건축문화제 (fst_01M835BH2735ACPAT5TD3VAT7E): 상태 ok, 항목 167, DB 원본과 다름 0, 1km 밖 0
+[12:34:00]    분류별: {'toilet': 50, 'parking': 7, 'hospital': 2, 'emergency': 2, 'subway_station': 6, 'bus_stop': 50, 'bike_zone': 50} | 자전거 ok · 택시 unverified · 물품보관함 unsupported · 약국 unsupported
+[12:34:00] ② 영주 소백산 철쭉제 (fst_01M835BB96NZSX7T6FG6WQ3GDR): 상태 unverified, 항목 0, DB 원본과 다름 0, 1km 밖 0
+[12:34:00]    분류별: {} | 자전거 unverified · 택시 unverified · 물품보관함 unsupported · 약국 unsupported
+[12:34:00] ② 서천 자연산 광어 도미 축제 (fst_01M835B5KGXN3E8EE2QQAX3415): 상태 unverified, 항목 0, DB 원본과 다름 0, 1km 밖 0
+[12:34:00]    분류별: {} | 자전거 unverified · 택시 unverified · 물품보관함 unsupported · 약국 unsupported
+[12:34:23] ※ 입장료 있는 축제는 877/879라 '없는 축제'는 2개뿐 → ①은 30+2=32개 비교
+[12:34:23] DATA-TC-04 정리: 소개·입장료 32/32 원본과 같음, 시설 501개 모두 DB 원본 분류·좌표 그대로·반경 안, 자전거 별도 ok, 택시 승강장 DB 0건→미확인(지어내지 않음), 물품보관함·약국 unsupported(보류)
+[12:34:44] api 원래 설정으로 되돌림: FACILITIES_PROVIDER=[] 상태 200
+[12:34:44] TC-10·11·DATA-TC-01·06은 실제 외부 호출(서울 실시간 도시데이터·TourAPI·TMAP 등)이 필요해 승인 대기. 끝 — Ctrl+C

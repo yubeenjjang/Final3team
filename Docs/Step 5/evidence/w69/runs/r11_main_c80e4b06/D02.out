@@ -1,0 +1,31 @@
+..F..                                                                    [100%]
+=================================== FAILURES ===================================
+_________________ test_baseline_from_real_db_reaches_diagnosis _________________
+
+make_simulation = <function make_simulation.<locals>.create at 0x1114f77f0>
+healing_db = (Engine(postgresql+psycopg://noldaga_service:***@127.0.0.1:15436/noldaga), <function healing_db.<locals>.headers at 0x...13'), 'operator': UUID('d8ee123a-66ed-41fd-a750-bc24e6289bdc'), 'admin': UUID('e9b7197d-e75d-4e7c-ad31-469813abfd46')})
+
+    def test_baseline_from_real_db_reaches_diagnosis(make_simulation, healing_db):
+        from .test_healing_postgres import metric, detection_window
+        from datetime import timedelta
+        sid,start=make_simulation()
+        det=detection_window(start)
+        iid=healing.record_detection(detection=det,detection_rule="p95 > 3000",simulation_id=sid,
+            test_mode=True,detected_at=det.to_at,metrics=[
+                metric(start-timedelta(seconds=30),"baseline",p95=1400),
+                metric(start-timedelta(seconds=20),"baseline",p95=1400),
+                metric(start-timedelta(seconds=10),"baseline",p95=1400),
+                metric(start),metric(start+timedelta(seconds=10)),metric(start+timedelta(seconds=20))])
+        seen=[]
+        def judge(c):
+            seen.append(c)
+            return {"cause":"uncertain","evidence_refs":[c["metric_id"]]}
+        result=prepare_a2_with_internal_service(iid,service=healing,diagnosis_judge=judge,
+            recovery_judge=lambda c:None)
+>       assert seen[0]["facts"]["baseline_30s"]["complete"] is True
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'complete'
+
+backend/tests/api/test_a2_agent_local.py:89: KeyError
+1 failed, 4 passed in 0.67s
+exit 1

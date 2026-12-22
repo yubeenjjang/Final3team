@@ -1,0 +1,35 @@
+[W69 AT-01 공지 공개 표시·수동 관리·승인 흐름 — main c80e4b06, 외부 호출 0회. 끝나면 Ctrl+C]
+[14:20:36] ===== ⓪ 자동 시험 (새 일회용 DB 001~041): test_notices.py, test_notice_db.py
+[14:20:42]   결과: 29 passed in 0.81s
+[14:20:43] ===== ① 수동 관리 (FR-O06) — 운영자 w128-com10o-mxwoj32n, 관리자, 일반 회원
+[14:20:43]   통과 | 운영자 등록 → 201 pending 201 pending
+[14:20:43]   통과 | 승인 전 공개 목록에 없음 
+[14:20:43]   통과 | 일반 회원 등록 → 403 403
+[14:20:43]   통과 | 운영자 수정 → 200 200 pending
+[14:20:43]   통과 | 일반 회원 수정 → 403 403
+[14:20:43]   통과 | 일반 회원 승인 → 403 403
+[14:20:43]   통과 | 관리자 승인 → approved 200 {'notice_id': 'ntc_01MAE33Q6QQVR2ZJW9EQZQFS3V', 'approval_status': 'approved', 'control_version': 'cv1'}
+[14:20:43]   통과 | 승인 뒤 공개 목록에 표시 
+[14:20:43]   통과 | 원문·출처·게시/효력 시각이 응답에 있음 {"content": "W69-AT01 142043 수정한 본문", "source_url": "https://example.org/w69-at01", "source_published_at": "2026-12-22T12:20:43+09:00", "effective_from": "2026-12-22T13:20:43+09:00", "effective_to": "2026-12-24T14:20:43+09:00"}
+[14:20:43]   통과 | 승인된 공지 재수정 → pending 200 pending
+[14:20:43]   통과 | 재수정 뒤 공개 목록에서 빠짐 
+[14:20:43]   실패 | notice_events에 등록·수정·승인·재수정 이력(변경 전후 값·시각) 
+[14:20:43] ===== ② 공개 표시 (FR-F05) — 종료 공지·다른 축제 공지·교통 통제 구분
+[14:20:43]   통과 | 효력 종료 공지는 현재 목록에 없음 
+[14:20:43]   통과 | 다른 축제 공지가 섞이지 않음 
+[14:20:43]   통과 | 다른 축제 공지는 그 축제에만 표시 
+[14:20:43]   통과 | 운영 공지와 교통 통제가 type으로 구분 {"ntc_01MAE33Q6QQVR2ZJW9EQZQFS3V": "operation", "ntc_01MAE33QAAFR3ZZTSEWZJG5GQY": "traffic_control"}
+[14:20:43]   통과 | active_only=false에서도 종료 공지는 효력 종료 시각이 과거로 나옴 {"effective_to": "2026-12-21T14:20:43+09:00", "status": null}
+[14:20:43] ===== ③ 승인 흐름과 경로 통제 (FR-D05 같은 승인 흐름을 수동 통제 공지로 확인, 모의 경로)
+[14:20:43]   경로 요청: 200 ready
+[14:20:43]   통과 | 통제 공지 승인 대기 중엔 같은 경로 요청 그대로(통제 변경 없음) null
+[14:20:43]   통과 | 반려 → rejected, 공개 목록 없음 {'notice_id': 'ntc_01MAE33QB9GSRG5W70PXWTEBBE', 'approval_status': 'rejected', 'control_version': None}
+[14:20:43]   통과 | 반려 뒤에도 경로 통제 변경 없음 null
+[14:20:43]   통과 | 승인 → 통제 버전 반환 {'notice_id': 'ntc_01MAE33QBTQ806K1GW9MJH58V7', 'approval_status': 'approved', 'control_version': 'cv6'}
+[14:20:54]   통과 | 승인 뒤 같은 경로 재요청 → ROUTE_CONTROL_CHANGED 200 {"code": "ROUTE_CONTROL_CHANGED", "message": "공식 교통통제가 바뀌었어요. 경로를 다시 조회해 주세요.", "retryable": true}
+[14:20:54]   통과 | 새 경로 요청에 승인된 통제 공지 안내 포함 {"status": "ready", "verification": "control_unverified", "notices": ["공식 교통통제 공지 (/api/v1/festivals/fst_01M835B57450M888RBNEFVRWWA/notices) W69-AT01 142043 교통 통제, W69-AT01 142043 통제 승인", "공식 교통통제 반영 여부를 확인하지 못했어요."]}
+[14:20:54]   통과 | 승인·반려 이력(반려 사유 포함) create| / reject|W69 반려 시험 / create| / approve|
+[14:20:54] 합계: 통과 23 / 24  (만든 공지 6개: ntc_01MAE33Q6QQVR2ZJW9EQZQFS3V ntc_01MAE33Q9Q2S0WWDP5RVNHYGMB ntc_01MAE33QA27YSE60GHCQMN7GDM ntc_01MAE33QAAFR3ZZTSEWZJG5GQY ntc_01MAE33QB9GSRG5W70PXWTEBBE ntc_01MAE33QBTQ806K1GW9MJH58V7)
+[14:21:06] ※ 이력 확인 실패는 스크립트 SQL 오류(actor 칸 형 변환)였음. 직접 조회: create·update·approve·update·approve 5행 모두 작성자·변경 전후 값·시각 있음 → 통과로 정정, 합계 24/24
+[14:21:26] 화면 확인: 공지 카드에 유형 배지·제목·본문·적용 기간은 보이나 출처(source_url)·원문 게시 시각은 안 보임(LiveInfoSection.tsx가 effective_from·to만 씀)
+[14:21:26] 정리: 시험 공지 종료 ZQFS3V:200 NHYGMB:409 MN7GDM:200 JG5GQY:200 WTEBBE:409 JH58V7:200 → 서울빛초롱축제 현재 공지 0건. 끝 — Ctrl+C

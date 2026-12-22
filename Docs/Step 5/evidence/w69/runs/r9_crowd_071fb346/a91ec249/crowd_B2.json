@@ -1,0 +1,32 @@
+{
+ "scenario": "B2",
+ "trial": {
+  "trial_id": "cfbad884-d4b9-454a-a540-f845589ac879",
+  "incident_id": "inc_01MADTA855K7Y5JE5FXXSD0ZTZ",
+  "early_warning": {
+   "at": "2026-12-22T02:46:30.000780+00:00",
+   "signal": "server_error",
+   "lead_seconds": 30
+  },
+  "warning_only": false,
+  "skip_warning": false,
+  "warning_cleared": false,
+  "recovery_hold": null,
+  "status": "completed",
+  "scenario": "B2",
+  "judge_mode": "rules",
+  "injected_at": "2026-12-22T02:46:20+00:00",
+  "expires_at": "2026-12-22T02:48:10+00:00",
+  "released_at": "2026-12-22T02:47:40.038762+00:00",
+  "release_reason": "completed",
+  "threshold_ms": 3000,
+  "validation_windows": 3,
+  "observed_windows": 5,
+  "required_windows": 5
+ },
+ "outcome": "[{\"final_mode\":\"normal_recovered\",\"responder_type\":\"agent\",\"ui_data_mode\":\"normal_recovered\",\"mttr_s\":40,\"offered_requests\":3,\"verified_route_count\":3}]",
+ "incident": "{\"status\":\"closed\",\"failure_domain\":\"crowd_upstream\",\"closed_at\":\"2026-12-22T02:47:40.005323+00:00\"}",
+ "attempts": "[{\"action\":\"bounded_retry\",\"validation_result\":\"improved\",\"stop_reason\":\"improved\",\"rollback_reason\":\"시험 종료로 격리 복구 조치 해제\",\"created_at\":\"2026-12-22T02:47:00.08707+00:00\"}]",
+ "plans": "[{\"plan_id\":\"rp_01MADTA87C994D4ANPB17CNRZ8\",\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"agent_run_id\":\"ar_01MADTA8711HPNPXH1C6VSMCJJ\",\"idempotency_key\":\"6a18cd35-7267-4f90-a477-2ad3487932a9\",\"decided_by\":\"recovery_agent\",\"decision\":\"select\",\"action\":\"bounded_retry\",\"rejected_actions\":[{\"action\": \"circuit_breaker\", \"reason\": \"반복된 호출 제한 관측과 유효한 관측값이 필요합니다.\"}, {\"action\": \"singleflight_enable\", \"reason\": \"독립 토글 준비 전\"}, {\"action\": \"safe_degrade\", \"reason\": \"이번 사건의 허용 범위 밖\"}, {\"action\": \"valid_cache_serve\", \"reason\": \"이번 사건의 허용 범위 밖\"}, {\"action\": \"fallback_provider_switch\", \"reason\": \"외부 공급원 장애 근거 없음\"}, {\"action\": \"rollback\", \"reason\": \"켜진 조치 없음\"}, {\"action\": \"bounded_queue_adjust\", \"reason\": \"A-2 모의 사건의 감지·공급원 정상 조건을 충족하지 않음\"}],\"reasons\":[\"관측된 서버 오류에 한해 실패한 혼잡 요청을 한 번 더 시도합니다.\"],\"evidence_refs\":[\"rqm_57\",\"diag_01MADTA86H65YM7RX8A5GR6YWX\"],\"stop_condition\":{\"max_minutes\": 1, \"rollback_if\": \"거절이나 시간 초과가 늘거나 유효 완료율이 떨어짐\"},\"policy_verdict\":\"allowed\",\"denied_reason\":null,\"created_at\":\"2026-12-22T02:47:00.073228+00:00\",\"request_body_hash\":\"492df77758ab4ce935b0c9f0efb89b7d92fe1e1943a2aa688675e2d2ad5c9362\",\"submitted_by\":\"8e91acdb-e412-44ad-9ae4-5f77a5510611\",\"request_id\":\"req_local_829a638a3bcc4b9b8e67c306046d75d3\",\"policy_version\":\"w48-v1\"}]",
+ "events": "[{\"event_id\":74,\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"from_status\":null,\"to_status\":\"open\",\"actor\":\"detector\",\"ref_id\":null,\"note\":\"detected\",\"occurred_at\":\"2026-12-22T02:47:00.00514+00:00\",\"created_at\":\"2026-12-22T02:47:00.007062+00:00\"}, \n {\"event_id\":75,\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"from_status\":\"open\",\"to_status\":\"diagnosing\",\"actor\":\"service\",\"ref_id\":\"diag_01MADTA86H65YM7RX8A5GR6YWX\",\"note\":\"diagnosis_recorded\",\"occurred_at\":\"2026-12-22T02:47:00.050085+00:00\",\"created_at\":\"2026-12-22T02:47:00.043825+00:00\"}, \n {\"event_id\":76,\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"from_status\":\"diagnosing\",\"to_status\":\"recovering\",\"actor\":\"recovery_agent\",\"ref_id\":\"ra_01MADTA87C994D4ANPB17CNRZ9\",\"note\":\"reserved\",\"occurred_at\":\"2026-12-22T02:47:00.077146+00:00\",\"created_at\":\"2026-12-22T02:47:00.073228+00:00\"}, \n {\"event_id\":77,\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"from_status\":\"recovering\",\"to_status\":\"recovering\",\"actor\":\"service\",\"ref_id\":\"ra_01MADTA87C994D4ANPB17CNRZ9\",\"note\":\"claimed\",\"occurred_at\":\"2026-12-22T02:47:00.084478+00:00\",\"created_at\":\"2026-12-22T02:47:00.081278+00:00\"}, \n {\"event_id\":78,\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"from_status\":\"recovering\",\"to_status\":\"recovering\",\"actor\":\"service\",\"ref_id\":\"ra_01MADTA87C994D4ANPB17CNRZ9\",\"note\":\"applied\",\"occurred_at\":\"2026-12-22T02:47:00.086835+00:00\",\"created_at\":\"2026-12-22T02:47:00.08707+00:00\"}, \n {\"event_id\":79,\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"from_status\":\"recovering\",\"to_status\":\"validating\",\"actor\":\"service\",\"ref_id\":\"ra_01MADTA87C994D4ANPB17CNRZ9\",\"note\":\"validated\",\"occurred_at\":\"2026-12-22T02:47:40.005323+00:00\",\"created_at\":\"2026-12-22T02:47:40.007074+00:00\"}, \n {\"event_id\":80,\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"from_status\":\"validating\",\"to_status\":\"validating\",\"actor\":\"service\",\"ref_id\":\"ra_01MADTA87C994D4ANPB17CNRZ9\",\"note\":\"disabled\",\"occurred_at\":\"2026-12-22T02:47:40.005323+00:00\",\"created_at\":\"2026-12-22T02:47:40.027263+00:00\"}, \n {\"event_id\":81,\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"from_status\":\"validating\",\"to_status\":\"closed\",\"actor\":\"service\",\"ref_id\":\"ra_01MADTA87C994D4ANPB17CNRZ9\",\"note\":\"closed\",\"occurred_at\":\"2026-12-22T02:47:40.005323+00:00\",\"created_at\":\"2026-12-22T02:47:40.032449+00:00\"}, \n {\"event_id\":82,\"incident_id\":\"inc_01MADTA855K7Y5JE5FXXSD0ZTZ\",\"from_status\":\"closed\",\"to_status\":\"closed\",\"actor\":\"service\",\"ref_id\":null,\"note\":\"injection_released_completed\",\"occurred_at\":\"2026-12-22T02:47:40.038762+00:00\",\"created_at\":\"2026-12-22T02:47:40.039153+00:00\"}]"
+}

@@ -1,0 +1,20 @@
+[  0.0s] === REC-TC-04 시작 (main 0c195a30, 시험 묶음 nolw128) ===
+[  0.1s]   └ 기록 1_recommended: {"total":45,"regions":{"SEOUL":18,"GYEONGGI":5,"GANGWON":5,"BUSAN":5,"DAEJEON":1,"CHUNGNAM":1,"GWANGJU":1,"JEONNAM":2,"DAEGU":1,"ULSAN":3,"INCHEON":1,"GYEONGBUK":1,"JEONBUK":1},"statuses":["ongoing","upcoming"]}
+[  0.2s]   └ 기록 2_api_filters_vs_A02: {"region":"18/18 일치=true","date":"2026-12-24~2026-12-31 37/37 일치=true","both":"16/16 일치=true","reversed_period":422,"bad_region":422,"ongoing_expected":30}
+[  2.1s] 3) 축제 탭 맞춤 전체보기 열기 (/festivals/all?section=personal)
+[  4.0s]   └ 기록 3_personal_all: {"cards":20,"region_select":1,"date_filter_controls":3}
+[  4.1s] 4) 지역 필터 "SEOUL" 고르기
+[  5.6s]   └ 기록 4_region_filter: {"region":"SEOUL","cards":18,"expected":18,"match":true,"unchanged_from_unfiltered":false}
+[  5.7s] 5) 상태 버튼·날짜 양식 있는지
+[  7.1s]   └ 기록 5_controls: {"status_button":0,"date_form":1}
+[  7.1s] 6) 날짜 2026-12-24~2026-12-31 적용
+[  9.2s]   └ 기록 6_date_filter: {"cards":20,"expected_total":37,"request":"/festivals/recommended?region=ALL&page=1&page_size=20&date_from=2026-12-24&date_to=2026-12-31","api_total":37,"screen_subset_of_expected":true,"first_page_full":true}
+[  9.3s] 7) 지역 SEOUL + 같은 날짜
+[ 10.8s]   └ 기록 7_region_and_date: {"cards":16,"expected":16,"request":"/festivals/recommended?region=SEOUL&page=1&page_size=20&date_from=2026-12-24&date_to=2026-12-31","match":true}
+[ 10.8s] 8) 거꾸로 된 기간
+[ 15.1s]   └ 기록 8_reversed: {"alerts":["시작일은 종료일 이하여야 하며, 최대 366일까지 선택할 수 있어요.",""],"cards":20}
+[ 15.2s] 9) 초기화
+[ 16.7s]   └ 기록 9_reset: {"cards":20,"request":"/festivals/recommended?region=ALL&page=1&page_size=20","back_to_base":true}
+[ 16.7s] 10) 추천 화면 "추천 필터" 버튼 있는지
+[ 17.3s]   └ 기록 10_recommend_filter_button: {"count":0}
+[ 17.5s] === REC-TC-04 끝. 결과 파일: rec04_result.json ===
