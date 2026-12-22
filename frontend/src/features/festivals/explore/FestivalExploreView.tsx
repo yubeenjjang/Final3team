@@ -88,6 +88,7 @@ export function FestivalExploreView({
   const [popularFallback, setPopularFallback] = useState<"recent" | null>(null);
   const [recentItems, setRecentItems] = useState<FestivalListItem[]>([]);
   const [personalItems, setPersonalItems] = useState<FestivalListItem[]>([]);
+  const [personalLoadState, setPersonalLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -190,10 +191,18 @@ export function FestivalExploreView({
       return;
     }
     const controller = new AbortController();
+    setPersonalLoadState("loading");
     listRecommendedFestivals({ page: 1, page_size: 4 }, controller.signal)
-      .then((result) => setPersonalItems(result.items.slice(0, 4)))
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setPersonalItems(result.items.slice(0, 4));
+        setPersonalLoadState("ready");
+      })
       .catch((error) => {
-        if (!(error instanceof Error && error.name === "AbortError")) setPersonalItems([]);
+        if (error instanceof Error && error.name === "AbortError") return;
+        if (controller.signal.aborted) return;
+        setPersonalItems([]);
+        setPersonalLoadState("error");
       });
     return () => controller.abort();
   }, [hasPersonalRecommendations, mode, reloadTick]);
@@ -284,7 +293,8 @@ export function FestivalExploreView({
             ? recentItems
             : items.slice(0, 4),
     }))
-    .filter((section) => section.items.length > 0)
+    .filter((section) => section.items.length > 0 ||
+      (section.key === "personal" && hasPersonalRecommendations))
     .filter((section) => hasPersonalRecommendations || section.key !== "personal");
 
   return (
@@ -559,7 +569,20 @@ export function FestivalExploreView({
                     전체보기 ›
                   </Link>
                 </div>
-                <FestivalCarousel items={section.items} ariaLabel={section.title} />
+                {section.key === "personal" && section.items.length === 0 ? (
+                  <p
+                    role={personalLoadState === "error" ? "alert" : "status"}
+                    className="rounded-card border border-line-light bg-surface px-4 py-6 text-center text-sm text-muted"
+                  >
+                    {personalLoadState === "loading"
+                      ? "맞춤 축제를 불러오는 중이에요."
+                      : personalLoadState === "error"
+                        ? "맞춤 추천을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
+                        : "취향에 맞는 축제가 아직 없어요."}
+                  </p>
+                ) : (
+                  <FestivalCarousel items={section.items} ariaLabel={section.title} />
+                )}
               </section>
             ))
           )}
