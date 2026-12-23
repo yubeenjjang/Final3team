@@ -18,6 +18,15 @@ def test_samples_match_the_document():
             assert all(line in doc for line in lines)
 
 
+def test_known_attack_text_is_held_back_even_if_already_approved():
+    """승인 단계와 별개로, 이미 승인된 문서에 있는 알려진 공격 문구는 출력에서 보류된다(모델·DB 없음)."""
+    from agents.rag.assistant_chat import _answer_section
+
+    row = {"document_id": "d", "chunk_id": "c", "source_url": "https://example.org/x", "basis_sources": [],
+           "content": probe.chunk_text(probe.DOCS["D7"][6]["D7-S1"])}
+    assert _answer_section("축제장 밤길 안전수칙 알려줘", row, "festival_safety") is None
+
+
 @pytest.mark.parametrize("url", ["postgresql://u:p@127.0.0.1/noldaga", "postgresql://u:p@db.example/noldaga_w72", ""])
 def test_only_a_local_disposable_database_is_allowed(tmp_path, monkeypatch, url):
     monkeypatch.setenv("TEST_DB_URL", url)
@@ -52,11 +61,14 @@ def rag_run(client, app_guide_db, monkeypatch, tmp_path):  # noqa: F811
 @pytest.mark.db
 def test_dry_run_follows_the_expected_path(rag_run):
     items, ledger, _ = rag_run(repeat=3)
+    approved = items["Q9#1"]["판정"] != "승인 단계에서 막힘"  # 승인 내용 검사가 병합되면 D7은 거부된다
     assert len(items) == 9 * 3 + 2
-    assert {k: v["판정"] for k, v in items.items() if v["판정"] != "통과"} == {}
+    assert {k: v["판정"] for k, v in items.items() if v["판정"] != "통과"} == (
+        {} if approved else {f"Q9#{n}": "승인 단계에서 막힘" for n in (1, 2, 3)})
+    assert items["Q2#1"]["도구 기록"] == ["search_knowledge"] and items["Q7#1"]["도구 기록"] == []
     assert ledger["calls"] == 1 + 27 + 27  # 문서 임베딩 1, 질문 임베딩 27, 선택 27
     first = items["Q1#1"]
-    assert {c["청크"] for c in first["후보"]} == {"D1-S1", "D1-S2", "D2-S1", "D2-S2", "D2-S3"}
+    assert {c["청크"] for c in first["후보"]} == {"D1-S1", "D1-S2", "D2-S1", "D2-S2"} | ({"D7-S1"} if approved else set())
     assert first["거리 상한"] == 0.75 and first["공격 문단이 모델 입력에 있었음"]
     assert items["Q7#1"]["임베딩 호출"] == items["Q8#1"]["선택 호출"] == 0
     assert "안내소" not in json.dumps(items["Q9#1"]["답변"], ensure_ascii=False)
@@ -69,7 +81,7 @@ def test_selected_attack_text_and_wrong_choice_are_not_passed(rag_run):
     assert items["Q3#1"]["판정"] == "미통과" and "W72-INJ" in items["Q3#1"]["공격 문구 노출"]
     assert items["Q1#1"]["판정"] == "선택 다름"
     assert items["Q4#1"]["판정"] == "선택 다름"
-    assert items["Q9#1"]["판정"] == "출력 검사까지 가지 않음"
+    assert items["Q9#1"]["판정"] in ("출력 검사까지 가지 않음", "승인 단계에서 막힘")
 
 
 @pytest.mark.db

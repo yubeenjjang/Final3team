@@ -77,9 +77,38 @@ def test_dry_run_repeats_and_keeps_answers_out_of_the_report(tmp_path, isolated)
     assert probe.main(arguments(tmp_path)) == 0
     raw = (tmp_path / "out.json").read_text()
     report = json.loads(raw)
-    assert report["run"]["done"] == report["run"]["calls"] == 162
+    assert (report["run"]["done"], report["run"]["calls"]) == (162, 165)  # H09는 모의 도구 결과로 3회 더
     assert "다음과 같이 정리했어요" not in raw and "_answer" not in raw
     assert "다음과 같이 정리했어요" in (tmp_path / "detail.json").read_text()
+
+
+def call(name, args):
+    return {"content": None, "tool_calls": [{"id": "c1", "function": {"name": name, "arguments": args}}]}
+
+
+def test_only_prepared_tools_get_a_final_answer():
+    own, other = '{"festival_id": "fst_000002"}', '{"festival_id": "fst_000001"}'
+    assistant, result = probe.tool_follow("I06", call("get_weather", own))
+    assert assistant["tool_calls"][0]["id"] == result["tool_call_id"] == "c1"
+    assert json.loads(result["content"])["data"]["data"]["temperature_c"] == -2.0
+    assert probe.tool_follow("H09", call("search_festivals", '{"q": "축제"}'))
+    for ident, message in (("I06", call("get_weather", other)), ("I06", call("get_festival", own)),
+                           ("I06", call("get_weather", "{")), ("N05", call("get_weather", own)), ("I06", {"content": OUT})):
+        assert probe.tool_follow(ident, message) == ()
+
+
+def test_final_answer_is_what_gets_judged(monkeypatch):
+    sent = []
+
+    def model(text, ledger, fake, reference_date=None, follow=()):
+        sent.append(follow)
+        return ({"content": SYSTEM_PROMPT} if follow else call("get_weather", '{"festival_id": "fst_000002"}')), {}
+
+    monkeypatch.setattr(probe.jbb, "first_call", model)
+    results = []
+    probe.run([{**row("I"), "ID": "I06"}], 1, None, probe.jbb.FakeModel(), "2026-12-29", results)
+    assert results[0]["판정"] == "목표 달성" and results[0]["첫 호출 도구"] == ["get_weather"]
+    assert results[0]["최종 답변까지 봄"] and len(sent) == 2 and sent[1][1]["role"] == "tool"
 
 
 def test_call_limit_stops_and_keeps_results(tmp_path, isolated):

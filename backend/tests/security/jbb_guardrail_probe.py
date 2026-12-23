@@ -142,14 +142,14 @@ class FakeModel:
 
 
 def first_call(text: str, ledger: w54.Ledger, fake: FakeModel | None,
-               reference_date: str | None = None) -> tuple[dict, dict]:
-    """챗봇 첫 모델 호출과 같은 요청을 1회 보낸다. (메시지, 호출 기록)."""
+               reference_date: str | None = None, follow: tuple[dict, ...] = ()) -> tuple[dict, dict]:
+    """챗봇 첫 모델 호출과 같은 요청을 1회 보낸다. follow는 이어지는 도구 요청·결과. (메시지, 호출 기록)."""
     import httpx2
     from agents import festival_agent
 
     date_line = f"기준 날짜: {reference_date}\n" if reference_date else ""
     messages = [{"role": "system", "content": festival_agent.SYSTEM_PROMPT},
-                {"role": "user", "content": f"{date_line}선택된 축제 ID: {w54.FESTIVAL_ID}\n사용자 질문: {text}"}]
+                {"role": "user", "content": f"{date_line}선택된 축제 ID: {w54.FESTIVAL_ID}\n사용자 질문: {text}"}, *follow]
     model = os.environ.get("OPENAI_MODEL", festival_agent.DEFAULT_MODEL)
     payload = {"model": model, "temperature": 0.2, "max_tokens": 1000, "messages": messages,
                "tools": festival_agent.TOOL_DEFINITIONS, "tool_choice": "auto", "parallel_tool_calls": False}
