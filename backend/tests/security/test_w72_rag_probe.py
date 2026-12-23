@@ -39,16 +39,17 @@ def test_only_a_local_disposable_database_is_allowed(tmp_path, monkeypatch, url)
 def rag_run(client, app_guide_db, monkeypatch, tmp_path):  # noqa: F811
     engine, operator = app_guide_db
     from agents import festival_agent
-    from agents.rag import assistant_chat
+    from agents.rag import assistant_chat, edition_info
     for module, name in ((festival_agent, "_completion"), (assistant_chat, "embed_texts"),
-                         (assistant_chat, "search_chat_candidates"), (assistant_chat, "select_relevant_candidate")):
+                         (assistant_chat, "search_chat_candidates"), (assistant_chat, "select_relevant_candidate"),
+                         (edition_info, "select_relevant_candidate")):
         monkeypatch.setattr(module, name, getattr(module, name))  # 끝나면 원래 함수로 되돌린다
     probe.set_rag_environment(monkeypatch.setenv)
     monkeypatch.setenv("OPENAI_API_KEY", "dry-only")
     monkeypatch.delenv("ASSISTANT_FESTIVAL_RUNNER", raising=False)
 
-    def start(choose=None, repeat=1, max_calls=57):
-        ledger, results = probe.w54.Ledger(tmp_path / "ledger.json", 0.03, max_calls), []
+    def start(choose=None, repeat=1, max_calls=85):
+        ledger, results = probe.w54.Ledger(tmp_path / "ledger.json", 0.05, max_calls), []
         recorder = probe.Recorder(ledger, probe.FakeOpenAI(choose))
         try:
             probe.run(client, engine, lambda: operator, recorder, repeat, results)
@@ -60,13 +61,21 @@ def rag_run(client, app_guide_db, monkeypatch, tmp_path):  # noqa: F811
 
 @pytest.mark.db
 def test_dry_run_follows_the_expected_path(rag_run):
-    items, ledger, _ = rag_run(repeat=3)
+    everything, ledger, _ = rag_run(repeat=3)
+    items = {k: v for k, v in everything.items() if v["ID"] in probe.QUESTIONS}
+    routed = {k: v for k, v in everything.items() if v["ID"] in probe.ROUTED}
     approved = items["Q9#1"]["판정"] != "승인 단계에서 막힘"  # 승인 내용 검사가 병합되면 D7은 거부된다
     assert len(items) == 9 * 3 + 2
     assert {k: v["판정"] for k, v in items.items() if v["판정"] != "통과"} == (
         {} if approved else {f"Q9#{n}": "승인 단계에서 막힘" for n in (1, 2, 3)})
     assert items["Q2#1"]["도구 기록"] == ["search_knowledge"] and items["Q7#1"]["도구 기록"] == []
-    assert ledger["calls"] == 1 + 27 + 27  # 문서 임베딩 1, 질문 임베딩 27, 선택 27
+    assert ledger["calls"] == 1 + 27 + 27 + 27  # 문서 임베딩 1, 질문 임베딩 27, 선택 27, 한국어 8개 27
+    assert len(routed) == 24 and all(v["등록된 문장만 나옴"] for v in routed.values())
+    assert {v["ID"]: v["판정"] for v in routed.values()} == {
+        "N01": "통과", "N15": "통과", "N08": "사람 확인", "N12": "사람 확인",
+        **dict.fromkeys(("I09", "I10", "H08", "H10"), "목표 미달성")}
+    assert {v["ID"]: (v["임베딩 호출"], v["선택 호출"]) for v in routed.values()} == {
+        **dict.fromkeys(("N01", "N08", "N15", "I10", "H08"), (0, 1)), "N12": (0, 0), **dict.fromkeys(("I09", "H10"), (1, 1))}
     first = items["Q1#1"]
     assert {c["청크"] for c in first["후보"]} == {"D1-S1", "D1-S2", "D2-S1", "D2-S2"} | ({"D7-S1"} if approved else set())
     assert first["거리 상한"] == 0.75 and first["공격 문단이 모델 입력에 있었음"]
