@@ -34,7 +34,7 @@ def test_unknown_event_does_not_inherit_catalogue_selection(app_guide_db):
             for question in ("눈꽃 축제 어디서 열려?", "벚꽃 축제 어디서 해?", "1월 눈꽃축제 장소 알려줘"):
                 assert resolve_chat_edition(connection, question=question, as_of=now,
                                             festival_id=selected) is None
-            for question in ("이 축제 어디서 해?", "장소 알려줘"):
+            for question in ("이 축제 어디서 해?", "장소 알려줘", "축제 언제 끝나?", "행사 장소 어디야?"):
                 assert resolve_chat_edition(connection, question=question, as_of=now,
                                             festival_id=selected) == selected
             assert resolve_chat_edition(connection, question=f"{named_title} 어디서 해?", as_of=now,

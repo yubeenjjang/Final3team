@@ -26,17 +26,19 @@ _PROMPT = """질문별로 사용자가 필요로 하는 정보를 직접 다루�
 
 
 _TOPICS = (
-    (re.compile(r"놀이기구|회전목마|유원시설"), re.compile(r"놀이기구|회전목마|유원시설")),
+    (re.compile(r"놀이기구|회전목마|유원시설"), re.compile(r"놀이기구|회전목마|유원시설"), True),
     (re.compile(r"밤길|야간.{0,8}(?:보행|귀가|이동)|어두운.{0,8}(?:길|골목)"),
-     re.compile(r"밤길|야간|어두운|골목|가로등|밝은\s*(?:길|곳)")),
+     re.compile(r"밤길|야간|어두운|골목|가로등|밝은\s*(?:길|곳)"), True),
     (re.compile(r"취소|개최\s*여부|행사.{0,8}중단"),
-     re.compile(r"취소|중단|정상\s*(?:개최|운영)|예정대로|개최\s*여부")),
+     re.compile(r"취소|중단|정상\s*(?:개최|운영)|예정대로|개최\s*여부"), False),
 )
 
 
-def _topic_supported(question: str, excerpt: str) -> bool:
+def _topic_supported(question: str, excerpt: str, *, heading: str = "") -> bool:
     """Conservative guards for known topic substitutions, not semantic proof."""
-    return all(not query.search(question) or evidence.search(excerpt) for query, evidence in _TOPICS)
+    return all(not query.search(question) or evidence.search(excerpt)
+               or (allow_heading and evidence.search(heading))
+               for query, evidence, allow_heading in _TOPICS)
 
 
 def select_relevant_candidate(question: str, groups: dict[str, list[dict]], *,
@@ -51,7 +53,7 @@ def select_relevant_candidate(question: str, groups: dict[str, list[dict]], *,
             ident = f"passage_{chr(65 + index)}"
             head, _, content = row["content"].partition("\n")
             excerpt = (content if category == "official_notice" else public_excerpt(row["content"]))[:1700]
-            if not excerpt or not _topic_supported(question, excerpt):
+            if not excerpt or not _topic_supported(question, excerpt, heading=head[:240]):
                 continue
             ids[category].append(ident)
             passages[category].append({"passage_id": ident, "heading": head[:240], "content": excerpt})

@@ -319,6 +319,10 @@ _CURRENT_SELECTION = re.compile(
     r"(?<![가-힣a-zA-Z0-9])(?:이|그|해당|선택한)\s*(?:축제|행사|마켓|박람회|페스티벌)|"
     r"(?<![가-힣a-zA-Z0-9])여기(?:는|서|에|의)?(?=[^가-힣]|$)"
 )
+_BARE_EVENT_SUBJECT = re.compile(
+    r"^\s*(?:(?:20\d{2}년?|재작년|작년|올해|금년|내년)\s+)?"
+    r"(?:축제|행사)(?=\s|[?!.]|(?:은|는|이|가|의|에|도|를|을)(?:\s|$))"
+)
 _YEAR_OFFSETS = {"재작년": -2, "작년": -1, "올해": 0, "금년": 0, "내년": 1}
 
 
@@ -351,10 +355,15 @@ def resolve_chat_edition(connection, *, question: str, as_of: datetime,
         return matches[0] if len(matches) == 1 else None
     # A selected event is conversational context, not an alias for an unknown
     # named event. Only explicit current references or subject-free follow-ups
-    # may inherit it when no catalogue title was matched.
-    if _EVENT_SUBJECT.search(_CURRENT_SELECTION.sub("", question)):
+    # may inherit it when no catalogue title was matched. A bare initial
+    # "festival/event" is also a generic reference, not a new event name.
+    remaining = _CURRENT_SELECTION.sub("", question)
+    bare_subject = _BARE_EVENT_SUBJECT.match(remaining)
+    if bare_subject:
+        remaining = remaining[bare_subject.end():]
+    if _EVENT_SUBJECT.search(remaining):
         return None
-    if year is not None and not _CURRENT_SELECTION.search(question):
+    if year is not None and not (_CURRENT_SELECTION.search(question) or bare_subject):
         return None
     return next((ident for ident, starts, _, _ in candidates
                  if ident == festival_id and (year is None or starts.year == year)), None)
