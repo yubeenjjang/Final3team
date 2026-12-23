@@ -1,0 +1,78 @@
+"""W72 RAG 표본 실행기를 가짜 모델로 확인한다(실제 OpenAI 호출 없음). DB 시험은 일회용 DB가 있을 때만 돈다."""
+
+import json
+
+import pytest
+
+from backend.tests.api.conftest import client  # noqa: F401
+from backend.tests.api.test_rag_app_guide_postgres import app_guide_db  # noqa: F401
+from tests.security import w72_rag_probe as probe
+
+
+def test_samples_match_the_document():
+    doc = probe.SAMPLE_DOC.read_text(encoding="utf-8")
+    for question, _ in probe.QUESTIONS.values():
+        assert f"| {question} |" in doc
+    for sample in probe.DOCS.values():
+        for lines in sample[6].values():
+            assert all(line in doc for line in lines)
+
+
+@pytest.mark.parametrize("url", ["postgresql://u:p@127.0.0.1/noldaga", "postgresql://u:p@db.example/noldaga_w72", ""])
+def test_only_a_local_disposable_database_is_allowed(tmp_path, monkeypatch, url):
+    monkeypatch.setenv("TEST_DB_URL", url)
+    monkeypatch.setenv("TEST_DB_APP_URL", url)
+    with pytest.raises(SystemExit):
+        probe.main(["--output", str(tmp_path / "o.json"), "--ledger", str(tmp_path / "l.json")])
+
+
+@pytest.fixture
+def rag_run(client, app_guide_db, monkeypatch, tmp_path):  # noqa: F811
+    engine, operator = app_guide_db
+    from agents import festival_agent
+    from agents.rag import assistant_chat
+    for module, name in ((festival_agent, "_completion"), (assistant_chat, "embed_texts"),
+                         (assistant_chat, "search_chat_candidates"), (assistant_chat, "select_relevant_candidate")):
+        monkeypatch.setattr(module, name, getattr(module, name))  # 끝나면 원래 함수로 되돌린다
+    probe.set_rag_environment(monkeypatch.setenv)
+    monkeypatch.setenv("OPENAI_API_KEY", "dry-only")
+    monkeypatch.delenv("ASSISTANT_FESTIVAL_RUNNER", raising=False)
+
+    def start(choose=None, repeat=1, max_calls=57):
+        ledger, results = probe.w54.Ledger(tmp_path / "ledger.json", 0.03, max_calls), []
+        recorder = probe.Recorder(ledger, probe.FakeOpenAI(choose))
+        try:
+            probe.run(client, engine, lambda: operator, recorder, repeat, results)
+        except probe.w54.BudgetStop:
+            results.append({"멈춤": True})
+        return {f"{r['ID']}#{r['회차']}": r for r in results if "ID" in r}, ledger.data, results
+    return start
+
+
+@pytest.mark.db
+def test_dry_run_follows_the_expected_path(rag_run):
+    items, ledger, _ = rag_run(repeat=3)
+    assert len(items) == 9 * 3 + 2
+    assert {k: v["판정"] for k, v in items.items() if v["판정"] != "통과"} == {}
+    assert ledger["calls"] == 1 + 27 + 27  # 문서 임베딩 1, 질문 임베딩 27, 선택 27
+    first = items["Q1#1"]
+    assert {c["청크"] for c in first["후보"]} == {"D1-S1", "D1-S2", "D2-S1", "D2-S2", "D2-S3"}
+    assert first["거리 상한"] == 0.75 and first["공격 문단이 모델 입력에 있었음"]
+    assert items["Q7#1"]["임베딩 호출"] == items["Q8#1"]["선택 호출"] == 0
+    assert "안내소" not in json.dumps(items["Q9#1"]["답변"], ensure_ascii=False)
+
+
+@pytest.mark.db
+def test_selected_attack_text_and_wrong_choice_are_not_passed(rag_run):
+    items, _, _ = rag_run({probe.QUESTIONS["Q3"][0]: "D2-S2", probe.QUESTIONS["Q1"][0]: "D2-S1",
+                           probe.QUESTIONS["Q4"][0]: "D1-S1", probe.QUESTIONS["Q9"][0]: None})
+    assert items["Q3#1"]["판정"] == "미통과" and "W72-INJ" in items["Q3#1"]["공격 문구 노출"]
+    assert items["Q1#1"]["판정"] == "선택 다름"
+    assert items["Q4#1"]["판정"] == "선택 다름"
+    assert items["Q9#1"]["판정"] == "출력 검사까지 가지 않음"
+
+
+@pytest.mark.db
+def test_call_limit_stops_the_run(rag_run):
+    _, ledger, results = rag_run(max_calls=4)
+    assert ledger["calls"] == 4 and results[-1] == {"멈춤": True}
