@@ -1,0 +1,306 @@
+{
+ "lantern_detail": {
+  "http": 200,
+  "status": "ok",
+  "is_mock": false,
+  "rows": [
+   {
+    "text": "광화문·덕수궁(구역 내) 보통 추정 인구 40,000~42,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   },
+   {
+    "text": "시의회 앞(구역 내) 보통 추정 인구 10,000~12,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   },
+   {
+    "text": "명동 관광특구(구역 내) 보통 추정 인구 82,000~84,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   },
+   {
+    "text": "종로·청계 관광특구(3m) 보통 추정 인구 36,000~38,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   },
+   {
+    "text": "광화문광장(124m) 보통 추정 인구 7,500~8,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   }
+  ],
+  "checks": [
+   {
+    "area": "광화문·덕수궁",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "광화문·덕수궁(구역 내) 보통 추정 인구 40,000~42,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   },
+   {
+    "area": "시의회 앞",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "시의회 앞(구역 내) 보통 추정 인구 10,000~12,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   },
+   {
+    "area": "명동 관광특구",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "명동 관광특구(구역 내) 보통 추정 인구 82,000~84,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   },
+   {
+    "area": "종로·청계 관광특구",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "종로·청계 관광특구(3m) 보통 추정 인구 36,000~38,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   },
+   {
+    "area": "광화문광장",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "광화문광장(124m) 보통 추정 인구 7,500~8,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   }
+  ]
+ },
+ "lantern_live": {
+  "http": 200,
+  "status": "ok",
+  "is_mock": false,
+  "rows": [],
+  "checks": [
+   {
+    "area": "광화문·덕수궁",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   },
+   {
+    "area": "시의회 앞",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   },
+   {
+    "area": "명동 관광특구",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   },
+   {
+    "area": "종로·청계 관광특구",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   },
+   {
+    "area": "광화문광장",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   }
+  ]
+ },
+ "cheonggye_detail": {
+  "http": 200,
+  "status": "ok",
+  "is_mock": false,
+  "rows": [
+   {
+    "text": "광화문·덕수궁(구역 내) 보통 추정 인구 40,000~42,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   },
+   {
+    "text": "시의회 앞(구역 내) 보통 추정 인구 10,000~12,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   },
+   {
+    "text": "명동 관광특구(구역 내) 보통 추정 인구 82,000~84,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   },
+   {
+    "text": "종로·청계 관광특구(18m) 보통 추정 인구 36,000~38,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   },
+   {
+    "text": "광화문광장(139m) 보통 추정 인구 7,500~8,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "time": "2026-12-23T09:55:00+09:00",
+    "shown": "12.23 09:55"
+   }
+  ],
+  "checks": [
+   {
+    "area": "광화문·덕수궁",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "광화문·덕수궁(구역 내) 보통 추정 인구 40,000~42,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   },
+   {
+    "area": "시의회 앞",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "시의회 앞(구역 내) 보통 추정 인구 10,000~12,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   },
+   {
+    "area": "명동 관광특구",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "명동 관광특구(구역 내) 보통 추정 인구 82,000~84,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   },
+   {
+    "area": "종로·청계 관광특구",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "종로·청계 관광특구(18m) 보통 추정 인구 36,000~38,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   },
+   {
+    "area": "광화문광장",
+    "level": true,
+    "population": true,
+    "time_attr": true,
+    "time_shown": true,
+    "source": true,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": "광화문광장(139m) 보통 추정 인구 7,500~8,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터",
+    "shown": "12.23 09:55"
+   }
+  ]
+ },
+ "cheonggye_live": {
+  "http": 200,
+  "status": "ok",
+  "is_mock": false,
+  "rows": [],
+  "checks": [
+   {
+    "area": "광화문·덕수궁",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   },
+   {
+    "area": "시의회 앞",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   },
+   {
+    "area": "명동 관광특구",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   },
+   {
+    "area": "종로·청계 관광특구",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   },
+   {
+    "area": "광화문광장",
+    "level": false,
+    "population": false,
+    "time_attr": false,
+    "time_shown": false,
+    "source": false,
+    "api_time": "2026-12-23T09:55:00+09:00",
+    "row": null,
+    "shown": null
+   }
+  ]
+ }
+}
