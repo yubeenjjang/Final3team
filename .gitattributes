@@ -1,0 +1,2 @@
+# Docker scripts must also run from a Windows checkout opened in WSL.
+/docker/*.sh text eol=lf

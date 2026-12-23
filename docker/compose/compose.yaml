@@ -107,6 +107,7 @@ services:
       FESTIVAL_DATA: ${FESTIVAL_DATA:-}
       ROUTE_PROVIDER: ${ROUTE_PROVIDER:-}
       ROUTE_TMAP_DAILY_LIMIT: ${ROUTE_TMAP_DAILY_LIMIT:-10}
+      ROUTE_KAKAO_DAILY_LIMIT: ${ROUTE_KAKAO_DAILY_LIMIT:-1000}
       ROUTE_KAKAO_LOCAL_DAILY_LIMIT: ${ROUTE_KAKAO_LOCAL_DAILY_LIMIT:-1000}
       KAKAO_ACCESS_WALK_ENABLED: ${KAKAO_ACCESS_WALK_ENABLED:-false}
       ROUTE_KAKAO_WALK_DAILY_LIMIT: ${ROUTE_KAKAO_WALK_DAILY_LIMIT:-100}
@@ -114,6 +115,7 @@ services:
       ROUTE_SDOT_LOCATIONS_FILE: ${ROUTE_SDOT_LOCATIONS_FILE:-/app/noldaga-data/sdot_source/seoul_sdot_sensor_locations_2025-11-13.xlsx}
       ROUTE_TOPIS_ROAD_DATA_DIR: ${ROUTE_TOPIS_ROAD_DATA_DIR:-}
       ROUTE_ROAD_SOURCE_DIR: ${ROUTE_ROAD_SOURCE_DIR:-}
+      CROWD_SEOUL_DAILY_LIMIT: ${CROWD_SEOUL_DAILY_LIMIT:-1000}
       ROUTE_STORE: ${ROUTE_STORE:-}
       ROUTE_METRICS_ENABLED: "${ROUTE_METRICS_ENABLED:-false}"
       ROUTE_DETECTION_P95_MS: "${ROUTE_DETECTION_P95_MS:-}"
@@ -176,6 +178,12 @@ services:
       - type: bind
         source: ${NOL_SDOT_LOCATION_DIR:-../../output}
         target: /app/noldaga-data/sdot_source
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NOL_ROAD_SOURCE_DIR:-../../output}
+        target: /app/noldaga-data/road_source
         read_only: true
         bind:
           create_host_path: false
