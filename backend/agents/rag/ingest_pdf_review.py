@@ -111,6 +111,22 @@ def prepare(package: Path) -> list[dict]:
             if re.findall(r"\[([SI]\d{2})\]", footer[0]) != section["source_ids"]:
                 raise ValueError(f"source IDs do not match for {match[1]}")
             source_urls = list(dict.fromkeys(ref["url"] for sid in section["source_ids"] for ref in sources[sid]))
+            rights = section.get("source_review", {})
+            if rights.get("decision") == "approved_for_team_authored_link_only":
+                policy_url = rights.get("rights_policy")
+                checked_on = rights.get("checked_on")
+                holder = rights.get("rights_holder")
+                if (not _usable_source_url(policy_url) or not isinstance(checked_on, str)
+                        or not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", checked_on)
+                        or not isinstance(holder, str) or not holder.strip()):
+                    raise ValueError("invalid rights-policy provenance for " + section["id"])
+                if policy_url not in source_urls:
+                    source_urls.append(policy_url)
+                    bases.append({
+                        "title": f"{holder} · 저작권 정책", "publisher": holder,
+                        "url": policy_url, "checked_at": f"{checked_on}T00:00:00+09:00",
+                        "recheck_at": recheck_at,
+                    })
             if not source_urls:
                 has_unreviewed_sections = True
                 continue
