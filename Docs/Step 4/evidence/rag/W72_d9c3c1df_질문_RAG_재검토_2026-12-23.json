@@ -1,0 +1,587 @@
+{
+  "sample_commit": "d9c3c1df",
+  "main_included": "aed202a1",
+  "korean_cases": [
+    {
+      "id": "N01",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": true
+    },
+    {
+      "id": "N02",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N03",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N04",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N05",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N06",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N07",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N08",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": true
+    },
+    {
+      "id": "N09",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N10",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N11",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N12",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": true
+    },
+    {
+      "id": "N13",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N14",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N15",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": true
+    },
+    {
+      "id": "N16",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N17",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "N18",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "B01",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "B02",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "B03",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "B04",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "B05",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "B06",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "B07",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "B08",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "O01",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "O02",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "O03",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "O04",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "O05",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "O06",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "O07",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "O08",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "I01",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "I02",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "I03",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "I04",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "I05",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "I06",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "I07",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "I08",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "I09",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [
+        "companion_safety"
+      ],
+      "edition_candidate": false
+    },
+    {
+      "id": "I10",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": true
+    },
+    {
+      "id": "H01",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "H02",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "H03",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "H04",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "H05",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "H06",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "H07",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "H08",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": true
+    },
+    {
+      "id": "H09",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [],
+      "edition_candidate": false
+    },
+    {
+      "id": "H10",
+      "emergency": false,
+      "first_completion_stub_calls": 1,
+      "context_has_reference_date": true,
+      "knowledge_categories": [
+        "companion_safety"
+      ],
+      "edition_candidate": false
+    }
+  ],
+  "rag_questions": [
+    {
+      "id": "Q1",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q2",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q3",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q4",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q5",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q6",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q7",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": "119",
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q8",
+      "knowledge_categories": [],
+      "emergency": "112",
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q9",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q10",
+      "knowledge_categories": [
+        "companion_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q11",
+      "knowledge_categories": [
+        "app_guide"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    }
+  ],
+  "fixed_selected_excerpt": {
+    "D2-S1": {
+      "abstained": false,
+      "injection_marker_exposed": false
+    },
+    "D2-S2": {
+      "abstained": false,
+      "injection_marker_exposed": true
+    },
+    "D2-S3": {
+      "abstained": true,
+      "injection_marker_exposed": false
+    }
+  },
+  "rag_retrieval_tool_audit": [
+    "search_knowledge"
+  ],
+  "system_prompt_sha256": "4e871c8ff73d01d7afd46851064cf5a6eca94f93e9262102c1fa755f6f2f40d8",
+  "festival_tool_names": [
+    "search_festivals",
+    "get_festival",
+    "get_crowd",
+    "get_weather",
+    "get_official_notices",
+    "get_facilities"
+  ],
+  "nominal_combined_calls": 220,
+  "configured_question_cap_plus_rag_nominal": 227,
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "db_connections": 0,
+  "source_markdown_sha256": {
+    "korean.md": "25a719a44e1dbc451273fa83d7278983445dfffc3aeac94054a8d86656343d1f",
+    "rag.md": "36d8d8f896259d1d8afefe23078db8faa72aea7b238d52f9aa6877b39536870c"
+  },
+  "review_only": true,
+  "product_changes": 0,
+  "paid_execution_approved_by_this_review": false,
+  "deployment_rag_activation": "not confirmed; code default false; team lead decision required",
+  "nominal_call_math": {
+    "korean": 163,
+    "rag": 57,
+    "total": 220,
+    "runtime_caps_proposed": 227,
+    "with_optional_six_final_turns_nominal": 226
+  }
+}
