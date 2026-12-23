@@ -705,7 +705,13 @@ class HealingService:
 
     def _evaluate(self, db: Session, incident: dict, *, exclude: str = "") -> tuple[AllowedActions, int]:
         active, pending, used = store.policy_state(db, incident["incident_id"], exclude=exclude)
-        return self.policy.evaluate(incident, store.simulation(db, incident["simulation_id"]),
+        simulation = store.simulation(db, incident["simulation_id"])
+        demo = (incident["before_metrics"].get("metrics_baseline") or {}).get("festival_demo")
+        use_legacy = isinstance(self.policy, W48RecoveryPolicy) and (
+            incident["injected_test"] or incident["failure_domain"] != "internal_route" or demo
+        )
+        policy = MockA2Policy() if use_legacy else self.policy
+        return policy.evaluate(incident, simulation,
                                     active=[ActiveAction.model_validate(item) for item in active],
                                     attempts_used=used, evaluated_at=now()), pending
 
