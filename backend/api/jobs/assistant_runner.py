@@ -45,6 +45,13 @@ class EvidenceReference(BaseModel):
     checked_on: date | None = None
 
 
+class LicenseAttribution(BaseModel):
+    rights_holder: str = Field(min_length=1, max_length=300)
+    license_name: Literal["CC BY 4.0"]
+    license_url: Literal["https://creativecommons.org/licenses/by/4.0/"]
+    adaptation_notice: str = Field(min_length=1, max_length=300)
+
+
 class FestivalEditionEvidence(BaseModel):
     festival_title: str = Field(min_length=1, max_length=300)
     edition_number: int | None = Field(default=None, ge=1, le=999)
@@ -63,6 +70,7 @@ class Evidence(BaseModel):
     source_url: str | None = Field(default=None, max_length=2048)
     source_checked_on: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     references: list[EvidenceReference] | None = Field(default=None, max_length=10)
+    license_attribution: LicenseAttribution | None = None
     festival_edition: FestivalEditionEvidence | None = None
 
 

@@ -15,6 +15,7 @@ from urllib.error import HTTPError
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from agents.a19_plan import build_a19_select_payload
 from agents.healing_model import DEFAULT_MODEL, generate_diagnosis, generate_recovery
@@ -22,10 +23,16 @@ from agents.healing_contract import propose_from_a18
 from agents.roles.diagnosis import diagnose_crowd_failure, diagnose_route_overload
 from api.healing.executor import CrowdTrialProbe, FestivalProviderTrial
 from agents.healing_input import normalize_diagnosis_snapshot
+from api.healing.latency_trial import (
+    DB_LIMIT_MS, LATENCY_SCENARIOS, LATENCY_WINDOW_S, SAMPLES, USER_LIMIT_MS,
+    Action, LatencySandbox, Observation, Phase,
+    choose_latency_recovery, diagnose_latency, verify_latency,
+)
 from api.healing.metrics import MIN_SAMPLES, percentile
 from api.repositories import healing as store
 from api.schemas.healing import CrowdDetectionInput, DetectionInput, RouteMetricInput
 from api.services import healing
+from shared.db.session import user_db_session
 
 _THRESHOLD_MS = 3000
 _WINDOW = timedelta(seconds=10)
@@ -41,7 +48,8 @@ _ROUTE_VALIDATION_WINDOWS = 1
 _ACTIONS = {"duplicate_work": "singleflight_enable", "capacity": "bounded_queue_adjust",
             "crowd_upstream": "valid_cache_serve"}
 TrialScenario = Literal["A1", "A2", "B1", "B2", "B3", "B4", "B5", "C",
-                        "DEMO_A1", "DEMO_A2", "DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2"]
+                        "DEMO_A1", "DEMO_A2", "DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2",
+                        "DEMO_D1", "DEMO_F1"]
 _ROUTE_SCENARIOS = {"A1", "A2", "DEMO_A1", "DEMO_A2"}
 _COMPOUND_SCENARIOS = {"C", "DEMO_C1", "DEMO_C2"}
 _PROVIDER_SCENARIOS = {"DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2"}
@@ -78,18 +86,24 @@ _LOG = logging.getLogger(__name__)
 class TrialTelemetry:
     """One-second request and completion buckets, isolated from incident detection."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, include_current: bool = False) -> None:
         self._lock = Lock()
+        self._include_current = include_current
         self._buckets: dict[datetime, dict] = {}
 
     def record(self, *, offered: int = 0, elapsed_ms: float | None = None, valid: bool = False,
-               provider_ms: float | None = None) -> None:
+               provider_ms: float | None = None, provider_readings: list[dict] | None = None,
+               db_ms: list[float] | None = None) -> None:
         second = datetime.now(timezone.utc).replace(microsecond=0)
         with self._lock:
-            bucket = self._buckets.setdefault(second, {"offered": 0, "elapsed": [], "valid": 0, "provider": []})
+            bucket = self._buckets.setdefault(second, {"offered": 0, "elapsed": [], "valid": 0, "provider": [], "readings": {}, "db": []})
             bucket["offered"] += offered
             if provider_ms is not None:
                 bucket["provider"].append(provider_ms)
+            if provider_readings:
+                bucket["readings"].update((reading["name"], reading) for reading in provider_readings)
+            if db_ms:
+                bucket["db"].extend(db_ms)
             if elapsed_ms is not None:
                 bucket["elapsed"].append(elapsed_ms)
                 bucket["valid"] += int(valid)
@@ -98,18 +112,21 @@ class TrialTelemetry:
                 del self._buckets[next(iter(self._buckets))]
 
     def snapshot(self) -> list[dict]:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        observed_at = datetime.now(timezone.utc)
+        now = observed_at.replace(microsecond=0)
         with self._lock:
             return [
-                {"at": at + timedelta(seconds=1), "rps": bucket["offered"],
+                {"at": min(at + timedelta(seconds=1), observed_at), "rps": bucket["offered"],
                  "mean": sum(elapsed) / len(elapsed) if elapsed else None,
-                 "providers": [{"name": "격리 경로 API", "latency_ms": percentile(bucket["provider"], .95), "valid": True}]
-                 if bucket["provider"] else [],
+                 "providers": list(bucket["readings"].values()) or (
+                     [{"name": "격리 경로 API", "latency_ms": percentile(bucket["provider"], .95), "valid": True}]
+                     if bucket["provider"] else []),
+                 "dbP95": percentile(bucket["db"], .95) if bucket["db"] else None,
                  "p95": percentile(elapsed, .95) if elapsed else None,
                  "success": 100 * bucket["valid"] / len(elapsed) if elapsed else None,
                  "error": 100 * (len(elapsed) - bucket["valid"]) / len(elapsed) if elapsed else None}
                 for at, bucket in sorted(self._buckets.items())
-                if now - timedelta(minutes=15) <= at < now
+                if now - timedelta(minutes=15) <= at and (at < now or self._include_current)
                 for elapsed in [bucket["elapsed"]]
             ]
 
@@ -140,7 +157,7 @@ class LocalRecoveryTrial:
     skip_warning: bool = False
     _warning_cleared: bool = False
     _recovery_hold: str | None = None
-    telemetry: TrialTelemetry = field(default_factory=TrialTelemetry, repr=False)
+    telemetry: TrialTelemetry = field(default_factory=lambda: TrialTelemetry(include_current=True), repr=False)
     request_loop: asyncio.AbstractEventLoop | None = field(default=None, repr=False)
     trial_id: UUID = field(default_factory=uuid4)
     _lock: Lock = field(default_factory=Lock, repr=False)
@@ -154,9 +171,15 @@ class LocalRecoveryTrial:
     _early_warning: dict | None = None
     _status: str = "running"
     _observed_windows: int = 0
+    _latency_events: list[dict] = field(default_factory=list)
+    _latency_diagnosis: str | None = None
+    _latency_strategy: str | None = None
+    _latency_verified: bool = False
 
     @property
     def validation_windows(self) -> int:
+        if self.scenario in LATENCY_SCENARIOS:
+            return 2
         if self.scenario in _ROUTE_SCENARIOS or self.scenario in _COMPOUND_SCENARIOS:
             return _ROUTE_VALIDATION_WINDOWS
         return _VALIDATION_WINDOWS
@@ -164,6 +187,7 @@ class LocalRecoveryTrial:
     def snapshot(self) -> dict:
         with self._lock:
             warning_windows = 0 if self.skip_warning else 2
+            latency_trial = self.scenario in LATENCY_SCENARIOS
             return {
                 "trial_id": self.trial_id,
                 "incident_id": self._incident_id,
@@ -180,16 +204,23 @@ class LocalRecoveryTrial:
                 "released_at": self._released_at,
                 "release_reason": self._release,
                 "series": list(self._series),
-                "threshold_ms": _THRESHOLD_MS,
+                "threshold_ms": USER_LIMIT_MS if latency_trial else _THRESHOLD_MS,
+                "db_threshold_ms": DB_LIMIT_MS if latency_trial else None,
+                "latency_events": list(self._latency_events),
+                "latency_diagnosis": self._latency_diagnosis,
+                "latency_strategy": self._latency_strategy,
+                "latency_verified": self._latency_verified,
                 "validation_windows": self.validation_windows,
                 "observed_windows": self._observed_windows,
-                "required_windows": 3 if self.warning_only else _ROUTE_DETECTION_WINDOWS + warning_windows,
+                "required_windows": (2 if self.warning_only else 2 + warning_windows) if latency_trial
+                                    else 3 if self.warning_only else _ROUTE_DETECTION_WINDOWS + warning_windows,
             }
 
     def pauses_normal_traffic(self) -> bool:
         with self._lock:
             return bool(
-                not self.scenario.startswith(("B", "DEMO_B"))
+                self.scenario not in LATENCY_SCENARIOS
+                and not self.scenario.startswith(("B", "DEMO_B"))
                 and self._release is None
                 and self._injected_at is not None
                 and healing.now() >= self._injected_at
@@ -269,7 +300,26 @@ class LocalRecoveryTrial:
             if row.phase == "fault":
                 self._observed_windows += 1
 
+    async def _observe_local_db(self) -> None:
+        while True:
+            started = perf_counter()
+            try:
+                async with asyncio.timeout(1):
+                    async with user_db_session() as db:
+                        await db.execute(text("SELECT 1"))
+                        latency_ms = (perf_counter() - started) * 1000
+            except (SQLAlchemyError, TimeoutError):
+                pass
+            else:
+                self.telemetry.record(db_ms=[latency_ms])
+            await asyncio.sleep(max(0.1, 1 - (perf_counter() - started)))
+
     def execute(self, actor: UUID) -> None:
+        db_observer = None
+        if (self.request_loop is not None and self.scenario not in LATENCY_SCENARIOS
+                and os.environ.get("APP_ENV") == "local" and os.environ.get("DB_HOST") == "db"
+                and os.environ.get("HEALING_LAB_ENABLED") == "true" and os.environ.get("ROUTE_PROVIDER") == "mock"):
+            db_observer = asyncio.run_coroutine_threadsafe(self._observe_local_db(), self.request_loop)
         try:
             self._run(actor)
         except TrialInterrupted:
@@ -288,6 +338,9 @@ class LocalRecoveryTrial:
             self._finish_injection("completed")
             with self._lock:
                 self._status = "completed"
+        finally:
+            if db_observer is not None:
+                db_observer.cancel()
 
     def _run_async(self, coroutine):
         # Scoped ASGI requests share the API's async DB pool. Use its owning loop.
@@ -299,6 +352,17 @@ class LocalRecoveryTrial:
         return self._run_async(_sample_requests(**options))
 
     def _run(self, actor: UUID) -> None:
+        if self.scenario in LATENCY_SCENARIOS:
+            self._run_latency_demo()
+            return
+        if not self.skip_warning:
+            self._check_active()
+            if self.scenario in _PROVIDER_SCENARIOS:
+                probe = FestivalProviderTrial(route_switch=self.scenario in {"DEMO_B1", "DEMO_C1"})
+                observed = self._run_async(probe.observe(fault="normal"))
+                self.telemetry.record(provider_readings=observed["providers"])
+            self._sample(recovered=False, duplicate=self.duplicate, offered=1,
+                         telemetry=self.telemetry, min_valid=0)
         first_window = _next_window(healing.now())
         measure_route_baseline = self.scenario in _ROUTE_SCENARIOS and not self.skip_warning
         start = first_window + _WINDOW if measure_route_baseline else first_window
@@ -427,6 +491,101 @@ class LocalRecoveryTrial:
             ),
         )
 
+    def _latency_event(self, note: str) -> None:
+        with self._lock:
+            self._latency_events.append({"at": healing.now(), "note": note})
+
+    def _run_latency_demo(self) -> None:
+        sandbox = LatencySandbox(self.scenario)
+        provider_probe = FestivalProviderTrial(route_switch=True)
+        interval = timedelta(seconds=LATENCY_WINDOW_S)
+
+        async def observe_provider() -> list[dict]:
+            observation = await provider_probe.observe(fault="normal")
+            readings = [{**point, "name": "격리 기준 API"} for point in observation["providers"]]
+            self.telemetry.record(provider_readings=readings)
+            return readings
+
+        async def observe_window(phase: Phase, action: Action | None) -> tuple[Observation, list[dict]]:
+            observed, providers = await asyncio.gather(sandbox.observe(phase, action), observe_provider())
+            return observed, providers
+
+        def sample(phase: Phase, bucket: str, action: Action | None = None) -> Observation:
+            self._check_active()
+            start = healing.now()
+            self.telemetry.record(offered=SAMPLES)
+            observed, providers = self._run_async(observe_window(phase, action))
+            self.telemetry.record(db_ms=observed.db_ms)
+            for elapsed, result in zip(observed.user_ms, observed.outcomes):
+                self.telemetry.record(elapsed_ms=elapsed, valid=result == sandbox.expected)
+            self._wait_until(start + interval)
+            with self._lock:
+                self._series.append({
+                    "at": start, "phase": bucket, "p95_ms": observed.user_p95,
+                    "db_p95_ms": observed.db_p95, "mean_ms": sum(observed.user_ms) / len(observed.user_ms),
+                    "offered_requests": len(observed.outcomes), "window_seconds": LATENCY_WINDOW_S,
+                    "valid_rate": sum(item == sandbox.expected for item in observed.outcomes) / len(observed.outcomes),
+                    "error_rate": 0, "provider_calls": len(providers), "peak": len(observed.outcomes), "providers": providers,
+                })
+                if bucket == "fault":
+                    self._observed_windows += 1
+            return observed
+
+        baseline = sample("normal", "baseline")
+        with self._lock:
+            self._injected_at = healing.now()
+            self._expires_at = self._injected_at + timedelta(seconds=self.duration_s)
+        if not self.skip_warning:
+            sample("warning", "fault")
+            warning = sample("warning", "fault")
+            if warning.user_p95 > baseline.user_p95 + 80:
+                with self._lock:
+                    self._early_warning = {"at": healing.now(), "from_p95_ms": baseline.user_p95,
+                                           "p95_ms": warning.user_p95}
+            if self.warning_only:
+                normal = sample("normal", "baseline")
+                with self._lock:
+                    self._warning_cleared = bool(self._early_warning) and verify_latency(
+                        normal, sandbox.expected, verify_db=True,
+                    )
+                return
+
+        windows = [sample("fault", "fault"), sample("fault", "fault")]
+        cause = diagnose_latency(windows)
+        if cause is None:
+            with self._lock:
+                self._recovery_hold = "cause_uncertain"
+            raise RuntimeError("Latency cause did not validate")
+        self._latency_event("detected")
+        with self._lock:
+            self._latency_diagnosis = (
+                "사용자 응답과 DB 조회 시간이 두 관측 구간에서 함께 늘었어요."
+                if cause == "database" else "사용자 응답만 느려졌고 모의 DB 조회는 정상이에요."
+            )
+        self._latency_event("diagnosis_recorded")
+        action = choose_latency_recovery(cause, cache_ready=sandbox.cache_ready)
+        if action is None:
+            with self._lock:
+                self._recovery_hold = "invalid_policy"
+            raise RuntimeError("No allowed recovery for the latency trial")
+        with self._lock:
+            self._latency_strategy = (
+                "검증된 최근 취향 캐시 적용" if action == "verified_local_cache" else "격리 대체 워커 전환"
+            )
+        self._latency_event("reserved")
+        self._latency_event("applied")
+        mitigated = sample("fault", "after_action", action)
+        if not verify_latency(mitigated, sandbox.expected, verify_db=cause != "database"):
+            raise RuntimeError("Local mitigation did not restore the expected result")
+
+        # Remove the injected delay and temporary strategy, then confirm the direct path.
+        normal = sample("normal", "after_action")
+        if not verify_latency(normal, sandbox.expected, verify_db=True):
+            raise RuntimeError("Direct latency path is not healthy")
+        self._latency_event("validated")
+        with self._lock:
+            self._latency_verified = True
+
     def _run_provider_demo(self, actor: UUID, start: datetime, simulation_id: str) -> None:
         switch = self.scenario in {"DEMO_B1", "DEMO_C1"}
         compound = self.scenario.startswith("DEMO_C")
@@ -434,6 +593,7 @@ class LocalRecoveryTrial:
 
         async def measure(fault, action):
             observed = await probe.observe(fault=fault, action=action)
+            self.telemetry.record(provider_readings=observed["providers"])
             offered = _OFFERED if compound and fault == "stop" else _DEMO_BASELINE_REQUESTS
             routes = await _sample_requests(
                 recovered=compound and action is not None, duplicate=False, offered=offered,
@@ -552,15 +712,25 @@ class LocalRecoveryTrial:
         compound = self.scenario == "C"
         probe = CrowdTrialProbe("B2" if compound else self.scenario, transient=self.scenario == "B2")
         self._run_async(probe.warm())
+
+        def record_provider(observation: dict) -> None:
+            self.telemetry.record(provider_readings=[{
+                "name": "격리 혼잡 정보 API",
+                "latency_ms": observation["latency_ms"],
+                "valid": observation["valid"] and not observation["signal"],
+                "signal": observation["signal"],
+            }])
         if not self.skip_warning:
             probe.fault_active = False
             self._wait_until(start)
             baseline = self._run_async(probe.observe())
+            record_provider(baseline)
             self._wait_until(start + _WINDOW)
             self._observe(_crowd_metric(start, "fault", baseline), samples=[baseline["latency_ms"]])
             start += _WINDOW
             probe.fault_active = True
             observation = self._run_async(probe.observe())
+            record_provider(observation)
             self._wait_until(start + _WINDOW)
             self._observe(_crowd_metric(start, "fault", observation), observation["signal"],
                               samples=[observation["latency_ms"]])
@@ -571,6 +741,7 @@ class LocalRecoveryTrial:
             if self.warning_only:
                 probe.fault_active = False
                 recovered = self._run_async(probe.observe())
+                record_provider(recovered)
                 self._check_active()
                 self._observe(_crowd_metric(start, "fault", recovered), recovered["signal"],
                               samples=[recovered["latency_ms"]])
@@ -606,6 +777,7 @@ class LocalRecoveryTrial:
             else:
                 observation = self._run_async(probe.observe())
                 row = _crowd_metric(at, "fault", observation)
+            record_provider(observation)
             fault.append(row)
             self._wait_until(end)
             signals.append(observation["signal"])

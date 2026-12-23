@@ -123,7 +123,7 @@ function LiveMonitoring({ controls }: { controls?: ReactNode }) {
 
 type ActionCounts = Partial<Record<"retry_calls" | "blocked_calls" | "half_open_probes" | "half_open_failures", number>>;
 type EarlyWarning = { at: string; from_p95_ms?: number; p95_ms?: number; signal?: string; lead_seconds?: number };
-type TrialPoint = { at: string; phase: "baseline" | "fault" | "after_action"; p95_ms: number | null;
+type TrialPoint = { at: string; phase: "baseline" | "fault" | "after_action"; p95_ms: number | null; db_p95_ms?: number | null;
   offered_requests?: number; window_seconds?: number; error_rate?: number; mean_ms?: number | null;
   providers?: MonitoringPoint["providers"];
   valid_rate: number; provider_calls: number; peak: number; signal?: string | null; action_counts?: ActionCounts };
@@ -133,6 +133,7 @@ type TrialState = {
   traffic_active?: boolean;
   traffic_failed?: boolean;
   normal_points?: MonitoringPoint[];
+  trial_points?: MonitoringPoint[];
   trial: {
     trial_id: string;
     status: "running" | "completed" | "failed" | "stopped" | "expired";
@@ -143,6 +144,11 @@ type TrialState = {
     required_windows: number;
     validation_windows: number;
     threshold_ms: number;
+    db_threshold_ms?: number | null;
+    latency_events?: { at: string; note: string }[];
+    latency_diagnosis?: string | null;
+    latency_strategy?: string | null;
+    latency_verified?: boolean;
     early_warning?: EarlyWarning | null;
     warning_only?: boolean;
     skip_warning?: boolean;
@@ -197,6 +203,8 @@ const demoTypes = {
   DEMO_B2: "B-2. 혼잡 정보 API 일부 장애",
   DEMO_C1: "C-1. 귀가 요청 폭주 + 주 길찾기 API 장애",
   DEMO_C2: "C-2. 귀가 요청 폭주 + 혼잡 정보 API 일부 장애",
+  DEMO_D1: "D-1. 사용자 응답 지연",
+  DEMO_F1: "F-1. DB 응답 지연",
 } as const;
 const demoPreviews = {
   DEMO_A1: "동시 처리 제한 후 같은 부하에서 경로 응답이 회복되는지 확인해요.",
@@ -205,6 +213,8 @@ const demoPreviews = {
   DEMO_B2: "실패한 정보원 하나를 제외하고 남은 두 정보의 응답을 확인해요.",
   DEMO_C1: "귀가 요청 폭주 속에서 처리량을 제한하고 대체 길찾기 API로 전환해요.",
   DEMO_C2: "귀가 요청 폭주 속에서 처리량을 제한하고 사용 가능한 혼잡 정보만 확인해요.",
+  DEMO_D1: "격리 챗봇 요청의 처리 대기 지연을 관측하고 대체 워커를 검증해요.",
+  DEMO_F1: "격리 회원 취향 조회를 지연시켜 최근 취향 캐시와 직접 조회를 검증해요.",
 } as const;
 
 const faultTypes = {
@@ -254,9 +264,9 @@ function countRecentRequests(points: MonitoringPoint[]): TrafficCount[] {
 }
 
 function completedTrafficBuckets(
-  normal: MonitoringPoint[], series: TrialPoint[], now: number, trialStart?: string | null, trialEnd?: string | null,
+  normal: MonitoringPoint[], series: TrialPoint[], now: number, trialStart?: string | null, trialEnd?: string | null, bucketSeconds = trafficBucketSeconds,
 ): TrafficBucket[] {
-  const interval = trafficBucketSeconds * 1000;
+  const interval = bucketSeconds * 1000;
   const from = trialStart ? Date.parse(trialStart) : Infinity;
   const to = trialEnd ? Date.parse(trialEnd) : Infinity;
   const counts = new Map<number, number>();
@@ -267,7 +277,7 @@ function completedTrafficBuckets(
     counts.set(end, (counts.get(end) ?? 0) + point.rps);
   }
   for (const point of series) {
-    if (point.offered_requests == null || (point.window_seconds ?? trafficBucketSeconds) !== trafficBucketSeconds) continue;
+    if (point.offered_requests == null || (point.window_seconds ?? bucketSeconds) !== bucketSeconds) continue;
     const end = Date.parse(point.at) + interval;
     if (end <= now && (point.phase !== "baseline" || !counts.has(end))) counts.set(end, point.offered_requests);
   }
@@ -316,28 +326,33 @@ function LocalRecoveryTrialCard() {
     }
   }
   const running = trial?.status === "running";
-  const events = incident?.status_history ?? [];
+  const events = incident?.status_history ?? trial?.latency_events ?? [];
   const recordedSteps = events.flatMap(event => {
     const step = trialSteps.find(item => item.event === event.note);
     return step ? [step] : [];
   }).filter((step, index, steps) => steps.findIndex(item => item.event === step.event) === index);
+  const compoundCrowdTrial = trial?.scenario === "DEMO_C2" || trial?.scenario === "C";
+  const databaseTrial = trial?.scenario === "DEMO_F1";
+  const latencyTrial = databaseTrial || trial?.scenario === "DEMO_D1";
   const routeTrial = ["A1", "A2", "DEMO_A1", "DEMO_A2", "C", "DEMO_C1", "DEMO_C2"].some(item => item === displayedScenario);
   const warningOnlyRequested = flow === "warning";
   const warningOnlyTrial = trial?.warning_only ?? warningOnlyRequested;
   const activeStep = running ? recordedSteps.at(-1) : undefined;
   const plan = incident?.recovery_plans.filter(plan => plan.action && plan.policy_verdict === "allowed").at(-1);
   const cacheRecovery = incident?.final_mode === "valid_cache";
-  const diagnosisSummary = incident?.diagnosis?.hypotheses?.find((value): value is string => typeof value === "string");
+  const diagnosisSummary = trial?.latency_diagnosis ?? incident?.diagnosis?.hypotheses?.find((value): value is string => typeof value === "string");
   const series = trial?.series ?? [];
   const useRules = scenario === "A1" || scenario.startsWith("DEMO_") || warningOnlyRequested;
   const modelUnavailable = Boolean(scenario && !useRules && !trialResource.result?.data?.model_available);
   const warning = trial?.early_warning;
   const recordedWarning = incident?.metrics_before.early_warning ?? warning;
   const waitingForInjection = running && (!trial.injected_at || Date.parse(trial.injected_at) > Date.now());
-  const observing = Boolean(running && !waitingForInjection && !trial?.release_reason && !trial?.incident_id && !trial?.warning_cleared);
+  const observing = Boolean(running && !waitingForInjection && !trial?.release_reason && !recordedSteps.length && !trial?.incident_id && !trial?.warning_cleared);
   const latest = series.at(-1);
-  const threshold = routeTrial ? trial?.threshold_ms : undefined;
-  const thresholdExceeded = !warningOnlyTrial && latest?.p95_ms != null && threshold != null && latest.p95_ms > threshold;
+  const threshold = routeTrial || latencyTrial ? trial?.threshold_ms : undefined;
+  const detectionThreshold = databaseTrial ? trial?.db_threshold_ms : threshold;
+  const detectionValue = databaseTrial ? latest?.db_p95_ms : latest?.p95_ms;
+  const thresholdExceeded = !warningOnlyTrial && detectionValue != null && detectionThreshold != null && detectionValue > detectionThreshold;
   const warningActive = observing && !trial?.skip_warning && !thresholdExceeded;
   const detectingFault = observing && (trial?.skip_warning || thresholdExceeded);
   // The current local trial measures two windows before evaluating the warning.
@@ -347,7 +362,7 @@ function LocalRecoveryTrialCard() {
   const after = series.filter(point => point.phase === "after_action").at(-1);
   const validationCount = series.filter(point => point.phase === "after_action").length;
   const validationResult = incident?.recovery_attempts.filter(attempt => attempt.validated_at).at(-1)?.validation_result;
-  const order = plan?.action ? strategies.find(strategy => strategy.action === plan.action)?.title ?? label(plan.action, actions) : undefined;
+  const order = trial?.latency_strategy ?? (plan?.action ? strategies.find(strategy => strategy.action === plan.action)?.title ?? label(plan.action, actions) : undefined);
   const baseline = series.filter(point => point.phase === "baseline").at(-1);
   const applied = events.filter(event => event.note === "applied").at(-1);
   const trialStart = series[0]?.at ?? trial?.injected_at;
@@ -357,33 +372,36 @@ function LocalRecoveryTrialCard() {
     : null;
   const rateChange = before && after ? (after.valid_rate - before.valid_rate) * 100 : null;
   const resultLabel = trial?.warning_cleared ? "조짐 후 정상화"
+    : trial?.latency_verified ? "정상 운영"
     : incident?.final_mode === "normal_recovered" ? "장애 후 정상화"
     : incident?.final_mode ? label(incident.final_mode, outcomes)
     : trial?.release_reason ? releaseLabels[trial.release_reason] : "결과 대기 중";
-  const restored = incident?.final_mode === "normal_recovered" || Boolean(trial?.warning_cleared);
-  const completedSeconds = incident?.closed_at
-    ? Math.max(0, Math.round((Date.parse(incident.closed_at) - Date.parse(incident.detected_at)) / 1000))
+  const restored = incident?.final_mode === "normal_recovered" || Boolean(trial?.warning_cleared || trial?.latency_verified);
+  const detectedAt = incident?.detected_at ?? trial?.latency_events?.find(event => event.note === "detected")?.at;
+  const completedSeconds = completedAt && detectedAt
+    ? Math.max(0, Math.round((Date.parse(completedAt) - Date.parse(detectedAt)) / 1000))
     : null;
   const chartEvents: MonitoringEvent[] = [];
   if (trial?.injected_at) chartEvents.push({
     at: trial.injected_at, label: "장애 주입", stage: trial.skip_warning ? "injected" : "warning",
   });
-  if (trial?.injected_at && threshold != null && !warningOnlyTrial) {
-    const phaseEnd = incident?.detected_at ?? completedAt;
+  if (trial?.injected_at && detectionThreshold != null && !warningOnlyTrial) {
+    const phaseEnd = detectedAt ?? completedAt;
     const nextStageAt = phaseEnd ? Date.parse(phaseEnd) : Infinity;
     const injectedAt = Date.parse(trial.injected_at);
     let exceeded = false;
     for (const point of series) {
       const at = Date.parse(point.at) + (point.window_seconds ?? trafficBucketSeconds) * 1000;
-      if (point.phase !== "fault" || at <= injectedAt || at >= nextStageAt || point.p95_ms == null) continue;
-      const over = point.p95_ms > threshold;
+      const value = databaseTrial ? point.db_p95_ms : point.p95_ms;
+      if (point.phase !== "fault" || at <= injectedAt || at >= nextStageAt || value == null) continue;
+      const over = value > detectionThreshold;
       if (over === exceeded) continue;
       const stage = over ? "threshold" : trial.skip_warning ? "injected" : "warning";
       chartEvents.push({ at: new Date(at).toISOString(), label: over ? "임계값 초과" : "임계값 이하", stage });
       exceeded = over;
     }
   }
-  if (incident?.detected_at) chartEvents.push({ at: incident.detected_at, label: "장애 감지", stage: "fault" });
+  if (detectedAt) chartEvents.push({ at: detectedAt, label: "장애 감지", stage: "fault" });
   const applications = events.filter(event => event.note === "applied");
   let waitingForValidation = false;
   for (const [index, application] of applications.entries()) {
@@ -399,38 +417,78 @@ function LocalRecoveryTrialCard() {
     if (validation) chartEvents.push({ at: validation.at, label: "복구 재검증", stage: "recovery" });
     else if (!phaseEnd && running) waitingForValidation = true;
   }
+  const userLatencyEvents: MonitoringEvent[] | undefined = compoundCrowdTrial ? [] : undefined;
+  if (userLatencyEvents && threshold != null) {
+    const detectedTime = detectedAt ? Date.parse(detectedAt) : Infinity;
+    let over = false;
+    for (const point of series) {
+      if (point.p95_ms == null) continue;
+      const at = Date.parse(point.at) + (point.window_seconds ?? trafficBucketSeconds) * 1000;
+      const exceeds = point.phase !== "baseline" && point.p95_ms > threshold;
+      if (exceeds === over) continue;
+      userLatencyEvents.push({
+        at: new Date(at).toISOString(),
+        label: exceeds ? "임계값 초과" : "임계값 이하",
+        stage: exceeds ? "threshold" : "normal",
+      });
+      over = exceeds;
+    }
+    const eventsAtDetection = userLatencyEvents.filter(event => Date.parse(event.at) <= detectedTime);
+    if (detectedAt && eventsAtDetection.at(-1)?.stage === "threshold") {
+      userLatencyEvents.push({ at: detectedAt, label: "장애 감지", stage: "fault" });
+    }
+  }
   const normalPoints = monitoring?.normal_points ?? [];
+  const currentTime = Date.now();
+  const completedWindowEnd = series.reduce((latestEnd, point) => {
+    const end = Date.parse(point.at) + (point.window_seconds ?? trafficBucketSeconds) * 1000;
+    return end <= currentTime ? Math.max(latestEnd, end) : latestEnd;
+  }, -Infinity);
+  const observedTrialPoints = trial && trial.trial_id === latestTrial?.trial_id ? monitoring?.trial_points ?? [] : [];
+  const previewPoints = running ? observedTrialPoints.filter(point => Date.parse(point.at) > completedWindowEnd) : [];
+  const observeLocalDatabase = Boolean(trial && !latencyTrial);
+  const firstPreviewTime = previewPoints[0]?.at;
+  const previewHasObservations = previewPoints.some(point =>
+    point.p95 != null || point.dbP95 != null || Boolean(point.providers?.length));
+  const previewRequestCount = previewPoints.reduce((total, point) => total + (point.rps ?? 0), 0);
+  const previewTraffic = firstPreviewTime && previewRequestCount > 0 ? {
+    at: new Date(Math.max(completedWindowEnd, Date.parse(firstPreviewTime) - 1000)).toISOString(),
+    count: previewRequestCount,
+  } : undefined;
   const trafficStart = trial?.injected_at ?? trialStart;
   if (completedAt) {
-    const stage = trial?.warning_cleared ? "warning_cleared" : restored ? "restored" : "ended";
+    const stage = trial?.latency_verified ? "normal" : trial?.warning_cleared ? "warning_cleared" : restored ? "restored" : "ended";
     chartEvents.push({ at: completedAt, label: resultLabel, stage });
     const closedAt = Date.parse(completedAt);
     const resumed = normalPoints.find(point => Date.parse(point.at) - 1000 >= closedAt &&
       point.rps != null && point.rps > 0 && point.success === 100 && point.p95 != null && point.p95 <= (threshold ?? 3000));
-    if (resumed) chartEvents.push({ at: resumed.at, label: "정상 운영", stage: "normal" });
+    if (resumed && !latencyTrial) chartEvents.push({ at: resumed.at, label: "정상 운영", stage: "normal" });
   }
-  const chartPoints: MonitoringPoint[] = normalPoints
+  // Route baseline measurements and the latency fixture measure different request paths.
+  const chartPoints: MonitoringPoint[] = latencyTrial ? [] : normalPoints
     .filter(point => !trafficStart || Date.parse(point.at) <= Date.parse(trafficStart) ||
       (completedAt != null && Date.parse(point.at) > Date.parse(completedAt)))
     .map(point => ({ ...point, intervalSeconds: 1 }));
-  const trafficCounts = routeTrial ? undefined : countRecentRequests(normalPoints);
-  const trafficBuckets = routeTrial
-    ? completedTrafficBuckets(normalPoints, series, Date.now(), trafficStart, completedAt)
-    : undefined;
+  const useTrafficBuckets = routeTrial || Boolean(trial);
+  const trafficCounts = useTrafficBuckets ? undefined : countRecentRequests(normalPoints);
+  const latencyBucketSeconds = series[0]?.window_seconds ?? 4;
+  const trafficBuckets = latencyTrial
+    ? completedTrafficBuckets([], series, currentTime, trialStart, completedAt, latencyBucketSeconds)
+    : useTrafficBuckets ? completedTrafficBuckets(normalPoints, series, currentTime, trafficStart ?? previewTraffic?.at, completedAt) : undefined;
   for (const point of series) {
     const seconds = point.window_seconds ?? 10;
     chartPoints.push({
       at: new Date(Date.parse(point.at) + seconds * 1000).toISOString(),
       intervalSeconds: seconds,
       rps: point.offered_requests == null ? null : point.offered_requests / seconds,
-      mean: point.mean_ms ?? null, p95: point.p95_ms, providers: point.providers, success: point.valid_rate * 100,
+      mean: point.mean_ms ?? null, p95: point.p95_ms, dbP95: point.db_p95_ms, providers: point.providers, success: point.valid_rate * 100,
       error: point.error_rate == null ? null : point.error_rate * 100,
       freshness: point.signal === "stale" ? "오래된 관측 감지" : undefined,
     });
   }
-  const followTrialClock = running || trafficActive;
+  const followTrialClock = running || (!latencyTrial && trafficActive);
   const trialEnd = completedAt && !followTrialClock
-    ? new Date(Math.min(Date.now(), Date.parse(completedAt) + 12000)).toISOString()
+    ? new Date(Math.min(currentTime, Date.parse(completedAt) + (latencyTrial ? 0 : 12000))).toISOString()
     : new Date().toISOString();
   const switchView = monitoring?.available && <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" aria-label="모니터링 데이터 선택">
     {([{ mode: "live", name: "운영" }, { mode: "trial", name: "격리 시험" }] as const).map(({ mode, name }) =>
@@ -496,12 +554,15 @@ function LocalRecoveryTrialCard() {
       {monitorView === "live" ? <LiveMonitoring controls={switchView} /> : monitoring?.available && <ServiceMonitoringCharts
         key={trial?.trial_id ?? "normal"}
         title="격리 시험 지표 · 모의 공급원"
-        windowSeconds={trafficBucketSeconds}
+        windowSeconds={latencyTrial ? latencyBucketSeconds : trafficBucketSeconds}
         followClock={followTrialClock}
         to={trialEnd}
-        trialStart={trialStart}
+        trialStart={trialStart ?? (latencyTrial ? previewTraffic?.at : undefined)}
+        fitTrialRange={latencyTrial}
         showTrafficStages={!trial || routeTrial}
+        latencyFaultMetric={databaseTrial ? "db" : latencyTrial ? "p95" : undefined}
         threshold={threshold}
+        dbThreshold={trial?.db_threshold_ms}
         activeCount={trial?.incident_id && !incident?.closed_at && (running || incident) ? 1 : 0}
         activeLabel={running && !completedAt ? faultTypes[trial.scenario] : completedAt ? resultLabel : "진행 중 시험 사건 없음"}
         comparison={{
@@ -510,8 +571,9 @@ function LocalRecoveryTrialCard() {
           success: after && before ? before.valid_rate * 100 : null,
         }}
         notice={trialResource.result?.error ?? (monitoring.traffic_failed ? "정상 시험 요청 수집에 실패했습니다." :
-          completedAt ? resultLabel : waitingForValidation ? "재검증 대기 · 다음 관측값 수집 중"
-            : waitingForInjection ? "장애 주입 대기 · 다음 10초 구간에 시작"
+          completedAt ? resultLabel : waitingForValidation ? "재검증 대기 · 다음 관측값 확인 중"
+            : waitingForInjection && previewHasObservations ? "정상 기준선 · 장애 주입 대기"
+            : waitingForInjection ? "첫 정상 관측값 대기 중"
             : running ? "격리 시험 관측 중"
             : trafficActive ? "정상 요청 관측 중 · 최대 15분" : "정상 시험 요청을 시작하면 기준선을 볼 수 있습니다.")}
         controls={<>{switchView}<button type="button" className={compactButton} disabled={trafficBusy}
@@ -519,9 +581,15 @@ function LocalRecoveryTrialCard() {
           <button type="button" className={compactButton} aria-label="시험 지표 새로고침"
             onClick={() => { trialResource.reload(); detail.reload(); }}><RotateCcw size={14} /></button></>}
         events={chartEvents}
+        userLatencyEvents={userLatencyEvents}
+        showCrowdProviderErrors={compoundCrowdTrial}
+        databasePoints={observeLocalDatabase ? observedTrialPoints.filter(point => point.dbP95 != null) : undefined}
+        collectingFirstSample={Boolean(running && !series.length)}
         points={chartPoints}
+        previewPoints={previewPoints}
         trafficCounts={trafficCounts}
         trafficBuckets={trafficBuckets}
+        pendingTraffic={previewTraffic}
       />}
       <section aria-label="장애 주입 제어" className={dashboardPanel}>
         <div className="flex flex-wrap items-center gap-2">
@@ -640,8 +708,8 @@ function LocalRecoveryTrialCard() {
               : thresholdExceeded ? "임계값 초과 · 장애 확인 중" : "장애 감지 기준 확인 중"}
           </p>
           <p className="mt-1">
-            {waitingForValidation ? "복구 조치를 적용했어요. 다음 10초 관측 구간의 결과를 기다리고 있어요."
-              : waitingForInjection ? "다음 10초 구간에 장애 요청을 시작해요."
+            {waitingForValidation ? "복구 조치를 적용했어요. 다음 관측 구간의 결과를 기다리고 있어요."
+              : waitingForInjection ? "다음 관측 구간에 장애 요청을 시작해요."
               : activeStep?.event === "detected" ? "관측 결과가 장애 감지 기준을 충족해 서버가 사건을 기록했어요."
               : activeStep?.event === "diagnosis_recorded" ? diagnosisSummary ?? "수집한 기록을 바탕으로 원인을 확인했어요."
               : activeStep?.event === "reserved" ? order ? order + " 전략을 선택했어요." : "복구 전략을 선택했어요."
@@ -686,7 +754,7 @@ function LocalRecoveryTrialCard() {
                 {incident.detection?.route_p95_ms != null && <li className="flex gap-1.5"><Check size={14} className="mt-0.5 shrink-0 text-slate-500" />
                   감지 시 p95 {formatLatency(incident.detection.route_p95_ms)}</li>}
                 {!diagnosisSummary && incident.detection?.route_p95_ms == null && <li>진단 기록이 저장됐습니다.</li>}
-              </ul> : <p className="text-xs text-slate-600">{incident ? "원인을 분석하고 있습니다." : "장애가 감지되면 원인이 표시됩니다."}</p>}
+              </ul> : <p className="text-xs text-slate-600">{diagnosisSummary ?? (incident ? "원인을 분석하고 있습니다." : "장애가 감지되면 원인이 표시됩니다.")}</p>}
             </div>
             <div className="space-y-2 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
               <h3 className="flex items-center gap-2 text-sm font-extrabold"><Zap size={16} className="text-emerald-700" />복구 전략</h3>
@@ -726,9 +794,9 @@ function LocalRecoveryTrialCard() {
               change={latencyChange} lowerIsBetter />
             <ResultMetric title="유효 응답률" before={formatRate(before?.valid_rate)} after={formatRate(after?.valid_rate)}
               change={rateChange} changeUnit="%p" />
-            <ResultMetric title={trial?.scenario === "A2" || trial?.scenario === "C" ? "공급원 최대 동시 처리 수" : "모의 공급원 호출 수"}
+            {latencyTrial ? <ResultMetric title="DB 응답 시간 P95" before={formatLatency(before?.db_p95_ms)} after={formatLatency(after?.db_p95_ms)} /> : <ResultMetric title={trial?.scenario === "A2" || trial?.scenario === "C" ? "공급원 최대 동시 처리 수" : "모의 공급원 호출 수"}
               before={String((trial?.scenario === "A2" || trial?.scenario === "C" ? before?.peak : before?.provider_calls) ?? "—")}
-              after={String((trial?.scenario === "A2" || trial?.scenario === "C" ? after?.peak : after?.provider_calls) ?? "—")} />
+              after={String((trial?.scenario === "A2" || trial?.scenario === "C" ? after?.peak : after?.provider_calls) ?? "—")} />}
             <div className="border-l border-slate-200 pl-3">
               <dt className="text-xs text-slate-600">감지부터 검증 종료까지</dt>
               <dd className="mt-1 text-sm font-extrabold tabular-nums">{completedSeconds == null ? "—" :

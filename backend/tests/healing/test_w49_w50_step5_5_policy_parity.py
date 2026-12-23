@@ -95,3 +95,24 @@ def test_http_a18_a19_and_worker_claim_share_policy_on_disposable_db(isolated_he
         assert blocked.status_code == 409
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_admin_demo_policy_remains_available(monkeypatch):
+    incident = _sample_incident()
+    incident["status"] = "open"
+    incident["injected_test"] = True
+    incident["simulation_id"] = "sim_demo"
+    incident["failure_domain"] = "crowd_upstream"
+    incident["before_metrics"]["metrics_baseline"] = {"festival_demo": "DEMO_B1"}
+    incident["before_metrics"]["detection"]["failures"] = {"server_error": 2}
+
+    @contextmanager
+    def transaction(*, read_only=False):
+        yield object()
+
+    monkeypatch.setattr(healing.store, "transaction", transaction)
+    monkeypatch.setattr(healing, "_require_incident", lambda db, incident_id: incident)
+    monkeypatch.setattr(healing.store, "policy_state", lambda db, incident_id, exclude="": ([], 0, 0))
+    monkeypatch.setattr(healing.store, "simulation", lambda db, simulation_id: {"code_version": "festival-provider-demo"})
+    allowed = healing.healing_service.allowed_actions(incident["incident_id"])
+    assert "fallback_provider_switch" in [item.action for item in allowed.allowed]

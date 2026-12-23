@@ -1,0 +1,66 @@
+{
+  "test_scope": "isolated-postgres; fixed embeddings and deterministic selection",
+  "document_key": "app-guide-source-supplement-ko",
+  "pdf_sha256": "b47899cc423bf60f60e2d5aee4c061ad3a94c03714627d512cafc1b93b197aa2",
+  "app_guide_version": "k05-review-aed202a1",
+  "production_approval": false,
+  "approval": {
+    "action": "approve",
+    "actor_recorded": true,
+    "actor_role": "operator_fixture",
+    "event_at": "2026-12-23T01:52:24.213021+00:00",
+    "approved_at": "2026-12-23T01:52:24.215481+00:00",
+    "recheck_at": "2027-06-10T15:00:00+00:00"
+  },
+  "wrong_app_version": "withheld",
+  "sections": {
+    "K05-04": {
+      "answer": "로그인한 뒤 마이페이지의 회원 탈퇴에서 탈퇴하기를 선택하세요. 현재 비밀번호를 입력하고 탈퇴 동의 내용을 확인한 뒤 회원 탈퇴 확인을 누르면 돼요. 탈퇴 후 데이터 처리 기준은 서비스 안내를 확인하세요.",
+      "references": [
+        {
+          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/frontend/src/features/accounts/profile/MeView.tsx#L480-L538",
+          "title": "놀다가 · 마이페이지 회원 탈퇴 화면",
+          "publisher": "놀다가",
+          "checked_on": "2026-12-22"
+        },
+        {
+          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2871",
+          "title": "놀다가 · A80 회원 탈퇴 API 계약",
+          "publisher": "놀다가",
+          "checked_on": "2026-12-22"
+        }
+      ],
+      "a06": "answered"
+    },
+    "K05-06": {
+      "answer": "축제 지도의 혼잡도 범례는 여유, 보통, 약간 붐빔, 붐빔으로 표시돼요. 서울시 관측 구역의 혼잡 정보를 보여 주므로 방문 전 관측 시각과 해당 구역을 확인하세요. 현장 통제 안내는 별도로 확인하세요.",
+      "references": [
+        {
+          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/frontend/src/features/festivals/map/FestivalMapView.tsx#L61-L68",
+          "title": "놀다가 · 축제 지도 혼잡도 범례",
+          "publisher": "놀다가",
+          "checked_on": "2026-12-22"
+        },
+        {
+          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L243",
+          "title": "놀다가 · A96 혼잡 지도 제공 범위",
+          "publisher": "놀다가",
+          "checked_on": "2026-12-22"
+        }
+      ],
+      "a06": "answered"
+    },
+    "K05-14": {
+      "answer": "현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다.",
+      "references": [],
+      "a06": "withheld"
+    }
+  },
+  "source_commit": {
+    "yejin": "0710a0b6",
+    "deployment_branch_main": "aed202a1",
+    "actual_aws_runtime": "not_queried"
+  },
+  "feature_regressions_passed": 5,
+  "a85_a06_actual_excerpt_tests_passed": 1
+}
