@@ -3591,21 +3591,21 @@
         },
         "S05": {
           "title": "놀다가 · A49 차단 시 1:1 채팅방과 공동 동행방 처리 계약",
-          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2590-L2591",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2591",
+          "status": "2026-12-23 팀 공개 계약 대조",
+          "license_status": "team_authored_link_only"
         },
         "S06": {
           "title": "놀다가 · 차단 시 친구 관계와 1:1 채팅방 처리 구현",
-          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/backend/api/repositories/friends.py#L199-L217",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/backend/api/repositories/friends.py#L199-L213",
+          "status": "2026-12-23 팀 공개 구현 대조",
+          "license_status": "team_authored_link_only"
         },
         "S07": {
-          "title": "놀다가 · 채팅방 나가기 화면",
-          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/frontend/src/features/community/chats/ChatRoomView.tsx#L630-L651",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "title": "놀다가 · 공동 동행방의 일반 채팅방 나가기 제외",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/frontend/src/features/community/chats/ChatRoomView.tsx#L765-L770",
+          "status": "2026-12-23 팀 공개 화면 대조",
+          "license_status": "team_authored_link_only"
         }
       },
       "sections": [
@@ -3654,10 +3654,13 @@
           "stage": null,
           "origin": "team_source_supplement",
           "approval_status": "pending",
-          "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
+          "review_note": "공동 동행방의 일반 나가기 안내를 제외한 보완 PDF의 두 문장만 공개 후보로 선택. 운영 A85 승인 전에는 공개하지 않는다.",
           "page_start": 1,
+          "public_text": "상대방을 차단하면 두 사람의 1:1 채팅방은 닫혀요. 둘 다 참여 중인 공동 동행방은 차단만으로 닫히지 않아요.",
           "source_review": {
-            "status": "pending_review"
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23",
+            "scope": "팀 작성 두 문장과 공개 팀 저장소 링크만 사용"
           }
         }
       ]

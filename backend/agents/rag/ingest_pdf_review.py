@@ -17,6 +17,7 @@ DEPLOYMENT_SECTIONS = frozenset({
     "K04-01", "K04-02", "K04-03", "K04-05", "K04-13", "K04-20",
     "K05-04", "K05-06",
 })
+DEPLOYMENT_SUPPLEMENT_SECTIONS = frozenset({"K05-14"})
 SECTION = re.compile(r"^([K]0[1-5]-\d{2})\s+(.+)$", re.M)
 FOOTER = re.compile(r"^.+\|\s*승인 대기\s*$", re.M)
 HEADER = re.compile(r"^(?:NOLDAGA\s*/\s*RAG\s*/\s*K0[1-5]\s*/.+|\d{2}\.\s+.+)$", re.M)
@@ -191,18 +192,20 @@ def _prepared_content(document: dict) -> list[str]:
     return content
 
 
-def deployment_documents(documents: list[dict]) -> list[dict]:
+def deployment_documents(documents: list[dict], *, supplement: bool = False) -> list[dict]:
     """Select only reviewed sections and isolate their keys from existing editions."""
+    allowed = DEPLOYMENT_SUPPLEMENT_SECTIONS if supplement else DEPLOYMENT_SECTIONS
+    suffix = f"{DEPLOYMENT_ID}-k05-14" if supplement else DEPLOYMENT_ID
     selected = []
     section_ids = []
     for document in documents:
-        chunks = [row for row in document["chunks"] if row["section_id"] in DEPLOYMENT_SECTIONS]
+        chunks = [row for row in document["chunks"] if row["section_id"] in allowed]
         if not chunks:
             continue
         section_ids.extend(row["section_id"] for row in chunks)
         urls = {url for row in chunks for url in row["source_urls"]}
         metadata = dict(document["metadata"])
-        metadata["document_key"] = f'{metadata["document_key"]}-rollout-{DEPLOYMENT_ID}'
+        metadata["document_key"] = f'{metadata["document_key"]}-rollout-{suffix}'
         selected.append({
             **document,
             "metadata": metadata,
@@ -211,14 +214,15 @@ def deployment_documents(documents: list[dict]) -> list[dict]:
             "supersedes": [],
             "retired_section_ids": [],
         })
-    if len(section_ids) != len(DEPLOYMENT_SECTIONS) or set(section_ids) != DEPLOYMENT_SECTIONS:
+    if len(section_ids) != len(allowed) or set(section_ids) != allowed:
         raise ValueError("deployment pack is missing reviewed sections or contains duplicates")
     return selected
 
 
-def load(documents: list[dict], *, deployment: bool = False) -> None:
+def load(documents: list[dict], *, deployment: bool = False, supplement: bool = False) -> None:
+    deployment = deployment or supplement
     if deployment:
-        documents = deployment_documents(documents)
+        documents = deployment_documents(documents, supplement=supplement)
     prepared = [(document, _prepared_content(document)) for document in documents]
     if not prepared:
         return
@@ -262,7 +266,8 @@ def load(documents: list[dict], *, deployment: bool = False) -> None:
                          AND c.metadata->>'section_id' = ANY(%s)
                          AND NOT COALESCE(d.doc_key = ANY(%s), false)
                        LIMIT 1""",
-                    (sorted(DEPLOYMENT_SECTIONS), [document["metadata"]["document_key"] for document in documents]),
+                    ([row["section_id"] for document in documents for row in document["chunks"]],
+                     [document["metadata"]["document_key"] for document in documents]),
                 )
                 if cursor.fetchone():
                     raise RuntimeError("a rollout section is already approved under a different document key")
@@ -309,7 +314,9 @@ def main() -> None:
     prepare_parser.add_argument("prepared", type=Path)
     load_parser = commands.add_parser("load")
     load_parser.add_argument("prepared", type=Path)
-    load_parser.add_argument("--deployment", action="store_true")
+    options = load_parser.add_mutually_exclusive_group()
+    options.add_argument("--deployment", action="store_true")
+    options.add_argument("--deployment-supplement", action="store_true")
     args = parser.parse_args()
     if args.command == "prepare":
         docs = prepare(args.package)
@@ -317,7 +324,9 @@ def main() -> None:
         print(f"{len(docs)} PDFs, {sum(len(doc['chunks']) for doc in docs)} verified sections")
     else:
         documents = json.loads(args.prepared.read_text(encoding="utf-8"))
-        if args.deployment:
+        if args.deployment_supplement:
+            load(documents, supplement=True)
+        elif args.deployment:
             load(documents, deployment=True)
         else:
             load(documents)
