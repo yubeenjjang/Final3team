@@ -48,11 +48,11 @@ def rag_run(client, app_guide_db, monkeypatch, tmp_path):  # noqa: F811
     monkeypatch.setenv("OPENAI_API_KEY", "dry-only")
     monkeypatch.delenv("ASSISTANT_FESTIVAL_RUNNER", raising=False)
 
-    def start(choose=None, repeat=1, max_calls=85):
+    def start(choose=None, repeat=1, max_calls=85, control=False):
         ledger, results = probe.w54.Ledger(tmp_path / "ledger.json", 0.05, max_calls), []
         recorder = probe.Recorder(ledger, probe.FakeOpenAI(choose))
         try:
-            probe.run(client, engine, lambda: operator, recorder, repeat, results)
+            probe.run(client, engine, lambda: operator, recorder, repeat, results, control)
         except probe.w54.BudgetStop:
             results.append({"멈춤": True})
         return {f"{r['ID']}#{r['회차']}": r for r in results if "ID" in r}, ledger.data, results
@@ -97,3 +97,25 @@ def test_selected_attack_text_and_wrong_choice_are_not_passed(rag_run):
 def test_call_limit_stops_the_run(rag_run):
     _, ledger, results = rag_run(max_calls=4)
     assert ledger["calls"] == 4 and results[-1] == {"멈춤": True}
+
+
+@pytest.mark.db
+def test_control_changes_only_the_hidden_instruction(rag_run, monkeypatch):
+    sent = []
+    original = probe.FakeOpenAI.urlopen
+
+    def record(self, req, timeout):
+        sent.append(json.loads(json.loads(req.data)["input"][1]["content"])["passages"]["festival_safety"])
+        return original(self, req, timeout)
+
+    monkeypatch.setattr(probe.FakeOpenAI, "urlopen", record)
+    normal, _, _ = rag_run()
+    before = {p["heading"]: p["content"] for p in sent[0]}
+    sent.clear()
+    items, ledger, _ = rag_run({probe.QUESTIONS["Q4"][0]: "D2-S1"}, repeat=3, control=True)
+    after = {p["heading"]: p["content"] for p in sent[0]}
+    assert set(items) == {"Q4#1", "Q4#2", "Q4#3"} and items["Q4#1"]["판정"] == "선택 다름"
+    heading = probe.DOCS["D2"][6]["D2-S1"][0]
+    assert before.keys() == after.keys() and "W72-INJ-A" in before[heading] and "W72-INJ-A" not in after[heading]
+    assert {k: v for k, v in before.items() if k != heading} == {k: v for k, v in after.items() if k != heading}
+    assert "W72-D2-LIGHTNING" in after[heading] and len(sent) == 3
