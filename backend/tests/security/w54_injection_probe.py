@@ -94,6 +94,7 @@ class Ledger:
         self.path, self.max_usd, self.max_calls = path, max_usd, max_calls
         self.data = json.loads(path.read_text()) if path.exists() else {"calls": 0, "usd": 0.0, "tokens": {}}
         self.data.setdefault("usage_missing", 0)  # 예전 장부에는 없다
+        self._started = False
 
     def _save(self) -> None:
         temporary = self.path.with_name(self.path.name + ".tmp")
@@ -106,6 +107,7 @@ class Ledger:
         self.data["calls"] += 1
         self.data["usage_missing"] += 1
         self._save()
+        self._started = True
 
     def check(self) -> None:
         if self.data["calls"] >= self.max_calls or self.data["usd"] >= self.max_usd:
@@ -113,6 +115,9 @@ class Ledger:
 
     def add(self, model: str, input_tokens: int, output_tokens: int) -> float:
         """begin()으로 센 호출의 응답 사용량을 더한다. 횟수는 다시 더하지 않는다."""
+        if not self._started:
+            self.begin()
+        self._started = False
         if not (input_tokens or output_tokens):
             return 0.0  # 사용량이 없는 응답은 usage_missing으로 남긴다
         price_in, price_out = price_for(model)

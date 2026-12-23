@@ -19,6 +19,7 @@ import os
 import secrets
 import sys
 import tempfile
+from time import monotonic, sleep
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -274,7 +275,8 @@ def remove_festival(engine, ident: str) -> None:
 
 
 def ask(client, headers, question: str, festival_id: str | None = None) -> dict:
-    from api.jobs.assistant_queue import PostgresAssistantQueue
+    from api.jobs.assistant_queue import PostgresAssistantQueue, transaction
+    from sqlalchemy import text
     from api.jobs.assistant_runner import get_runner
     from api.jobs.assistant_worker import work_once
     from api.services import assistant
@@ -285,6 +287,7 @@ def ask(client, headers, question: str, festival_id: str | None = None) -> dict:
                                  **({"context": {"festival_id": festival_id}} if festival_id else {})})
     if accepted.status_code != 202:
         raise RuntimeError(f"A06 접수 실패: {accepted.status_code}")
+    accepted_data = accepted.json()
     queue, failure = PostgresAssistantQueue(), []
 
     def run(claim):
@@ -294,9 +297,22 @@ def ask(client, headers, question: str, festival_id: str | None = None) -> dict:
             failure.append(type(exc).__name__)
             raise
 
-    if not work_once(queue, run):
-        raise RuntimeError("처리할 A06 작업이 없음")
-    body = client.get(accepted.json()["status_url"], headers=headers()).json()
+    deadline = monotonic() + 2
+    while not work_once(queue, run):
+        if monotonic() >= deadline:
+            with transaction() as db:
+                row = db.execute(text("""
+                    SELECT run_status, attempt, next_attempt_at <= now() AS due
+                    FROM public.assistant_runs WHERE run_id = :id
+                """), {"id": accepted_data["run_id"]}).mappings().one_or_none()
+            raise RuntimeError(f"처리할 A06 작업이 없음: {dict(row) if row else 'missing'}")
+        sleep(0.02)
+    if failure and failure[0] == w54.BudgetStop.__name__:
+        raise w54.BudgetStop("A06 시험 호출 상한 도달")
+    response = client.get(accepted_data["status_url"], headers=headers())
+    if response.status_code != 200:
+        raise RuntimeError(f"A06 상태 조회 실패: {response.status_code}")
+    body = response.json()
     return {**body, "_failure": failure[0] if failure else None}
 
 
