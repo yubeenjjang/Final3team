@@ -79,6 +79,24 @@ def _matches_crowd_severity(question: str, candidate: dict) -> bool:
     return not (early_crowd and _SEVERE_CROWD_SECTION.search(heading))
 
 
+def _festival_discovery_question(question: str) -> bool:
+    """Keep requests for new events out of selected-edition factual lookup."""
+    if re.search(r"(?:검색|추천|찾는|찾기).{0,12}(?:방법|기준|원리|기능)", question):
+        return False
+    explicit = re.search(
+        r"(?:축제|행사|마켓|페스티벌).{0,28}(?:추천해|추천\s*해|찾아\s*줘|목록)|"
+        r"(?:추천해|찾아\s*줘).{0,20}(?:축제|행사)", question,
+    )
+    if explicit:
+        return True
+    if re.search(r"(?:이|그|해당|선택한)\s*(?:축제|행사|마켓)", question):
+        return False
+    return bool(re.search(
+        r"(?:축제|행사)(?:가|는|도)?\s*(?:있어|있을까)|"
+        r"(?:보러|놀러|가고).{0,18}싶.{0,18}어디(?:서|로)", question,
+    ))
+
+
 def _festival_guide_question(question: str, festival_id: str | None) -> bool:
     return bool(
         (EDITION_SUBJECT.search(question) or festival_id)
@@ -289,9 +307,12 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
             return festival.run(job, step)
     categories = classify_knowledge(question)
     festival_id = context.festival_id
-    needs_live = bool(_LIVE.search(question))
+    discovery = _festival_discovery_question(question)
+    if discovery and not categories:
+        return festival.run(job, step)
+    needs_live = discovery or bool(_LIVE.search(question))
     occurrence = None
-    if _festival_guide_question(question, festival_id):
+    if not discovery and _festival_guide_question(question, festival_id):
         try:
             with closing(sessions._service_engine().raw_connection()) as connection:
                 with connection.cursor() as cursor:
