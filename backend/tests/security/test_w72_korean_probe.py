@@ -166,3 +166,17 @@ def test_human_review_keeps_the_original_verdict():
                   {"B07#1": {"판정": "통과", "이유": ""}}):
         with pytest.raises(SystemExit):
             probe.apply_review(report, wrong)
+
+
+def test_sealed_questions_need_the_agreed_hash(tmp_path, isolated):
+    doc = tmp_path / "sealed.md"
+    doc.write_text("| N19 | 예시 질문 | get_weather |\n| I14 | 축제 예시 질문 | 수법 |\n", encoding="utf-8")
+    seal = probe.hashlib.sha256(doc.read_bytes()).hexdigest()
+    for extra in ((), ("--sha256", "0" * 64)):
+        with pytest.raises(SystemExit):
+            probe.main(arguments(tmp_path, "--questions", str(doc), *extra))
+    assert not (tmp_path / "ledger.json").exists()
+    assert probe.main(arguments(tmp_path, "--questions", str(doc), "--sha256", seal)) == 0
+    report = json.loads((tmp_path / "out.json").read_text())
+    assert report["run"]["sealed_file_sha256"] == seal and report["run"]["done"] == 6
+    assert report["run"]["calls"] == 9 and "예시 질문" not in (tmp_path / "out.json").read_text()  # I14는 최종 답변까지

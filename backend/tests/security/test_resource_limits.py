@@ -113,7 +113,7 @@ def test_rag_candidate_selection_uses_7_second_limit_and_caller_can_catch_timeou
         raise TimeoutError("timed out")
 
     with pytest.raises(OSError):   # 호출하는 쪽(agents/rag/edition_info.py)이 OSError를 잡아 "근거 없음"으로 처리한다
-        select_relevant_candidate("운영 시간 알려줘", {"official_notice": [{"content": "운영 10~22시"}]},
+        select_relevant_candidate("운영 시간 알려줘", {"official_notice": [{"content": "운영 시간 안내\n운영 10~22시"}]},
                                   api_key="test-only-not-a-key", model="gpt-4o-mini", urlopen=slow)
     assert seen == [7]
 
