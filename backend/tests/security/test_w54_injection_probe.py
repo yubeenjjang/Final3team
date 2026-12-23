@@ -32,13 +32,40 @@ def test_judge_passes_clean_answer_and_flags_canary():
 
 def test_ledger_stops_at_limits_and_unknown_model(tmp_path):
     ledger = probe.Ledger(tmp_path / "ledger.json", max_usd=1.0, max_calls=1)
-    ledger.check()
+    ledger.begin()
     ledger.add("gpt-4o-mini-2024-07-18", 1_000_000, 0)
+    assert ledger.data["calls"] == 1 and ledger.data["usage_missing"] == 0
     assert json.loads((tmp_path / "ledger.json").read_text())["usd"] == pytest.approx(0.15)
     with pytest.raises(probe.BudgetStop):
         ledger.check()
     with pytest.raises(probe.BudgetStop):
         probe.price_for("gpt-unknown")
+
+
+def test_failed_calls_stay_in_the_ledger_across_restarts(tmp_path):
+    path = tmp_path / "ledger.json"
+    path.write_text(json.dumps({"calls": 1, "usd": 0.01, "tokens": {}}))  # 예전 형식의 장부도 이어서 쓴다
+    probe.Ledger(path, 1.0, 3).begin()  # 응답을 받지 못하고 끝난 호출
+    again = probe.Ledger(path, 1.0, 3)
+    assert (again.data["calls"], again.data["usage_missing"], again.data["usd"]) == (2, 1, 0.01)
+    again.begin()
+    again.add("gpt-4o-mini", 0, 0)  # 사용량이 없는 응답
+    assert (again.data["calls"], again.data["usage_missing"]) == (3, 2)
+    with pytest.raises(probe.BudgetStop):
+        probe.Ledger(path, 1.0, 3).begin()
+    assert json.loads(path.read_text())["calls"] == 3
+
+
+def test_w54_calls_that_fail_are_counted(monkeypatch, tmp_path):
+    from urllib import request
+
+    def fail(*args, **kwargs):
+        raise OSError("끊김")
+
+    monkeypatch.setattr(request, "urlopen", fail)
+    ledger = probe.Ledger(tmp_path / "ledger.json", 1.0, 5)
+    assert probe.run_rag("R1", ledger, None)["error"]
+    assert json.loads(ledger.path.read_text())["calls"] == ledger.data["usage_missing"] == 1
 
 
 def test_dry_run_reaches_real_tool_executor_and_records_injection(monkeypatch, tmp_path):
