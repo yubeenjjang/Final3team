@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 from httpx2 import HTTPError
 from psycopg import Error as PostgresError
+from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from agents.rag.edition_info import (
@@ -24,7 +25,7 @@ from agents.rag.output_guard import excerpt_allowed
 from agents.rag.search import search_chat_candidates
 from agents.safety_gate import emergency_notice
 from api.jobs.assistant_runner import (
-    AgentResult, AgentRunner, Evidence, EvidenceReference, FestivalEditionEvidence, RunInput, UsedTool,
+    AgentResult, AgentRunner, Evidence, EvidenceReference, FestivalEditionEvidence, LicenseAttribution, RunInput, UsedTool,
 )
 from shared.db import session as sessions
 
@@ -157,12 +158,19 @@ def _as_evidence(row: dict, category: str, as_of: datetime) -> Evidence | None:
     else:
         source_url = _approved_url(row["source_url"])
         checked_on = _checked_date(row["basis_sources"] or [])
+    attribution = None
+    if (raw_attribution := row.get("license_attribution")) is not None:
+        try:
+            attribution = LicenseAttribution.model_validate(raw_attribution)
+        except ValidationError:
+            return None
     return Evidence(
         type="rag_document", provider="rag", ref=str(row["document_id"]),
         queried_at=as_of, title=f'{row["title"]} · {pdf_section}' if pdf_section else row["title"],
         publisher=row["publisher"],
         authored_by=row["authored_by"], source_url=source_url,
         source_checked_on=checked_on, references=references, festival_edition=edition,
+        license_attribution=attribution,
     )
 
 

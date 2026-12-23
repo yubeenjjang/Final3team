@@ -1,0 +1,2361 @@
+{
+  "reviewed_on": "2026-12-23",
+  "scope": "repository PDF excerpts; no AWS data access or approval",
+  "manifest_sha256": "bdf4d7776407a9bd9aa020aac57b928c2dad32cedb1a4a9509ed1d91e0056987",
+  "source_count": 84,
+  "source_status_counts": {
+    "item_needs_recheck": 14,
+    "item_permission_not_confirmed": 35,
+    "team_use_and_release_version_confirmation": 18,
+    "kogl_noncommercial_no_derivatives": 8,
+    "third_party_scope_check": 1,
+    "cc_by_4_text_attribution_required": 2,
+    "site_scope_and_derivative_use_unconfirmed": 1,
+    "no_rag_reuse_permission_confirmed": 1,
+    "kogl1_attribution_required": 3,
+    "kogl2_noncommercial": 1
+  },
+  "decision_counts": {
+    "existing": {
+      "hold": 84,
+      "candidate_requires_attribution_and_release_approval": 1
+    },
+    "supplement": {
+      "hold": 23
+    }
+  },
+  "aws_ready": [],
+  "conditional_candidate": {
+    "document_key": "companion-safety-global-ko",
+    "section_id": "K04-01",
+    "license": "CC BY 4.0",
+    "required_credit": "© Commonwealth of Australia (eSafety Commissioner), Online dating 및 Meeting for a date or hook up. 놀다가 운영팀이 한국어로 요약·편집했습니다. CC BY 4.0.",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "policy_url": "https://www.esafety.gov.au/about-us/corporate-documents/disclaimer-copyright",
+    "release_conditions": [
+      "기존 두 원문 링크 및 라이선스 링크 노출 확인",
+      "편집 사실과 권리자 표시 확인",
+      "실제 승인자·시각·재확인 기한 기록"
+    ]
+  },
+  "sources": {
+    "S001": {
+      "url": "https://access.visitkorea.or.kr/",
+      "public_text_probe": "unavailable_text",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S002": {
+      "url": "https://access.visitkorea.or.kr/main/intro01.do",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S003": {
+      "url": "https://access.visitkorea.or.kr/main/intro2_01.do",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S004": {
+      "url": "https://cyberbureau.police.go.kr/prevention/prevention15.jsp?mid=020315",
+      "public_text_probe": "available_text",
+      "policy_url": "https://www.police.go.kr/www/guide/copyright.jsp",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S005": {
+      "url": "https://d4u.stop.or.kr/ko/faq/cases/grooming",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S006": {
+      "url": "https://d4u.stop.or.kr/ko/faq/cases/guardian-guide",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S007": {
+      "url": "https://d4u.stop.or.kr/ko/faq/questions",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S008": {
+      "url": "https://d4u.stop.or.kr/ko/support/content/guide",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S009": {
+      "url": "https://d4u.stop.or.kr/ko/support/content/info",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S010": {
+      "url": "https://dietary4u.mfds.go.kr/upload/editor/20220531102508677.pdf",
+      "public_text_probe": "unavailable_text",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S011": {
+      "url": "https://ecrm.police.go.kr/minwon/main",
+      "public_text_probe": "available_text",
+      "policy_url": "https://www.police.go.kr/www/guide/copyright.jsp",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S012": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S013": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/Docs/Step%202/rag/pending/K04_%EB%8F%99%ED%96%89_%EC%95%88%EC%A0%84_%EB%B0%8F_%EB%B2%94%EC%A3%84_%EC%98%88%EB%B0%A9.md",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S014": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/Docs/Step%202/rag/pending/K05_%EB%86%80%EB%8B%A4%EA%B0%80_%EC%84%9C%EB%B9%84%EC%8A%A4_%EC%9D%B4%EC%9A%A9_%EC%95%88%EB%82%B4.md",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S015": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/README.md",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S016": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/backend/agents/rag/safety_question.py",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S017": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/frontend/src/features/community/chats/MeetingPlacePanel.tsx",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S018": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/frontend/src/features/festivals/map/crowdLayer.ts",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S019": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/0bd62e74eae80306d6956938562baa150c7cb630/frontend/src/features/routes/return/ReturnRouteResults.tsx",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S020": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L243",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S021": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2590-L2591",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S022": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2871",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S023": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/backend/api/repositories/friends.py#L199-L217",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S024": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/frontend/src/features/accounts/profile/MeView.tsx#L480-L538",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S025": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/frontend/src/features/community/chats/ChatRoomView.tsx#L630-L651",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S026": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/frontend/src/features/festivals/map/FestivalMapView.tsx#L61-L68",
+      "repository_reference": "pinned_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S027": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/yejin/backend/agents/rag/search.py",
+      "repository_reference": "branch_reference_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S028": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/yejin/backend/api/jobs/purge_chat.py",
+      "repository_reference": "branch_reference_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S029": {
+      "url": "https://github.com/yubeenjjang/Final3team/blob/yejin/backend/api/repositories/reports.py",
+      "repository_reference": "branch_reference_found",
+      "status": "team_use_and_release_version_confirmation",
+      "note": "팀 저장소의 구현·기획 근거. 서비스 배포 권한, 실제 적용 버전 및 사용자 공개용 출처 표시를 팀 승인 이력에 기록해야 함."
+    },
+    "S030": {
+      "url": "https://gyeongju.go.kr/sillafestival/page.do?mnu_uid=3559",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S031": {
+      "url": "https://health.kdca.go.kr/healthhazard/clmtInfo/heatWaveInfo?subtab=warmHeat&tab=heat",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S032": {
+      "url": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6869",
+      "public_text_probe": "available_text",
+      "status": "kogl_noncommercial_no_derivatives",
+      "policy_url": "https://www.kogl.or.kr/info/license.do",
+      "note": "출처표시·비상업·변경 금지 조건 확인. 해당 문구의 공개 RAG 활용 범위 별도 허락 또는 출처 교체 필요."
+    },
+    "S033": {
+      "url": "https://health.kdca.go.kr/healthinfo/biz/health/ntcnInfo/healthSourc/thtimtCntnts/thtimtCntntsView.do?thtimt_cntnts_sn=122",
+      "public_text_probe": "available_text",
+      "status": "kogl_noncommercial_no_derivatives",
+      "policy_url": "https://www.kogl.or.kr/info/license.do",
+      "note": "출처표시·비상업·변경 금지 조건 확인. 해당 문구의 공개 RAG 활용 범위 별도 허락 또는 출처 교체 필요."
+    },
+    "S034": {
+      "url": "https://korean.visitkorea.or.kr/detail/rem_detail.do?cotid=6ced615a-eb95-46e2-aebb-39fe458346f3",
+      "public_text_probe": "available_text",
+      "policy_url": "https://korean.visitkorea.or.kr/term/term02.do",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S035": {
+      "url": "https://korean.visitkorea.or.kr/kfes/common/faq.do",
+      "public_text_probe": "available_text",
+      "policy_url": "https://korean.visitkorea.or.kr/term/term02.do",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S036": {
+      "url": "https://korean.visitkorea.or.kr/kfes/detail/fstvlDetail.do?cmsCntntsId=4061420",
+      "public_text_probe": "unavailable_text",
+      "policy_url": "https://korean.visitkorea.or.kr/term/term02.do",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S037": {
+      "url": "https://korean.visitkorea.or.kr/kfes/detail/themaDetail.do?themaCntntsId=744438be-0727-4cc8-9ed6-b833ae63a4e9",
+      "public_text_probe": "available_text",
+      "policy_url": "https://korean.visitkorea.or.kr/term/term02.do",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S038": {
+      "url": "https://korean.visitkorea.or.kr/kfes/main/main.do",
+      "public_text_probe": "available_text",
+      "policy_url": "https://korean.visitkorea.or.kr/term/term02.do",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S039": {
+      "url": "https://kto.visitkorea.or.kr/coding/popup/popCustomerStandard.jsp",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S040": {
+      "url": "https://m.easylaw.go.kr/MOB/CsmInfoRetrieve.laf?ccfNo=2&cciNo=1&cnpClsNo=2&csmSeq=1661",
+      "public_text_probe": "unavailable_text",
+      "policy_url": "https://www.easylaw.go.kr/CSP/InfoCopyright.laf",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S041": {
+      "url": "https://m.easylaw.go.kr/MOB/CsmInfoRetrieve.laf?ccfNo=2&cciNo=2&cnpClsNo=1&csmSeq=1661",
+      "public_text_probe": "unavailable_text",
+      "policy_url": "https://www.easylaw.go.kr/CSP/InfoCopyright.laf",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S042": {
+      "url": "https://mediahub.seoul.go.kr/archives/2020279",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S043": {
+      "url": "https://tour.muan.go.kr/tour/festival/yd_festival/bus",
+      "public_text_probe": "available_text",
+      "status": "kogl_noncommercial_no_derivatives",
+      "policy_url": "https://www.kogl.or.kr/info/license.do",
+      "note": "출처표시·비상업·변경 금지 조건 확인. 해당 문구의 공개 RAG 활용 범위 별도 허락 또는 출처 교체 필요."
+    },
+    "S044": {
+      "url": "https://www.acc.go.kr/main/contents.do?PID=060307",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S045": {
+      "url": "https://www.easylaw.go.kr/CSA/template/hwp/csm/894/4-1-1-3/parsed/content.view.html",
+      "public_text_probe": "unavailable_text",
+      "policy_url": "https://www.easylaw.go.kr/CSP/InfoCopyright.laf",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S046": {
+      "url": "https://www.easylaw.go.kr/CSP/CnpClsMainBtr.laf?ccfNo=2&cciNo=3&cnpClsNo=2&csmSeq=1003&popMenu=ov",
+      "public_text_probe": "available_text",
+      "policy_url": "https://www.easylaw.go.kr/CSP/InfoCopyright.laf",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S047": {
+      "url": "https://www.esafety.gov.au/educators/classroom-resources/online-boundaries-and-consent",
+      "public_text_probe": "available_text",
+      "status": "third_party_scope_check",
+      "policy_url": "https://www.esafety.gov.au/about-us/corporate-documents/disclaimer-copyright",
+      "note": "사이트 CC BY 4.0의 제3자·영상·이미지 등 예외를 원문 단위로 확인해야 함."
+    },
+    "S048": {
+      "url": "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
+      "public_text_probe": "available_text",
+      "status": "cc_by_4_text_attribution_required",
+      "policy_url": "https://www.esafety.gov.au/about-us/corporate-documents/disclaimer-copyright",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "note": "직접 확인한 eSafety 공공 안내 본문에 한함. Commonwealth of Australia·eSafety Commissioner 출처, 원문, 라이선스, 한국어 편집 표기 필요."
+    },
+    "S049": {
+      "url": "https://www.esafety.gov.au/lgbtiq/learning-lounge/meeting-online/meeting-for-date-or-hook-up",
+      "public_text_probe": "available_text",
+      "status": "cc_by_4_text_attribution_required",
+      "policy_url": "https://www.esafety.gov.au/about-us/corporate-documents/disclaimer-copyright",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "note": "직접 확인한 eSafety 공공 안내 본문에 한함. Commonwealth of Australia·eSafety Commissioner 출처, 원문, 라이선스, 한국어 편집 표기 필요."
+    },
+    "S050": {
+      "url": "https://www.gloshospitals.nhs.uk/your-visit/patient-information-leaflets/spiking/",
+      "public_text_probe": "available_text",
+      "status": "site_scope_and_derivative_use_unconfirmed",
+      "policy_url": "https://www.gloshospitals.nhs.uk/about-us/our-trust/freedom-information/",
+      "note": "기관의 공개자료·출처 표시 정책 확인. 해당 의학 안내의 재가공 및 제3자 권리 확인 필요."
+    },
+    "S051": {
+      "url": "https://www.help.tinder.com/hc/en-us/articles/360034941812-Photo-Verification",
+      "public_text_probe": "available_text",
+      "status": "no_rag_reuse_permission_confirmed",
+      "policy_url": "https://tinder.com/terms/intl/en/",
+      "note": "서비스 이용약관은 콘텐츠 재가공을 포괄적으로 허용하지 않음. 도움말 문구에 대한 개별 이용허락 또는 대체 출처 필요."
+    },
+    "S052": {
+      "url": "https://www.kca.go.kr/kca/sub.do?menukey=5084&mode=view&no=1002804312",
+      "public_text_probe": "unavailable_text",
+      "policy_url": "https://www.kca.go.kr/home/sub.do?menukey=4111",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S053": {
+      "url": "https://www.kca.go.kr/odr/pg/ma/pgProcssInfo.do",
+      "public_text_probe": "available_text",
+      "policy_url": "https://www.kca.go.kr/home/sub.do?menukey=4111",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S054": {
+      "url": "https://www.kca.go.kr/webzine/board/view?div=kca_2606&linkId=1024&menuId=MENU00306",
+      "public_text_probe": "available_text",
+      "policy_url": "https://www.kca.go.kr/home/sub.do?menukey=4111",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S055": {
+      "url": "https://www.kma.go.kr/kma/biz/forecast03.jsp",
+      "public_text_probe": "available_text",
+      "policy_url": "https://www.weather.go.kr/kma/guide/copyright.jsp",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S056": {
+      "url": "https://www.korea.kr/multi/mediaNewsView.do?newsId=148975698&pWise=main&pWiseMain=R2",
+      "public_text_probe": "unavailable_text",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S057": {
+      "url": "https://www.korea.kr/multi/visualNewsView.do?newsId=148961026",
+      "public_text_probe": "available_text",
+      "status": "kogl_noncommercial_no_derivatives",
+      "policy_url": "https://www.kogl.or.kr/info/license.do",
+      "note": "출처표시·비상업·변경 금지 조건 확인. 해당 문구의 공개 RAG 활용 범위 별도 허락 또는 출처 교체 필요."
+    },
+    "S058": {
+      "url": "https://www.korea.kr/multi/visualNewsView.do?newsId=148976552&pWise=sub&pWiseSub=C4",
+      "public_text_probe": "unavailable_text",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S059": {
+      "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148936760",
+      "public_text_probe": "available_text",
+      "status": "kogl_noncommercial_no_derivatives",
+      "policy_url": "https://www.kogl.or.kr/info/license.do",
+      "note": "출처표시·비상업·변경 금지 조건 확인. 해당 문구의 공개 RAG 활용 범위 별도 허락 또는 출처 교체 필요."
+    },
+    "S060": {
+      "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148967486",
+      "public_text_probe": "available_text",
+      "status": "kogl_noncommercial_no_derivatives",
+      "policy_url": "https://www.kogl.or.kr/info/license.do",
+      "note": "출처표시·비상업·변경 금지 조건 확인. 해당 문구의 공개 RAG 활용 범위 별도 허락 또는 출처 교체 필요."
+    },
+    "S061": {
+      "url": "https://www.lost112.go.kr/html.do?html=%2Flost%2FlostProceds&sub=LS",
+      "public_text_probe": "unavailable_text",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S062": {
+      "url": "https://www.mfds.go.kr/brd/m_827/view.do?seq=3609",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S063": {
+      "url": "https://www.mogef.go.kr/sp/hrp/sp_hrp_f002.do",
+      "public_text_probe": "available_text",
+      "status": "kogl1_attribution_required",
+      "policy_url": "https://www.kogl.or.kr/info/licenseType1.do",
+      "note": "해당 본문 출처표시 조건을 확인. 같이 인용한 다른 출처의 적용 범위는 별도 확인."
+    },
+    "S064": {
+      "url": "https://www.mogef.go.kr/sp/hrp/sp_hrp_f011.do",
+      "public_text_probe": "available_text",
+      "status": "kogl1_attribution_required",
+      "policy_url": "https://www.kogl.or.kr/info/licenseType1.do",
+      "note": "해당 본문 출처표시 조건을 확인. 같이 인용한 다른 출처의 적용 범위는 별도 확인."
+    },
+    "S065": {
+      "url": "https://www.mois.go.kr/frt/bbs/type002/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000530&nttId=122455",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S066": {
+      "url": "https://www.nfa.go.kr/nfa/safetyinfo/emergencyservice/119emergencydeclaration/",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S067": {
+      "url": "https://www.ntck.or.kr/ko/information/ticket",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S068": {
+      "url": "https://www.ntck.or.kr/ko/performance/info/257199",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S069": {
+      "url": "https://www.ntok.go.kr/ntok/cm/cntnts/cntntsView.do?cntntsId=2494&mi=21026",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S070": {
+      "url": "https://www.police.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1007&q_bbscttSn=20231031175911478",
+      "public_text_probe": "unavailable_text",
+      "policy_url": "https://www.police.go.kr/www/guide/copyright.jsp",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S071": {
+      "url": "https://www.police.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1007&q_bbscttSn=20250613093203002",
+      "public_text_probe": "unavailable_text",
+      "policy_url": "https://www.police.go.kr/www/guide/copyright.jsp",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S072": {
+      "url": "https://www.police.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1007&q_bbscttSn=20260526135135185",
+      "public_text_probe": "unavailable_text",
+      "policy_url": "https://www.police.go.kr/www/guide/copyright.jsp",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S073": {
+      "url": "https://www.sac.or.kr/site/main/content/outdoorPolicy",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S074": {
+      "url": "https://www.sac.or.kr/site/main/content/viewGuide",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S075": {
+      "url": "https://www.safe182.go.kr/cont/homeLogContents.do?contentsNm=report_info_182",
+      "public_text_probe": "unavailable_text",
+      "status": "item_needs_recheck",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S076": {
+      "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=coldWave&menuSn=4",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S077": {
+      "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=fires&menuSn=4",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S078": {
+      "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=heatWave&menuSn=4",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S079": {
+      "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=lightningStrike&menuSn=4",
+      "public_text_probe": "available_text",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    },
+    "S080": {
+      "url": "https://www.safetv.go.kr/base/video/view?idx=2551&menuLevel=1&menuNo=9&playlistManagementIdx=8",
+      "public_text_probe": "available_text",
+      "status": "kogl_noncommercial_no_derivatives",
+      "policy_url": "https://www.kogl.or.kr/info/license.do",
+      "note": "출처표시·비상업·변경 금지 조건 확인. 해당 문구의 공개 RAG 활용 범위 별도 허락 또는 출처 교체 필요."
+    },
+    "S081": {
+      "url": "https://www.safetv.go.kr/base/video/view?idx=2743",
+      "public_text_probe": "available_text",
+      "status": "kogl_noncommercial_no_derivatives",
+      "policy_url": "https://www.kogl.or.kr/info/license.do",
+      "note": "출처표시·비상업·변경 금지 조건 확인. 해당 문구의 공개 RAG 활용 범위 별도 허락 또는 출처 교체 필요."
+    },
+    "S082": {
+      "url": "https://www.sisul.or.kr/open_content/calltaxi/introduce/join.jsp",
+      "public_text_probe": "available_text",
+      "status": "kogl1_attribution_required",
+      "policy_url": "https://www.kogl.or.kr/info/licenseType1.do",
+      "note": "해당 본문 출처표시 조건을 확인. 같이 인용한 다른 출처의 적용 범위는 별도 확인."
+    },
+    "S083": {
+      "url": "https://www.sisul.or.kr/open_content/calltaxi/introduce/receipt.jsp",
+      "public_text_probe": "available_text",
+      "status": "kogl2_noncommercial",
+      "policy_url": "https://www.kogl.or.kr/info/license.do",
+      "note": "비상업 조건 확인. 배포 용도와 적용 범위 확인 필요."
+    },
+    "S084": {
+      "url": "https://www.weather.go.kr/w/forecast/guide.do",
+      "public_text_probe": "available_text",
+      "policy_url": "https://www.weather.go.kr/kma/guide/copyright.jsp",
+      "status": "item_permission_not_confirmed",
+      "note": "본문 대상과 재사용 조건을 권리 자료로 충분히 확인하지 못함. 출처 표시만으로 배포 승인하지 않음."
+    }
+  },
+  "groups": {
+    "existing": [
+      {
+        "document_key": "festival-guide-global-ko",
+        "document_version": "v1.3-draft",
+        "pdf_sha256": "21271145d6110af18ab7791e43d9e8a98d0eabbf8c7a3cf821eba26edb5f7f8c",
+        "chunks": [
+          {
+            "section_id": "K01-25",
+            "title": "축제 탐색과 공식 안내 확인",
+            "pdf_section": "K01-25 · PDF 1쪽",
+            "public_text_sha256": "db06dca11af78cf3e758e7ea80bb3abb94d2c617971ec0259ca83f16df08cda8",
+            "source_refs": [
+              "S038",
+              "S035"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-26",
+            "title": "개최 회차와 운영 시간",
+            "pdf_section": "K01-26 · PDF 1쪽",
+            "public_text_sha256": "0e5245b1fe634c2edb0293ee5718fb062f21366c7ca33e68e2af4c711bc1eefc",
+            "source_refs": [
+              "S038",
+              "S035"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-27",
+            "title": "행사 위치와 방문 동선",
+            "pdf_section": "K01-27 · PDF 1쪽",
+            "public_text_sha256": "0e1c169cd6758cab61d4d1d3aa5085ca197c9241e33b038f517d5adec73778c2",
+            "source_refs": [
+              "S038"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-29",
+            "title": "무료 관람과 유료 프로그램",
+            "pdf_section": "K01-29 · PDF 2쪽",
+            "public_text_sha256": "e376754fdc104c17ca461be761d4d13497fa686d1d3d91c261307524455f4e43",
+            "source_refs": [
+              "S038"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-32",
+            "title": "예약 변경·취소·환불",
+            "pdf_section": "K01-32 · PDF 2쪽",
+            "public_text_sha256": "f2aa9ca6a66b41ab7f02a8aa2222ca6b47e98616d39e2bec4b06d2e1aee5f882",
+            "source_refs": [
+              "S054",
+              "S053"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-33",
+            "title": "공연·전시·체험 일정",
+            "pdf_section": "K01-33 · PDF 2쪽",
+            "public_text_sha256": "e6faa6817c4d9e81dcc4b8fc9f2799717a0d690ad1afe75f17f23ea5b29a93e4",
+            "source_refs": [
+              "S038"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-35",
+            "title": "어린이와 가족 단위 관람",
+            "pdf_section": "K01-35 · PDF 3쪽",
+            "public_text_sha256": "2cf9f7bdaee14263e09ddf7cd06a1f161f9ee1c65187e40ab5f6e6dc960ba17d",
+            "source_refs": [
+              "S002"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-38",
+            "title": "화장실·물품보관·쉼터·안내소",
+            "pdf_section": "K01-38 · PDF 3쪽",
+            "public_text_sha256": "9974c3e73a9c8a42f2ad88c4e2b70cbc2ebde024526fd6fb77289d404a70bb39",
+            "source_refs": [
+              "S002"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-39",
+            "title": "교통약자와 접근 가능한 관람",
+            "pdf_section": "K01-39 · PDF 3쪽",
+            "public_text_sha256": "47a570e3ea88d31618f56c17fa9815b8cc90e58de65792cd21a3a6cb006a0c74",
+            "source_refs": [
+              "S002"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-45",
+            "title": "우천·기상 변화와 운영 변경",
+            "pdf_section": "K01-45 · PDF 4쪽",
+            "public_text_sha256": "00482302e43d14d57d9166b1d5b6a6318d0f8b0e57a18d22f8a2fe5ad0a6411c",
+            "source_refs": [
+              "S084"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-47",
+            "title": "가격 불일치 및 소비자 분쟁",
+            "pdf_section": "K01-47 · PDF 5쪽",
+            "public_text_sha256": "ce5c83391c601997b1843ec87fb0d9c0f1b43d344ade95d56614f34b70024b72",
+            "source_refs": [
+              "S054",
+              "S053",
+              "S039",
+              "S045"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          }
+        ]
+      },
+      {
+        "document_key": "accessibility-global-ko",
+        "document_version": "v1.2-draft",
+        "pdf_sha256": "b1e0e0ccd36ada0e420e1ee91d9b7f378fb0c175c41902cc4fa1c61d11423a2d",
+        "chunks": [
+          {
+            "section_id": "K02-01",
+            "title": "이동 요구에 맞는 축제 탐색",
+            "pdf_section": "K02-01 · PDF 1쪽",
+            "public_text_sha256": "050ecb4f2d618f7ffd2eefca65562059580827509e20ad40c288f2de2ec3e100",
+            "source_refs": [
+              "S001",
+              "S003",
+              "S002"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-02",
+            "title": "휠체어 및 보행 보조기 접근성",
+            "pdf_section": "K02-02 · PDF 1쪽",
+            "public_text_sha256": "b203f4115b0a42f8a2dfde283f0ad3cdfe15957d5254145c6fda6ae69b814d02",
+            "source_refs": [
+              "S002",
+              "S001",
+              "S003"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-03",
+            "title": "지하철 승강장·환승·출구 이동",
+            "pdf_section": "K02-03 · PDF 1쪽",
+            "public_text_sha256": "225754fda94acbb3aab0f3275486f3bd5c74134dbb450b5c08bb8b6c41722976",
+            "source_refs": [
+              "S042",
+              "S002"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-04",
+            "title": "고령자 관람과 휴식",
+            "pdf_section": "K02-04 · PDF 2쪽",
+            "public_text_sha256": "260907f91d4eb63aaf841119b934fe99b9371c660ae4115ad372a09f1954ada1",
+            "source_refs": [
+              "S002",
+              "S003"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-05",
+            "title": "유모차 반입·이동·대여",
+            "pdf_section": "K02-05 · PDF 2쪽",
+            "public_text_sha256": "d5d2d2cbc22417abe9909b2cd4a259d9d9b1f734c884d1508444d730788f2845",
+            "source_refs": [
+              "S002",
+              "S001",
+              "S003"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-06",
+            "title": "수유실 및 기저귀 교환 시설",
+            "pdf_section": "K02-06 · PDF 2쪽",
+            "public_text_sha256": "0aa85804c838b6191177d049758b7bc1aa72123517c3b7e4e20e47fe255d9f29",
+            "source_refs": [
+              "S002",
+              "S001",
+              "S003"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-07",
+            "title": "시각장애인 관람 지원",
+            "pdf_section": "K02-07 · PDF 2쪽",
+            "public_text_sha256": "934326d618970b05aa0e56a3b2e8367642dbf3852d306fd5005b197473f8f98d",
+            "source_refs": [
+              "S002",
+              "S001",
+              "S003"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-08",
+            "title": "청각장애인 수어·문자 안내",
+            "pdf_section": "K02-08 · PDF 2쪽",
+            "public_text_sha256": "9e8d1090c4e35815917349fbef25d5debec03140ec60000b332f533903742cbd",
+            "source_refs": [
+              "S002",
+              "S003"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-09",
+            "title": "임산부 관람 준비",
+            "pdf_section": "K02-09 · PDF 2쪽",
+            "public_text_sha256": "542ee9a667aa39ffa7d19673059edd62e61cbeccfb4759e65078b96d5272362b",
+            "source_refs": [
+              "S003",
+              "S002"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-10",
+            "title": "장애인콜택시·저상버스 등 이동 지원",
+            "pdf_section": "K02-10 · PDF 3쪽",
+            "public_text_sha256": "7ed5a048030e502d08dfa6c0fcb9a7119593c3baeb7731ed9a0164852f6fc991",
+            "source_refs": [
+              "S042",
+              "S083"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl2_noncommercial"
+            ]
+          },
+          {
+            "section_id": "K02-11",
+            "title": "장애인 화장실 및 관람석 접근성",
+            "pdf_section": "K02-11 · PDF 3쪽",
+            "public_text_sha256": "b32eb5992de289a9957d30efeb29eb4e72d33138f5e5cc075251e4d1a1859582",
+            "source_refs": [
+              "S002",
+              "S001",
+              "S003"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-12",
+            "title": "접근성 정보 부족 및 엘리베이터 장애",
+            "pdf_section": "K02-12 · PDF 3쪽",
+            "public_text_sha256": "fca6766d52ccd41c4ff72c10e403b7667defbc4806a8c9b0f740420368ff67c7",
+            "source_refs": [
+              "S042",
+              "S003"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-13",
+            "title": "서울 장애인콜택시 이용 자격과 신규 등록",
+            "pdf_section": "K02-13 · PDF 3쪽",
+            "public_text_sha256": "d142acfed6f81afbbc293d846720fd6f13ab0950dabdba9055b23508976b5853",
+            "source_refs": [
+              "S082",
+              "S083"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "kogl1_attribution_required",
+              "kogl2_noncommercial"
+            ]
+          },
+          {
+            "section_id": "K02-14",
+            "title": "저상버스와 승하차 지원",
+            "pdf_section": "K02-14 · PDF 3쪽",
+            "public_text_sha256": "e29525b5c2a340af8817d23b7d0cce6a89c0db099decd28c48bbe2f6bc4cfacd",
+            "source_refs": [
+              "S042"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-15",
+            "title": "장애인 보조견 동반 출입",
+            "pdf_section": "K02-15 · PDF 4쪽",
+            "public_text_sha256": "b60e56ee42e7463c94ca9f62b454ca4f027bca923adf52e326a23b1c781f4ae3",
+            "source_refs": [
+              "S046"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          }
+        ]
+      },
+      {
+        "document_key": "festival-safety-global-ko",
+        "document_version": "v1.2-draft",
+        "pdf_sha256": "7d7fefe9edad0da51b45b796d72f7b25b0ea32fd8a53c98dfc40f5f14fe08c4a",
+        "chunks": [
+          {
+            "section_id": "K03-01",
+            "title": "혼잡과 기상 위험 사전 확인",
+            "pdf_section": "K03-01 · PDF 1쪽",
+            "public_text_sha256": "45d75a9c3be7dc2da0fd0bfb123870de2cecc14a8625eb73e766c55a7a8bf069",
+            "source_refs": [
+              "S065",
+              "S057",
+              "S060"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-02",
+            "title": "인파 밀집 초기 대응",
+            "pdf_section": "K03-02 · PDF 1쪽",
+            "public_text_sha256": "aaeb093f92ecd480ca6f9f0f647592310ae2487db2d1344e99e888d36ac36bce",
+            "source_refs": [
+              "S065",
+              "S057"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-03",
+            "title": "군중 압박 및 호흡 공간 확보",
+            "pdf_section": "K03-03 · PDF 1쪽",
+            "public_text_sha256": "96aa733a6e6e6e190820ec6285524b9f1a8824869aef46a75cc3b74a4dada3a3",
+            "source_refs": [
+              "S065",
+              "S057"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-04",
+            "title": "군중 속 넘어짐과 구조 요청",
+            "pdf_section": "K03-04 · PDF 2쪽",
+            "public_text_sha256": "d127a120717b19767eb61b8a34922a9ef63d19c300e0e3c14555473ab662c4b7",
+            "source_refs": [
+              "S065",
+              "S057"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-05",
+            "title": "호우 및 침수 대응",
+            "pdf_section": "K03-05 · PDF 2쪽",
+            "public_text_sha256": "32a55b0b5a59c9f631ba1afab45698236a27b429f6cdaeebc3b9c42727e9caa4",
+            "source_refs": [
+              "S060"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-06",
+            "title": "낙뢰 발생 시 대피",
+            "pdf_section": "K03-06 · PDF 2쪽",
+            "public_text_sha256": "2ab3bf478f41c1e51e6b48d8f23de348a864436086b15615bdcd4b98caf415ac",
+            "source_refs": [
+              "S079"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K03-07",
+            "title": "폭염 예방 및 활동 조절",
+            "pdf_section": "K03-07 · PDF 2쪽",
+            "public_text_sha256": "e219e0c40d238abe34a2fc13741c7064091dad352ef6d7a6857635897bd4fed7",
+            "source_refs": [
+              "S078",
+              "S033"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-08",
+            "title": "온열질환 의심 및 응급 대응",
+            "pdf_section": "K03-08 · PDF 2쪽",
+            "public_text_sha256": "a077e561001eb8b4bfa56d96e9cf15b56ef5fb1b8744dd597b67700849c7574a",
+            "source_refs": [
+              "S033"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-09",
+            "title": "한파와 겨울철 야외 활동",
+            "pdf_section": "K03-09 · PDF 3쪽",
+            "public_text_sha256": "400cffa8db49d5f50344fb5cbc4091219634d55c85e18d9ea46468550ccb86db",
+            "source_refs": [
+              "S076",
+              "S031",
+              "S059"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-10",
+            "title": "화재 및 연기 발생 시 대피",
+            "pdf_section": "K03-10 · PDF 3쪽",
+            "public_text_sha256": "6ca69787b8324f9dd23646f1cdf40f55b022f27ebc6bdb548ed4f30c310c1139",
+            "source_refs": [
+              "S077"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K03-11",
+            "title": "반응 없는 환자 및 응급 신고",
+            "pdf_section": "K03-11 · PDF 3쪽",
+            "public_text_sha256": "ef5abff70e6e52191c1c2f3241a9dabe36cc54d47e790063afca42556f7cf140",
+            "source_refs": [
+              "S032"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-12",
+            "title": "실종 아동 발견·신고 절차: 보호자가 아이를 잃은 경우",
+            "pdf_section": "K03-12 · PDF 3쪽",
+            "public_text_sha256": "efd260121a510cff102ee182740eee2d6969b219a10b0fee2ce34c878ac87cc9",
+            "source_refs": [
+              "S075",
+              "S072"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck"
+            ]
+          },
+          {
+            "section_id": "K03-13",
+            "title": "보호자를 잃은 아동 발견 시 보호",
+            "pdf_section": "K03-13 · PDF 3쪽",
+            "public_text_sha256": "567696a41555e63a4a8817bda6b1687587765d6dc8354315c43064ee29173987",
+            "source_refs": [
+              "S075",
+              "S072"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck"
+            ]
+          },
+          {
+            "section_id": "K03-14",
+            "title": "휴대전화·지갑 등 분실물 대응",
+            "pdf_section": "K03-14 · PDF 4쪽",
+            "public_text_sha256": "79ed33f3372cb14301a095f808bf2cf77b4e4d529c3db9baa4673c013c916d45",
+            "source_refs": [
+              "S061"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck"
+            ]
+          },
+          {
+            "section_id": "K03-15",
+            "title": "강풍·태풍과 임시 시설물 안전",
+            "pdf_section": "K03-15 · PDF 4쪽",
+            "public_text_sha256": "8c08f564947a4c52ab1cb6e3a6606a8ab4a35cd22e88d0b30dda08cff76b7c27",
+            "source_refs": [
+              "S058",
+              "S060"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-16",
+            "title": "대설·결빙과 미끄러짐 예방",
+            "pdf_section": "K03-16 · PDF 4쪽",
+            "public_text_sha256": "f411ca79535b938cde8c27280a9e9346fc112c362c665b0b6a7a35cbb520e00a",
+            "source_refs": [
+              "S056",
+              "S059"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-17",
+            "title": "공연장·무대 주변과 관람 질서",
+            "pdf_section": "K03-17 · PDF 4쪽",
+            "public_text_sha256": "6b95b37aca5cb63b277decfca20d475f47ffbdfdc97a863e5e15c84f57e5bb89",
+            "source_refs": [
+              "S065",
+              "S057"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-19",
+            "title": "푸드트럭·먹거리 식중독 예방",
+            "pdf_section": "K03-19 · PDF 5쪽",
+            "public_text_sha256": "3486e8780a932afaba5de6b7474ba6aedf3a5293c5b832783a3e78bda14d3ad8",
+            "source_refs": [
+              "S062"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K03-20",
+            "title": "행사 중단·통제 시 안전한 이동",
+            "pdf_section": "K03-20 · PDF 5쪽",
+            "public_text_sha256": "2030b0b0d0a0d1e33abbb780905b11581d35b5711d9bd5e02a7814775e4f4ef9",
+            "source_refs": [
+              "S065",
+              "S060"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K03-21",
+            "title": "실종 예방 및 치매환자·장애인 실종 대응",
+            "pdf_section": "K03-21 · PDF 5쪽",
+            "public_text_sha256": "fbdc6322b953fc8b1f68dd117eafce01a1c342e152d5460c907a59dc55e9895e",
+            "source_refs": [
+              "S075",
+              "S072"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck"
+            ]
+          }
+        ]
+      },
+      {
+        "document_key": "companion-safety-global-ko",
+        "document_version": "v1.2-draft",
+        "pdf_sha256": "811cdc92217746aa2d154e3542abdf006656e5b714911a0fbd8ea326431a22cb",
+        "chunks": [
+          {
+            "section_id": "K04-01",
+            "title": "안전한 첫 만남 장소 및 귀가 준비",
+            "pdf_section": "K04-01 · PDF 1쪽",
+            "public_text_sha256": "fd0f968ef0e7851c2a0cb2057899923ddd3680af79cc3341f85d6d4d347cd67a",
+            "source_refs": [
+              "S048",
+              "S049"
+            ],
+            "decision": "candidate_requires_attribution_and_release_approval",
+            "license_evidence": [
+              "cc_by_4_text_attribution_required"
+            ]
+          },
+          {
+            "section_id": "K04-02",
+            "title": "일정 변경 압박과 만남 취소",
+            "pdf_section": "K04-02 · PDF 1쪽",
+            "public_text_sha256": "32d19a76afd53f36db0930bc2ad71bcb7a311e584ef2e9398e94e71ffc796ff8",
+            "source_refs": [
+              "S040",
+              "S048"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "cc_by_4_text_attribution_required",
+              "item_needs_recheck"
+            ]
+          },
+          {
+            "section_id": "K04-04",
+            "title": "개인정보 및 신분증 보호",
+            "pdf_section": "K04-04 · PDF 2쪽",
+            "public_text_sha256": "801834eaab0233e1a40c4c2ee86b10f5be58801e114fdb8e56ce4019fc210e6e",
+            "source_refs": [
+              "S004",
+              "S070",
+              "S048"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "cc_by_4_text_attribution_required",
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-05",
+            "title": "외부 메신저와 의심스러운 앱 설치 요청",
+            "pdf_section": "K04-05 · PDF 2쪽",
+            "public_text_sha256": "004777e7f7bafe6abc50ae36a09d7d2c07fb47261d9e4d6cce4d10221969fd20",
+            "source_refs": [
+              "S070",
+              "S011",
+              "S048"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "cc_by_4_text_attribution_required",
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-07",
+            "title": "송금 후 연락 두절 및 피해 대응",
+            "pdf_section": "K04-07 · PDF 2쪽",
+            "public_text_sha256": "538d86938d95e466720c66fcf1780abdb8bf0627e26bb1cd922a44cff3112a76",
+            "source_refs": [
+              "S004",
+              "S011"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-08",
+            "title": "예매 인증 링크·QR코드 피싱 예방",
+            "pdf_section": "K04-08 · PDF 3쪽",
+            "public_text_sha256": "ddf70a2e86dd8a4a9e2b69f29ab50ef783e82d3b4c0cceba8f8f85ed10c2cc53",
+            "source_refs": [
+              "S070",
+              "S011"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-09",
+            "title": "원치 않는 차량 탑승과 장소 이동",
+            "pdf_section": "K04-09 · PDF 3쪽",
+            "public_text_sha256": "e9d91bae271993357e720adb962e668b0515093226449b455501d618aa2f24e0",
+            "source_refs": [
+              "S040",
+              "S049"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "cc_by_4_text_attribution_required",
+              "item_needs_recheck"
+            ]
+          },
+          {
+            "section_id": "K04-11",
+            "title": "성적 발언과 원치 않는 신체접촉",
+            "pdf_section": "K04-11 · PDF 3쪽",
+            "public_text_sha256": "9f410b20e2015e1b678d09092859633e624660e3aa2bf65d93bd05d7f505dfa2",
+            "source_refs": [
+              "S064",
+              "S063",
+              "S040"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "kogl1_attribution_required"
+            ]
+          },
+          {
+            "section_id": "K04-12",
+            "title": "폭언·협박 및 이동 방해",
+            "pdf_section": "K04-12 · PDF 4쪽",
+            "public_text_sha256": "fa3a674c4ada4f2298272bcfb563bceaa0caa7df9005247ae0ff4a7cd40112de",
+            "source_refs": [
+              "S040",
+              "S041"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck"
+            ]
+          },
+          {
+            "section_id": "K04-13",
+            "title": "동행 중단 및 거절",
+            "pdf_section": "K04-13 · PDF 4쪽",
+            "public_text_sha256": "72848f712286e5492f0fa5aefe8f65815a444f9104b7fa0395cca3eb7d441289",
+            "source_refs": [
+              "S040",
+              "S048"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "cc_by_4_text_attribution_required",
+              "item_needs_recheck"
+            ]
+          },
+          {
+            "section_id": "K04-14",
+            "title": "귀갓길 따라오기 및 신변보호",
+            "pdf_section": "K04-14 · PDF 4쪽",
+            "public_text_sha256": "f552545adda6d3c4caac5afc30d4646c3fa153ed8eeaf6d4d8e9f54c3d7072d8",
+            "source_refs": [
+              "S040",
+              "S041"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck"
+            ]
+          },
+          {
+            "section_id": "K04-15",
+            "title": "반복 연락과 다른 계정 접근",
+            "pdf_section": "K04-15 · PDF 4쪽",
+            "public_text_sha256": "bd499260c84f5211829f15eaa5a6defff4633906eedc0b92844b3ab755870248",
+            "source_refs": [
+              "S040",
+              "S041"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck"
+            ]
+          },
+          {
+            "section_id": "K04-16",
+            "title": "불법촬영 의심 및 유포 협박",
+            "pdf_section": "K04-16 · PDF 5쪽",
+            "public_text_sha256": "6e86e28783e13077d63c41435483c967cbbc7bcb4754442be651c62e6833d48c",
+            "source_refs": [
+              "S008",
+              "S040",
+              "S063"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed",
+              "kogl1_attribution_required"
+            ]
+          },
+          {
+            "section_id": "K04-17",
+            "title": "사진·개인정보 유포 대응",
+            "pdf_section": "K04-17 · PDF 5쪽",
+            "public_text_sha256": "e5aa74506d5815cb78b7f4b4e52a9c797e9b1c95200dc544f85c6e9f62f437c6",
+            "source_refs": [
+              "S009",
+              "S008",
+              "S007"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-18",
+            "title": "경찰 신고 및 안전한 증거 보관",
+            "pdf_section": "K04-18 · PDF 5쪽",
+            "public_text_sha256": "8b74d012b01fa08b63f4414bf7ae29e95a44e953adeeacec3dcfa10f1ec88275",
+            "source_refs": [
+              "S040",
+              "S011",
+              "S066"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-19",
+            "title": "다른 동행자의 위협 상황 발견",
+            "pdf_section": "K04-19 · PDF 5쪽",
+            "public_text_sha256": "adb30e93479e1c9c14d25d919059aa0b47c121a8185d0c75d48881df42ce3e1e",
+            "source_refs": [
+              "S040",
+              "S066",
+              "S064",
+              "S063"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed",
+              "kogl1_attribution_required"
+            ]
+          },
+          {
+            "section_id": "K04-20",
+            "title": "허위 프로필과 타인 사칭 의심 상황",
+            "pdf_section": "K04-20 · PDF 6쪽",
+            "public_text_sha256": "f142e2ac7208be9cf96d2b93af5d8ab41201148eae0364e34f2b87e015c4b9ba",
+            "source_refs": [
+              "S004",
+              "S048"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "cc_by_4_text_attribution_required",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-21",
+            "title": "미성년자에 대한 비밀 만남과 성적 요구",
+            "pdf_section": "K04-21 · PDF 6쪽",
+            "public_text_sha256": "cae40ca4681889caea20104eb5fac30bd01a368137f7b6654ce52ad61aec0326",
+            "source_refs": [
+              "S005",
+              "S008"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-23",
+            "title": "개인정보·사진을 이용한 협박과 금전 요구",
+            "pdf_section": "K04-23 · PDF 6쪽",
+            "public_text_sha256": "565f4405fca857b472add8ce1509464ed8f54e290543ccd0a833b1a89456cc03",
+            "source_refs": [
+              "S005",
+              "S008",
+              "S040"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-24",
+            "title": "대면 성폭력과 디지털성범죄 지원기관의 구분",
+            "pdf_section": "K04-24 · PDF 6쪽",
+            "public_text_sha256": "7a9fba5dbcafeeef99d60279bb40b4e6c531e07189f320fe7327040654fa1ab0",
+            "source_refs": [
+              "S064",
+              "S063",
+              "S008",
+              "S040"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed",
+              "kogl1_attribution_required"
+            ]
+          },
+          {
+            "section_id": "K04-25",
+            "title": "피해를 알게 된 보호자·지인의 지원",
+            "pdf_section": "K04-25 · PDF 7쪽",
+            "public_text_sha256": "002795860e002a8b8e5f221654627a4eb5545397f9ce60666884195e1b8d650c",
+            "source_refs": [
+              "S006",
+              "S008",
+              "S064"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl1_attribution_required"
+            ]
+          },
+          {
+            "section_id": "K04-26",
+            "title": "앱 신고와 경찰 신고의 차이",
+            "pdf_section": "K04-26 · PDF 7쪽",
+            "public_text_sha256": "ef27815ca69dc3f3c9a96d18b8468839846211b87f5cd1e09177f467faf3acba",
+            "source_refs": [
+              "S040",
+              "S041"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck"
+            ]
+          }
+        ]
+      },
+      {
+        "document_key": "app-guide-ko",
+        "document_version": "v1.2-draft",
+        "pdf_sha256": "00b08c6691e3f253d3e6aea2ee3ba65c251972a98d0dfa30e025584bd6035c64",
+        "chunks": [
+          {
+            "section_id": "K05-01",
+            "title": "서비스 목적 및 제공 범위",
+            "pdf_section": "K05-01 · PDF 1쪽",
+            "public_text_sha256": "b19367228dff09945af4b2c34e681a22c86b60b06d17081745fdf8522649c4b2",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-02",
+            "title": "취향 기반 축제 추천",
+            "pdf_section": "K05-02 · PDF 1쪽",
+            "public_text_sha256": "37b2638f477e7c6f6af723b73ec076e5fd38a310d6b6a21d7526fa1d6369464d",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-03",
+            "title": "관심 축제 저장 및 관리",
+            "pdf_section": "K05-03 · PDF 1쪽",
+            "public_text_sha256": "7381ff3d74f3cedb8f6161070f064950d0a7e59fa71613994178e53a605b3ba9",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-05",
+            "title": "전국 축제 검색과 혼잡도 제공 범위",
+            "pdf_section": "K05-05 · PDF 2쪽",
+            "public_text_sha256": "7b0eee2e6bc0e998da514c927fa84f4b51b792ef3bbccc3cc8a427d0ad7371f1",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-07",
+            "title": "날씨·혼잡도 조회 제한과 최신성",
+            "pdf_section": "K05-07 · PDF 2쪽",
+            "public_text_sha256": "2dbfe23de1dabc4532687fd23f1a6e40d8610ba77b6eb4e59a0ae2303bc89dd4",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-08",
+            "title": "귀갓길 추천 유형별 비교 기준",
+            "pdf_section": "K05-08 · PDF 2쪽",
+            "public_text_sha256": "64fc1ab4276690e0f403ea85f09d8c6aef3c79c30721805da656b728fd134c23",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-09",
+            "title": "이동 편한 경로와 무장애 이동의 차이",
+            "pdf_section": "K05-09 · PDF 2쪽",
+            "public_text_sha256": "08aea5d2846db31066c6da4ad87921a2b4025565e9b9a120530f65b93ca23de0",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-10",
+            "title": "동행 모집 및 채팅 이용",
+            "pdf_section": "K05-10 · PDF 2쪽",
+            "public_text_sha256": "1f22e86bf5edf2d9fb6392ef4dd6d5c64f958ee2aa6ed474d96da28394eac750",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-11",
+            "title": "AI 장소 후보 추천과 최종 확정",
+            "pdf_section": "K05-11 · PDF 3쪽",
+            "public_text_sha256": "ea7fc766b0c5a3ff159af1a54c8ee43de1421cbd8184253516c9407eb8d938ba",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-12",
+            "title": "동행 취소 및 채팅방 나가기",
+            "pdf_section": "K05-12 · PDF 3쪽",
+            "public_text_sha256": "8c087ea56436d0fbe5969f2221aec1b8274a634d1af7f30f37f5fcb2dbdfbd64",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-15",
+            "title": "채팅 기록 및 신고 자료 보관",
+            "pdf_section": "K05-15 · PDF 3쪽",
+            "public_text_sha256": "0d0aa70f2201cb9492cb134b5697b59b0b198bc8f9352a15ff336856c7354038",
+            "source_refs": [
+              "S014",
+              "S012",
+              "S028",
+              "S029"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-17",
+            "title": "AI 동행 안전 안내의 목적과 한계",
+            "pdf_section": "K05-17 · PDF 4쪽",
+            "public_text_sha256": "ae6cfc1cfc4288c9173147d94b6c02d65853135dfc0d2316cc69b4ca7253ba3b",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-18",
+            "title": "챗봇의 정보원 선택과 답변 범위",
+            "pdf_section": "K05-18 · PDF 4쪽",
+            "public_text_sha256": "99b808ddd7ca79d48b24a39a7def3feaa5a46a94c309c5c312e5535566f55b23",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016",
+              "S027"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-19",
+            "title": "검색 결과와 관심 축제 정보의 최신성",
+            "pdf_section": "K05-19 · PDF 4쪽",
+            "public_text_sha256": "1615464c15aa72736adfcf9e788b2d6bfe39fb8b7214972cd8cf980036448ff3",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-20",
+            "title": "추천 결과 부족과 실시간 데이터 미제공",
+            "pdf_section": "K05-20 · PDF 4쪽",
+            "public_text_sha256": "fdb18f6d28c23df9eea00acb3fb19effd9964bdaf0cdb99767568195c7aa9a28",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-21",
+            "title": "동행 모집글과 참가자의 개인정보 보호",
+            "pdf_section": "K05-21 · PDF 5쪽",
+            "public_text_sha256": "6ba4a1d72c4deb6bf8ecc095ee2e7da96bed26b34b16b2c850579e5b7401d749",
+            "source_refs": [
+              "S015",
+              "S012",
+              "S014",
+              "S013",
+              "S018",
+              "S019",
+              "S017",
+              "S016"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-22",
+            "title": "AI 답변의 참고 출처와 확인 한계",
+            "pdf_section": "K05-22 · PDF 5쪽",
+            "public_text_sha256": "e8881ca260f505f2687f4b85424ef89af37e455e5087616cda2a86571660f95c",
+            "source_refs": [
+              "S027"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          }
+        ]
+      }
+    ],
+    "supplement": [
+      {
+        "document_key": "festival-guide-source-supplement-ko",
+        "document_version": "v1.0",
+        "pdf_sha256": "447ab990c4be48536395233bc78ee28c7f4362407f2931a64ed32b97364a9a8a",
+        "chunks": [
+          {
+            "section_id": "K01-28",
+            "title": "준비물과 체류 계획",
+            "pdf_section": "K01-28 · PDF 1쪽",
+            "public_text_sha256": "08dbb2fa0ff9d4364665a1d545d987f0b6f2b90eb6ada561e90ca8fb5e0aac75",
+            "source_refs": [
+              "S055",
+              "S081"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K01-30",
+            "title": "사전 예약과 현장 접수",
+            "pdf_section": "K01-30 · PDF 1쪽",
+            "public_text_sha256": "c2e9d54cdf683bda324adfa4a6fe1a3e1a833daa9486ccc8822022dde484e4ee",
+            "source_refs": [
+              "S069",
+              "S036"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-31",
+            "title": "입장권 및 예약 확인",
+            "pdf_section": "K01-31 · PDF 1쪽",
+            "public_text_sha256": "c1674a1b5d7661b1504ceaaee0e15ceb2ab8ee24c67c5e51460b74c17a1820e6",
+            "source_refs": [
+              "S069"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-34",
+            "title": "연령·신장·건강 상태 등 참가 조건",
+            "pdf_section": "K01-34 · PDF 1쪽",
+            "public_text_sha256": "79df9f6d0c85c329eda43b0cafef3c52a10d0291404aef972acdfd1bf774b147",
+            "source_refs": [
+              "S080",
+              "S067"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K01-36",
+            "title": "반려동물 동반 및 출입 제한",
+            "pdf_section": "K01-36 · PDF 1쪽",
+            "public_text_sha256": "122ec1c79f0fd525540b6933289d6da6a4b2d9a8cd65b6291ee780d40e719a91",
+            "source_refs": [
+              "S034"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-37",
+            "title": "음식물·주류·촬영 장비 등 반입",
+            "pdf_section": "K01-37 · PDF 1쪽",
+            "public_text_sha256": "663525f38b5f26fba1130fd0aebe6f9a19b233b2a6f71a68f681c599164c891c",
+            "source_refs": [
+              "S074",
+              "S044"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-40",
+            "title": "교통·주차·셔틀 및 귀가 준비",
+            "pdf_section": "K01-40 · PDF 1쪽",
+            "public_text_sha256": "18f62582ecb9eb0a719c0f57ffabbe270b571349f9ece0f7c353176470c04f39",
+            "source_refs": [
+              "S043",
+              "S030"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K01-41",
+            "title": "대기열·관람석·공연 관람 예절",
+            "pdf_section": "K01-41 · PDF 1쪽",
+            "public_text_sha256": "17e9b1921969c3e7076bc0d660159687cb4165f682dac12b579ce050c134d2b8",
+            "source_refs": [
+              "S074",
+              "S044",
+              "S081"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K01-42",
+            "title": "촬영·사진 공유 및 타인 존중",
+            "pdf_section": "K01-42 · PDF 2쪽",
+            "public_text_sha256": "48e926a69ecb7ce0c24b3f6a495950538b2d34cd4f727781e33c4613d6c97ed7",
+            "source_refs": [
+              "S074",
+              "S047"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "third_party_scope_check"
+            ]
+          },
+          {
+            "section_id": "K01-43",
+            "title": "먹거리·가격·알레르기 확인",
+            "pdf_section": "K01-43 · PDF 2쪽",
+            "public_text_sha256": "07074aa49b64a0838cbb15e4388e2367917d786dc643012c4247fb3bd39a2b81",
+            "source_refs": [
+              "S037",
+              "S010"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K01-44",
+            "title": "쓰레기·흡연·음주 및 공용공간 이용",
+            "pdf_section": "K01-44 · PDF 2쪽",
+            "public_text_sha256": "bc59c3e19e4c28a15590529871006cf48eef15ac1041439e303e4f9801a850dd",
+            "source_refs": [
+              "S073",
+              "S081"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K01-46",
+            "title": "입장 제한·매진·운영 중단",
+            "pdf_section": "K01-46 · PDF 2쪽",
+            "public_text_sha256": "d897e517abf2ce9bf4fd08160e49322bccbdc23787c88009d026cc32d6d6a698",
+            "source_refs": [
+              "S081",
+              "S067"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          },
+          {
+            "section_id": "K01-48",
+            "title": "분실물·불편 문의 및 관광 지원",
+            "pdf_section": "K01-48 · PDF 2쪽",
+            "public_text_sha256": "b8516bd265f81bc3745302c2d22a67b3332d3090caef7a2e35c64498c45da870",
+            "source_refs": [
+              "S061"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck"
+            ]
+          }
+        ]
+      },
+      {
+        "document_key": "accessibility-source-supplement-ko",
+        "document_version": "v1.0",
+        "pdf_sha256": "f3f462c12c956137a0de4876372e2078558e13b5b52c870cfe1699cf43d8eda4",
+        "chunks": [
+          {
+            "section_id": "K02-16",
+            "title": "감각 과민·발달장애 방문객의 관람 준비",
+            "pdf_section": "K02-16 · PDF 1쪽",
+            "public_text_sha256": "fa89b8d624c3c7cdefbd4174d331951fa2b81ca9b79543f8766007ad600c94ac",
+            "source_refs": [
+              "S068"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K02-17",
+            "title": "교통약자 동반 시 비상 대피 계획",
+            "pdf_section": "K02-17 · PDF 1쪽",
+            "public_text_sha256": "1ec8900b23b7d4e07ce4a3e5c0bfd084c4491fd00338a16a0f50ae97cd3f7966",
+            "source_refs": [
+              "S002",
+              "S081"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "kogl_noncommercial_no_derivatives"
+            ]
+          }
+        ]
+      },
+      {
+        "document_key": "festival-safety-source-supplement-ko",
+        "document_version": "v1.0",
+        "pdf_sha256": "8912601a18908013d945709e0448153b7bfcccb0f95399e2276cacf3a1ca5035",
+        "chunks": [
+          {
+            "section_id": "K03-18",
+            "title": "놀이기구·체험 시설 이용 전 확인",
+            "pdf_section": "K03-18 · PDF 1쪽",
+            "public_text_sha256": "6c31c59abc449c0cee7eac5f4530997c1b4571053ee9758f6077e19216f72f17",
+            "source_refs": [
+              "S080"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "kogl_noncommercial_no_derivatives"
+            ]
+          }
+        ]
+      },
+      {
+        "document_key": "companion-safety-source-supplement-ko",
+        "document_version": "v1.0",
+        "pdf_sha256": "1de10b6d5663c9adcd8335aca2a78734c7544890604cd577932ae2db73248bbc",
+        "chunks": [
+          {
+            "section_id": "K04-03",
+            "title": "본인확인 및 인증 배지의 한계",
+            "pdf_section": "K04-03 · PDF 1쪽",
+            "public_text_sha256": "e9e74934698069c90c6ce70b5cc6a7d0a852e3a3397439f076b6e57aaee956b5",
+            "source_refs": [
+              "S051",
+              "S048"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "cc_by_4_text_attribution_required",
+              "no_rag_reuse_permission_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-06",
+            "title": "티켓 대리 예매와 선입금 예방",
+            "pdf_section": "K04-06 · PDF 1쪽",
+            "public_text_sha256": "9270829d10bdc5c096b1bdec24bb022e6dfc3be80772bba8447df9342144c914",
+            "source_refs": [
+              "S069",
+              "S052"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_needs_recheck",
+              "item_permission_not_confirmed"
+            ]
+          },
+          {
+            "section_id": "K04-10",
+            "title": "음주 강요 및 의심스러운 음료",
+            "pdf_section": "K04-10 · PDF 1쪽",
+            "public_text_sha256": "9cb183d4d85762baafd63ef64fd59311e7944eb7a06769e4625d249b3287727f",
+            "source_refs": [
+              "S050",
+              "S066"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "item_permission_not_confirmed",
+              "site_scope_and_derivative_use_unconfirmed"
+            ]
+          },
+          {
+            "section_id": "K04-22",
+            "title": "원치 않는 영업·권유·가입 강요",
+            "pdf_section": "K04-22 · PDF 1쪽",
+            "public_text_sha256": "c5b30d2cc14c32bbdfc6a2a96b1f4564ad238dc431f47e5ed4c79e245a3aa458",
+            "source_refs": [
+              "S048",
+              "S071"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "cc_by_4_text_attribution_required",
+              "item_needs_recheck"
+            ]
+          }
+        ]
+      },
+      {
+        "document_key": "app-guide-source-supplement-ko",
+        "document_version": "v1.0",
+        "pdf_sha256": "b47899cc423bf60f60e2d5aee4c061ad3a94c03714627d512cafc1b93b197aa2",
+        "chunks": [
+          {
+            "section_id": "K05-04",
+            "title": "회원가입·로그인·탈퇴",
+            "pdf_section": "K05-04 · PDF 1쪽",
+            "public_text_sha256": "bbe1890424c5298b98d046b02d0fdfa82f9f2bbb6e7586659ef8fe72b8eed1aa",
+            "source_refs": [
+              "S024",
+              "S022"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-06",
+            "title": "혼잡도 표시 단계 및 해석",
+            "pdf_section": "K05-06 · PDF 1쪽",
+            "public_text_sha256": "f2829a95464658303131ad5fb9bf0224d8337010b532b91ddd35e9b1f68a51fa",
+            "source_refs": [
+              "S026",
+              "S020"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          },
+          {
+            "section_id": "K05-14",
+            "title": "차단 범위와 공동 동행방",
+            "pdf_section": "K05-14 · PDF 1쪽",
+            "public_text_sha256": "11cf1c6ba557d68bd2a5b47ac5452e4fb06329f4202210e190dc3fb2f5357c4f",
+            "source_refs": [
+              "S021",
+              "S023",
+              "S025"
+            ],
+            "decision": "hold",
+            "license_evidence": [
+              "team_use_and_release_version_confirmation"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "isolated_verification": {
+    "existing_test_count": 11,
+    "actual_corpus_test_count": 1,
+    "counts": [
+      [
+        "approved",
+        "verified",
+        1
+      ],
+      [
+        "pending",
+        "pending_review",
+        23
+      ],
+      [
+        "approved",
+        "pending_review",
+        84
+      ]
+    ],
+    "a85_fixture_approvals": 5,
+    "verified_section_id": "K04-01",
+    "a06_status": "succeeded",
+    "answer_contains_verified_excerpt": true,
+    "references": [
+      {
+        "url": "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
+        "title": "호주 eSafety Commissioner · Online dating (예방수칙 참고, 국내 신고 제도 근거 아님)",
+        "publisher": "호주 eSafety Commissioner",
+        "checked_on": "2026-12-11"
+      },
+      {
+        "url": "https://www.esafety.gov.au/lgbtiq/learning-lounge/meeting-online/meeting-for-date-or-hook-up",
+        "title": "호주 eSafety Commissioner · Meeting for a date or hook up (예방수칙 참고)",
+        "publisher": "호주 eSafety Commissioner",
+        "checked_on": "2026-12-11"
+      }
+    ],
+    "model_calls": 0,
+    "embedding": "fixed-vector"
+  }
+}

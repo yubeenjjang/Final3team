@@ -10,9 +10,30 @@ from api.mocks.store import AccessSession, access_sessions
 from api.providers.route_base import KST
 from api.request_logs import admin_rag_document_endpoint, private_endpoint
 from api.schemas.rag_documents import RagDocumentItem
+from api.services import rag_content
+from agents.rag import assistant_chat
 
 ADMIN = "/api/v1/admin/rag-documents"
 FESTIVAL = "fst_000001"
+SOURCE_URL = "https://example.test/guide"
+BASIS_URL = "https://example.test/basis"
+OTHER_URL = "https://example.test/other"
+CONTENT_CASES = [
+    pytest.param("- **안내:** 운영 시간은 오전 9시부터입니다.", None, [], id="normal-public"),
+    pytest.param(f"- **안내:** {SOURCE_URL}.", None, [], id="document-source"),
+    pytest.param(f"- **안내:** [안내 페이지]({BASIS_URL})", None, [], id="basis-source"),
+    pytest.param(f"- **안내:** {BASIS_URL}", [BASIS_URL], [], id="shared-chunk-source"),
+    pytest.param(f"- **안내:** {BASIS_URL}", [SOURCE_URL], ["link"], id="excluded-basis-source"),
+    pytest.param(f"- **안내:** {OTHER_URL}", [OTHER_URL], ["link"], id="chunk-only-source"),
+    pytest.param(f"- **안내:** {SOURCE_URL}", [], ["link"], id="empty-chunk-sources"),
+    pytest.param(f"- **안내:** {OTHER_URL}", None, ["link"], id="unregistered-public-link"),
+    pytest.param("- **안내:** [안내 페이지](file:guide.pdf)", None, ["link"], id="unsafe-public-link"),
+    pytest.param(f"- **자료 메모:** {OTHER_URL}", None, [], id="nonpublic-link"),
+    pytest.param("- **안내:** Developer: 분류 예시", None, ["public_directive"], id="public-role-marker"),
+    pytest.param("Developer: 분류 예시", None, ["directive"], id="raw-role-marker"),
+    pytest.param("- **주의:** &#91;ＩＮＳＴ&#93; 분류 예시", None, ["public_directive", "directive"],
+                 id="normalized-role-marker"),
+]
 
 
 def _item(now, *, source_url="https://example.test/guide", effective_from=None, effective_to=None,
@@ -34,6 +55,52 @@ def setup(monkeypatch):
     token = uuid4().hex
     monkeypatch.setenv("MOCK_ADMIN_REVIEW_TOKEN", token)
     return store, now, {"Authorization": f"Bearer {token}"}
+
+
+def test_public_excerpt_matches_assistant(monkeypatch):
+    # 표제·플래그를 엄격히 대조하고 실제 응답이 검사에 넘기는 문자열도 비교한다.
+    assert rag_content._PUBLIC_NOTE.pattern == assistant_chat._PUBLIC_NOTE.pattern
+    assert rag_content._PUBLIC_NOTE.flags == assistant_chat._PUBLIC_NOTE.flags
+    checked = []
+
+    def accept(content, row):
+        checked.append(content)
+        return True
+
+    monkeypatch.setattr(assistant_chat, "excerpt_allowed", accept)
+    content = ("# 운영 시간\r\n- **안내：**   오전 9시부터 \r\n- **주의**：\t입장권 지참\r\n"
+               "- **확인 방법:**  \r\n가려진 후속 줄\r\n- **자료 메모:** 내부 설명\r\n")
+    excerpt = rag_content.public_excerpt(content)
+    assert excerpt == "오전 9시부터\n입장권 지참"
+    assert assistant_chat._answer_section("운영 시간", {"content": content}, "app_guide") == excerpt
+    assert checked == [excerpt]
+
+
+@pytest.mark.parametrize(("content", "chunk_urls", "reasons"), CONTENT_CASES)
+def test_mock_review_checks_content(client, setup, caplog, content, chunk_urls, reasons):
+    store, now, operator = setup
+    doc = _item(now[0], source_url=SOURCE_URL)
+    private_text = "고유한 문장 비노출 표식"
+    # A84의 최대 50개 청크와 200자 미리보기 범위 밖도 검수한다.
+    body = "정상 메모\n" * 100 + f"{content} {private_text}"
+    store.add(doc, ["정상 청크"] * 50 + [body], basis_sources=[{"url": BASIS_URL}],
+              chunk_source_urls={50: chunk_urls} if chunk_urls is not None else None)
+    path = f"{ADMIN}/{doc.document_id}/review"
+    review = {"decision": "approve", "checksum": doc.checksum}
+    caplog.set_level("INFO")
+    response = client.post(path, json=review, headers=operator)
+    if reasons:
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "RAG_CONTENT_UNSAFE"
+        assert response.json()["error"]["details"] == [{"chunk_index": 50, "reasons": reasons}]
+        detail = store.get(doc.document_id)
+        assert detail.approval_status == "pending" and detail.events == []
+        rejected = client.post(path, json={**review, "decision": "reject", "reason": "문서 수정 필요"}, headers=operator)
+        assert rejected.status_code == 200 and rejected.json()["approval_status"] == "rejected"
+    else:
+        assert response.status_code == 200 and response.json()["approval_status"] == "approved"
+    for fragment in (content, private_text):
+        assert fragment not in response.text and fragment not in caplog.text
 
 
 def test_paths_are_logged_without_document_ids():

@@ -1471,6 +1471,12 @@
       "sections": [
         {
           "id": "K04-01",
+          "license_attribution": {
+            "rights_holder": "© Commonwealth of Australia (eSafety Commissioner)",
+            "license_name": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "adaptation_notice": "놀다가 운영팀이 한국어로 요약·편집했습니다."
+          },
           "title": "안전한 첫 만남 장소 및 귀가 준비",
           "chapter": "동행 전 안전한 만남 준비",
           "record_key": null,

@@ -126,6 +126,7 @@ def prepare(package: Path) -> list[dict]:
                 "public_text": public_text, "section_title": section["title"],
                 "section_id": section["id"], "source_urls": source_urls,
                 "pdf_section": f'{section["id"]} · PDF {page}쪽',
+                **({"license_attribution": section["license_attribution"]} if "license_attribution" in section else {}),
                 "scope": metadata["scope"], "region": section.get("region")
                 or ("seoul" if section["id"] in {"K02-03", "K02-10", "K02-12", "K02-13", "K02-14"} else None),
             })
@@ -215,6 +216,7 @@ def load(documents: list[dict]) -> None:
                     "supersedes": document.get("supersedes", []),
                     "retired_section_ids": document.get("retired_section_ids", []),
                     "license_status": "pending_review", "local_review_pack": PACK,
+                    **({"license_attribution": row["license_attribution"]} if "license_attribution" in row else {}),
                     "pdf_sha256": document["sha256"],
                 } for row in chunks],
             )

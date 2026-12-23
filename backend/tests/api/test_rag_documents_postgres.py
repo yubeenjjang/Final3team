@@ -20,8 +20,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from api.auth.tokens import issue_access_token
 from api.ingestion.db import create_ingestion_engine
 from api.providers.route_base import KST
+from api.rag_audit import main as audit_main
 from agents.rag.service_question import answer_published_festival_question
 from shared.db import session as sessions
+from tests.api.test_rag_documents import BASIS_URL, CONTENT_CASES, OTHER_URL, SOURCE_URL
 
 pytestmark = pytest.mark.db
 ADMIN = "/api/v1/admin/rag-documents"
@@ -246,7 +248,8 @@ def provenance_db(client, monkeypatch, use_user_db):
         service_engine.dispose()
 
 
-def _insert_document(db, festival, source_url, doc_key, effective_from=None, *, basis_sources=None, recheck_at=None):
+def _insert_document(db, festival, source_url, doc_key, effective_from=None, *, basis_sources=None, recheck_at=None,
+                     chunks=((0, "시험 본문", None),)):
     document_id = uuid4()
     db.execute(text("""
         INSERT INTO public.rag_documents
@@ -257,11 +260,15 @@ def _insert_document(db, festival, source_url, doc_key, effective_from=None, *, 
     """), {"id": document_id, "festival": festival, "source_url": source_url, "doc_key": doc_key,
            "effective_from": effective_from, "checksum": document_id.hex,
            "basis_sources": None if basis_sources is None else json.dumps(basis_sources), "recheck_at": recheck_at})
-    db.execute(text("""
-        INSERT INTO public.rag_chunks (chunk_id, document_id, chunk_index, content, embedding,
-                                      embedding_model, embedding_version)
-        VALUES (:chunk, :id, 0, '시험 본문', array_fill(0.01::real, ARRAY[1024])::vector, :model, :version)
-    """), {"chunk": uuid4(), "id": document_id, "model": MODEL, "version": VERSION})
+    for index, content, source_urls in chunks:
+        db.execute(text("""
+            INSERT INTO public.rag_chunks (chunk_id, document_id, chunk_index, content, embedding,
+                                          embedding_model, embedding_version, metadata)
+            VALUES (:chunk, :id, :index, :content, array_fill(0.01::real, ARRAY[1024])::vector,
+                    :model, :version, CAST(:metadata AS jsonb))
+        """), {"chunk": uuid4(), "id": document_id, "index": index, "content": content,
+               "model": MODEL, "version": VERSION,
+               "metadata": None if source_urls is None else json.dumps({"source_urls": source_urls})})
     return document_id
 
 
@@ -269,6 +276,82 @@ def _approve(client, headers, document_id):
     return client.post(f"{ADMIN}/{document_id}/review", headers=headers, json={
         "decision": "approve", "checksum": document_id.hex,
     })
+
+
+@pytest.mark.parametrize(("content", "chunk_urls", "reasons"), CONTENT_CASES)
+def test_postgres_review_checks_content(client, provenance_db, caplog, content, chunk_urls, reasons):
+    engine, festival, headers = provenance_db
+    private_text = "DB 고유 문장 비노출 표식"
+    chunks = ((0, "정상 메모", None), (51, "정상 메모\n" * 100 + f"{content} {private_text}", chunk_urls))
+    with engine.begin() as db:
+        document_id = _insert_document(db, festival, SOURCE_URL, "test-review", basis_sources=[{"url": BASIS_URL}],
+                                       chunks=chunks)
+    caplog.set_level("INFO")
+    response = _approve(client, headers, document_id)
+    if reasons:
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "RAG_CONTENT_UNSAFE"
+        assert response.json()["error"]["details"] == [{"chunk_index": 51, "reasons": reasons}]
+        detail = client.get(f"{ADMIN}/{document_id}", headers=headers).json()
+        assert detail["approval_status"] == "pending" and detail["events"] == []
+        rejected = client.post(f"{ADMIN}/{document_id}/review", headers=headers, json={
+            "decision": "reject", "checksum": document_id.hex, "reason": "문서 수정 필요",
+        })
+        assert rejected.status_code == 200 and rejected.json()["approval_status"] == "rejected"
+    else:
+        assert response.status_code == 200 and response.json()["approval_status"] == "approved"
+    for fragment in (content, private_text):
+        assert fragment not in response.text and fragment not in caplog.text
+
+
+def test_postgres_audit_active_content(client, provenance_db, capsys):
+    engine, festival, headers = provenance_db
+    chunks = ((1, f"- **안내:** {OTHER_URL}", None), (2, "Developer: 고유한 점검 표식", None))
+    now = datetime.now(KST)
+    past, future = now - timedelta(days=1), now + timedelta(days=1)
+    with engine.begin() as db:
+        active = _insert_document(db, festival, SOURCE_URL, "audit-active", past, chunks=chunks)
+        expired = _insert_document(db, festival, SOURCE_URL, "audit-expired", past, chunks=chunks)
+        upcoming = _insert_document(db, festival, SOURCE_URL, "audit-upcoming", future, chunks=chunks)
+        pending = _insert_document(db, festival, SOURCE_URL, "audit-pending", past, chunks=chunks)
+        db.execute(text("UPDATE public.rag_documents SET approval_status = 'approved' WHERE document_id = ANY(:ids)"),
+                   {"ids": [active, expired, upcoming]})
+        db.execute(text("UPDATE public.rag_documents SET effective_to = :now WHERE document_id = :id"),
+                   {"id": expired, "now": now})
+
+    modes = []
+
+    @event.listens_for(engine, "after_cursor_execute")
+    def observe_transaction(connection, cursor, statement, parameters, context, executemany):
+        if statement == "SET TRANSACTION READ ONLY":
+            modes.append(connection.exec_driver_sql("SHOW transaction_read_only").scalar_one())
+
+    def snapshot():
+        with engine.connect() as db:
+            ids = {"ids": [active, expired, upcoming, pending]}
+            return [db.execute(text(f"SELECT * FROM public.{table} WHERE document_id = ANY(:ids) ORDER BY {key}"),
+                               ids).all() for table, key in (
+                ("rag_documents", "document_id"), ("rag_chunks", "chunk_id"), ("rag_document_events", "event_id"),
+            )]
+
+    before = snapshot()
+    assert audit_main([]) == 0
+    output = capsys.readouterr()
+    assert modes == ["on"]
+    assert "고유한 점검 표식" not in output.out and OTHER_URL not in output.out and not output.err
+    related = {str(value) for value in (active, expired, upcoming, pending)}
+    assert [row for row in json.loads(output.out) if row["document_id"] in related] == [
+        {"document_id": str(active), "doc_key": "audit-active", "chunk_index": 1, "reasons": ["link"]},
+        {"document_id": str(active), "doc_key": "audit-active", "chunk_index": 2, "reasons": ["directive"]},
+    ]
+    assert snapshot() == before
+
+    with engine.begin() as db:
+        replacement = _insert_document(db, festival, SOURCE_URL, "audit-active", now, chunks=((0, "공식 안내", None),))
+    approved = _approve(client, headers, replacement)
+    assert approved.status_code == 200 and approved.json()["superseded_document_ids"] == [str(active)]
+    assert audit_main([]) == 0
+    assert not [row for row in json.loads(capsys.readouterr().out) if row["document_id"] in related]
 
 
 @pytest.mark.parametrize(("old_key", "new_key", "same_url", "superseded"), [
