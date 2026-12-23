@@ -102,10 +102,10 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 1,
-          "public_text": "어떤 축제가 있는지 찾을 때는 대한민국 구석구석의 전국 축제 목록을 이용해 보세요. 가고 싶은 축제를 찾았다면 주최 측의 해당 회차 공지에서 운영 기간과 장소를 다시 확인하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K01-26",
@@ -121,10 +121,10 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 1,
-          "public_text": "축제 이름이 같아도 해마다 운영 일정이 달라질 수 있어요. 방문할 연도의 공식 공지에서 개최 기간, 운영 시간, 마지막 입장 시각을 확인하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K01-27",
@@ -139,10 +139,10 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 1,
-          "public_text": "축제가 여러 곳에서 열리면 프로그램마다 장소가 다를 수 있어요. 주최 측 행사장 지도에서 가려는 장소와 들어가는 곳을 확인하고, 장소 사이를 이동할 시간도 잡아 두세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K01-28",
@@ -171,10 +171,10 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 2,
-          "public_text": "축제장에 무료로 들어갈 수 있어도 일부 공연이나 체험에는 요금이 붙을 수 있어요. 주최 측 공지에서 입장료와 이용하려는 프로그램의 요금을 각각 확인하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K01-30",
@@ -216,10 +216,10 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 2,
-          "public_text": "예약을 바꾸거나 취소하려면 결제한 예매처에서 취소 기한, 수수료, 환불 방법을 확인하세요. 날씨 때문에 행사가 달라졌다면 그 회차의 취소 공지와 환불 안내를 함께 확인하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K01-33",
@@ -234,10 +234,10 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 2,
-          "public_text": "가고 싶은 공연이나 체험이 있다면 해당 회차 프로그램표에서 날짜, 시작 시각, 장소를 확인하세요. 사전 예약이 필요한지도 프로그램별로 살펴보세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K01-34",
@@ -264,10 +264,10 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 3,
-          "public_text": "아이와 함께 가신다면 참여하려는 프로그램에 연령 제한이나 보호자 동반 조건이 있는지 확인하세요. 유모차로 들어갈 수 있는 곳과 대여·보관 여부는 해당 행사장에 문의하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K01-36",
@@ -308,10 +308,10 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 4,
-          "public_text": "주최 측 행사장 지도에서 화장실, 안내소, 쉼터, 물품보관소를 찾아보세요. 지도에 없는 시설은 행사 안내소에 위치와 운영 시간을 물어보세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K01-39",
@@ -326,13 +326,13 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 4,
-          "public_text": "방문 전에 행사장 운영팀에 계단 없는 입구, 이동 경로, 관람석과 접근 가능한 화장실을 물어보세요. 열린관광의 편의정보에서도 확인할 항목을 찾아볼 수 있어요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://access.visitkorea.or.kr/main/intro01.do"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K01-40",
@@ -412,14 +412,14 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 5,
-          "public_text": "방문 전에 기상청 예보와 특보를 확인하세요. 우천·강풍 등으로 축제가 열리는지 궁금하다면 주최 측의 해당 회차 운영 공지를 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.weather.go.kr/wnuri_help/html/weather/short-term.jsp",
               "https://www.weather.go.kr/wnuri_help/html/weather/status.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K01-46",
@@ -451,13 +451,13 @@
           "approval_status": "pending",
           "review_note": "팀 작성 일반 이용 권고. 공식 출처는 확인 경로 또는 관련 제도 근거이며 개별 행사 규정을 보증하지 않음.",
           "page_start": 6,
-          "public_text": "안내된 가격과 실제 결제 금액이 다르면 판매 부스에 결제 내역을 먼저 문의하세요. 가격 안내와 영수증을 보관하고, 해결이 어렵다면 한국소비자원의 상담 안내를 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.kca.go.kr/odr/pg/ma/cnsutInfo.do"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K01-48",
@@ -599,10 +599,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "함께 가는 분에게 이동할 때 어떤 도움이 필요한지 먼저 물어보세요. 그에 맞춰 행사장 입구부터 관람 구역까지 이동할 방법과 현장 지원을 운영팀에 확인하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K02-02",
@@ -619,10 +619,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "휠체어나 보행 보조기를 이용한다면 입구 한 곳만 확인하기보다 하차 지점부터 관람 구역까지 이어지는 길을 살펴보세요. 단차나 경사가 있으면 대체 경로와 이동 지원이 있는지 운영팀에 물어보세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K02-03",
@@ -638,10 +638,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "출발 전에 승강장, 환승 통로, 이용할 출구를 잇는 엘리베이터 위치와 운행 여부를 역 운영기관에서 확인하세요. 서울에서는 서울동행맵도 참고할 수 있어요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K02-04",
@@ -657,10 +657,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "오래 걷기 어렵다면 하차 지점과 행사장 입구 사이 거리, 관람 구역 근처 쉼터와 화장실을 미리 확인해 보세요. 앉아서 기다릴 곳이 필요한 경우 주최 측에 문의하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K02-05",
@@ -677,10 +677,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "유모차를 가져갈 때는 해당 행사에 반입할 수 있는지, 계단 없이 들어갈 길이 있는지 운영팀에 문의하세요. 대여나 보관이 필요하다면 운영 여부와 이용 시간도 함께 물어보세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K02-06",
@@ -697,13 +697,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "먼저 주최 측 홈페이지의 행사장 안내도를 보세요. 수유실이나 기저귀 교환대가 표시되지 않으면 행사 안내소에 위치와 이용 시간을 문의하세요. 인근 건물의 시설을 안내받았다면 축제 방문객도 쓸 수 있는지 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://access.visitkorea.or.kr/main/intro01.do"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K02-07",
@@ -720,10 +720,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "시각장애인 방문객과 함께 간다면 행사장에 이동 안내를 받을 수 있는 곳이 있는지 물어보세요. 음성 해설이나 점자·큰 글자 자료가 필요하다면 해당 프로그램과 회차에서 제공하는지도 확인하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K02-08",
@@ -739,10 +739,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "수어 통역이나 자막이 필요하다면 주최 측에 이용 가능한 프로그램과 회차를 문의하세요. 현장 안내를 문자로 받거나 안내소에서 글로 문의할 수 있는지도 물어볼 수 있어요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K02-09",
@@ -758,10 +758,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "오래 서 있기 어렵다면 앉아 볼 수 있는 구역과 가까운 쉼터, 화장실을 먼저 확인하세요. 하차 지점에서 행사장까지 걷는 거리와 출입 동선도 살펴보세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K02-10",
@@ -777,10 +777,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "지역별 이동 지원 서비스는 운영기관에서 이용 자격과 예약 방법을 확인하세요. 휠체어를 이용한다면 예약 전에 탑승 가능 여부와 당일 이용 조건도 물어보세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K02-11",
@@ -797,10 +797,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "행사장 안내소에 접근 가능한 화장실이 어느 구역에 있는지, 해당 관람석에서 계단 없이 갈 수 있는지 물어보세요. 안내도에 표시가 없다면 운영팀에 확인하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K02-12",
@@ -816,10 +816,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "엘리베이터가 멈췄거나 무장애 경로를 확인할 수 없다면 가까운 역무원이나 행사 운영요원에게 대체 동선과 이동 지원을 요청하세요. 확인되지 않은 길의 이용 가능 여부는 안내소에서 확인해 주세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K02-13",
@@ -835,13 +835,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "서울 장애인콜택시를 처음 이용한다면 서울시설공단 안내에서 현재 이용 대상과 등록 절차를 확인하세요. 자격이나 제출 자료가 애매하면 신청 전 공단에 문의하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://sisul.or.kr/open_content/calltaxi/introduce/receipt.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K02-14",
@@ -856,10 +856,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "저상버스 이용 전에는 탈 노선과 정류장에서 승하차 지원을 받을 수 있는지 교통 운영기관에 확인하세요. 서울에서는 서울동행맵에서 해당 노선의 지원 안내를 찾아볼 수 있어요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K02-15",
@@ -874,13 +874,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "장애인 보조견과 방문할 때는 일반 반려동물 안내만으로 출입 여부를 판단하지 마세요. 장애인복지법의 보조견 관련 기준과 현장 안내를 확인하고, 출입에 문제가 생기면 운영팀에 문의하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.law.go.kr/법령/장애인복지법"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K02-16",
@@ -1121,14 +1121,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "출발 전에 행사장 안내도에서 출입구를 확인하고, 주최 측 공지와 기상청 특보를 확인하세요. 돌아올 교통편도 미리 살펴두면 현장 일정이 바뀌었을 때 도움이 돼요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.weather.go.kr/wnuri_help/html/weather/short-term.jsp",
               "https://www.weather.go.kr/wnuri_help/html/weather/status.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K03-02",
@@ -1144,13 +1144,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "사람이 몰리기 시작하면 혼잡한 구역으로 더 들어가지 마세요. 통행이 가능한 쪽으로 이동하면서 현장 안내요원이나 방송의 지시를 따르세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safetv.go.kr/base/video/view?idx=2743"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K03-03",
@@ -1166,14 +1166,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "군중 압박으로 숨 쉬기 어렵거나 움직일 수 없다면 긴급 상황이에요. 가능하면 주변에 큰 소리로 도움을 요청하고, 안전하게 신고할 수 있으면 119에 연락해 위치와 상황을 알리세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safetv.go.kr/base/video/view?idx=2743",
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=cardiopulmonaryResuscitation&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K03-04",
@@ -1189,14 +1189,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 1,
-          "public_text": "군중 속에서 누군가 넘어졌다면 가능하면 주변에 알리고 안전요원에게 위치를 알려 주세요. 다친 사람이 있거나 구조가 필요하면 119에 연락해 구급대 안내를 따르세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safetv.go.kr/base/video/view?idx=2743",
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=cardiopulmonaryResuscitation&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K03-05",
@@ -1211,13 +1211,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "물이 차오른 도로나 하천변으로 들어가지 마세요. 현장 대피 안내를 따라 안전한 곳으로 이동하고, 갇혔거나 구조가 필요하면 119에 연락하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=inundation&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K03-06",
@@ -1232,13 +1232,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "야외에서 천둥이 들리거나 번개가 보이면 관람을 멈추고 가까운 안전한 실내로 이동하세요. 다시 야외로 나갈 때는 기상특보와 현장 운영 안내를 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=lightningStrike&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K03-07",
@@ -1254,13 +1254,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "더운 날에는 한낮 야외 활동을 줄이고, 그늘이나 냉방이 되는 장소에서 쉬어 가세요. 사람이 몸이 좋지 않다고 하면 일정을 계속하기 전에 휴식과 도움을 받을 수 있는 곳을 찾아 주세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=3848"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K03-08",
@@ -1275,14 +1275,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "더운 환경에서 사람이 쓰러졌거나 의식이 흐려졌다면 즉시 119에 연락해 위치와 상태를 알리고 구급대 안내를 따르세요. 의식이 없거나 삼키기 어려운 사람에게 억지로 물을 먹이지 마세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=3848",
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=cardiopulmonaryResuscitation&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K03-09",
@@ -1299,13 +1299,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "추운 날에는 출발 전 기상청 특보와 체감온도를 확인하세요. 바깥에 오래 머물 계획이라면 실내에서 몸을 녹일 수 있는 곳과 돌아올 교통편을 미리 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.weather.go.kr/wnuri_help/html/weather/status.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K03-10",
@@ -1320,14 +1320,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "불이나 연기를 발견하면 주변에 알리고 현장 비상 방송과 대피 유도에 따라 이동하세요. 대피가 어려우면 119에 현재 위치와 상황을 알리고 안내를 따르세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=fires&menuSn=4",
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=cardiopulmonaryResuscitation&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K03-11",
@@ -1342,13 +1342,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "쓰러진 사람이 부름에 반응하지 않으면 즉시 119에 연락하세요. 주변에 사람이 있으면 자동심장충격기 위치를 찾아 달라고 요청하고, 이후 조치는 구급 상담원의 지시를 따르세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=cardiopulmonaryResuscitation&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K03-12",
@@ -1364,13 +1364,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "보호자가 아이를 찾지 못했다면 가까운 행사 안전요원이나 공식 안내소에 즉시 알리고 경찰에 신고하세요. 마지막으로 본 장소와 시각, 옷차림을 전달하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safe182.go.kr/cont/homeContents.do?contentsNm=182_miss_main"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K03-13",
@@ -1386,13 +1386,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "보호자를 찾지 못하는 아이를 발견하면 가까운 행사 안전요원이나 경찰에 바로 알리세요. 아이가 있는 위치를 정확히 전달하고 현장 담당자의 안내를 따르세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safe182.go.kr/cont/homeContents.do?contentsNm=182_miss_main"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K03-14",
@@ -1408,10 +1408,10 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "행사장에서 물건을 잃어버렸다면 분실한 장소와 시각, 물건 특징을 정리해 행사장 안내소나 분실물 접수처에 문의해 주세요. 습득물은 경찰민원24에서도 검색할 수 있고, 거기서 분실물 신고를 접수할 수 있어요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K03-15",
@@ -1427,13 +1427,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "강풍이나 태풍 특보가 있으면 야외 관람 일정을 다시 확인하세요. 이미 행사장에 있다면 통제 중인 구역이나 바람에 흔들리는 임시 시설에 가까이 가지 말고 현장 안내를 따르세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=typhoon&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K03-16",
@@ -1449,13 +1449,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "눈이 많이 내리거나 길이 얼었다면 출발 전에 기상특보와 운행기관의 최신 교통 안내를 확인하세요. 이동하지 않아도 된다면 일정을 미루고, 현장의 통제된 길은 이용하지 마세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.weather.go.kr/w/hazard/safety-guide/heavy-snow.do"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K03-17",
@@ -1471,13 +1471,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "공연 중에는 표시된 관람 구역을 이용하고 출입구와 이동 통로를 비워 주세요. 이동을 요청하는 안내가 들리면 현장 운영요원의 지시를 따라 주세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safetv.go.kr/base/video/view?idx=2743"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K03-18",
@@ -1504,13 +1504,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 5,
-          "public_text": "음식을 먹기 전에 손을 씻고, 충분히 익힌 음식과 안전한 물을 선택하세요. 보관이나 조리 상태가 의심되는 음식은 먹지 마세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.mfds.go.kr/webzine/202510/202510.pdf#page=6"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K03-20",
@@ -1526,13 +1526,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 5,
-          "public_text": "행사 중단이나 출입 제한 안내가 나오면 공연을 계속 기다리기보다 지정된 이동 방향을 따라 주세요. 다시 입장할 수 있는지는 주최 측의 공식 안내에서 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safetv.go.kr/base/video/view?idx=2743"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K03-21",
@@ -1548,14 +1548,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 5,
-          "public_text": "함께 온 분이 보이지 않으면 현장 안전요원과 경찰에 현재 위치와 마지막으로 본 장소를 알리세요. 방문 전에 실종 예방 정보를 알아보고 싶다면 경찰청 안전Dream에서 사전등록 대상과 절차를 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.safe182.go.kr/cont/homeContents.do?contentsNm=182_miss_main",
               "https://minwon24.police.go.kr/cvlcpt/cvlcptGdInfo.do?cvlcptId=MW-076"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         }
       ],
       "page_count": 7,
@@ -1781,13 +1781,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "만남을 정하는 데 필요하지 않다면 주소, 직장, 개인 연락처를 알려주지 않아도 돼요. 상대가 신분증 사진이나 인증번호를 요구하면 전달하지 말고, 공식 서비스에서 꼭 필요한 절차인지 직접 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.esafety.gov.au/key-topics/staying-safe/online-dating"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K04-05",
@@ -1847,14 +1847,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 2,
-          "public_text": "송금 뒤 연락이 끊겨 사기가 의심되면 경찰청 사이버범죄 신고시스템에서 신고 절차를 확인하세요. 이체 내역과 대화 기록을 보관해 두고, 위협이 계속되는 긴급 상황은 112에 연락하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://ecrm.police.go.kr/minwon/main",
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K04-08",
@@ -1871,13 +1871,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "낯선 예매 링크나 QR 코드에서 비밀번호·인증번호·계좌 정보를 요구하면 입력하지 마세요. 주최 측이 공개한 공식 예매처 주소를 직접 열어 동일한 절차인지 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://ecrm.police.go.kr/minwon/main"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K04-09",
@@ -1894,13 +1894,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "원하지 않는 차량에 타거나 다른 곳으로 이동하자는 제안을 받아들일 필요는 없어요. 불편하면 거절하고 사람이 있는 장소에서 도움을 요청하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.esafety.gov.au/key-topics/staying-safe/online-dating"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K04-10",
@@ -1934,14 +1934,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 3,
-          "public_text": "원하지 않는 말이나 신체접촉이 불편하면 가까운 사람이나 현장 직원에게 도움을 요청하세요. 위협이 계속되면 안전한 곳에서 경찰에 연락하고, 피해 관련 상담은 지원기관에 문의할 수 있어요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.stop.or.kr/home/kor/M369584875/support/network/index.do",
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K04-12",
@@ -1958,13 +1958,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "상대가 위협하거나 이동을 막고 있다면 가능할 때 주변 사람이나 현장 직원에게 도움을 요청하고 112에 연락하세요. 상대와 다투거나 설득하려고 시간을 보내기보다 현재 위치와 상황을 알려 주세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K04-13",
@@ -2008,13 +2008,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "누군가 따라오고 있어 위험하다고 느끼면 사람이 있거나 직원에게 도움을 요청할 수 있는 곳으로 이동하고 112에 연락하세요. 현재 위치와 상대가 따라오고 있다는 점을 먼저 알려 주세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K04-15",
@@ -2031,14 +2031,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 4,
-          "public_text": "원치 않는 연락에 계속 답할 필요는 없어요. 안전한 상황에서 차단과 공개 범위 변경을 고려하고, 반복된 연락 기록은 필요할 때 제출할 수 있도록 보관하세요. 현재 위협을 받고 있다면 112에 연락하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K04-16",
@@ -2056,14 +2056,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 5,
-          "public_text": "불법촬영이 의심되거나 촬영물 유포로 협박받았다면 중앙디지털성범죄피해자지원센터에 상담과 삭제 지원을 문의할 수 있어요. 지금 위협을 받고 있다면 112에 먼저 연락하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://d4u.stop.or.kr/ko/support/content/guide",
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K04-17",
@@ -2081,13 +2081,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 5,
-          "public_text": "본인의 성적 촬영물이 동의 없이 유포됐다면 중앙디지털성범죄피해자지원센터에 상담과 삭제 지원을 문의하세요. 게시물 주소나 관련 메시지가 있다면 지원기관 안내에 따라 제출할 수 있어요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://d4u.stop.or.kr/ko/support/content/guide"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K04-18",
@@ -2105,14 +2105,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 5,
-          "public_text": "지금 위협이 계속되면 112에, 구조나 구급이 필요하면 119에 먼저 연락하세요. 대화나 거래 기록은 안전을 확보한 뒤 보관하고, 경찰이 요청하는 방식으로 제출하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp",
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=cardiopulmonaryResuscitation&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K04-19",
@@ -2131,14 +2131,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 6,
-          "public_text": "다른 동행자가 위협받는 상황을 보았다면 직접 맞서기보다 안전한 곳에서 운영요원이나 경찰에 위치와 실제로 본 상황을 전달하세요. 구조나 구급이 필요하면 119에도 연락하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp",
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=cardiopulmonaryResuscitation&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K04-20",
@@ -2182,14 +2182,14 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 6,
-          "public_text": "온라인에서 알게 된 사람이 보호자에게 비밀로 하자거나 원하지 않는 만남·사진을 요구하면 응하지 않아도 돼요. 신뢰할 수 있는 어른에게 알리고, 지금 위험하다면 경찰에 연락하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
               "https://www.safe182.go.kr/cont/homeContents.do?contentsNm=182_miss_main"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K04-22",
@@ -2223,7 +2223,6 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 7,
-          "public_text": "사진이나 개인정보를 퍼뜨리겠다고 하면서 돈을 요구한다면 혼자 대응하려 하지 말고 경찰이나 피해 지원기관에 도움을 요청하세요. 성적 촬영물 관련 피해는 중앙디지털성범죄피해자지원센터에 상담을 문의할 수 있어요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
@@ -2231,7 +2230,8 @@
               "https://ecrm.police.go.kr/minwon/main",
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K04-24",
@@ -2250,7 +2250,6 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 7,
-          "public_text": "대면 성폭력 피해는 해바라기센터에 상담과 의료 등 필요한 지원을 문의할 수 있어요. 성적 촬영물 유포 같은 피해는 중앙디지털성범죄피해자지원센터에 상담과 삭제 지원을 문의하세요. 현재 신변이 위험하다면 112에 먼저 연락하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
@@ -2258,7 +2257,8 @@
               "https://d4u.stop.or.kr/ko/support/content/guide",
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K04-25",
@@ -2276,13 +2276,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 7,
-          "public_text": "피해 사실을 이야기하는 사람에게 잘못을 묻기보다 지금 필요한 도움이 무엇인지 먼저 들어 주세요. 본인이 원하면 가까운 지원기관을 함께 찾거나 연락을 도울 수 있어요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.stop.or.kr/home/kor/M369584875/support/network/index.do"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K04-26",
@@ -2299,13 +2299,13 @@
           "approval_status": "pending",
           "review_note": "팀 승인 전 운영 검색 제외. 공식 근거 및 적용 조건 최종 확인.",
           "page_start": 7,
-          "public_text": "앱 신고는 서비스 운영팀에 문제를 알리는 기능이에요. 폭행·협박·따라오기처럼 지금 위험한 상황은 앱 화면에서 신고하는 것보다 안전한 곳에서 112에 연락하는 게 우선이에요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         }
       ],
       "page_count": 8,
@@ -2415,10 +2415,10 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 1,
-          "public_text": "놀다가에서는 전국 축제를 찾아보고, 제공되는 현장 정보를 확인할 수 있어요. 동행을 구하거나 귀갓길 후보를 비교하는 기능도 이용할 수 있어요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-02",
@@ -2433,10 +2433,10 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 1,
-          "public_text": "맞춤 추천에서 원하는 유형을 선택하면 관련 축제 카드가 표시돼요. 추천에 없는 축제는 축제 검색에서 따로 찾아보세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-03",
@@ -2451,10 +2451,10 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 1,
-          "public_text": "관심 있는 축제는 축제 상세에서 찜해 두고 나중에 관심 축제 목록에서 다시 볼 수 있어요. 방문 전에 해당 축제의 최신 공지도 확인하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-04",
@@ -2483,13 +2483,13 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 1,
-          "public_text": "놀다가에서는 전국 축제를 검색할 수 있어요. 지도에서 확인하는 도시 혼잡 정보는 서울시 관측 구역 중심이라, 전국 모든 축제의 혼잡도를 볼 수 있는 것은 아니에요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://github.com/yubeenjjang/Final3team/blob/69add3924daf90796ba6635a7a52daa356fa3502/frontend/src/features/festivals/map/FestivalMapView.tsx"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-06",
@@ -2518,10 +2518,10 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 2,
-          "public_text": "날씨나 혼잡 정보가 비어 있다면 관측 지역이 아니거나 데이터 조회가 늦어졌을 수 있어요. 화면에 관측 시각이 표시되면 함께 확인하고, 필요한 경우 현장 공지나 공식 예보를 확인하세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-08",
@@ -2536,13 +2536,13 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 2,
-          "public_text": "귀가 경로를 비교할 때 빠른 길은 예상 소요시간을, 혼잡 적은 길은 확인된 혼잡 정보를, 이동 편한 길은 화면에 표시되는 도보·환승 부담을 살펴보세요. 경로마다 표시되는 정보가 다를 수 있어요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://github.com/yubeenjjang/Final3team/blob/69add3924daf90796ba6635a7a52daa356fa3502/frontend/src/features/routes/return/ReturnRouteResults.tsx"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-09",
@@ -2557,13 +2557,13 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 2,
-          "public_text": "‘이동 편한 길’은 도보나 환승 부담을 비교하는 데 도움을 주는 안내예요. 휠체어로 이동하신다면 엘리베이터 운행 여부와 계단 없는 동선은 운행기관이나 시설 안내에서 별도로 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://github.com/yubeenjjang/Final3team/blob/69add3924daf90796ba6635a7a52daa356fa3502/frontend/src/features/routes/return/ReturnRouteResults.tsx"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-10",
@@ -2578,10 +2578,10 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 3,
-          "public_text": "동행 모집글을 찾아 참여를 신청하거나 직접 모집글을 올릴 수 있어요. 참여가 승인돼 채팅방을 이용할 수 있으면 만나는 시간과 장소를 함께 정해 보세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-11",
@@ -2596,13 +2596,13 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 3,
-          "public_text": "채팅에서 장소 후보가 표시되면 후보의 이름과 위치를 확인해 주세요. 채팅에 장소가 언급됐다는 이유만으로 확정되지는 않아요. 채팅방 상단의 만남 장소에 저장된 값을 확인하세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://github.com/yubeenjjang/Final3team/blob/69add3924daf90796ba6635a7a52daa356fa3502/frontend/src/features/community/chats/MeetingPlacePanel.tsx"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-12",
@@ -2617,10 +2617,10 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 3,
-          "public_text": "모집글 취소나 신청 상태는 ‘내 동행’에서 확인해 주세요. 채팅방 나가기는 1:1 채팅방에서 이용할 수 있어요. 공동 동행방에서는 같은 나가기 기능을 제공하지 않아요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-13",
@@ -2665,14 +2665,14 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 4,
-          "public_text": "신고를 접수했다는 이유만으로 채팅 본문이 계속 보관되는 것은 아니에요. 신고 처리와 자료 보관에 관한 안내는 서비스의 현재 정책을 확인해 주세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://github.com/yubeenjjang/Final3team/blob/69add3924daf90796ba6635a7a52daa356fa3502/backend/api/jobs/purge_chat.py",
               "https://github.com/yubeenjjang/Final3team/blob/69add3924daf90796ba6635a7a52daa356fa3502/backend/api/repositories/reports.py"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-16",
@@ -2701,14 +2701,13 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 4,
-          "public_text": "AI 동행 안전 안내는 상황에 따라 주의할 점을 알려드려요. 상대방의 프로필이나 채팅만으로 그 사람이 안전한지 또는 범죄를 저질렀는지 판단할 수 없어요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-18",
-          "public_text": "축제 일정이나 장소는 해당 회차의 공식 정보에서 확인하고, 날씨나 혼잡도는 조회할 수 있는 최신 관측을 확인해요. 일반 이용 방법이나 안전 질문에는 검수된 자료를 참고해요. 확인할 수 없는 회차 규정은 주최 측 공지를 확인해 주세요.",
           "title": "챗봇의 정보원 선택과 답변 범위",
           "chapter": "AI 챗봇 이용 안내",
           "record_key": null,
@@ -2726,7 +2725,8 @@
             "candidate_urls": [
               "https://github.com/yubeenjjang/Final3team/blob/69add3924daf90796ba6635a7a52daa356fa3502/backend/agents/rag/assistant_chat.py"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-19",
@@ -2741,10 +2741,10 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 5,
-          "public_text": "검색하거나 찜해 둔 축제라도 방문 전에는 해당 회차의 일정과 장소를 다시 확인해 주세요. 운영 변경이나 취소 여부는 주최 측의 최신 공지가 가장 직접적인 확인 경로예요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-20",
@@ -2759,10 +2759,10 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 5,
-          "public_text": "추천 결과가 비어 있다면 선택한 유형이나 검색 조건을 바꿔 보세요. 지도나 귀가 경로의 정보가 조회되지 않는다면 현재 화면에서 확인 가능한 결과가 없다는 뜻이에요. 지역에 축제나 경로가 전혀 없다는 의미로 해석하지 않아도 돼요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-21",
@@ -2777,10 +2777,10 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 5,
-          "public_text": "동행 글이나 채팅에는 축제명, 만나는 시각, 공개된 만남 장소처럼 필요한 정보만 공유하세요. 계정 비밀번호, 인증번호, 신분증 사진이나 금융정보는 대화로 보내지 마세요.",
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K05-22",
@@ -2795,13 +2795,13 @@
           "approval_status": "pending",
           "review_note": "현재 배포 버전 UI·실행 검증 및 운영정책 승인 필요.",
           "page_start": 6,
-          "public_text": "답변에 참고 출처가 표시되면 어떤 자료를 바탕으로 안내했는지 확인할 수 있어요. 특정 축제의 정보는 방문할 회차와 맞는지, 앱 이용 방법은 현재 화면과 맞는지 함께 확인해 주세요.",
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://github.com/yubeenjjang/Final3team/blob/69add3924daf90796ba6635a7a52daa356fa3502/frontend/src/features/assistant/chatbot/AssistantSources.tsx"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         }
       ],
       "page_count": 6,
@@ -2984,11 +2984,11 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "주최 측 공식 예매 안내에서 사전 예약이 필요한지, 현장 접수를 받는지 각각 확인하세요. 사전 예약이 끝났더라도 현장 참여가 가능한지는 해당 회차 공지나 행사 안내소에 물어보세요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K01-31",
@@ -3002,11 +3002,11 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "주최 측이 안내한 예매처의 예약 내역에서 날짜와 회차, 입장권 종류를 확인하세요. 입장권을 현장에서 받아야 한다면 필요한 준비물은 예매처의 수령 안내에서 확인하세요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K01-34",
@@ -3021,14 +3021,14 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "공연과 체험 시설마다 참가 조건이 다를 수 있어요. 참여 전 공식 안내나 현장 표지에서 연령·키 제한과 보호자 동반 조건을 확인하고, 모호하면 운영요원에게 물어보세요.",
           "page_start": 1,
           "source_review": {
             "status": "license_verified_for_mois_source",
             "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
             "checked_on": "2026-12-23",
             "scope": "행정안전부 보도자료 본문, 출처표시"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K01-36",
@@ -3042,11 +3042,11 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "야외 행사라도 반려동물과 들어갈 수 있는지는 행사마다 달라요. 주최 측에 동반 가능 구역과 이동장 등 필요한 조건을 먼저 확인하세요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K01-37",
@@ -3061,11 +3061,11 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "음식이나 큰 짐, 촬영 장비를 가져가려면 해당 행사장의 반입 규칙을 확인하세요. 가져갈 수 없는 물품을 맡길 곳이 필요한 경우에는 보관 시설이 있는지 주최 측에 문의하세요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K01-40",
@@ -3080,11 +3080,11 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "셔틀을 이용하려면 해당 회차 교통 공지에서 타는 곳과 마지막 출발 시간을 확인하세요. 버스나 철도는 운행기관의 최신 시간표를 보고, 길이나 출입구가 통제됐다면 현장 안내를 따르세요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K01-41",
@@ -3100,14 +3100,14 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "현장에 표시된 대기 줄과 입장 순서를 따라 주세요. 지정석이 있는 행사에서는 표에 적힌 좌석을 이용하고, 다른 사람이 지나가는 통로는 비워 주세요.",
           "page_start": 1,
           "source_review": {
             "status": "license_verified_for_mois_source",
             "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
             "checked_on": "2026-12-23",
             "scope": "행정안전부 보도자료 본문, 출처표시"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K01-42",
@@ -3122,14 +3122,14 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "촬영 기준은 방문할 공연이나 축제의 운영 공지를 확인하세요. 다른 사람을 알아볼 수 있는 사진을 올리기 전에는 그 사람에게 공개해도 되는지 물어보세요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.esafety.gov.au/educators/classroom-resources/online-boundaries-and-consent"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K01-43",
@@ -3144,11 +3144,11 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "메뉴와 가격은 주최 측 먹거리 안내나 판매 부스에서 확인하세요. 알레르기가 있다면 주문 전에 판매자에게 들어간 재료와 같은 조리 도구를 쓰는지 물어보세요. 판매자가 확인할 수 없다면 그 음식이 안전하다고 가정하지 마세요.",
           "page_start": 2,
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K01-44",
@@ -3192,14 +3192,14 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "입장이 마감되거나 현장 통제가 시작되면 운영요원의 안내를 따라 주세요. 다른 회차나 입구를 이용할 수 있는지는 주최 측에 확인하세요.",
           "page_start": 2,
           "source_review": {
             "status": "license_verified_for_mois_source",
             "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
             "checked_on": "2026-12-23",
             "scope": "행정안전부 보도자료 본문, 출처표시"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         },
         {
           "id": "K01-48",
@@ -3214,11 +3214,11 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "축제에서 물건을 잃어버렸다면 행사장 안내소나 분실물 접수처에 먼저 문의해 주세요. 찾지 못했다면 경찰민원24에서 습득물을 검색하거나 분실물 신고를 접수할 수 있어요.",
           "page_start": 2,
           "source_review": {
             "status": "pending_review"
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         }
       ],
       "page_count": 4,
@@ -3282,14 +3282,14 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "큰 소리나 강한 조명이 부담스럽다면 해당 회차의 음향·조명 안내를 먼저 확인하세요. 자극을 줄인 관람 방식이나 조용하게 쉴 공간이 있는지 주최 측에 물어볼 수 있어요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://www.ntck.or.kr/ko/performance/info/257199"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-followup"
         },
         {
           "id": "K02-17",
@@ -3304,14 +3304,14 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "입장할 때 운영요원에게 이동하기 쉬운 대피로와 비상시 도움을 요청할 곳을 물어보세요. 실제 대피가 시작되면 현장 비상 방송과 운영요원의 안내를 따르세요.",
           "page_start": 1,
           "source_review": {
             "status": "license_verified_for_mois_source",
             "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
             "checked_on": "2026-12-23",
             "scope": "행정안전부 보도자료 본문, 출처표시"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         }
       ],
       "page_count": 2,
@@ -3362,14 +3362,14 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "놀이기구에 타기 전에 운영자가 게시한 키 제한과 보호자 동반, 안전장비 기준을 확인하세요. 안내가 없거나 해당 기준을 충족하는지 모르면 운영요원에게 먼저 물어보세요.",
           "page_start": 1,
           "source_review": {
             "status": "license_verified_for_mois_source",
             "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
             "checked_on": "2026-12-23",
             "scope": "행정안전부 보도자료 본문, 출처표시"
-          }
+          },
+          "superseded_by_review_pack": "20261223-expansion"
         }
       ],
       "page_count": 2,
@@ -3482,14 +3482,14 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "입장권은 주최 측이 알려준 공식 예매처에서 먼저 확인하세요. 상대가 대신 예매해 주겠다며 송금을 서두르라고 해도 판매 경로나 입장권을 확인하기 어렵다면 돈을 보내지 마세요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
               "https://ecrm.police.go.kr/minwon/main"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-remaining"
         },
         {
           "id": "K04-10",
@@ -3504,7 +3504,6 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "마시던 음료가 의심되면 더 마시지 말고 신뢰하는 일행이나 현장 직원에게 도움을 요청하세요. 의식이나 호흡에 이상이 있다면 바로 119에 연락하고 구급대 안내를 따르세요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review",
@@ -3512,7 +3511,8 @@
               "https://www.gloshospitals.nhs.uk/your-visit/patient-information-leaflets/spiking/",
               "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=cardiopulmonaryResuscitation&menuSn=4"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         },
         {
           "id": "K04-22",
@@ -3527,7 +3527,6 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "원하지 않는 구매나 가입을 권유받으면 거절하고 사람이 있는 곳에서 만남을 끝내도 돼요. 위협하거나 이동을 막는다면 주변에 도움을 요청하고 112에 연락하세요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review",
@@ -3535,7 +3534,8 @@
               "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
               "https://www.police.go.kr/www/agency/intro/intro0601.jsp"
             ]
-          }
+          },
+          "superseded_by_review_pack": "20261223-closing"
         }
       ]
     },
@@ -3591,21 +3591,21 @@
         },
         "S05": {
           "title": "놀다가 · A49 차단 시 1:1 채팅방과 공동 동행방 처리 계약",
-          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2590-L2591",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2591",
+          "status": "2026-12-23 팀 공개 계약 대조",
+          "license_status": "team_authored_link_only"
         },
         "S06": {
           "title": "놀다가 · 차단 시 친구 관계와 1:1 채팅방 처리 구현",
-          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/backend/api/repositories/friends.py#L199-L217",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/backend/api/repositories/friends.py#L199-L213",
+          "status": "2026-12-23 팀 공개 구현 대조",
+          "license_status": "team_authored_link_only"
         },
         "S07": {
-          "title": "놀다가 · 채팅방 나가기 화면",
-          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/frontend/src/features/community/chats/ChatRoomView.tsx#L630-L651",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "title": "놀다가 · 공동 동행방의 일반 채팅방 나가기 제외",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/frontend/src/features/community/chats/ChatRoomView.tsx#L765-L770",
+          "status": "2026-12-23 팀 공개 화면 대조",
+          "license_status": "team_authored_link_only"
         }
       },
       "sections": [
@@ -3654,11 +3654,3071 @@
           "stage": null,
           "origin": "team_source_supplement",
           "approval_status": "pending",
-          "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
+          "review_note": "공동 동행방의 일반 나가기 안내를 제외한 보완 PDF의 두 문장만 공개 후보로 선택. 운영 A85 승인 전에는 공개하지 않는다.",
+          "page_start": 1,
           "public_text": "상대방을 차단하면 두 사람의 1:1 채팅방은 닫혀요. 둘 다 참여 중인 공동 동행방은 차단만으로 닫히지 않아요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23",
+            "scope": "팀 작성 두 문장과 공개 팀 저장소 링크만 사용"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K01_축제_이용_안내_출처_확인_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k01-verified-expansion-ko",
+        "category": "festival_guide",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": "2026-12-11",
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "대한민국 구석구석 · 전국 축제 목록",
+          "publisher": "한국관광공사",
+          "url": "https://korean.visitkorea.or.kr/kfes/main/main.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "관람예절",
+          "publisher": "예술의전당",
+          "url": "https://www.sac.or.kr/site/main/content/viewGuide",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "누리집 정책",
+          "publisher": "예술의전당",
+          "url": "https://www.sac.or.kr/site/main/content/homePrivacy",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "설레는 봄 나들이, 안전 먼저 챙기세요! · 공공누리 제1유형",
+          "publisher": "행정안전부",
+          "url": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=125623",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "저작권정책",
+          "publisher": "행정안전부",
+          "url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S06": {
+          "title": "티켓예매안내",
+          "publisher": "국립극단",
+          "url": "https://www.ntck.or.kr/ko/information/ticket",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "저작권 정책",
+          "publisher": "국립극단",
+          "url": "https://www.ntck.or.kr/ko/policy/copyrightPopup",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K01-25",
+          "title": "축제 탐색과 공식 안내 확인",
+          "chapter": "방문 계획과 공식 정보 확인",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "전국 축제 목록에서 관심 있는 행사를 찾은 뒤, 방문하려는 회차의 날짜와 장소는 주최 측 공지로 다시 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-26",
+          "title": "개최 회차와 운영 시간",
+          "chapter": "방문 계획과 공식 정보 확인",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "같은 이름의 축제라면 먼저 어느 해의 행사인지 확인하세요. 목록에서 행사를 찾은 뒤 해당 연도 주최 측 안내에서 운영 시간과 마지막 입장 시각을 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-27",
+          "title": "행사 위치와 방문 동선",
+          "chapter": "방문 계획과 공식 정보 확인",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제 목록은 행사를 찾는 데 사용하고, 행사장 안에서 갈 곳은 주최 측 지도에서 확인하세요. 프로그램이 여러 장소에서 열리면 각 방문 지점과 이동 시간을 따로 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-29",
+          "title": "무료 관람과 유료 프로그램",
+          "chapter": "입장·예매·비용 관리",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제장 입장료와 참가할 프로그램의 요금은 주최 측 안내에서 각각 확인하세요. 목록에 축제가 실려 있어도 프로그램이 무료인지는 그 회차 공지를 확인해야 해요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-33",
+          "title": "공연·전시·체험 일정",
+          "chapter": "관람 및 체험 프로그램 이용",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제 목록에서 관심 행사를 찾고, 방문할 회차의 프로그램표로 시작 시각과 장소를 확인하세요. 참여하려는 공연이나 체험의 예약 조건도 함께 살펴보세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-34",
+          "title": "연령·신장·건강 상태 등 참가 조건",
+          "chapter": "관람 및 체험 프로그램 이용",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S03",
+            "S04",
+            "S05"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "공연은 해당 작품의 관람 연령을, 놀이기구는 이용 시설의 연령과 신장 제한을 확인하세요. 예술의전당 관람 안내와 행정안전부 놀이시설 안내는 아래 출처에서 볼 수 있어요. 참고: 행정안전부 봄 나들이 안전 안내(공공누리 제1유형, 요약).",
           "page_start": 1,
           "source_review": {
-            "status": "pending_review"
+            "status": "source_rights_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-41",
+          "title": "대기열·관람석·공연 관람 예절",
+          "chapter": "현장 이용수칙과 관람 예절",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "공연에 가기 전 해당 공연장의 관람 안내를 확인하세요. 지정석이나 지연 입장 규칙이 궁금하다면 공연장 운영 안내를 참고하고, 현장에서는 안내받은 좌석과 동선을 이용하세요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-46",
+          "title": "입장 제한·매진·운영 중단",
+          "chapter": "변경 공지·불편 신고·방문 후 처리",
+          "record_key": null,
+          "source_ids": [
+            "S06",
+            "S07"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "예매가 끝났거나 입장이 제한되면 이용 가능한 창구나 다음 회차가 있는지 그 공연장에 직접 확인하세요. 국립극단 공연은 아래 예매 안내에서 현장 매표와 잔여석 확인 방법을 볼 수 있어요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K02_이동_편의_안내_출처_확인_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k02-verified-expansion-ko",
+        "category": "accessibility",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "facility_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "열린관광 모두의 여행 · 무장애 편의정보",
+          "publisher": "한국관광공사",
+          "url": "https://access.visitkorea.or.kr/main/intro01.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "열린관광 이용약관",
+          "publisher": "한국관광공사",
+          "url": "https://access.visitkorea.or.kr/common/termsOfUse.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "설레는 봄 나들이, 안전 먼저 챙기세요! · 공공누리 제1유형",
+          "publisher": "행정안전부",
+          "url": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=125623",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "저작권정책",
+          "publisher": "행정안전부",
+          "url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K02-01",
+          "title": "이동 요구에 맞는 축제 탐색",
+          "chapter": "방문 준비와 접근성 확인",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "동행하는 분과 출입이나 관람에 필요한 지원을 먼저 확인하세요. 열린관광의 무장애 편의정보는 확인 항목을 고르는 데 참고하고, 실제 제공 여부는 행사 운영팀에 문의하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-02",
+          "title": "휠체어 및 보행 보조기 접근성",
+          "chapter": "방문 준비와 접근성 확인",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "휠체어 이동이 필요한 경우 열린관광 편의정보에서 입구, 이동 통로, 승강기 관련 확인 항목을 살펴보세요. 실제 행사장 동선은 장소 운영팀에 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-04",
+          "title": "고령자 관람과 휴식",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "오래 걷기 어렵다면 하차 지점에서 입구까지의 거리와 행사장 안의 쉼터를 주최 측에 물어보세요. 열린관광 편의정보는 고령자와 함께 갈 때 시설을 확인하는 참고 자료로 이용하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-05",
+          "title": "유모차 반입·이동·대여",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "유모차로 갈 때는 반입이 가능한 입구와 계단 없는 이동로를 주최 측에 확인하세요. 열린관광의 영유아 동반 편의 항목은 준비에 참고할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-06",
+          "title": "수유실 및 기저귀 교환 시설",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "행사장에 수유실과 기저귀 교환 시설이 필요한 경우 이용 가능 여부를 운영팀에 물어보세요. 열린관광 편의정보에서 영유아 동반 시 살펴볼 항목도 확인할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-07",
+          "title": "시각장애인 관람 지원",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "시각장애인 관람에 필요한 이동 안내나 점자 자료가 있다면 원하는 회차에 지원하는지 운영팀에 문의하세요. 열린관광 편의정보는 문의할 항목을 고르는 데 참고할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-08",
+          "title": "청각장애인 수어·문자 안내",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "문자 안내, 자막 또는 수어 통역이 필요하면 선택한 프로그램과 회차에서 제공하는지 주최 측에 확인하세요. 열린관광의 청각장애 편의정보도 참고할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-09",
+          "title": "임산부 관람 준비",
+          "chapter": "동반 유형별 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "오래 서 있기 어렵다면 실제 관람 구역의 좌석과 화장실까지의 이동로를 행사 운영팀에 확인하세요. 열린관광의 이동 편의 항목을 방문 준비에 참고할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-11",
+          "title": "장애인 화장실 및 관람석 접근성",
+          "chapter": "교통약자 이동지원 및 현장 시설",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "관람 구역에서 접근 가능한 화장실까지의 동선을 행사장 안내소에 확인하세요. 열린관광 편의정보에서는 관람석과 화장실을 점검할 때 살펴볼 항목을 안내합니다.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-17",
+          "title": "교통약자 동반 시 비상 대피 계획",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "행사장에 들어갈 때 동행자가 이용할 수 있는 비상통로를 안내도에서 찾아두고, 경사나 계단 때문에 이용하기 어렵다면 현장 안전요원에게 다른 동선을 확인하세요. 대피할 때는 현장 안내를 따르세요. 참고: 행정안전부 봄 나들이 안전 안내(공공누리 제1유형, 요약).",
+          "page_start": 2,
+          "source_review": {
+            "status": "source_rights_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K03_축제_안전_안내_출처_확인_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k03-verified-expansion-ko",
+        "category": "festival_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "설레는 봄 나들이, 안전 먼저 챙기세요! · 공공누리 제1유형",
+          "publisher": "행정안전부",
+          "url": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=125623",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "저작권정책",
+          "publisher": "행정안전부",
+          "url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K03-02",
+          "title": "인파 밀집 초기 대응",
+          "chapter": "다중운집 인파사고 예방 및 대응",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "사람이 몰리기 시작하면 이동 방향이나 출입 제한을 안전요원에게 확인하세요. 행사장 안내 방송이 나오면 안내받은 방향으로 침착하게 움직이세요. 참고: 행정안전부 봄 나들이 안전 안내(공공누리 제1유형, 요약).",
+          "source_review": {
+            "status": "source_rights_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-17",
+          "title": "공연장·무대 주변과 관람 질서",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "공연은 안내된 관람 구역에서 보세요. 현장에서 이동 안내가 나오면 공연장 안전요원이 안내하는 통로를 이용하세요. 참고: 행정안전부 봄 나들이 안전 안내(공공누리 제1유형, 요약).",
+          "source_review": {
+            "status": "source_rights_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-18",
+          "title": "놀이기구·체험 시설 이용 전 확인",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "놀이기구에 타기 전 해당 시설의 나이와 키 제한을 확인하고 안전장비가 제대로 맞는지 살펴보세요. 기준을 모르겠으면 탑승 전에 현장 운영요원에게 확인하세요. 참고: 행정안전부 봄 나들이 안전 안내(공공누리 제1유형, 요약).",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_rights_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-20",
+          "title": "행사 중단·통제 시 안전한 이동",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "행사 통제가 시작되면 안전요원이 알려 주는 이동 방향을 따르세요. 운영 재개나 재입장이 가능한지는 주최 측 공지를 확인하세요. 참고: 행정안전부 봄 나들이 안전 안내(공공누리 제1유형, 요약).",
+          "source_review": {
+            "status": "source_rights_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K04_동행_안전_안내_출처_확인_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k04-verified-expansion-ko",
+        "category": "companion_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "Online dating",
+          "publisher": "eSafety Commissioner",
+          "url": "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "저작권 정책",
+          "publisher": "eSafety Commissioner",
+          "url": "https://www.esafety.gov.au/about-us/corporate-documents/disclaimer-copyright",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "Meeting for a date or hook up",
+          "publisher": "eSafety Commissioner",
+          "url": "https://www.esafety.gov.au/lgbtiq/learning-lounge/meeting-online/meeting-for-date-or-hook-up",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "Dating and first date safety",
+          "publisher": "South Australia Police",
+          "url": "https://www.police.sa.gov.au/your-safety/crime-prevention-and-security/personal-safety/datingfirst-date-safety",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K04-04",
+          "title": "개인정보 및 신분증 보호",
+          "chapter": "개인정보 및 금전 피해 예방",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": "동행 전·중",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "낯선 동행 상대에게 집 주소나 직장처럼 만남에 필요하지 않은 개인정보를 보내지 마세요. 만날 장소를 정할 때는 개인 주소 대신 공개된 장소의 이름을 알려 주세요.",
+          "source_review": {
+            "status": "license_verified",
+            "checked_on": "2026-12-23"
+          },
+          "license_attribution": {
+            "rights_holder": "© Commonwealth of Australia (eSafety Commissioner)",
+            "license_name": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "adaptation_notice": "eSafety 원문을 참고하여 한국어 축제 동행 상황으로 요약·편집했습니다."
+          }
+        },
+        {
+          "id": "K04-09",
+          "title": "원치 않는 차량 탑승과 장소 이동",
+          "chapter": "동행 중 위험 상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S02",
+            "S04"
+          ],
+          "stage": "동행 중",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "동행 상대가 제안하는 차량에 타기 불편하면 거절하고, 돌아갈 방법을 직접 정해 두세요. 만남을 끝내려면 사람이 있는 곳에서 각자 이동할 수 있어요.",
+          "source_review": {
+            "status": "license_verified",
+            "checked_on": "2026-12-23"
+          },
+          "license_attribution": {
+            "rights_holder": "© Commonwealth of Australia (eSafety Commissioner)",
+            "license_name": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "adaptation_notice": "eSafety 원문을 참고하여 한국어 축제 동행 상황으로 요약·편집했습니다."
+          }
+        }
+      ]
+    },
+    {
+      "file": "K05_앱_이용_안내_출처_확인_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k05-verified-expansion-ko",
+        "category": "app_guide",
+        "scope": "app_version",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "app_version": null,
+        "valid_from": null,
+        "valid_to": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "A02 축제 검색",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L406",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "축제 상세의 날씨·혼잡·공지",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/frontend/src/features/festivals/detail/FestivalDetailView.tsx#L366",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "동행 모집·신청·승인 계약",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2639-L2655",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "A04 귀가 경로 비교",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L485",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "A38 맞춤 추천",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2512-L2520",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S06": {
+          "title": "축제 상세의 찜 버튼",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/frontend/src/features/festivals/detail/FestivalDetailView.tsx#L23",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "마이페이지 관심 축제",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/frontend/src/features/accounts/profile/MeView.tsx#L383",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S08": {
+          "title": "A96 혼잡 지도 제공 범위",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L3185-L3191",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S09": {
+          "title": "A63 만남 장소 변경",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2653",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S10": {
+          "title": "내 동행 탭",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/frontend/src/features/community/companions/CompanionsView.tsx#L635-L643",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S11": {
+          "title": "동행방의 일반 나가기 제한",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/backend/api/repositories/chat.py#L276-L284",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S12": {
+          "title": "A77 신고 상세·처리 범위",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2869",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S13": {
+          "title": "채팅 보관 정리 구현",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/backend/api/jobs/purge_chat.py#L1-L25",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S14": {
+          "title": "챗봇 개인정보·법적 판단 범위",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/backend/agents/festival_agent.py#L75-L84",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S15": {
+          "title": "A06 비동기 답변과 조회 결과",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L1910-L2020",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S16": {
+          "title": "챗봇 참고 출처 화면",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/frontend/src/features/assistant/chatbot/AssistantSources.tsx#L7-L49",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K05-01",
+          "title": "서비스 목적 및 제공 범위",
+          "chapter": "서비스 개요와 축제 탐색",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02",
+            "S03",
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제 검색에서 갈 곳을 찾고 상세 화면에서 제공되는 현장 정보를 확인하세요. 동행 모집·신청과 귀가 경로 비교는 별도 메뉴에서 이용할 수 있어요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-02",
+          "title": "취향 기반 축제 추천",
+          "chapter": "서비스 개요와 축제 탐색",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "맞춤 추천에서 관심 유형을 선택해 관련 축제 카드와 추천 이유를 볼 수 있어요. 원하는 축제가 나오지 않으면 축제 검색에서 이름이나 지역을 바꿔 찾아보세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-03",
+          "title": "관심 축제 저장 및 관리",
+          "chapter": "서비스 개요와 축제 탐색",
+          "record_key": null,
+          "source_ids": [
+            "S06",
+            "S07"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제 상세에서 찜 버튼을 누르면 저장할 수 있어요. 로그인한 계정에서 찜한 축제는 마이페이지의 관심 축제 목록에서 다시 확인하세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-05",
+          "title": "전국 축제 검색과 혼잡도 제공 범위",
+          "chapter": "실시간 혼잡도와 귀갓길",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S08"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제 검색과 혼잡 지도는 제공 범위가 달라요. 혼잡 지도는 축제와 연결된 서울시 관측 구역만 보여 주므로 전국의 축제마다 혼잡 정보가 표시되는 것은 아니에요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-07",
+          "title": "날씨·혼잡도 조회 제한과 최신성",
+          "chapter": "실시간 혼잡도와 귀갓길",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S08"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제 상세의 날씨와 혼잡 정보는 제공되는 경우에만 확인할 수 있어요. 표시된 관측 시각이 있으면 함께 확인하고, 정보가 없을 때는 주최 측 공지나 공식 예보를 살펴보세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-08",
+          "title": "귀갓길 추천 유형별 비교 기준",
+          "chapter": "실시간 혼잡도와 귀갓길",
+          "record_key": null,
+          "source_ids": [
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "귀가 후보의 예상 소요시간을 먼저 비교하세요. 혼잡 적은 길과 이동 편한 길은 화면에 표시된 혼잡 정보와 이동 부담을 확인해 선택하세요. 확인 가능한 항목은 후보마다 다를 수 있어요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-09",
+          "title": "이동 편한 경로와 무장애 이동의 차이",
+          "chapter": "실시간 혼잡도와 귀갓길",
+          "record_key": null,
+          "source_ids": [
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "이동 편한 길의 도보와 환승 정보는 경로를 비교하는 데 참고하세요. 휠체어로 이동한다면 승강기 운행과 계단 없는 실제 동선을 운영기관에 따로 확인하세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-10",
+          "title": "동행 모집 및 채팅 이용",
+          "chapter": "동행 모집·채팅·장소 선정",
+          "record_key": null,
+          "source_ids": [
+            "S03"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "동행 모집글을 찾아 참여를 신청하거나 직접 모집글을 작성할 수 있어요. 신청이 승인되면 입장한 동행 채팅방에서 모임 정보를 확인하세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-11",
+          "title": "AI 장소 후보 추천과 최종 확정",
+          "chapter": "동행 모집·채팅·장소 선정",
+          "record_key": null,
+          "source_ids": [
+            "S09"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "채팅에 장소가 언급돼도 만남 장소가 자동으로 저장되지는 않아요. 동행 글 작성자가 등록한 이름이나 주소는 채팅방의 만남 장소 표시에서 확인하세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-12",
+          "title": "동행 취소 및 채팅방 나가기",
+          "chapter": "동행 모집·채팅·장소 선정",
+          "record_key": null,
+          "source_ids": [
+            "S10",
+            "S11"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "신청이나 모집글 상태는 내 동행에서 확인하세요. 공동 동행방에는 일반 채팅방의 나가기 기능이 없으니 동행 상태와 채팅방 나가기를 같은 동작으로 보지 마세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-15",
+          "title": "채팅 기록 및 신고 자료 보관",
+          "chapter": "신고·차단·본인확인 및 운영 정책",
+          "record_key": null,
+          "source_ids": [
+            "S12",
+            "S13"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "신고 접수만으로 채팅 본문이 계속 보관되지는 않아요. 신고된 개별 메시지와 방 신고의 운영자 열람 범위가 다르며, 채팅 본문에는 정리 기준이 적용돼요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-17",
+          "title": "AI 동행 안전 안내의 목적과 한계",
+          "chapter": "신고·차단·본인확인 및 운영 정책",
+          "record_key": null,
+          "source_ids": [
+            "S14"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "AI 동행 안내는 상황별 주의 사항을 안내해요. 프로필이나 채팅만 보고 상대의 안전성이나 범죄 여부를 판정할 수는 없어요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-18",
+          "public_text": "방문할 축제 회차의 일정과 장소는 공식 안내를 확인하세요. 챗봇 답변에서 확인되지 않은 운영 규정은 주최 측에 문의하고, 날씨나 혼잡은 제공되는 관측 시각을 함께 살펴보세요.",
+          "title": "챗봇의 정보원 선택과 답변 범위",
+          "chapter": "AI 챗봇 이용 안내",
+          "record_key": null,
+          "source_ids": [
+            "S14",
+            "S02",
+            "S15"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-19",
+          "title": "검색 결과와 관심 축제 정보의 최신성",
+          "chapter": "추가 이용 안내 및 제한사항",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S14"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "검색하거나 찜한 축제도 방문 전 해당 회차의 일정과 장소를 다시 확인하세요. 운영 변경이나 취소는 주최 측의 최신 공지를 기준으로 확인하세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-20",
+          "title": "추천 결과 부족과 실시간 데이터 미제공",
+          "chapter": "추가 이용 안내 및 제한사항",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S08",
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "맞춤 추천에 원하는 축제가 없다면 유형이나 검색 조건을 바꿔 보세요. 혼잡이나 귀가 정보가 나오지 않을 때는 그 화면에서 확인 가능한 정보가 없는 상태일 수 있어요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-21",
+          "title": "동행 모집글과 참가자의 개인정보 보호",
+          "chapter": "추가 이용 안내 및 제한사항",
+          "record_key": null,
+          "source_ids": [
+            "S14",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "동행 글이나 채팅에는 축제명과 만나는 시각, 공개된 장소처럼 만남에 필요한 정보만 공유하세요. 비밀번호, 인증번호, 신분증 사진 등 개인정보는 채팅이나 챗봇에 보내지 마세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K05-22",
+          "title": "AI 답변의 참고 출처와 확인 한계",
+          "chapter": "추가 이용 안내 및 제한사항",
+          "record_key": null,
+          "source_ids": [
+            "S15",
+            "S16"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 3,
+          "public_text": "답변 아래 참고 출처가 있다면 링크와 확인일을 살펴보세요. 회차가 표시되면 방문하려는 회차인지, 앱 안내는 현재 화면과 맞는지 확인하세요.",
+          "source_review": {
+            "status": "team_implementation_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K01_축제_이용_안내_출처_후속_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k01-verified-followup-ko",
+        "category": "festival_guide",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": "2026-12-11",
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "티켓예매안내",
+          "publisher": "국립극단",
+          "url": "https://www.ntck.or.kr/ko/information/ticket",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "저작권 정책",
+          "publisher": "국립극단",
+          "url": "https://www.ntck.or.kr/ko/policy/copyrightPopup",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "관람예절",
+          "publisher": "예술의전당",
+          "url": "https://www.sac.or.kr/site/main/content/viewGuide",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "누리집 정책",
+          "publisher": "예술의전당",
+          "url": "https://www.sac.or.kr/site/main/content/homePrivacy",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "열린관광 모두의 여행 · 무장애 편의정보",
+          "publisher": "한국관광공사",
+          "url": "https://access.visitkorea.or.kr/main/intro01.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S06": {
+          "title": "열린관광 이용약관",
+          "publisher": "한국관광공사",
+          "url": "https://access.visitkorea.or.kr/common/termsOfUse.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "경찰민원24 이용안내 · 분실물",
+          "publisher": "경찰청",
+          "url": "https://minwon24.police.go.kr/custServiceCenter/siteUtztnGdInfo.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K01-30",
+          "title": "사전 예약과 현장 접수",
+          "chapter": "입장·예매·비용 관리",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "참여할 회차의 공식 예매 안내에서 사전 예약과 현장 매표를 따로 확인하세요. 국립극단 공연의 경우 공식 예매 안내에서 현장 매표소와 잔여석 확인 방법을 볼 수 있어요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-31",
+          "title": "입장권 및 예약 확인",
+          "chapter": "입장·예매·비용 관리",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "입장권을 받기 전에 결제한 예매처에서 날짜와 회차를 확인하세요. 현장 수령 방법이나 할인에 필요한 증빙은 해당 예매처 안내에서 확인하세요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-32",
+          "title": "예약 변경·취소·환불",
+          "chapter": "입장·예매·비용 관리",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "예약을 바꾸거나 취소할 때는 결제한 예매처에서 변경 가능 시간과 환불 조건을 확인하세요. 국립극단 공연은 공식 티켓예매안내에서 변경과 취소 기준을 확인할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-35",
+          "title": "어린이와 가족 단위 관람",
+          "chapter": "관람 및 체험 프로그램 이용",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S04",
+            "S05",
+            "S06"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "아이와 함께 갈 때는 공연별 관람 연령과 보호자 동반 조건을 먼저 확인하세요. 유모차 관련 편의시설을 알아볼 때는 열린관광을 참고하고 실제 운영 여부는 주최 측에 문의하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-39",
+          "title": "교통약자와 접근 가능한 관람",
+          "chapter": "반입 물품·편의시설·이동",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S06"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "이동 지원이 필요하면 입구부터 관람석과 화장실까지 이용할 수 있는 길을 주최 측에 문의하세요. 열린관광에서 방문 전에 살펴볼 편의시설 항목을 찾을 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-48",
+          "title": "분실물·불편 문의 및 관광 지원",
+          "chapter": "변경 공지·불편 신고·방문 후 처리",
+          "record_key": null,
+          "source_ids": [
+            "S07"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "축제에서 물건을 잃어버렸다면 현장 안내소나 분실물 접수처에 문의하세요. 경찰민원24 이용안내에서 분실물 신고와 습득물 정보 검색 방법을 확인할 수 있어요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K02_이동_편의_안내_출처_후속_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k02-verified-followup-ko",
+        "category": "accessibility",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "facility_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "서울동행맵 소개",
+          "publisher": "서울특별시",
+          "url": "https://mediahub.seoul.go.kr/archives/2020279",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "열린관광 모두의 여행 · 무장애 편의정보",
+          "publisher": "한국관광공사",
+          "url": "https://access.visitkorea.or.kr/main/intro01.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "열린관광 이용약관",
+          "publisher": "한국관광공사",
+          "url": "https://access.visitkorea.or.kr/common/termsOfUse.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "장애인콜택시 이용기준",
+          "publisher": "서울시설공단",
+          "url": "https://www.sisul.or.kr/open_content/calltaxi/introduce/receipt.jsp",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "장애인콜택시 가입안내",
+          "publisher": "서울시설공단",
+          "url": "https://www.sisul.or.kr/open_content/calltaxi/introduce/join.jsp",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S06": {
+          "title": "열린 객석 접근성 회차 안내 사례",
+          "publisher": "국립극단",
+          "url": "https://www.ntck.or.kr/ko/performance/info/257199",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "저작권 정책",
+          "publisher": "국립극단",
+          "url": "https://www.ntck.or.kr/ko/policy/copyrightPopup",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K02-03",
+          "title": "지하철 승강장·환승·출구 이동",
+          "chapter": "대중교통 및 이동 동선",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "지하철 이동 전에 승강장과 환승 통로, 출구 사이에 이용할 수 있는 엘리베이터가 있는지 확인하세요. 서울에서는 서울동행맵을 참고하고 실제 이용 가능 여부는 역 운영기관에 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-10",
+          "title": "장애인콜택시·저상버스 등 이동 지원",
+          "chapter": "교통약자 이동지원 및 현장 시설",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "이동 지원이 필요한 경우 이용 지역의 운영기관에 이용 조건과 승차 방법을 문의하세요. 서울에서는 장애인콜택시 이용기준을 서울시설공단에서, 저상버스 지원은 서울동행맵에서 확인할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-13",
+          "title": "서울 장애인콜택시 이용 자격과 신규 등록",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S05"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "서울 장애인콜택시를 처음 이용한다면 서울시설공단의 이용기준과 가입안내를 각각 확인하세요. 필요한 서류와 신청 가능 여부가 확실하지 않다면 등록 전 운영기관에 문의하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-14",
+          "title": "저상버스와 승하차 지원",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "저상버스를 이용하기 전 탈 노선과 정류장의 승하차 지원을 교통 운영기관에 확인하세요. 서울에서는 서울동행맵에서 저상버스 지원 안내를 찾아볼 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K02-16",
+          "title": "감각 과민·발달장애 방문객의 관람 준비",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S06",
+            "S07"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "큰 소리나 강한 조명이 부담스럽다면 해당 회차의 운영팀에 음향과 조명, 쉬어 갈 공간을 문의하세요. 접근성 안내가 있는 공연도 지원 항목과 날짜는 회차 공지에서 확인하세요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K03_축제_안전_안내_출처_후속_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k03-verified-followup-ko",
+        "category": "festival_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "경찰민원24 이용안내 · 분실물",
+          "publisher": "경찰청",
+          "url": "https://minwon24.police.go.kr/custServiceCenter/siteUtztnGdInfo.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K03-14",
+          "title": "휴대전화·지갑 등 분실물 대응",
+          "chapter": "미아 및 분실물 대응",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "분실한 물건의 특징과 마지막으로 확인한 장소를 정리해 현장 안내소에 문의하세요. 경찰민원24에서는 분실물 신고와 습득물 정보 검색 방법을 확인할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K04_동행_안전_안내_출처_후속_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k04-verified-followup-ko",
+        "category": "companion_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "지원 범위 및 상담 신청",
+          "publisher": "중앙디지털성범죄피해자지원센터",
+          "url": "https://d4u.stop.or.kr/ko/consulting/new",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "상담·삭제 지원 신청 방법",
+          "publisher": "중앙디지털성범죄피해자지원센터",
+          "url": "https://d4u.stop.or.kr/ko/support/content/guide",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K04-16",
+          "title": "불법촬영 의심 및 유포 협박",
+          "chapter": "동행 후 스토킹 및 디지털 피해 대응",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": "동행 중·후",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "동행 중 불법촬영이 의심되거나 촬영물 유포로 협박받았다면 중앙디지털성범죄피해자지원센터의 상담 창구에서 지원 범위와 신청 방법을 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-17",
+          "title": "사진·개인정보 유포 대응",
+          "chapter": "동행 후 스토킹 및 디지털 피해 대응",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S01"
+          ],
+          "stage": "동행 후",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "성적 촬영물이 동의 없이 게시된 경우 중앙디지털성범죄피해자지원센터에 상담과 삭제 지원을 문의하세요. 게시물 주소 등 필요한 자료는 센터의 신청 안내에 따라 제출하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-23",
+          "title": "개인정보·사진을 이용한 협박과 금전 요구",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "동행 상대가 성적 촬영물을 공개하겠다며 금전을 요구한다면 중앙디지털성범죄피해자지원센터에 유포 협박 피해 상담을 요청할 수 있어요. 상담 접수와 자료 제출 방법은 센터 안내를 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K01_축제_이용_안내_출처_추가_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k01-verified-remaining-ko",
+        "category": "festival_guide",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": "2026-12-11",
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "날씨누리 예보·특보 이용 안내",
+          "publisher": "기상청",
+          "url": "https://www.weather.go.kr/wnuri_help/html/weather/status.jsp",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "기상특보 종류 안내",
+          "publisher": "기상청",
+          "url": "https://www.weather.go.kr/kids/243.jsp",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "소비자상담 절차",
+          "publisher": "한국소비자원",
+          "url": "https://www.kca.go.kr/odr/pg/ma/cnsutInfo.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K01-45",
+          "title": "우천·기상 변화와 운영 변경",
+          "chapter": "변경 공지·불편 신고·방문 후 처리",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "비나 강풍이 걱정되면 방문할 지역의 예보와 특보를 날씨누리에서 확인하세요. 축제 운영 변경이나 취소 여부는 방문하려는 회차의 주최 측 공지를 별도로 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-47",
+          "title": "가격 불일치 및 소비자 분쟁",
+          "chapter": "변경 공지·불편 신고·방문 후 처리",
+          "record_key": null,
+          "source_ids": [
+            "S03"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "안내된 가격과 결제 금액이 다르면 결제 내역을 가지고 판매처에 문의하세요. 해결이 어렵다면 한국소비자원 안내에서 소비자상담을 신청하는 방법을 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K02_이동_편의_안내_출처_추가_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k02-verified-remaining-ko",
+        "category": "accessibility",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "facility_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "장애인복지법 제40조",
+          "publisher": "국가법령정보센터",
+          "url": "https://www.law.go.kr/LSW/lsInfoP.do?efYd=20250423&lsiSeq=265975",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K02-15",
+          "title": "장애인 보조견 동반 출입",
+          "chapter": "이동지원 제도 및 접근성 확대",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "장애인 보조견과 방문할 때는 일반 반려동물 안내만으로 판단하지 말고 국가법령정보센터에서 장애인복지법 제40조의 보조견 동반 출입 기준을 확인하세요. 행사장 이용 동선은 주최 측에 문의하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K03_축제_안전_안내_출처_추가_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k03-verified-remaining-ko",
+        "category": "festival_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "날씨누리 예보·특보 이용 안내",
+          "publisher": "기상청",
+          "url": "https://www.weather.go.kr/wnuri_help/html/weather/status.jsp",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "설레는 봄 나들이, 안전 먼저 챙기세요! · 공공누리 제1유형",
+          "publisher": "행정안전부",
+          "url": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=125623",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "저작권정책",
+          "publisher": "행정안전부",
+          "url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "호우 행동요령",
+          "publisher": "국민안전24",
+          "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=heavyRain&menuSn=4",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "낙뢰 행동요령",
+          "publisher": "국민안전24",
+          "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=lightningStrike&menuSn=4",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S06": {
+          "title": "온열질환 응급조치 안내",
+          "publisher": "질병관리청",
+          "url": "https://www.kdca.go.kr/bbs/kdca/45/306752/download.do#page=7",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "기상특보 종류 안내",
+          "publisher": "기상청",
+          "url": "https://www.weather.go.kr/kids/243.jsp",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S08": {
+          "title": "휴가철 식중독 예방 수칙",
+          "publisher": "식품의약품안전처",
+          "url": "https://mfds.go.kr/brd/m_1256/view.do?company_cd=&company_nm=&itm_seq_1=0&itm_seq_2=0&multi_itm_seq=0&page=8&seq=79&srchFr=&srchTo=&srchTp=&srchWord=",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S09": {
+          "title": "안전Dream 사전등록 안내",
+          "publisher": "경찰청",
+          "url": "https://www.safe182.go.kr/cont/homeLogContents.do?contentsNm=report_info_dicary&gnbMenuCd=013000000000&lnbMenuCd=013005005000",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K03-01",
+          "title": "혼잡과 기상 위험 사전 확인",
+          "chapter": "축제 방문 전 안전 준비",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제 출발 전에는 방문 지역의 예보와 특보를 확인하세요. 행사장에 도착하면 배치도에서 비상통로를 찾아두고 현장에서 인파가 몰리면 안전요원의 안내를 따르세요. 참고: 행정안전부 봄 나들이 안전 안내(공공누리 제1유형, 요약).",
+          "source_review": {
+            "status": "source_rights_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-05",
+          "title": "호우 및 침수 대응",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "호우로 도로나 지하차도에 물이 차면 진입하지 마세요. 축제 현장에서는 안전요원의 대피 안내를 따르고, 지역별 대피 정보는 국민안전24에서 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-06",
+          "title": "낙뢰 발생 시 대피",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S05"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "야외 축제에서 천둥이나 번개가 가까워지면 관람을 멈추고 안전한 건물 안으로 대피하세요. 밖으로 다시 나가기 전 국민안전24 낙뢰 안내와 현장 공지를 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-08",
+          "title": "온열질환 의심 및 응급 대응",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S06"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "폭염 속에서 사람이 쓰러지거나 의식을 잃었다면 곧바로 119에 신고하고 환자의 위치와 상태를 알려 주세요. 의식이 없는 사람에게는 음료를 주지 말고 구급대 안내를 따르세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-09",
+          "title": "한파와 겨울철 야외 활동",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S07"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "겨울 야외 축제에 가기 전 방문 지역의 한파 특보를 확인하세요. 장시간 야외 관람이 예정되어 있다면 실내에서 쉴 수 있는 장소를 주최 측에 물어보세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-15",
+          "title": "강풍·태풍과 임시 시설물 안전",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S07",
+            "S02",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "강풍이나 태풍이 예상되면 기상청 특보와 주최 측의 운영 안내를 확인하세요. 행사장에서 통제 안내가 나오면 통제 구역에 들어가지 말고 현장 안전요원의 안내에 따르세요. 참고: 행정안전부 봄 나들이 안전 안내(공공누리 제1유형, 요약).",
+          "source_review": {
+            "status": "source_rights_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-16",
+          "title": "대설·결빙과 미끄러짐 예방",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S07"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "눈이 많이 오면 방문 지역의 대설 특보를 먼저 확인하세요. 이동 전 교통 운영기관의 운행 공지와 행사 주최 측 안내를 확인하고, 통제된 출입로로 들어가지 마세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-19",
+          "title": "푸드트럭·먹거리 식중독 예방",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S08"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "축제 먹거리를 먹기 전에 손을 씻고, 가열이 필요한 음식은 충분히 익힌 것을 고르세요. 가져온 음식을 바로 먹지 않는다면 보관 방법을 식품의약품안전처의 예방 안내에서 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-21",
+          "title": "실종 예방 및 치매환자·장애인 실종 대응",
+          "chapter": "추가 재난 및 현장 안전",
+          "record_key": null,
+          "source_ids": [
+            "S09"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "동행 중 실종이 발생하면 현장 안전요원과 경찰에 마지막으로 함께 있던 곳과 시각을 알려 주세요. 미리 등록할 수 있는 대상과 신청 절차는 경찰청 안전Dream 사전등록 안내에서 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K04_동행_안전_안내_출처_추가_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k04-verified-remaining-ko",
+        "category": "companion_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "사이버범죄 신고시스템",
+          "publisher": "경찰청",
+          "url": "https://ecrm.police.go.kr/minwon/main",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "해바라기센터 지원 안내",
+          "publisher": "성평등가족부",
+          "url": "https://www.mogef.go.kr/sp/hrp/sp_hrp_f011.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "지원 신청 방법",
+          "publisher": "중앙디지털성범죄피해자지원센터",
+          "url": "https://d4u.stop.or.kr/ko/support/content/guide",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "보호자 대응 가이드",
+          "publisher": "중앙디지털성범죄피해자지원센터",
+          "url": "https://d4u.stop.or.kr/ko/faq/cases/guardian-guide",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "A77 신고 상세·처리 범위",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2869",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S06": {
+          "title": "티켓예매안내",
+          "publisher": "국립극단",
+          "url": "https://www.ntck.or.kr/ko/information/ticket",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "저작권 정책",
+          "publisher": "국립극단",
+          "url": "https://www.ntck.or.kr/ko/policy/copyrightPopup",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K04-06",
+          "title": "티켓 대리 예매와 선입금 예방",
+          "chapter": "개인정보 및 금전 피해 예방",
+          "record_key": null,
+          "source_ids": [
+            "S06",
+            "S07",
+            "S01"
+          ],
+          "stage": "동행 전",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "다른 사람이 대신 예매해 주겠다며 돈을 요구하면 주최 측이 안내한 공식 예매처에서 먼저 확인하세요. 이미 결제했고 피해가 의심되면 경찰청 사이버범죄 신고시스템에서 접수 절차를 확인하세요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-07",
+          "title": "송금 후 연락 두절 및 피해 대응",
+          "chapter": "개인정보 및 금전 피해 예방",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": "동행 전·중·후",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "동행 상대에게 송금한 뒤 연락이 끊겼다면 경찰청 사이버범죄 신고시스템에서 접수 절차를 확인하세요. 거래 내역과 관련 대화는 보관하고, 지금 신변이 위협받는다면 112에 연락하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-24",
+          "title": "대면 성폭력과 디지털성범죄 지원기관의 구분",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S03"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "대면 성폭력 피해는 해바라기센터에 상담과 의료 지원을 문의할 수 있어요. 촬영물의 비동의 유포 피해는 중앙디지털성범죄피해자지원센터에 상담과 삭제 지원을 문의하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-25",
+          "title": "피해를 알게 된 보호자·지인의 지원",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "동행 중 디지털성범죄 피해를 알게 됐다면 피해자의 말을 듣고 어떤 도움이 필요한지 물어보세요. 보호자와 주변인이 도울 방법은 중앙디지털성범죄피해자지원센터의 대응 가이드를 참고하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-26",
+          "title": "앱 신고와 경찰 신고의 차이",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S05",
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "놀다가 앱 신고는 서비스 운영팀에 문제를 알리는 기능이에요. 지금 폭행이나 협박 등으로 신변이 위험하면 앱 신고 처리 결과를 기다리지 말고 안전한 곳에서 112에 연락하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K01_축제_이용_안내_출처_최종검수_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k01-verified-closing-ko",
+        "category": "festival_guide",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": "2026-12-11",
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "열린관광 모두의 여행 · 무장애 편의정보",
+          "publisher": "한국관광공사",
+          "url": "https://access.visitkorea.or.kr/main/intro01.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "열린관광 이용약관",
+          "publisher": "한국관광공사",
+          "url": "https://access.visitkorea.or.kr/common/termsOfUse.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "관람예절",
+          "publisher": "예술의전당",
+          "url": "https://www.sac.or.kr/site/main/content/viewGuide",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "누리집 정책",
+          "publisher": "예술의전당",
+          "url": "https://www.sac.or.kr/site/main/content/homePrivacy",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "축제 셔틀 안내 사례",
+          "publisher": "무안군",
+          "url": "https://tour.muan.go.kr/tour/festival/yd_festival/bus",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S06": {
+          "title": "먹거리 주문 전 알레르기 확인",
+          "publisher": "Food Standards Scotland",
+          "url": "https://www.foodstandards.gov.scot/consumer-advice/food-safety/food-allergies/eating-out-with-allergies",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "저작권 및 링크 정책",
+          "publisher": "Food Standards Scotland",
+          "url": "https://www.foodstandards.gov.scot/copyright",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K01-36",
+          "title": "반려동물 동반 및 출입 제한",
+          "chapter": "관람 및 체험 프로그램 이용",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "반려동물과 축제에 가려면 주최 측에 같이 들어갈 수 있는 구역과 조건을 문의하세요. 실내 공연이나 전시를 함께 볼 계획이라면 공연장의 동반 입장 안내도 따로 확인하세요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-37",
+          "title": "음식물·주류·촬영 장비 등 반입",
+          "chapter": "반입 물품·편의시설·이동",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "음식이나 짐을 가져가기 전 공연장 반입 안내를 확인하세요. 촬영 장비를 쓰려면 촬영 가능 여부를 운영팀에 문의하고, 반입할 수 없는 짐은 보관소 이용 가능 여부를 확인하세요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-38",
+          "title": "화장실·물품보관·쉼터·안내소",
+          "chapter": "반입 물품·편의시설·이동",
+          "record_key": null,
+          "source_ids": [
+            "S01",
+            "S02",
+            "S03",
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "행사장 안내도에서 화장실과 안내소 위치를 확인하세요. 물품보관소나 쉬어 갈 곳이 필요하다면 행사장 직원에게 운영 여부와 위치를 문의하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-40",
+          "title": "교통·주차·셔틀 및 귀가 준비",
+          "chapter": "반입 물품·편의시설·이동",
+          "record_key": null,
+          "source_ids": [
+            "S05"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "축제 셔틀을 이용할 때는 방문할 회차의 공지에서 타는 곳과 돌아오는 차의 마지막 운행 시각을 확인하세요. 아래 무안군 페이지는 셔틀 안내의 예시이며 실제 운행은 방문할 축제 공지를 따르세요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-42",
+          "title": "촬영·사진 공유 및 타인 존중",
+          "chapter": "현장 이용수칙과 관람 예절",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "공연이나 축제에서 사진을 찍기 전에 주최 측의 촬영 안내를 확인하세요. 다른 사람이 알아볼 수 있게 나온 사진을 공개하려면 그 사람에게 먼저 동의를 구하세요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K01-43",
+          "title": "먹거리·가격·알레르기 확인",
+          "chapter": "현장 이용수칙과 관람 예절",
+          "record_key": null,
+          "source_ids": [
+            "S06",
+            "S07"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "축제 먹거리를 살 때 메뉴와 가격을 판매 부스에 확인하세요. 식품 알레르기가 있다면 주문 전에 재료와 조리도구를 같이 쓰는지 물어보고, 확인이 어려운 음식은 피하세요. 참고: Food Standards Scotland의 외식 알레르기 안내.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K02_이동_편의_안내_출처_최종검수_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k02-verified-closing-ko",
+        "category": "accessibility",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "facility_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "서울동행맵 소개",
+          "publisher": "서울특별시",
+          "url": "https://mediahub.seoul.go.kr/archives/2020279",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K02-12",
+          "title": "접근성 정보 부족 및 엘리베이터 장애",
+          "chapter": "교통약자 이동지원 및 현장 시설",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "엘리베이터가 멈춰 계획한 길을 이용할 수 없다면 역무원이나 행사장 직원에게 대체 동선과 이동 지원을 문의하세요. 서울 지하철에서는 서울동행맵의 역무원 연결 안내도 참고할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K03_축제_안전_안내_출처_최종검수_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k03-verified-closing-ko",
+        "category": "festival_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "119 구급신고 요령",
+          "publisher": "소방청",
+          "url": "https://www.nfa.go.kr/nfa/safetyinfo/emergencyservice/119emergencydeclaration/",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "군중모임 행사 온열질환 예방 안내",
+          "publisher": "질병관리청",
+          "url": "https://www.kdca.go.kr/bbs/kdca/263/305246/download.do#page=13",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "화재 행동요령",
+          "publisher": "국민안전24",
+          "url": "https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=fires&menuSn=4",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "심폐소생술 및 신고",
+          "publisher": "질병관리청",
+          "url": "https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6869",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "안전Dream 찾는 신고와 보호 신고",
+          "publisher": "경찰청",
+          "url": "https://www.safe182.go.kr/mob/intro/intro182.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K03-03",
+          "title": "군중 압박 및 호흡 공간 확보",
+          "chapter": "다중운집 인파사고 예방 및 대응",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "군중에 눌려 숨을 쉬기 어렵다면 주변과 안전요원에게 도움을 요청하세요. 가능하면 119에 신고하거나 가까운 사람에게 신고를 부탁하고, 환자의 위치와 상태를 알려 주세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-04",
+          "title": "군중 속 넘어짐과 구조 요청",
+          "chapter": "다중운집 인파사고 예방 및 대응",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "인파 속에서 누군가 넘어졌다면 주변과 현장 안전요원에게 사람이 넘어진 위치를 알리세요. 부상자가 있거나 구조가 필요하면 119에 위치와 환자 상태를 전달하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-07",
+          "title": "폭염 예방 및 활동 조절",
+          "chapter": "기상재난 및 온열·한랭 위험",
+          "record_key": null,
+          "source_ids": [
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "더운 시간에는 야외 관람을 줄이고 휴식 때는 그늘이나 냉방되는 공간을 이용하세요. 일행이 몸이 좋지 않다고 하면 관람을 멈추고 현장에 도움을 요청하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-10",
+          "title": "화재 및 연기 발생 시 대피",
+          "chapter": "화재 및 응급상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S03",
+            "S01"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제장에서 불이나 연기가 보이면 주변에 알리고 비상 방송과 현장 대피 안내를 따르세요. 안전하게 신고할 수 있는 곳에서 119에 장소와 상황을 설명하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-11",
+          "title": "반응 없는 환자 및 응급 신고",
+          "chapter": "화재 및 응급상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S04"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "쓰러진 사람이 불러도 반응하지 않으면 곧바로 119에 신고하세요. 주변 사람에게 자동심장충격기를 가져와 달라고 부탁하고 전화 상담원의 안내에 따라 대응하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-12",
+          "title": "실종 아동 발견·신고 절차: 보호자가 아이를 잃은 경우",
+          "chapter": "미아 및 분실물 대응",
+          "record_key": null,
+          "source_ids": [
+            "S05"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "축제에서 아이가 보이지 않으면 곧바로 가까운 안내소나 안전요원에게 알리고 경찰에 실종 신고하세요. 마지막으로 본 곳과 시각, 옷차림을 신고할 때 알려 주세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K03-13",
+          "title": "보호자를 잃은 아동 발견 시 보호",
+          "chapter": "미아 및 분실물 대응",
+          "record_key": null,
+          "source_ids": [
+            "S05"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "보호자를 찾는 아이를 발견하면 가까운 행사 안전요원이나 경찰에 보호 신고를 하세요. 아이가 있는 위치를 알려 주고 현장 담당자의 안내를 따르세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        }
+      ]
+    },
+    {
+      "file": "K04_동행_안전_안내_출처_최종검수_보완_v1.0.pdf",
+      "metadata": {
+        "document_key": "k04-verified-closing-ko",
+        "category": "companion_safety",
+        "scope": "global",
+        "author_type": "team",
+        "publisher": "놀다가 운영팀",
+        "document_version": "1.0-draft",
+        "created_at": "2026-12-23",
+        "source_checked_on": null,
+        "source_url": null,
+        "verified_at": null,
+        "review_due_at": null,
+        "license_status": "pending_review",
+        "approval_status": "pending",
+        "approved_by": null,
+        "approved_at": null,
+        "festival_id": null,
+        "festival_edition_id": null,
+        "content_review_date": "2026-12-11"
+      },
+      "sources": {
+        "S01": {
+          "title": "스미싱·큐싱 대응",
+          "publisher": "한국인터넷진흥원",
+          "url": "https://www.kisa.or.kr/1020601",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "긴급 구조와 범죄 신고 안내",
+          "publisher": "행정안전부",
+          "url": "https://www.mois.go.kr/ebook/EmergencyGuidelines/2025/catImage/15/Emergency_Action_Guidelines_2025.pdf#page=42",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S03": {
+          "title": "해바라기센터 지원",
+          "publisher": "성평등가족부",
+          "url": "https://www.mogef.go.kr/sp/hrp/sp_hrp_f011.do",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S04": {
+          "title": "스토킹 신고 후 조치",
+          "publisher": "법제처",
+          "url": "https://m.easylaw.go.kr/MOB/CsmInfoRetrieve.laf?ccfNo=2&cciNo=2&cnpClsNo=1&csmSeq=1661",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "찾기 쉬운 생활법령정보 저작권정책",
+          "publisher": "법제처",
+          "url": "https://www.easylaw.go.kr/CSP/InfoCopyright.laf",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S06": {
+          "title": "119 구급신고 요령",
+          "publisher": "소방청",
+          "url": "https://www.nfa.go.kr/nfa/safetyinfo/emergencyservice/119emergencydeclaration/",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "아동·청소년 온라인 그루밍 대응",
+          "publisher": "중앙디지털성범죄피해자지원센터",
+          "url": "https://d4u.stop.or.kr/ko/faq/cases/grooming",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S08": {
+          "title": "의심스러운 음료로 인한 피해 대응",
+          "publisher": "Gloucestershire Hospitals NHS Foundation Trust",
+          "url": "https://www.gloshospitals.nhs.uk/your-visit/patient-information-leaflets/spiking/",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S09": {
+          "title": "Meeting for a date or hook up",
+          "publisher": "eSafety Commissioner",
+          "url": "https://www.esafety.gov.au/lgbtiq/learning-lounge/meeting-online/meeting-for-date-or-hook-up",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S10": {
+          "title": "저작권 정책",
+          "publisher": "eSafety Commissioner",
+          "url": "https://www.esafety.gov.au/about-us/corporate-documents/disclaimer-copyright",
+          "status": "2026-12-23 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K04-08",
+          "title": "예매 인증 링크·QR코드 피싱 예방",
+          "chapter": "개인정보 및 금전 피해 예방",
+          "record_key": null,
+          "source_ids": [
+            "S01"
+          ],
+          "stage": "동행 전",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "예매 안내처럼 보이는 낯선 링크나 QR에서 인증번호나 결제 정보를 요구하면 입력을 멈추세요. 주최 측이 공개한 예매처를 직접 찾아 같은 절차가 있는지 확인하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-10",
+          "title": "음주 강요 및 의심스러운 음료",
+          "chapter": "동행 중 위험 상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S08",
+            "S06"
+          ],
+          "stage": "동행 중",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "음료가 의심되면 더 마시지 말고 신뢰하는 일행이나 현장 직원에게 도움을 요청하세요. 의식이나 호흡에 이상이 생기면 119에 위치와 환자 상태를 알리세요.",
+          "page_start": 1,
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-11",
+          "title": "성적 발언과 원치 않는 신체접촉",
+          "chapter": "동행 중 위험 상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S03"
+          ],
+          "stage": "동행 중",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "원치 않는 성적 발언이나 접촉이 이어지면 현장 직원이나 주변 사람에게 도움을 요청하세요. 지금 위험하다면 112에 연락하고, 피해 상담은 해바라기센터에 문의할 수 있어요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-12",
+          "title": "폭언·협박 및 이동 방해",
+          "chapter": "동행 중 위험 상황 대응",
+          "record_key": null,
+          "source_ids": [
+            "S02"
+          ],
+          "stage": "동행 중",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "동행 상대가 위협하거나 이동을 막고 있다면 안전하게 연락할 수 있을 때 112에 신고하세요. 주변에 도움을 요청할 수 있다면 현재 위치와 상황을 알려 주세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-14",
+          "title": "귀갓길 따라오기 및 신변보호",
+          "chapter": "동행 후 스토킹 및 디지털 피해 대응",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S05"
+          ],
+          "stage": "동행 중·후",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "귀갓길에 누군가 따라와 위협을 느끼면 도움을 요청할 수 있는 사람이 있는 곳으로 이동하고 112에 연락하세요. 경찰에 현재 위치와 따라오는 상황을 알려 주세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-15",
+          "title": "반복 연락과 다른 계정 접근",
+          "chapter": "동행 후 스토킹 및 디지털 피해 대응",
+          "record_key": null,
+          "source_ids": [
+            "S04",
+            "S05"
+          ],
+          "stage": "동행 후",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "원치 않는 연락이 여러 계정에서 반복되어 불안하다면 안전한 상황에서 연락 기록을 보관하고 경찰에 도움을 문의하세요. 지금 위협이 있다면 112에 신고하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-18",
+          "title": "경찰 신고 및 안전한 증거 보관",
+          "chapter": "피해 신고 및 주변인의 대응",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S06"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "범죄로 위협받고 있다면 112에, 부상자를 구조하거나 구급차가 필요하면 119에 연락하세요. 이미 가진 관련 기록은 안전을 확보한 뒤 경찰의 안내에 따라 제출하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-19",
+          "title": "다른 동행자의 위협 상황 발견",
+          "chapter": "피해 신고 및 주변인의 대응",
+          "record_key": null,
+          "source_ids": [
+            "S02",
+            "S06"
+          ],
+          "stage": "동행 중",
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 1,
+          "public_text": "다른 동행자가 위협받는 상황을 보았다면 안전한 곳에서 경찰이나 행사 안전요원에게 위치와 직접 본 상황을 전해 주세요. 다친 사람이 구조를 필요로 하면 119에 연락하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-21",
+          "title": "미성년자에 대한 비밀 만남과 성적 요구",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S07"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "page_start": 2,
+          "public_text": "온라인에서 만난 사람이 어른에게 비밀로 하라며 성적인 사진이나 만남을 요구하면 응하지 않아도 돼요. 믿을 수 있는 어른이나 디지털성범죄 피해지원기관에 도움을 요청하세요.",
+          "source_review": {
+            "status": "source_link_verified",
+            "checked_on": "2026-12-23"
+          }
+        },
+        {
+          "id": "K04-22",
+          "title": "원치 않는 영업·권유·가입 강요",
+          "chapter": "추가 예방 및 피해지원",
+          "record_key": null,
+          "source_ids": [
+            "S09",
+            "S10",
+            "S02"
+          ],
+          "stage": null,
+          "origin": "team_reviewed_expansion",
+          "approval_status": "pending",
+          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "public_text": "원치 않는 구매나 가입을 권유받으면 거절하고 사람이 있는 곳에서 만남을 끝내세요. 상대가 위협하거나 이동을 막는다면 가능한 곳에서 112에 연락하세요.",
+          "page_start": 2,
+          "source_review": {
+            "status": "license_verified",
+            "checked_on": "2026-12-23"
+          },
+          "license_attribution": {
+            "rights_holder": "© Commonwealth of Australia (eSafety Commissioner)",
+            "license_name": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "adaptation_notice": "eSafety 원문을 참고하여 한국어 축제 동행 상황으로 요약·편집했습니다."
           }
         }
       ]
@@ -3671,74 +6731,39 @@
     "scope": "K01-K05 공개 답변 문구와 연결 출처의 수동 확인 완료 선언",
     "section_count": 106,
     "section_ids": [
+      "K04-01",
+      "K04-02",
+      "K04-05",
+      "K04-13",
+      "K04-20",
+      "K04-03",
+      "K05-04",
+      "K05-06",
+      "K05-14",
       "K01-25",
       "K01-26",
       "K01-27",
       "K01-29",
-      "K01-32",
       "K01-33",
-      "K01-35",
-      "K01-38",
-      "K01-39",
-      "K01-45",
-      "K01-47",
+      "K01-34",
+      "K01-41",
+      "K01-46",
       "K02-01",
       "K02-02",
-      "K02-03",
       "K02-04",
       "K02-05",
       "K02-06",
       "K02-07",
       "K02-08",
       "K02-09",
-      "K02-10",
       "K02-11",
-      "K02-12",
-      "K02-13",
-      "K02-14",
-      "K02-15",
-      "K03-01",
+      "K02-17",
       "K03-02",
-      "K03-03",
-      "K03-04",
-      "K03-05",
-      "K03-06",
-      "K03-07",
-      "K03-08",
-      "K03-09",
-      "K03-10",
-      "K03-11",
-      "K03-12",
-      "K03-13",
-      "K03-14",
-      "K03-15",
-      "K03-16",
       "K03-17",
-      "K03-19",
+      "K03-18",
       "K03-20",
-      "K03-21",
-      "K04-01",
-      "K04-02",
       "K04-04",
-      "K04-05",
-      "K04-07",
-      "K04-08",
       "K04-09",
-      "K04-11",
-      "K04-12",
-      "K04-13",
-      "K04-14",
-      "K04-15",
-      "K04-16",
-      "K04-17",
-      "K04-18",
-      "K04-19",
-      "K04-20",
-      "K04-21",
-      "K04-23",
-      "K04-24",
-      "K04-25",
-      "K04-26",
       "K05-01",
       "K05-02",
       "K05-03",
@@ -3758,25 +6783,60 @@
       "K05-22",
       "K01-30",
       "K01-31",
-      "K01-34",
+      "K01-32",
+      "K01-35",
+      "K01-39",
+      "K01-48",
+      "K02-03",
+      "K02-10",
+      "K02-13",
+      "K02-14",
+      "K02-16",
+      "K03-14",
+      "K04-16",
+      "K04-17",
+      "K04-23",
+      "K01-45",
+      "K01-47",
+      "K02-15",
+      "K03-01",
+      "K03-05",
+      "K03-06",
+      "K03-08",
+      "K03-09",
+      "K03-15",
+      "K03-16",
+      "K03-19",
+      "K03-21",
+      "K04-06",
+      "K04-07",
+      "K04-24",
+      "K04-25",
+      "K04-26",
       "K01-36",
       "K01-37",
+      "K01-38",
       "K01-40",
-      "K01-41",
       "K01-42",
       "K01-43",
-      "K01-46",
-      "K01-48",
-      "K02-16",
-      "K02-17",
-      "K03-18",
-      "K04-03",
-      "K04-06",
+      "K02-12",
+      "K03-03",
+      "K03-04",
+      "K03-07",
+      "K03-10",
+      "K03-11",
+      "K03-12",
+      "K03-13",
+      "K04-08",
       "K04-10",
-      "K04-22",
-      "K05-04",
-      "K05-06",
-      "K05-14"
+      "K04-11",
+      "K04-12",
+      "K04-14",
+      "K04-15",
+      "K04-18",
+      "K04-19",
+      "K04-21",
+      "K04-22"
     ],
     "record_basis": "사용자 확인: 전체 108개 중 격리 DB/A06 검증 2개 외 나머지 106개를 수동 확인함",
     "excluded_sections_verified_separately": [

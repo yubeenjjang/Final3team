@@ -1,0 +1,30 @@
+{
+ "AT-08": {
+  "api_jobs": 20,
+  "db_jobs": 20,
+  "mismatch": 0,
+  "db_status": [
+   "failed"
+  ],
+  "screen_failed": 20,
+  "screen_success": 9,
+  "screen_jobs_excerpt": "최근 수집 작업\n\ntourapi · 실패\n\n2026. 12. 23. 오전 10:17 ~ 2026. 12. 23. 오전 10:17\n\n검사 0 · 등록 0 · 수정 0 · 제외 0\n\nsearchFestival2 · NO_KEY\n\ntourapi · 실패\n\n2026. 12. 23. 오전 10:02 ~ 2026. 12. 23. 오전 10:02\n\n검사 0 · 등록 0 · 수정 0 · 제외 0\n\nsearchFestival2 · NO_KEY\n\ntourapi · 실패\n\n2026. 12. 23. 오전 9:02 ~ 2026. 12. 23. 오전 9:02\n\n검사 0 · 등록 0 · 수정 0 · 제외 0\n\nsearchFestival2 · NO_KEY\n\ntourapi · 실패\n\n2026. 12. 22. 오후 8:50 ~ 2026. 12. 22. 오후 8:50\n\n검사 0 · 등록 0 · 수정 0 · 제외 0\n\nsearchFestival2 · NO_KEY\n\ntourapi · 실패\n\n2026. 12. 22. 오후",
+  "member": 403,
+  "anon": 401
+ },
+ "TC-35_admin": {
+  "excerpt": "\t사용 기능\t언제 가져오나요?\t사용 방식\t최근 요청 결과\n사용자 요청 없이 자동으로 가져오는 항목 · 3개\nTourAPI\t전국 축제 수집\t예약된 전국 축제 수집 작업이 실행될 때\n하루 1회 · 오전 6시 이후\n\t실제 API 사용\t\n불러오기 실패\n2026. 12. 23. 오전 10:17\n마지막 성공 · 2026. 12. 2. 오전 6:00\n\n서울시 문화행사\t서울 축제 수집\t예약된 서울 축제 수집 작업이 실행될 때\n자동 수집을 켜면 하루 1회 · 오전 6시 이후\n\t실제 API 사용\t\n일부만 가져옴\n2026. 11. 30. 오후 1:48\n\nUTIC\t전국 교통 돌발\t백엔드가",
+  "db_last_success": "2026-12-01 21:00:08.533754+00"
+ },
+ "TC-36": {
+  "shown": "W69 충돌 시험 축제 정보 충돌 · 2026. 12. 23. 오전 10:34 · fst_W69TMPCONFL01 검토 내용 end_date 2027-01-15 event_status cancelled 축제 정보 수정 판정 선택 제안 승인 반려 축제 숨기기 검토 사유 검토 결과 저장",
+  "before": "W69 충돌 시험 축제|2026-12-20|2026-12-31|ongoing|pending|",
+  "after": "W69 충돌 시험 축제|2026-12-20|2026-12-31|ongoing|pending|",
+  "same": true,
+  "public_status": 404,
+  "member": 403,
+  "queue": "conflict|rejected|t|t",
+  "notice": "W69 충돌 시험 축제 검토를 처리했습니다. 반려"
+ },
+ "정리": "0"
+}

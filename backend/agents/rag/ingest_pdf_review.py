@@ -11,6 +11,36 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 PACK = "pdf-v13-local-review"
+DEPLOYMENT_ID = "20261223"
+DEPLOYMENT_SECTIONS = frozenset({
+    "K01-28", "K01-44",
+    "K04-01", "K04-02", "K04-03", "K04-05", "K04-13", "K04-20",
+    "K05-04", "K05-06",
+})
+DEPLOYMENT_SUPPLEMENT_SECTIONS = frozenset({"K05-14"})
+DEPLOYMENT_CLOSING_SECTIONS = frozenset({
+    "K01-36", "K01-37", "K01-38", "K01-40", "K01-42", "K01-43", "K02-12",
+    "K03-03", "K03-04", "K03-07", "K03-10", "K03-11", "K03-12", "K03-13",
+    "K04-08", "K04-10", "K04-11", "K04-12", "K04-14", "K04-15", "K04-18", "K04-19", "K04-21", "K04-22",
+})
+DEPLOYMENT_REMAINING_SECTIONS = frozenset({
+    "K01-45", "K01-47", "K02-15", "K03-01", "K03-05", "K03-06", "K03-08",
+    "K03-09", "K03-15", "K03-16", "K03-19", "K03-21", "K04-06", "K04-07",
+    "K04-24", "K04-25", "K04-26",
+})
+DEPLOYMENT_FOLLOWUP_SECTIONS = frozenset({
+    "K01-30", "K01-31", "K01-32", "K01-35", "K01-39", "K01-48",
+    "K02-03", "K02-10", "K02-13", "K02-14", "K02-16", "K03-14",
+    "K04-16", "K04-17", "K04-23",
+})
+DEPLOYMENT_EXPANSION_SECTIONS = frozenset({
+    "K01-25", "K01-26", "K01-27", "K01-29", "K01-33", "K01-34", "K01-41", "K01-46",
+    "K02-01", "K02-02", "K02-04", "K02-05", "K02-06", "K02-07", "K02-08", "K02-09", "K02-11", "K02-17",
+    "K03-02", "K03-17", "K03-18", "K03-20",
+    "K04-04", "K04-09",
+    "K05-01", "K05-02", "K05-03", "K05-05", "K05-07", "K05-08", "K05-09", "K05-10", "K05-11",
+    "K05-12", "K05-15", "K05-17", "K05-18", "K05-19", "K05-20", "K05-21", "K05-22",
+})
 SECTION = re.compile(r"^([K]0[1-5]-\d{2})\s+(.+)$", re.M)
 FOOTER = re.compile(r"^.+\|\s*승인 대기\s*$", re.M)
 HEADER = re.compile(r"^(?:NOLDAGA\s*/\s*RAG\s*/\s*K0[1-5]\s*/.+|\d{2}\.\s+.+)$", re.M)
@@ -185,7 +215,60 @@ def _prepared_content(document: dict) -> list[str]:
     return content
 
 
-def load(documents: list[dict]) -> None:
+def deployment_documents(documents: list[dict], *, supplement: bool = False,
+                         expansion: bool = False, followup: bool = False,
+                         remaining: bool = False, closing_batch: bool = False) -> list[dict]:
+    """Select only reviewed sections and isolate their keys from existing editions."""
+    if sum((supplement, expansion, followup, remaining, closing_batch)) > 1:
+        raise ValueError("select one deployment batch")
+    if closing_batch:
+        allowed = DEPLOYMENT_CLOSING_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-closing"
+    elif remaining:
+        allowed = DEPLOYMENT_REMAINING_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-remaining"
+    elif followup:
+        allowed = DEPLOYMENT_FOLLOWUP_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-followup"
+    elif expansion:
+        allowed = DEPLOYMENT_EXPANSION_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-expansion"
+    elif supplement:
+        allowed = DEPLOYMENT_SUPPLEMENT_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-k05-14"
+    else:
+        allowed = DEPLOYMENT_SECTIONS
+        suffix = DEPLOYMENT_ID
+    selected = []
+    section_ids = []
+    for document in documents:
+        chunks = [row for row in document["chunks"] if row["section_id"] in allowed]
+        if not chunks:
+            continue
+        section_ids.extend(row["section_id"] for row in chunks)
+        urls = {url for row in chunks for url in row["source_urls"]}
+        metadata = dict(document["metadata"])
+        metadata["document_key"] = f'{metadata["document_key"]}-rollout-{suffix}'
+        selected.append({
+            **document,
+            "metadata": metadata,
+            "basis_sources": [source for source in document["basis_sources"] if source["url"] in urls],
+            "chunks": chunks,
+            "supersedes": [],
+            "retired_section_ids": [],
+        })
+    if len(section_ids) != len(allowed) or set(section_ids) != allowed:
+        raise ValueError("deployment pack is missing reviewed sections or contains duplicates")
+    return selected
+
+
+def load(documents: list[dict], *, deployment: bool = False, supplement: bool = False,
+         expansion: bool = False, followup: bool = False, remaining: bool = False,
+         closing_batch: bool = False) -> None:
+    deployment = deployment or supplement or expansion or followup or remaining or closing_batch
+    if deployment:
+        documents = deployment_documents(documents, supplement=supplement, expansion=expansion,
+                                         followup=followup, remaining=remaining, closing_batch=closing_batch)
     prepared = [(document, _prepared_content(document)) for document in documents]
     if not prepared:
         return
@@ -200,12 +283,40 @@ def load(documents: list[dict]) -> None:
         raise RuntimeError("the local Compose database is required")
     key = os.environ["OPENAI_API_KEY"].strip()
     app_version = os.environ["APP_GUIDE_VERSION"].strip()
+    if deployment and (os.environ.get("ASSISTANT_RAG_EMBEDDING_VERSION") != PACK or not app_version):
+        raise RuntimeError("the worker's existing RAG embedding and app-guide versions must match the deployment pack")
     with closing(sessions._service_engine().raw_connection()) as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT inet_server_addr()::text")
             import socket
             if cursor.fetchone()[0].split("/")[0] != socket.gethostbyname("db"):
                 raise RuntimeError("database connection differs from the local Compose sibling")
+            if deployment:
+                cursor.execute(
+                    """SELECT 1 FROM public.rag_documents
+                       WHERE festival_id IS NULL AND doc_key IS NULL AND approval_status = 'approved'
+                         AND source_url = ANY(%s)
+                         AND (effective_to IS NULL OR effective_to > now())
+                       LIMIT 1""",
+                    ([document["basis_sources"][0]["url"] for document in documents],),
+                )
+                if cursor.fetchone():
+                    raise RuntimeError("an active document without a key shares a rollout source URL")
+                cursor.execute(
+                    """SELECT 1 FROM public.rag_documents d
+                       JOIN public.rag_chunks c USING (document_id)
+                       WHERE d.festival_id IS NULL AND d.approval_status = 'approved'
+                         AND (d.effective_to IS NULL OR d.effective_to > now())
+                         AND c.metadata->>'license_status' = 'verified'
+                         AND COALESCE(c.metadata->>'section_approval_status', 'approved') = 'approved'
+                         AND c.metadata->>'section_id' = ANY(%s)
+                         AND NOT COALESCE(d.doc_key = ANY(%s), false)
+                       LIMIT 1""",
+                    ([row["section_id"] for document in documents for row in document["chunks"]],
+                     [document["metadata"]["document_key"] for document in documents]),
+                )
+                if cursor.fetchone():
+                    raise RuntimeError("a rollout section is already approved under a different document key")
         connection.rollback()
         for document, content in prepared:
             metadata, bases, chunks = (document[key] for key in ("metadata", "basis_sources", "chunks"))
@@ -215,7 +326,7 @@ def load(documents: list[dict]) -> None:
             vectors, _ = embed_texts(content, key)
             # A pending replacement must leave the current published material available.
             # The published search checks replacement metadata after approval.
-            _, created = store_pending_document(
+            document_id, created = store_pending_document(
                 connection,
                 festival_id=None, title=document["title"], category=CHAT_CATEGORIES[category],
                 source_url=bases[0]["url"], publisher=metadata["publisher"], published_at=None,
@@ -231,12 +342,14 @@ def load(documents: list[dict]) -> None:
                     "region": row.get("region"),
                     "supersedes": document.get("supersedes", []),
                     "retired_section_ids": document.get("retired_section_ids", []),
-                    "license_status": "pending_review", "local_review_pack": PACK,
+                    "license_status": "verified" if deployment else "pending_review", "local_review_pack": PACK,
+                    **({"section_approval_status": "approved"} if deployment else {}),
                     **({"license_attribution": row["license_attribution"]} if "license_attribution" in row else {}),
                     "pdf_sha256": document["sha256"],
                 } for row in chunks],
             )
-            print(metadata["document_key"], len(chunks), "inserted" if created else "existing", flush=True)
+            print(metadata["document_key"], len(chunks), "inserted" if created else "existing",
+                  *([document_id] if deployment else []), flush=True)
 
 
 def main() -> None:
@@ -247,13 +360,34 @@ def main() -> None:
     prepare_parser.add_argument("prepared", type=Path)
     load_parser = commands.add_parser("load")
     load_parser.add_argument("prepared", type=Path)
+    options = load_parser.add_mutually_exclusive_group()
+    options.add_argument("--deployment", action="store_true")
+    options.add_argument("--deployment-supplement", action="store_true")
+    options.add_argument("--deployment-expansion", action="store_true")
+    options.add_argument("--deployment-followup", action="store_true")
+    options.add_argument("--deployment-remaining", action="store_true")
+    options.add_argument("--deployment-closing", action="store_true")
     args = parser.parse_args()
     if args.command == "prepare":
         docs = prepare(args.package)
         args.prepared.write_text(json.dumps(docs, ensure_ascii=False), encoding="utf-8")
         print(f"{len(docs)} PDFs, {sum(len(doc['chunks']) for doc in docs)} verified sections")
     else:
-        load(json.loads(args.prepared.read_text(encoding="utf-8")))
+        documents = json.loads(args.prepared.read_text(encoding="utf-8"))
+        if args.deployment_closing:
+            load(documents, closing_batch=True)
+        elif args.deployment_remaining:
+            load(documents, remaining=True)
+        elif args.deployment_followup:
+            load(documents, followup=True)
+        elif args.deployment_expansion:
+            load(documents, expansion=True)
+        elif args.deployment_supplement:
+            load(documents, supplement=True)
+        elif args.deployment:
+            load(documents, deployment=True)
+        else:
+            load(documents)
 
 
 if __name__ == "__main__":

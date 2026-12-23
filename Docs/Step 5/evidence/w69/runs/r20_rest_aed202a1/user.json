@@ -1,0 +1,136 @@
+{
+ "TC-35_user": {
+  "last_job": "failed|2026-12-23 01:17:00.219302+00",
+  "approved": "878",
+  "api_total": 878,
+  "home": {
+   "len": 727,
+   "cards": 8,
+   "updated_words": []
+  },
+  "all": {
+   "len": 1316,
+   "cards": 20,
+   "updated_words": []
+  },
+  "detail": {
+   "len": 947,
+   "cards": 0,
+   "updated_words": []
+  },
+  "map": {
+   "len": 513,
+   "cards": 0,
+   "updated_words": []
+  }
+ },
+ "TC-06": {
+  "api_total": 1,
+  "lat": null,
+  "list_card": true,
+  "detail_ok": true,
+  "map_text": "홈 축제 동행 길찾기 지도 축제명 또는 장소 검색 페인터즈 (서울) 2022.11.01 ~ 2026.12.31 · 페인터즈 광화문 전용관 현재 혼잡도 정보 없음 교통 숙소·관광 편의·안전 전체 🚇지하철역 🚌버스정류장 🚲자전거주차장 🚌 🚌 🚌 🚌 🚌 🚌 🚌 2 🚌 🚲 🚲 🚲 🚲 🚲 🚲 🚲 🚲 🚲 🚲 + − Leaflet | © OpenStreetMap contributors 크게 보기 인파 도로 돌발 지하철역 등 30곳 혼잡도 정보 없음 축제장 🚇 지하철역 🚌 버스정류장 🚲 자전거주차장 주변 교통 (30곳) 거리순 🚲 따릉이 정동사거리 축제장에서 67m · 자전거주차장 🚲 따"
+ },
+ "TC-18": {
+  "완전_등록": 201,
+  "완전_승인": [
+   200,
+   null
+  ],
+  "종료미정_등록": 422,
+  "종료미정_본문": {
+   "code": "VALIDATION_ERROR",
+   "message": "입력값을 확인해 주세요 (effective_to).",
+   "request_id": "req_01MAG8DD3NEJF52HZ5C2SPF3CW",
+   "retryable": false
+  },
+  "api_items": [
+   {
+    "title": "W69 무정차 공지",
+    "targets": [
+     {
+      "kind": "subway_station",
+      "name": "W69시험역",
+      "id": null,
+      "id_system": null,
+      "line": null,
+      "lat": 37.5692,
+      "lng": 126.9776
+     }
+    ],
+    "from": "2026-12-23T09:31:52.260000+09:00",
+    "to": "2026-12-23T12:31:52.260000+09:00",
+    "src": "https://example.org/w69-tc18"
+   }
+  ],
+  "card": "운영 · 교통 공지 무정차 W69 무정차 공지 W69 시험 공지 본문 출처: 운영자 등록 원문 보기 원문 게시: 12.23 08:31 적용 기간: 12.23 09:31 ~ 12.23 12:31",
+  "segment_shown": false,
+  "none_card": "운영 · 교통 공지 확인할 수 있는 공지 자료가 없어요"
+ },
+ "혼잡_unavailable": {
+  "detail": "주변 지역 혼잡 서울시 혼잡 정보를 가져오지 못했어요.",
+  "detail_body": 1025,
+  "live": "주변 혼잡 확인하기 날씨 5° 화장실·편의 주변 지도 AI 안심",
+  "map_chip": "현재 혼잡도 정보 없음",
+  "map_lines": [
+   "서울시 혼잡 정보를 가져오지 못했어요."
+  ],
+  "map_works": true,
+  "list_cards": 20,
+  "search_hit": true
+ },
+ "혼잡_ok": {
+  "detail": "주변 지역 혼잡 광화문·덕수궁(구역 내) 붐빔 추정 인구 48,000~50,000명 관측 12.23 10:26 출처 서울시 실시간 도시데이터",
+  "detail_body": 1074,
+  "live": "주변 혼잡 붐빔 날씨 5° 화장실·편의 주변 지도 AI 안심 귀",
+  "map_chip": "현재 혼잡도 붐빔",
+  "map_lines": [
+   "서울시 관측 12.23 10:26"
+  ],
+  "map_works": true,
+  "list_cards": 20,
+  "search_hit": true
+ },
+ "혼잡_stale": {
+  "detail": "주변 지역 혼잡 정보가 오래됐어요 광화문·덕수궁(구역 내) 붐빔 추정 인구 48,000~50,000명 관측 12.23 09:16 출처 서울시 실시간 도시데이터",
+  "detail_body": 1086,
+  "live": "주변 혼잡 붐빔 날씨 5° 화장실·편의 주변 지도 AI 안심 귀",
+  "map_chip": "현재 혼잡도 붐빔",
+  "map_lines": [
+   "서울시 관측 12.23 09:16",
+   "업데이트 지연"
+  ],
+  "map_works": true,
+  "list_cards": 20,
+  "search_hit": true
+ },
+ "TC-15_screen": {
+  "ok": "현장 날씨 4.5°C 강수 없음 관측 12.23 10:12",
+  "stale": "현장 날씨 정보가 오래됐어요 4.5°C 강수 없음 관측 12.23 05:32",
+  "unavailable": "현장 날씨 날씨 정보를 가져오지 못했어요."
+ },
+ "DATA-TC-02": {
+  "seoul_unmapped": {
+   "crowd": "주변 지역 혼잡 이 축제는 검증된 혼잡 구역 연결이 없어요",
+   "api": "unsupported",
+   "map": [
+    "현재 혼잡도",
+    "혼잡도 정보 없음"
+   ]
+  },
+  "busan": {
+   "crowd": "주변 지역 혼잡 이 지역은 아직 지원하지 않아요",
+   "api": "unsupported",
+   "map": [
+    "현재 혼잡도",
+    "혼잡도 정보 없음"
+   ]
+  }
+ },
+ "정리": {
+  "fest": "0",
+  "notices": [
+   "ntc_01MAG8DD2F17K372BPR10CSPFY"
+  ]
+ }
+}
