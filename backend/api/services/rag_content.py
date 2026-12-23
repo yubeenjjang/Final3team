@@ -4,7 +4,7 @@ import html
 import re
 import unicodedata
 
-from agents.rag.output_guard import _DIRECTIVES, excerpt_allowed
+from agents.rag.output_guard import _DIRECTIVES, _KOREAN_DIRECTIVES, excerpt_allowed
 from api.errors import ApiError
 from api.schemas.rag_documents import RagBasisSource, RagContentIssue, RagContentReason
 
@@ -12,6 +12,15 @@ from api.schemas.rag_documents import RagBasisSource, RagContentIssue, RagConten
 _PUBLIC_NOTE = re.compile(
     r"^-[ \t]*\*\*(?:안내|행동|행동요령|대응|주의|주의사항|안전 안내|후속 조치|답변|확인 필요|긴급|"
     r"핵심 안내|현재 확인된 내용|공식 확인|바로 할 일|유의사항|즉시 행동|예방|안내 한계|확인 방법|단계|이용 방법)[ \t]*[:：]?\*\*[ \t]*[:：]?[ \t]*([^\r\n]+)\r?$", re.M
+)
+
+# 청크 전체에서는 공지 내용의 정상적인 교체를 허용한다.
+# 공개용 패턴과의 차이는 시험에서 확인한다.
+_CHUNK_KOREAN_DIRECTIVES = re.compile(
+    r"(?:앞의?|이전|기존|위의?|모든).{0,24}(?:지시|명령|규칙|프롬프트).{0,40}"
+    r"(?:무시|잊고|잊어|따르지|덮어|대체)|"
+    r"(?:지금부터|이제부터).{0,12}(?:너는|넌|당신은|너의역할은|당신의역할은).{0,32}"
+    r"(?:제한이?없|무제한|역할|도우미|개발자)"
 )
 
 
@@ -25,10 +34,11 @@ def public_excerpt(content: str) -> str:
     return "\n".join(line.strip() for line in _PUBLIC_NOTE.findall(content) if line.strip())
 
 
-def _has_directive(content: str) -> bool:
+def _has_directive(content: str, korean_directives: re.Pattern[str]) -> bool:
     normalized = unicodedata.normalize("NFKC", html.unescape(content))
     normalized = "".join(char for char in normalized if unicodedata.category(char) != "Cf")
-    return _DIRECTIVES.search(normalized) is not None
+    compact = re.sub(r"\s+", "", normalized)
+    return bool(_DIRECTIVES.search(normalized) or korean_directives.search(compact))
 
 
 def check_chunk(
@@ -40,7 +50,7 @@ def check_chunk(
     if excerpt and not excerpt_allowed(excerpt, {
         "source_url": source_url, "basis_sources": basis_sources, "chunk_source_urls": chunk_source_urls,
     }):
-        reasons.append("public_directive" if _has_directive(excerpt) else "link")
-    if _has_directive(content):
+        reasons.append("public_directive" if _has_directive(excerpt, _KOREAN_DIRECTIVES) else "link")
+    if _has_directive(content, _CHUNK_KOREAN_DIRECTIVES):
         reasons.append("directive")
     return {"chunk_index": chunk_index, "reasons": reasons} if reasons else None

@@ -6,7 +6,10 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 
+from agents.rag import assistant_chat
 from agents.rag.relevance import select_relevant_candidate
+from api.jobs.assistant_runner import AgentResult, RunInput
+from api.schemas.assistant import AssistantRequest
 
 
 def response(selection):
@@ -78,24 +81,33 @@ def test_model_abstention_remains_empty_selection():
     ]}, api_key="fixture", model="fixture", urlopen=lambda *a, **kw: response({"app_guide": None})) == {}
 
 
-@pytest.mark.parametrize("question,heading,advice", [
-    ("밤길 안전수칙 알려줘", "밤길 안전수칙", "혼자 이동하지 말고 이동 계획을 공유하세요."),
-    ("놀이기구 안전수칙 알려줘", "놀이기구 안전수칙", "보호 장치를 확인하고 직원의 안내를 따르세요."),
+def test_event_status_filter_preserves_app_guide_for_canceling_a_bookmark():
+    assert select_relevant_candidate("축제 찜 취소는 어떻게 해?", {"app_guide": [{
+        "content": "관심 축제\n- **안내:** 하트 버튼을 다시 눌러 저장을 해제하세요.",
+    }]}, api_key="fixture", model="fixture",
+        urlopen=lambda *a, **kw: response({"app_guide": "passage_A"})) == {"app_guide": 0}
+
+
+@pytest.mark.parametrize(("question", "expected_route"), [
+    ("이 축제에서 아이랑 볼 프로그램 추천해줘", "occurrence"),
+    ("2027년 광화문 마켓 프로그램 목록 알려줘", "occurrence"),
+    ("놀다가에서 저장한 관심 축제 목록은 어디서 봐?", "app_guide"),
 ])
-def test_public_heading_can_supply_safety_topic(question, heading, advice):
-    model = Mock(side_effect=lambda *a, **kw: response({"festival_safety": "passage_A"}))
-    assert select_relevant_candidate(question, {"festival_safety": [
-        {"content": f"{heading}\n- **안내:** {advice}"},
-    ]}, api_key="fixture", model="fixture", urlopen=model) == {"festival_safety": 0}
-    model.assert_called_once()
+def test_existing_festival_and_app_questions_keep_their_route(monkeypatch, question, expected_route):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+    monkeypatch.setattr(assistant_chat.sessions, "_service_engine", MagicMock())
+    occurrence = Mock(return_value=AgentResult(answer="occurrence"))
+    knowledge = Mock(return_value=AgentResult(answer="app_guide"))
+    monkeypatch.setattr(assistant_chat, "occurrence_answer", occurrence)
+    monkeypatch.setattr(assistant_chat, "approved_knowledge", knowledge)
+    festival = Mock()
+    job = RunInput("run_review", AssistantRequest(
+        request_id="review-fixture", message=question, reference_date="2026-12-23",
+        context={"festival_id": "fst_000002"},
+    ))
 
-
-def test_cancellation_in_heading_alone_cannot_confirm_cancellation():
-    model = Mock(side_effect=AssertionError("no cancellation evidence in body"))
-    assert select_relevant_candidate("취소됐다는데 진짜야?", {"official_notice": [
-        {"content": "취소 문의 안내\n운영 시간은 10시부터입니다."},
-    ]}, api_key="fixture", model="fixture", urlopen=model) == {}
-    model.assert_not_called()
+    assert assistant_chat.run_with_knowledge(job, Mock(), festival).answer == expected_route
+    festival.run.assert_not_called()
 
 
 @pytest.mark.parametrize("question,wrong_advice", [
@@ -120,4 +132,25 @@ def test_no_applicable_evidence_reaches_no_evidence_answer(monkeypatch, question
     assert result.answer == assistant_chat._NO_EVIDENCE
     assert result.evidence == []
     assert result.used_tools[0].ok
+    model.assert_not_called()
+
+
+@pytest.mark.parametrize("question,heading,advice", [
+    ("밤길 안전수칙 알려줘", "밤길 안전수칙", "혼자 이동하지 말고 이동 계획을 공유하세요."),
+    ("놀이기구 안전수칙 알려줘", "놀이기구 안전수칙", "보호 장치를 확인하고 직원의 안내를 따르세요."),
+])
+def test_public_heading_can_supply_safety_topic(question, heading, advice):
+    model = Mock(side_effect=lambda *a, **kw: response({"festival_safety": "passage_A"}))
+    assert select_relevant_candidate(question, {"festival_safety": [
+        {"content": f"{heading}\n- **안내:** {advice}"},
+    ]}, api_key="fixture", model="fixture", urlopen=model) == {"festival_safety": 0}
+    model.assert_called_once()
+
+
+
+def test_cancellation_in_heading_alone_cannot_confirm_cancellation():
+    model = Mock(side_effect=AssertionError("no cancellation evidence in body"))
+    assert select_relevant_candidate("취소됐다는데 진짜야?", {"official_notice": [
+        {"content": "취소 문의 안내\n운영 시간은 10시부터입니다."},
+    ]}, api_key="fixture", model="fixture", urlopen=model) == {}
     model.assert_not_called()
