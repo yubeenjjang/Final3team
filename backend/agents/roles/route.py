@@ -47,8 +47,10 @@ def crowd_decision_notice(data: Mapping[str, Any], *, is_mock: bool = False) -> 
         if nearby.get("status") == "tied" or nearby.get("reason") == "same_level_shorter_route":
             return "혼잡도 차이가 크지 않아요."
         reason = nearby.get("reason")
-        diagnostics = nearby.get("diagnostics") or {}
+        diagnostics = nearby.get("diagnostics")
+        diagnostics = diagnostics if isinstance(diagnostics, Mapping) else {}
         stage = diagnostics.get("stage")
+        stage = stage if isinstance(stage, str) else None
         if stage == "live_area_preload":
             return "공식 실시간 혼잡 관측 구역을 준비하지 못해 추천을 보류했어요."
         if reason in ("nearby_timeout", "insufficient_sync_time"):
@@ -65,9 +67,11 @@ def crowd_decision_notice(data: Mapping[str, Any], *, is_mock: bool = False) -> 
                      "full_route_unverified": "전체 경로 연결 미확인",
                      "facility_endpoint_mismatch": "시설과 경로 끝점 불일치",
                      "detour_exceeded": "우회 시간 초과"}
-            attempts = diagnostics.get("supplement_attempts") or []
+            attempts = diagnostics.get("supplement_attempts")
+            attempts = attempts if isinstance(attempts, list) else []
             details = list(dict.fromkeys(names[a["reason"]] for a in attempts
-                           if isinstance(a, Mapping) and a.get("reason") in names))
+                           if isinstance(a, Mapping) and isinstance(a.get("reason"), str)
+                           and a["reason"] in names))
             if details:
                 return "연결이 확인된 비교 경로가 부족해요. 확인 사유: " + ", ".join(details) + "."
         return "혼잡 정보를 확인하기 어려워요."
