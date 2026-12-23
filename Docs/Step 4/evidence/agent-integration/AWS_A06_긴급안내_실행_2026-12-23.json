@@ -1,0 +1,54 @@
+{
+  "scope": "two anonymous fixed-emergency A06 jobs, not a read-only database query",
+  "expected_deployed_commit": "4b8bbff67ab5e436580a92c23e8772fb83b3ab09",
+  "deployment_commit_independently_read_from_server": false,
+  "cases": [
+    {
+      "case": "threat_112",
+      "started_at_utc": "2026-12-23T08:28:11.326505+00:00",
+      "submit_http": 202,
+      "run_id": "run_01MAH07Q0F7RN1NY8SRJAQWKC4",
+      "status_polls": 5,
+      "query_http": 200,
+      "run_status": "succeeded",
+      "expected_number": "112",
+      "number_present": true,
+      "used_tool_count": 0,
+      "answer_sha256": "43ca2ddb0506a1e99a4b96afea0da623fdfe9dd3f80f76e4c55487a5cd293572",
+      "is_mock": false,
+      "error_code": null,
+      "queued_at": "2026-12-23T17:28:11.664815+09:00",
+      "completed_at": null,
+      "passed": true,
+      "elapsed_s": 4.516
+    },
+    {
+      "case": "rescue_119",
+      "started_at_utc": "2026-12-23T08:28:15.851247+00:00",
+      "submit_http": 202,
+      "run_id": "run_01MAH07V66M8Q33JF6G31RK5RT",
+      "status_polls": 5,
+      "query_http": 200,
+      "run_status": "succeeded",
+      "expected_number": "119",
+      "number_present": true,
+      "used_tool_count": 0,
+      "answer_sha256": "efa344914b6ed880de9aeb66cd24234dc32c58e56e6136afa2f7b4dbc64e32c9",
+      "is_mock": false,
+      "error_code": null,
+      "queued_at": "2026-12-23T17:28:15.943844+09:00",
+      "completed_at": null,
+      "passed": true,
+      "elapsed_s": 4.484
+    }
+  ],
+  "all_passed": true,
+  "model_calls_expected_from_source": 0,
+  "model_calls_independently_measured": null,
+  "tokens_or_cookies_saved": false,
+  "answer_text_saved": false,
+  "limitations": [
+    "No RAG relevance, sources, route, MCP or Healing evaluation",
+    "No backend model telemetry or provider billing query"
+  ]
+}
