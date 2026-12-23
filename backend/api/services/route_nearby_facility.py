@@ -176,38 +176,52 @@ def identify_facility(candidate: dict, trip: str, lat: float, lng: float,
 FESTIVAL_WALK_ENDPOINT_M = 100
 
 
+def festival_walk_failure(candidate: dict, trip: str, festival_lat: float,
+                               festival_lng: float, facility: dict,
+                               other_endpoint: tuple[float, float] | None = None) -> dict | None:
+    """Return the failed connection check, or None for a verified route."""
+    legs = candidate.get("legs")
+    if not isinstance(legs, list) or len(legs) < 2:
+        return {"check": "missing_legs"}
+    walk = legs[-1] if trip == "visit" else legs[0] if trip == "return" else None
+    if not isinstance(walk, dict) or walk.get("mode") != "walk":
+        return {"check": "missing_festival_walk"}
+    path = walk.get("path")
+    if not isinstance(path, list) or len(path) < 2 or not all(map(_point, path)):
+        return {"check": "invalid_walk_path"}
+    duration = walk.get("duration_min")
+    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or duration <= 0:
+        return {"check": "invalid_walk_duration"}
+    for index, leg in enumerate(legs):
+        if not isinstance(leg, dict) or not isinstance(leg.get("path"), list):
+            return {"check": "invalid_leg_path", "leg_index": index}
+        segment = leg["path"]
+        if len(segment) < 2 or not all(map(_point, segment)):
+            return {"check": "invalid_leg_path", "leg_index": index}
+        minutes = leg.get("duration_min")
+        if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or not isfinite(minutes) or minutes <= 0:
+            return {"check": "invalid_leg_duration", "leg_index": index}
+    for index, (before, after) in enumerate(zip(legs, legs[1:])):
+        distance = point_distance_m(*before["path"][-1], *after["path"][0])
+        if distance > FESTIVAL_WALK_ENDPOINT_M:
+            return {"check": "leg_join", "leg_index": index, "distance_m": round(distance, 1)}
+    if other_endpoint is not None:
+        other = legs[0]["path"][0] if trip == "visit" else legs[-1]["path"][-1]
+        distance = point_distance_m(*other, *other_endpoint)
+        if distance > FESTIVAL_WALK_ENDPOINT_M:
+            return {"check": "other_endpoint", "distance_m": round(distance, 1)}
+    start, end = (path[0], path[-1]) if trip == "visit" else (path[-1], path[0])
+    for check, distance in (
+        ("facility_endpoint", point_distance_m(*start, facility["lat"], facility["lng"])),
+        ("festival_endpoint", point_distance_m(*end, festival_lat, festival_lng)),
+    ):
+        if distance > FESTIVAL_WALK_ENDPOINT_M:
+            return {"check": check, "distance_m": round(distance, 1)}
+    return None
+
+
 def has_verified_festival_walk(candidate: dict, trip: str, festival_lat: float,
                                festival_lng: float, facility: dict,
                                other_endpoint: tuple[float, float] | None = None) -> bool:
-    """Require a provider-supplied walking leg joining the festival and stop."""
-    legs = candidate.get("legs")
-    if not isinstance(legs, list) or len(legs) < 2:
-        return False
-    walk = legs[-1] if trip == "visit" else legs[0] if trip == "return" else None
-    if not isinstance(walk, dict) or walk.get("mode") != "walk":
-        return False
-    path = walk.get("path")
-    if not isinstance(path, list) or len(path) < 2 or not all(map(_point, path)):
-        return False
-    duration = walk.get("duration_min")
-    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or duration <= 0:
-        return False
-    for leg in legs:
-        if not isinstance(leg, dict) or not isinstance(leg.get("path"), list):
-            return False
-        segment = leg["path"]
-        if len(segment) < 2 or not all(map(_point, segment)):
-            return False
-        minutes = leg.get("duration_min")
-        if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or not isfinite(minutes) or minutes <= 0:
-            return False
-    for before, after in zip(legs, legs[1:]):
-        if point_distance_m(*before["path"][-1], *after["path"][0]) > FESTIVAL_WALK_ENDPOINT_M:
-            return False
-    if other_endpoint is not None:
-        other = legs[0]["path"][0] if trip == "visit" else legs[-1]["path"][-1]
-        if point_distance_m(*other, *other_endpoint) > FESTIVAL_WALK_ENDPOINT_M:
-            return False
-    start, end = (path[0], path[-1]) if trip == "visit" else (path[-1], path[0])
-    return (point_distance_m(*start, facility["lat"], facility["lng"]) <= FESTIVAL_WALK_ENDPOINT_M
-            and point_distance_m(*end, festival_lat, festival_lng) <= FESTIVAL_WALK_ENDPOINT_M)
+    return festival_walk_failure(candidate, trip, festival_lat, festival_lng,
+                                 facility, other_endpoint) is None

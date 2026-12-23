@@ -136,8 +136,7 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
         !route.is_mock &&
         Boolean(candidateId) &&
         route.route_candidates.some((c) => c.candidate_id === candidateId) &&
-        nearby.crowd_advantage === true &&
-        nearby.reason !== "same_level_shorter_route" &&
+        (nearby.crowd_advantage === true || nearby.reason === "same_level_shorter_route") &&
         (server?.status === "available" || nearby.status === "recommended");
       if (valid && candidateId) {
         const evalItem = nearby.evaluations?.find((e) => e.candidate_id === candidateId);
@@ -152,7 +151,9 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
           (nearby.reason === "same_level_shorter_route"
             ? "축제 주변 혼잡 우위는 없고, 같은 등급에서 전체 소요 시간이 짧은 경로예요."
             : "축제 주변 승하차 시설의 관측 구역 중 혼잡 등급이 더 낮은 경로예요.");
-        const scopedReason = nearby.evidence_conflict === "historical_onboard_prefers_other_route"
+        const scopedReason = nearby.historical_notice
+          ? server?.reason ? baseReason : `${baseReason} ${nearby.historical_notice}`
+          : nearby.evidence_conflict === "historical_onboard_prefers_other_route"
           ? `${baseReason} 지하철 과거 차내 혼잡은 다른 경로가 더 낮지만 축제 주변 센서 지점을 우선했어요.`
           : baseReason;
         const reason = badge && !scopedReason.includes(evalItem!.level!) ? `${scopedReason}${badge}` : scopedReason;
@@ -185,7 +186,9 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
                 ].includes(nearby.reason)
                 ? "주변 실시간 혼잡 관측 정보가 부족해 비교하기 어려워요."
                 : "혼잡 정보를 확인하기 어려워요.");
-      return { status: "insufficient", candidate_id: null, reason: withholdReason };
+      return { status: "insufficient", candidate_id: null,
+        reason: !server?.reason && nearby.historical_notice
+          ? `${withholdReason} ${nearby.historical_notice}` : withholdReason };
     }
     const crowdDecision = route.crowd_decision;
     if (crowdDecision) {

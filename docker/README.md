@@ -23,6 +23,18 @@ docker/
 
 ## 처음 실행 (Ubuntu / WSL, 저장소 루트에서)
 
+이미지 빌드에는 Bash 4 이상과 `flock`이 필요합니다. macOS에서 Homebrew를 사용한다면 아래 명령으로 설치하고, 실행할 터미널의 PATH에 추가한 뒤 `./docker/build.sh` 또는 `./docker/start.sh`를 실행하세요.
+
+```bash
+brew install bash flock
+export PATH="$(brew --prefix)/bin:$PATH"
+bash --version
+```
+
+Compose 기본 bind 디렉터리인 `output/`은 Git의 `.gitkeep`으로 준비됩니다. 원본이 필요한 기능과 사용자 지정 경로는 [혼잡 기능 원본 데이터 준비](../Docs/RUN-LOCAL.md#8-혼잡-기능-원본-데이터-준비)를 참고하세요.
+
+시연 환경에서는 `NOL_SDOT_CSV_DIR`, `NOL_SDOT_LOCATION_DIR`, `NOL_ROAD_SOURCE_DIR`로 기존 호스트 디렉터리를 연결합니다. API는 이 원본을 읽기 전용으로 마운트합니다. `NOL_DB_VOLUME`과 `NOL_STATE_VOLUME`은 기존 DB와 호출 기록을 유지하는 데 사용합니다. 기동 전 `docker compose --env-file .env -f docker/compose/compose.yaml config --quiet`로 설정을 검사하고, DB 볼륨이 존재하는지 확인하세요.
+
 ```bash
 # 준비: WSL 홈(~/)에 저장소를 받고(/mnt/c 아래 X — CRLF 문제), Docker(Engine+compose 또는 Desktop WSL 연동) 설치
 cp .env.example .env            # 설정 파일 만들기 (LF 줄바꿈). API 키는 실제 데이터가 필요할 때 DM으로 받아 채움

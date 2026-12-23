@@ -1,0 +1,26 @@
+[새 main e4868333 확인 — 백엔드 전체·화면 시험, 이미지 재빌드, D12 화면. 외부 호출 0회]
+[15:55:20] 백엔드 전체 시험 시작(DB 미설정)
+[15:55:30] 화면 타입 검사 exit 0
+[15:55:34] 화면 시험:  Tests 2 failed | 305 passed (307)
+[15:59:42] 백엔드: 45 failed, 2803 passed, 346 skipped, 41 subtests passed in 260.98s (0:04:20)
+[16:00:05] 작업 폴더 → e4868333 Merge remote-tracking branch 'origin/tk' into codex
+[16:00:05] 이미지 빌드 시작: nol-backend
+[16:00:09]   완료: nol-backend
+[16:00:09] 이미지 빌드 시작: nol-frontend
+[16:00:14]   실패: nol-frontend (build_c80e4b06.log)
+[16:00:41] nol-frontend 다시 빌드: 성공(첫 실패는 재현 안 됨, 로그 build_e4868333.log)
+[16:00:41] 이미지 빌드 시작: nol-agents
+[16:00:43]   완료: nol-agents
+[16:00:59] 마이그레이션: 건너뜀: 041_nol_types_rule.sql
+[16:01:36] API 200 화면 200 실험 모드 0
+[16:01:40] D12: 시험 공지 등록·승인
+== live-info-notices
+운영 · 교통 공지
+운영 안내
+W69-D12 재확인 공지
+
+출처·원문 게시 시각 표시 확인용
+
+출처: 운영자 등록 원문 보기
+
+[16:01:46] 시험 공지 종료 200

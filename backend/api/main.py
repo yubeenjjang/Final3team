@@ -70,40 +70,40 @@ async def _api_lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incide
             from api.services.route_step46_open_data import resolve_sdot_locations_path, resolve_step45_dir
             await run_in_threadpool(_cached_sdot_audit, resolve_step45_dir(), resolve_sdot_locations_path())
         except SDOT_LOAD_ERRORS as error:
-            public_crowd_preload_ready = False
             _logger.warning("S-DoT startup preload unavailable (%s)", type(error).__name__)
         try:
-            from api.services.route_step49_kakao_adapter import resolve_bis_catalog
+            from api.services.real_routes import _bus_catalog_if_available
             from api.services.route_nearby_facility import _stop_lines_index
             from api.services import metro_map
-            bis_catalog = await run_in_threadpool(resolve_bis_catalog)
+            bis_catalog = await run_in_threadpool(_bus_catalog_if_available)
             if bis_catalog is None:
-                public_crowd_preload_ready = False
                 _logger.warning("BIS startup preload unavailable")
             else:
                 await run_in_threadpool(_stop_lines_index, bis_catalog)
-                await run_in_threadpool(metro_map.load_catalog)
-                from api.services.metro_station_access import load_stations
-                from api.services.route_nearby_crowd import _map_facilities
-                stations = await run_in_threadpool(load_stations)
-                station_items = stations.values() if isinstance(stations, dict) else stations
-                station_points = [
-                    {"lat": item["lat"], "lng": item["lng"]}
-                    if isinstance(item, dict)
-                    else {"lat": getattr(item, "lat", None), "lng": getattr(item, "lng", None)}
-                    for item in station_items
-                ]
-                station_points = [p for p in station_points if isinstance(p["lat"], (int, float)) and isinstance(p["lng"], (int, float))]
-                if station_points:
-                    await run_in_threadpool(_map_facilities, station_points)
+        except (OSError, ValueError, KeyError) as error:
+            _logger.warning("BIS startup preload unavailable (%s)", type(error).__name__)
+        try:
+            await run_in_threadpool(metro_map.load_catalog)
+            from api.services.metro_station_access import load_stations
+            from api.services.route_nearby_crowd import _map_facilities
+            stations = await run_in_threadpool(load_stations)
+            station_items = stations.values() if isinstance(stations, dict) else stations
+            station_points = [
+                {"lat": item["lat"], "lng": item["lng"]}
+                if isinstance(item, dict)
+                else {"lat": getattr(item, "lat", None), "lng": getattr(item, "lng", None)}
+                for item in station_items
+            ]
+            station_points = [p for p in station_points if isinstance(p["lat"], (int, float)) and isinstance(p["lng"], (int, float))]
+            if station_points:
+                await run_in_threadpool(_map_facilities, station_points)
         except (OSError, ValueError, KeyError) as error:
             public_crowd_preload_ready = False
-            _logger.warning("BIS startup preload unavailable (%s)", type(error).__name__)
+            _logger.warning("CityData area mapping startup preload unavailable (%s)", type(error).__name__)
         try:
             from api.services.subway_onboard_reference import prewarm_subway_reference
             await run_in_threadpool(prewarm_subway_reference)
         except (OSError, ValueError, KeyError, UnicodeError) as error:
-            public_crowd_preload_ready = False
             _logger.warning("Subway reference startup preload unavailable (%s)", type(error).__name__)
         try:
             from api.services.route_step46_open_data import (
@@ -113,10 +113,8 @@ async def _api_lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incide
             if line9_path.is_file():
                 await run_in_threadpool(load_line9_2026, str(line9_path))
             else:
-                public_crowd_preload_ready = False
                 _logger.warning("Line 9 startup preload unavailable")
         except (OSError, ValueError, KeyError) as error:
-            public_crowd_preload_ready = False
             _logger.warning("Line 9 startup preload unavailable (%s)", type(error).__name__)
         set_public_crowd_preload_ready(public_crowd_preload_ready)
 

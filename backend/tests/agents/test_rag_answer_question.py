@@ -235,7 +235,7 @@ def test_relevance_rejects_ids_outside_the_approved_shortlist():
 
     from agents.rag.relevance import select_relevant_candidate
 
-    groups = {"app_guide": [{"content": "승인된 관심 축제 이용 안내"}]}
+    groups = {"app_guide": [{"content": "승인된 관심 축제 이용 안내\n- **안내:** 관심 축제에서 저장한 목록을 확인하세요."}]}
     def model(answer):
         data = {"status": "completed", "output": [{"type": "message", "content": [
             {"type": "output_text", "text": json.dumps(answer)},

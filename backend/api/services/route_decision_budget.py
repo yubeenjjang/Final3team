@@ -20,3 +20,8 @@ def checkpoint() -> None:
     deadline = _deadline.get()
     if deadline is not None and monotonic() >= deadline:
         raise TimeoutError("crowd_decision_budget_exhausted")
+
+
+def remaining_seconds() -> float:
+    deadline = _deadline.get()
+    return float("inf") if deadline is None else max(0.0, deadline - monotonic())

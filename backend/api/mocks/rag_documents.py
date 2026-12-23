@@ -10,6 +10,7 @@ from api.schemas.rag_documents import (
     RagBasisSource, RagChunkPreview, RagDocumentDetail, RagDocumentEvent, RagDocumentItem, RagDocumentPage,
     RagDocumentQuery, RagDocumentReview, RagDocumentReviewResult,
 )
+from api.services.rag_content import RagContentUnsafe, check_chunk
 from api.services.notices import now_kst
 from api.services.rag_documents import (
     MAX_PREVIEW_CHUNKS, PREVIEW_CHARS, already_reviewed, checksum_mismatch, document_not_found, no_chunks,
@@ -20,9 +21,10 @@ from api.services.rag_documents import (
 @dataclass
 class MemoryDocument:
     item: RagDocumentItem
-    chunks: list[RagChunkPreview] = field(default_factory=list)
+    chunk_texts: tuple[str, ...] = ()
     events: list[RagDocumentEvent] = field(default_factory=list)
     basis_sources: list[RagBasisSource] | None = None
+    chunk_source_urls: dict[int, list[str]] = field(default_factory=dict)
 
 
 class MemoryRagDocumentStore:
@@ -34,15 +36,13 @@ class MemoryRagDocumentStore:
     def add(
         self, item: RagDocumentItem, chunk_texts: list[str] | None = None, *,
         basis_sources: list[RagBasisSource] | None = None,
+        chunk_source_urls: dict[int, list[str]] | None = None,
     ) -> None:
-        chunks = [
-            RagChunkPreview(chunk_index=index, preview=text[:PREVIEW_CHARS],
-                            embedding_model="mock", embedding_version="mock")
-            for index, text in enumerate(chunk_texts or [])
-        ]
+        chunks = tuple(chunk_texts or ())
         with self._lock:
             self._documents[item.document_id] = MemoryDocument(
                 replace_item(item, chunk_count=len(chunks)), chunks, basis_sources=basis_sources,
+                chunk_source_urls={index: list(urls) for index, urls in (chunk_source_urls or {}).items()},
             )
 
     def list(self, query: RagDocumentQuery) -> RagDocumentPage:
@@ -67,7 +67,12 @@ class MemoryRagDocumentStore:
                 raise document_not_found()
             return RagDocumentDetail(
                 **_with_recheck_status(doc.item, self._clock()).model_dump(),
-                chunks=doc.chunks[:MAX_PREVIEW_CHUNKS], events=list(doc.events), basis_sources=doc.basis_sources,
+                chunks=[
+                    RagChunkPreview(chunk_index=index, preview=content[:PREVIEW_CHARS],
+                                    embedding_model="mock", embedding_version="mock")
+                    for index, content in enumerate(doc.chunk_texts[:MAX_PREVIEW_CHUNKS])
+                ],
+                events=list(doc.events), basis_sources=doc.basis_sources,
             )
 
     def review(self, document_id: UUID, payload: RagDocumentReview, actor: UUID) -> RagDocumentReviewResult:
@@ -88,6 +93,16 @@ class MemoryRagDocumentStore:
             else:
                 if item.chunk_count == 0:
                     raise no_chunks()
+                issues = []
+                for index, content in enumerate(doc.chunk_texts):
+                    issue = check_chunk(
+                        index, content, source_url=item.source_url, basis_sources=doc.basis_sources,
+                        chunk_source_urls=doc.chunk_source_urls.get(index),
+                    )
+                    if issue is not None:
+                        issues.append(issue)
+                if issues:
+                    raise RagContentUnsafe(issues)
                 cutoff = supersede_cutoff(item.effective_from, now)
                 for other in self._documents.values():
                     old = other.item

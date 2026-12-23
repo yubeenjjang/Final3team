@@ -58,7 +58,12 @@ def nearby(routes, monkeypatch):
     monkeypatch.setattr(routes.tmap, "query", query)
     monkeypatch.setattr(routes.service, "_collect_crowd_v2", v2)
     monkeypatch.setattr(metro_map, "_map_area", mapping)
+    # Startup now prewarms official area mappings even without a BIS bundle.
+    # The fixture's synthetic mapping must use its own cache.
+    monkeypatch.setattr(route_nearby_crowd, "_AREA_MAP_CACHE", {})
+    # This fixture supplies only transit geometry; real walk checks have their own offline tests.
     monkeypatch.setattr(route_nearby_crowd, "has_verified_festival_walk", lambda *args: True)
+    monkeypatch.setattr(route_nearby_crowd, "festival_walk_failure", lambda *args: None)
     monkeypatch.setattr(seoul_crowd, "get_service", lambda: NS(get_area=get_area))
     return state
 
@@ -109,13 +114,19 @@ def test_general_route_survives_without_v2_promotion(routes, nearby, monkeypatch
     assert ready["route_status"] == "ready" and len(ready["route_candidates"]) == 2
     assert ready.get("observation_decision") is None
     assert nearby.v2_calls == []
-    expected_cid = "c2" if case == "missing" else None
+    expected_cid = {"tied": "c1", "missing": "c2"}.get(case)
     assert ready["route_recommendations"]["less_crowded"]["candidate_id"] == expected_cid
     assert ready["recommended_candidate_id"] == expected_cid
     if case == "tied":
         chosen = ready["route_recommendations"]["less_crowded"]
-        assert chosen["status"] == "insufficient"
-        assert chosen["reason"] == "혼잡도 차이가 크지 않아요."
+        assert chosen["status"] == "available"
+        assert chosen["crowd_advantage"] is False
+        assert chosen["reason"].startswith("같은 혼잡 등급에서 전체 소요 시간이 가장 짧은 경로예요.")
+        assert "과거 지하철 차내 혼잡" in chosen["reason"]
+        from agents.roles.route import crowd_decision_notice
+        notice = crowd_decision_notice(ready)
+        assert "1번 경로의 전체 소요 시간이 가장 짧아요" in notice
+        assert "과거 지하철 차내 혼잡" in notice
     assert ready["nearby_crowd_decision"]["reason"] == {
         "tied": "same_level_shorter_route", "missing": "historical_subway_onboard",
         "failure": "nearby_lookup_failed", "timeout": "nearby_timeout"}[case]

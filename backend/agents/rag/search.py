@@ -314,7 +314,11 @@ _EXPLICIT_YEAR = re.compile(r"(?<!\d)(20\d{2})(?!\d)")
 _RELATIVE_YEAR = re.compile(
     r"(?<![가-힣])(?:재작년|작년|올해|금년|내년)(?=(?:에도|에는|에|의|도|은|는|부터|까지)?(?:[^가-힣]|$))"
 )
-_CURRENT_SELECTION = re.compile(r"(?:이|그|해당)\s*(?:축제|행사|마켓)|여기")
+_EVENT_SUBJECT = re.compile(r"축제|행사|마켓|박람회|페스티벌")
+_CURRENT_SELECTION = re.compile(
+    r"(?<![가-힣a-zA-Z0-9])(?:이|그|해당|선택한)\s*(?:축제|행사|마켓|박람회|페스티벌)|"
+    r"(?<![가-힣a-zA-Z0-9])여기(?:는|서|에|의)?(?=[^가-힣]|$)"
+)
 _YEAR_OFFSETS = {"재작년": -2, "작년": -1, "올해": 0, "금년": 0, "내년": 1}
 
 
@@ -345,6 +349,11 @@ def resolve_chat_edition(connection, *, question: str, as_of: datetime,
         if festival_id in matches:
             return festival_id
         return matches[0] if len(matches) == 1 else None
+    # A selected event is conversational context, not an alias for an unknown
+    # named event. Only explicit current references or subject-free follow-ups
+    # may inherit it when no catalogue title was matched.
+    if _EVENT_SUBJECT.search(_CURRENT_SELECTION.sub("", question)):
+        return None
     if year is not None and not _CURRENT_SELECTION.search(question):
         return None
     return next((ident for ident, starts, _, _ in candidates
