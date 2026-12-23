@@ -1,0 +1,16 @@
+[10:23:27] lantern_detail: 혼잡 API HTTP 200 상태 ok 모의 false 출처 seoul_citydata 기준 2026-12-23T09:55:00+09:00 오류 없음
+[10:23:27]    {"area":"광화문·덕수궁","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"광화문·덕수궁(구역 내) 보통 추정 인구 40,000~42,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:27]    {"area":"시의회 앞","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"시의회 앞(구역 내) 보통 추정 인구 10,000~12,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:27]    {"area":"명동 관광특구","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"명동 관광특구(구역 내) 보통 추정 인구 82,000~84,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:27]    {"area":"종로·청계 관광특구","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"종로·청계 관광특구(3m) 보통 추정 인구 36,000~38,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:27]    {"area":"광화문광장","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"광화문광장(124m) 보통 추정 인구 7,500~8,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:32] lantern_live: 혼잡 API HTTP 200 상태 ok 모의 false 출처 seoul_citydata 기준 2026-12-23T09:55:00+09:00 오류 없음
+[10:23:32]    현장 화면 혼잡 글자: 주변 혼잡 보통 날씨 5° 화장실·편의 주변 지도 AI 안심 귀가 혼잡도와 동선
+[10:23:37] cheonggye_detail: 혼잡 API HTTP 200 상태 ok 모의 false 출처 seoul_citydata 기준 2026-12-23T09:55:00+09:00 오류 없음
+[10:23:37]    {"area":"광화문·덕수궁","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"광화문·덕수궁(구역 내) 보통 추정 인구 40,000~42,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:37]    {"area":"시의회 앞","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"시의회 앞(구역 내) 보통 추정 인구 10,000~12,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:37]    {"area":"명동 관광특구","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"명동 관광특구(구역 내) 보통 추정 인구 82,000~84,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:37]    {"area":"종로·청계 관광특구","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"종로·청계 관광특구(18m) 보통 추정 인구 36,000~38,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:37]    {"area":"광화문광장","level":true,"population":true,"time_attr":true,"time_shown":true,"source":true,"api_time":"2026-12-23T09:55:00+09:00","row":"광화문광장(139m) 보통 추정 인구 7,500~8,000명 관측 12.23 09:55 출처 서울시 실시간 도시데이터","shown":"12.23 09:55"}
+[10:23:42] cheonggye_live: 혼잡 API HTTP 200 상태 ok 모의 false 출처 seoul_citydata 기준 2026-12-23T09:55:00+09:00 오류 없음
+[10:23:42]    현장 화면 혼잡 글자: 주변 혼잡 보통 날씨 5° 화장실·편의 주변 지도 AI 안심 귀가 혼잡도와 동선
