@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-23",
+  "main_included": "96d6ca57",
+  "base_worktree_commit": "cc1b30a4872d352fc0522caa9f8a6d95ea0f6314",
+  "existing_targeted_before": {
+    "passed": 39,
+    "subtests_passed": 5,
+    "seconds": 2.69
+  },
+  "after": {
+    "passed": 62,
+    "subtests_passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 2.24,
+    "new_cases": 23
+  },
+  "same_input_comparison": [
+    {
+      "case": "diagnostic_string",
+      "baseline_error": "AttributeError",
+      "after_answer": "경로 응답 시간 안에 혼잡 판단을 완료하지 못했어요."
+    },
+    {
+      "case": "stage_list",
+      "baseline_error": "TypeError",
+      "after_answer": "경로 응답 시간 안에 혼잡 판단을 완료하지 못했어요."
+    },
+    {
+      "case": "attempts_number",
+      "baseline_error": "TypeError",
+      "after_answer": "혼잡 정보를 확인하기 어려워요."
+    },
+    {
+      "case": "reason_list",
+      "baseline_error": "TypeError",
+      "after_answer": "혼잡 정보를 확인하기 어려워요."
+    }
+  ],
+  "hashes_lf_sha256": {
+    "backend/agents/roles/route.py": "4903490f0ca0f93d658b374fd91a7b78f31784cb75771d3aa8d20c36424a9ba6",
+    "backend/tests/agents/test_route_crowd_notice_boundary.py": "c20a8fac26a26fef9094c481297476162c9c5787d7c3c64cc054458aa043f811"
+  },
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "db_connections": 0,
+  "scope": "Agent diagnostics type checks only; no API/Frontend/Compose/policy changes",
+  "limitations": [
+    "synthetic malformed tool metadata; not observed production incidents",
+    "not full backend regression or live route API test",
+    "not a complete nested route response schema validator"
+  ]
+}
