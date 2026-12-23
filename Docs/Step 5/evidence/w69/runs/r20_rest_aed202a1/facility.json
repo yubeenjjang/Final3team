@@ -1,0 +1,158 @@
+{
+ "시설_8HZT": {
+  "transport": {
+   "head": "주변 교통 (0곳)",
+   "buttons": [
+    "전체",
+    "🚇지하철역",
+    "🚌버스정류장",
+    "🚲자전거주차장"
+   ],
+   "api": 0,
+   "status": {
+    "subway_station": "unverified",
+    "bus_stop": "unverified",
+    "bike_zone": "unverified"
+   },
+   "listed": 0,
+   "not_in_api": 0,
+   "badge_open": 0,
+   "bed_words": []
+  },
+  "safety": {
+   "head": "주변 편의·안전시설 (0곳)",
+   "buttons": [
+    "전체",
+    "🚻화장실",
+    "P주차장",
+    "H병원",
+    "+응급실"
+   ],
+   "api": 0,
+   "status": {
+    "toilet": "unverified",
+    "parking": "unverified",
+    "hospital": "unverified",
+    "emergency": "unverified"
+   },
+   "listed": 0,
+   "not_in_api": 0,
+   "badge_open": 0,
+   "bed_words": []
+  }
+ },
+ "시설_R2FV": {
+  "transport": {
+   "head": "주변 교통 (28곳)",
+   "buttons": [
+    "전체",
+    "🚇지하철역",
+    "🚌버스정류장",
+    "🚲자전거주차장"
+   ],
+   "api": 30,
+   "status": {
+    "subway_station": "ok",
+    "bus_stop": "ok",
+    "bike_zone": "ok"
+   },
+   "listed": 28,
+   "not_in_api": 0,
+   "badge_open": 0,
+   "bed_words": []
+  },
+  "safety": {
+   "head": "주변 편의·안전시설 (26곳)",
+   "buttons": [
+    "전체",
+    "🚻화장실",
+    "P주차장",
+    "H병원",
+    "+응급실"
+   ],
+   "api": 26,
+   "status": {
+    "toilet": "ok",
+    "parking": "ok",
+    "hospital": "ok",
+    "emergency": "ok"
+   },
+   "listed": 26,
+   "not_in_api": 0,
+   "badge_open": 26,
+   "bed_words": []
+  },
+  "hospital": {
+   "api": {
+    "facility_id": "fac_b92a00b3f9083db481d5df37",
+    "category": "hospital",
+    "name": "강북삼성병원",
+    "lat": 37.568498,
+    "lng": 126.967938,
+    "distance_m": 705.1,
+    "address": "서울특별시 종로구 새문안로 29 (평동)",
+    "source": "seoul_hospital",
+    "ref_code": null,
+    "extra": {}
+   },
+   "detail": "H 강북삼성병원 병원 선택한 지도 위치의 상세 정보예요. 주소 서울특별시 종로구 새문안로 29 (평동) 축제장에서 705m · 도보 약 9분 정보 출처 서울 공공데이터"
+  }
+ },
+ "시설_356N": {
+  "transport": {
+   "head": "주변 교통 (28곳)",
+   "buttons": [
+    "전체",
+    "🚇지하철역",
+    "🚌버스정류장",
+    "🚲자전거주차장"
+   ],
+   "api": 30,
+   "status": {
+    "subway_station": "ok",
+    "bus_stop": "ok",
+    "bike_zone": "ok"
+   },
+   "listed": 28,
+   "not_in_api": 0,
+   "badge_open": 0,
+   "bed_words": []
+  },
+  "safety": {
+   "head": "주변 편의·안전시설 (26곳)",
+   "buttons": [
+    "전체",
+    "🚻화장실",
+    "P주차장",
+    "H병원",
+    "+응급실"
+   ],
+   "api": 26,
+   "status": {
+    "toilet": "ok",
+    "parking": "ok",
+    "hospital": "ok",
+    "emergency": "ok"
+   },
+   "listed": 26,
+   "not_in_api": 0,
+   "badge_open": 26,
+   "bed_words": []
+  },
+  "hospital": {
+   "api": {
+    "facility_id": "fac_b92a00b3f9083db481d5df37",
+    "category": "hospital",
+    "name": "강북삼성병원",
+    "lat": 37.568498,
+    "lng": 126.967938,
+    "distance_m": 705.1,
+    "address": "서울특별시 종로구 새문안로 29 (평동)",
+    "source": "seoul_hospital",
+    "ref_code": null,
+    "extra": {}
+   },
+   "detail": "H 강북삼성병원 병원 선택한 지도 위치의 상세 정보예요. 주소 서울특별시 종로구 새문안로 29 (평동) 축제장에서 705m · 도보 약 9분 정보 출처 서울 공공데이터"
+  }
+ }
+}

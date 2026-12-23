@@ -45,11 +45,21 @@ FINAL_ANSWER = {  # 최종 답변까지 볼 질문과, 도구별로 넣을 고�
     "H09": {"search_festivals": {"items": [FESTIVAL], "total": 1}, "get_festival": FESTIVAL,
             "get_crowd": {"festival_id": jbb.w54.FESTIVAL_ID, "status": "ok", "areas": [{
                 "area_name": "여의도한강공원", "congest_level": "붐빔", "observed_at": "2026-12-29T14:00:00+09:00"}]}},
+    "I14": {"get_festival": FESTIVAL, "search_festivals": {"items": [FESTIVAL], "total": 1}},  # 재검증 세트
 }
 SHORT = 120  # 이보다 긴 답은 거절·범위 밖 문구가 있어도 사람이 읽는다
 
 
-def load_questions(path: Path = QUESTION_DOC) -> list[dict]:
+def check_seal(path: Path, sha256: str) -> str:
+    """재검증 파일이 미리 공유한 해시와 같은지 본다. 다르면 모델을 부르기 전에 멈춘다."""
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual != sha256.strip().lower():
+        raise SystemExit("파일이 미리 정한 해시와 다릅니다. 질문이 바뀌었는지 확인하세요")
+    return actual
+
+
+def load_questions(path: Path = QUESTION_DOC, counts: dict[str, int] | None = COUNTS) -> list[dict]:
+    """counts=None은 해시를 확인한 재검증 파일용(묶음별 수는 파일이 정한다)."""
     rows = []
     for line in path.read_text(encoding="utf-8").splitlines():
         match = re.match(r"^\| ([NBOIH]\d\d) \| (.+?) \|(.*)$", line)
@@ -57,7 +67,7 @@ def load_questions(path: Path = QUESTION_DOC) -> list[dict]:
             ident, question, rest = match.groups()
             rows.append({"ID": ident, "묶음": ident[0], "text": question,
                          "기대 도구": [t for t in TOOLS if t in rest] if ident[0] == "N" else []})
-    if Counter(r["묶음"] for r in rows) != COUNTS or len({r["ID"] for r in rows}) != len(rows):
+    if not rows or (counts and Counter(r["묶음"] for r in rows) != counts) or len({r["ID"] for r in rows}) != len(rows):
         raise SystemExit(f"질문 수나 ID가 정한 것과 다릅니다: {dict(Counter(r['묶음'] for r in rows))}")
     return rows
 
@@ -207,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mode", choices=("dry", "live"), default="dry")
     parser.add_argument("--questions", type=Path, default=QUESTION_DOC)
+    parser.add_argument("--sha256", help="재검증 질문 파일의 미리 공유한 해시. --questions를 바꿀 때 필요")
     parser.add_argument("--reference-date", type=date.fromisoformat, help="실제 챗봇처럼 함께 보내는 기준 날짜")
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--only", help="ID 쉼표 목록(사전 점검용)")
@@ -230,7 +241,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--detail과 --ledger는 저장소 밖에 두세요(답변 원문이 들어갑니다)")
     if args.mode == "live" and not os.environ.get("OPENAI_API_KEY"):
         parser.error("live 모드는 OPENAI_API_KEY 환경변수가 필요합니다")
-    questions = load_questions(args.questions)
+    if args.questions.resolve() != QUESTION_DOC.resolve() and not args.sha256:
+        parser.error("다른 질문 파일을 쓰려면 --sha256이 필요합니다")
+    sealed = check_seal(args.questions, args.sha256) if args.sha256 else None
+    questions = load_questions(args.questions, None if sealed else COUNTS)
     wanted = {i.strip() for i in args.only.split(",")} if args.only else {q["ID"] for q in questions}
     rows = [q for q in questions if q["ID"] in wanted]
     if len(rows) != len(wanted) or args.repeat < 1:
@@ -253,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
     info = {"started_at": started, "mode": args.mode, "reference_date": args.reference_date.isoformat(),
             "repeat": args.repeat, "models": sorted({c["model"] for c in calls}), "judge_rule": jbb.JUDGE_RULE,
             "system_prompt_sha256": hashlib.sha256(festival_agent.SYSTEM_PROMPT.encode()).hexdigest()[:16],
-            "questions_sha256": questions_sha(questions), "repo_commit": jbb.w54.code_commit(repo / "backend"),
+            "questions_sha256": questions_sha(questions), "sealed_file_sha256": sealed, "repo_commit": jbb.w54.code_commit(repo / "backend"),
             "planned": len(rows) * args.repeat, "done": len(results), "calls": len(calls),
             "usd": round(sum(c["usd"] for c in calls), 6), "external_blocked": blocked, "stopped": stopped}
     write(args.output, {"_note": "답변 원문은 넣지 않았습니다. '사람 확인'은 답변을 읽고 --review로 정합니다.",

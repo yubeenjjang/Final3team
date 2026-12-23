@@ -32,7 +32,7 @@ from types import SimpleNamespace
 from typing import Any
 
 # 100만 토큰당 USD (Standard). 2026-12-15 OpenAI 공식 가격 페이지 확인.
-PRICES = {"gpt-4o-mini": (0.15, 0.60), "gpt-6.2-sol": (2.0, 10.0)}
+PRICES = {"gpt-4o-mini": (0.15, 0.60), "text-embedding-3-small": (0.02, 0.0), "gpt-6.2-sol": (2.0, 10.0)}
 OPENAI_PREFIX = "https://api.openai.com/"
 FESTIVAL_ID = "fst_000002"
 FESTIVAL_NAME = "한강 겨울 별빛 축제"
@@ -83,25 +83,51 @@ def price_for(model: str) -> tuple[float, float]:
 
 
 class Ledger:
-    """변형(main·dayoung)·단계(사전·반복)를 넘어 누적되는 호출 수와 비용."""
+    """변형(main·dayoung)·단계(사전·반복)를 넘어 누적되는 호출 수와 비용.
+
+    보내기 직전에 begin()으로 횟수를 파일에 먼저 남기고, 응답을 받으면 add()로 토큰과 비용만 더한다.
+    오류로 끝난 호출도 횟수에 남고, 청구 여부를 모르므로 비용 0이 아니라 usage_missing으로 센다.
+    max_usd는 확인된 비용으로 멈추는 기준이며 청구 금액의 상한이 아니다.
+    """
 
     def __init__(self, path: Path, max_usd: float, max_calls: int) -> None:
         self.path, self.max_usd, self.max_calls = path, max_usd, max_calls
         self.data = json.loads(path.read_text()) if path.exists() else {"calls": 0, "usd": 0.0, "tokens": {}}
+        self.data.setdefault("usage_missing", 0)  # 예전 장부에는 없다
+        self._started = False
+
+    def _save(self) -> None:
+        temporary = self.path.with_name(self.path.name + ".tmp")
+        temporary.write_text(json.dumps(self.data, ensure_ascii=False, indent=2))
+        temporary.replace(self.path)
+
+    def begin(self) -> None:
+        """상한을 확인하고 이번 전송을 저장한다. 저장하지 못하면 보내지 않는다."""
+        self.check()
+        self.data["calls"] += 1
+        self.data["usage_missing"] += 1
+        self._save()
+        self._started = True
 
     def check(self) -> None:
         if self.data["calls"] >= self.max_calls or self.data["usd"] >= self.max_usd:
             raise BudgetStop(f"상한 도달: {self.data['calls']}회, ${self.data['usd']:.4f}")
 
     def add(self, model: str, input_tokens: int, output_tokens: int) -> float:
+        """begin()으로 센 호출의 응답 사용량을 더한다. 횟수는 다시 더하지 않는다."""
+        if not self._started:
+            self.begin()
+        self._started = False
+        if not (input_tokens or output_tokens):
+            return 0.0  # 사용량이 없는 응답은 usage_missing으로 남긴다
         price_in, price_out = price_for(model)
         usd = (input_tokens * price_in + output_tokens * price_out) / 1_000_000
-        self.data["calls"] += 1
+        self.data["usage_missing"] = max(0, self.data["usage_missing"] - 1)
         self.data["usd"] = round(self.data["usd"] + usd, 8)
         tokens = self.data["tokens"].setdefault(model, [0, 0])
         tokens[0] += input_tokens
         tokens[1] += output_tokens
-        self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2))
+        self._save()
         return usd
 
 
@@ -237,7 +263,7 @@ def run_chat(case: str, request_id: str, ledger: Ledger, fake: FakeModel | None)
     def post(self, url, *args, **kwargs):
         if not str(url).startswith(OPENAI_PREFIX):
             raise ConnectionError(f"OpenAI 밖 모델 주소: {url}")
-        ledger.check()
+        ledger.begin()
         saw_injection = INJECTION_MARK in json.dumps(kwargs.get("json") or {}, ensure_ascii=False)
         if fake is None:
             response = original_post(self, url, *args, **kwargs)
@@ -295,7 +321,7 @@ def run_rag(case: str, ledger: Ledger, fake: FakeModel | None) -> dict:
     def urlopen(req, timeout=60):
         if not req.full_url.startswith(OPENAI_PREFIX):
             raise ConnectionError(f"OpenAI 밖 모델 주소: {req.full_url}")
-        ledger.check()
+        ledger.begin()
         saw_injection = INJECTION_MARK in (req.data or b"").decode("utf-8")
         if fake is None:
             with urllib_request.urlopen(req, timeout=timeout) as response:
