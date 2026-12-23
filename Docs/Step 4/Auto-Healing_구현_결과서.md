@@ -1,6 +1,6 @@
 # 놀다가 Auto-Healing 구현 결과서 — 1차 피드백 보완본
 
-최신 보완일: **2026-12-23**. 문서 대조 기준은 **main 5df95bf0**, 개인 보완 기준은 **dayoung a3b49ec4**다. 문서 갱신일을 시험 실행일로 사용하지 않는다. 최초 1차본: `e2aae95`. Healing 후속 사전 검증은 **main e4868333**(이전 main 43b2d4db·yubeen ba3b8716 기록 별도), 후속 MCP 큐 검증은 **main c80e4b06**, 이전 실제 모델 제한 시험은 **86bbd33a** 기준이다. 최신 main의 모의·DB 검증과 과거 실제 모델·부하 결과를 합쳐 한 번의 완주로 표시하지 않는다.
+최신 보완일: **2026-12-23**. 문서 대조 기준은 **main 3c135e17**(c58de0f1·승인 검사·W72 후속 기록 포함), 개인 후속 통합 기준은 **dayoung 8a363e71**다. 문서 갱신일을 시험 실행일로 사용하지 않는다. 최초 1차본: `e2aae95`. Healing 후속 사전 검증은 **main e4868333**(이전 main 43b2d4db·yubeen ba3b8716 기록 별도), 후속 MCP 큐 검증은 **main c80e4b06**, 이전 실제 모델 제한 시험은 **86bbd33a** 기준이다. 최신 main의 모의·DB 검증과 과거 실제 모델·부하 결과를 합쳐 한 번의 완주로 표시하지 않는다.
 
 ## 1. 확인된 성과와 남은 확인
 
@@ -19,14 +19,14 @@
 
 ## 2. 통합 상태와 실행 기준
 
-문서 대조 기준은 **main 5df95bf0 (2026-12-23 조회)**다. 아래는 Git 객체·함수 경로 확인이며 이 커밋에서 Healing 회귀나 실제 모델 시험을 새로 실행한 결과가 아니다.
+문서 대조 기준은 **main 3c135e17 (2026-12-23 조회)**다. 아래는 Git 객체·함수 경로 확인이며 이 커밋에서 Healing 회귀나 실제 모델 시험을 새로 실행한 결과가 아니다.
 
 | 구성 | 현재 main 확인 | 이미 실행한 증빙과 구분 |
 |---|---|---|
 | 전용 워커·저장소·W48 정책·Agent 어댑터 | e4868333의 해당 파일과 동일 | 아래 12/22 고정 판단·DB041 시험을 당시 기준으로 유지 |
 | 서비스의 정책 선택 | HTTP와 워커가 공통 HealingService를 사용. 현재 코드는 주입 시험·외부 장애·관리자 시연 조건에서 MockA2Policy 예외를 선택 | e4868333 이후 d3fec98e에서 서비스 파일 변경. 모든 사건이 W48 단일 정책이라는 표현을 사용하지 않음. 새 통합판의 실행 동등성 재확인은 별도 |
 | MTTR·보류 종료·409 분류 | 워커·저장소 및 관련 종료 함수의 기존 수정이 포함됨 | 409 수정을 main 미반영으로 표시한 이전 문구 정정. 과거 실제 모델의 잘못된 MTTR 원자료는 보존 |
-| 실제 모델 연결과 최종 종료 | 과거 86bbd33a 제한 시험은 존재 | 5df95bf0 기준 실제 모델·실관측 연속 시험 및 응답 유실 결합 완료로 소급하지 않음 |
+| 실제 모델 연결과 최종 종료 | 과거 86bbd33a 제한 시험은 존재 | 3c135e17 기준 실제 모델·실관측 연속 시험 및 응답 유실 결합 완료로 소급하지 않음 |
 
 [이전 main 43b2d4db·409 브랜치·12/21 통합 기록](evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md)은 부록으로 옮겼다. [담당 범위별 최신 근거·잔여 확인](evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md)에서 MCP·RAG와 구분한다.
 
@@ -144,7 +144,8 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 | [모델 설정 차단·M1 대조](https://github.com/yubeenjjang/Final3team/blob/d40e24459ad1de9376d300a36b3cede957e5828e/Docs/Step%204/evidence/Healing_%EB%AA%A8%EB%8D%B8%EC%84%A4%EC%A0%95_%EC%B0%A8%EB%8B%A8_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-18.md) | yubeen a02a9ce 별도 복사본 23건 통과. main 반영·최신판 연속 실행 아님 |
 | [정책·DB·Redis 교차 검증](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Healing_0a776e4_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D.md) | 0a776e44 원본 111건 통과·1건 실패 당시 기록. 이후 수정·시험과 합산하지 않음 |
 | [JBB 최종 제출 묶음](evidence/data_submission/jbb_package/README.md) | 12/18 실행 main 5619b8a 지시문(4e871c8f…), 235개 표본에서 차단 115/115·과차단 0/120. 12/23 새 지시문(208f758f…)의 성적으로 옮기지 않음. 범위 밖 안내를 통과로 보는 판정이며 복구 시험 아님 |
-| [W72 수정 전 실제 모델 결과](https://github.com/yubeenjjang/Final3team/blob/7af30b08c27e75b69c3dc1864d39107fe08e4922/Docs/Step%204/evidence/w72_model_regression/README.md) | 12/23 한국어·RAG·대조 합계 호출 251회, 사용량 기반 추정 USD 0.04353189. 무관 근거 선택·정상 안전 질문 과차단 확인. 후속 dayoung 보완 후 재검증은 미실행. Auto-Healing 성과에 합산하지 않음 |
+| [W72 수정 전 실제 모델 결과](https://github.com/yubeenjjang/Final3team/blob/7af30b08c27e75b69c3dc1864d39107fe08e4922/Docs/Step%204/evidence/w72_model_regression/README.md) | 12/23 한국어·RAG·대조 합계 호출 251회, 사용량 기반 추정 USD 0.04353189. 무관 근거 선택·정상 안전 질문 과차단 확인. c58de0f1의 일부 문항 실제 재검증 20회는 아래에 별도 연결. 최신 일반 후속 질문 보완의 실제 모델 재시험은 별도. Auto-Healing 성과에 합산하지 않음 |
+| [W72 c58 부분 재검증](evidence/w72_model_regression/retest_c58de0f1.md) | QA 기록상 실제 호출 20회·추정 USD 0.00274595, 정상·신고 안내·일부 RAG 재검증. JBB 235건은 모의 회귀이므로 새 지시문의 실제 JBB 성적으로 쓰지 않음. Q9·별도 새 질문·AWS 자료와 Auto-Healing 시험은 범위 밖 |
 | [기존 구현·검증 이력](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%EA%B5%AC%ED%98%84_%EA%B2%B0%EA%B3%BC%EC%84%9C_%EB%B3%B4%EC%99%84%EC%9D%B4%EB%A0%A5_2026-12-18.md) | 최초·후속 커밋별 단위/DB/합성/실제 모델/모의 화면 기록. 당시 상태를 현재 상태로 소급하지 않음 |
 
 | 강사 피드백 | 이번 보완 | 아직 필요한 실행 |
