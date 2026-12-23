@@ -208,12 +208,28 @@ docker volume rm nol-db           # DB 데이터 삭제 (되돌릴 수 없음)
 |---|---|---|
 | Step45 묶음, S-DoT 관측 CSV, 9호선 2026 혼잡도 XLSX | 기본 `output/` 바로 아래 / `NOL_SDOT_CSV_DIR` | 과거 시간대 비교와 보행 보조 근거. `ROUTE_STEP45_DATA_DIR` 기본값은 `/app/noldaga-data/open_data/step45` |
 | S-DoT 센서 위치 XLSX | 기본 `output/seoul_sdot_sensor_locations_2025-11-13.xlsx` / `NOL_SDOT_LOCATION_DIR` | 센서 위치 매핑. `ROUTE_SDOT_LOCATIONS_FILE` 기본값은 `/app/noldaga-data/sdot_source/seoul_sdot_sensor_locations_2025-11-13.xlsx` |
-| 서울 BIS 노선·정류장·링크·노드 CSV | 기본 마운트를 쓸 때 `output/road_source/` | 버스 노선·승차 정류장 식별 보조. `bus_routes.csv`, `bus_stops.csv`, `bus_route_links.csv`, `bus_route_nodes.csv`를 배치하고 `ROUTE_ROAD_SOURCE_DIR=/app/noldaga-data/open_data/step45/road_source` 설정. Step45 호스트 경로 변경 시 그 디렉터리의 `road_source/`에 배치 |
+| 서울 BIS 노선·정류장·링크·노드 CSV | 예: `output/road_source/` / `NOL_ROAD_SOURCE_DIR` | 버스 노선·승하차 시설 검증에 필요. `bus_routes.csv`, `bus_stops.csv`, `bus_route_links.csv`, `bus_route_nodes.csv`를 배치하고 `ROUTE_ROAD_SOURCE_DIR=/app/noldaga-data/road_source` 설정 |
+| TOPIS 도로 링크·기점 수요 자료 | BIS 폴더의 `service_links.csv`, `service_link_vertices.csv`, `standard_links.csv`, Step45의 `250_ORGN_CT_*.zip` | 선택 참고 자료. TOPIS 자료 경로는 `ROUTE_TOPIS_ROAD_DATA_DIR`에 지정. 기본 혼잡 적음 판정에는 필요하지 않음 |
 | 지하철 기본 탑승 혼잡도·방향 자료 | 이미지의 `backend/api/data/` | 기본 자료는 이미지에 포함. 별도 마운트 없이 사용하며 위 9호선 XLSX는 우선 자료로 사용 |
 
 호스트 경로를 변경할 때는 디렉터리를 미리 만든 뒤 `.env`의 `NOL_*` 변수에 절대 경로를 적고 API 컨테이너 사용자(UID 10001)가 디렉터리를 탐색하고 파일을 읽을 수 있게 하세요. 예를 들어 기존 Step45 묶음을 `output/open_data/step45/`에 유지한다면 `NOL_SDOT_CSV_DIR`에 해당 폴더의 절대 경로를 적습니다. `ROUTE_*` 변수는 컨테이너 내부 경로입니다. DB 비밀번호 항목을 채운 뒤 `docker compose --env-file .env -f docker/compose/compose.yaml config --quiet`로 설정을 확인할 수 있습니다.
 
 실시간 지역 혼잡 모드에는 CityData 공급원 설정과 `SEOUL_OPEN_API_KEY`가 필요합니다. CityData가 지연되면 API 쪽 3초 제한으로 관측을 얻지 못할 수 있습니다. `nol-api` 로그의 `nearby_diag`에서 `nearby_reason`을 확인하세요. 유효 관측 부족, 동일 관측 구역, 연결 검증 실패 등은 추천 보류 사유입니다. 위 과거 자료를 배치해도 실시간 관측을 대체하지 않습니다.
+
+시연 프로필은 `ROUTE_PROVIDER=real`, `CROWD_PROVIDER=real`, `KAKAO_ACCESS_WALK_ENABLED=true`와 팀에서 발급한 카카오·서울시 키가 필요합니다. TMAP 없이 검증하려면 `ROUTE_TMAP_DAILY_LIMIT=0`으로 설정하세요. `ROUTE_KAKAO_DAILY_LIMIT`, `ROUTE_KAKAO_LOCAL_DAILY_LIMIT`, `ROUTE_KAKAO_WALK_DAILY_LIMIT`, `CROWD_SEOUL_DAILY_LIMIT`은 로컬 상한이며 공급사 계정 잔여량은 별도로 확인합니다. `NOL_STATE_VOLUME`을 유지하면 로컬 사용 기록을 이어 쓸 수 있습니다.
+
+### 기존 DB041에서 귀갓길 혼잡 기능 실행
+
+기존 시연 DB의 볼륨 이름을 `.env`의 `NOL_DB_VOLUME`에, 호출 기록을 유지할 볼륨을 `NOL_STATE_VOLUME`에 지정합니다. 기존 DB에는 공개 승인된 축제의 좌표가 필요합니다. 별도 데이터베이스 마이그레이션은 없으며, 기본 관측 구역·역 카탈로그와 지하철 기본 통계는 이미지에 들어 있습니다.
+
+WSL은 Ubuntu 홈의 Linux 파일시스템에서 실행합니다. macOS에서 Docker Desktop이 공유하는 경로를 사용하고, Bash와 flock 설치 방법은 위 안내를 따릅니다. `NOL_RESTORE=0`은 자동 백업 복원만 끄므로 먼저 기존 볼륨을 확인합니다.
+
+```bash
+docker volume inspect <기존_DB_볼륨>
+docker compose --env-file .env -f docker/compose/compose.yaml config --quiet
+./docker/build.sh backend agents frontend
+NOL_RESTORE=0 ./docker/start.sh
+```
 
 ## 9. 지켜 주세요
 

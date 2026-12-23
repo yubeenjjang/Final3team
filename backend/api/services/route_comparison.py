@@ -72,7 +72,8 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
         decision = nearby if isinstance(nearby, dict) else {}
         selected = decision.get("recommended_candidate_id")
         valid = (not body.get("is_mock") and decision.get("status") == "recommended"
-                 and decision.get("crowd_advantage") is True
+                 and (decision.get("crowd_advantage") is True
+                      or decision.get("reason") == "same_level_shorter_route")
                  and isinstance(selected, str)
                  and any(item.get("candidate_id") == selected for item in candidates))
         if valid:
@@ -80,7 +81,9 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
             winner = next((row for row in decision.get("evaluations", [])
                            if row.get("candidate_id") == selected), {})
             reason_text = (
-                "축제 주변 공식 관측 구역이 '여유' 등급인 경로예요."
+                "같은 혼잡 등급에서 전체 소요 시간이 가장 짧은 경로예요."
+                if decision.get("reason") == "same_level_shorter_route"
+                else "축제 주변 공식 관측 구역이 '여유' 등급인 경로예요."
                 if winner.get("level") == "여유"
                 else "서울시 S-DoT 과거 센서 자료에서 시설 인근 지점의 같은 요일·시간대 상대 인파 증가가 낮은 경로예요. 현재 인파나 전체 도보 구간의 여유를 뜻하지 않아요."
                 if basis == "historical_sdot_facility_point"
@@ -92,7 +95,9 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
                 if decision.get("reason") == "same_level_shorter_route"
                 else "축제 주변 승하차 시설의 관측 구역 중 혼잡 등급이 더 낮은 경로예요."
             )
-            if decision.get("evidence_conflict") == "historical_onboard_prefers_other_route":
+            if decision.get("historical_notice"):
+                reason_text += " " + decision["historical_notice"]
+            elif decision.get("evidence_conflict") == "historical_onboard_prefers_other_route":
                 reason_text += " 지하철 과거 차내 혼잡은 다른 경로가 더 낮지만, 축제 주변 센서 지점의 인파 변화를 우선했어요."
             recommendations["less_crowded"] = {
                 "candidate_id": selected, "status": "available",
@@ -134,6 +139,8 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
             recommendations["less_crowded"] = {
                 "candidate_id": None, "status": "insufficient", "reason": message,
             }
+            if decision.get("historical_notice"):
+                recommendations["less_crowded"]["reason"] += " " + decision["historical_notice"]
         return {**body, "recommended_candidate_id": selected if valid else None,
                 "route_recommendations": recommendations}
 

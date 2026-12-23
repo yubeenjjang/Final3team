@@ -23,18 +23,22 @@ def crowd_decision_notice(data: Mapping[str, Any], *, is_mock: bool = False) -> 
             basis = nearby.get("selection_basis") or nearby.get("reason")
             winner = next((row for row in nearby.get("evaluations", [])
                            if isinstance(row, Mapping) and row.get("candidate_id") == cid), {})
+            notice = nearby.get("historical_notice")
+            extra = f" {notice}" if isinstance(notice, str) and notice else ""
+            if basis == "duration_tiebreak" or nearby.get("reason") == "same_level_shorter_route":
+                return f"같은 혼잡 등급에서 {number}번 경로의 전체 소요 시간이 가장 짧아요.{extra}"
             if winner.get("level") == "여유":
-                return f"여유: {number}번 경로는 축제 주변 공식 관측 구역이 '여유' 등급입니다."
+                return f"여유: {number}번 경로는 축제 주변 공식 관측 구역이 '여유' 등급입니다.{extra}"
             if basis == "historical_sdot_facility_point":
                 conflict = (" 지하철 과거 차내 혼잡은 다른 경로가 더 낮지만 축제 주변 센서 지점을 우선했습니다."
-                            if nearby.get("evidence_conflict") == "historical_onboard_prefers_other_route" else "")
-                return f"보조 근거: {number}번 경로는 서울시 S-DoT 과거 자료에서 시설 인근 센서의 같은 요일·시간대 상대 인파 증가가 낮습니다. 현재 인파나 전체 도보 구간의 여유는 아닙니다.{conflict}"
+                            if not extra and nearby.get("evidence_conflict") == "historical_onboard_prefers_other_route" else "")
+                return f"예상 보행 인파: {number}번 경로는 서울시 S-DoT 과거 자료에서 시설 인근 센서의 같은 요일·시간대 상대 인파 증가가 낮습니다. 현재 인파나 전체 도보 구간의 여유는 아닙니다.{extra}{conflict}"
             if basis == "historical_subway_onboard":
-                return f"보조 근거: {number}번 경로는 서울교통공사 과거 호선·방향·승차 시간대 차내 혼잡 노출이 낮습니다. 시설 주변 인파는 아닙니다."
+                return f"예상 차내 혼잡: {number}번 경로는 서울교통공사 과거 호선·방향·승차 시간대 차내 혼잡 노출이 낮습니다. 시설 주변 인파는 아닙니다.{extra}"
             if basis == "crowd_zone_avoidance":
                 return f"혼잡 구역 회피: {number}번 경로는 공식 혼잡 구역을 피해 이동합니다."
             if nearby.get("crowd_advantage") is True:
-                return f"혼잡 적음: {number}번 경로가 축제 주변 관측 구역 기준으로 상대적으로 덜 붐빕니다."
+                return f"혼잡 적음: {number}번 경로가 축제 주변 관측 구역 기준으로 상대적으로 덜 붐빕니다.{extra}"
             return "혼잡도 차이가 크지 않아요."
         if nearby.get("mostly_congested") is True or nearby.get("reason") == "all_congested":
             return "주변이 대부분 혼잡해요."
@@ -42,6 +46,34 @@ def crowd_decision_notice(data: Mapping[str, Any], *, is_mock: bool = False) -> 
             return "추천 보류: S-DoT 시설 인근 인파와 지하철 차내 혼잡 근거가 서로 다른 경로를 가리킵니다."
         if nearby.get("status") == "tied" or nearby.get("reason") == "same_level_shorter_route":
             return "혼잡도 차이가 크지 않아요."
+        reason = nearby.get("reason")
+        diagnostics = nearby.get("diagnostics")
+        diagnostics = diagnostics if isinstance(diagnostics, Mapping) else {}
+        stage = diagnostics.get("stage")
+        stage = stage if isinstance(stage, str) else None
+        if stage == "live_area_preload":
+            return "공식 실시간 혼잡 관측 구역을 준비하지 못해 추천을 보류했어요."
+        if reason in ("nearby_timeout", "insufficient_sync_time"):
+            stages = {"semaphore": "혼잡 판정 대기", "bis_catalog": "버스 정류장 자료 준비",
+                      "discovery": "주변 시설 탐색", "mapping": "시설의 관측 구역 연결",
+                      "citydata": "실시간 지역 인파 확인", "walk": "축제 측 도보 연결 검증",
+                      "supplement": "추가 경로 연결 검증"}
+            label = stages.get(stage)
+            return (f"{label} 시간이 부족해 추천을 보류했어요." if label else
+                    "경로 응답 시간 안에 혼잡 판단을 완료하지 못했어요.")
+        if reason == "insufficient_connected_facilities":
+            names = {"target_facility_unidentified": "실제 승하차 시설 미식별",
+                     "target_facility_mismatch": "목표와 실제 승하차 시설 불일치",
+                     "full_route_unverified": "전체 경로 연결 미확인",
+                     "facility_endpoint_mismatch": "시설과 경로 끝점 불일치",
+                     "detour_exceeded": "우회 시간 초과"}
+            attempts = diagnostics.get("supplement_attempts")
+            attempts = attempts if isinstance(attempts, list) else []
+            details = list(dict.fromkeys(names[a["reason"]] for a in attempts
+                           if isinstance(a, Mapping) and isinstance(a.get("reason"), str)
+                           and a["reason"] in names))
+            if details:
+                return "연결이 확인된 비교 경로가 부족해요. 확인 사유: " + ", ".join(details) + "."
         return "혼잡 정보를 확인하기 어려워요."
 
     decision = data.get("crowd_decision")
