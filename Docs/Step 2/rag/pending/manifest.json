@@ -2815,9 +2815,9 @@
         "scope": "global",
         "author_type": "team",
         "publisher": "놀다가 운영팀 (검토용 초안)",
-        "document_version": "v1.0-review2",
+        "document_version": "v1.0-review3",
         "created_at": "2026-12-22",
-        "source_checked_on": "2026-12-22",
+        "source_checked_on": "2026-12-23",
         "source_url": null,
         "verified_at": null,
         "review_due_at": null,
@@ -2837,10 +2837,12 @@
           "license_status": "pending_review"
         },
         "S02": {
-          "title": "행정안전부 안전한TV · 지역 축제 및 공연장 관람객 안전 수칙",
-          "url": "https://www.safetv.go.kr/base/video/view?idx=2743",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "title": "행정안전부 · 설레는 봄 나들이 안전 먼저 챙기세요",
+          "url": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=125623",
+          "status": "2026-12-23 원문 및 공공누리 1유형 확인",
+          "license_status": "verified_kogl_type_1",
+          "license_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+          "rights_holder": "행정안전부"
         },
         "S03": {
           "title": "국립극장 · 티켓예매·수령 안내",
@@ -2855,10 +2857,12 @@
           "license_status": "pending_review"
         },
         "S05": {
-          "title": "행정안전부 안전한TV · 놀이기구 사고 안전수칙",
-          "url": "https://www.safetv.go.kr/base/video/view?idx=2551&menuLevel=1&menuNo=9&playlistManagementIdx=8",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "title": "행정안전부 · 설레는 봄 나들이 안전 먼저 챙기세요",
+          "url": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=125623",
+          "status": "2026-12-23 원문 및 공공누리 1유형 확인",
+          "license_status": "verified_kogl_type_1",
+          "license_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+          "rights_holder": "행정안전부"
         },
         "S06": {
           "title": "국립극단 · 티켓예매안내와 관람 연령·입장 기준",
@@ -2944,8 +2948,7 @@
           "chapter": "방문 계획과 공식 정보 확인",
           "record_key": null,
           "source_ids": [
-            "S01",
-            "S02"
+            "S01"
           ],
           "stage": null,
           "origin": "team_source_supplement",
@@ -2954,11 +2957,18 @@
           "public_text": "축제 날짜가 가까워지면 행사 지역의 기상청 예보와 특보를 확인하세요. 실내외 이동과 머무는 시간을 고려해 옷과 준비물을 챙기고, 일정 변경은 주최 측 공지에서 확인하세요.",
           "page_start": 1,
           "source_review": {
-            "status": "pending_review",
-            "candidate_urls": [
-              "https://www.weather.go.kr/wnuri_help/html/weather/short-term.jsp",
-              "https://www.weather.go.kr/wnuri_help/html/weather/status.jsp"
-            ]
+            "status": "link_only_verified",
+            "checked_on": "2026-12-23",
+            "rights_holder": "기상청",
+            "source_page": "https://www.kma.go.kr/kma/biz/forecast03.jsp",
+            "rights_policy": "https://www.weather.go.kr/kma/guide/copyright.jsp",
+            "usage": "놀다가 팀 작성 안내 문장. 기상청 원문·이미지·표 재배포 없음; 기상청 페이지는 확인 경로 링크로만 제공. 해당 페이지의 KOGL 표시는 확인되지 않았으므로 공공누리 재이용 승인으로 해석하지 않음.",
+            "restriction": "기상청 정책에 따라 직접 링크 시 저작권 정책도 함께 안내하고, 원문 재사용은 담당자 협의 전 보류.",
+            "decision": "approved_for_team_authored_link_only",
+            "decision_basis": "User confirmed the source-usage review decision for K01-28 and K01-44; this is not a third-party reuse license.",
+            "content_owner": "놀다가 운영팀 (public_text only)",
+            "deployment_condition": "Show the official source URL and its rights-policy URL together; never reproduce linked third-party text, image or table.",
+            "next_gate": "isolated A06 answer/source verification and approval-event record"
           }
         },
         {
@@ -3014,7 +3024,10 @@
           "public_text": "공연과 체험 시설마다 참가 조건이 다를 수 있어요. 참여 전 공식 안내나 현장 표지에서 연령·키 제한과 보호자 동반 조건을 확인하고, 모호하면 운영요원에게 물어보세요.",
           "page_start": 1,
           "source_review": {
-            "status": "pending_review"
+            "status": "license_verified_for_mois_source",
+            "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+            "checked_on": "2026-12-23",
+            "scope": "행정안전부 보도자료 본문, 출처표시"
           }
         },
         {
@@ -3090,7 +3103,10 @@
           "public_text": "현장에 표시된 대기 줄과 입장 순서를 따라 주세요. 지정석이 있는 행사에서는 표에 적힌 좌석을 이용하고, 다른 사람이 지나가는 통로는 비워 주세요.",
           "page_start": 1,
           "source_review": {
-            "status": "pending_review"
+            "status": "license_verified_for_mois_source",
+            "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+            "checked_on": "2026-12-23",
+            "scope": "행정안전부 보도자료 본문, 출처표시"
           }
         },
         {
@@ -3107,7 +3123,7 @@
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
           "public_text": "촬영 기준은 방문할 공연이나 축제의 운영 공지를 확인하세요. 다른 사람을 알아볼 수 있는 사진을 올리기 전에는 그 사람에게 공개해도 되는지 물어보세요.",
-          "page_start": 2,
+          "page_start": 1,
           "source_review": {
             "status": "pending_review",
             "candidate_urls": [
@@ -3140,8 +3156,7 @@
           "chapter": "현장 이용수칙과 관람 예절",
           "record_key": null,
           "source_ids": [
-            "S15",
-            "S02"
+            "S15"
           ],
           "stage": null,
           "origin": "team_source_supplement",
@@ -3150,7 +3165,18 @@
           "public_text": "쓰레기는 행사장에 표시된 장소와 분리배출 안내에 따라 버려 주세요. 흡연이나 음주가 허용되는 구역은 해당 시설의 안내 표지를 확인하세요.",
           "page_start": 2,
           "source_review": {
-            "status": "pending_review"
+            "status": "link_only_verified",
+            "checked_on": "2026-12-23",
+            "rights_holder": "예술의전당",
+            "source_page": "https://www.sac.or.kr/site/main/content/outdoorPolicy",
+            "rights_policy": "https://www.sac.or.kr/site/main/content/homePrivacy",
+            "usage": "놀다가 팀 작성 일반 안내. 예술의전당 이용수칙은 사례 확인 링크로만 제공하고 원문·이미지 재배포 없음.",
+            "restriction": "이용수칙 페이지 자체의 KOGL 표시는 확인되지 않았음. 저작권 정책의 무표시 자유이용 예외는 공간소개·예술의전당 소개 메뉴에 한정되므로 이 페이지에 적용하지 않음. 분리배출과 음주 가능 구역은 행사별 공식 안내로 확인할 사항이며 예술의전당 규칙을 전국 공통 규칙으로 단정하지 않음.",
+            "decision": "approved_for_team_authored_link_only",
+            "decision_basis": "User confirmed the source-usage review decision for K01-28 and K01-44; this is not a third-party reuse license.",
+            "content_owner": "놀다가 운영팀 (public_text only)",
+            "deployment_condition": "Show the official source URL and its rights-policy URL together; never reproduce linked third-party text, image or table.",
+            "next_gate": "isolated A06 answer/source verification and approval-event record"
           }
         },
         {
@@ -3169,7 +3195,10 @@
           "public_text": "입장이 마감되거나 현장 통제가 시작되면 운영요원의 안내를 따라 주세요. 다른 회차나 입구를 이용할 수 있는지는 주최 측에 확인하세요.",
           "page_start": 2,
           "source_review": {
-            "status": "pending_review"
+            "status": "license_verified_for_mois_source",
+            "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+            "checked_on": "2026-12-23",
+            "scope": "행정안전부 보도자료 본문, 출처표시"
           }
         },
         {
@@ -3191,7 +3220,9 @@
             "status": "pending_review"
           }
         }
-      ]
+      ],
+      "page_count": 4,
+      "sha256": "02b932c10f2fab93c6384994cf8357fd9a736f06295894c899e5bd03d1fc92d7"
     },
     {
       "file": "K02_교통약자_축제_출처_보완_v1.0.pdf",
@@ -3201,9 +3232,9 @@
         "scope": "global",
         "author_type": "team",
         "publisher": "놀다가 운영팀 (검토용 초안)",
-        "document_version": "v1.0-review2",
+        "document_version": "v1.0-review3",
         "created_at": "2026-12-22",
-        "source_checked_on": "2026-12-22",
+        "source_checked_on": "2026-12-23",
         "source_url": null,
         "verified_at": null,
         "review_due_at": null,
@@ -3230,10 +3261,12 @@
           "license_status": "pending_review"
         },
         "S03": {
-          "title": "행정안전부 안전한TV · 지역 축제 및 공연장 관람객 안전 수칙",
-          "url": "https://www.safetv.go.kr/base/video/view?idx=2743",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "title": "행정안전부 · 설레는 봄 나들이 안전 먼저 챙기세요",
+          "url": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=125623",
+          "status": "2026-12-23 원문 및 공공누리 1유형 확인",
+          "license_status": "verified_kogl_type_1",
+          "license_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+          "rights_holder": "행정안전부"
         }
       },
       "sections": [
@@ -3274,13 +3307,15 @@
           "public_text": "입장할 때 운영요원에게 이동하기 쉬운 대피로와 비상시 도움을 요청할 곳을 물어보세요. 실제 대피가 시작되면 현장 비상 방송과 운영요원의 안내를 따르세요.",
           "page_start": 1,
           "source_review": {
-            "status": "pending_review",
-            "candidate_urls": [
-              "https://www.safetv.go.kr/base/video/view?idx=2743"
-            ]
+            "status": "license_verified_for_mois_source",
+            "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+            "checked_on": "2026-12-23",
+            "scope": "행정안전부 보도자료 본문, 출처표시"
           }
         }
-      ]
+      ],
+      "page_count": 2,
+      "sha256": "cfc4eca552f4e73e84ebdebf418db58f4473291b0cc81add8a5f267ef86c7bc6"
     },
     {
       "file": "K03_축제_안전_출처_보완_v1.0.pdf",
@@ -3290,9 +3325,9 @@
         "scope": "global",
         "author_type": "team",
         "publisher": "놀다가 운영팀 (검토용 초안)",
-        "document_version": "v1.0-review2",
+        "document_version": "v1.0-review3",
         "created_at": "2026-12-22",
-        "source_checked_on": "2026-12-22",
+        "source_checked_on": "2026-12-23",
         "source_url": null,
         "verified_at": null,
         "review_due_at": null,
@@ -3306,10 +3341,12 @@
       },
       "sources": {
         "S01": {
-          "title": "행정안전부 안전한TV · 놀이기구 사고 안전수칙",
-          "url": "https://www.safetv.go.kr/base/video/view?idx=2551&menuLevel=1&menuNo=9&playlistManagementIdx=8",
-          "status": "2026-12-22 공식 공개 자료 확인",
-          "license_status": "pending_review"
+          "title": "행정안전부 · 설레는 봄 나들이 안전 먼저 챙기세요",
+          "url": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=125623",
+          "status": "2026-12-23 원문 및 공공누리 1유형 확인",
+          "license_status": "verified_kogl_type_1",
+          "license_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+          "rights_holder": "행정안전부"
         }
       },
       "sections": [
@@ -3328,10 +3365,15 @@
           "public_text": "놀이기구에 타기 전에 운영자가 게시한 키 제한과 보호자 동반, 안전장비 기준을 확인하세요. 안내가 없거나 해당 기준을 충족하는지 모르면 운영요원에게 먼저 물어보세요.",
           "page_start": 1,
           "source_review": {
-            "status": "pending_review"
+            "status": "license_verified_for_mois_source",
+            "policy_url": "https://mois.go.kr/frt/sub/a08/copyrightPolicy/screen.do",
+            "checked_on": "2026-12-23",
+            "scope": "행정안전부 보도자료 본문, 출처표시"
           }
         }
-      ]
+      ],
+      "page_count": 2,
+      "sha256": "e304862e0486f380e3eac66856bfcc0ef70663cf819d763f715004a06d09ad4e"
     },
     {
       "file": "K04_동행_안전_출처_보완_v1.0.pdf",
@@ -3613,7 +3655,6 @@
           "origin": "team_source_supplement",
           "approval_status": "pending",
           "review_note": "기존 절의 출처 보완 검수본. 연결한 사례의 개별 운영 기준을 다른 행사에 일반화하지 않는다.",
-          "public_text": "상대방을 차단하면 두 사람의 1:1 채팅방은 닫혀요. 둘 다 참여 중인 공동 동행방은 차단만으로 닫히지 않아요.",
           "page_start": 1,
           "source_review": {
             "status": "pending_review"
@@ -3621,5 +3662,124 @@
         }
       ]
     }
-  ]
+  ],
+  "team_review_attestation": {
+    "status": "completed_by_user_declaration",
+    "confirmed_on": "2026-12-23",
+    "confirmed_by": "정예진",
+    "scope": "K01-K05 공개 답변 문구와 연결 출처에 대한 담당자 수동 검수 완료 선언",
+    "section_count": 108,
+    "section_ids": [
+      "K01-25",
+      "K01-26",
+      "K01-27",
+      "K01-29",
+      "K01-32",
+      "K01-33",
+      "K01-35",
+      "K01-38",
+      "K01-39",
+      "K01-45",
+      "K01-47",
+      "K02-01",
+      "K02-02",
+      "K02-03",
+      "K02-04",
+      "K02-05",
+      "K02-06",
+      "K02-07",
+      "K02-08",
+      "K02-09",
+      "K02-10",
+      "K02-11",
+      "K02-12",
+      "K02-13",
+      "K02-14",
+      "K02-15",
+      "K03-01",
+      "K03-02",
+      "K03-03",
+      "K03-04",
+      "K03-05",
+      "K03-06",
+      "K03-07",
+      "K03-08",
+      "K03-09",
+      "K03-10",
+      "K03-11",
+      "K03-12",
+      "K03-13",
+      "K03-14",
+      "K03-15",
+      "K03-16",
+      "K03-17",
+      "K03-19",
+      "K03-20",
+      "K03-21",
+      "K04-01",
+      "K04-02",
+      "K04-04",
+      "K04-05",
+      "K04-07",
+      "K04-08",
+      "K04-09",
+      "K04-11",
+      "K04-12",
+      "K04-13",
+      "K04-14",
+      "K04-15",
+      "K04-16",
+      "K04-17",
+      "K04-18",
+      "K04-19",
+      "K04-20",
+      "K04-21",
+      "K04-23",
+      "K04-24",
+      "K04-25",
+      "K04-26",
+      "K05-01",
+      "K05-02",
+      "K05-03",
+      "K05-05",
+      "K05-07",
+      "K05-08",
+      "K05-09",
+      "K05-10",
+      "K05-11",
+      "K05-12",
+      "K05-15",
+      "K05-17",
+      "K05-18",
+      "K05-19",
+      "K05-20",
+      "K05-21",
+      "K05-22",
+      "K01-28",
+      "K01-30",
+      "K01-31",
+      "K01-34",
+      "K01-36",
+      "K01-37",
+      "K01-40",
+      "K01-41",
+      "K01-42",
+      "K01-43",
+      "K01-44",
+      "K01-46",
+      "K01-48",
+      "K02-16",
+      "K02-17",
+      "K03-18",
+      "K04-03",
+      "K04-06",
+      "K04-10",
+      "K04-22",
+      "K05-04",
+      "K05-06",
+      "K05-14"
+    ],
+    "record_basis": "2026-12-23 사용자 요청: 이거 다 검수 했다고 기록해줘",
+    "not_equivalent_to": "개별 외부 페이지의 재이용 허락 입증 또는 DB A85 승인 이력"
+  }
 }

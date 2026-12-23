@@ -11,6 +11,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 PACK = "pdf-v13-local-review"
+DEPLOYMENT_ID = "20261223"
+DEPLOYMENT_SECTIONS = frozenset({
+    "K01-28", "K01-44",
+    "K04-01", "K04-02", "K04-03", "K04-05", "K04-13", "K04-20",
+    "K05-04", "K05-06",
+})
 SECTION = re.compile(r"^([K]0[1-5]-\d{2})\s+(.+)$", re.M)
 FOOTER = re.compile(r"^.+\|\s*승인 대기\s*$", re.M)
 HEADER = re.compile(r"^(?:NOLDAGA\s*/\s*RAG\s*/\s*K0[1-5]\s*/.+|\d{2}\.\s+.+)$", re.M)
@@ -111,6 +117,22 @@ def prepare(package: Path) -> list[dict]:
             if re.findall(r"\[([SI]\d{2})\]", footer[0]) != section["source_ids"]:
                 raise ValueError(f"source IDs do not match for {match[1]}")
             source_urls = list(dict.fromkeys(ref["url"] for sid in section["source_ids"] for ref in sources[sid]))
+            rights = section.get("source_review", {})
+            if rights.get("decision") == "approved_for_team_authored_link_only":
+                policy_url = rights.get("rights_policy")
+                checked_on = rights.get("checked_on")
+                holder = rights.get("rights_holder")
+                if (not _usable_source_url(policy_url) or not isinstance(checked_on, str)
+                        or not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", checked_on)
+                        or not isinstance(holder, str) or not holder.strip()):
+                    raise ValueError("invalid rights-policy provenance for " + section["id"])
+                if policy_url not in source_urls:
+                    source_urls.append(policy_url)
+                    bases.append({
+                        "title": f"{holder} · 저작권 정책", "publisher": holder,
+                        "url": policy_url, "checked_at": f"{checked_on}T00:00:00+09:00",
+                        "recheck_at": recheck_at,
+                    })
             if not source_urls:
                 has_unreviewed_sections = True
                 continue
@@ -169,7 +191,34 @@ def _prepared_content(document: dict) -> list[str]:
     return content
 
 
-def load(documents: list[dict]) -> None:
+def deployment_documents(documents: list[dict]) -> list[dict]:
+    """Select only reviewed sections and isolate their keys from existing editions."""
+    selected = []
+    section_ids = []
+    for document in documents:
+        chunks = [row for row in document["chunks"] if row["section_id"] in DEPLOYMENT_SECTIONS]
+        if not chunks:
+            continue
+        section_ids.extend(row["section_id"] for row in chunks)
+        urls = {url for row in chunks for url in row["source_urls"]}
+        metadata = dict(document["metadata"])
+        metadata["document_key"] = f'{metadata["document_key"]}-rollout-{DEPLOYMENT_ID}'
+        selected.append({
+            **document,
+            "metadata": metadata,
+            "basis_sources": [source for source in document["basis_sources"] if source["url"] in urls],
+            "chunks": chunks,
+            "supersedes": [],
+            "retired_section_ids": [],
+        })
+    if len(section_ids) != len(DEPLOYMENT_SECTIONS) or set(section_ids) != DEPLOYMENT_SECTIONS:
+        raise ValueError("deployment pack is missing reviewed sections or contains duplicates")
+    return selected
+
+
+def load(documents: list[dict], *, deployment: bool = False) -> None:
+    if deployment:
+        documents = deployment_documents(documents)
     prepared = [(document, _prepared_content(document)) for document in documents]
     if not prepared:
         return
@@ -184,12 +233,39 @@ def load(documents: list[dict]) -> None:
         raise RuntimeError("the local Compose database is required")
     key = os.environ["OPENAI_API_KEY"].strip()
     app_version = os.environ["APP_GUIDE_VERSION"].strip()
+    if deployment and (os.environ.get("ASSISTANT_RAG_EMBEDDING_VERSION") != PACK or not app_version):
+        raise RuntimeError("the worker's existing RAG embedding and app-guide versions must match the deployment pack")
     with closing(sessions._service_engine().raw_connection()) as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT inet_server_addr()::text")
             import socket
             if cursor.fetchone()[0].split("/")[0] != socket.gethostbyname("db"):
                 raise RuntimeError("database connection differs from the local Compose sibling")
+            if deployment:
+                cursor.execute(
+                    """SELECT 1 FROM public.rag_documents
+                       WHERE festival_id IS NULL AND doc_key IS NULL AND approval_status = 'approved'
+                         AND source_url = ANY(%s)
+                         AND (effective_to IS NULL OR effective_to > now())
+                       LIMIT 1""",
+                    ([document["basis_sources"][0]["url"] for document in documents],),
+                )
+                if cursor.fetchone():
+                    raise RuntimeError("an active document without a key shares a rollout source URL")
+                cursor.execute(
+                    """SELECT 1 FROM public.rag_documents d
+                       JOIN public.rag_chunks c USING (document_id)
+                       WHERE d.festival_id IS NULL AND d.approval_status = 'approved'
+                         AND (d.effective_to IS NULL OR d.effective_to > now())
+                         AND c.metadata->>'license_status' = 'verified'
+                         AND COALESCE(c.metadata->>'section_approval_status', 'approved') = 'approved'
+                         AND c.metadata->>'section_id' = ANY(%s)
+                         AND NOT COALESCE(d.doc_key = ANY(%s), false)
+                       LIMIT 1""",
+                    (sorted(DEPLOYMENT_SECTIONS), [document["metadata"]["document_key"] for document in documents]),
+                )
+                if cursor.fetchone():
+                    raise RuntimeError("a rollout section is already approved under a different document key")
         connection.rollback()
         for document, content in prepared:
             metadata, bases, chunks = (document[key] for key in ("metadata", "basis_sources", "chunks"))
@@ -199,7 +275,7 @@ def load(documents: list[dict]) -> None:
             vectors, _ = embed_texts(content, key)
             # A pending replacement must leave the current published material available.
             # The published search checks replacement metadata after approval.
-            _, created = store_pending_document(
+            document_id, created = store_pending_document(
                 connection,
                 festival_id=None, title=document["title"], category=CHAT_CATEGORIES[category],
                 source_url=bases[0]["url"], publisher=metadata["publisher"], published_at=None,
@@ -215,12 +291,14 @@ def load(documents: list[dict]) -> None:
                     "region": row.get("region"),
                     "supersedes": document.get("supersedes", []),
                     "retired_section_ids": document.get("retired_section_ids", []),
-                    "license_status": "pending_review", "local_review_pack": PACK,
+                    "license_status": "verified" if deployment else "pending_review", "local_review_pack": PACK,
+                    **({"section_approval_status": "approved"} if deployment else {}),
                     **({"license_attribution": row["license_attribution"]} if "license_attribution" in row else {}),
                     "pdf_sha256": document["sha256"],
                 } for row in chunks],
             )
-            print(metadata["document_key"], len(chunks), "inserted" if created else "existing", flush=True)
+            print(metadata["document_key"], len(chunks), "inserted" if created else "existing",
+                  *([document_id] if deployment else []), flush=True)
 
 
 def main() -> None:
@@ -231,13 +309,18 @@ def main() -> None:
     prepare_parser.add_argument("prepared", type=Path)
     load_parser = commands.add_parser("load")
     load_parser.add_argument("prepared", type=Path)
+    load_parser.add_argument("--deployment", action="store_true")
     args = parser.parse_args()
     if args.command == "prepare":
         docs = prepare(args.package)
         args.prepared.write_text(json.dumps(docs, ensure_ascii=False), encoding="utf-8")
         print(f"{len(docs)} PDFs, {sum(len(doc['chunks']) for doc in docs)} verified sections")
     else:
-        load(json.loads(args.prepared.read_text(encoding="utf-8")))
+        documents = json.loads(args.prepared.read_text(encoding="utf-8"))
+        if args.deployment:
+            load(documents, deployment=True)
+        else:
+            load(documents)
 
 
 if __name__ == "__main__":

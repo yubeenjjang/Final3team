@@ -1,0 +1,42 @@
+{
+  "db": "isolated tmpfs PostgreSQL",
+  "embeddings": "OpenAI text-embedding-3-small; 1024 dimensions, precomputed for isolated test",
+  "sections": {
+    "K01-28": {
+      "question": "축제 갈 때 준비물은 어떻게 챙기나요?",
+      "answer": "축제 날짜가 가까워지면 행사 지역의 기상청 예보와 특보를 확인하세요. 실내외 이동과 머무는 시간을 고려해 옷과 준비물을 챙기고, 일정 변경은 주최 측 공지에서 확인하세요.",
+      "references": [
+        {
+          "url": "https://www.kma.go.kr/kma/biz/forecast03.jsp",
+          "title": "기상청 · 기상정보 및 특보 안내",
+          "publisher": "기상청",
+          "checked_on": "2026-12-22"
+        },
+        {
+          "url": "https://www.weather.go.kr/kma/guide/copyright.jsp",
+          "title": "기상청 · 저작권 정책",
+          "publisher": "기상청",
+          "checked_on": "2026-12-23"
+        }
+      ]
+    },
+    "K01-44": {
+      "question": "축제마다 쓰레기와 흡연 규칙은 어떻게 확인해요?",
+      "answer": "쓰레기는 행사장에 표시된 장소와 분리배출 안내에 따라 버려 주세요. 흡연이나 음주가 허용되는 구역은 해당 시설의 안내 표지를 확인하세요.",
+      "references": [
+        {
+          "url": "https://www.sac.or.kr/site/main/content/outdoorPolicy",
+          "title": "예술의전당 · 옥내·외 시설 이용수칙 사례",
+          "publisher": "예술의전당",
+          "checked_on": "2026-12-22"
+        },
+        {
+          "url": "https://www.sac.or.kr/site/main/content/homePrivacy",
+          "title": "예술의전당 · 저작권 정책",
+          "publisher": "예술의전당",
+          "checked_on": "2026-12-23"
+        }
+      ]
+    }
+  }
+}
