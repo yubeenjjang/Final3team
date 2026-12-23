@@ -22,6 +22,7 @@ from agents.rag.embedding import MODEL, embed_texts
 from agents.rag.safety_question import answer_from_safety_retrieval
 from agents.rag.relevance import select_relevant_candidate
 from agents.rag.output_guard import excerpt_allowed
+from agents.rag.public_excerpt import _PUBLIC_NOTE, public_excerpt
 from agents.rag.search import search_chat_candidates
 from agents.safety_gate import emergency_notice
 from api.jobs.assistant_runner import (
@@ -49,11 +50,6 @@ _CROWD_DANGER = re.compile(r"압박|호흡|숨.{0,8}(?:못|막|쉬)|넘어|갇|�
 _SEVERE_CROWD_SECTION = re.compile(r"군중 압박|호흡 공간|군중 속 넘어짐")
 _LIVE = re.compile(r"혼잡도|날씨|기온|강수|귀갓길|귀가 경로|가는 길|축제 추천")
 _SEOUL_ACCESSIBILITY = re.compile(r"서울동행맵|(?<![가-힣])서울(?:시|특별시)?(?:에서|의|\s+(?:지하철|역사|교통|지역|장애인))")
-# Display user-facing, reviewed advice, leaving curation notes and internal references in the DB.
-_PUBLIC_NOTE = re.compile(
-    r"^-[ \t]*\*\*(?:안내|행동|행동요령|대응|주의|주의사항|안전 안내|후속 조치|답변|확인 필요|긴급|"
-    r"핵심 안내|현재 확인된 내용|공식 확인|바로 할 일|유의사항|즉시 행동|예방|안내 한계|확인 방법|단계|이용 방법)[ \t]*[:：]?\*\*[ \t]*[:：]?[ \t]*([^\r\n]+)\r?$", re.M
-)
 
 
 def _asks_about_data_export(question: str) -> bool:
@@ -195,8 +191,7 @@ def _as_evidence(row: dict, category: str, as_of: datetime) -> Evidence | None:
 def _answer_section(question: str, row: dict, category: str) -> str | None:
     # Legacy PDF rows may still contain review notes after the public advice.
     # Never include unlabelled continuation lines or cross an empty public line.
-    content = "\n".join(line.strip() for line in _PUBLIC_NOTE.findall(row["content"])
-                        if line.strip())
+    content = public_excerpt(row["content"])
     if not content or not excerpt_allowed(content, row):
         return None
     if category not in ("festival_safety", "companion_safety"):
