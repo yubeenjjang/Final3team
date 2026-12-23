@@ -40,6 +40,13 @@ interface AssistantReference {
   checkedAt?: string;
 }
 
+interface AssistantLicenseAttribution {
+  rightsHolder: string;
+  name: string;
+  url: string;
+  adaptationNotice: string;
+}
+
 export interface AssistantSource {
   id: string;
   title: string;
@@ -49,6 +56,7 @@ export interface AssistantSource {
   checkedAt?: string;
   edition?: FestivalEdition;
   references?: AssistantReference[];
+  licenseAttribution?: AssistantLicenseAttribution;
 }
 
 function citationText(value: unknown): string | undefined {
@@ -101,6 +109,19 @@ function readReferences(value: unknown): AssistantReference[] | undefined {
   return [...references.values()];
 }
 
+function readLicenseAttribution(value: unknown): AssistantLicenseAttribution | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const fields = value as Record<string, unknown>;
+  const rightsHolder = citationText(fields.rights_holder);
+  const name = citationText(fields.license_name);
+  const url = citationUrl(fields.license_url);
+  const adaptationNotice = citationText(fields.adaptation_notice);
+  if (!rightsHolder || name !== "CC BY 4.0" || url !== "https://creativecommons.org/licenses/by/4.0/" || !adaptationNotice) {
+    return undefined;
+  }
+  return { rightsHolder, name, url, adaptationNotice };
+}
+
 function readSources(evidence: unknown): AssistantSource[] {
   if (!Array.isArray(evidence)) return [];
   const sources = new Map<string, AssistantSource>();
@@ -118,6 +139,7 @@ function readSources(evidence: unknown): AssistantSource[] {
       checkedAt: citationDate(item.source_checked_on) ?? citationDate(item.verified_at),
       edition: readEdition(item.festival_edition),
       references: readReferences(item.references),
+      licenseAttribution: readLicenseAttribution(item.license_attribution),
     });
   }
   return [...sources.values()];
