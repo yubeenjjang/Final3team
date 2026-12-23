@@ -3160,8 +3160,8 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 | **A85** `POST /api/v1/admin/rag-documents/{document_id}/review` | `{decision: approve\|reject, checksum, reason?}` — 반려는 `reason`(1–300자) 필수, `checksum`은 검토한 내용의 값 | 200 `{document_id, approval_status, approved_by, approved_at, effective_from, effective_to, superseded_document_ids[]}`. 서버가 운영자 ID·시각을 기록하고 이력을 남김. 승인 시 대체 조건에 맞는 기존 승인본의 효력을 닫음 | 〃. 승인 전에 전체 청크 검사 | 404 / 409 `RAG_DOCUMENT_ALREADY_REVIEWED`·`RAG_DOCUMENT_CHANGED`(checksum 불일치)·`RAG_DOCUMENT_EMPTY`·`RAG_FESTIVAL_NOT_PUBLIC` / 422 `RAG_CONTENT_UNSAFE` / 503 `RAG_DOCUMENT_STORE_UNAVAILABLE` |
 
 - A85는 문서의 검토 상태와 checksum을 확인한 뒤 승인 요청이면 청크 존재, 연결된 축제의 공개 여부, 청크 내용을 순서대로 검사한다. 반려는 청크 검사를 건너뛴다.
-- 공개 줄은 챗봇과 동일한 표제로 추출한다. 공개 줄에서는 지시 변경·비밀값 요구 패턴, 위험한 링크, 미등록 링크를 검사한다. 허용 링크는 문서 `source_url`과 `basis_sources[].url`에 등록된 HTTPS 주소이며 청크에 출처 목록이 있으면 두 목록의 교집합을 사용한다. 청크 전체에서는 지시 패턴만 검사한다.
-- 검출 건이 있으면 상태와 처리 이력을 그대로 두고 422 `RAG_CONTENT_UNSAFE`를 반환한다. `error.details`는 `{chunk_index, reasons[]}` 배열이다. `public_directive`는 공개 줄 지시 패턴, `link`는 공개 발췌의 링크 검사 실패, `directive`는 청크 전체 지시 패턴을 뜻한다. 공개 발췌에 지시 패턴과 링크가 함께 걸리면 `public_directive`를 표시한다. 발견 문장은 오류 응답과 요청 로그에서 제외한다.
+- 공개 줄은 챗봇과 동일한 표제로 추출하고 같은 필터로 지시 변경·역할 변경·비밀값 요구와 위험하거나 미등록된 링크를 검사한다. 허용 링크는 문서 `source_url`과 `basis_sources[].url`에 등록된 HTTPS 주소이며 청크에 출처 목록이 있으면 두 목록의 교집합을 사용한다. 청크 전체에서는 기존 지시 패턴과 한국어 지시 패턴을 검사하되, 정상적인 공지 교체 문구를 허용하도록 한국어 패턴의 대상 낱말에서 ‘내용’을 제외한다. 한국어 패턴은 공개 줄과 청크 전체 모두 정규화 후 공백을 없앤 텍스트에 적용한다. 공개 줄에서는 ‘이전 공지 내용을 대체합니다’ 같은 문구도 걸릴 수 있다.
+- 검출 건이 있으면 상태와 처리 이력을 그대로 두고 422 `RAG_CONTENT_UNSAFE`를 반환한다. `error.details`는 `{chunk_index, reasons[]}` 배열이다. `public_directive`는 공개 줄 지시 패턴, `link`는 공개 줄의 링크 검사 실패, `directive`는 청크 전체 지시 패턴을 뜻한다. 공개 줄에 지시 패턴과 링크가 함께 걸리면 공개 줄의 사유로 `public_directive`를 표시한다. 청크 전체에도 걸리면 `directive`를 함께 표시한다. 발견 문장은 오류 응답과 요청 로그에서 제외한다.
 - 담당: `admin/rag_documents.py`·`repositories/rag_documents.py`(권오현), 검색·답변 연결은 `backend/agents/`(한다영).
 
 ### 7-5. 축제 현장 기능 (A86–A92·A112)
