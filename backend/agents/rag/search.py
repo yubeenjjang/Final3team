@@ -200,7 +200,8 @@ SELECT d.document_id, d.title, d.source_url, d.publisher, d.authored_by, d.basis
        d.festival_id, c.chunk_id, c.content, c.embedding <=> %(vector)s::vector AS distance,
        c.metadata->'source_urls', f.title, f.start_date, f.end_date,
        c.metadata->>'section_id', c.metadata->>'pdf_section',
-       c.metadata->>'local_review_pack'
+       c.metadata->>'local_review_pack',
+       CASE WHEN c.metadata->>'license_status' = 'verified' THEN c.metadata->'license_attribution' END
 FROM public.rag_chunks AS c
 JOIN public.rag_documents AS d ON d.document_id = c.document_id
 LEFT JOIN public.festivals AS f ON f.festival_id = d.festival_id
@@ -403,6 +404,6 @@ def _search_chat_candidates(connection, sql, *, category, query_vector, as_of, e
         "document_id", "title", "source_url", "publisher", "authored_by", "basis_sources",
         "festival_id", "chunk_id", "content", "cosine_distance",
         "chunk_source_urls", "festival_title", "edition_start", "edition_end",
-        "section_id", "pdf_section", "local_review_pack",
+        "section_id", "pdf_section", "local_review_pack", "license_attribution",
     )
     return [dict(zip(columns, row, strict=True)) for row in rows]

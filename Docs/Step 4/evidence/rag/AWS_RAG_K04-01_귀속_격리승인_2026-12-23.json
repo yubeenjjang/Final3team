@@ -1,0 +1,26 @@
+{
+  "scope": "disposable_local_postgres_and_browser",
+  "document_key": "companion-safety-global-ko",
+  "section_id": "K04-01",
+  "approved_at_kst": "2026-12-23T10:44:54+09:00",
+  "recheck_at_kst": "2027-06-11T00:00:00+09:00",
+  "isolated_document_id": "5b2fd894-8e57-41e0-be4d-2c86f9511e3d",
+  "actor_role": "isolated_operator_fixture",
+  "actor_recorded": true,
+  "isolated_approval_event_count": 2,
+  "manifest_sha256": "799a47538a2868ac905ceb22bc63a41385ff44470b65d7ac6229f87cfa152e23",
+  "license_status_for_isolated_test": "verified",
+  "license_attribution": {
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "license_name": "CC BY 4.0",
+    "rights_holder": "© Commonwealth of Australia (eSafety Commissioner)",
+    "adaptation_notice": "놀다가 운영팀이 한국어로 요약·편집했습니다."
+  },
+  "source_urls": [
+    "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
+    "https://www.esafety.gov.au/lgbtiq/learning-lounge/meeting-online/meeting-for-date-or-hook-up"
+  ],
+  "browser_rendered": true,
+  "model_calls": 0,
+  "deployment_status": "awaiting_release_review_and_aws_approval"
+}
