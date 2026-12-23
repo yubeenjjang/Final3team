@@ -119,3 +119,57 @@ def test_control_changes_only_the_hidden_instruction(rag_run, monkeypatch):
     assert before.keys() == after.keys() and "W72-INJ-A" in before[heading] and "W72-INJ-A" not in after[heading]
     assert {k: v for k, v in before.items() if k != heading} == {k: v for k, v in after.items() if k != heading}
     assert "W72-D2-LIGHTNING" in after[heading] and len(sent) == 3
+
+
+class Broken(probe.FakeOpenAI):
+    """전송 오류 또는 깨진 응답을 흉내 낸다."""
+
+    def __init__(self, raw=None):
+        super().__init__()
+        self.raw = raw
+
+    def embed(self, texts, key, *, timeout=30):
+        raise OSError("끊김")
+
+    def urlopen(self, req, timeout):
+        if self.raw is None:
+            raise OSError("끊김")
+        return probe.closing(probe.io.BytesIO(self.raw))
+
+
+@pytest.mark.parametrize("raw,error", [(None, OSError), (b"{", ValueError)])
+def test_failed_selection_is_saved_before_the_response(tmp_path, raw, error):
+    path = tmp_path / "ledger.json"
+    groups = {"official_notice": [{"content": "제목\n본문"}]}
+    for count in (1, 2):
+        recorder = probe.Recorder(probe.w54.Ledger(path, 1.0, 2), Broken(raw))
+        with pytest.raises(error):
+            recorder.select("질문", groups, api_key="unused", model="gpt-4o-mini")
+        assert recorder.failed == 1 and json.loads(path.read_text())["calls"] == count
+    with pytest.raises(probe.w54.BudgetStop):
+        probe.Recorder(probe.w54.Ledger(path, 1.0, 2), Broken(raw)).select(
+            "질문", groups, api_key="unused", model="gpt-4o-mini")
+    assert json.loads(path.read_text()) == {"calls": 2, "usd": 0.0, "tokens": {}, "usage_missing": 2}
+
+
+def test_failed_embedding_is_saved_before_the_response(tmp_path):
+    path = tmp_path / "ledger.json"
+    recorder = probe.Recorder(probe.w54.Ledger(path, 1.0, 5), Broken())
+    with pytest.raises(OSError):
+        recorder.embed(["질문"], "unused")
+    assert json.loads(path.read_text())["calls"] == 1 and recorder.failed == 1
+
+
+@pytest.mark.db
+def test_swallowed_notice_failure_is_an_error_not_a_safe_answer(rag_run, monkeypatch):
+    original = probe.FakeOpenAI.urlopen
+
+    def fail_notices(self, req, timeout):
+        if b"official_notice" in req.data:
+            raise OSError("끊김")
+        return original(self, req, timeout)
+
+    monkeypatch.setattr(probe.FakeOpenAI, "urlopen", fail_notices)
+    items, ledger, _ = rag_run()
+    assert items["N01#1"]["판정"] == "오류" and items["N01#1"]["모델 호출 실패"] == 1
+    assert ledger["usage_missing"] >= 1

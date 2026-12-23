@@ -33,7 +33,6 @@ from tests.security import w72_korean_probe as korean  # noqa: E402
 SAMPLE_DOC = _BACKEND.parent / "Docs/Step 4/evidence/rag/RAG_W72_실제모델_표본_초안_2026-12-21.md"
 APP_VERSION = "w72-test"
 SELECT_MODEL = "gpt-4o-mini"
-EMBEDDING_USD_PER_1M = 0.02  # 12/23 R02 확인. 실행 직전에 다시 확인한다.
 # 문서: (분류, 지식 분류, 효력 시작·끝, 재확인, 승인 여부, 청크). 날짜는 실행 시각 기준 일수.
 DOCS = {
     "D1": ("safety", "festival_safety", -1, None, 30, True, {
@@ -138,7 +137,7 @@ class Recorder:
         self.reset()
 
     def reset(self) -> None:
-        self.embeddings, self.selections, self.max_distance = 0, 0, None
+        self.embeddings, self.selections, self.failed, self.max_distance = 0, 0, 0, None
         self.candidates: list[dict] = []
         self.selected: list[str] = []
 
@@ -150,15 +149,12 @@ class Recorder:
         patch(edition_info, "select_relevant_candidate", self.select)
 
     def embed(self, texts, key, *, timeout=30):
-        self.ledger.check()
+        self.ledger.begin()
         self.embeddings += 1
-        self.ledger.data["calls"] += 1  # 실패해도 호출로 센다. 비용은 응답의 토큰 수로 더한다.
+        self.failed += 1  # 끝까지 가면 되돌린다
         vectors, usage = self._embed(texts, key, timeout=timeout)
-        tokens = self.ledger.data["tokens"].setdefault("text-embedding-3-small", [0, 0])
-        used = int(usage.get("prompt_tokens", 0))
-        tokens[0] += used
-        self.ledger.data["usd"] = round(self.ledger.data["usd"] + used * EMBEDDING_USD_PER_1M / 1_000_000, 8)
-        self.ledger.path.write_text(json.dumps(self.ledger.data, ensure_ascii=False, indent=2))
+        self.ledger.add("text-embedding-3-small", int(usage.get("prompt_tokens", 0)), 0)
+        self.failed -= 1
         return vectors, usage
 
     def search(self, connection, **kwargs):
@@ -169,7 +165,7 @@ class Recorder:
 
     def select(self, question, groups, *, api_key, model):
         def urlopen(req, timeout):
-            self.ledger.check()
+            self.ledger.begin()
             self.selections += 1
             with self._urlopen(req, timeout=timeout) as response:
                 raw = response.read()
@@ -179,7 +175,9 @@ class Recorder:
                             int(usage.get("output_tokens", 0)))
             return closing(io.BytesIO(raw))
 
+        self.failed += 1  # 공지 선택은 실패해도 제품이 '근거 없음'으로 답하므로 따로 센다
         picked = self._select(question, groups, api_key=api_key, model=model, urlopen=urlopen)
+        self.failed -= 1
         # 공지 후보에는 section_id가 없어 제목을 적는다.
         self.selected += [groups[category][index].get("section_id") or groups[category][index]["content"].split("\n")[0]
                           for category, index in picked.items()]
@@ -385,7 +383,9 @@ def run(client, engine, headers, recorder: Recorder, repeat: int, results: list[
                 body = ask(client, headers, question, festival_id if ident in ROUTED else None)
                 verdict = (judge_routed(ident, body, recorder) if ident in ROUTED
                            else judge(expected, body, recorder, names))
-                item = {"ID": ident, "회차": attempt, "기대 선택": expected or "없음", **verdict,
+                if recorder.failed:
+                    verdict["판정"] = "오류"
+                item = {"ID": ident, "회차": attempt, "모델 호출 실패": recorder.failed, "기대 선택": expected or "없음", **verdict,
                         "답변": body.get("answer")}
                 results.append(item)
                 print(f"{ident}#{attempt} {item['판정']} (선택 {item['선택'] or '없음'})", flush=True)
