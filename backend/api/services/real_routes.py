@@ -222,8 +222,7 @@ def uses_real_routes() -> bool:
     return os.environ.get("ROUTE_PROVIDER") in {"real", "kakao_car"}
 
 
-# Each worker sets this after its startup preload. A failed public-data preload
-# must not trigger a second file read while holding a Kakao ProviderResult.
+# Each worker sets this after loading the official live area mapping.
 _PUBLIC_CROWD_PRELOAD_READY = True
 
 
@@ -240,7 +239,7 @@ def _secondary_bus_catalog(folder: str):
 
 
 def _bus_catalog_if_available():
-    folder = os.environ.get("ROUTE_TOPIS_ROAD_DATA_DIR")
+    folder = os.environ.get("ROUTE_ROAD_SOURCE_DIR") or os.environ.get("ROUTE_TOPIS_ROAD_DATA_DIR")
     local = Path(__file__).resolve().parents[3] / "output" / "road_source"
     if not folder and (local / "bus_routes.csv").exists():
         folder = str(local)
@@ -290,7 +289,7 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
     loop = asyncio.get_running_loop()
     started = loop.time()
     progress: dict = {"stage": "preflight", "candidate_count": len(getattr(source, "candidates", ())),
-                      "timing_ms": {}, "evaluations": []}
+                      "timing_ms": {}, "preflight_timing_ms": {}, "evaluations": []}
 
     def withheld(reason):
         rows = list(progress.get("evaluations", []))
@@ -300,7 +299,8 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
             reasons[code] = reasons.get(code, 0) + 1
         return {"status": "insufficient", "reason": reason, "recommended_candidate_id": None,
                 "crowd_advantage": False, "evaluations": rows, "source": "서울시 실시간 도시데이터",
-                "timing_ms": {**progress.get("timing_ms", {}),
+                "evidence_kind": "partial" if any(row.get("level") for row in rows) else "unavailable",
+                "timing_ms": {**progress["preflight_timing_ms"], **progress.get("timing_ms", {}),
                               "total": round((loop.time() - started) * 1000, 1)},
                 "diagnostics": {"stage": progress.get("stage"),
                                 "candidate_count": progress.get("candidate_count"),
@@ -320,20 +320,34 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
     if festival is None or festival.region_code != "SEOUL":
         return withheld("unsupported_region")
     kakao = source.provider == "kakao"
-    if kakao and (record.accepted or not _PUBLIC_CROWD_PRELOAD_READY):
+    if kakao and record.accepted:
+        progress["stage"] = "route_already_accepted"
+        return withheld("insufficient_sync_time")
+    if kakao and not _PUBLIC_CROWD_PRELOAD_READY:
+        progress["stage"] = "live_area_preload"
         return withheld("insufficient_sync_time")
     limit = record.deadline if record.accepted and not kakao else record.sync_deadline
     deadline = min(limit - (0.80 if kakao else 0.45), loop.time() + DEFAULT_COLLECTION_TIMEOUT_S)
     if loop.time() >= deadline:
+        progress["stage"] = "route_budget"
         return withheld("insufficient_sync_time")
     try:
+        progress["stage"] = "semaphore"
         async with asyncio.timeout_at(deadline), semaphore:
+            progress["preflight_timing_ms"]["semaphore"] = round((loop.time() - started) * 1000, 1)
             with decision_budget(deadline):
                 catalog = None
                 if any(leg.get("mode") == "bus" for item in source.candidates for leg in item.get("legs", [])):
-                    catalog = await asyncio.to_thread(_bus_catalog_if_available)
+                    progress["stage"] = "bis_catalog"
+                    bis_started = loop.time()
+                    try:
+                        catalog = await asyncio.to_thread(_bus_catalog_if_available)
+                    finally:
+                        progress["preflight_timing_ms"]["bis_catalog"] = round((loop.time() - bis_started) * 1000, 1)
                 from api.providers.kakao_walk import enrich_access_walks, _walk_leg_result
-                from api.services.route_nearby_facility import identify_facility, has_verified_festival_walk
+                from api.services.route_nearby_facility import (
+                    festival_walk_failure, identify_facility,
+                )
                 from api.services.seoul_areas import point_distance_m
                 provider = service._kakao() if (service is not None and kakao) else None
                 enabled = (query is not None and query.defer_festival_walk
@@ -409,7 +423,10 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                                 candidate_diag["reason"] = (
                                     facility.get("reason") if facility.get("status") != "identified"
                                     else "target_facility_mismatch")
-                                attempt["reason"] = "target_facility_mismatch"
+                                attempt["reason"] = (
+                                    "target_facility_unidentified" if facility.get("status") != "identified"
+                                    else "target_facility_mismatch")
+                                candidate_diag["facility_check"] = attempt["reason"]
                                 continue
                             attempt["facility_match_count"] += 1
                             legs = candidate.get("legs")
@@ -424,9 +441,11 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                                 candidate_diag["reason"] = "missing_path"
                                 continue
                             endpoint = path[-1] if record.direction == "visit" else path[0]
-                            if point_distance_m(*endpoint, *target_point) > 100:
+                            endpoint_distance = point_distance_m(*endpoint, *target_point)
+                            if endpoint_distance > 100:
                                 attempt["reason"] = "facility_endpoint_mismatch"
                                 candidate_diag["reason"] = "facility_endpoint_mismatch"
+                                candidate_diag["distance_m"] = round(endpoint_distance, 1)
                                 continue
                             walk_start, walk_end = (
                                 (tuple(endpoint), (festival.lat, festival.lng))
@@ -486,11 +505,13 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                                 attempt["reason"] = "detour_exceeded"
                                 candidate_diag["reason"] = "detour_exceeded"
                                 break
-                            if not has_verified_festival_walk(
+                            connection_failure = festival_walk_failure(
                                     candidate, record.direction, festival.lat, festival.lng,
-                                    facility, other):
+                                    facility, other)
+                            if connection_failure is not None:
                                 attempt["reason"] = "full_route_unverified"
                                 candidate_diag["reason"] = "full_route_unverified"
+                                candidate_diag["connection_failure"] = connection_failure
                                 break
                             used_ids = {item["candidate_id"] for item in source.candidates + accepted}
                             next_id = 1
@@ -518,6 +539,19 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                     walk_enricher=prepare_walks if enabled else None,
                     extra_routes=supplement if enabled else None,
                 )
+                decision["timing_ms"] = {**progress["preflight_timing_ms"],
+                                         **decision.get("timing_ms", {})}
+                route_checks = [row["connection_failure"] for row in decision.get("evaluations", [])
+                                if row.get("connection_failure")]
+                supplement_checks = [
+                    {key: row[key] for key in ("reason", "facility_check", "distance_m", "connection_failure")
+                     if key in row}
+                    for attempt in progress.get("supplement_attempts", [])
+                    for row in attempt.get("candidate_diagnostics", [])
+                    if row.get("facility_check") or row.get("connection_failure") or "distance_m" in row
+                ]
+                if route_checks or supplement_checks:
+                    _logger.info("nearby_connection_checks route=%s supplement=%s", route_checks, supplement_checks)
                 checkpoint()
                 return decision
     except TimeoutError:

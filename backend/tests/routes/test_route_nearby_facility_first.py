@@ -7,7 +7,7 @@ import pytest
 
 from api.providers.route_base import KST
 from api.services import route_nearby_crowd as engine
-from api.services.route_nearby_facility import has_verified_festival_walk
+from api.services.route_nearby_facility import festival_walk_failure, has_verified_festival_walk
 
 pytestmark = pytest.mark.anyio
 NOW = datetime(2026, 12, 18, 12, tzinfo=KST)
@@ -62,15 +62,86 @@ def observed(monkeypatch):
     return calls
 
 
-async def test_observe_facilities_before_existing_route_match(observed):
+async def test_match_existing_routes_before_observing_facilities(observed):
     routes = [candidate("a", 37.501), candidate("b", 37.502, 22)]
     result = await engine.compare_facility_first(routes, "return", *FESTIVAL,
                                                  now=NOW, other_endpoint=HOME)
     assert result["status"] == "recommended" and result["recommended_candidate_id"] == "b"
-    assert observed[:2] == [("area", "a"), ("area", "b")]
+    assert observed[:4] == [("route", "a"), ("route", "b"), ("area", "a"), ("area", "b")]
     assert result["evaluations"][1]["facility"]["role"] == "board"
     assert all(result["timing_ms"][stage] >= 0 for stage in ("discovery", "mapping", "citydata", "connection", "total"))
     assert routes[0]["candidate_id"] == "a"
+
+
+async def test_fastest_quiet_prioritizes_observation_and_skips_supplement(observed, monkeypatch):
+    monkeypatch.setattr(engine, "AREA_LIMIT", 1)
+    async def supplement(*_):
+        pytest.fail("verified fastest quiet route must not trigger extra route queries")
+
+    historical_calls = []
+
+    def historical(*_):
+        historical_calls.append(True)
+        return {"status": "evaluated", "connected_ids": ["a", "b"],
+                "sdot": {"candidate_id": "a", "compared_ids": ["a", "b"]},
+                "subway": {"candidate_id": "b", "compared_ids": ["a", "b"]}}
+
+    monkeypatch.setattr(engine, "_auxiliary_evidence", historical)
+    result = await engine.compare_facility_first(
+        [candidate("a", 37.501, 24), candidate("b", 37.502, 20)], "return", *FESTIVAL,
+        now=NOW, other_endpoint=HOME, extra_routes=supplement, departure_at=NOW,
+    )
+    assert [item for item in observed if item[0] == "area"] == [("area", "b")]
+    assert result["recommended_candidate_id"] == "b"
+    assert result["evidence_kind"] == "live_area"
+    assert historical_calls == [True]
+    assert result["historical_scopes"] == [
+        {"scope": "historical_sdot_facility_point", "candidate_id": "a"},
+        {"scope": "historical_subway_onboard", "candidate_id": "b"},
+    ]
+
+
+async def test_slow_statistics_keep_verified_live_recommendation(observed, monkeypatch):
+    from threading import Event
+    from agents.roles.route import crowd_decision_notice
+
+    release = Event()
+    finished = Event()
+
+    def slow_statistics(*_):
+        release.wait(1)
+        finished.set()
+        return {"status": "unobserved"}
+
+    monkeypatch.setattr(engine, "_auxiliary_evidence", slow_statistics)
+    monkeypatch.setattr(engine, "_AUXILIARY_TIMEOUT_S", 0.05)
+    routes = [candidate("a", 37.501, 23), candidate("b", 37.502, 20)]
+    try:
+        result = await engine.compare_facility_first(
+            routes, "return", *FESTIVAL, now=NOW, other_endpoint=HOME, departure_at=NOW,
+        )
+    finally:
+        release.set()
+        await asyncio.to_thread(finished.wait, 1)
+    assert result["recommended_candidate_id"] == "b"
+    assert result["evidence_kind"] == "live_area"
+    assert result["diagnostics"]["auxiliary_status"] == "auxiliary_timeout"
+    assert "과거 통계는 확인하지 못했어요" in crowd_decision_notice({
+        "nearby_crowd_decision": result, "route_candidates": routes,
+    })
+
+
+def test_chatbot_explains_specific_supplement_failure():
+    from agents.roles.route import crowd_decision_notice
+
+    notice = crowd_decision_notice({"nearby_crowd_decision": {
+        "status": "insufficient", "reason": "insufficient_connected_facilities",
+        "diagnostics": {"supplement_attempts": [
+            {"reason": "target_facility_unidentified"}, {"reason": "target_facility_mismatch"},
+        ]},
+    }})
+    assert "실제 승하차 시설 미식별" in notice
+    assert "목표와 실제 승하차 시설 불일치" in notice
 
 
 async def test_missing_festival_walk_withholds_route(observed):
@@ -91,6 +162,9 @@ def test_disconnected_or_wrong_home_rejected():
     assert not has_verified_festival_walk(route, "return", *FESTIVAL, facility, (37.6, 127.0))
     route["legs"][1]["path"][0] = [37.6, 127.0]
     assert not has_verified_festival_walk(route, "return", *FESTIVAL, facility, HOME)
+    failure = festival_walk_failure(route, "return", *FESTIVAL, facility, HOME)
+    assert failure["check"] == "leg_join"
+    assert failure["leg_index"] == 0 and failure["distance_m"] > 100
 
 async def test_equal_level_uses_total_duration(observed, monkeypatch):
     monkeypatch.setattr(engine.metro_map, "_resolved_area", lambda area, distance, reading, now: {

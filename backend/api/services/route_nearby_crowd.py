@@ -6,18 +6,52 @@ from math import isfinite
 from math import ceil, cos, radians, hypot
 from time import perf_counter
 from collections.abc import Awaitable, Callable
+from threading import Lock
 
 from api.providers.route_base import KST
 from api.services import metro_map, seoul_crowd
 from api.services.bus_route_link_map import BusRouteLinkCatalog
-from api.services.route_nearby_facility import identify_facility, nearby_facilities, has_verified_festival_walk
-from api.services.route_decision_budget import checkpoint
+from api.services.route_nearby_facility import (
+    festival_walk_failure, has_verified_festival_walk, identify_facility, nearby_facilities,
+)
+from api.services.route_decision_budget import checkpoint, decision_budget, remaining_seconds
 from api.services.route_step46_open_data import audit_sdot_bundle, resolve_sdot_locations_path, resolve_step45_dir
 from api.services.route_step47_multisource_selection import evaluate_sdot_walk_proxy, compare_subway_exposure
 from api.services.route_time_demand_experiment import boarding_windows
 
 AREA_LIMIT = 8
 LEVELS = ("여유", "보통", "약간 붐빔", "붐빔")
+_AUXILIARY_TIMEOUT_S = 0.30
+_SELECTION_RESERVE_S = 0.10
+_AUXILIARY_LOCK = Lock()
+
+
+def _run_auxiliary(candidates, rows, departure_at, deadline):
+    # A timed-out executor call can finish warming its caches, but cannot pile up.
+    if not _AUXILIARY_LOCK.acquire(blocking=False):
+        return {"status": "unobserved", "reason": "auxiliary_busy"}
+    try:
+        with decision_budget(deadline):
+            checkpoint()
+            return _auxiliary_evidence(candidates, rows, departure_at)
+    finally:
+        _AUXILIARY_LOCK.release()
+
+
+async def _bounded_auxiliary(candidates, rows, departure_at):
+    from time import monotonic
+
+    duration = min(_AUXILIARY_TIMEOUT_S, remaining_seconds() - _SELECTION_RESERVE_S)
+    if duration <= 0:
+        return {"status": "unobserved", "reason": "auxiliary_budget_unavailable"}
+    try:
+        async with asyncio.timeout(duration):
+            return await asyncio.to_thread(_run_auxiliary, candidates, rows, departure_at,
+                                           monotonic() + duration)
+    except TimeoutError:
+        return {"status": "unobserved", "reason": "auxiliary_timeout"}
+    except Exception:
+        return {"status": "unobserved", "reason": "auxiliary_unavailable"}
 
 
 def _valid_minutes(value):
@@ -190,7 +224,7 @@ def _boarding_times_verified(candidate, departure_at, *, allow_estimated: bool =
 
 
 def _auxiliary_decision(rows, fastest, evidence):
-    """Select one comparable scope, withholding when independent scopes disagree."""
+    """Select within a comparable scope and keep other scopes as separate evidence."""
     if evidence.get("status") != "evaluated":
         return None
     ids = set(evidence["connected_ids"])
@@ -402,6 +436,39 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
             row.pop("unmapped_candidate", None)
         result["timing_ms"] = {**timing_ms, "total": round((perf_counter() - started) * 1000, 1)}
         progress["stage"] = "complete"
+        order = {candidate["candidate_id"]: i for i, candidate in enumerate(candidates, 1)}
+        scopes = progress.get("historical_scopes", [])
+        if scopes:
+            result["historical_scopes"] = scopes
+            labels = {
+                "historical_sdot_facility_point": "과거 시설 인근 보행 인파",
+                "historical_subway_onboard": "과거 지하철 차내 혼잡",
+            }
+            result["historical_notice"] = " ".join(
+                f"{labels[item['scope']]}를 비교한 후보 중 {order[item['candidate_id']]}번 경로의 노출이 낮아요."
+                for item in scopes if item["candidate_id"] in order
+            )
+        elif progress.get("auxiliary_status") in (
+            "auxiliary_busy", "auxiliary_budget_unavailable", "auxiliary_timeout", "auxiliary_unavailable",
+        ) and any(row.get("level") in LEVELS for row in result.get("evaluations", [])):
+            result["historical_notice"] = "과거 통계는 확인하지 못했어요. 실시간 관측은 확인된 승하차 시설 주변 구역에 한정돼요."
+        if result.get("selection_basis") in ("historical_sdot_facility_point", "historical_subway_onboard"):
+            result["evidence_kind"] = "historical_estimate"
+            live_rows = [row for row in result.get("evaluations", []) if row.get("level") in LEVELS]
+            if live_rows:
+                levels = ", ".join(
+                    f"{order[row['candidate_id']]}번 {row['level']}" for row in live_rows
+                    if row["candidate_id"] in order
+                )
+                if levels:
+                    result["historical_notice"] = (
+                        f"실시간 지역 인파 관측은 {levels}입니다. " + result.get("historical_notice", "")
+                    ).strip()
+        elif result.get("recommended_candidate_id"):
+            result["evidence_kind"] = "live_area"
+        else:
+            result["evidence_kind"] = "partial" if scopes or any(
+                row.get("level") for row in result.get("evaluations", [])) else "unavailable"
         area_levels = progress.get("observed_area_levels") or {}
         if len(area_levels) >= 2:
             congested_areas = sum(1 for lvl in area_levels.values() if lvl in CONGESTED_LEVELS)
@@ -418,6 +485,7 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
             "facility_count": progress.get("facility_count", 0),
             "mapped_count": progress.get("mapped_count", 0),
             "observed_count": progress.get("observed_count", 0),
+            "auxiliary_status": progress.get("auxiliary_status"),
         }
         return result
     ids = [candidate.get("candidate_id") for candidate in candidates]
@@ -433,6 +501,24 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         return finish(_decision([], None, discovered["reason"]))
     facilities = ([{**item, "mode": "subway"} for item in discovered["subway"]]
                   + [{**item, "mode": "bus"} for item in discovered["bus"]])
+    ranked_candidates = sorted(
+        (candidate for candidate in candidates if _valid_minutes(candidate.get("duration_min"))),
+        key=lambda candidate: candidate["duration_min"],
+    )
+    fastest = ranked_candidates[0]["duration_min"] if ranked_candidates else None
+    identities = {}
+    facility_priority = {}
+    for candidate in ranked_candidates:
+        minutes = candidate["duration_min"]
+        if minutes > fastest + 15 or minutes > fastest * 1.30:
+            continue
+        facility = identify_facility(candidate, trip, lat, lng, catalog)
+        identities[candidate["candidate_id"]] = facility
+        if facility.get("status") == "identified":
+            key = facility["mode"], facility["facility_id"]
+            facility_priority.setdefault(key, len(facility_priority))
+    facilities.sort(key=lambda facility: facility_priority.get(
+        (facility["mode"], facility["facility_id"]), len(facility_priority)))
     progress["facility_count"] = len(facilities)
     if not facilities:
         return finish(_decision([], None, "no_nearby_facilities"))
@@ -466,19 +552,51 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         areas[area.code] = area
         selected[fkey] = (facility, area, distance)
     progress["stage"] = "citydata"
-    progress["area_count"] = len(areas)
+    current = now if now is not None else datetime.now(KST)
+    readings = {}
+    progress["area_count"] = 0
+
+    async def observe(codes):
+        if codes and seoul_crowd.uses_real_crowd():
+            progress["area_count"] += len(codes)
+            service = seoul_crowd.get_service()
+            values = await asyncio.gather(*(service.get_area(areas[code]) for code in codes),
+                                          return_exceptions=True)
+            readings.update(zip(codes, values, strict=True))
+
     try:
-        values = (await asyncio.gather(*(seoul_crowd.get_service().get_area(area)
-                                         for area in areas.values()), return_exceptions=True)
-                  if areas and seoul_crowd.uses_real_crowd() else [])
+        existing_codes = list(dict.fromkeys(
+            area.code for key, (_, area, _) in selected.items() if key in facility_priority
+        ))
+        await observe(existing_codes)
+        quiet_fastest = False
+        for candidate in ranked_candidates:
+            if candidate["duration_min"] != fastest:
+                break
+            facility = identities[candidate["candidate_id"]]
+            if facility.get("status") != "identified":
+                continue
+            entry = selected.get((facility["mode"], facility["facility_id"]))
+            if entry is None:
+                continue
+            _, area, distance = entry
+            reading = readings.get(area.code)
+            if (reading is not None and not isinstance(reading, Exception)
+                    and getattr(reading, "area_code", area.code) == area.code
+                    and metro_map._resolved_area(area, distance, reading, current)["level"] == "여유"
+                    and has_verified_festival_walk(candidate, trip, lat, lng, facility, other_endpoint)):
+                quiet_fastest = True
+                break
+        if not quiet_fastest:
+            await observe([code for code in areas if code not in readings])
     finally:
         timing_ms["citydata"] = round((perf_counter() - started) * 1000
                                       - timing_ms["discovery"] - timing_ms["mapping"], 1)
-    readings = dict(zip(areas, values, strict=True))
-    progress["citydata_error_count"] = sum(isinstance(value, Exception) for value in values)
-    current = now if now is not None else datetime.now(KST)
+    progress["citydata_error_count"] = sum(isinstance(value, Exception) for value in readings.values())
     observed = {}
     for key, (_, area, distance) in selected.items():
+        if area.code not in readings:
+            continue
         reading = readings[area.code]
         if isinstance(reading, Exception) or getattr(reading, "area_code", area.code) != area.code:
             continue
@@ -490,8 +608,6 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         area.code: evidence["level"] for area, evidence in observed.values()
     }
     progress["stage"] = "connection"
-    fastest = min((candidate["duration_min"] for candidate in candidates
-                   if _valid_minutes(candidate.get("duration_min"))), default=None)
     rows = []
     progress["evaluations"] = rows
     pending = []
@@ -508,7 +624,7 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         if minutes > fastest + 15 or minutes > fastest * 1.30:
             row["reason"] = "detour_exceeded"
             continue
-        facility = identify_facility(candidate, trip, lat, lng, catalog)
+        facility = identities[candidate["candidate_id"]]
         row["facility"] = facility
         if facility.get("status") != "identified":
             row["reason"] = "facility_unverified"
@@ -559,8 +675,10 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         checkpoint()
         facility = row["facility"]
         row["walk_diagnostic"] = candidate.get("access_walk_diagnostics")
-        if not has_verified_festival_walk(candidate, trip, lat, lng, facility, other_endpoint):
+        connection_failure = festival_walk_failure(candidate, trip, lat, lng, facility, other_endpoint)
+        if connection_failure is not None:
             row["reason"] = "festival_walk_unverified"
+            row["connection_failure"] = connection_failure
             continue
         area, evidence = observed[key]
         row.update(area_code=area.code, area_name=area.name,
@@ -589,7 +707,9 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         or len({r["area_code"] for r in connected}) < 2
         or (len(connected_levels) == 1 and best_connected_idx > 0 and has_quieter_observed)
     )
-    if extra_routes is not None and need_supplement:
+    fastest_is_quiet = any(row["duration_min"] == fastest and row["level"] == "여유"
+                           for row in connected)
+    if extra_routes is not None and need_supplement and not fastest_is_quiet:
         progress["stage"] = "supplement"
         supplement_started = perf_counter()
         try:
@@ -635,8 +755,17 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
     auxiliary = {"status": "unobserved", "reason": "departure_unverified"}
     if departure_at is not None and sum(row.get("festival_walk_verified") is True for row in rows) >= 2:
         progress["stage"] = "auxiliary"
-        auxiliary = await asyncio.to_thread(_auxiliary_evidence, candidates, rows, departure_at)
-        checkpoint()
+        auxiliary_started = perf_counter()
+        auxiliary = await _bounded_auxiliary(candidates, rows, departure_at)
+        timing_ms["auxiliary"] = round((perf_counter() - auxiliary_started) * 1000, 1)
+        progress["auxiliary_status"] = auxiliary.get("reason", auxiliary["status"])
+    if auxiliary.get("status") == "evaluated":
+        progress["historical_scopes"] = [
+            {"scope": scope, "candidate_id": auxiliary[key]["candidate_id"]}
+            for key, scope in (("sdot", "historical_sdot_facility_point"),
+                               ("subway", "historical_subway_onboard"))
+            if auxiliary[key].get("candidate_id") in auxiliary[key].get("compared_ids", [])
+        ]
     auxiliary_choice = _auxiliary_decision(rows, fastest, auxiliary)
     progress["stage"] = "selection"
     candidate_by_id = {candidate["candidate_id"]: candidate for candidate in candidates}
