@@ -1,0 +1,28 @@
+{
+  "chat": {
+    "mock_dispatch_attempts": 2,
+    "ledger_calls": 0,
+    "limit": 1
+  },
+  "selection": {
+    "mock_dispatch_attempts": 2,
+    "ledger_calls": 0,
+    "limit": 1
+  },
+  "embedding": {
+    "memory_calls": 1,
+    "ledger_file_exists": false,
+    "reloaded_calls": 0
+  },
+  "actual_network_calls": 0,
+  "source_commit": "3d65d5ee7fd4c2ac6162e1d8ba8ee45ddf3da0d0",
+  "nominal_calls": 223,
+  "configured_calls": 230,
+  "source_file_sha256": {
+    "jbb.py": "8651412e01cd52406a92b8340118deacf6504520266dbe668e0a9d8f97a724c5",
+    "rag.py": "ebc6be8f0716a48d112849ce9e8c782924e794eb3bb5e1724ad186c5c6494552"
+  },
+  "scope": "isolated failure counter checks; no full W72 live execution and no real budget overrun observed",
+  "product_changes": 0,
+  "execution_approval": false
+}
