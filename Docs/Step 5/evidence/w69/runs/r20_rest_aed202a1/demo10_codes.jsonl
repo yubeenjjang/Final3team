@@ -1,0 +1,10 @@
+{"code": "ERROR-500", "wrap": true, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": true}}
+{"code": "ERROR-500", "wrap": false, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": true}}
+{"code": "ERROR-600", "wrap": true, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": true}}
+{"code": "ERROR-600", "wrap": false, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": true}}
+{"code": "INFO-100", "wrap": true, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": false}}
+{"code": "INFO-100", "wrap": false, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": false}}
+{"code": "INFO-200", "wrap": true, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": false}}
+{"code": "INFO-200", "wrap": false, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": false}}
+{"code": "INFO-999", "wrap": true, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": true}}
+{"code": "INFO-999", "wrap": false, "calls": 1, "error": {"code": "SOURCE_RESULT_ERROR", "message": "서울시에서 혼잡 자료를 가져오지 못했어요.", "retryable": true}}

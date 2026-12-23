@@ -1,0 +1,15 @@
+{
+ "DATA-TC-07": {
+  "regions": 17,
+  "db": 878,
+  "region_mismatch": [],
+  "wrong_code": 0,
+  "detail_bad": [],
+  "coverage_bad": [],
+  "api_sum": 878,
+  "default_total": 878,
+  "route_fk": "0",
+  "incident_orphans": "0,0",
+  "closed_without_one_outcome": "0"
+ }
+}
