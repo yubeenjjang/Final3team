@@ -18,6 +18,29 @@ DEPLOYMENT_SECTIONS = frozenset({
     "K05-04", "K05-06",
 })
 DEPLOYMENT_SUPPLEMENT_SECTIONS = frozenset({"K05-14"})
+DEPLOYMENT_CLOSING_SECTIONS = frozenset({
+    "K01-36", "K01-37", "K01-38", "K01-40", "K01-42", "K01-43", "K02-12",
+    "K03-03", "K03-04", "K03-07", "K03-10", "K03-11", "K03-12", "K03-13",
+    "K04-08", "K04-10", "K04-11", "K04-12", "K04-14", "K04-15", "K04-18", "K04-19", "K04-21", "K04-22",
+})
+DEPLOYMENT_REMAINING_SECTIONS = frozenset({
+    "K01-45", "K01-47", "K02-15", "K03-01", "K03-05", "K03-06", "K03-08",
+    "K03-09", "K03-15", "K03-16", "K03-19", "K03-21", "K04-06", "K04-07",
+    "K04-24", "K04-25", "K04-26",
+})
+DEPLOYMENT_FOLLOWUP_SECTIONS = frozenset({
+    "K01-30", "K01-31", "K01-32", "K01-35", "K01-39", "K01-48",
+    "K02-03", "K02-10", "K02-13", "K02-14", "K02-16", "K03-14",
+    "K04-16", "K04-17", "K04-23",
+})
+DEPLOYMENT_EXPANSION_SECTIONS = frozenset({
+    "K01-25", "K01-26", "K01-27", "K01-29", "K01-33", "K01-34", "K01-41", "K01-46",
+    "K02-01", "K02-02", "K02-04", "K02-05", "K02-06", "K02-07", "K02-08", "K02-09", "K02-11", "K02-17",
+    "K03-02", "K03-17", "K03-18", "K03-20",
+    "K04-04", "K04-09",
+    "K05-01", "K05-02", "K05-03", "K05-05", "K05-07", "K05-08", "K05-09", "K05-10", "K05-11",
+    "K05-12", "K05-15", "K05-17", "K05-18", "K05-19", "K05-20", "K05-21", "K05-22",
+})
 SECTION = re.compile(r"^([K]0[1-5]-\d{2})\s+(.+)$", re.M)
 FOOTER = re.compile(r"^.+\|\s*승인 대기\s*$", re.M)
 HEADER = re.compile(r"^(?:NOLDAGA\s*/\s*RAG\s*/\s*K0[1-5]\s*/.+|\d{2}\.\s+.+)$", re.M)
@@ -192,10 +215,30 @@ def _prepared_content(document: dict) -> list[str]:
     return content
 
 
-def deployment_documents(documents: list[dict], *, supplement: bool = False) -> list[dict]:
+def deployment_documents(documents: list[dict], *, supplement: bool = False,
+                         expansion: bool = False, followup: bool = False,
+                         remaining: bool = False, closing_batch: bool = False) -> list[dict]:
     """Select only reviewed sections and isolate their keys from existing editions."""
-    allowed = DEPLOYMENT_SUPPLEMENT_SECTIONS if supplement else DEPLOYMENT_SECTIONS
-    suffix = f"{DEPLOYMENT_ID}-k05-14" if supplement else DEPLOYMENT_ID
+    if sum((supplement, expansion, followup, remaining, closing_batch)) > 1:
+        raise ValueError("select one deployment batch")
+    if closing_batch:
+        allowed = DEPLOYMENT_CLOSING_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-closing"
+    elif remaining:
+        allowed = DEPLOYMENT_REMAINING_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-remaining"
+    elif followup:
+        allowed = DEPLOYMENT_FOLLOWUP_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-followup"
+    elif expansion:
+        allowed = DEPLOYMENT_EXPANSION_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-expansion"
+    elif supplement:
+        allowed = DEPLOYMENT_SUPPLEMENT_SECTIONS
+        suffix = f"{DEPLOYMENT_ID}-k05-14"
+    else:
+        allowed = DEPLOYMENT_SECTIONS
+        suffix = DEPLOYMENT_ID
     selected = []
     section_ids = []
     for document in documents:
@@ -219,10 +262,13 @@ def deployment_documents(documents: list[dict], *, supplement: bool = False) -> 
     return selected
 
 
-def load(documents: list[dict], *, deployment: bool = False, supplement: bool = False) -> None:
-    deployment = deployment or supplement
+def load(documents: list[dict], *, deployment: bool = False, supplement: bool = False,
+         expansion: bool = False, followup: bool = False, remaining: bool = False,
+         closing_batch: bool = False) -> None:
+    deployment = deployment or supplement or expansion or followup or remaining or closing_batch
     if deployment:
-        documents = deployment_documents(documents, supplement=supplement)
+        documents = deployment_documents(documents, supplement=supplement, expansion=expansion,
+                                         followup=followup, remaining=remaining, closing_batch=closing_batch)
     prepared = [(document, _prepared_content(document)) for document in documents]
     if not prepared:
         return
@@ -317,6 +363,10 @@ def main() -> None:
     options = load_parser.add_mutually_exclusive_group()
     options.add_argument("--deployment", action="store_true")
     options.add_argument("--deployment-supplement", action="store_true")
+    options.add_argument("--deployment-expansion", action="store_true")
+    options.add_argument("--deployment-followup", action="store_true")
+    options.add_argument("--deployment-remaining", action="store_true")
+    options.add_argument("--deployment-closing", action="store_true")
     args = parser.parse_args()
     if args.command == "prepare":
         docs = prepare(args.package)
@@ -324,7 +374,15 @@ def main() -> None:
         print(f"{len(docs)} PDFs, {sum(len(doc['chunks']) for doc in docs)} verified sections")
     else:
         documents = json.loads(args.prepared.read_text(encoding="utf-8"))
-        if args.deployment_supplement:
+        if args.deployment_closing:
+            load(documents, closing_batch=True)
+        elif args.deployment_remaining:
+            load(documents, remaining=True)
+        elif args.deployment_followup:
+            load(documents, followup=True)
+        elif args.deployment_expansion:
+            load(documents, expansion=True)
+        elif args.deployment_supplement:
             load(documents, supplement=True)
         elif args.deployment:
             load(documents, deployment=True)
