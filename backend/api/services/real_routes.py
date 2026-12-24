@@ -611,12 +611,6 @@ class RealRouteService:
 
         control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
         record = self._request_keys.get(request_key)
-        # Never reuse a transient unavailable/secondary-only failure on retry.
-        if (record is not None and record.task is None and record.failure is not None
-                and record.failure.status == "unavailable" and run_id is None):
-            self._request_keys.pop(request_key, None)
-            self._records.pop(record.route_id, None)
-            record = None
         if record is None:
             if run_id is not None:
                 self._validate_mode(request)

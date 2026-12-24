@@ -585,6 +585,23 @@ def test_P11_secondary_response_is_only_available_on_sync_post(routes: Routes) -
     assert len(routes.kakao.queries) == 1
 
 
+def test_failed_request_rejects_changed_body_and_new_id_requeries(routes: Routes) -> None:
+    routes.tmap.error = routes.kakao.error = "temporary"
+    failed = _body(routes.client.post(_RETURN, json=_BODY), 200)
+    assert failed["route_status"] == "unavailable"
+    assert failed["error"]["code"] == "ROUTE_UPSTREAM_ERROR"
+    assert len(routes.tmap.queries) == len(routes.kakao.queries) == 1
+
+    changed = {**_BODY, "travel_mode": "walk"}
+    conflict = _body(routes.client.post(_RETURN, json=changed), 409)
+    assert conflict["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert len(routes.tmap.queries) == len(routes.kakao.queries) == 1
+
+    fresh = _body(routes.client.post(_RETURN, json={**_BODY, "request_id": "new-route-request"}), 200)
+    assert fresh["route_request_id"] != failed["route_request_id"]
+    assert len(routes.tmap.queries) == len(routes.kakao.queries) == 2
+
+
 def test_P11_kakao_crowd_timeout_keeps_route_without_persisted_followup(routes: Routes, monkeypatch: pytest.MonkeyPatch) -> None:
     routes.tmap.error = "temporary"
 
