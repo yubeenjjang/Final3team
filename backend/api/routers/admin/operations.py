@@ -9,6 +9,7 @@ from api.deps import CurrentUser, require_role
 from api.errors import ApiError
 from api.healing import executor
 from api.healing.local_recovery_trial import LocalRecoveryTrial, TrialScenario, TrialTelemetry, run_normal_traffic
+from api.services import worker_recovery_trial
 from api.services.api_integration_status import IntegrationStatus, list_integrations
 
 TrialAdmin = Annotated[CurrentUser, Depends(require_role("admin"))]
@@ -115,6 +116,8 @@ async def control_normal_traffic(_: TrialAdmin, action: str):
 
 @router.get("/local-recovery-trial")
 async def local_trial_status(_: TrialAdmin):
+    if os.environ.get("APP_ENV") == "prod":
+        return await worker_recovery_trial.status()
     enabled = _local_trial_enabled()
     trial = _latest_trial if enabled else None
     traffic_active = bool(enabled and _traffic_task and not _traffic_task.done())
@@ -129,6 +132,12 @@ async def local_trial_status(_: TrialAdmin):
 @router.post("/local-recovery-trial", status_code=202)
 async def start_local_trial(admin: TrialAdmin, body: LocalTrialRequest):
     global _latest_trial, _local_trial_task
+    if os.environ.get("APP_ENV") == "prod":
+        if body.warning_only and body.skip_warning:
+            raise HTTPException(status_code=422, detail="두 시험 흐름을 동시에 선택할 수 없습니다.")
+        if body.judge_mode != "rules":
+            raise ApiError(422, "VALIDATION_ERROR", "AWS 워커 시험은 관측 규칙 모드로 실행해 주세요.")
+        return await worker_recovery_trial.start(body.model_dump(), str(admin.claims.user_id))
     if not _local_trial_enabled():
         raise ApiError(403, "HEALING_LAB_DISABLED", "로컬 모의 장애 시험이 비활성 상태입니다.")
     if body.scenario.startswith("DEMO_") and body.judge_mode != "rules":
@@ -152,7 +161,9 @@ async def start_local_trial(admin: TrialAdmin, body: LocalTrialRequest):
 
 
 @router.post("/local-recovery-trial/{trial_id}/stop", status_code=202)
-async def stop_local_trial(_: TrialAdmin, trial_id: UUID):
+async def stop_local_trial(admin: TrialAdmin, trial_id: UUID):
+    if os.environ.get("APP_ENV") == "prod":
+        return await worker_recovery_trial.stop(str(trial_id), str(admin.claims.user_id))
     if not _local_trial_enabled():
         raise ApiError(403, "HEALING_LAB_DISABLED", "로컬 모의 장애 시험이 비활성 상태입니다.")
     async with _lock:

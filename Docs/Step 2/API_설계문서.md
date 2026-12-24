@@ -243,7 +243,7 @@
 | **A96** | GET | `/api/v1/festivals/{festival_id}/crowd-map` | 없음 | **혼잡 지도**: 축제 주변 서울시 관측 구역 인구 혼잡·도로 소통·지하철 출입 레이어(서울만) (7-6) | FR-F02/F14 | 최종 |
 | **A97** | GET | `/api/v1/festivals/{festival_id}/metro-stations` | 없음 | 축제 반경 1km 지하철역과 역 주변 인구 혼잡(서울만) (7-6) | FR-F02/F14 | 최종 |
 | **A98–A103** | GET / GET·PATCH / GET / GET / GET / GET | `/api/v1/admin/members`(+`/{user_id}`), `/api/v1/admin/companions`(+`/{post_id}/reports`), `/api/v1/admin/audit-logs`, `/api/v1/admin/providers` | admin | **관리자 회원·동행·감사 기록·공급원 현황**: 회원 역할·상태 변경과 이력 (7-7) | — | 최종 |
-| **A104–A108** | GET / GET·POST / GET / GET·POST / POST | `/api/v1/admin/operations/api-status`, `/runs`(+`/{run_id}`), `/local-recovery-trial`(+`/{trial_id}/stop`) | admin. A105–A108은 로컬 시험 환경에서만 | **관리자 운영**: 외부 API 연동 상태, Auto-Healing 로컬 모의 시험 실행·조회·중단 (7-7) | FR-O03 | 최종(A105–A108은 시연용) |
+| **A104–A108** | GET / GET·POST / GET / GET·POST / POST | `/api/v1/admin/operations/api-status`, `/runs`(+`/{run_id}`), `/local-recovery-trial`(+`/{trial_id}/stop`) | admin. A105·A106은 로컬 전용, A107·A108은 환경별 시험 제어 | **관리자 운영**: 외부 API 연동 상태, Auto-Healing 시험 실행·조회·중단 (7-7) | FR-O03 | 최종(A105–A108은 시연용) |
 | **A112** | POST | `/api/v1/bingo/{board_id}/reopen` | user | **축제 빙고 마무리 취소**: 만든 사람이 만든 날까지만 다시 열기 (7-5) | — | 최종 |
 | **A42** | GET | `/api/v1/festivals/trending` | 없음 | **지금 핫한 축제**. 네이버 데이터랩과 대한민국 구석구석 점수를 60:40으로 합산해 정렬(7-1) | FR-REC17 | 최종 |
 | **A81** | GET | `/api/v1/festivals/{festival_id}/posts` | 없음 | **요즘 올라온 글**. 축제 상세에서 네이버 블로그·뉴스·카페의 최신 글 링크와 출처 표시(7-1) | FR-REC18 | 최종 |
@@ -3214,11 +3214,13 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 | **A104** `GET /api/v1/admin/operations/api-status` | 없음 | 배열 `[{id, provider, feature, mode, observation, last_collection_success_at}]`. `mode`: `live`·`mock`·`not_configured`·`worker`·`unused`, `observation`: `unknown`·`running`·`success`·`partial`·`failed`·`unavailable` | 기능별 외부 API 연동 상태(키 값은 내보내지 않음) | 401 / 403 |
 | **A105** `GET`·`POST /api/v1/admin/operations/runs` | POST `{scenario: A1\|A2}` | GET 실행 기록 목록, POST 202 실행 기록 | GET·POST 모두 **`APP_ENV=local`이고 `HEALING_LAB_ENABLED=true`일 때만**(아니면 403). 동시에 한 시험만 | 403 `HEALING_LAB_DISABLED` / 409(실행 중) |
 | **A106** `GET /api/v1/admin/operations/runs/{run_id}` | 경로 | 실행 기록 | A105와 같은 조건 | 403 / 404 |
-| **A107** `GET`·`POST /api/v1/admin/operations/local-recovery-trial` | POST `{scenario(A1·A2·B1–B5·C, 기본 A2), duration_s(30·90·120·180), judge_mode(rules·model), warning_only, skip_warning}` | GET `{available, model_available, trial}`, POST 202 `{available, trial}` | **GET은 환경과 관계없이 admin이면 응답**(조건이 안 맞으면 `available: false`). **POST는 `APP_ENV=local`·`HEALING_LAB_ENABLED=true`·`ROUTE_PROVIDER=mock`·`DB_HOST=db`(compose DB)일 때만**(실제 공급원 호출 없음). `model`은 OpenAI 키가 있을 때만. 동시에 한 시험만 | 403 `HEALING_LAB_DISABLED` / 409 `HEALING_MODEL_UNAVAILABLE`·`HEALING_LAB_BUSY` / 422(두 흐름 동시 선택) |
-| **A108** `POST /api/v1/admin/operations/local-recovery-trial/{trial_id}/stop` | 경로 UUID | 202 `{accepted: true}` | A107 POST와 같은 4가지 조건. 지금 시험만 중단(장애 주입 해제) | 403 / 404 `HEALING_TRIAL_NOT_FOUND` / 409 `HEALING_TRIAL_NOT_RUNNING` |
+| **A107** `GET`·`POST /api/v1/admin/operations/local-recovery-trial` | POST `{scenario(환경별 목록, 로컬 기본 A2), duration_s(30·90·120·180), judge_mode(rules·model), warning_only, skip_warning}` | GET `{available, model_available, trial}`, POST 202 `{available, trial}` | GET은 관리자에게 활성 상태를 반환한다. POST는 아래의 환경별 조건을 적용한다. 로컬에서 `model`은 OpenAI 키가 있을 때만 사용할 수 있다. 동시에 한 시험만 | 403 `HEALING_LAB_DISABLED` / 409(시험 충돌 또는 모델 미설정) / 422(흐름 또는 시나리오 확인) / 503(워커 제어 연결 오류) |
+| **A108** `POST /api/v1/admin/operations/local-recovery-trial/{trial_id}/stop` | 경로 UUID | 202 `{accepted: true}` | A107 POST와 같은 환경 조건. 지금 시험만 중단(장애 주입 해제) | 403 / 404 `HEALING_TRIAL_NOT_FOUND` / 409 `HEALING_TRIAL_NOT_RUNNING` |
 
-- 켜지는 조건 정리: A105·A106 = `APP_ENV=local` + `HEALING_LAB_ENABLED=true` / A107 POST·A108 = 여기에 `ROUTE_PROVIDER=mock` + `DB_HOST=db` / A107 GET = 항상(admin). 조건이 안 맞으면 403 `HEALING_LAB_DISABLED`.
-- A105–A108은 Auto-Healing **시뮬레이터**(관리자 화면 시연용)이며 운영 환경(`APP_ENV=prod`)에서는 열리지 않는다. 장애 유형 목록은 팀 결정(12/18 7개 유형 정리)에 따라 바뀔 수 있다.
+- 로컬에서는 A105·A106에 `APP_ENV=local`, `HEALING_LAB_ENABLED=true`가 필요하다. A107 POST·A108은 `ROUTE_PROVIDER=mock`, `DB_HOST=db`도 필요하다. A107 GET은 관리자에게 활성화 여부를 반환한다.
+- 운영(`APP_ENV=prod`)에서 A107·A108은 서버 환경의 `HEALING_WORKER_TRIAL_URL`과 `HEALING_WORKER_TRIAL_TOKEN`으로 연결된 내부 시험 제어를 사용한다. GET은 `mode: worker`, `available`, `supported_scenarios`, `trial`, `normal_points`, `trial_points`를 반환한다. 미설정 시 `available: false`, 연결 오류 시 503이다. 운영 시험은 `judge_mode: rules`를 사용하고 로컬 정상 요청 제어는 사용할 수 없다.
+- 내부 제어 계약. 설정된 URL의 GET과 POST는 위 상태 형식을 사용한다. GET은 대응 가능한 시나리오 ID(`A1`, `DEMO_A1`, `DEMO_A2`, `DEMO_B1`, `DEMO_B2`, `DEMO_C1`, `DEMO_C2`, `DEMO_D1`, `DEMO_F1`)만 알린다. POST는 A107 요청 필드와 서버가 부여한 `actor_user_id`를 받고 생성한 시험을 반환한다. `POST /{trial_id}/stop`에는 `actor_user_id`를 전달하며 성공 응답은 `{accepted: true}`다. 내부 요청 인증은 Bearer 토큰을 사용한다.
+- 워커 시험 제어는 시험 전용 대상과 복구 범위가 확보된 시나리오만 활성화한다. 시험 회원·시험 요청 범위, 동시 실행 제한, 만료 및 중단, 전역 조치 차단은 실행 직전과 복구 적용 직전에 시험 실행 측에서 검증한다. 상태에는 실제 관측값과 사건 ID를 반환한다.
 - 담당: `routers/admin/management.py`·`repositories/admin_management.py`·`routers/admin/operations.py`(정예진), 시험 실행 `backend/api/healing/`(신유빈).
 
 ---
