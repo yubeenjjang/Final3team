@@ -608,7 +608,8 @@ class LocalRecoveryTrial:
                 from api.schemas.healing import DetectionInput
 
                 sim_id = f"sim_f1{uuid4().hex[:12]}"
-                det_at = healing.now()
+                raw_now = healing.now()
+                det_at = raw_now.replace(second=(raw_now.second // 10) * 10, microsecond=0)
                 with store.transaction() as db:
                     db.execute(
                         text("""
@@ -625,13 +626,18 @@ class LocalRecoveryTrial:
                         window_at=det_at - timedelta(seconds=30 - idx * 10),
                         phase="fault",
                         is_mock=True,
-                        request_count=10,
-                        completed_count=10,
+                        offered_requests=10,
+                        accepted_count=10,
                         valid_completed_count=10,
-                        error_count=0,
+                        rejections=0,
+                        timeouts=0,
+                        errors=0,
+                        unique_route_keys=10,
+                        backend_execution_count=10,
+                        shared_request_count=0,
+                        cache_hits=0,
                         p95_ms=round(win.user_p95, 1),
-                        mean_ms=round(sum(win.user_ms) / len(win.user_ms), 1),
-                        upstream_p95_ms=round(win.db_p95, 1),
+                        internal_p95_ms=round(win.db_p95, 1),
                     )
                     for idx, win in enumerate(windows)
                 ]
