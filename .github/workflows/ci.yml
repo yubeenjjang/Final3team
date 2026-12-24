@@ -24,7 +24,7 @@ jobs:
       - name: Install backend test dependencies
         run: python -m pip install -r backend/api/requirements-realtime.txt -r backend/requirements-dev.txt
       - name: Run backend tests
-        run: python -m pytest backend/tests -q -rs
+        run: python -m pytest backend/tests -q -rfEs
 
   frontend:
     runs-on: ubuntu-latest
@@ -61,7 +61,7 @@ jobs:
         env:
           POSTGRES_DB: noldaga
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ci-admin-password
+          POSTGRES_PASSWORD: ci-placeholder
         ports:
           - 5432:5432
         options: >-
@@ -72,14 +72,14 @@ jobs:
     env:
       ROUTE_PROVIDER: mock
       ASSISTANT_PROVIDER: mock
-      DB_MIGRATION_DSN: postgresql://postgres:ci-admin-password@127.0.0.1:5432/noldaga
+      DB_MIGRATION_DSN: postgresql://postgres:ci-placeholder@127.0.0.1:5432/noldaga
       DB_USER_USERNAME: noldaga_app
-      DB_USER_PASSWORD: ci-app-password
+      DB_USER_PASSWORD: ci-placeholder
       DB_SERVICE_USERNAME: noldaga_service
-      DB_SERVICE_PASSWORD: ci-service-password
-      TEST_DB_URL: postgresql://noldaga_service:ci-service-password@127.0.0.1:5432/noldaga
-      TEST_DB_APP_URL: postgresql://noldaga_app:ci-app-password@127.0.0.1:5432/noldaga
-      TEST_DB_MIGRATION_URL: postgresql://postgres:ci-admin-password@127.0.0.1:5432/noldaga
+      DB_SERVICE_PASSWORD: ci-placeholder
+      TEST_DB_URL: postgresql://noldaga_service:ci-placeholder@127.0.0.1:5432/noldaga
+      TEST_DB_APP_URL: postgresql://noldaga_app:ci-placeholder@127.0.0.1:5432/noldaga
+      TEST_DB_MIGRATION_URL: postgresql://postgres:ci-placeholder@127.0.0.1:5432/noldaga
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -92,4 +92,4 @@ jobs:
           python -m backend.shared.db.migrate
           python infra/deployment/set_role_passwords.py
       - name: Run PostgreSQL DB tests
-        run: python -m pytest backend/tests -m db -q -rs
+        run: python -m pytest backend/tests -m db -q -rfEs
