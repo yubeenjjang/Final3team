@@ -1,0 +1,50 @@
+/home/dy/.cache/uv/archive-v0/Llss5QwCu2B_LHIt/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+............F..F.F.............................................. [ 13%]
+...................................................................... [ 28%]
+................................................................... [ 42%]
+................................................................... [ 56%]
+.............................................................. [ 69%]
+................................................................. [ 83%]
+...................................................................... [ 98%]
+.......                                                                  [100%]
+=================================== FAILURES ===================================
+_____________________ test_request_repr_hides_destination ______________________
+backend/tests/agents/test_agent_privacy_boundary.py:11: in test_request_repr_hides_destination
+    assert marker not in repr(RouteRequest("fst_123456", {"query": marker}))
+E   assert 'SYNTHETIC_P..._DESTINATION' not in "RouteReques...e='fastest')"
+E     
+E     'SYNTHETIC_PRIVATE_DESTINATION' is contained here:
+E       'query': 'SYNTHETIC_PRIVATE_DESTINATION'}, travel_mode='transit', route_preference='fastest')
+E     ?           +++++++++++++++++++++++++++++
+__________ test_transport_exception_text_never_escapes_route_boundary __________
+backend/tests/agents/test_agent_privacy_boundary.py:38: in test_transport_exception_text_never_escapes_route_boundary
+    for result in (route.check_status("rr_123456"),
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/roles/route.py:105: in check_status
+    response = self.call_tool("get_route_request_status", args)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/tests/agents/test_agent_privacy_boundary.py:35: in broken
+    raise RuntimeError(marker)
+E   RuntimeError: SYNTHETIC_TOKEN_AND_DESTINATION
+_______________ test_malformed_route_response_is_a_fixed_failure _______________
+backend/tests/agents/test_agent_privacy_boundary.py:65: in test_malformed_route_response_is_a_fixed_failure
+    result = route.check_status("rr_123456")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/roles/route.py:106: in check_status
+    if response.get("ok") is True:
+       ^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'get'
+=============================== warnings summary ===============================
+../../../../../../../../home/dy/.cache/uv/archive-v0/Llss5QwCu2B_LHIt/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/Llss5QwCu2B_LHIt/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_agent_privacy_boundary.py::test_request_repr_hides_destination
+FAILED backend/tests/agents/test_agent_privacy_boundary.py::test_transport_exception_text_never_escapes_route_boundary
+FAILED backend/tests/agents/test_agent_privacy_boundary.py::test_malformed_route_response_is_a_fixed_failure
+3 failed, 469 passed, 1 warning, 39 subtests passed in 7.31s

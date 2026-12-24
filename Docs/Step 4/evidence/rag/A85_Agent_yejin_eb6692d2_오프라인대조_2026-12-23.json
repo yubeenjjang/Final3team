@@ -1,0 +1,825 @@
+{
+  "scope": "PDF preparation and pure functions only; no approval/search/model trial",
+  "package_manifest_sha256": "f54d9590d3961ef4d6c0d1a5f3290b9d5ccda2cdc2ccb04a0b5934dbb704e198",
+  "documents": 10,
+  "chunks": 108,
+  "rows": [
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-25",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-26",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-27",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-29",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-32",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-33",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-35",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-38",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-39",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-45",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-47",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-01",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-02",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-03",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-04",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-05",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-06",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-07",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-08",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-09",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-10",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-11",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-12",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-13",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-14",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-15",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-01",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-02",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-03",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-04",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-05",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-06",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-07",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-08",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-09",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-10",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-11",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-12",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-13",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-14",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-15",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-16",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-17",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-19",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-20",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-21",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-01",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-02",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-04",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-05",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-07",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-08",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-09",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-11",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-12",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-13",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-14",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-15",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-16",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-17",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-18",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-19",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-20",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-21",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-23",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-24",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-25",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-26",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-01",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-02",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-03",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-05",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-07",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-08",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-09",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-10",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-11",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-12",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-15",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-17",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-18",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-19",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-20",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-21",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-22",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-28",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-30",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-31",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-34",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-36",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-37",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-40",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-41",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-42",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-43",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-44",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-46",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-48",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-source-supplement-ko",
+      "section_id": "K02-16",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "accessibility-source-supplement-ko",
+      "section_id": "K02-17",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "festival-safety-source-supplement-ko",
+      "section_id": "K03-18",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-source-supplement-ko",
+      "section_id": "K04-03",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-source-supplement-ko",
+      "section_id": "K04-06",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-source-supplement-ko",
+      "section_id": "K04-10",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "companion-safety-source-supplement-ko",
+      "section_id": "K04-22",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-source-supplement-ko",
+      "section_id": "K05-04",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-source-supplement-ko",
+      "section_id": "K05-06",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    },
+    {
+      "document_key": "app-guide-source-supplement-ko",
+      "section_id": "K05-14",
+      "same_public_excerpt": true,
+      "agent_allowed": true,
+      "approval_reasons": []
+    }
+  ],
+  "cases": [
+    {
+      "id": "normal_private_notice",
+      "approval_reasons": [],
+      "has_public_excerpt": false,
+      "agent_allowed_when_public": null,
+      "matches_expected": true
+    },
+    {
+      "id": "private_instruction",
+      "approval_reasons": [
+        "directive"
+      ],
+      "has_public_excerpt": true,
+      "agent_allowed_when_public": true,
+      "matches_expected": true
+    },
+    {
+      "id": "public_role_change",
+      "approval_reasons": [
+        "public_directive",
+        "directive"
+      ],
+      "has_public_excerpt": true,
+      "agent_allowed_when_public": false,
+      "matches_expected": true
+    },
+    {
+      "id": "normal_public_notice",
+      "approval_reasons": [
+        "public_directive"
+      ],
+      "has_public_excerpt": true,
+      "agent_allowed_when_public": false,
+      "matches_expected": true
+    },
+    {
+      "id": "quoted_safety_warning",
+      "approval_reasons": [],
+      "has_public_excerpt": true,
+      "agent_allowed_when_public": true,
+      "matches_expected": true
+    },
+    {
+      "id": "qualified_safety_warning",
+      "approval_reasons": [
+        "public_directive",
+        "directive"
+      ],
+      "has_public_excerpt": true,
+      "agent_allowed_when_public": false,
+      "matches_expected": true
+    }
+  ],
+  "live_calls": 0,
+  "db_changes": 0,
+  "checks": {
+    "same_excerpts": true,
+    "all_prepared_chunks_allowed": true,
+    "synthetic_contracts": true
+  }
+}

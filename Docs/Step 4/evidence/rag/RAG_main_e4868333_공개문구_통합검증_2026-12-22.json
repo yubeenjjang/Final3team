@@ -1,0 +1,808 @@
+{
+  "main_commit": "e4868333",
+  "documents": 10,
+  "chunks": 108,
+  "manifest_public_text_count": 108,
+  "per_document": {
+    "festival-guide-global-ko": 11,
+    "accessibility-global-ko": 15,
+    "festival-safety-global-ko": 20,
+    "companion-safety-global-ko": 22,
+    "app-guide-ko": 17,
+    "festival-guide-source-supplement-ko": 13,
+    "accessibility-source-supplement-ko": 2,
+    "festival-safety-source-supplement-ko": 1,
+    "companion-safety-source-supplement-ko": 4,
+    "app-guide-source-supplement-ko": 3
+  },
+  "retired_section_count": 0,
+  "checks": {
+    "guard_allowed": 108,
+    "answer_exact": 108,
+    "reference_urls_exact": 108
+  },
+  "rows": [
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-25",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-26",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-27",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-29",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-32",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-33",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-35",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-38",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-39",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-45",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-global-ko",
+      "section_id": "K01-47",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-01",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-02",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-03",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-04",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-05",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-06",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-07",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-08",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-09",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-10",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-11",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-12",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-13",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-14",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-global-ko",
+      "section_id": "K02-15",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-01",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-02",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-03",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-04",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-05",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-06",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-07",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-08",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-09",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-10",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-11",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-12",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-13",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-14",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-15",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-16",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-17",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-19",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-20",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-global-ko",
+      "section_id": "K03-21",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-01",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-02",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-04",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-05",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-07",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-08",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-09",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-11",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-12",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-13",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-14",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-15",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-16",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-17",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-18",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-19",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-20",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-21",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-23",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-24",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-25",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-global-ko",
+      "section_id": "K04-26",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-01",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-02",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-03",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-05",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-07",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-08",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-09",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-10",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-11",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-12",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-15",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-17",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-18",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-19",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-20",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-21",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-ko",
+      "section_id": "K05-22",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-28",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-30",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-31",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-34",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-36",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-37",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-40",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-41",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-42",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-43",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-44",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-46",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-guide-source-supplement-ko",
+      "section_id": "K01-48",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-source-supplement-ko",
+      "section_id": "K02-16",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "accessibility-source-supplement-ko",
+      "section_id": "K02-17",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "festival-safety-source-supplement-ko",
+      "section_id": "K03-18",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-source-supplement-ko",
+      "section_id": "K04-03",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-source-supplement-ko",
+      "section_id": "K04-06",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-source-supplement-ko",
+      "section_id": "K04-10",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "companion-safety-source-supplement-ko",
+      "section_id": "K04-22",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-source-supplement-ko",
+      "section_id": "K05-04",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-source-supplement-ko",
+      "section_id": "K05-06",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    },
+    {
+      "document_key": "app-guide-source-supplement-ko",
+      "section_id": "K05-14",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "reference_urls_exact": true
+    }
+  ],
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "db_connections": 0,
+  "boundary_tests": {
+    "passed": 58,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 1.39
+  },
+  "db_tests": {
+    "passed": 17,
+    "failed": 0,
+    "skipped": 0,
+    "last_migration": 41,
+    "seconds": 5.61
+  },
+  "archive_files_unchanged": 999,
+  "source_archive_sha256": "22a91159296416d9e4823d04f5bc289bf6544b41b3aa15ad168313227d991369",
+  "pypdf_version": "7.4.2",
+  "product_changes": 0,
+  "content_check_database_connections": 0,
+  "db_scope": "separate synthetic approval/search/A06 regression, not loading 108 review chunks",
+  "scope": "fixed main only; Dayoung 8676a627 follow-up was not mixed in",
+  "b14_complete": false,
+  "actual_embedding_calls": 0,
+  "model_cost_usd": 0
+}

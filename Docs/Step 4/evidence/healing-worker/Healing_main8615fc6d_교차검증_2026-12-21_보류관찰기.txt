@@ -1,0 +1,46 @@
+import asyncio
+import json
+from uuid import uuid4
+from redis.asyncio import Redis
+from sqlalchemy import text
+from api.jobs.healing_worker import AutoHealingWorker, W48HealingServiceFacade
+from api.services import healing
+from tests.healing import test_w49_w50_step2_execution as fixtures
+from tests.healing import test_w49_w50_step3_worker as helpers
+
+ephemeral_postgres_urls = fixtures.ephemeral_postgres_urls
+ephemeral_redis_url = fixtures.ephemeral_redis_url
+isolated_healing_db = fixtures.isolated_healing_db
+
+
+def test_inspect_general_recovery_defer_state(isolated_healing_db, ephemeral_redis_url):
+    iid, _ = helpers._create_live_overload_incident(minutes_ago=60)
+    calls = {'diagnosis':0, 'recovery':0}
+    diagnosis, _ = helpers._make_fixed_judges(calls)
+
+    def defer(context):
+        calls['recovery'] += 1
+        return {'decision':'defer', 'action':None, 'reason':'model_deferred',
+                'evidence_refs':context['evidence_refs']}
+
+    async def run():
+        async with Redis.from_url(ephemeral_redis_url, decode_responses=True) as redis:
+            prefix='dayoung-defer:'+uuid4().hex+':'
+            worker=AutoHealingWorker(worker_id='dayoung-defer-probe', redis=redis,
+                diagnosis_judge=diagnosis, recovery_judge=defer,
+                allow_b1_fallback=True, service=W48HealingServiceFacade(),
+                key_prefix=prefix, active_key=prefix+'active')
+            receipt=await worker.process_one_incident()
+            with healing.store.transaction() as db:
+                incident=db.execute(text('SELECT status FROM incident_logs WHERE incident_id=:id'),{'id':iid}).scalar_one()
+                claim=db.execute(text('SELECT released_at,release_reason FROM incident_agent_claims WHERE incident_id=:id'),{'id':iid}).mappings().one()
+                count=db.execute(text('SELECT count(*) FROM recovery_reservations WHERE incident_id=:id'),{'id':iid}).scalar_one()
+            candidates=worker._find_deferred_open_incidents()
+            result={'incident_id':iid,'worker_status':receipt.status,'detail':receipt.detail,
+                    'incident_status':incident,'claim_released':claim['released_at'] is not None,
+                    'release_reason':claim['release_reason'],'reservations':count,
+                    'in_natural_close_candidates':any(x['incident_id']==iid for x in candidates),
+                    'judges':calls,'live_model_calls':0}
+            assert receipt.status == 'no_candidate' and count == 0
+            print('GENERAL_DEFER_OBSERVATION '+json.dumps(result),flush=True)
+    asyncio.run(run())

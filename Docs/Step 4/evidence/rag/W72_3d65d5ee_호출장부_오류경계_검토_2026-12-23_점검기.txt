@@ -1,0 +1,33 @@
+import importlib.util,sys,json
+from pathlib import Path
+repo=Path('<repository>');sys.path[:0]=[str(repo/'backend'),str(repo)]
+p=Path('<isolated-review>')
+import tests.security
+from tests.security import w54_injection_probe as w54
+for name,file in [('tests.security.jbb_guardrail_probe','jbb.py'),('w72_review_rag','rag.py')]:
+ spec=importlib.util.spec_from_file_location(name,p/file);m=importlib.util.module_from_spec(spec);sys.modules[name]=m;spec.loader.exec_module(m)
+jbb=sys.modules['tests.security.jbb_guardrail_probe'];rag=sys.modules['w72_review_rag']
+class Failing:
+ def reply(self,*a,**kw):raise OSError('synthetic_transport_failure')
+ def urlopen(self,*a,**kw):raise OSError('synthetic_transport_failure')
+ def embed(self,*a,**kw):raise OSError('synthetic_transport_failure')
+results={}
+for kind in ('chat','selection'):
+ ledger=w54.Ledger(p/(kind+'-ledger.json'),1,1);errors=0
+ recorder=rag.Recorder(ledger,Failing())
+ for _ in range(2):
+  try:
+   if kind=='chat':jbb.first_call('합성 시험 질문',ledger,Failing())
+   else:recorder.select('합성 시험 질문',{'festival_safety':[{'content':'제목\n- **안내:** 안전한 곳에서 도움을 요청하세요.'}]},api_key='example',model='gpt-4o-mini')
+  except OSError:errors+=1
+ results[kind]={'mock_dispatch_attempts':errors,'ledger_calls':ledger.data['calls'],'limit':1}
+ assert errors==2 and ledger.data['calls']==0
+ledger=w54.Ledger(p/'embed-ledger.json',1,1);recorder=rag.Recorder(ledger,Failing())
+try:recorder.embed(['합성 문서'],'example')
+except OSError:pass
+reloaded=w54.Ledger(p/'embed-ledger.json',1,1)
+results['embedding']={'memory_calls':ledger.data['calls'],'ledger_file_exists':ledger.path.exists(),'reloaded_calls':reloaded.data['calls']}
+assert ledger.data['calls']==1 and reloaded.data['calls']==0
+results['actual_network_calls']=0
+(p/'result.json').write_text(json.dumps(results,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+print(json.dumps(results,ensure_ascii=False,indent=2))
