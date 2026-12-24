@@ -39,7 +39,8 @@ def load_stations() -> tuple[dict[str, Any], ...]:
     return tuple(document["stations"])
 
 
-def match_station(stop: object, line: object, stations: tuple[dict[str, Any], ...] | None = None) -> dict[str, Any]:
+def match_station(stop: object, line: object, stations: tuple[dict[str, Any], ...] | None = None,
+                  *, include_diagnostic: bool = False) -> dict[str, Any]:
     if not isinstance(stop, dict) or not _name(stop.get("name")):
         return {"status": "unknown", "reason": "missing_station_name"}
     lat, lng = stop.get("lat"), stop.get("lng")
@@ -47,18 +48,34 @@ def match_station(stop: object, line: object, stations: tuple[dict[str, Any], ..
             and isfinite(lat) and isfinite(lng) and 33 <= lat <= 39 and 124 <= lng <= 132):
         return {"status": "unknown", "reason": "missing_station_coordinates"}
     route_line = _line(line)
+    name = _name(stop["name"])
+    station_rows = stations if stations is not None else load_stations()
+    same_name = [station for station in station_rows if _name(station["name"]) == name]
+    same_line = [station for station in same_name if not route_line or _line(station["line"]) == route_line]
+    # T-DATA uses the infrastructure name for the Gyeongbu section of Line 1.
+    # Prefer an explicit Line 1 record when both labels exist, as at Seoul Station.
+    if not same_line and route_line == "1호선":
+        same_line = [station for station in same_name if _line(station["line"]) == "경부선"]
     candidates = []
-    for station in stations if stations is not None else load_stations():
-        if _name(station["name"]) != _name(stop["name"]):
-            continue
-        if route_line and _line(station["line"]) != route_line:
-            continue
+    nearest_distance = None
+    for station in same_line:
         distance = point_distance_m(lat, lng, station["lat"], station["lng"])
+        nearest_distance = distance if nearest_distance is None else min(nearest_distance, distance)
         if distance <= MAX_MATCH_DISTANCE_M:
             candidates.append((distance, station))
     if len(candidates) != 1:
-        return {"status": "ambiguous" if candidates else "unknown",
-                "reason": "multiple_station_matches" if candidates else "no_station_match"}
+        result = {"status": "ambiguous" if candidates else "unknown",
+                  "reason": "multiple_station_matches" if candidates else "no_station_match"}
+        if include_diagnostic:
+            result["diagnostic"] = {
+                "check": ("multiple_candidates" if candidates else "distance" if same_line
+                          else "line" if same_name else "name"),
+                "name_matches": len(same_name),
+                "line_matches": len(same_line),
+                "within_distance_matches": len(candidates),
+                "nearest_distance_m": round(nearest_distance, 1) if nearest_distance is not None else None,
+            }
+        return result
     distance, station = candidates[0]
     return {"status": "matched", "station_id": station["station_id"], "name": station["name"],
             "line": station["line"], "lat": station["lat"], "lng": station["lng"],

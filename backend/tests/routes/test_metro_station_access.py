@@ -25,6 +25,15 @@ class MetroStationAccessTests(unittest.TestCase):
         self.assertEqual(result["status"], "matched")
         self.assertEqual(result["station_id"], "0150")
 
+    def test_noryangjin_service_line_matches_the_gyeongbu_master_record(self):
+        station = next(row for row in load_stations() if row["station_id"] == "1004")
+        stop = {"name": "노량진", "lat": station["lat"], "lng": station["lng"]}
+        line_one = match_station(stop, "1호선")
+        self.assertEqual((line_one["station_id"], line_one["line"]), ("1004", "경부선"))
+        self.assertEqual(match_station(stop, "9호선")["station_id"], "4117")
+        self.assertEqual(match_station(stop, "2호선")["status"], "unknown")
+        self.assertEqual(match_station({**stop, "lat": station["lat"] + 0.02}, "1호선")["status"], "unknown")
+
     def test_transfer_station_without_line_is_ambiguous(self):
         station = self.seoul_line1
         result = match_station({"name": "서울역", "lat": station["lat"], "lng": station["lng"]}, None)

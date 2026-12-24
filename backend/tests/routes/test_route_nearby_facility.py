@@ -138,3 +138,36 @@ def test_path_proxy_never_repairs_partial_or_conflicting_station_evidence():
     target["stops"][0].pop("lat")
     target["path"].reverse()
     assert identify_facility({"legs": [target]}, "return", *target["path"][0])["status"] == "facility_unverified"
+@pytest.mark.parametrize("role,check", [("board", "name"), ("board", "line"), ("alight", "distance")])
+def test_subway_match_diagnostic_identifies_endpoint_and_failed_check(role, check):
+    target = subway()
+    target["stops"] = [{"name": stop["name"]} for stop in target["stops"]]
+    center = target["path"][0][:]
+    if check == "name":
+        target["stops"][0]["name"] = "없는역"
+    elif check == "line":
+        target["line"] = "9호선"
+    else:
+        target["path"][-1][0] += 0.01
+
+    result = identify_facility({"legs": [target]}, "return", *center)
+
+    assert result["reason"] == "no_station_match"
+    diagnostic = result["diagnostic"]
+    assert diagnostic["endpoint_role"] == role
+    assert diagnostic["coordinate_source"] == "path_endpoint"
+    assert diagnostic["check"] == check
+    assert diagnostic["within_distance_matches"] == 0
+
+
+def test_kakao_line_one_trip_can_alight_on_the_gyeongbu_section():
+    stations = {station["station_id"]: station for station in load_stations()}
+    endpoints = [stations[station_id] for station_id in ("0151", "1004")]
+    path = [[station["lat"], station["lng"]] for station in endpoints]
+    candidate = {"legs": [{"mode": "subway", "line": "1호선", "path": path,
+                            "stops": [{"name": station["name"]} for station in endpoints]}]}
+
+    result = identify_facility(candidate, "return", *path[0])
+
+    assert result["status"] == "identified"
+    assert result["direction"] == ("0151", "1004")

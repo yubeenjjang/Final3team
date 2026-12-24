@@ -94,17 +94,23 @@ def _subway(leg: dict, index: int) -> dict:
     if not isinstance(path, list) or len(path) < 2 or not all(map(_point, path)):
         return _unknown("invalid_route_path")
     endpoints = []
-    for stop, point in ((leg["stops"][0], path[0]), (leg["stops"][-1], path[-1])):
+    for role, stop, point in (("board", leg["stops"][0], path[0]),
+                              ("alight", leg["stops"][-1], path[-1])):
         if not isinstance(stop, dict):
             return _unknown("missing_station_name")
         probe = dict(stop)
         # STEP 49 already uses the provider's own path endpoint as a proxy.
         # A partial or conflicting supplied coordinate is never overwritten.
-        if probe.get("lat") is None and probe.get("lng") is None:
+        uses_path = probe.get("lat") is None and probe.get("lng") is None
+        if uses_path:
             probe["lat"], probe["lng"] = point
-        station = metro.match_station(probe, leg["line"])
+        station = metro.match_station(probe, leg["line"], include_diagnostic=True)
         if station["status"] != "matched":
-            return _unknown(station["reason"])
+            return {**_unknown(station["reason"]), "diagnostic": {
+                "endpoint_role": role,
+                "coordinate_source": "path_endpoint" if uses_path else "stop",
+                **station.get("diagnostic", {}),
+            }}
         if stop.get("id") is not None and str(stop["id"]) != station["station_id"]:
             return _unknown("station_id_mismatch")
         if stop.get("station_id_verified") is True and stop.get("station_id") != station["station_id"]:
