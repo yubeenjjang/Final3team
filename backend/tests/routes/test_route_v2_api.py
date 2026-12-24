@@ -5,15 +5,19 @@ import json
 import threading
 import time
 from datetime import datetime
-from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from api.providers.route_base import ProviderResult
 from api.providers.route_base import make_candidate
-from api.services import real_routes, route_crowding, route_comparison
+from api.services import real_routes, route_crowding, route_comparison, route_nearby_crowd
+from api.services.route_decision_budget import remaining_seconds
 from api.services.route_crowding_v2 import evaluate_crowd_v2
-from tests.routes.test_p9_real_routes import _BODY, _RETURN, _TOKEN, routes  # noqa: F401
+from tests.routes.test_p9_real_routes import (  # noqa: F401
+    _BODY, _RETURN, _TOKEN, _interrupt_nearby_collection, _synthetic_citydata,
+    _synthetic_nearby_facilities, routes,
+)
 
 
 def _result(provider, queried_at):
@@ -87,27 +91,51 @@ def test_a04_sync_success_has_separate_recommendation_and_default_order(routes, 
     assert body["crowd_collection_diagnostics"]["external_api_call_count"] == 0
 
 
+def _setup_nearby(routes, monkeypatch):
+    result = _result("tmap", routes.clock.now.isoformat())
+    tmap = Mock(return_value=result)
+    monkeypatch.setattr(routes.tmap, "query", tmap)
+    _synthetic_nearby_facilities(monkeypatch)
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    citydata = _synthetic_citydata(monkeypatch, level_by_area={"SYN1": "붐빔", "SYN2": "여유"})
+    return tmap, citydata
+
+
 def test_a04_accepted_a05_repeated_poll_does_not_recollect(routes, monkeypatch):
-    route_calls, crowd_calls = _setup(routes, monkeypatch)
+    tmap, citydata = _setup_nearby(routes, monkeypatch)
+    collect = AsyncMock(wraps=route_nearby_crowd.compare_facility_first)
+    monkeypatch.setattr(route_nearby_crowd, "compare_facility_first", collect)
+
     gate = threading.Event()
-    original = routes.tmap.query
+
     def delayed(query):
         assert gate.wait(5)
-        return original(query)
+        return tmap(query)
+
     monkeypatch.setattr(routes.tmap, "query", delayed)
     monkeypatch.setattr(real_routes, "_SYNC_WAIT_S", 0.05)
-    accepted = routes.client.post(_RETURN, json={**_BODY, "request_id": "v2-async"})
-    assert accepted.status_code == 202
-    gate.set()
-    routes.finish(accepted.json()["route_request_id"])
-    url = f"{_RETURN}/{accepted.json()['route_request_id']}"
+    try:
+        accepted = routes.client.post(_RETURN, json={**_BODY, "request_id": "v2-async"})
+        assert accepted.status_code == 202
+    finally:
+        gate.set()
+    route_id = accepted.json()["route_request_id"]
+    routes.finish(route_id)
+    url = f"{_RETURN}/{route_id}"
     headers = {_TOKEN: accepted.json()["route_access_token"]}
     first = routes.client.get(url, headers=headers)
     second = routes.client.get(url, headers=headers)
     assert first.status_code == second.status_code == 200
-    assert first.json()["crowd_comparison_status"] == second.json()["crowd_comparison_status"] == "compared"
-    assert first.json()["recommended_candidate_id"] == second.json()["recommended_candidate_id"] == "c2"
-    assert len(route_calls) == len(crowd_calls) == 1
+    a, b = first.json(), second.json()
+    assert a["route_status"] == b["route_status"] == "ready"
+    assert a["route_candidates"] == b["route_candidates"]
+    assert [item["candidate_id"] for item in a["route_candidates"]] == ["c1", "c2"]
+    assert a["nearby_crowd_decision"] == b["nearby_crowd_decision"]
+    assert a["nearby_crowd_decision"]["status"] == "recommended"
+    assert a["recommended_candidate_id"] == b["recommended_candidate_id"] == "c2"
+    tmap.assert_called_once()
+    collect.assert_awaited_once()
+    assert [call.args[0].code for call in citydata.await_args_list] == ["SYN1", "SYN2"]
 
 
 def test_kakao_sync_route_and_short_lived_selected_summary(routes, monkeypatch):
@@ -135,77 +163,139 @@ def test_kakao_sync_route_and_short_lived_selected_summary(routes, monkeypatch):
 
 
 def test_dynamic_budget_subtracts_route_lookup_and_preserves_reserve(routes, monkeypatch):
-    _route_calls, crowd_calls = _setup(routes, monkeypatch)
-    original = routes.tmap.query
-    def delayed(query):
-        time.sleep(0.15)
-        return original(query)
-    monkeypatch.setattr(routes.tmap, "query", delayed)
-    monkeypatch.setattr(real_routes, "_SYNC_WAIT_S", 0.8)
-    ready = routes.client.post(_RETURN, json={**_BODY, "request_id": "v2-budget"})
-    assert ready.status_code == 200
-    assert len(crowd_calls) == 1
-    assert 0 < crowd_calls[0][1] < 0.8
-    metrics = ready.json()["crowd_collection_diagnostics"]
-    assert metrics["route_lookup_elapsed_ms"] >= 100
-    assert metrics["response_reserve_ms"] == 150
+    tmap, _ = _setup_nearby(routes, monkeypatch)
+    monkeypatch.setattr(real_routes, "_SYNC_WAIT_S", 1.5)
+    original = route_nearby_crowd.compare_facility_first
+    timings = []
+
+    async def collect(*args, **kwargs):
+        timings.append((asyncio.get_running_loop().time(), remaining_seconds()))
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(route_nearby_crowd, "compare_facility_first", collect)
+    for delay in (0, 0.20):
+        def query(request):
+            time.sleep(delay)
+            return tmap(request)
+
+        monkeypatch.setattr(routes.tmap, "query", query)
+        response = routes.client.post(_RETURN, json={
+            **_BODY, "request_id": f"v2-budget-{delay}", "destination": {"lat": 37.5 + delay, "lng": 126.9},
+        })
+        assert response.status_code == 200
+        assert response.json()["nearby_crowd_decision"]["status"] == "recommended"
+        started, remaining = timings[-1]
+        record = routes.service._records[response.json()["route_request_id"]]
+        assert 0 < remaining < 1.5
+        assert record.sync_deadline - (started + remaining) == pytest.approx(0.45, abs=0.025)
+
+    assert tmap.call_count == len(timings) == 2
+    assert timings[0][1] - timings[1][1] >= 0.12
 
 
-def test_no_remaining_budget_returns_insufficient_without_crowd_fetch(routes, monkeypatch):
-    _route_calls, crowd_calls = _setup(routes, monkeypatch)
-    original = routes.tmap.query
-    def delayed(query):
-        time.sleep(0.06)
-        return original(query)
-    monkeypatch.setattr(routes.tmap, "query", delayed)
-    monkeypatch.setattr(real_routes, "_SYNC_WAIT_S", 0.19)
-    response = routes.client.post(_RETURN, json={**_BODY, "request_id": "v2-no-time"})
-    assert response.status_code == 200
-    body = response.json()
-    if body.get("crowd_status") == "pending":
-        assert body.get("recommended_candidate_id") is None
-    else:
-        assert body["crowd_comparison_status"] == "insufficient"
-        assert body["crowd_comparison_reason"] == "insufficient_sync_time"
-        assert body["recommended_candidate_id"] is None
+def _assert_default_routes_without_crowd_recommendation(body):
+    assert body["route_status"] == "ready"
+    assert body["nearby_crowd_decision"]["status"] == "insufficient"
+    assert body["nearby_crowd_decision"]["recommended_candidate_id"] is None
+    assert body["recommended_candidate_id"] is None
     assert [item["candidate_id"] for item in body["route_candidates"]] == ["c1", "c2"]
     assert body["route_recommendations"]["fastest"]["candidate_id"] == "c1"
     assert body["route_recommendations"]["less_crowded"]["status"] == "insufficient"
-    assert crowd_calls == []
+
+
+def test_no_remaining_budget_returns_insufficient_without_crowd_fetch(routes, monkeypatch):
+    from api.providers import kakao_walk
+
+    tmap, citydata = _setup_nearby(routes, monkeypatch)
+    collect = AsyncMock(wraps=route_nearby_crowd.compare_facility_first)
+    walk = Mock(wraps=kakao_walk.enrich_access_walks)
+    kakao = Mock(wraps=routes.kakao.query)
+    monkeypatch.setattr(route_nearby_crowd, "compare_facility_first", collect)
+    monkeypatch.setattr(kakao_walk, "enrich_access_walks", walk)
+    monkeypatch.setattr(routes.kakao, "query", kakao)
+    monkeypatch.setattr(real_routes, "_SYNC_WAIT_S", 0.40)
+
+    response = routes.client.post(_RETURN, json={**_BODY, "request_id": "v2-no-time"})
+    assert response.status_code == 200
+    body = response.json()
+    _assert_default_routes_without_crowd_recommendation(body)
+    decision = body["nearby_crowd_decision"]
+    assert decision["reason"] == "insufficient_sync_time"
+    assert decision["diagnostics"]["stage"] == "route_budget"
+    assert decision["evaluations"] == []
+    for dependency in (collect, citydata, walk, kakao):
+        dependency.assert_not_called()
+    tmap.assert_called_once()
 
 
 @pytest.mark.parametrize("reason", ["population_area_budget_exceeded", "population_collection_timeout"])
 def test_collection_guard_failure_preserves_default_route(routes, monkeypatch, reason):
-    _setup(routes, monkeypatch)
-    async def insufficient(candidates, *, provider, timeout_s, decision_deadline=None):
-        result = evaluate_crowd_v2(candidates, [], [], evidence_kind="unknown")
-        return {**result, "reason": reason,
-                "collection_diagnostics": {"area_lookup_count": 9, "external_api_call_count": None}}
-    monkeypatch.setattr(route_crowding, "collect_v2_comparison", insufficient)
+    tmap, _ = _setup_nearby(routes, monkeypatch)
+    if reason == "population_area_budget_exceeded":
+        _synthetic_nearby_facilities(monkeypatch, area_count=9)
+        citydata = _synthetic_citydata(monkeypatch, level_by_area={})
+    else:
+        cancelled = _interrupt_nearby_collection(monkeypatch)
+
     response = routes.client.post(_RETURN, json={**_BODY, "request_id": f"v2-{reason}"})
     assert response.status_code == 200
     body = response.json()
-    assert body["crowd_comparison_status"] == "insufficient"
-    assert body["crowd_comparison_reason"] == reason
-    assert body["recommended_candidate_id"] is None
-    assert all(item["crowd_evidence_v2"]["score"] is None for item in body["route_candidates"])
-    assert [item["candidate_id"] for item in body["route_candidates"]] == ["c1", "c2"]
-    assert body["route_recommendations"]["fastest"]["candidate_id"] == "c1"
+    _assert_default_routes_without_crowd_recommendation(body)
+    decision = body["nearby_crowd_decision"]
+    if reason == "population_area_budget_exceeded":
+        assert decision["reason"] == "insufficient_connected_facilities"
+        assert decision["diagnostics"]["facility_count"] == 9
+        assert decision["diagnostics"]["mapped_count"] == 8
+        assert [call.args[0].code for call in citydata.await_args_list] == [f"SYN{i}" for i in range(1, 9)]
+    else:
+        assert cancelled.is_set()
+        assert decision["reason"] == "nearby_timeout"
+        assert decision["evaluations"] == [{"candidate_id": "c1", "reason": "unobserved_facility"}]
+        assert '"path"' not in json.dumps(decision)
+    assert all(row.get("level") is None for row in decision["evaluations"])
+    assert all(candidate["legs"][0]["path"] for candidate in body["route_candidates"])
+    tmap.assert_called_once()
 
 
-def test_tmap_persists_pathless_v2_summary_in_existing_evidence(routes):
-    captured = {}
-    routes.service._store = SimpleNamespace(finish=lambda *args, **kwargs: captured.update(kwargs))
-    source = _result("tmap", routes.clock.now.isoformat())
-    summary = route_crowding.v2_response_summary(_mock_comparison(source.candidates))
-    record = SimpleNamespace(route_id="rr_test", route_key="key", control=SimpleNamespace(version="v1"),
-                             crowd_v2=summary, source_type="fresh")
-    outcome = real_routes._CachedRoute("key", routes.clock.now, source)
-    routes.service._persist_result(record, outcome)
-    persisted = captured["result"]
-    evidence = json.loads(persisted["evidence"])
-    candidates = json.loads(persisted["candidates"])
-    assert evidence["crowd_v2"]["recommended_candidate_id"] == "c2"
-    assert "path" not in persisted["evidence"]
-    assert all("path" not in json.dumps(item) for item in candidates)
-    assert routes.service._db_match_results.get("rr_test") is None
+def test_tmap_persists_pathless_v2_summary_in_existing_evidence(routes, monkeypatch):
+    from api.repositories.route_store import RouteStore
+
+    store = Mock(spec=RouteStore)
+    store.request_for_retry.return_value = None
+    store.register.return_value = True
+    monkeypatch.setattr(routes.service, "_store", store)
+    _setup_nearby(routes, monkeypatch)
+    for timed_out, request_id in ((False, "v2-evidence-ok"), (True, "v2-evidence-timeout")):
+        if timed_out:
+            cancelled = _interrupt_nearby_collection(monkeypatch)
+        key = f"synthetic private destination {request_id}"
+        response = routes.client.post(_RETURN, json={
+            **_BODY, "request_id": request_id, "destination": {"query": key},
+        })
+        assert response.status_code == 200
+        body = response.json()
+        persisted = store.finish.call_args.kwargs["result"]
+        evidence = json.loads(persisted["evidence"])
+        candidates = json.loads(persisted["candidates"])
+        decision = evidence["nearby_crowd_decision"]
+        assert store.finish.call_args.args[0] == body["route_request_id"]
+        assert store.finish.call_args.kwargs["status"] == "ready"
+        assert decision == body["nearby_crowd_decision"]
+        assert evidence["crowd_v2"] is None
+        assert '"path"' not in persisted["evidence"]
+        assert '"path"' not in persisted["candidates"]
+        assert key not in json.dumps(store.register.call_args.args[0], default=str)
+        assert key not in persisted["evidence"] and key not in persisted["candidates"]
+        assert [item["candidate_id"] for item in candidates] == ["c1", "c2"]
+        if timed_out:
+            assert cancelled.is_set()
+            assert decision["reason"] == "nearby_timeout"
+            assert decision["recommended_candidate_id"] is None
+            assert decision["evaluations"] == [{"candidate_id": "c1", "reason": "unobserved_facility"}]
+        else:
+            assert decision["status"] == "recommended"
+            assert decision["recommended_candidate_id"] == "c2"
+        assert routes.service._db_match_results[body["route_request_id"]].nearby_by_id[
+            body["route_request_id"]
+        ] == decision
+    assert store.finish.call_count == 2
