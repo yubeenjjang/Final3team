@@ -158,3 +158,16 @@ def test_subway_match_diagnostic_identifies_endpoint_and_failed_check(role, chec
     assert diagnostic["coordinate_source"] == "path_endpoint"
     assert diagnostic["check"] == check
     assert diagnostic["within_distance_matches"] == 0
+
+
+def test_kakao_line_one_trip_can_alight_on_the_gyeongbu_section():
+    stations = {station["station_id"]: station for station in load_stations()}
+    endpoints = [stations[station_id] for station_id in ("0151", "1004")]
+    path = [[station["lat"], station["lng"]] for station in endpoints]
+    candidate = {"legs": [{"mode": "subway", "line": "1호선", "path": path,
+                            "stops": [{"name": station["name"]} for station in endpoints]}]}
+
+    result = identify_facility(candidate, "return", *path[0])
+
+    assert result["status"] == "identified"
+    assert result["direction"] == ("0151", "1004")
