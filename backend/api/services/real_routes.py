@@ -667,7 +667,8 @@ class RealRouteService:
             record.accepted = True
 
         if record.accepted:
-            return 202, self._accepted_payload(record.direction, record.route_id, record.access_token)
+            token = record.access_token if record.run_id is None else None
+            return 202, self._accepted_payload(record.direction, record.route_id, token)
         result = secondary or self._record_result(record)
         if result is not None:
             control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
