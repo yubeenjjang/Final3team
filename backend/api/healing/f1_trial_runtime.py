@@ -64,13 +64,17 @@ def is_f1_trial_incident(
         return False
     baseline = before.get("metrics_baseline")
     detection = before.get("detection")
-    if not isinstance(baseline, Mapping) or not isinstance(detection, Mapping):
+    metrics_before = before.get("metrics_before")
+    if not isinstance(baseline, Mapping):
         return False
     if baseline.get("festival_demo") != F1_TRIAL_SCENARIO:
         return False
-    user_p95 = detection.get("user_p95_ms")
-    db_p95 = detection.get("db_p95_ms")
-    observed_windows = detection.get("observed_windows")
+    src = metrics_before if isinstance(metrics_before, Mapping) and "db_p95_ms" in metrics_before else detection
+    if not isinstance(src, Mapping):
+        return False
+    user_p95 = src.get("user_p95_ms")
+    db_p95 = src.get("db_p95_ms")
+    observed_windows = src.get("observed_windows")
     if not (isinstance(user_p95, (int, float)) and not isinstance(user_p95, bool)):
         return False
     if not (isinstance(db_p95, (int, float)) and not isinstance(db_p95, bool)):

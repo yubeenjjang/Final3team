@@ -574,6 +574,9 @@ class LocalRecoveryTrial:
             if not lock_token:
                 raise RuntimeError("F-1 isolated trial is already running (distributed lock active).")
 
+            # Warm up DB connection pool once so cold handshake does not skew baseline p95.
+            self._run_async(probe_isolated_member_db(injected_delay_s=0.0, db_query=db_query))
+
             baseline = _sample(0.0, "baseline")
             if all(r == expected for r in baseline.outcomes):
                 cached_value = baseline.outcomes[0]
@@ -589,18 +592,56 @@ class LocalRecoveryTrial:
                 raise RuntimeError("F-1 DB latency cause did not validate")
             self._latency_event("detected")
 
-            recorder = record_detection_fn or healing.record_detection
-            incident_id = recorder(
-                failure_domain="internal_route",
-                injected_test=True,
-                code_version=code_version,
-                metrics_baseline={"festival_demo": self.scenario, "p95_ms": baseline.user_p95},
-                detection={
-                    "user_p95_ms": windows[-1].user_p95,
-                    "db_p95_ms": windows[-1].db_p95,
-                    "observed_windows": len(windows),
-                },
-            )
+            if record_detection_fn is not None:
+                incident_id = record_detection_fn(
+                    failure_domain="internal_route",
+                    injected_test=True,
+                    code_version=code_version,
+                    metrics_baseline={"festival_demo": self.scenario, "p95_ms": baseline.user_p95},
+                    detection={
+                        "user_p95_ms": windows[-1].user_p95,
+                        "db_p95_ms": windows[-1].db_p95,
+                        "observed_windows": len(windows),
+                    },
+                )
+            else:
+                from api.schemas.healing import DetectionInput
+
+                sim_id = f"sim_f1{uuid4().hex[:12]}"
+                det_at = healing.now()
+                with store.transaction() as db:
+                    db.execute(
+                        text("""
+                            INSERT INTO public.load_simulations
+                                (simulation_id, idempotency_key, comparison_arm, scenario, concurrency,
+                                 offered_requests, duration_s, unique_route_keys, cache_state, code_version, started_at)
+                            VALUES (:id, :id, 'A1', 'unique_keys', 4, 8, :duration, 4, 'cold', :cv, :started)
+                        """),
+                        {"id": sim_id, "duration": self.duration_s, "cv": code_version, "started": det_at},
+                    )
+                det_input = DetectionInput(
+                    from_at=det_at - timedelta(seconds=30),
+                    to_at=det_at,
+                    sample_count=max(30, SAMPLES * 2),
+                    p95_ms=round(windows[-1].user_p95, 1),
+                    threshold_exceeded_for_s=30,
+                    sample_status="valid",
+                    upstream_status="normal",
+                )
+                incident_id = healing.record_detection(
+                    detected_at=det_at,
+                    detection=det_input,
+                    detection_rule="F-1 격리 시험 · 사용자 p95 350 ms · DB p95 250 ms 초과 2윈도우 지속",
+                    metrics=[],
+                    simulation_id=sim_id,
+                    test_mode=True,
+                    metrics_baseline={"festival_demo": self.scenario, "p95_ms": round(baseline.user_p95, 1)},
+                    metrics_before={
+                        "user_p95_ms": round(windows[-1].user_p95, 1),
+                        "db_p95_ms": round(windows[-1].db_p95, 1),
+                        "observed_windows": len(windows),
+                    },
+                )
             with self._lock:
                 self._incident_id = incident_id
                 self._latency_diagnosis = "사용자 응답과 DB 조회 시간이 두 관측 구간에서 함께 늘었어요."
