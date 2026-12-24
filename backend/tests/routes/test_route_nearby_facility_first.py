@@ -209,3 +209,48 @@ async def test_discovery_offloaded_without_changing_decision(observed, monkeypat
         "return", *FESTIVAL, now=NOW, other_endpoint=HOME, offload_mapping=True)
     assert ticking.done()
     assert result["recommended_candidate_id"] == "b"
+
+
+def test_shared_nested_area_does_not_supply_independent_observations():
+    overlap = {"area_code": "POI088", "area_codes": ["POI009", "POI088"]}
+    assert not engine._has_distinct_observations([overlap, {"area_code": "POI009"}])
+    assert not engine._has_distinct_observations([overlap, {"area_code": "POI088"}])
+    assert engine._has_distinct_observations([overlap, {"area_code": "POI003"}])
+
+async def test_walk_budget_reaches_distinct_facilities_sharing_a_representative_area(observed, monkeypatch):
+    original_observation = engine._facility_observation
+
+    def overlapping(codes, areas, readings, distance, now):
+        item = original_observation(codes, areas, readings, distance, now)
+        if item is None:
+            return None
+        code = item["area_code"]
+        return {**item, "area_code": "a", "area_codes": ["a", "inner-" + code], "level": "보통"}
+
+    original_identity = engine.identify_facility
+
+    def identify(route, *args):
+        representative = {**route, "candidate_id": "b" if route["candidate_id"] == "b" else "a"}
+        return original_identity(representative, *args)
+
+    enriched = []
+
+    async def enrich(routes):
+        for route in routes:
+            point = route["legs"][0]["path"][0]
+            route["legs"].insert(0, {"mode": "walk", "duration_min": 2,
+                                     "path": [list(FESTIVAL), point]})
+            enriched.append(route["candidate_id"])
+
+    monkeypatch.setattr(engine, "_facility_observation", overlapping)
+    monkeypatch.setattr(engine, "identify_facility", identify)
+    result = await engine.compare_facility_first(
+        [candidate("a", 37.501, walk=False), candidate("a2", 37.501, walk=False),
+         candidate("b", 37.502, 22, walk=False), candidate("a3", 37.501, walk=False)],
+        "return", *FESTIVAL, now=NOW, other_endpoint=HOME, walk_enricher=enrich,
+    )
+    assert enriched == ["a", "b", "a2", "a3"]
+    assert [item["candidate_id"] for item in result["diagnostics"]["walk_targets"]] == ["a", "b"]
+    assert all(row["festival_walk_verified"] for row in result["evaluations"])
+    assert result["reason"] == "same_area"
+    assert result["recommended_candidate_id"] is None
