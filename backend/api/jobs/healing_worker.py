@@ -895,6 +895,26 @@ class AutoHealingWorker:
             idempotency_key=str(key),
         )
 
+    def _load_incident_and_simulation(self, incident_id: str) -> tuple[Mapping[str, Any] | None, Mapping[str, Any] | None]:
+        getter = getattr(self.service, "get_incident", None)
+        if callable(getter):
+            incident_detail = getter(incident_id)
+            simulation = (
+                incident_detail.get("simulation")
+                if isinstance(incident_detail, Mapping)
+                else None
+            )
+            return incident_detail, simulation
+        store = getattr(self.service, "store", None)
+        if store is None:
+            return None, None
+        with store.transaction(read_only=True) as db:
+            incident_detail = store.incident(db, incident_id)
+            if not isinstance(incident_detail, Mapping):
+                return None, None
+            simulation = store.simulation(db, incident_detail.get("simulation_id"))
+            return incident_detail, simulation
+
     async def process_pending_reservations(self, *, limit: int = 50) -> list[R2ExecutionReceipt]:
         """`reserved`/`claimed` 상태의 R2 예약 및 F-1 격리 시험 예약을 선점·적용·복구한다."""
         from api.healing.f1_trial_runtime import F1_TRIAL_ACTION, is_f1_trial_incident
@@ -910,20 +930,19 @@ class AutoHealingWorker:
             attempt_id = str(item["attempt_id"])
             incident_id = str(item.get("incident_id") or "")
             if action == F1_TRIAL_ACTION:
-                incident_detail = await asyncio.to_thread(
-                    getattr(self.service, "get_incident", lambda _iid: None), incident_id
-                )
-                simulation = (
-                    incident_detail.get("simulation")
-                    if isinstance(incident_detail, Mapping)
-                    else None
+                incident_detail, simulation = await asyncio.to_thread(
+                    self._load_incident_and_simulation, incident_id
                 )
                 if not is_f1_trial_incident(incident_detail, simulation):
                     continue
-                await asyncio.to_thread(self.service.claim_reservation, attempt_id)
+                claim_fn = getattr(self.service, "claim_reservation", None) or self.service.healing_service.claim_reservation
+                await asyncio.to_thread(claim_fn, attempt_id)
                 await self.execute_f1_trial_action(
                     incident_detail, simulation, F1_TRIAL_ACTION, ttl_s=180
                 )
+                record_app = getattr(self.service, "record_application", None)
+                if callable(record_app):
+                    await asyncio.to_thread(record_app, attempt_id, enabled_at=self._clock())
                 self._tracked_f1_attempts[attempt_id] = incident_id
                 receipts.append(
                     R2ExecutionReceipt(
@@ -937,13 +956,8 @@ class AutoHealingWorker:
             if action != "bounded_queue_adjust":
                 continue
             # Double-guard: never execute global R2 for an F-1 trial incident.
-            incident_detail = await asyncio.to_thread(
-                getattr(self.service, "get_incident", lambda _iid: None), incident_id
-            )
-            simulation = (
-                incident_detail.get("simulation")
-                if isinstance(incident_detail, Mapping)
-                else None
+            incident_detail, simulation = await asyncio.to_thread(
+                self._load_incident_and_simulation, incident_id
             )
             if is_f1_trial_incident(incident_detail, simulation):
                 continue
@@ -983,14 +997,20 @@ class AutoHealingWorker:
                         after_metrics={"scope": "trial_f1_only"},
                     )
                     await asyncio.to_thread(
+                        healing_svc.record_rollback,
+                        f1_attempt_id,
+                        disabled_at=now_at,
+                        reason="F-1 격리 시험 종료로 시험 전용 캐시 해제",
+                    )
+                    await asyncio.to_thread(
                         healing_svc.close_incident,
                         f1_incident_id,
                         attempt_id=f1_attempt_id,
                         closed_at=now_at,
-                        final_mode="valid_cache",
+                        final_mode="normal_recovered",
                         offered_requests=30,
                         verified_route_count=30,
-                        ui_data_mode="trial_f1_cache",
+                        ui_data_mode="normal",
                     )
                 finally:
                     self._tracked_f1_attempts.pop(f1_attempt_id, None)

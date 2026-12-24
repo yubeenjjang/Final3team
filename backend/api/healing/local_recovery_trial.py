@@ -519,6 +519,12 @@ class LocalRecoveryTrial:
         from redis.asyncio import from_url as redis_from_url
 
         owned_redis = redis_client is None
+        trial_loop = asyncio.new_event_loop()
+
+        def _run_on_loop(coro):
+            self._check_active()
+            return trial_loop.run_until_complete(coro)
+
         redis = redis_client or redis_from_url(
             os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0"), decode_responses=True
         )
@@ -551,7 +557,7 @@ class LocalRecoveryTrial:
             self._check_active()
             start = healing.now()
             self.telemetry.record(offered=SAMPLES)
-            observed = self._run_async(_observe_window(delay_s, use_cache=use_cache))
+            observed = _run_on_loop(_observe_window(delay_s, use_cache=use_cache))
             self.telemetry.record(db_ms=observed.db_ms)
             for elapsed, result in zip(observed.user_ms, observed.outcomes):
                 self.telemetry.record(elapsed_ms=elapsed, valid=result == expected)
@@ -570,12 +576,12 @@ class LocalRecoveryTrial:
             return observed
 
         try:
-            lock_token = self._run_async(acquire_f1_lock(redis, ttl_s=self.duration_s + 30))
+            lock_token = _run_on_loop(acquire_f1_lock(redis, ttl_s=self.duration_s + 30))
             if not lock_token:
                 raise RuntimeError("F-1 isolated trial is already running (distributed lock active).")
 
             # Warm up DB connection pool once so cold handshake does not skew baseline p95.
-            self._run_async(probe_isolated_member_db(injected_delay_s=0.0, db_query=db_query))
+            _run_on_loop(probe_isolated_member_db(injected_delay_s=0.0, db_query=db_query))
 
             baseline = _sample(0.0, "baseline")
             if all(r == expected for r in baseline.outcomes):
@@ -674,10 +680,10 @@ class LocalRecoveryTrial:
             cache_active = False
             while perf_counter() < deadline:
                 self._check_active()
-                cache_active = self._run_async(is_f1_trial_cache_active(redis, incident_id))
+                cache_active = _run_on_loop(is_f1_trial_cache_active(redis, incident_id))
                 if cache_active:
                     break
-                self._run_async(asyncio.sleep(poll_interval_s))
+                _run_on_loop(asyncio.sleep(poll_interval_s))
             if not cache_active:
                 with self._lock:
                     self._recovery_hold = "worker_timeout"
@@ -693,7 +699,7 @@ class LocalRecoveryTrial:
                 raise RuntimeError("F-1 trial cache mitigation did not restore user latency")
 
             # Release injected delay and deactivate trial cache, then verify direct DB path.
-            self._run_async(deactivate_f1_trial_cache(redis, incident_id))
+            _run_on_loop(deactivate_f1_trial_cache(redis, incident_id))
             normal = _sample(0.0, "after_action", use_cache=False)
             if not verify_latency(normal, expected, verify_db=True):
                 raise RuntimeError("Direct DB path did not recover after F-1 trial")
@@ -701,19 +707,20 @@ class LocalRecoveryTrial:
         finally:
             if incident_id:
                 try:
-                    self._run_async(deactivate_f1_trial_cache(redis, incident_id))
+                    trial_loop.run_until_complete(deactivate_f1_trial_cache(redis, incident_id))
                 except Exception:
                     pass
             if lock_token:
                 try:
-                    self._run_async(release_f1_lock(redis, lock_token))
+                    trial_loop.run_until_complete(release_f1_lock(redis, lock_token))
                 except Exception:
                     pass
             if owned_redis:
                 try:
-                    self._run_async(redis.aclose())
+                    trial_loop.run_until_complete(redis.aclose())
                 except Exception:
                     pass
+            trial_loop.close()
 
     def _run_latency_demo(self) -> None:
         from api.healing.f1_trial_runtime import (
