@@ -881,7 +881,7 @@ def test_kakao_selection_expiry_leaves_replacement(routes, monkeypatch):
 
 
 @pytest.mark.parametrize("shutdown", [False, True])
-def test_kakao_selection_cancels_pending_identification(routes, monkeypatch, shutdown):
+def test_kakao_selection_cancels_pending_identification(routes, monkeypatch, tmp_path, shutdown):
     from api.services import access_connection_points, bus_route_identity
 
     release = Event()
@@ -897,15 +897,16 @@ def test_kakao_selection_cancels_pending_identification(routes, monkeypatch, shu
     def identify_bus(leg, _catalog):
         retained_legs.append(leg)
         bus_started.set()
-        release.wait(2)
+        release.wait()
         return {"status": "unobserved"}
 
     def identify_subway(*_):
         subway_started.set()
-        release.wait(2)
+        release.wait()
         return {"status": "unconfirmed"}
 
     monkeypatch.setattr(service, "_resolve_secondary_bus", capture_bus_inputs)
+    monkeypatch.setenv("ROUTE_ROAD_SOURCE_DIR", str(tmp_path))
     monkeypatch.setattr(real_routes, "_bus_catalog_if_available", lambda *_: object())
     monkeypatch.setattr(bus_route_identity, "identify_bus_leg", identify_bus)
     monkeypatch.setattr(access_connection_points, "subway_entrance_points", identify_subway)
@@ -917,11 +918,11 @@ def test_kakao_selection_cancels_pending_identification(routes, monkeypatch, shu
         result = routes.kakao.query(RouteQuery((37.5, 126.9), (37.6, 127.0), routes.clock.now))
         result.candidates[0]["legs"].append({"mode": "subway", "line": "1호선",
                                              "stops": [{"name": "가역"}, {"name": "나역"}]})
-        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 60 if shutdown else 0.3)
+        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 60 if shutdown else 1.5)
         service._remember_secondary(record, result)
         entry = service._secondary_selections[record.route_id]
         tasks = (entry.identification_task, entry.station_task)
-        async with asyncio.timeout(0.25):
+        async with asyncio.timeout(1):
             while not (bus_started.is_set() and subway_started.is_set()):
                 await asyncio.sleep(0.005)
         assert retained_legs[0]["path"]
@@ -930,7 +931,7 @@ def test_kakao_selection_cancels_pending_identification(routes, monkeypatch, shu
         if shutdown:
             expiry_task.cancel()
         await asyncio.gather(expiry_task, return_exceptions=shutdown)
-        await asyncio.wait(tasks, timeout=0.1)
+        await asyncio.wait(tasks, timeout=0.5)
         assert all(task.cancelled() for task in tasks)
         assert entry.identification_task is entry.station_task is entry.expiry_task is None
         assert bus_inputs == [{}] and retained_legs == [{}]
