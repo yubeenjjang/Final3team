@@ -35,8 +35,29 @@ _IMAGE_CREDIT = "한국관광공사"
 _SORT_ORDERS = {
     "start_date": _F.start_date.asc().nulls_last(),
     "-start_date": _F.start_date.desc().nulls_last(),
-    "name": _F.title.asc(),
 }
+SEARCH_STATUS_PRIORITY = {"ongoing": 0, "upcoming": 1, "ended": 2}
+# Agent의 지역 별칭과 일치하는지 API 시험에서 확인한다.
+_REGION_NAMES: dict[RegionCode, tuple[str, ...]] = {
+    "SEOUL": ("서울", "서울시", "서울특별시"),
+    "BUSAN": ("부산", "부산시", "부산광역시"),
+    "DAEGU": ("대구", "대구시", "대구광역시"),
+    "INCHEON": ("인천", "인천시", "인천광역시"),
+    "GWANGJU": ("광주", "광주광역시"),
+    "DAEJEON": ("대전", "대전시", "대전광역시"),
+    "ULSAN": ("울산", "울산시", "울산광역시"),
+    "SEJONG": ("세종", "세종시", "세종특별자치시"),
+    "GYEONGGI": ("경기", "경기도"),
+    "GANGWON": ("강원", "강원도", "강원특별자치도"),
+    "CHUNGBUK": ("충북", "충청북도"),
+    "CHUNGNAM": ("충남", "충청남도"),
+    "JEONBUK": ("전북", "전라북도", "전북특별자치도"),
+    "JEONNAM": ("전남", "전라남도"),
+    "GYEONGBUK": ("경북", "경상북도"),
+    "GYEONGNAM": ("경남", "경상남도"),
+    "JEJU": ("제주", "제주도", "제주특별자치도"),
+}
+SEARCH_REGION_CODES = {name: code for code, names in _REGION_NAMES.items() for name in names}
 _SOURCE_REF = (
     select(_SOURCE.source_item_id)
     .where(_SOURCE.festival_id == _F.festival_id, _SOURCE.source_id == SOURCE_ID)
@@ -83,15 +104,19 @@ def _filters(query: FestivalQuery, status: ColumnElement[str]) -> list[ColumnEle
         term = query.q.replace("!", "!!").replace("%", "!%").replace("_", "!_")
         pattern = f"%{term}%"
         compact_term = re.sub(r"\s+", "", query.q)
+        region_code = SEARCH_REGION_CODES.get(compact_term)
         compact_term = compact_term.replace("!", "!!").replace("%", "!%").replace("_", "!_")
         compact_pattern = f"%{compact_term}%"
-        filters.append(or_(
+        text_matches = [
             _F.title.ilike(pattern, escape="!"),
             _F.venue_name.ilike(pattern, escape="!"),
             # 챗봇/모바일 입력에서 띄어쓰기를 생략해도 DB의 공식 명칭을 찾는다.
             func.replace(_F.title, " ", "").ilike(compact_pattern, escape="!"),
             func.replace(_F.venue_name, " ", "").ilike(compact_pattern, escape="!"),
-        ))
+        ]
+        if region_code is not None:
+            text_matches.append(_F.region_code == region_code)
+        filters.append(or_(*text_matches))
     if query.date_from is not None or query.date_to is not None:
         filters.extend((_F.start_date.is_not(None), _F.end_date.is_not(None)))
     if query.date_from is not None:
@@ -124,10 +149,25 @@ async def list_festivals(query: FestivalQuery) -> FestivalPage:
         offset = (query.page - 1) * query.page_size
         items: list[FestivalListItem] = []
         if offset < total:
+            if query.q is not None or query.sort == "name":
+                status_order = case(SEARCH_STATUS_PRIORITY, value=status, else_=len(SEARCH_STATUS_PRIORITY))
+                soonest_date = case(
+                    (status == "ongoing", _F.end_date),
+                    (status != "ended", _F.start_date),
+                )
+                latest_end_date = case((status == "ended", _F.end_date))
+                order_by = (
+                    status_order.asc(),
+                    soonest_date.asc().nulls_last(),
+                    latest_end_date.desc().nulls_last(),
+                    _F.title.collate("ko-x-icu").asc(),
+                )
+            else:
+                order_by = (_SORT_ORDERS[query.sort],)
             page = await db.execute(
                 select(*_list_columns(status))
                 .where(*filters)
-                .order_by(_SORT_ORDERS[query.sort], _F.festival_id)
+                .order_by(*order_by, _F.festival_id)
                 .offset(offset)
                 .limit(query.page_size)
             )

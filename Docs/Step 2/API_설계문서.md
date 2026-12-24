@@ -413,10 +413,10 @@ Content-Type: application/json
 |---|---|---|---|---|---|---|
 | `region` | query | string | 아니요 | `ALL` | 2-1절 지역 코드 | 시·도 |
 | `date_from` / `date_to` | query | string(date) | 아니요 | null | `YYYY-MM-DD`, `date_from ≤ date_to`, 최대 366일 | 기간(겹치는 축제) |
-| `q` | query | string | 아니요 | null | 1–50자 | 이름·장소 키워드 |
+| `q` | query | string | 아니요 | null | 1–50자 | 이름·장소 키워드 또는 공백을 뺀 값이 시·도 이름(예: 강원·강원도·강원특별자치도)과 완전히 일치하는 지역 |
 | `status` | query | string | 아니요 | null | `upcoming`·`ongoing`·`ended`·`cancelled` 중 하나 이상, **쉼표로 여러 값**(예: `ongoing,upcoming`). 모르는 값이 하나라도 있으면 422 | 진행 상태 |
 | `bbox` | query | string | 아니요 | null | `minLng,minLat,maxLng,maxLat` | 지도 화면 범위 |
-| `sort` | query | string | 아니요 | `start_date` | `start_date`·`-start_date`·`name`·`distance`(`bbox` 있을 때만). `-`는 내림차순 | 정렬 |
+| `sort` | query | string | 아니요 | `start_date` | `start_date`·`-start_date`·`name`·`distance`(`bbox` 있을 때만). `-`는 내림차순 | `q`가 있거나 `sort=name`이면 진행 중 → 예정 → 종료 → 그 외(취소·날짜 미정) 순. 그룹 안에서는 진행 중은 `end_date` 오름차순, 예정은 `start_date` 오름차순, 종료는 `end_date` 내림차순, 그 외는 `start_date` 오름차순(시작일 미정은 맨 뒤). 같은 날짜끼리는 이름 가나다순(`ko-x-icu`), 이름도 같으면 `festival_id` 오름차순 |
 | `page` / `page_size` | query | int | 아니요 | 1 / 20 | page ≥ 1, page_size 1–100 | 페이지 |
 
 응답(200): `{ "items": [ { "festival_id", "name", "region_code", "venue_name", "lat", "lng", "start_date", "end_date", "event_status", "thumbnail_url", "image_credit", "source", "last_synced_at" } ], "total": 37, "page": 1, "page_size": 20 }` — `thumbnail_url`은 TourAPI `firstimage2`(작은 크기), 없으면 null(화면 기본 이미지), `image_credit`은 출처 문구(아래 4-2 이미지 규칙) — 요청마다 외부 API를 부르지 않고 수집된 DB에서 답한다. 오류: 422 `VALIDATION_ERROR`.

@@ -4,6 +4,7 @@ import re
 import secrets
 from datetime import date, datetime
 from typing import Annotated
+from unicodedata import normalize
 
 from fastapi import APIRouter, Path, Query
 
@@ -66,6 +67,20 @@ def _start_date_key(festival: FestivalDetail, descending: bool) -> tuple[bool, i
     return False, -ordinal if descending else ordinal
 
 
+def _search_order_key(festival: FestivalDetail) -> tuple[int, bool, int, str, str]:
+    status = festival.event_status
+    priorities = festival_store.SEARCH_STATUS_PRIORITY
+    sort_date = festival.end_date if status in ("ongoing", "ended") else festival.start_date
+    ordinal = sort_date.toordinal() if sort_date is not None else 0
+    return (
+        priorities.get(status, len(priorities)),
+        sort_date is None,
+        -ordinal if status == "ended" else ordinal,
+        normalize("NFC", festival.name),
+        festival.festival_id,
+    )
+
+
 @router.get("/festivals")
 async def list_festivals(query: Annotated[FestivalQuery, Query()]) -> FestivalPage:
     _validate_period(query.date_from, query.date_to)
@@ -74,6 +89,7 @@ async def list_festivals(query: Annotated[FestivalQuery, Query()]) -> FestivalPa
 
     term = query.q.casefold() if query.q is not None else ""
     compact_term = re.sub(r"\s+", "", term)
+    search_region = festival_store.SEARCH_REGION_CODES.get(compact_term)
     statuses = query.statuses
     matches = [
         festival
@@ -85,11 +101,12 @@ async def list_festivals(query: Annotated[FestivalQuery, Query()]) -> FestivalPa
             or term in (festival.venue_name or "").casefold()
             or compact_term in re.sub(r"\s+", "", festival.name.casefold())
             or compact_term in re.sub(r"\s+", "", (festival.venue_name or "").casefold())
+            or festival.region_code == search_region
         )
         and _overlaps(festival, query.date_from, query.date_to)
     ]
-    if query.sort == "name":
-        matches.sort(key=lambda festival: festival.name)
+    if query.q is not None or query.sort == "name":
+        matches.sort(key=_search_order_key)
     else:
         descending = query.sort == "-start_date"
         matches.sort(key=lambda festival: _start_date_key(festival, descending))
