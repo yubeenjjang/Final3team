@@ -584,7 +584,7 @@ class LocalRecoveryTrial:
                 self._injected_at = healing.now()
                 self._expires_at = self._injected_at + timedelta(seconds=self.duration_s)
 
-            windows = [_sample(0.52, "fault"), _sample(0.52, "fault")]
+            windows = [_sample(0.52, "fault"), _sample(0.52, "fault"), _sample(0.52, "fault")]
             cause = diagnose_latency(windows)
             if cause != "database":
                 with self._lock:
@@ -615,14 +615,30 @@ class LocalRecoveryTrial:
                             INSERT INTO public.load_simulations
                                 (simulation_id, idempotency_key, comparison_arm, scenario, concurrency,
                                  offered_requests, duration_s, unique_route_keys, cache_state, code_version, started_at)
-                            VALUES (:id, :id, 'A1', 'unique_keys', 4, 8, :duration, 4, 'cold', :cv, :started)
+                            VALUES (:id, :id, 'A1', 'unique_keys', 10, 30, :duration, 10, 'cold', :cv, :started)
                         """),
                         {"id": sim_id, "duration": self.duration_s, "cv": code_version, "started": det_at},
                     )
+                # Build 3 real 10s RouteMetricInput rows covering the 30s observation window.
+                fault_metrics = [
+                    RouteMetricInput(
+                        window_at=det_at - timedelta(seconds=30 - idx * 10),
+                        phase="fault",
+                        is_mock=True,
+                        request_count=10,
+                        completed_count=10,
+                        valid_completed_count=10,
+                        error_count=0,
+                        p95_ms=round(win.user_p95, 1),
+                        mean_ms=round(sum(win.user_ms) / len(win.user_ms), 1),
+                        upstream_p95_ms=round(win.db_p95, 1),
+                    )
+                    for idx, win in enumerate(windows)
+                ]
                 det_input = DetectionInput(
                     from_at=det_at - timedelta(seconds=30),
                     to_at=det_at,
-                    sample_count=max(30, SAMPLES * 2),
+                    sample_count=30,
                     p95_ms=round(windows[-1].user_p95, 1),
                     threshold_exceeded_for_s=30,
                     sample_status="valid",
@@ -631,8 +647,8 @@ class LocalRecoveryTrial:
                 incident_id = healing.record_detection(
                     detected_at=det_at,
                     detection=det_input,
-                    detection_rule="F-1 격리 시험 · 사용자 p95 350 ms · DB p95 250 ms 초과 2윈도우 지속",
-                    metrics=[],
+                    detection_rule="F-1 격리 시험 · 사용자 p95 350 ms · DB p95 250 ms 초과 30초(3윈도우) 지속",
+                    metrics=fault_metrics,
                     simulation_id=sim_id,
                     test_mode=True,
                     metrics_baseline={"festival_demo": self.scenario, "p95_ms": round(baseline.user_p95, 1)},

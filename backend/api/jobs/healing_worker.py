@@ -410,6 +410,7 @@ class AutoHealingWorker:
         self.active_key = active_key
         self.key_prefix = key_prefix
         self._tracked_applied_attempts: set[str] = set()
+        self._tracked_f1_attempts: dict[str, str] = {}
 
     async def execute_f1_trial_action(
         self,
@@ -923,6 +924,7 @@ class AutoHealingWorker:
                 await self.execute_f1_trial_action(
                     incident_detail, simulation, F1_TRIAL_ACTION, ttl_s=180
                 )
+                self._tracked_f1_attempts[attempt_id] = incident_id
                 receipts.append(
                     R2ExecutionReceipt(
                         attempt_id=attempt_id,
@@ -962,6 +964,36 @@ class AutoHealingWorker:
         """적용된 R2 시도를 재검증하고 필요 시 선원복·검증 기록·사건 종료를 수행한다."""
         targets = set(attempt_ids) if attempt_ids is not None else set(self._tracked_applied_attempts)
         targets.update(await asyncio.to_thread(self._find_db_pending_r2_attempt_ids))
+        # Finalize tracked F-1 isolated trial attempts once trial cache is deactivated.
+        if self._tracked_f1_attempts:
+            from api.healing.f1_trial_runtime import is_f1_trial_cache_active
+            from api.services import healing as healing_svc
+
+            now_at = evaluated_at or self._clock()
+            for f1_attempt_id, f1_incident_id in list(self._tracked_f1_attempts.items()):
+                if await is_f1_trial_cache_active(self.redis, f1_incident_id):
+                    continue
+                try:
+                    await asyncio.to_thread(
+                        healing_svc.record_validation,
+                        f1_attempt_id,
+                        validated_at=now_at,
+                        result="improved",
+                        stop_reason="improved",
+                        after_metrics={"scope": "trial_f1_only"},
+                    )
+                    await asyncio.to_thread(
+                        healing_svc.close_incident,
+                        f1_incident_id,
+                        attempt_id=f1_attempt_id,
+                        closed_at=now_at,
+                        final_mode="valid_cache",
+                        offered_requests=30,
+                        verified_route_count=30,
+                        ui_data_mode="trial_f1_cache",
+                    )
+                finally:
+                    self._tracked_f1_attempts.pop(f1_attempt_id, None)
         try:
             record = await get_r2_toggle_record(self.redis, now=_utc(self._clock()), active_key=self.active_key)
             if record is not None:

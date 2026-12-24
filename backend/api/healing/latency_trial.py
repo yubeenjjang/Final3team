@@ -1,6 +1,7 @@
 """Rule agents and a bounded, in-process fixture for the local latency trials."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Literal
@@ -69,12 +70,13 @@ def verify_latency(window: Observation, expected: Outcome, *, verify_db: bool) -
 class LatencySandbox:
     """All latency and responses belong to this fixture. No network or DB is used."""
 
-    def __init__(self, scenario: str) -> None:
+    def __init__(self, scenario: str, database_query: Callable[[float], Awaitable[Outcome]] | None = None) -> None:
         if scenario not in LATENCY_SCENARIOS:
             raise ValueError("Unsupported local latency scenario")
         self.expected = ("family_relaxed",) if scenario == "DEMO_F1" else ("격리 챗봇 응답",)
         self._is_database = scenario == "DEMO_F1"
         self._cache: Outcome | None = None
+        self._database_query = database_query if self._is_database else None
 
     @property
     def cache_ready(self) -> bool:
@@ -87,8 +89,12 @@ class LatencySandbox:
 
         async def database_probe() -> tuple[Outcome, float]:
             start = perf_counter()
-            await asyncio.sleep(db_delay)
-            return self.expected, (perf_counter() - start) * 1000
+            if self._database_query is None:
+                await asyncio.sleep(db_delay)
+                result = self.expected
+            else:
+                result = await self._database_query(delay)
+            return result, (perf_counter() - start) * 1000
 
         async def request() -> tuple[Outcome, float]:
             start = perf_counter()
