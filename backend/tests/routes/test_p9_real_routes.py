@@ -18,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Client, MockTransport, Request, Response
 
+from api.errors import ApiError
 from api.main import app
 from api.providers.kakao import KakaoClient
 from api.providers.quota import QuotaProvider
@@ -799,6 +800,143 @@ def test_P11_failed_public_preload_keeps_general_route_without_crowd_file_io(
     for dependency in (metro_catalog, bis_catalog, historical, citydata):
         dependency.assert_not_called()
     assert len(routes.kakao.queries) == 1
+
+
+def test_kakao_selection_expires_without_lookup(routes, monkeypatch):
+    monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 0.03)
+    routes.tmap.error = "temporary"
+    ready = routes.client.post(_RETURN, json=_BODY)
+    assert ready.status_code == 200 and ready.json()["provider"] == "kakao"
+    route_id = ready.json()["route_request_id"]
+    token = ready.headers[_TOKEN]
+
+    async def wait_for_expiration():
+        async with asyncio.timeout(1):
+            while route_id in routes.service._secondary_selections:
+                await asyncio.sleep(0.005)
+
+    routes.client.portal.call(wait_for_expiration)
+    assert route_id not in routes.service._secondary_selections
+    for headers, status, code in (
+        ({_TOKEN: token}, 410, "ROUTE_RESULT_EXPIRED"),
+        ({}, 401, "UNAUTHORIZED"),
+        ({_TOKEN: "rrt_WRONGTOKENSYNTHETICTEST1"}, 403, "FORBIDDEN"),
+    ):
+        response = routes.client.get(f"{_RETURN}/{route_id}", headers=headers, params={"candidate_id": "c1"})
+        assert response.status_code == status
+        assert response.json()["error"]["code"] == code
+    assert len(routes.kakao.queries) == 1
+
+
+def test_kakao_selection_expiry_in_db_mode_keeps_only_request_id(routes, monkeypatch):
+    async def check():
+        store = Mock()
+        service = real_routes.RealRouteService(store=store, now=lambda: routes.clock.now)
+        route_id = "rr_SYNTHETIC_DB"
+        token = service.return_selection_token(route_id)
+        record = service._new_record(
+            "return", ReturnRouteRequest.model_validate(_BODY), "test-key", "test-body", route_id, token,
+        )
+        result = routes.kakao.query(RouteQuery((37.5, 126.9), (37.6, 127.0), routes.clock.now))
+        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 0.02)
+        service._remember_secondary(record, result)
+        await service._secondary_selections[route_id].expiry_task
+        assert service._expired_db_secondary_ids == {route_id}
+        assert not service._secondary_selections and not service._records
+        assert store.mock_calls == []
+        for supplied, expected in ((token, 410), (None, 401), ("wrong", 403)):
+            with pytest.raises(ApiError) as exc:
+                await service.secondary_selection(route_id, supplied, "c1")
+            assert exc.value.status == expected
+        assert store.mock_calls == []
+
+    routes.client.portal.call(check)
+
+
+def test_kakao_selection_expiry_leaves_replacement(routes, monkeypatch):
+    async def check():
+        service = routes.service
+        record = service._new_record(
+            "return", ReturnRouteRequest.model_validate(_BODY), "test-key", "test-body", "rr_SYNTHETIC", "test-token",
+        )
+        result = routes.kakao.query(RouteQuery((37.5, 126.9), (37.6, 127.0), routes.clock.now))
+        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 0.02)
+        service._remember_secondary(record, result)
+        original = service._secondary_selections[record.route_id]
+        await asyncio.sleep(0)
+        first_timer = original.expiry_task
+        assert first_timer is not None
+        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 60)
+        service._remember_secondary(record, result)
+        replacement = service._secondary_selections[record.route_id]
+        await asyncio.gather(first_timer, return_exceptions=True)
+        assert original is not replacement
+        assert service._secondary_selections[record.route_id] is replacement
+        assert await service.secondary_selection(record.route_id, record.access_token, "c1") is not None
+
+    routes.client.portal.call(check)
+
+
+@pytest.mark.parametrize("shutdown", [False, True])
+def test_kakao_selection_cancels_pending_identification(routes, monkeypatch, shutdown):
+    from api.services import access_connection_points, bus_route_identity
+
+    release = Event()
+    bus_started, subway_started = Event(), Event()
+    bus_inputs, retained_legs = [], []
+    service = routes.service
+    resolve_bus = service._resolve_secondary_bus
+
+    async def capture_bus_inputs(entry, inputs):
+        bus_inputs.append(inputs)
+        await resolve_bus(entry, inputs)
+
+    def identify_bus(leg, _catalog):
+        retained_legs.append(leg)
+        bus_started.set()
+        release.wait(2)
+        return {"status": "unobserved"}
+
+    def identify_subway(*_):
+        subway_started.set()
+        release.wait(2)
+        return {"status": "unconfirmed"}
+
+    monkeypatch.setattr(service, "_resolve_secondary_bus", capture_bus_inputs)
+    monkeypatch.setattr(real_routes, "_bus_catalog_if_available", lambda *_: object())
+    monkeypatch.setattr(bus_route_identity, "identify_bus_leg", identify_bus)
+    monkeypatch.setattr(access_connection_points, "subway_entrance_points", identify_subway)
+
+    async def check():
+        record = service._new_record(
+            "return", ReturnRouteRequest.model_validate(_BODY), "test-key", "test-body", "rr_SYNTHETIC", "test-token",
+        )
+        result = routes.kakao.query(RouteQuery((37.5, 126.9), (37.6, 127.0), routes.clock.now))
+        result.candidates[0]["legs"].append({"mode": "subway", "line": "1호선",
+                                             "stops": [{"name": "가역"}, {"name": "나역"}]})
+        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 60 if shutdown else 0.3)
+        service._remember_secondary(record, result)
+        entry = service._secondary_selections[record.route_id]
+        tasks = (entry.identification_task, entry.station_task)
+        async with asyncio.timeout(0.25):
+            while not (bus_started.is_set() and subway_started.is_set()):
+                await asyncio.sleep(0.005)
+        assert retained_legs[0]["path"]
+        expiry_task = entry.expiry_task
+        assert expiry_task is not None
+        if shutdown:
+            expiry_task.cancel()
+        await asyncio.gather(expiry_task, return_exceptions=shutdown)
+        await asyncio.wait(tasks, timeout=0.1)
+        assert all(task.cancelled() for task in tasks)
+        assert entry.identification_task is entry.station_task is entry.expiry_task is None
+        assert bus_inputs == [{}] and retained_legs == [{}]
+        assert record.route_id not in service._secondary_selections
+
+    try:
+        routes.client.portal.call(check)
+    finally:
+        release.set()
 
 
 def test_P11_internal_kakao_returns_same_request_decision(routes: Routes, monkeypatch: pytest.MonkeyPatch) -> None:
