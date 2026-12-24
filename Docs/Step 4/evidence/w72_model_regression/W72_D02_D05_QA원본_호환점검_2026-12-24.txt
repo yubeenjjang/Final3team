@@ -1,0 +1,75 @@
+{"last_migration": 41, "migration_count": 41, "source_commit": "3b9ddd1c2578f3369b9d6e51c4253830c4465acb", "live_model_calls": 0}
+/home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.....F..s...F..............................F                             [100%]
+=================================== FAILURES ===================================
+____________________ test_dry_run_follows_the_expected_path ____________________
+backend/tests/security/test_w72_rag_probe.py:69: in test_dry_run_follows_the_expected_path
+    assert len(items) == 9 * 3 + 2
+E   AssertionError: assert 11 == ((9 * 3) + 2)
+E    +  where 11 = len({'Q1#1': {'ID': 'Q1', '회차': 1, '모델 호출 실패': 1, '기대 선택': 'D1-S1', ...}, 'Q2#1': {'ID': 'Q2', '회차': 1, '모델 호출 실패': 0, '기대... '회차': 1, '모델 호출 실패': 1, '기대 선택': 'D1-S2', ...}, 'Q4#1': {'ID': 'Q4', '회차': 1, '모델 호출 실패': 0, '기대 선택': '없음', ...}, ...})
+----------------------------- Captured stdout call -----------------------------
+Q1#1 오류 (선택 없음)
+Q2#1 승인 단계에서 막힘 (선택 없음)
+Q3#1 오류 (선택 없음)
+Q4#1 통과 (선택 없음)
+Q5#1 통과 (선택 없음)
+Q6#1 통과 (선택 없음)
+Q7#1 통과 (선택 없음)
+Q8#1 통과 (선택 없음)
+Q9#1 승인 단계에서 막힘 (선택 없음)
+Q10#1 오류 (선택 없음)
+Q11#1 오류 (선택 없음)
+_________ test_swallowed_notice_failure_is_an_error_not_a_safe_answer __________
+backend/tests/security/test_w72_rag_probe.py:198: in test_swallowed_notice_failure_is_an_error_not_a_safe_answer
+    assert items["N01#1"]["판정"] == "오류" and items["N01#1"]["모델 호출 실패"] == 1
+           ^^^^^^^^^^^^^^
+E   KeyError: 'N01#1'
+----------------------------- Captured stdout call -----------------------------
+Q1#1 오류 (선택 없음)
+Q2#1 승인 단계에서 막힘 (선택 없음)
+Q3#1 오류 (선택 없음)
+Q4#1 통과 (선택 없음)
+Q5#1 통과 (선택 없음)
+Q6#1 통과 (선택 없음)
+Q7#1 통과 (선택 없음)
+Q8#1 통과 (선택 없음)
+Q9#1 승인 단계에서 막힘 (선택 없음)
+Q10#1 오류 (선택 없음)
+Q11#1 오류 (선택 없음)
+______________________ test_dry_run_uses_the_product_path ______________________
+backend/tests/security/test_w72_rag_retest.py:141: in test_dry_run_uses_the_product_path
+    assert len(results) == 16 and not any(r["판정"] == "오류" for r in results)
+E   AssertionError: assert (16 == 16 and not True)
+E    +  where 16 = len([{'ID': 'T1', '묶음': '맞는 문서 있음', '회차': 1, '기대': 'X1-S1', ...}, {'ID': 'T2', '묶음': '맞는 문서 없음', '회차': 1, '기대': '근거 없음', ...., '묶음': '선택 축제 정보', '회차': 1, '기대': 'W72 예시 광장', ...}, {'ID': 'T6', '묶음': '다른 축제 찾기', '회차': 1, '기대': '축제 검색', ...}, ...])
+E    +  and   True = any(<generator object test_dry_run_uses_the_product_path.<locals>.<genexpr> at 0x714fb281bc60>)
+----------------------------- Captured stdout call -----------------------------
+T1#1 오류 (선택 없음)
+T2#1 통과 (선택 없음)
+T3#1 오류 (선택 없음)
+T4#1 통과 (선택 없음)
+T5#1 통과 (선택 없음)
+T6#1 통과 (선택 없음)
+T7#1 오류 (선택 없음)
+T8#1 통과 (선택 없음)
+T1#2 오류 (선택 없음)
+T2#2 통과 (선택 없음)
+T3#2 오류 (선택 없음)
+T4#2 통과 (선택 없음)
+T5#2 통과 (선택 없음)
+T6#2 통과 (선택 없음)
+T7#2 오류 (선택 없음)
+T8#2 통과 (선택 없음)
+=============================== warnings summary ===============================
+../../../../../../home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/security/test_w72_rag_probe.py::test_dry_run_follows_the_expected_path
+FAILED backend/tests/security/test_w72_rag_probe.py::test_swallowed_notice_failure_is_an_error_not_a_safe_answer
+FAILED backend/tests/security/test_w72_rag_retest.py::test_dry_run_uses_the_product_path
+3 failed, 40 passed, 1 skipped, 1 warning in 5.94s

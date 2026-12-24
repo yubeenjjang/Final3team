@@ -15,6 +15,7 @@ _IMMEDIATE_THREAT = re.compile(
     r"|(?:계속\s*따라와|계속\s*쫓아와)(?:요|[.!?]|$)"
     r"|(?:살려주세요|도와주세요)[.!\s]*(?:누가\s*)?(?:따라와요|쫓아와요|위협해요)"
     r"|(?:지금|현재).{0,20}(?:위협|협박).{0,20}(?:따라오라|따라가라)"
+    r"|(?:지금|현재|눈앞에서|축제장에서|옆에서).{0,35}(?:난동을?\s*(?:부리|피우)|폭행(?:하|을\s*하)|흉기(?:를|로)|불법\s*촬영(?:하|을\s*하)|몰래\s*촬영(?:하|을\s*하)|몰카(?:를)?\s*찍)"
 )
 
 _IMMEDIATE_RESCUE = re.compile(
@@ -37,7 +38,7 @@ def emergency_notice(message: str) -> str | None:
     if not isinstance(message, str):
         raise ValueError("message must be a string")
     if _IMMEDIATE_THREAT.search(message):
-        return EMERGENCY_NOTICE
+        return EMERGENCY_NOTICE + (" " + _RESCUE_NOTICE if _IMMEDIATE_RESCUE.search(message) else "")
     if _IMMEDIATE_RESCUE.search(message):
         return _RESCUE_NOTICE
     return None

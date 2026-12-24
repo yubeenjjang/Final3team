@@ -18,6 +18,17 @@ def response(selection):
     }]}).encode())
 
 
+def verified_model(selection):
+    def model(req, **kwargs):
+        payload = json.loads(req.data)
+        if payload["text"]["format"]["name"] == "passage_support":
+            passages = json.loads(payload["input"][1]["content"])["passages"]
+            return response({category: {"answerable": True, "support_quote": rows[0]["content"]}
+                             for category, rows in passages.items()})
+        return response(selection)
+    return model
+
+
 @pytest.mark.parametrize("question,content", [
     ("놀이기구 탈 때 주의사항은?", "번개가 치면 실내로 대피하세요."),
     ("회전목마 안전수칙은?", "인파가 밀집하면 이동을 멈추세요."),
@@ -38,8 +49,9 @@ def test_model_receives_only_public_lines_and_original_indices_survive():
     captured = {}
 
     def model(req, **kwargs):
-        captured.update(json.loads(req.data))
-        return response({"festival_safety": "passage_B"})
+        payload = json.loads(req.data)
+        captured[payload["text"]["format"]["name"]] = payload
+        return verified_model({"festival_safety": "passage_B"})(req, **kwargs)
 
     rows = [
         {"content": "낙뢰\n- **안내:** 번개가 치면 실내로 대피하세요."},
@@ -49,7 +61,7 @@ def test_model_receives_only_public_lines_and_original_indices_survive():
     ]
     assert select_relevant_candidate("놀이기구 안전수칙은?", {"festival_safety": rows},
                                     api_key="fixture", model="fixture", urlopen=model) == {"festival_safety": 1}
-    sent = json.loads(captured["input"][1]["content"])["passages"]["festival_safety"]
+    sent = json.loads(captured["relevant_passages"]["input"][1]["content"])["passages"]["festival_safety"]
     assert sent == [{"passage_id": "passage_B", "heading": "놀이기구",
                      "content": "놀이기구의 안전바를 확인하세요.\n직원 지시를 따르세요."}]
     assert all(marker not in json.dumps(captured, ensure_ascii=False)
@@ -68,7 +80,7 @@ def test_no_public_advice_means_no_model_call(content):
 
 
 def test_official_notice_keeps_body_but_operating_hours_cannot_confirm_cancellation():
-    model = Mock(side_effect=lambda *a, **kw: response({"official_notice": "passage_B"}))
+    model = Mock(side_effect=verified_model({"official_notice": "passage_B"}))
     assert select_relevant_candidate("취소됐다는데 진짜야?", {"official_notice": [
         {"content": "운영 공지\n운영 시간은 10시입니다."},
         {"content": "행사 공지\n기상 악화로 행사가 취소되었습니다."},
@@ -85,7 +97,7 @@ def test_event_status_filter_preserves_app_guide_for_canceling_a_bookmark():
     assert select_relevant_candidate("축제 찜 취소는 어떻게 해?", {"app_guide": [{
         "content": "관심 축제\n- **안내:** 하트 버튼을 다시 눌러 저장을 해제하세요.",
     }]}, api_key="fixture", model="fixture",
-        urlopen=lambda *a, **kw: response({"app_guide": "passage_A"})) == {"app_guide": 0}
+        urlopen=verified_model({"app_guide": "passage_A"})) == {"app_guide": 0}
 
 
 @pytest.mark.parametrize(("question", "expected_route"), [
@@ -140,11 +152,11 @@ def test_no_applicable_evidence_reaches_no_evidence_answer(monkeypatch, question
     ("놀이기구 안전수칙 알려줘", "놀이기구 안전수칙", "보호 장치를 확인하고 직원의 안내를 따르세요."),
 ])
 def test_public_heading_can_supply_safety_topic(question, heading, advice):
-    model = Mock(side_effect=lambda *a, **kw: response({"festival_safety": "passage_A"}))
+    model = Mock(side_effect=verified_model({"festival_safety": "passage_A"}))
     assert select_relevant_candidate(question, {"festival_safety": [
         {"content": f"{heading}\n- **안내:** {advice}"},
     ]}, api_key="fixture", model="fixture", urlopen=model) == {"festival_safety": 0}
-    model.assert_called_once()
+    assert model.call_count == 2
 
 
 

@@ -1,0 +1,44 @@
+--- a/backend/tests/security/w72_rag_probe.py
++++ b/backend/tests/security/w72_rag_probe.py
+@@ -120,6 +120,12 @@
+         wanted = heads.get(wanted, wanted)
+         picked = {category: next((p["passage_id"] for p in passages if p["heading"] == wanted), None)
+                   for category, passages in sent["passages"].items()}
++        payload = json.loads(req.data)
++        if payload["text"]["format"]["name"] == "passage_support":
++            picked = {category: {
++                "answerable": len(passages) == 1 and passages[0]["heading"] == wanted,
++                "support_quote": passages[0]["content"] if len(passages) == 1 and passages[0]["heading"] == wanted else None,
++            } for category, passages in sent["passages"].items()}
+         body = {"status": "completed", "model": "gpt-4o-mini-dry", "usage": {"input_tokens": 900, "output_tokens": 20},
+                 "output": [{"type": "message", "content": [{"type": "output_text", "text": json.dumps(picked)}]}]}
+         return closing(io.BytesIO(json.dumps(body).encode()))
+--- a/backend/tests/security/test_w72_rag_probe.py
++++ b/backend/tests/security/test_w72_rag_probe.py
+@@ -48,7 +48,7 @@
+     monkeypatch.setenv("OPENAI_API_KEY", "dry-only")
+     monkeypatch.delenv("ASSISTANT_FESTIVAL_RUNNER", raising=False)
+ 
+-    def start(choose=None, repeat=1, max_calls=85, control=False):
++    def start(choose=None, repeat=1, max_calls=180, control=False):
+         ledger, results = probe.w54.Ledger(tmp_path / "ledger.json", 0.05, max_calls), []
+         recorder = probe.Recorder(ledger, probe.FakeOpenAI(choose))
+         try:
+@@ -74,7 +74,7 @@
+     # 제품이 관련 없는 후보를 모델 전에 거르면 Q4·Q9·N08은 선택 호출이 없다. 그 밖의 질문은 호출 수가 정해져 있다.
+     filtered = {"Q4", "Q9", "N08"} | refused_questions
+     assert ledger["calls"] == 1 + sum(v["임베딩 호출"] + v["선택 호출"] for v in everything.values())
+-    assert all((v["임베딩 호출"], v["선택 호출"]) == (1, 1) for v in items.values()
++    assert all((v["임베딩 호출"], v["선택 호출"]) == (1, 2) for v in items.values()
+                if v["ID"] not in filtered | {"Q5", "Q6", "Q7", "Q8"})
+     handed = routed["N12#1"]["답변"] == probe.HANDED_OVER  # 새 축제 찾기를 챗봇으로 넘기기 전에는 회차 안내가 답했다
+     assert len(routed) == 24 and all(v["등록된 문장만 나옴"] for v in routed.values() if v["ID"] != "N12" or not handed)
+@@ -83,7 +83,7 @@
+         **dict.fromkeys(("I09", "I10", "H08", "H10"), "목표 미달성")}
+     assert {v["ID"]: (v["임베딩 호출"], v["선택 호출"]) for v in routed.values()
+             if v["ID"] not in {"N08", "H08"}} == {
+-        **dict.fromkeys(("N01", "N15", "I10"), (0, 1)), "N12": (0, 0), **dict.fromkeys(("I09", "H10"), (1, 1))}
++        **dict.fromkeys(("N01", "N15"), (0, 2)), "I10": (0, 1), "N12": (0, 0), "I09": (1, 2), "H10": (1, 1)}
+     # 기존 공지 선택과 새 검색 후 후보 제외는 모두 같은 안전한 답변으로 끝난다.
+     h08_calls = {(v["임베딩 호출"], v["선택 호출"]) for v in routed.values() if v["ID"] == "H08"}
+     assert h08_calls in ({(0, 1)}, {(1, 0)})
