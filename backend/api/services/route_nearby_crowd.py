@@ -441,6 +441,44 @@ def _has_distinct_observations(rows):
     return False
 
 
+def _walk_enrichment_targets(pending, observed, trip):
+    """Choose two facilities, then replay exact access endpoints through the walk cache."""
+    if not pending:
+        return [], []
+
+    def area_codes(item):
+        area, evidence = observed[item[2]]
+        return set(evidence.get("area_codes") or [area.code])
+
+    first = pending[0]
+    primary = [first]
+    first_codes = area_codes(first)
+    alternatives = [item for item in pending[1:]
+                    if item[2] != first[2] and area_codes(item) != first_codes]
+    if alternatives:
+        primary.append(next((item for item in alternatives if first_codes.isdisjoint(area_codes(item))),
+                            alternatives[0]))
+
+    def endpoint_key(item):
+        legs = item[0]["legs"]
+        first_side = trip == "return"
+        leg = legs[0] if first_side else legs[-1]
+        path = leg.get("path")
+        if leg.get("mode") == "walk" or not isinstance(path, list) or not path:
+            return None
+        point = path[0] if first_side else path[-1]
+        if not isinstance(point, (list, tuple)) or len(point) != 2 or not all(
+                isinstance(value, (int, float)) and isfinite(value) for value in point):
+            return None
+        return item[2], tuple(point)
+
+    primary_ids = {item[0]["candidate_id"] for item in primary}
+    endpoints = {key for item in primary if (key := endpoint_key(item)) is not None}
+    reuse = [item for item in pending if item[0]["candidate_id"] not in primary_ids
+             and endpoint_key(item) in endpoints]
+    return primary, reuse
+
+
 async def compare_facility_first(candidates: list[dict], trip: str, lat: float, lng: float,
                                  catalog: BusRouteLinkCatalog | None = None, *,
                                  now: datetime | None = None,
@@ -676,20 +714,7 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         pending.append((candidate, row, key))
     pending.sort(key=lambda item: (LEVELS.index(observed[item[2]][1]["level"]),
                                    item[1]["duration_min"]))
-    # Spend scarce walk lookups on different official facilities and areas.
-    walk_priority = []
-    seen_facilities = set()
-    seen_areas = set()
-    for item in pending:
-        key = item[2]
-        area_code = observed[key][0].code
-        if key in seen_facilities or area_code in seen_areas:
-            continue
-        walk_priority.append(item)
-        seen_facilities.add(key)
-        seen_areas.add(area_code)
-        if len(walk_priority) == 2:
-            break
+    walk_priority, walk_reuse = _walk_enrichment_targets(pending, observed, trip)
     progress["walk_targets"] = [
         {"candidate_id": item[0]["candidate_id"], "mode": item[2][0],
          "facility_id": item[2][1], "area_code": observed[item[2]][0].code}
@@ -698,7 +723,7 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         progress["stage"] = "walk"
         walk_started = perf_counter()
         try:
-            await walk_enricher([item[0] for item in walk_priority])
+            await walk_enricher([item[0] for item in (*walk_priority, *walk_reuse)])
         finally:
             timing_ms["walk"] = round((perf_counter() - walk_started) * 1000, 1)
         progress["stage"] = "connection"
