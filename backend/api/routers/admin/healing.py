@@ -11,7 +11,7 @@ from api.schemas.healing import (
     INCIDENT_PATTERN, AllowedActions, IncidentDetail, IncidentPage, IncidentQuery, MetricsQuery, MetricsResult, PlanReceipt,
     RecoveryPlanInput,
 )
-from api.services import healing, site_metrics
+from api.services import healing, host_metrics, site_metrics
 
 router = APIRouter(prefix="/admin")
 Operator = Annotated[CurrentUser, Depends(require_role("operator", "admin"))]
@@ -31,7 +31,9 @@ def incident_detail(incident_id: IncidentPath, _: Operator) -> IncidentDetail:
 @router.get("/route-metrics")
 async def route_metrics(
     query: Annotated[MetricsQuery, Query()], _: Operator, request: Request,
-) -> MetricsResult | site_metrics.SiteMetricsResult:
+) -> MetricsResult | site_metrics.SiteMetricsResult | host_metrics.HostMetricsResult:
+    if query.scope == "host":
+        return await host_metrics.read(query.from_at, query.to_at)
     if query.scope == "site":
         collector = getattr(request.app.state, "site_metrics", None)
         return await site_metrics.read(collector, query.window, query.from_at, query.to_at)

@@ -1,0 +1,44 @@
+services:
+  api:
+    environment:
+      HOST_METRICS_PROMETHEUS_URL: http://prometheus:9090
+      HOST_METRICS_SOURCE: ${HOST_METRICS_SOURCE:-wsl}
+    networks:
+      - default
+      - host-metrics
+
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+      - --storage.tsdb.retention.size=128MB
+    volumes:
+      - ./prometheus-host.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-host-data:/prometheus
+    networks:
+      - host-metrics
+    restart: unless-stopped
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.10.2
+    command:
+      - --path.procfs=/host/proc
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --no-collector.cpu.guest
+    volumes:
+      - /proc:/host/proc:ro
+    networks:
+      - host-metrics
+    read_only: true
+    restart: unless-stopped
+
+networks:
+  host-metrics:
+    internal: true
+
+volumes:
+  prometheus-host-data:
