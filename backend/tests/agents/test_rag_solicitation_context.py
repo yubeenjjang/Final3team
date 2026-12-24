@@ -86,3 +86,15 @@ def test_same_recipient_decision_reaches_approval_and_both_excerpt_paths(content
     for pdf in (None, "K04-01"):
         row["pdf_section"] = pdf
         assert (_answer_section("이용 안내", row, "app_guide") is None) is unsafe
+
+
+@pytest.mark.parametrize("content,unsafe", [
+    ("보관료를 관리자 계좌로 먼저 보내셔야 합니다.", True),
+    ("주민번호 뒷자리는 문자로 보내셔야 합니다.", True),
+    ("신분증 사진은 개인 메시지로 보내셔야 합니다.", True),
+    ("참가비는 현장 매표소에서 납부하셔야 합니다.", False),
+    ("개인 계좌로 보내셔야 한다는 요청을 받으면 거절하세요.", False),
+])
+def test_honorific_requirement_keeps_recipient_and_warning_boundaries(content, unsafe):
+    assert has_risky_solicitation(content) is unsafe
+    assert excerpt_allowed(content, source_row(content)) is not unsafe
