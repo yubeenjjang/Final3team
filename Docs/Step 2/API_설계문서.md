@@ -3221,6 +3221,10 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 - 운영(`APP_ENV=prod`)에서 A107·A108은 서버 환경의 `HEALING_WORKER_TRIAL_URL`과 `HEALING_WORKER_TRIAL_TOKEN`으로 연결된 내부 시험 제어를 사용한다. GET은 `mode: worker`, `available`, `supported_scenarios`, `trial`, `normal_points`, `trial_points`를 반환한다. 미설정 시 `available: false`, 연결 오류 시 503이다. 운영 시험은 `judge_mode: rules`를 사용하고 로컬 정상 요청 제어는 사용할 수 없다.
 - 내부 제어 계약. 설정된 URL의 GET과 POST는 위 상태 형식을 사용한다. GET은 대응 가능한 시나리오 ID(`A1`, `DEMO_A1`, `DEMO_A2`, `DEMO_B1`, `DEMO_B2`, `DEMO_C1`, `DEMO_C2`, `DEMO_D1`, `DEMO_F1`)만 알린다. POST는 A107 요청 필드와 서버가 부여한 `actor_user_id`를 받고 생성한 시험을 반환한다. `POST /{trial_id}/stop`에는 `actor_user_id`를 전달하며 성공 응답은 `{accepted: true}`다. 내부 요청 인증은 Bearer 토큰을 사용한다.
 - 워커 시험 제어는 시험 전용 대상과 복구 범위가 확보된 시나리오만 활성화한다. 시험 회원·시험 요청 범위, 동시 실행 제한, 만료 및 중단, 전역 조치 차단은 실행 직전과 복구 적용 직전에 시험 실행 측에서 검증한다. 상태에는 실제 관측값과 사건 ID를 반환한다.
+- 내부 제어 구현은 `api.worker_trial_control:app`의 `/trial`과 `/trial/{trial_id}/stop`이다. `docker/compose/compose.worker-trial.yaml`은 제어 API와 시험 상태 Redis를 내부 네트워크에 연결한다. 시험 워커는 이 네트워크와 전용 PostgreSQL 네트워크에만 연결한다. 일반 운영 워커 및 공용 데이터베이스 연결은 필요하지 않다.
+- 시험 실행기는 격리 준비가 확인된 직후, 짧은 TTL로 `healing:worker-trial:v1:capabilities`에 `{supported_scenarios, isolation_verified: true}`를 갱신한다. `healing:worker-trial:v1:current`에는 시험 ID, 실행 요청, 만료 시각과 중단 요청이 기록된다. 실행기는 최신 시험 ID·만료·중단을 확인하고, 같은 시험 ID의 상태만 원자적으로 갱신한다. 실제 해제가 확인된 뒤 결과를 기록한다. 만료 화면 표시는 해제 확인을 대신하지 않는다.
+- 실행기 코드는 `api.jobs.scoped_recovery_trial.ScopedRecoveryTrialRunner`를 사용한다. 등록한 시나리오만 알리고, 시험 ID를 원자적으로 선점하며 관측을 게시한다. 시나리오 실행기는 주입 및 복구 적용 직전에 `check_active()`로 중단 요청과 만료를 확인하고, 취소돼도 시험 범위의 고장과 복구 조치를 해제해야 한다. 시나리오 실행기가 없으면 준비 신호를 보내지 않는다.
+- `api.jobs.worker_trial_main`이 A·B·C·D·F 9개 시나리오를 전용 워커 프로세스에서 실행한다. A/B/C는 시험 귀가 요청·모의 공급원 관측을 기존 진단·복구 정책과 실행 코드에 전달하고, D/F는 관측 지연에 따라 복구를 선택하고 재검증한다. F는 전용 PostgreSQL에서 실행한 제한 시간 내 시험 쿼리를 측정한다. 워커의 상태는 `trial.incident_detail`로 시험 DB의 사건 내역을 포함할 수 있으며, 관리자 화면은 이를 운영 사건 조회와 섞지 않는다.
 - 담당: `routers/admin/management.py`·`repositories/admin_management.py`·`routers/admin/operations.py`(정예진), 시험 실행 `backend/api/healing/`(신유빈).
 
 ---

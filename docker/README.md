@@ -128,3 +128,22 @@ NOL_RESTORE=0 ./docker/start.sh                                         # 비어
 - `docker compose down -v`·`docker volume rm nol-db` 금지 — DB가 지워집니다.
 
 > 기존 `infra/deployment/`(Compose 초안·AWS 계획)는 그대로 둡니다. `nol-backend`는 `infra/deployment/set_role_passwords.py`를 이미지에 넣어 씁니다.
+
+## AWS 관리자 Auto-Healing 시험 구성
+
+`docker/compose/compose.worker-trial.yaml`을 운영에서 사용 중인 Compose 목록에 마지막으로 추가합니다.
+운영 API는 `APP_ENV=prod`에서 내부 제어 API를 사용합니다.
+제어 API, 전용 워커, 전용 PostgreSQL과 Redis에는 호스트 포트를 열지 않습니다.
+전용 워커는 도커 내부 네트워크에서 모의 공급원과 시험 데이터만 사용합니다.
+
+권한을 제한한 런타임 환경 파일에 `HEALING_WORKER_TRIAL_TOKEN`,
+`HEALING_TRIAL_DB_ADMIN_PASSWORD`, `HEALING_TRIAL_DB_USER_PASSWORD`,
+`HEALING_TRIAL_DB_SERVICE_PASSWORD`에 각각 생성한 값을 설정합니다.
+DB 관리자 비밀번호는 마이그레이션 DSN에도 들어가므로 URL 안전 문자로 생성합니다.
+시험 DB 경로로만 마이그레이션하는 서비스와 계정 초기화 서비스가 먼저 완료돼야 합니다.
+
+새 백엔드 이미지와 프론트엔드 이미지를 준비한 후, 적용 전 기존 Compose 파일들과 이 오버레이를
+함께 전달해 `config --quiet`로 확인합니다.
+시험 서비스를 시작하고 API와 프론트에 새 이미지를 적용하면, 워커가 준비 상태를 보고한 뒤 관리자
+Auto-Healing 탭에서 시험을 시작할 수 있습니다. 운영 작업의 대기열과 사건 및 시험 기록은 각각의
+데이터베이스와 Redis에 저장됩니다.

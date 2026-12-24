@@ -131,6 +131,7 @@ type TrialState = {
   available: boolean;
   model_available: boolean;
   mode?: "worker";
+  allowed_scenarios?: string[];
   supported_scenarios?: (keyof typeof demoTypes)[];
   traffic_active?: boolean;
   traffic_failed?: boolean;
@@ -142,6 +143,7 @@ type TrialState = {
     scenario: keyof typeof faultTypes;
     judge_mode: "rules" | "model";
     incident_id: string | null;
+    incident_detail?: IncidentDetails;
     observed_windows: number;
     required_windows: number;
     validation_windows: number;
@@ -296,18 +298,24 @@ function LocalRecoveryTrialCard() {
   const [retainedTrialData, setRetainedTrialData] = useState<TrialState>();
   useEffect(() => { if (trialData) setRetainedTrialData(trialData); }, [trialData]);
   const monitoring = trialData ?? retainedTrialData;
-  const workerTrial = monitoring?.mode === "worker";
-  const scenarioAvailable = !workerTrial || monitoring?.supported_scenarios?.some(value => value === scenario);
+  const liveWorkerTrial = monitoring?.allowed_scenarios !== undefined;
+  const isolatedWorkerTrial = monitoring?.mode === "worker" && !liveWorkerTrial;
+  const workerTrial = liveWorkerTrial || isolatedWorkerTrial;
+  const allowedScenarios = monitoring?.allowed_scenarios
+    ?? (isolatedWorkerTrial ? monitoring?.supported_scenarios ?? [] : Object.keys(demoTypes));
+  const scenarioAvailable = allowedScenarios.includes(scenario);
+  const canStart = trialData?.available === true && scenarioAvailable;
   const latestTrial = monitoring?.trial;
   const trial = startedTrial && latestTrial?.trial_id !== startedTrial.trial_id
     ? startedTrial
     : latestTrial?.trial_id !== hiddenTrialId ? latestTrial : undefined;
   const displayedScenario = trial?.scenario ?? scenario;
   const detail = useAdminResource<IncidentDetails>(
-    trial?.incident_id ? "/admin/incidents/" + encodeURIComponent(trial.incident_id) : null,
+    !isolatedWorkerTrial && trial?.incident_id ? "/admin/incidents/" + encodeURIComponent(trial.incident_id) : null,
     undefined, 1200,
   );
-  const incident = detail.result?.data?.incident_id === trial?.incident_id ? detail.result?.data : undefined;
+  const incident = isolatedWorkerTrial ? trial?.incident_detail
+    : detail.result?.data?.incident_id === trial?.incident_id ? detail.result?.data : undefined;
   const [duration, setDuration] = useState(180);
   const [flow, setFlow] = useState<keyof typeof trialFlows>("full");
   const [busy, setBusy] = useState(false);
@@ -315,7 +323,8 @@ function LocalRecoveryTrialCard() {
   const [error, setError] = useState("");
   const trafficActive = monitoring?.traffic_active ?? false;
   const [selectedView, setMonitorView] = useState<"live" | "trial">();
-  const monitorView = monitoring?.available ? selectedView ?? "trial" : "live";
+  const showTrialMonitoring = Boolean(monitoring?.available || trial?.status === "running");
+  const monitorView = showTrialMonitoring ? selectedView ?? "trial" : "live";
   const [trafficBusy, setTrafficBusy] = useState(false);
   async function toggleTraffic() {
     setTrafficBusy(true);
@@ -379,7 +388,9 @@ function LocalRecoveryTrialCard() {
     : trial?.latency_verified ? "정상 운영"
     : incident?.final_mode === "normal_recovered" ? "장애 후 정상화"
     : incident?.final_mode ? label(incident.final_mode, outcomes)
-    : trial?.release_reason ? releaseLabels[trial.release_reason] : "결과 대기 중";
+    : trial?.release_reason ? releaseLabels[trial.release_reason]
+    : trial?.status === "expired" ? "시간 만료 · 장애 해제 확인 대기"
+    : "결과 대기 중";
   const restored = incident?.final_mode === "normal_recovered" || Boolean(trial?.warning_cleared || trial?.latency_verified);
   const detectedAt = incident?.detected_at ?? trial?.latency_events?.find(event => event.note === "detected")?.at;
   const completedSeconds = completedAt && detectedAt
@@ -494,7 +505,7 @@ function LocalRecoveryTrialCard() {
   const trialEnd = completedAt && !followTrialClock
     ? new Date(Math.min(currentTime, Date.parse(completedAt) + (latencyTrial ? 0 : 12000))).toISOString()
     : new Date().toISOString();
-  const switchView = monitoring?.available && <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" aria-label="모니터링 데이터 선택">
+  const switchView = showTrialMonitoring && <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" aria-label="모니터링 데이터 선택">
     {([{ mode: "live", name: "운영" }, { mode: "trial", name: workerTrial ? "AWS 워커 시험" : "격리 시험" }] as const).map(({ mode, name }) =>
       <button key={mode} type="button" aria-pressed={monitorView === mode} onClick={() => setMonitorView(mode)}
         className="rounded-md px-2.5 py-1 text-xs font-bold text-slate-600 aria-pressed:bg-slate-800 aria-pressed:text-white">{name}</button>)}
@@ -533,7 +544,7 @@ function LocalRecoveryTrialCard() {
 
 
   async function perform(action: "start" | "stop") {
-    if (action === "start" && (!scenario || !scenarioAvailable || running || busy || modelUnavailable)) return;
+    if (action === "start" && (!canStart || running || busy || modelUnavailable)) return;
     setBusy(true);
     setError("");
     try {
@@ -555,7 +566,7 @@ function LocalRecoveryTrialCard() {
 
   return (
     <div className="space-y-3" aria-label="실시간 복구 현황">
-      {monitorView === "live" ? <LiveMonitoring controls={switchView} /> : monitoring?.available && <ServiceMonitoringCharts
+      {monitorView === "live" ? <LiveMonitoring controls={switchView} /> : monitoring && <ServiceMonitoringCharts
         key={trial?.trial_id ?? "normal"}
         title={workerTrial ? "AWS 워커 시험 지표" : "격리 시험 지표 · 모의 공급원"}
         windowSeconds={latencyTrial ? latencyBucketSeconds : trafficBucketSeconds}
@@ -601,17 +612,17 @@ function LocalRecoveryTrialCard() {
           <h2 className="flex items-center gap-2 text-base font-extrabold"><Settings2 size={18} className="text-slate-500" />장애 주입 제어</h2>
           <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{workerTrial ? "AWS 워커 시험" : "격리 시험 환경"}</span>
         </div>
-        <ResourceView {...trialResource}>{({ available }) => available ? (
+        <ResourceView {...trialResource}>{({ available }) => available || running ? (
           <div className="flex flex-wrap items-end gap-2.5">
             <label className="grid gap-1 text-sm font-semibold">장애 유형
-              <select className={inputClass} disabled={busy || running} value={running ? displayedScenario : scenario}
+              <select className={inputClass} disabled={busy || running} value={running ? displayedScenario : scenarioAvailable ? scenario : ""}
                 onChange={event => {
                   setScenario(event.target.value as keyof typeof faultTypes | "");
                   setStartedTrial(null);
                 }}>
                 <option value="" disabled>장애 유형을 선택하세요</option>
                 {Object.entries(demoTypes).map(([value, title]) => {
-                  const supported = !workerTrial || monitoring?.supported_scenarios?.some(item => item === value);
+                  const supported = allowedScenarios.includes(value);
                   return <option key={value} value={value} disabled={!supported}>{title}{supported ? "" : " (연결 대기)"}</option>;
                 })}
 
@@ -633,7 +644,7 @@ function LocalRecoveryTrialCard() {
               </select>
             </label>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={buttonClass + " inline-flex items-center gap-2"} disabled={busy || running || !scenario || !scenarioAvailable || modelUnavailable}
+              <button type="button" className={buttonClass + " inline-flex items-center gap-2"} disabled={busy || running || !canStart || modelUnavailable}
                 aria-describedby={modelUnavailable && !running ? "trial-model-unavailable" : undefined}
                 onClick={() => void perform("start")}><Play size={15} fill="currentColor" aria-hidden="true" />장애 주입 시작</button>
               {modelUnavailable && !running && <p id="trial-model-unavailable" className="w-full text-sm text-amber-800">

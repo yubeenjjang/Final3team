@@ -1,0 +1,112 @@
+# Optional private control plane for the AWS Auto-Healing trial runner.
+x-trial-db-roles: &trial-db-roles
+  DB_USER_USERNAME: noldaga_app
+  DB_USER_PASSWORD: ${HEALING_TRIAL_DB_USER_PASSWORD:?Trial user password required}
+  DB_SERVICE_USERNAME: noldaga_service
+  DB_SERVICE_PASSWORD: ${HEALING_TRIAL_DB_SERVICE_PASSWORD:?Trial service password required}
+
+x-trial-migration: &trial-migration
+  DB_MIGRATION_DSN: postgresql://postgres:${HEALING_TRIAL_DB_ADMIN_PASSWORD:?Trial database admin password required}@db:5432/noldaga_worker_trial
+
+services:
+  api:
+    environment:
+      HEALING_WORKER_TRIAL_URL: http://worker-trial-control:8000/trial
+      HEALING_WORKER_TRIAL_TOKEN: ${HEALING_WORKER_TRIAL_TOKEN:?Trial controller token required}
+    networks:
+      - default
+      - worker-trial
+
+  worker-trial-control:
+    image: nol-backend:${BACKEND_VERSION:-latest}
+    command: ["uvicorn", "api.worker_trial_control:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      REDIS_URL: redis://worker-trial-redis:6379/0
+      HEALING_WORKER_TRIAL_TOKEN: ${HEALING_WORKER_TRIAL_TOKEN:?Trial controller token required}
+    healthcheck:
+      disable: true
+    networks:
+      - worker-trial
+    restart: unless-stopped
+
+  worker-trial-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - worker-trial
+    restart: unless-stopped
+
+  worker-trial-db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: noldaga_worker_trial
+      POSTGRES_PASSWORD: ${HEALING_TRIAL_DB_ADMIN_PASSWORD:?Trial database admin password required}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "noldaga_worker_trial"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    volumes:
+      - worker-trial-db:/var/lib/postgresql/data
+    networks:
+      worker-trial-data:
+        aliases: [db]
+    restart: unless-stopped
+
+  worker-trial-migrate:
+    image: nol-backend:${BACKEND_VERSION:-latest}
+    working_dir: /app
+    command: ["python", "-m", "backend.shared.db.migrate"]
+    environment: *trial-migration
+    healthcheck:
+      disable: true
+    networks: [worker-trial-data]
+    depends_on:
+      worker-trial-db:
+        condition: service_healthy
+
+  worker-trial-roles:
+    image: nol-backend:${BACKEND_VERSION:-latest}
+    working_dir: /app
+    command: ["python", "infra/deployment/set_role_passwords.py"]
+    environment:
+      <<: [*trial-migration, *trial-db-roles]
+    healthcheck:
+      disable: true
+    networks: [worker-trial-data]
+    depends_on:
+      worker-trial-migrate:
+        condition: service_completed_successfully
+
+  worker-trial:
+    image: nol-backend:${BACKEND_VERSION:-latest}
+    command: ["python", "-m", "api.jobs.worker_trial_main"]
+    environment:
+      <<: *trial-db-roles
+      APP_ENV: local
+      HEALING_LAB_ENABLED: "true"
+      ROUTE_PROVIDER: mock
+      FESTIVAL_DATA: mock
+      ASSISTANT_PROVIDER: mock
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: noldaga_worker_trial
+      REDIS_URL: redis://worker-trial-redis:6379/0
+    healthcheck:
+      disable: true
+    networks: [worker-trial, worker-trial-data]
+    depends_on:
+      worker-trial-roles:
+        condition: service_completed_successfully
+      worker-trial-redis:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  worker-trial-db:
+
+networks:
+  worker-trial-data:
+    internal: true
+  worker-trial:
+    internal: true

@@ -5,7 +5,7 @@ import logging
 import os
 from functools import partial
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from threading import Event, Lock
@@ -160,6 +160,8 @@ class LocalRecoveryTrial:
     telemetry: TrialTelemetry = field(default_factory=lambda: TrialTelemetry(include_current=True), repr=False)
     request_loop: asyncio.AbstractEventLoop | None = field(default=None, repr=False)
     trial_id: UUID = field(default_factory=uuid4)
+    deadline_at: datetime | None = None
+    database_query: Callable[[float], Awaitable[tuple[str, ...]]] | None = field(default=None, repr=False)
     _lock: Lock = field(default_factory=Lock, repr=False)
     _stop: Event = field(default_factory=Event, repr=False)
     _injected_at: datetime | None = None
@@ -266,16 +268,22 @@ class LocalRecoveryTrial:
         if incident_id:
             healing.record_local_injection_release(incident_id, at=at, reason=reason)
 
+    def _fault_deadline(self) -> datetime | None:
+        deadlines = [item for item in (self._expires_at, self.deadline_at) if item is not None]
+        return min(deadlines) if deadlines else None
+
     def _check_active(self) -> None:
         if self._stop.is_set():
             self._finish_injection("manual")
             raise TrialInterrupted
-        if self._expires_at and healing.now() >= self._expires_at:
+        deadline = self._fault_deadline()
+        if deadline is not None and healing.now() >= deadline:
             self._finish_injection("automatic")
             raise TrialInterrupted
 
     def _wait_until(self, at: datetime) -> None:
-        deadline = min(at, self._expires_at) if self._expires_at else at
+        expires = self._fault_deadline()
+        deadline = min(at, expires) if expires is not None else at
         self._stop.wait(max(0, (deadline - healing.now()).total_seconds()))
         self._check_active()
 
@@ -496,7 +504,7 @@ class LocalRecoveryTrial:
             self._latency_events.append({"at": healing.now(), "note": note})
 
     def _run_latency_demo(self) -> None:
-        sandbox = LatencySandbox(self.scenario)
+        sandbox = LatencySandbox(self.scenario, self.database_query)
         provider_probe = FestivalProviderTrial(route_switch=True)
         interval = timedelta(seconds=LATENCY_WINDOW_S)
 
