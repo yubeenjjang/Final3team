@@ -45,5 +45,11 @@
     "No repeat paid calls to repair capture omissions",
     "Operation deployment SHA and model were not independently queried",
     "Original API captures remain unchanged; this file records later review"
-  ]
+  ],
+  "runtime_model_configuration_reported": "gpt-4o-mini",
+  "runtime_model_configuration_source": "운영 담당자 후속 확인 공유, 2026-12-24",
+  "provider_returned_model_name": null,
+  "worker_reprocessing_calls": null,
+  "worker_claim_metadata_query": "AWS_RAG_3건_재선점_읽기전용.sql",
+  "further_production_posts_for_usage_verification": 0
 }

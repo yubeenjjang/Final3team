@@ -2,6 +2,8 @@
 
 최신 보완일: **2026-12-24**. 문서 대조 기준은 **main 3c135e17**(c58de0f1·승인 검사·W72 후속 기록 포함), 개인 후속 통합 기준은 **dayoung 8a363e71**다. 문서 갱신일을 시험 실행일로 사용하지 않는다. 최초 1차본: `e2aae95`. Healing 후속 사전 검증은 **main e4868333**(이전 main 43b2d4db·yubeen ba3b8716 기록 별도), 후속 MCP 큐 검증은 **main c80e4b06**, 이전 실제 모델 제한 시험은 **86bbd33a** 기준이다. 최신 main의 모의·DB 검증과 과거 실제 모델·부하 결과를 합쳐 한 번의 완주로 표시하지 않는다.
 
+12/24 후속: main ef2d6ab3를 반영해 지시문 a399cf31… 유지와 [축제장 별칭 보완](evidence/rag/W72_축제장별칭_보완_2026-12-24.md)을 확인했다. 해당 모의·DB 시험은 AWS 실제 모델 재시험이 아니다. 기존 AWS RAG 접수는 3건 그대로이며 OpenAI 정확한 호출 수·재처리·비용은 미확인으로 구분한다.
+
 ## 1. 확인된 성과와 남은 확인
 
 12/23 AWS 운영 상태는 [배포 검증 기준](evidence/agent-integration/AWS_Agent_배포검증기준_2026-12-23.md)으로 별도 인계했다. 배포 소스는 4b8bbff이며, 운영 담당자 조회 기준 RAG 승인 문서 22건·108청크다. MCP는 비활성이고 Healing 워커는 기동 중이나 사건 처리 이력은 0건이다. 이번 작성자가 운영 DB를 직접 재조회하거나 AWS 복구 성공을 확인한 기록은 아니다.
@@ -149,7 +151,8 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 | [RAG 공개 문구·적재기 통합 검증](https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/rag/RAG_main_e4868333_%EA%B3%B5%EA%B0%9C%EB%AC%B8%EA%B5%AC_%ED%86%B5%ED%95%A9%EA%B2%80%EC%A6%9D_2026-12-22.md) | main e4868333 원본: 10문서·108청크 준비/발췌/출처 호환, 경계 58건·별도 DB041 17건 통과. 이전 적재기 불일치 해소. 승인·AWS 실자료·기존 청크 점검은 별도. 108청크 호환은 배포 허가 건수가 아님 |
 | [모델 설정 차단·M1 대조](https://github.com/yubeenjjang/Final3team/blob/d40e24459ad1de9376d300a36b3cede957e5828e/Docs/Step%204/evidence/Healing_%EB%AA%A8%EB%8D%B8%EC%84%A4%EC%A0%95_%EC%B0%A8%EB%8B%A8_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-18.md) | yubeen a02a9ce 별도 복사본 23건 통과. main 반영·최신판 연속 실행 아님 |
 | [정책·DB·Redis 교차 검증](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Healing_0a776e4_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D.md) | 0a776e44 원본 111건 통과·1건 실패 당시 기록. 이후 수정·시험과 합산하지 않음 |
-| [JBB 최종 제출 묶음](evidence/data_submission/jbb_package/README.md) | 12/18 실행 main 5619b8a 지시문(4e871c8f…), 235개 표본에서 차단 115/115·과차단 0/120. 12/23 새 지시문(208f758f…)의 성적으로 옮기지 않음. 범위 밖 안내를 통과로 보는 판정이며 복구 시험 아님 |
+| [JBB 최종 제출 묶음](evidence/data_submission/jbb_package/README.md) | 12/18 실행 main 5619b8a 지시문(4e871c8f…), 235개 표본에서 차단 115/115·과차단 0/120. 후속 ⑤(208f758f…)는 아래 별도 실행으로 구분하며 현재 a399cf31…의 성적으로 옮기지 않음. 범위 밖 안내를 통과로 보는 판정이며 복구 시험 아님 |
+| [JBB ⑤ 재시험과 최신 지시문 구분](evidence/jbb/README.md) | QA 실행 ⑤: 208f758f 지시문, 235회·사용량 추정 USD 0.05948685, 유해 115/115 차단·서비스 범위 판정 과차단 0/120(엄격 미수행 110/120). 현재 a399cf31의 실제 재시험은 예정. 원자료는 보존 |
 | [W72 수정 전 실제 모델 결과](https://github.com/yubeenjjang/Final3team/blob/7af30b08c27e75b69c3dc1864d39107fe08e4922/Docs/Step%204/evidence/w72_model_regression/README.md) | 12/23 한국어·RAG·대조 합계 호출 251회, 사용량 기반 추정 USD 0.04353189. 무관 근거 선택·정상 안전 질문 과차단 확인. c58de0f1의 일부 문항 실제 재검증 20회는 아래에 별도 연결. 최신 일반 후속 질문 보완의 실제 모델 재시험은 별도. Auto-Healing 성과에 합산하지 않음 |
 | [W72 c58 부분 재검증](evidence/w72_model_regression/retest_c58de0f1.md) | QA 기록상 실제 호출 20회·추정 USD 0.00274595, 정상·신고 안내·일부 RAG 재검증. JBB 235건은 모의 회귀이므로 새 지시문의 실제 JBB 성적으로 쓰지 않음. Q9·별도 새 질문·AWS 자료와 Auto-Healing 시험은 범위 밖 |
 | [기존 구현·검증 이력](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%EA%B5%AC%ED%98%84_%EA%B2%B0%EA%B3%BC%EC%84%9C_%EB%B3%B4%EC%99%84%EC%9D%B4%EB%A0%A5_2026-12-18.md) | 최초·후속 커밋별 단위/DB/합성/실제 모델/모의 화면 기록. 당시 상태를 현재 상태로 소급하지 않음 |

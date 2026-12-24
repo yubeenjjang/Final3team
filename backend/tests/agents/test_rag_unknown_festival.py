@@ -40,6 +40,7 @@ def test_unknown_event_is_not_the_selected_edition(question):
     "여기는 어디야?", "장소 알려줘", "올해 이 축제 몇 회야?",
     "축제 언제 끝나?", "행사 장소 어디야?", "축제는 어디서 해?",
     "행사 입장료 얼마야?", "올해 축제 몇 회야?", "2026년 행사 장소 알려줘",
+    "축제장 어디야?", "행사장은 어디예요?", "축제장어디야?",
 ])
 def test_explicit_current_reference_and_ellipsis_keep_selection(question):
     connection, _ = catalogue()
@@ -79,6 +80,9 @@ def test_unknown_subject_asks_for_identification_without_loading_old_venue(monke
 @pytest.mark.parametrize("question,answer", [
     ("축제 언제 끝나?", "2026-12-31"),
     ("행사 장소 어디야?", "선택한 축제 시험 장소"),
+    ("축제장 어디야?", "선택한 축제 시험 장소"),
+    ("행사장은 어디예요?", "선택한 축제 시험 장소"),
+    ("축제장어디야?", "선택한 축제 시험 장소"),
 ])
 def test_bare_subject_reaches_selected_catalogue_facts(monkeypatch, question, answer):
     connection, cursor = catalogue()
@@ -106,3 +110,24 @@ def test_bare_subject_does_not_override_explicit_year_or_missing_selection():
                                 festival_id="fst_selected") is None
     assert resolve_chat_edition(connection, question="축제 언제 끝나?", as_of=NOW,
                                 festival_id=None) is None
+
+
+@pytest.mark.parametrize("question", [
+    "축제장에서 불법 촬영을 목격했는데 어떻게 해야 해?",
+    "축제장 근처 약국 어디야?",
+    "놀다가 앱에서 관심 축제 목록은 어디야?",
+])
+def test_venue_alias_does_not_turn_safety_facility_or_app_questions_into_venue(question):
+    assert "venue" not in edition_info.fields_for(question)
+
+
+def test_unknown_venue_alias_cannot_reuse_selection(monkeypatch):
+    connection, cursor = catalogue()
+    cursor.fetchone.side_effect = AssertionError("unknown venue must not read selected event facts")
+    result = edition_info.occurrence_answer(
+        connection, question="미등록 눈꽃축제장 어디야?", now=NOW,
+        festival_id="fst_selected", fields=edition_info.fields_for("미등록 눈꽃축제장 어디야?"),
+        require_edition=True,
+    )
+    assert result.answer == edition_info._EDITION_NEEDED
+    assert result.selected_festival_id is None
