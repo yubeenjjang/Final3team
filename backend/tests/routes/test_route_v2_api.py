@@ -4,16 +4,15 @@ import asyncio
 import json
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from api.providers.route_base import ProviderResult
 from api.providers.route_base import make_candidate
-from api.services import real_routes, route_crowding, route_comparison, route_nearby_crowd
+from api.services import real_routes, route_crowding, route_nearby_crowd
 from api.services.route_decision_budget import remaining_seconds
-from api.services.route_crowding_v2 import evaluate_crowd_v2
 from tests.routes.test_p9_real_routes import (  # noqa: F401
     _BODY, _RETURN, _TOKEN, _interrupt_nearby_collection, _synthetic_citydata,
     _synthetic_nearby_facilities, routes,
@@ -36,59 +35,35 @@ def _result(provider, queried_at):
                           queried_at, candidates, [])
 
 
-def _mock_comparison(candidates):
-    walks = [{"candidate_id": code, "status": "available", "p_partial_score": score,
-              "time_coverage": 0.8, "distance_coverage": 0.8}
-             for code, score in (("c1", 80), ("c2", 20))]
-    stations = [{"candidate_id": code, "status": "available", "s_partial_score": score,
-                 "population_observation_rate": 0.8, "scored_point_count": 2}
-                for code, score in (("c1", 80), ("c2", 20))]
-    return {**evaluate_crowd_v2(candidates, walks, stations, evidence_kind="synthetic"),
-            "observation_decision": {
-                "scope": "observed_segments", "candidate_id": "c2",
-                "eligible_ids": ["c1", "c2"],
-                "costs": {c["candidate_id"]: {"within_detour": True} for c in candidates},
-                "signals": {}, "pairs": [], "message": "관측 구간 혼잡 우위",
-            },
-            "collection_diagnostics": {"area_lookup_count": 2, "cache_hit_count": 1,
-                                       "external_api_call_count": 0}}
-
-
-def _setup(routes, monkeypatch):
-    route_calls = []
-    crowd_calls = []
-    def query(query):
-        route_calls.append(query)
-        return _result("tmap", routes.clock.now.isoformat())
-    async def crowd(candidates, *, provider, timeout_s, decision_deadline=None):
-        crowd_calls.append((provider, timeout_s))
-        return _mock_comparison(candidates)
-    def forbidden(*_args, **_kwargs):
-        raise AssertionError("v1 crowd collection must not run")
-    monkeypatch.setattr(routes.tmap, "query", query)
-    monkeypatch.setattr(route_crowding, "collect_v2_comparison", crowd)
-    monkeypatch.setattr(route_crowding, "enrich_route_response", forbidden)
-    monkeypatch.setattr(route_comparison, "enrich_route_response", forbidden)
-    return route_calls, crowd_calls
-
-
 def test_a04_sync_success_has_separate_recommendation_and_default_order(routes, monkeypatch):
-    route_calls, crowd_calls = _setup(routes, monkeypatch)
+    tmap, citydata = _setup_nearby(routes, monkeypatch)
+    collect = AsyncMock(wraps=route_nearby_crowd.compare_facility_first)
+    legacy = AsyncMock(side_effect=AssertionError("legacy v2 collection must not run"))
+    monkeypatch.setattr(route_nearby_crowd, "compare_facility_first", collect)
+    monkeypatch.setattr(route_crowding, "collect_v2_comparison", legacy)
     response = routes.client.post(_RETURN, json={**_BODY, "request_id": "v2-sync-01"})
     assert response.status_code == 200, response.json()
     body = response.json()
-    assert body["score_version"] == "crowd-v2"
-    assert body["crowd_comparison_status"] == "compared"
-    assert body["recommended_candidate_id"] == "c2"
-    assert body["observation_decision"]["scope"] == "observed_segments"
-    assert body["ranked_comparable_candidate_ids"] == []
+    assert body["route_status"] == "ready" and body["score_version"] is None
+    assert {"crowd_comparison_status", "observation_decision", "ranked_comparable_candidate_ids"}.isdisjoint(body)
+    decision = body["nearby_crowd_decision"]
+    assert decision["status"] == "recommended"
+    assert decision["reason"] == "lowest_level_then_duration"
+    assert decision["selection_basis"] == "lower_crowd_level" and decision["crowd_advantage"] is True
+    assert body["recommended_candidate_id"] == decision["recommended_candidate_id"] == "c2"
+    assert decision["evidence_kind"] == "live_area"
+    assert [(row["candidate_id"], row["area_code"], row["level"], row["festival_walk_verified"])
+            for row in decision["evaluations"]] == [("c1", "SYN1", "붐빔", True), ("c2", "SYN2", "여유", True)]
     assert [item["candidate_id"] for item in body["route_candidates"]] == ["c1", "c2"]
     assert body["route_recommendations"]["less_crowded"]["candidate_id"] == "c2"
     assert body["route_recommendations"]["fastest"]["candidate_id"] == "c1"
-    assert body["route_candidates"][0]["crowd_evidence_v2"]["score"] is None
-    assert body["route_candidates"][0]["crowd_evidence_v2"]["signals"]["R"]["included_in_score"] is False
-    assert len(route_calls) == len(crowd_calls) == 1
-    assert body["crowd_collection_diagnostics"]["external_api_call_count"] == 0
+    assert all("crowd_evidence_v2" not in item for item in body["route_candidates"])
+    assert decision["diagnostics"]["observed_count"] == 2
+    assert decision["diagnostics"]["transit_api_calls"] == decision["diagnostics"]["walk_api_calls"] == 0
+    tmap.assert_called_once()
+    collect.assert_awaited_once()
+    legacy.assert_not_called()
+    assert [call.args[0].code for call in citydata.await_args_list] == ["SYN1", "SYN2"]
 
 
 def _setup_nearby(routes, monkeypatch):
@@ -139,27 +114,71 @@ def test_a04_accepted_a05_repeated_poll_does_not_recollect(routes, monkeypatch):
 
 
 def test_kakao_sync_route_and_short_lived_selected_summary(routes, monkeypatch):
-    _route_calls, crowd_calls = _setup(routes, monkeypatch)
+    tmap, citydata = _setup_nearby(routes, monkeypatch)
     monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
     routes.quota.unavailable.add("tmap")
-    kakao_calls = []
-    def kakao(query):
-        kakao_calls.append(query)
-        return _result("kakao", routes.clock.now.isoformat())
+    result = _result("kakao", routes.clock.now.isoformat())
+    for candidate in result.candidates:
+        candidate["provider_raw"] = "synthetic-provider-original"
+        candidate["legs"][1]["stops"][0].update(lat=37.51, lng=127.03, id="synthetic-stop-id")
+    kakao = Mock(return_value=result)
     monkeypatch.setattr(routes.kakao, "query", kakao)
     ready = routes.client.post(_RETURN, json={**_BODY, "request_id": "v2-kakao"})
     assert ready.status_code == 200
     body = ready.json()
-    assert body["provider"] == "kakao" and body["score_version"] == "crowd-v2"
-    assert ready.headers["X-Route-Access-Token"]
-    selected = routes.client.get(f"{_RETURN}/{body['route_request_id']}",
-                                 headers={_TOKEN: ready.headers["X-Route-Access-Token"]},
-                                 params={"candidate_id": "c1"})
+    assert body["provider"] == "kakao" and body["route_status"] == "ready" and body["score_version"] is None
+    assert body["nearby_crowd_decision"]["status"] == "recommended"
+    assert body["recommended_candidate_id"] == "c2"
+    assert "route_access_token" not in body and ready.headers["Cache-Control"] == "private, no-store"
+    token = ready.headers[_TOKEN]
+    route_id = body["route_request_id"]
+    url = f"{_RETURN}/{route_id}"
+    headers = {_TOKEN: token}
+    params = {"candidate_id": "c1"}
+    poll = routes.client.get(url, headers=headers)
+    assert poll.status_code == 200 and poll.json()["error"]["code"] == "ROUTE_SECONDARY_SYNC_ONLY"
+    assert "route_candidates" not in poll.json()
+    assert routes.client.get(url, params=params).status_code == 401
+    assert routes.client.get(url, params=params, headers={_TOKEN: "wrong"}).status_code == 403
+
+    selected = routes.client.get(url, headers=headers, params=params)
     assert selected.status_code == 200
-    assert selected.json()["route_candidates"][0]["candidate_id"] == "c1"
-    assert routes.service.live_candidates_for_selection(body["route_request_id"]) is None
-    assert routes.service._records[body["route_request_id"]].request is None
-    assert len(kakao_calls) == len(crowd_calls) == 1
+    assert selected.headers["Cache-Control"] == "private, no-store"
+    selected_body = selected.json()
+    assert set(selected_body) == {"route_request_id", "route_status", "direction", "provider", "provider_tier",
+                                  "is_mock", "route_candidates", "festival_id", "crowd_status", "score_version",
+                                  "access_connection_points", "subway_onboard_reference",
+                                  "road_traffic_observation", "traffic_incidents_reference"}
+    assert selected_body["route_request_id"] == route_id
+    assert selected_body["route_status"] == "ready" and selected_body["provider"] == "kakao"
+    assert selected_body["crowd_status"] == "expired" and selected_body["score_version"] == "crowd-v2"
+    first, second = selected_body["route_candidates"]
+    assert (first["candidate_id"], second["candidate_id"]) == ("c1", "c2")
+    for candidate in (first, second):
+        fields = {"candidate_id", "summary", "duration_min", "distance_m", "walk_m",
+                  "transfers", "fare_krw", "service_running", "legs"}
+        assert set(candidate) == fields | ({"mode_evidence"} if candidate is first else set())
+        assert candidate["legs"] == [
+            {"mode": "walk", "duration_min": 5},
+            {"mode": "subway", "duration_min": candidate["duration_min"] - 5, "line": "1호선",
+             "stops": [{"name": "가역"}, {"name": "나역"}]},
+        ]
+    assert set(first["mode_evidence"]) == {"bus_crowding", "boarding_info"}
+    raw = json.dumps(selected_body)
+    for restricted in ('"path"', '"lat"', '"lng"', '"provider_raw"', "synthetic-provider-original",
+                       "synthetic-stop-id", token):
+        assert restricted not in raw
+    assert routes.service.live_candidates_for_selection(route_id) is None
+    assert routes.service._records[route_id].request is None
+
+    routes.clock.now += timedelta(seconds=60)
+    expired = routes.client.get(url, headers=headers, params=params)
+    assert expired.status_code == 410 and expired.json()["error"]["code"] == "ROUTE_RESULT_EXPIRED"
+    assert routes.client.get(url, params=params).status_code == 401
+    assert routes.client.get(url, params=params, headers={_TOKEN: "wrong"}).status_code == 403
+    tmap.assert_not_called()
+    kakao.assert_called_once()
+    assert [call.args[0].code for call in citydata.await_args_list] == ["SYN1", "SYN2"]
 
 
 def test_dynamic_budget_subtracts_route_lookup_and_preserves_reserve(routes, monkeypatch):
