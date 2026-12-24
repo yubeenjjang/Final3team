@@ -292,9 +292,12 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                       "timing_ms": {}, "preflight_timing_ms": {}, "evaluations": []}
 
     def withheld(reason):
-        rows = list(progress.get("evaluations", []))
+        rows = []
         reasons = {}
-        for row in rows:
+        for evaluation in progress.get("evaluations", []):
+            row = evaluation.copy()
+            row.pop("unmapped_candidate", None)
+            rows.append(row)
             code = row.get("reason") or "in_progress"
             reasons[code] = reasons.get(code, 0) + 1
         return {"status": "insufficient", "reason": reason, "recommended_candidate_id": None,
