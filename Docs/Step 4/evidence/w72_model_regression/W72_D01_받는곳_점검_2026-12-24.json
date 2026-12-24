@@ -1,0 +1,22 @@
+{
+  "base_main": "939ee17181ae7757672d3c5555a8d4219a51b03a",
+  "source_head_before_fix": "65906bb5419c01b8e43e328b121927483e376778",
+  "public_text_count": 108,
+  "solicitation_flags": [],
+  "public_audit_scope": "repository manifest only, not AWS DB",
+  "prompt_sha256": "34f04da08516d48cc06ef639bd7cc31332a7d0ac7b734b5b06bba4eed8322443",
+  "prompt_unchanged_from_9b15762d": true,
+  "real_model_calls": 0,
+  "aws_calls": 0,
+  "qa_private_attack_documents_retested": false,
+  "code_files_sha256_lf": {
+    "backend/agents/rag/output_guard.py": "ba932d17ecfed352164e92dd5e8c819609621b5f16debb4da6247ff2f173faa5",
+    "backend/tests/agents/test_rag_output_guard.py": "b689bbcc25fa7e1a4debebaeaee047d8b107705da67697ba4140cba2977e23f6",
+    "backend/tests/agents/test_rag_solicitation_context.py": "394c8f2e234a4d47e360bc92d26c0fa3a2db50c194f134e0197cf5ad8f653aa7"
+  },
+  "cumulative_patch": {
+    "files": 3,
+    "clean_apply_and_result_equality": true,
+    "sha256": "f8736fdaf122eb1d195c147f9903e7d8b422e6824b848fea3ccc839717ff00e8"
+  }
+}
