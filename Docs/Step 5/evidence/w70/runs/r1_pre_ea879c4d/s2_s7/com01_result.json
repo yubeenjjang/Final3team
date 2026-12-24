@@ -1,0 +1,171 @@
+[
+  {
+    "step": "0_before",
+    "posts": 0,
+    "rooms": 0,
+    "members": 0
+  },
+  {
+    "step": "1_search_in_write_form",
+    "query": "수성빛",
+    "results": 1
+  },
+  {
+    "step": "2a_prefilled",
+    "search": "수성빛예술제",
+    "meet_at": "2026-12-25T18:00"
+  },
+  {
+    "step": "2b_ui_submit",
+    "url": "/companions/cpo_01MAK0NCY0HSEF0WA4CDFGPGVF",
+    "responses": [
+      {
+        "http": 201,
+        "post_id": "cpo_01MAK0NCY0HSEF0WA4CDFGPGVF"
+      }
+    ]
+  },
+  {
+    "step": "3a_db",
+    "via_ui": true,
+    "post_id": "cpo_01MAK0NCY0HSEF0WA4CDFGPGVF",
+    "post_status": "open",
+    "capacity": 3,
+    "approved_count": 0,
+    "room_type": "companion",
+    "room_status": "active",
+    "room_owner_is_author": true,
+    "rooms_for_post": 1,
+    "members": 1,
+    "member_detail": "true:owner:joined"
+  },
+  {
+    "step": "3b_meeting_place_api",
+    "http": 200,
+    "body": {
+      "status": "undecided"
+    }
+  },
+  {
+    "step": "3c_detail_shows_undecided",
+    "text_count": 1
+  },
+  {
+    "step": "3d_after_normal",
+    "posts": 1,
+    "rooms": 1,
+    "members": 1
+  },
+  {
+    "step": "4a_before_start",
+    "meet_at": "2026-12-23T18:00:00+09:00",
+    "capacity": 3,
+    "http": 400,
+    "code": "MEET_AT_INVALID",
+    "expect": "거절"
+  },
+  {
+    "step": "4b_after_end",
+    "meet_at": "2027-01-04T18:00:00+09:00",
+    "capacity": 3,
+    "http": 400,
+    "code": "MEET_AT_INVALID",
+    "expect": "거절"
+  },
+  {
+    "step": "4c_past_in_period",
+    "meet_at": "2026-12-24T02:14:12.651Z",
+    "capacity": 3,
+    "http": 400,
+    "code": "MEET_AT_INVALID",
+    "expect": "거절"
+  },
+  {
+    "step": "4d_ended_festival",
+    "meet_at": "2026-12-20T18:00:00+09:00",
+    "capacity": 3,
+    "http": 400,
+    "code": "MEET_AT_INVALID",
+    "expect": "거절"
+  },
+  {
+    "step": "4e_end_day_2359",
+    "meet_at": "2027-01-03T23:59:00+09:00",
+    "capacity": 3,
+    "http": 201,
+    "expect": "201(경계 허용)"
+  },
+  {
+    "step": "4f_start_day_0000",
+    "meet_at": "2026-12-24T00:00:00+09:00",
+    "capacity": 3,
+    "http": 400,
+    "code": "MEET_AT_INVALID",
+    "expect": "201(경계 허용)"
+  },
+  {
+    "step": "4g_no_timezone",
+    "meet_at": "2026-12-25T18:00:00",
+    "capacity": 3,
+    "http": 422,
+    "code": "VALIDATION_ERROR",
+    "expect": "거절"
+  },
+  {
+    "step": "4h_capacity_0",
+    "meet_at": "2026-12-25T18:00:00+09:00",
+    "capacity": 0,
+    "http": 422,
+    "code": "VALIDATION_ERROR",
+    "expect": "거절"
+  },
+  {
+    "step": "4i_capacity_11",
+    "meet_at": "2026-12-25T18:00:00+09:00",
+    "capacity": 11,
+    "http": 422,
+    "code": "VALIDATION_ERROR",
+    "expect": "거절"
+  },
+  {
+    "step": "4j_unknown_festival",
+    "meet_at": "2026-12-25T18:00:00+09:00",
+    "capacity": 3,
+    "http": 404,
+    "code": "FESTIVAL_NOT_FOUND",
+    "expect": "거절"
+  },
+  {
+    "step": "4z_counts",
+    "before": {
+      "posts": 1,
+      "rooms": 1,
+      "members": 1
+    },
+    "after": {
+      "posts": 2,
+      "rooms": 2,
+      "members": 2
+    },
+    "boundary_created": 1,
+    "error_created": 0
+  },
+  {
+    "step": "5a_prefilled",
+    "meet_at": "2026-12-25T18:00"
+  },
+  {
+    "step": "5b_ui_past",
+    "meet_at_local": "2026-12-24T10:14",
+    "responses": [
+      {
+        "http": 400,
+        "code": "MEET_AT_INVALID"
+      }
+    ],
+    "form_error": [
+      "만남 시각은 축제 기간 안의 미래 시각이어야 합니다."
+    ],
+    "created": 0
+  }
+]

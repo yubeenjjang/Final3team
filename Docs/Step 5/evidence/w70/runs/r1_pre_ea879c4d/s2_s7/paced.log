@@ -1,0 +1,17 @@
+com_tc_02 18초 429=0 [ 18.4s] === COM-TC-02 끝. 결과 파일: com02_result.json ===
+com_tc_03 4초 429=0 [  3.5s] === COM-TC-03 끝. 결과 파일: com03_result.json ===
+com_tc_05 15초 429=0 [ 14.7s] === COM-TC-05 끝. 결과 파일: com05_result.json ===
+com_tc_07 20초 429=0 [ 19.5s] === COM-TC-07 끝. 결과 파일: com07_result.json ===
+com_tc_11 19초 429=0 [ 19.1s] === COM-TC-11 끝. 결과 파일: com11_result.json ===
+rec_tc_03 9초 429=0 [  8.5s] === REC-TC-03 끝. 결과 파일: rec03_result.json ===
+rec_tc_07 9초 429=0 [  9.0s] === REC-TC-07 끝. 결과 파일: rec07_result.json ===
+rec_tc_02 7초 429=0 [  6.5s] === REC-TC-02 끝. 결과 파일: rec02_result.json ===
+com_tc_06 19초 429=0 [ 19.0s] === COM-TC-06 끝. 결과 파일: com06_result.json ===
+com_tc_09 25초 429=0 [ 24.6s] === COM-TC-09 끝. 결과 파일: com09_result.json ===
+완료
+w70_s8 16초 429=0 화면 오류 0
+com_tc_04 22초 429=0 [ 22.2s] === COM-TC-04 끝. 결과 파일: com04_result.json ===
+rec_tc_04b 14초 429=0 [ 13.8s] === REC-TC-04 끝. 결과 파일: rec04_result.json ===
+com_tc_08 27초 429=0 [ 26.7s] === COM-TC-08 끝. 결과 파일: com08_result.json ===
+com_tc_10 41초 429=0 [ 40.6s] === COM-TC-10 끝. 결과 파일: com10_result.json ===
+완료

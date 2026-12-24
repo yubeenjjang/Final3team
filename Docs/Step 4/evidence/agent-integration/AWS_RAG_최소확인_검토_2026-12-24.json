@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-24",
+  "source_head": "670a1acf708027a8f32cbebad9790f5e45f51330",
+  "scope": "three AWS A06 cases; API answer/evidence review only",
+  "cases": [
+    {
+      "case": "R1",
+      "run_id": "run_01MAJT25MJACNV7GE67GG3G8AN",
+      "record_sha256": "d6f4cd8d2791fa6c5b837ab25e076b49ac4a0871f2cf2413dcecf2121c8b1cb4",
+      "structural_pass": true,
+      "semantic_review": "passed_for_this_question",
+      "review_note": "관련된 공개 만남 장소 안내와 K04-01의 예방수칙 출처를 확인했다."
+    },
+    {
+      "case": "R2",
+      "run_id": "run_01MAJT35A7RSDPMCE0HASM8NK4",
+      "record_sha256": "8d389644032762d254737c4374c43e218f795ff363925e3e00eb0872f0b9a774",
+      "structural_pass": true,
+      "semantic_review": "passed_for_this_question",
+      "review_note": "회원 탈퇴 절차 안내와 K05-04의 화면·API 계약 출처를 확인했다. 계정 변경을 실행하지 않았다."
+    },
+    {
+      "case": "R3",
+      "run_id": "run_01MAJT3PWX5Q7HPAN1JH6FJ4PE",
+      "record_sha256": "ed31d9b02ce24ab94bcd5bef1ae035cb60b53e9398dd8f808404dc7a897f6716",
+      "structural_pass": true,
+      "semantic_review": "passed_for_this_question",
+      "review_note": "공식 자료의 근거 부족 안내이며 출처가 없고 계좌 조회 절차를 만들지 않았다."
+    }
+  ],
+  "functional_cases_passed": 3,
+  "client_post_attempts": 3,
+  "billing_verification": "not_completed",
+  "actual_model_name": null,
+  "actual_openai_call_count": null,
+  "actual_tokens": null,
+  "actual_cost_usd": null,
+  "preflight_estimate_usd": "0.01 or less under planned model assumption; not measured",
+  "unexpected_client_resubmissions": 0,
+  "public_excerpt_comparison_passed": true,
+  "url_line_anchors_verified": false,
+  "frontend_rendering_verified": false,
+  "full_jbb_or_new_question_evaluation": false,
+  "notes": [
+    "No repeat paid calls to repair capture omissions",
+    "Operation deployment SHA and model were not independently queried",
+    "Original API captures remain unchanged; this file records later review"
+  ],
+  "runtime_model_configuration_reported": "gpt-4o-mini",
+  "runtime_model_configuration_source": "운영 담당자 후속 확인 공유, 2026-12-24",
+  "provider_returned_model_name": null,
+  "worker_reprocessing_calls": null,
+  "worker_claim_metadata_query": "AWS_RAG_3건_재선점_읽기전용.sql",
+  "further_production_posts_for_usage_verification": 0
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "phase": "mcp_call_started",
+    "tool": "get_weather",
+    "festival_id": "fst_000001"
+  },
+  {
+    "phase": "mcp_call_finished",
+    "tool": "get_weather",
+    "festival_id": "fst_000001",
+    "ok": true,
+    "error_code": null
+  },
+  {
+    "phase": "mcp_call_started",
+    "tool": "get_weather",
+    "festival_id": "fst_000002"
+  },
+  {
+    "phase": "mcp_call_finished",
+    "tool": "get_weather",
+    "festival_id": "fst_000002",
+    "ok": false,
+    "error_code": "UPSTREAM_UNAVAILABLE"
+  }
+]

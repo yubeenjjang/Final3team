@@ -99,7 +99,7 @@ class RouteMetricInput(InputModel):
 
 
 class MetricsQuery(InputModel):
-    scope: Literal["route", "site"] = "route"
+    scope: Literal["route", "site", "host"] = "route"
     incident_id: IncidentId | None = None
     simulation_id: SimulationId | None = None
     phase: Phase | None = None

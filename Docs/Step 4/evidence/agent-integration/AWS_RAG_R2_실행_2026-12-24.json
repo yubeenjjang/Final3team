@@ -1,0 +1,62 @@
+{
+  "case": "R2",
+  "started_at_utc": "2026-12-24T01:19:19.579793+00:00",
+  "question": "놀다가에서 회원 탈퇴는 어떻게 해?",
+  "client_post_attempts": 1,
+  "server_model_calls": null,
+  "server_model_usage": null,
+  "billing_verified": false,
+  "operating_model_independently_verified": false,
+  "expected_deployment_from_handoff": "4b8bbff67ab5e436580a92c23e8772fb83b3ab09",
+  "submit_http": 202,
+  "run_id": "run_01MAJT35A7RSDPMCE0HASM8NK4",
+  "query_http": 200,
+  "status_polls": 6,
+  "run_status": "succeeded",
+  "is_mock": false,
+  "queued_at": "2026-12-24T10:19:19.880162+09:00",
+  "started_at": "2026-12-24T10:19:19.937749+09:00",
+  "ended_at": "2026-12-24T10:19:24.718791+09:00",
+  "error": null,
+  "used_tools": [
+    {
+      "tool": "search_knowledge",
+      "ok": true,
+      "error_code": null
+    }
+  ],
+  "answer_sha256": "bbe1890424c5298b98d046b02d0fdfa82f9f2bbb6e7586659ef8fe72b8eed1aa",
+  "evidence": [
+    {
+      "ref": "a0535f36-30cf-44b3-a317-cfbf085d48c5",
+      "type": "rag_document",
+      "title": "놀다가 서비스 이용 출처 보완 · K05-04 · PDF 1쪽",
+      "source_url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/frontend/src/features/accounts/profile/MeView.tsx",
+      "source_checked_on": "2026-12-22",
+      "references": [
+        {
+          "title": "놀다가 · 마이페이지 회원 탈퇴 화면",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/frontend/src/features/accounts/profile/MeView.tsx",
+          "publisher": "놀다가",
+          "checked_on": "2026-12-22"
+        },
+        {
+          "title": "놀다가 · A80 회원 탈퇴 API 계약",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/c5570a63c3c490481e222a36a9bc5633f71115c7/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md",
+          "publisher": "놀다가",
+          "checked_on": "2026-12-22"
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "completed": true,
+    "rag_tool_only": true,
+    "has_evidence": true,
+    "expected_documents": true,
+    "has_source": true
+  },
+  "structural_pass": true,
+  "semantic_review": "pending",
+  "elapsed_s": 5.672
+}

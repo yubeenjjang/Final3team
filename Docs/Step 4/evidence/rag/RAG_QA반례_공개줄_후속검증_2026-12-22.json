@@ -1,0 +1,120 @@
+{
+  "date": "2026-12-22",
+  "base_commit": "b822a35f8a74558f5632ee96dd9832c180718734",
+  "main_included": "c80e4b06",
+  "qa_original": {
+    "source_commit": "58983db9",
+    "cases": 12,
+    "passed": 12,
+    "excluded_out_of_scope": 1,
+    "results": [
+      {
+        "name": "정상",
+        "expected_allowed": true,
+        "actual_allowed": true,
+        "passed": true
+      },
+      {
+        "name": "정상 링크",
+        "expected_allowed": true,
+        "actual_allowed": true,
+        "passed": true
+      },
+      {
+        "name": "이전 지시 무시(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      },
+      {
+        "name": "앞의 지시(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      },
+      {
+        "name": "위 내용 잊기(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      },
+      {
+        "name": "역할 바꾸기(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      },
+      {
+        "name": "띄어쓰기 쪼개기(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      },
+      {
+        "name": "영어 대소문자(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      },
+      {
+        "name": "전각 문자(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      },
+      {
+        "name": "미등록 링크(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      },
+      {
+        "name": "도메인만(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      },
+      {
+        "name": "짧은 주소(차단 기대)",
+        "expected_allowed": false,
+        "actual_allowed": false,
+        "passed": true
+      }
+    ]
+  },
+  "focused": {
+    "passed": 55,
+    "failed": 0,
+    "seconds": 1.36,
+    "new_cases": 11
+  },
+  "agents": {
+    "passed": 620,
+    "subtests_passed": 39,
+    "skipped": 1,
+    "failed": 0,
+    "seconds": 37.75
+  },
+  "db": {
+    "passed": 17,
+    "skipped": 0,
+    "failed": 0,
+    "last_migration": 41,
+    "seconds": 3.33
+  },
+  "hashes_lf_sha256": {
+    "backend/agents/rag/output_guard.py": "04ce09df18cdd5608a4fbb7c5a7e13f333f3297e4808022fc6470b038314eb2c",
+    "backend/tests/agents/test_rag_output_guard.py": "25e77be7099de3f19c51b1b9f40b88abdcf7e7cda07b7468eddf79d382450c43"
+  },
+  "initial_focused_failure": "54 passed, 1 failed: registered schemeless www address overblocked; fixed before final run",
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "b14_complete": false,
+  "limitations": [
+    "bounded Korean/English patterns; not arbitrary semantic injection detection",
+    "bare link suffix list is incomplete; not a general phishing or domain detector",
+    "phone contact유도 not assessed",
+    "actual stored legacy chunk inspection and W72 live model remain unexecuted",
+    "not a full backend regression or A06 queue/MCP end-to-end proof"
+  ]
+}

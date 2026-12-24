@@ -1,0 +1,29 @@
+"""Read the committed outcome after the unchanged product close function."""
+import functools
+import json
+import pytest
+from sqlalchemy import text
+from api.services import healing
+
+
+@pytest.fixture(autouse=True)
+def observe_committed_outcome(monkeypatch):
+    original = healing.close_incident
+    seen = []
+
+    @functools.wraps(original)
+    def checked(incident_id, **kwargs):
+        result = original(incident_id, **kwargs)
+        with healing.store.transaction() as db:
+            row = db.execute(text("SELECT incident_id,final_mode,mttr_s FROM incident_outcomes "
+                                  "WHERE incident_id=:id"), {"id": incident_id}).mappings().one()
+            receipt = dict(row)
+        assert receipt['final_mode'] == 'unresolved'
+        assert receipt['mttr_s'] is None
+        seen.append(receipt)
+        print('MTTR_DB_RECORD ' + json.dumps(receipt), flush=True)
+        return result
+
+    monkeypatch.setattr(healing, 'close_incident', checked)
+    yield
+    assert len(seen) == 1

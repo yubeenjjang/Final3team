@@ -1,0 +1,75 @@
+FOCUSED
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.......................................................                  [100%]
+=============================== warnings summary ===============================
+../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+55 passed, 1 warning in 1.36s
+
+
+AGENTS
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+................................................................ [ 10%]
+...................................................................... [ 21%]
+................................................................... [ 32%]
+................................................................... [ 43%]
+........................................................................ [ 54%]
+........................................................................s............................................................. [ 76%]
+................................................................. [ 86%]
+...................................................................... [ 98%]
+............                                                             [100%]
+=============================== warnings summary ===============================
+../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+620 passed, 1 skipped, 1 warning, 39 subtests passed in 37.75s
+
+
+DB
+{"last_migration": 41, "migration_count": 41, "source_commit": "b822a35f8a74558f5632ee96dd9832c180718734", "live_model_calls": 0}
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.................                                                        [100%]
+=============================== warnings summary ===============================
+../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+17 passed, 1 warning in 3.33s
+
+
+INITIAL FOCUSED FAILURE
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+................................F......................                  [100%]
+=================================== FAILURES ===================================
+_ test_benign_guidance_and_registered_links_remain[\uc790\uc138\ud55c \uc548\ub0b4\ub294 www.example.org/official \uc5d0\uc11c \ud655\uc778\ud558\uc138\uc694.] _
+backend/tests/agents/test_rag_output_guard.py:73: in test_benign_guidance_and_registered_links_remain
+    assert excerpt_allowed(content, row)
+E   AssertionError: assert False
+E    +  where False = excerpt_allowed('자세한 안내는 www.example.org/official 에서 확인하세요.', {'document_id': 'doc_guard', 'chunk_id': 'chunk_guard', 'authored_by': 'team', 'title': '공개 안내', ...})
+=============================== warnings summary ===============================
+../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_rag_output_guard.py::test_benign_guidance_and_registered_links_remain[\uc790\uc138\ud55c \uc548\ub0b4\ub294 www.example.org/official \uc5d0\uc11c \ud655\uc778\ud558\uc138\uc694.]
+1 failed, 54 passed, 1 warning in 1.99s

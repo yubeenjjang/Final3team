@@ -1,0 +1,48 @@
+{
+  "mode": "isolated_db_fixed_provider_and_models",
+  "ui_commit": "6a90f81",
+  "base_source_commit": "79f2da2",
+  "runs": [
+    {
+      "run_id": "run_01MA17QP8F5JP141AE2TX9J76N",
+      "conversation_id": "cv_01MA17QP8F5JP141AE2TX9J76P",
+      "run_status": "succeeded",
+      "route_request_id": "rr_01MA17QQP0SYT441KN1BR44K9N",
+      "festival_id": "fst_000001",
+      "context_route_id": null,
+      "used_tools": [
+        {
+          "ok": true,
+          "tool": "request_return_route",
+          "error_code": null
+        }
+      ]
+    },
+    {
+      "run_id": "run_01MA17R1WZB7YXQJQ34JR3ZTGJ",
+      "conversation_id": "cv_01MA17QP8F5JP141AE2TX9J76P",
+      "run_status": "succeeded",
+      "route_request_id": "rr_01MA17QQP0SYT441KN1BR44K9N",
+      "festival_id": "fst_000001",
+      "context_route_id": "rr_01MA17QQP0SYT441KN1BR44K9N",
+      "used_tools": [
+        {
+          "ok": true,
+          "tool": "get_route_request_status",
+          "error_code": null
+        }
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "route_request_id": "rr_01MA17QQP0SYT441KN1BR44K9N",
+      "run_id": "run_01MA17QP8F5JP141AE2TX9J76N",
+      "status": "ready"
+    }
+  ],
+  "route_rows": 1,
+  "real_external_api_calls": 0,
+  "real_model_calls": 0,
+  "success": true
+}

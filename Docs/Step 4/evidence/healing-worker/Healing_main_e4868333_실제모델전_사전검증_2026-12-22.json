@@ -1,0 +1,101 @@
+{
+  "main_commit": "e4868333",
+  "main_cases": {
+    "unique_cases_verified": 121,
+    "initial_passed": 119,
+    "initial_failed_missing_fixture_files": 2,
+    "failed_cases_rerun_passed": 2,
+    "unresolved_failures": 0,
+    "skipped": 0,
+    "initial_seconds": 112.73
+  },
+  "rerun": {
+    "passed": 3,
+    "seconds": 4.43,
+    "scope": "2 missing Docker/example configuration cases + repeated response-loss case; replay case not an extra unique case"
+  },
+  "added_agent_cases": {
+    "passed": 2,
+    "seconds": 4.88,
+    "file": "backend/tests/agents/test_healing_deferred_lifecycle_postgres.py",
+    "source": "dayoung dfe1ddfd",
+    "product_changes": 0
+  },
+  "response_loss": {
+    "incident_id": "inc_01MAEDA2K4P8258CXZ50XGJ3YM",
+    "plan_id": "rp_01MAEDA2M3579VR52PHSY3Q8V4",
+    "attempt_id": "ra_01MAEDA2M3579VR52PHSY3Q8V5",
+    "same_key_replay_same_ids": true,
+    "counts": {
+      "recovery_plans": 1,
+      "recovery_reservations": 1,
+      "recovery_attempts": 1
+    },
+    "applied_events": 1,
+    "redis_enable_calls": 1,
+    "redis_new_activations": 1,
+    "record_application_calls": 1,
+    "judge_calls": {
+      "diagnosis": 1,
+      "recovery": 1
+    },
+    "db_schema_last_version": 41,
+    "db_migration_count": 41,
+    "model_mode": "fixed",
+    "live_model_calls": 0
+  },
+  "deferred_lifecycle": [
+    {
+      "incident_id": "inc_01MAED5EASMY5Z1X4BSPXVDF2B",
+      "ending": "exhausted",
+      "final_mode": "unresolved",
+      "mttr_s": null,
+      "retry_delay_s": 300.0,
+      "judges": {
+        "diagnosis": 3,
+        "recovery": 3
+      },
+      "input_reads": 3,
+      "reservations": 0,
+      "attempts": 0,
+      "close_events": 1,
+      "live_model_calls": 0
+    },
+    {
+      "incident_id": "inc_01MAED5EEJV71T964KW9VY3JBD",
+      "ending": "natural",
+      "final_mode": "normal_recovered",
+      "mttr_s": null,
+      "retry_delay_s": 300.0,
+      "judges": {
+        "diagnosis": 1,
+        "recovery": 1
+      },
+      "input_reads": 1,
+      "reservations": 0,
+      "attempts": 0,
+      "close_events": 1,
+      "live_model_calls": 0
+    }
+  ],
+  "archive_checks": {
+    "source.tar": {
+      "files_unchanged": 999,
+      "sha256": "22a91159296416d9e4823d04f5bc289bf6544b41b3aa15ad168313227d991369"
+    },
+    "healing-support.tar": {
+      "files_unchanged": 16,
+      "sha256": "c4d281c8d5fe2b8942ded781e964d2e407bc4592f937596b55e95c6ebab73426"
+    }
+  },
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "model_cost_usd": 0,
+  "scope": "fixed judges; real disposable DB041 and Redis; worker objects; synthetic retry time and healthy windows",
+  "limitations": [
+    "no actual LLM or full live-load healing trial",
+    "not a dedicated Healing Worker container restart trial",
+    "no wallclock 300s normal recovery proof",
+    "first command had 2 missing support file failures, selectively rerun after setup correction"
+  ]
+}

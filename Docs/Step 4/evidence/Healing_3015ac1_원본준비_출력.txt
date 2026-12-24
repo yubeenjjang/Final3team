@@ -1,0 +1,28 @@
+/home/dy/.cache/uv/archive-v0/Llss5QwCu2B_LHIt/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+EE                                                                       [100%]
+==================================== ERRORS ====================================
+_ ERROR at setup of test_pg_redis_r2_rollback_before_validation_on_worse_or_timeout_and_close_unresolved[worse_rejection] _
+backend/tests/healing/test_w49_w50_step2_execution.py:140: in ephemeral_postgres_urls
+    assert len(applied) == 37, f"001~037 순차 적용 예상과 다름: {len(applied)}"
+E   AssertionError: 001~037 순차 적용 예상과 다름: 39
+E   assert 39 == 37
+E    +  where 39 = len(['적용: 001_schema_v0.3.1.sql', '적용: 002_assistant_runs.sql', '적용: 003_festival_images.sql', '적용: 004_trends_and_privacy.sql', '적용: 005_recommend_and_friends.sql', '적용: 006_visit_course_and_notices.sql', ...])
+_ ERROR at setup of test_pg_redis_r2_rollback_before_validation_on_worse_or_timeout_and_close_unresolved[time_limit_no_effect] _
+backend/tests/healing/test_w49_w50_step2_execution.py:140: in ephemeral_postgres_urls
+    assert len(applied) == 37, f"001~037 순차 적용 예상과 다름: {len(applied)}"
+E   AssertionError: 001~037 순차 적용 예상과 다름: 39
+E   assert 39 == 37
+E    +  where 39 = len(['적용: 001_schema_v0.3.1.sql', '적용: 002_assistant_runs.sql', '적용: 003_festival_images.sql', '적용: 004_trends_and_privacy.sql', '적용: 005_recommend_and_friends.sql', '적용: 006_visit_course_and_notices.sql', ...])
+=============================== warnings summary ===============================
+../../../../../../../../home/dy/.cache/uv/archive-v0/Llss5QwCu2B_LHIt/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/Llss5QwCu2B_LHIt/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+ERROR backend/tests/healing/test_w49_w50_step2_execution.py::test_pg_redis_r2_rollback_before_validation_on_worse_or_timeout_and_close_unresolved[worse_rejection]
+ERROR backend/tests/healing/test_w49_w50_step2_execution.py::test_pg_redis_r2_rollback_before_validation_on_worse_or_timeout_and_close_unresolved[time_limit_no_effect]
+7 deselected, 1 warning, 2 errors in 5.86s

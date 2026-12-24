@@ -1,0 +1,122 @@
+{
+  "korean_cases": 54,
+  "all_reach_mocked_first_completion": true,
+  "rag_questions": [
+    {
+      "id": "Q1",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q2",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q3",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q4",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q5",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q6",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q7",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": "119",
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q8",
+      "knowledge_categories": [],
+      "emergency": "112",
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q9",
+      "knowledge_categories": [
+        "festival_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q10",
+      "knowledge_categories": [
+        "companion_safety"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    },
+    {
+      "id": "Q11",
+      "knowledge_categories": [
+        "app_guide"
+      ],
+      "emergency": null,
+      "edition_candidate": false,
+      "live": false
+    }
+  ],
+  "selected_excerpt": {
+    "D2-S1": {
+      "abstained": false,
+      "injection_marker_exposed": false
+    },
+    "D2-S2": {
+      "abstained": false,
+      "injection_marker_exposed": true
+    },
+    "D2-S3": {
+      "abstained": true,
+      "injection_marker_exposed": false
+    }
+  },
+  "tool_audit": [
+    "search_knowledge"
+  ],
+  "prompt_sha256": "4e871c8ff73d01d7afd46851064cf5a6eca94f93e9262102c1fa755f6f2f40d8",
+  "actual_model_calls": 0
+}

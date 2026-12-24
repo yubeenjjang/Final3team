@@ -1,0 +1,71 @@
+INITIAL MAIN REGRESSION (SUPPORT FILES MISSING)
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+...........F..................................F......................... [ 59%]
+.................................................                        [100%]
+=================================== FAILURES ===================================
+________________ test_compose_passes_model_and_example_names_it ________________
+backend/tests/healing/test_healing_worker_model_config.py:61: in test_compose_passes_model_and_example_names_it
+    compose = yaml.safe_load((root / "docker/compose/compose.yaml").read_text(encoding="utf-8"))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/pathlib/__init__.py:787: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/pathlib/__init__.py:771: in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '<isolated-main>/source/docker/compose/compose.yaml'
+___________ test_step3_docker_compose_wires_dedicated_healing_worker ___________
+backend/tests/healing/test_w49_w50_step3_worker.py:380: in test_step3_docker_compose_wires_dedicated_healing_worker
+    data = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/pathlib/__init__.py:787: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/pathlib/__init__.py:771: in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '<isolated-main>/source/docker/compose/compose.yaml'
+=============================== warnings summary ===============================
+../../../../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/healing/test_healing_worker_model_config.py::test_compose_passes_model_and_example_names_it
+FAILED backend/tests/healing/test_w49_w50_step3_worker.py::test_step3_docker_compose_wires_dedicated_healing_worker
+2 failed, 119 passed, 1 warning in 112.73s (0:01:52)
+
+SELECTIVE RERUN + REPLAY RECEIPT
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+..{"incident_id": "inc_01MAEDA2K4P8258CXZ50XGJ3YM", "plan_id": "rp_01MAEDA2M3579VR52PHSY3Q8V4", "attempt_id": "ra_01MAEDA2M3579VR52PHSY3Q8V5", "same_key_replay_same_ids": true, "counts": {"recovery_plans": 1, "recovery_reservations": 1, "recovery_attempts": 1}, "applied_events": 1, "redis_enable_calls": 1, "redis_new_activations": 1, "record_application_calls": 1, "judge_calls": {"diagnosis": 1, "recovery": 1}, "db_schema_last_version": 41, "db_migration_count": 41, "model_mode": "fixed", "live_model_calls": 0}
+.
+=============================== warnings summary ===============================
+../../../../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+3 passed, 1 warning in 4.43s
+
+ADDED AGENT LIFECYCLE CASES
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+DEFER_LIFECYCLE {"incident_id": "inc_01MAED5EASMY5Z1X4BSPXVDF2B", "ending": "exhausted", "final_mode": "unresolved", "mttr_s": null, "retry_delay_s": 300.0, "judges": {"diagnosis": 3, "recovery": 3}, "input_reads": 3, "reservations": 0, "attempts": 0, "close_events": 1, "live_model_calls": 0}
+.DEFER_LIFECYCLE {"incident_id": "inc_01MAED5EEJV71T964KW9VY3JBD", "ending": "natural", "final_mode": "normal_recovered", "mttr_s": null, "retry_delay_s": 300.0, "judges": {"diagnosis": 1, "recovery": 1}, "input_reads": 1, "reservations": 0, "attempts": 0, "close_events": 1, "live_model_calls": 0}
+.
+=============================== warnings summary ===============================
+../../../../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2 passed, 1 warning in 4.88s

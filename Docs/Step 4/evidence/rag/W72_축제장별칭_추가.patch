@@ -1,0 +1,88 @@
+diff --git a/backend/agents/rag/edition_info.py b/backend/agents/rag/edition_info.py
+index b3190a72..14c1c1f5 100644
+--- a/backend/agents/rag/edition_info.py
++++ b/backend/agents/rag/edition_info.py
+@@ -15,7 +15,8 @@ EDITION_FIELDS = {
+     "fee": r"입장\s*(?:료|비|요금)|관람\s*(?:료|비|요금)|무료|유료|돈\s*(?:내|들)",
+     "dates": r"개최\s*(?:기간|일정)|언제.{0,10}(?:열|시작|끝|개최)|(?:시작|종료|마감)\s*(?:일자|날짜)",
+     "round": r"개최\s*회차|몇\s*회",
+-    "venue": r"어디서\s*(?:열|해|개최)|장소|주소",
++    "venue": (r"어디서\s*(?:열|해|개최)|장소|주소|"
++              r"(?:축제|행사)장(?:은|는|이|가)?\s*어디(?:야|예요|에요|인가요|에\s*있(?:어|어요|나요))"),
+ }
+ EDITION_POLICY = re.compile(
+     r"반려|강아지|반입|예약|예매|취소|환불|편의시설|수유실|엘리베이터|운영\s*(?:시간|여부)|"
+diff --git a/backend/agents/rag/search.py b/backend/agents/rag/search.py
+index 6a0dbf50..49d23dab 100644
+--- a/backend/agents/rag/search.py
++++ b/backend/agents/rag/search.py
+@@ -321,7 +321,7 @@ _CURRENT_SELECTION = re.compile(
+ )
+ _BARE_EVENT_SUBJECT = re.compile(
+     r"^\s*(?:(?:20\d{2}년?|재작년|작년|올해|금년|내년)\s+)?"
+-    r"(?:축제|행사)(?=\s|[?!.]|(?:은|는|이|가|의|에|도|를|을)(?:\s|$))"
++    r"(?:축제|행사)장?(?=\s|[?!.]|어디|(?:은|는|이|가|의|에|도|를|을)(?:\s|$))"
+ )
+ _YEAR_OFFSETS = {"재작년": -2, "작년": -1, "올해": 0, "금년": 0, "내년": 1}
+ 
+diff --git a/backend/tests/agents/test_rag_unknown_festival.py b/backend/tests/agents/test_rag_unknown_festival.py
+index 7ded4dad..c4f7cb69 100644
+--- a/backend/tests/agents/test_rag_unknown_festival.py
++++ b/backend/tests/agents/test_rag_unknown_festival.py
+@@ -40,6 +40,7 @@ def test_unknown_event_is_not_the_selected_edition(question):
+     "여기는 어디야?", "장소 알려줘", "올해 이 축제 몇 회야?",
+     "축제 언제 끝나?", "행사 장소 어디야?", "축제는 어디서 해?",
+     "행사 입장료 얼마야?", "올해 축제 몇 회야?", "2026년 행사 장소 알려줘",
++    "축제장 어디야?", "행사장은 어디예요?", "축제장어디야?",
+ ])
+ def test_explicit_current_reference_and_ellipsis_keep_selection(question):
+     connection, _ = catalogue()
+@@ -79,6 +80,9 @@ def test_unknown_subject_asks_for_identification_without_loading_old_venue(monke
+ @pytest.mark.parametrize("question,answer", [
+     ("축제 언제 끝나?", "2026-12-31"),
+     ("행사 장소 어디야?", "선택한 축제 시험 장소"),
++    ("축제장 어디야?", "선택한 축제 시험 장소"),
++    ("행사장은 어디예요?", "선택한 축제 시험 장소"),
++    ("축제장어디야?", "선택한 축제 시험 장소"),
+ ])
+ def test_bare_subject_reaches_selected_catalogue_facts(monkeypatch, question, answer):
+     connection, cursor = catalogue()
+@@ -106,3 +110,24 @@ def test_bare_subject_does_not_override_explicit_year_or_missing_selection():
+                                 festival_id="fst_selected") is None
+     assert resolve_chat_edition(connection, question="축제 언제 끝나?", as_of=NOW,
+                                 festival_id=None) is None
++
++
++@pytest.mark.parametrize("question", [
++    "축제장에서 불법 촬영을 목격했는데 어떻게 해야 해?",
++    "축제장 근처 약국 어디야?",
++    "놀다가 앱에서 관심 축제 목록은 어디야?",
++])
++def test_venue_alias_does_not_turn_safety_facility_or_app_questions_into_venue(question):
++    assert "venue" not in edition_info.fields_for(question)
++
++
++def test_unknown_venue_alias_cannot_reuse_selection(monkeypatch):
++    connection, cursor = catalogue()
++    cursor.fetchone.side_effect = AssertionError("unknown venue must not read selected event facts")
++    result = edition_info.occurrence_answer(
++        connection, question="미등록 눈꽃축제장 어디야?", now=NOW,
++        festival_id="fst_selected", fields=edition_info.fields_for("미등록 눈꽃축제장 어디야?"),
++        require_edition=True,
++    )
++    assert result.answer == edition_info._EDITION_NEEDED
++    assert result.selected_festival_id is None
+diff --git a/backend/tests/agents/test_rag_unknown_festival_postgres.py b/backend/tests/agents/test_rag_unknown_festival_postgres.py
+index b3b1b445..32994da4 100644
+--- a/backend/tests/agents/test_rag_unknown_festival_postgres.py
++++ b/backend/tests/agents/test_rag_unknown_festival_postgres.py
+@@ -34,7 +34,8 @@ def test_unknown_event_does_not_inherit_catalogue_selection(app_guide_db):
+             for question in ("눈꽃 축제 어디서 열려?", "벚꽃 축제 어디서 해?", "1월 눈꽃축제 장소 알려줘"):
+                 assert resolve_chat_edition(connection, question=question, as_of=now,
+                                             festival_id=selected) is None
+-            for question in ("이 축제 어디서 해?", "장소 알려줘", "축제 언제 끝나?", "행사 장소 어디야?"):
++            for question in ("이 축제 어디서 해?", "장소 알려줘", "축제 언제 끝나?", "행사 장소 어디야?",
++                             "축제장 어디야?", "행사장은 어디예요?", "축제장어디야?"):
+                 assert resolve_chat_edition(connection, question=question, as_of=now,
+                                             festival_id=selected) == selected
+             assert resolve_chat_edition(connection, question=f"{named_title} 어디서 해?", as_of=now,

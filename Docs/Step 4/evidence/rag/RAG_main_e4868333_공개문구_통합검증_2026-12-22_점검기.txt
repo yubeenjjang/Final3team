@@ -1,0 +1,34 @@
+import sys,json,hashlib
+from pathlib import Path
+from datetime import datetime,timezone
+root=Path('<isolated-main>')
+repo=root/'source'
+sys.path[:0]=['<pypdf-dependencies>',str(repo/'backend'),str(repo)]
+from agents.rag import assistant_chat,ingest_pdf_review
+from agents.rag.output_guard import excerpt_allowed
+package=repo/'Docs/Step 2/rag/pending'
+docs=ingest_pdf_review.prepare(package)
+manifest=json.loads((package/'manifest.json').read_text())
+rows=[]
+for d in docs:
+ ingest_pdf_review._prepared_content(d)
+ cat=d['metadata']['category']
+ if cat=='festival_guide' and d['metadata']['scope']=='global':cat='festival_common_guide'
+ for c in d['chunks']:
+  row={'document_id':'doc_'+d['metadata']['document_key'],'chunk_id':'chk_'+c['section_id'],'title':d['title'],
+    'publisher':d['metadata']['publisher'],'authored_by':'team','source_url':d['basis_sources'][0]['url'],
+    'basis_sources':d['basis_sources'],'chunk_source_urls':c['source_urls'],'pdf_section':c['pdf_section'],'content':c['content']}
+  e=assistant_chat._as_evidence(row,cat,datetime.now(timezone.utc))
+  a=assistant_chat._answer_section('공개 안내를 알려 주세요.',row,cat)
+  rows.append({'document_key':d['metadata']['document_key'],'section_id':c['section_id'],
+   'guard_allowed':excerpt_allowed(c['public_text'],row),'answer_exact':a==c['public_text'],
+   'reference_urls_exact':e is not None and {r.url for r in e.references}==set(c['source_urls'])})
+count=sum(bool(s.get('public_text')) for d in manifest['documents'] for s in d['sections'])
+summary={'main_commit':'e4868333','documents':len(docs),'chunks':len(rows),'manifest_public_text_count':count,
+ 'per_document':{d['metadata']['document_key']:len(d['chunks']) for d in docs},
+ 'retired_section_count':sum(len(d['retired_section_ids']) for d in docs),
+ 'checks':{k:sum(r[k] for r in rows) for k in ['guard_allowed','answer_exact','reference_urls_exact']},
+ 'rows':rows,'actual_model_calls':0,'external_provider_calls':0,'db_connections':0}
+assert len(rows)==count and all(r[k] for r in rows for k in ['guard_allowed','answer_exact','reference_urls_exact'])
+(root/'content-audit.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+print(json.dumps({k:v for k,v in summary.items() if k!='rows'},ensure_ascii=False,indent=2))

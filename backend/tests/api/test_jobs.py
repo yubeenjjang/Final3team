@@ -17,8 +17,8 @@ from api.recommend.nol_types import cli as nol_types
 
 @pytest.mark.parametrize(("utc", "jobs"), [
     ("2026-12-31T20:59:59+00:00", ["purge_route_results", "maintain_companions"]),
-    ("2026-12-31T21:00:00+00:00", ["purge_route_results", "maintain_companions", "retention", "prune_withdrawal_log", "collect_festivals", "classify_nol_types"]),
-    ("2026-12-31T21:17:00+00:00", ["purge_route_results", "maintain_companions", "retention", "prune_withdrawal_log", "collect_festivals", "classify_nol_types"]),
+    ("2026-12-31T21:00:00+00:00", ["purge_route_results", "maintain_companions", "retention", "prune_withdrawal_log", "collect_festivals", "collect_festival_likes", "classify_nol_types"]),
+    ("2026-12-31T21:17:00+00:00", ["purge_route_results", "maintain_companions", "retention", "prune_withdrawal_log", "collect_festivals", "collect_festival_likes", "classify_nol_types"]),
 ])
 def test_due_slots_in_korea(monkeypatch, capsys, utc, jobs):
     run = Mock(return_value={"processed": 0})
@@ -41,10 +41,10 @@ def test_due_slots_in_korea(monkeypatch, capsys, utc, jobs):
     (scheduler.JobLocked(), 3, "locked"),
 ])
 def test_failure_is_summarized_and_other_jobs_continue(monkeypatch, capsys, exception, code, status):
-    run = Mock(side_effect=[exception, {}, None, {"deleted": 0}, {"scanned": 5}, {"processed": 5}])
+    run = Mock(side_effect=[exception, {}, None, {"deleted": 0}, {"scanned": 5}, {"received": 4}, {"processed": 5}])
     monkeypatch.setattr(scheduler, "_run_once", run)
     assert scheduler.run_due(datetime(2027, 1, 1, 0, tzinfo=timezone.utc)) == code
-    assert run.call_count == 6
+    assert run.call_count == 7
     output = capsys.readouterr()
     assert len(output.err.splitlines()) == 1
     assert f"purge_route_results status={status}" in output.err
@@ -57,7 +57,7 @@ def test_nol_types_job_runs_after_festival_collection():
     names = [job.name for job in scheduler.JOBS]
     assert "classify_five_types" not in names
     assert names[-2:] == ["collect_seoul_culture", "classify_nol_types"]
-    assert names.index("collect_festivals") < names.index("classify_nol_types")
+    assert names.index("collect_festival_likes") == names.index("collect_festivals") + 1
     job = scheduler.JOBS[-1]
     assert job.daily
     assert job.enabled is None
