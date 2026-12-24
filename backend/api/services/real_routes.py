@@ -994,10 +994,11 @@ class RealRouteService:
         *, run_id: str | None = None,
     ) -> tuple[int, dict[str, object]]:
         assert self._store is not None
-        if run_id is None:
-            existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash)
-        else:
-            existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash, run_id=run_id)
+        with route_metrics.timed("db_lookup"):
+            if run_id is None:
+                existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash)
+            else:
+                existing = await asyncio.to_thread(self._store.request_for_retry, request_key, body_hash, run_id=run_id)
         if existing is not None:
             if run_id is not None:
                 return 202, self._accepted_payload(direction, existing)

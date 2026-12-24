@@ -142,7 +142,9 @@ async def test_step06_e_walk_targets_distinct_facilities_and_areas(observed, mon
          candidate("a2", 37.501, 21, walk=False),
          candidate("b1", 37.502, 22, walk=False)],
         "return", *FESTIVAL, now=NOW, other_endpoint=HOME, walk_enricher=enrich)
-    assert chosen == ["b1", "a1"]
+    # The two primary targets run first; a2 can reuse a1's exact endpoint pair.
+    assert chosen == ["b1", "a1", "a2"]
+    assert [x["candidate_id"] for x in result["diagnostics"]["walk_targets"]] == ["b1", "a1"]
     assert [x["area_code"] for x in result["diagnostics"]["walk_targets"]] == ["b", "a"]
     assert result["evaluations"][1]["reason"] == "festival_walk_unverified"
 

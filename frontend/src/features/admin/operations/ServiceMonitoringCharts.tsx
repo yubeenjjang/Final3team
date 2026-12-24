@@ -210,6 +210,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
 
   function chart(label: string, key: ChartMetric, unit: string) {
     const external = key === "provider";
+    const showObservationGaps = !comparison && (key === "p95" || external);
     const currentTraffic = key === "rps" ? trafficReadings : undefined;
     const countTraffic = currentTraffic != null;
     const fixedTraffic = key === "rps" && trafficBuckets != null;
@@ -276,6 +277,11 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
             " L " + x(last.at) + " " + y(last.value);
         return { line, area: line + " V " + y(0) + " H " + x(begin) + " Z" };
       });
+      const gaps = showObservationGaps ? runs.slice(1).map((run, index) => {
+        const previous = runs[index].at(-1)!;
+        const first = run[0];
+        return `M ${x(previous.at)} ${y(previous.value)} L ${x(first.at - first.interval)} ${y(first.value)}`;
+      }) : [];
       const last = runs.at(-1)?.at(-1);
       const color = idle ? "#94a3b8" : `url(#${strokeId})`;
       const latestColor = showStages ? colors[stageAt(last?.at ?? 0)] : colors.normal;
@@ -285,6 +291,8 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         {paths.length > 0 && <path d={paths.map(path => path.line).join(" ")} fill="none"
           stroke={color} strokeWidth={idle ? 1.5 : 2.4}
           strokeLinejoin="round" strokeLinecap="round" strokeDasharray={idle ? "4 3" : undefined} />}
+        {gaps.length > 0 && <path d={gaps.join(" ")} fill="none" stroke="#64748b" strokeWidth="1.6"
+          strokeDasharray="4 3"><title>관측 없음</title></path>}
         {fixedTraffic && followClock && last && last.at >= start && last.at < end &&
           <path d={`M ${x(last.at)} ${y(last.value)} H ${x(end)}`} stroke={latestColor} strokeWidth={2}
             strokeDasharray="4 3"><title>마지막 완료 구간 값 · 다음 관측값 대기</title></path>}
@@ -300,6 +308,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         const color = providerColors[index % providerColors.length];
         let previous: { at: number; value: number } | undefined;
         const lines: string[] = [];
+        const gaps: string[] = [];
         const failures: { at: number; from: number; signal?: string | null }[] = [];
         for (const point of visibleProviders) {
           const provider = point.providers?.find(item => item.name === name);
@@ -316,12 +325,17 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
             lines.push("M " + x(previous.at) + " " + y(previous.value) + " L " + x(at) + " " + y(value));
           } else {
             lines.push("M " + x(from) + " " + y(value) + " H " + x(at));
+            if (showObservationGaps && previous) {
+              gaps.push(`M ${x(previous.at)} ${y(previous.value)} L ${x(from)} ${y(value)}`);
+            }
           }
           previous = { at, value };
         }
         const markerY = top + (index % 3) * 6;
         return <g key={name}>
           {lines.length > 0 && <path d={lines.join(" ")} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" />}
+          {gaps.length > 0 && <path d={gaps.join(" ")} fill="none" stroke={color} strokeWidth="1.6"
+            strokeOpacity=".7" strokeDasharray="4 3"><title>{name} · 관측 없음</title></path>}
           {failures.map(({ at, from, signal }) => <g key={at} role="img"
             aria-label={`${name} · ${providerFailures[signal ?? ""] ?? "유효 응답 없음"}`}>
             <rect x={x(from)} y={top - 8} width={x(at) - x(from)} height={bottom - top + 8}
@@ -364,6 +378,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
           : fixedTraffic ? `고정 ${windowSeconds}초 구간별 유입 요청 건수${pendingTraffic ? " · 현재 관측값 포함" : ""}`
           : countTraffic ? (trafficWindow === 1 ? "1초마다 들어온 요청 건수" : "최근 5초 동안 들어온 요청 건수")
           : key === "rps" ? "초당 유입 요청 수" : key === "db" ? (databasePoints ? "로컬 DB 확인 쿼리 응답 시간" : "구간별 DB 조회 시간 P95") : "구간별 사용자 요청 처리 시간 P95"}
+        {showObservationGaps && " · 점선은 관측 없음"}
       </p>
       <div className="relative">
       <svg ref={node => { if (node) plotElements.current[key] = node; }} data-plot={key}

@@ -157,6 +157,7 @@ class MetricsFilter(BaseModel):
 
 class MetricPoint(MetricSummary):
     mean_ms: float | None = None
+    db_p95_ms: float | None = None
     metric_id: str | None = None
     window_at: datetime
     simulation_id: str | None

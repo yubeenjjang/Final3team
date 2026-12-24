@@ -297,3 +297,66 @@ def test_nearby_bus_catalog_reuses_step49_loader(monkeypatch):
     monkeypatch.setenv("ROUTE_TOPIS_ROAD_DATA_DIR", "/fixture/road_source")
     assert real_routes._bus_catalog_if_available() is catalog
     assert seen == ["/fixture/road_source"]
+
+@pytest.mark.parametrize("inner_level,expected", [("여유", "보통"), (None, None), ("stale", None)])
+def test_tmap_zero_kakao_gwanghwamun_overlap(routes, monkeypatch, tmp_path, inner_level, expected):
+    from datetime import timedelta
+
+    from api.providers.quota import QuotaGuard
+    from api.services import real_routes
+
+    monkeypatch.setenv("ROUTE_TMAP_DAILY_LIMIT", "0")
+    monkeypatch.setenv("ROUTE_QUOTA_FILE", str(tmp_path / "quota.json"))
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    quota = QuotaGuard(now=lambda: routes.clock.now)
+    monkeypatch.setattr(routes.service, "_quota", quota)
+    monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
+
+    stations = {station["station_id"]: station for station in load_stations()}
+    board, alight = [stations[station_id] for station_id in ("2534", "2527")]
+    points = [[station["lat"], station["lng"]] for station in (board, alight)]
+    original = routes.kakao.query
+
+    def query(request):
+        result = original(request)
+        result.candidates[0]["legs"] = [
+            {"mode": "walk", "duration_min": 2, "path": [list(request.origin), points[0]]},
+            {"mode": "subway", "duration_min": 12, "line": "5호선", "path": points,
+             "stops": [{"name": station["name"]} for station in (board, alight)]},
+            {"mode": "walk", "duration_min": 2, "path": [points[-1], list(request.destination)]},
+        ]
+        return result
+
+    calls = []
+
+    async def get_area(area):
+        calls.append(area.code)
+        level = inner_level if area.code == "POI088" else "보통"
+        if level is None:
+            return None
+        observed_at = datetime.now(KST) - timedelta(minutes=46 if level == "stale" else 0)
+        return NS(status="ok", area_code=area.code,
+                  data=NS(observed_at=observed_at, congest_level="여유" if level == "stale" else level,
+                          population_min=1, population_max=2))
+
+    monkeypatch.setattr(routes.kakao, "query", query)
+    monkeypatch.setattr(seoul_crowd, "get_service", lambda: NS(get_area=get_area))
+    response = routes.client.post(_RETURN, json=_BODY)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["provider"] == "kakao"
+    assert not routes.tmap.queries
+    assert quota.status()["tmap"] == {"used": 0, "limit": 0}
+    assert quota.status()["kakao"]["used"] == 1
+    assert calls.count("POI009") == calls.count("POI088") == 1
+    decision = body["nearby_crowd_decision"]
+    row = decision["evaluations"][0]
+    assert row["facility"]["facility_id"] == "2534"
+    assert row["level"] == expected
+    assert decision["recommended_candidate_id"] is None
+    if expected is not None:
+        assert row["area_codes"] == ["POI009", "POI088"]
+        assert row["observed_at"]
+        assert row["reason"] == "observed"
+        assert decision["diagnostics"]["observed_count"] >= 1
