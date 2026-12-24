@@ -51,3 +51,48 @@ it("shows isolated worker charts and trial evidence without querying the live in
   expect(within(charts).getAllByRole("img").length).toBeGreaterThan(0);
   expect(apiGet.mock.calls.some(([route]) => route === "/admin/incidents/inc_trial")).toBe(false);
 });
+
+it("honors the AWS allowlist and looks up the running F-1 incident by ID", async () => {
+  const path = "/admin/operations/local-recovery-trial";
+  apiGet.mockClear();
+  apiPost.mockClear();
+  const initial = {
+    available: true, model_available: false,
+    allowed_scenarios: ["DEMO_F1"], supported_scenarios: ["A1", "DEMO_F1"], trial: null,
+  };
+  let state: unknown = initial;
+  apiGet.mockImplementation(async (route: string) => route === path ? state : { items: [] });
+  apiPost.mockImplementation(async () => {
+    state = { ...initial, trial: { trial_id: "f1-1", scenario: "DEMO_F1", status: "running", incident_id: "inc_f1", series: [] } };
+    return state;
+  });
+
+  render(<RecoveryMonitoring />);
+  const selector = await screen.findByLabelText("장애 유형");
+  const start = screen.getByRole("button", { name: "장애 주입 시작" });
+  expect(within(selector).getByRole("option", { name: /A-1\. 동일 요청 폭주/ })).toBeDisabled();
+  expect(within(selector).getByRole("option", { name: "F-1. DB 응답 지연" })).toBeEnabled();
+  fireEvent.change(selector, { target: { value: "A1" } });
+  expect(start).toBeDisabled();
+  fireEvent.change(selector, { target: { value: "DEMO_F1" } });
+  expect(start).toBeEnabled();
+  fireEvent.click(start);
+
+  await waitFor(() => expect(apiPost).toHaveBeenCalledWith(path, expect.objectContaining({ scenario: "DEMO_F1" })));
+  await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/admin/incidents/inc_f1", expect.anything()));
+  expect(await screen.findByRole("button", { name: "강제 중단" })).toBeEnabled();
+});
+
+it("disables starting every scenario when the AWS allowlist is empty", async () => {
+  apiPost.mockClear();
+  apiGet.mockImplementation(async (route: string) => route.endsWith("/local-recovery-trial")
+    ? { available: true, allowed_scenarios: [], supported_scenarios: ["DEMO_F1"], trial: null }
+    : { items: [] });
+  render(<RecoveryMonitoring />);
+  const selector = await screen.findByLabelText("장애 유형");
+  expect(within(selector).getAllByRole("option").every(option => (option as HTMLOptionElement).disabled)).toBe(true);
+  const start = screen.getByRole("button", { name: "장애 주입 시작" });
+  expect(start).toBeDisabled();
+  fireEvent.click(start);
+  expect(apiPost).not.toHaveBeenCalled();
+});
