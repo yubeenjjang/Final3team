@@ -1203,11 +1203,14 @@ def _default_offline_judges() -> tuple[Callable[[dict[str, Any]], dict[str, Any]
 
     def recovery_judge(context: dict[str, Any]) -> dict[str, Any]:
         allowed_raw = context.get("allowed_actions") or context.get("allowed") or []
-        allowed = [
-            item.get("action")
-            for item in allowed_raw
-            if isinstance(item, Mapping)
-        ]
+        if isinstance(allowed_raw, Mapping):
+            allowed = list(allowed_raw.keys())
+        else:
+            allowed = [
+                item if isinstance(item, str) else item.get("action")
+                for item in allowed_raw
+                if isinstance(item, (str, Mapping))
+            ]
         action = "valid_cache_serve" if allowed == ["valid_cache_serve"] else "bounded_queue_adjust"
         return {
             "decision": "select",
