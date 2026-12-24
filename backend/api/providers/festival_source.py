@@ -12,6 +12,8 @@ from xml.etree import ElementTree
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 from api.providers.quota import QuotaGuard, QuotaProvider
 from api.providers.route_base import KST, private_transport_logs
 from api.schemas.festival_info import SourceError
@@ -175,7 +177,8 @@ class FestivalSource:
                     async with httpx2.AsyncClient(
                         transport=self._transport, trust_env=False, timeout=timeout_s,
                     ) as client:
-                        return await client.get(url, params=params, follow_redirects=False)
+                        with measure_provider(_INTEGRATION_IDS.get(source) or source):
+                            return await client.get(url, params=params, follow_redirects=False)
             except (TimeoutError, httpx2.TimeoutException):
                 raise FestivalSourceError("공급원 응답 시간이 초과됐어요.", http=True, timed_out=True) from None
             except (httpx2.RequestError, httpx2.InvalidURL, UnicodeError):

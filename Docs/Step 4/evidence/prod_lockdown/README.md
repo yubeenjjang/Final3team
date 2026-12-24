@@ -2,7 +2,9 @@
 
 **이게 뭔가:** 공개 서버에서 관리자 기능·시험 기능이 닫혀 있는지 보는 점검이다. 강사 보완 의견 ①("부록 B.2 점검표를 실제 배포 환경에서 확인")에 대한 기록이다.
 
-**아직 공개 서버가 없다.** 12/18 기준 배포 환경과 도메인은 정하지 않았다(AGENTS.md 7절). 그래서 이번 기록은 **공개 서버와 같은 설정으로 R04 컴퓨터에 따로 띄운 서비스**에서 잰 것이다. 실제 공개 서버 결과는 배포 직후 같은 스크립트로 다시 재서 이 폴더에 더한다(예정).
+**12/24 추가:** 12/23에 AWS 배포 기록이 생겼지만 실제 공개 서버 점검은 아직 하지 않았다. 배포본과 같은 코드로 한 로컬 사전 점검은 맨 아래에 있다.
+
+아래는 12/18 기록이다. **그때는 공개 서버가 없었다.** 12/18 기준 배포 환경과 도메인은 정하지 않았다(AGENTS.md 7절). 그래서 이번 기록은 **공개 서버와 같은 설정으로 R04 컴퓨터에 따로 띄운 서비스**에서 잰 것이다. 실제 공개 서버 결과는 배포 직후 같은 스크립트로 다시 재서 이 폴더에 더한다(예정).
 
 ## 어떻게 띄웠나
 - 코드: `tk` `50169c8`(main `e518253`과 내용 같음)을 `git archive`로 꺼내 이미지 `nol-backend:prodcheck`·`nol-frontend:prodcheck`로 빌드했다.
@@ -23,12 +25,40 @@
 전체 판정 `PASS`(`b2_lockdown_result_2026-12-18.json`). 경로 수가 12/17 SEC-09의 27개보다 많은 것은 그 뒤 main에 관리자 경로가 늘었기 때문이다.
 
 ## 다시 재는 법 (공개 서버에서)
+
+**1. 서버 안의 설정값 (서버 접속 권한이 있는 R06).** 비밀값은 출력하지 않는다.
+```bash
+docker exec nol-api python -c 'import os; [print("api", k, os.getenv(k) or "(비어 있음)") for k in ("APP_ENV","AUTH_PROVIDER","HEALING_LAB_ENABLED","ROUTE_DEMO_SCENARIOS","ONSITE_DEMO_FESTIVAL_IDS","ROUTE_MULTISOURCE_EXPERIMENT_ENABLED")]'
+docker exec nol-web node -e 'console.log("web APP_ENV", process.env.APP_ENV || "(비어 있음)"); console.log("web ADMIN_DEV_LOGIN_EMAIL", process.env.ADMIN_DEV_LOGIN_EMAIL ? "값 있음" : "(비어 있음)")'
+```
+기대 결과는 api·web의 `APP_ENV`가 `prod`, `AUTH_PROVIDER`가 `db`, `HEALING_LAB_ENABLED`가 `false`나 빈 값, 나머지는 빈 값이다. **`APP_ENV`가 `production`이어도 2번 점검은 통과하므로 이 단계를 건너뛰면 안 된다**(12/24 확인, 아래).
+
+**2. HTTP 점검 (시험 회원과 관리자 계정이 있는 사람).**
 ```bash
 python backend/tests/security/prod_lockdown_check.py --api <API 주소> --web <화면 주소> \
   --member-email <시험 회원> --member-password-env MEMBER_PW \
   --admin-email <관리자> --admin-password-env ADMIN_PW > result.json
 ```
-비밀번호는 환경 변수로만 넘기고, 결과에는 토큰·비밀번호가 나오지 않는다. B.2-1·3은 서버에서 `docker exec nol-api printenv APP_ENV`처럼 따로 확인한다.
+- 비밀번호는 환경 변수로만 넘긴다. 결과에는 토큰·비밀번호·서버 주소가 나오지 않는다.
+- 공개 서버는 `https` 주소만 받는다. 화면 주소만 공개돼 있으면 `--api`에도 화면 주소를 넣는다.
+- "API 문서를 받지 못했습니다"가 나오면 **배포한 커밋**의 이미지에서 API 목록을 뽑아 `--openapi-file openapi.json`으로 넘긴다.
+  ```bash
+  docker exec nol-api python -c 'import json; from api.main import app; print(json.dumps(app.openapi()))' > openapi.json
+  ```
+- 요청은 모두 72건이다(관리자 API 33개 × 2역할 66건, 로그인 2건, 화면·API 문서·복구 실험 확인 4건). 로그인 때 갱신 토큰 기록이 2건 생긴다. 읽기 API를 먼저 보고, 막히지 않은 것이 있으면 쓰기 API는 부르지 않고 `FAIL`로 끝낸다. 쓰기 API 자체가 뚫려 있으면 그 요청 하나는 실행될 수 있다.
 
 ## 함께 찾은 것
 - compose의 `AUTH_PROVIDER` 기본값이 `mock`이다. 공개 서버는 `.env`에 `AUTH_PROVIDER=db`를 꼭 넣어야 한다. B.2에 6번 줄로 더했다.
+
+## 12/24 사전 점검 (배포본과 같은 코드, 로컬)
+
+실제 공개 서버를 점검한 결과가 아니다. 12/23 AWS에 배포된 것으로 기록된 `main` `4b8bbff6`과 이번에 빌드한 `tk` `b09ce293`은 `backend`(시험 제외)·`frontend`·`docker`·`infra` 내용이 같다. 12/18과 같은 방법으로 로컬에 따로 띄웠고(DB 마지막 적용 번호 041), 외부 API와 모델은 부르지 않았다. 실제 배포에 쓰인 설정값과 앞단 구성은 확인하지 못했다.
+
+| 상황 | 결과 |
+|---|---|
+| `APP_ENV=prod`, API 주소로 직접 | **PASS.** 관리자 API 33개 × 2역할 66건 모두 401/403(`b2_lockdown_result_2026-12-24_local_4b8bbff6.json`) |
+| `APP_ENV=prod`, 화면 주소만 공개된 경우 | API 문서가 404라 멈춤. `--openapi-file`을 주면 PASS |
+| `APP_ENV=production` | **PASS로 나온다.** HTTP 점검으로는 `prod`와 구분되지 않는다. 설정값을 따로 확인해야 한다 |
+| `APP_ENV=local` | FAIL. 관리자 로그인 화면의 시연 안내와 채워진 아이디·비밀번호를 잡아냄 |
+
+`prod` 점검 전후로 DB 전체 테이블의 행 수를 비교하니 로그인으로 생긴 갱신 토큰만 늘었다.

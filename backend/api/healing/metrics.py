@@ -196,6 +196,7 @@ class Window:
     r2_shed_count: int = 0
     r2_queue_timeouts: int = 0
     r2_overloaded: int = 0
+    db_p95_ms: float | None = None
 
 
 def _peak(spans: list[tuple[float, float]], start: int) -> int:
@@ -220,6 +221,7 @@ def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
         requests[request_id][kind].append(value)
 
     samples, internal, upstream, queue_depths, keys = [], [], [], [], []
+    db_samples = []
     upstream_errors = 0
     r2_shed_count = 0
     r2_queue_timeouts = 0
@@ -240,6 +242,7 @@ def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
             upstream.append(sample["ms"])
             if sample.get("ok") is False:
                 upstream_errors += 1
+        db_samples.extend(sample["ms"] for sample in phases["db_lookup"])
         for entry in phases["queue"]:
             depth = entry.get("depth")
             if type(depth) is int and depth >= 0:
@@ -299,7 +302,8 @@ def aggregate(start: int, events: dict, previous: list[dict]) -> Window | None:
         p50_ms=percentile(samples, .50), p95_ms=percentile(samples, .95),
         internal_p95_ms=percentile(internal, .95), upstream_p95_ms=percentile(upstream, .95),
     ), samples, upstream_samples=upstream, upstream_errors=upstream_errors,
-        r2_shed_count=r2_shed_count, r2_queue_timeouts=r2_queue_timeouts, r2_overloaded=r2_overloaded)
+        r2_shed_count=r2_shed_count, r2_queue_timeouts=r2_queue_timeouts, r2_overloaded=r2_overloaded,
+        db_p95_ms=percentile(db_samples, .95))
 
 
 def _positive_env_float(name: str) -> float | None:
@@ -544,6 +548,7 @@ class Collector:
                 saved = {
                     "id": stored_id,
                     "samples": result.samples,
+                    "db_p95_ms": result.db_p95_ms,
                     "upstream_samples": result.upstream_samples,
                     "upstream_errors": result.upstream_errors,
                     "rejections": result.metric.rejections,
@@ -630,7 +635,7 @@ def monitoring_threshold() -> float | None:
     return _collector.threshold if _collector is not None else None
 
 
-def monitoring_means(points) -> dict[str, float]:
+def monitoring_latencies(points) -> dict[str, tuple[float | None, float | None]]:
     url = os.getenv("REDIS_URL")
     if not url or not points:
         return {}
@@ -640,14 +645,15 @@ def monitoring_means(points) -> dict[str, float]:
             windows = redis.mget(keys)
     except RedisError:
         return {}
-    means = {}
+    latencies = {}
     for point, raw in zip(points, windows, strict=True):
         if raw:
             saved = json.loads(raw)
             samples = saved.get("samples")
-            if saved.get("id") == point.metric_id and samples:
-                means[point.metric_id] = sum(samples) / len(samples)
-    return means
+            if saved.get("id") == point.metric_id:
+                mean = sum(samples) / len(samples) if samples else None
+                latencies[point.metric_id] = (mean, saved.get("db_p95_ms"))
+    return latencies
 
 
 @asynccontextmanager

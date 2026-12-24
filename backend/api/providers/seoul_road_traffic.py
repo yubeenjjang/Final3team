@@ -10,6 +10,8 @@ from xml.etree import ElementTree
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 from api.providers.quota import QuotaGuard
 from api.providers.route_base import KST
 from api.providers.tourapi import _KeyRedactor
@@ -91,7 +93,8 @@ class SeoulRoadTraffic:
         with redactor.protect_logs():
             url = _BASE_URL.copy_with(path=f"/{encoded}/xml/citydata/1/1/{area_code}")
             async with httpx2.AsyncClient(transport=self._transport, trust_env=False, timeout=3.0) as client:
-                response = await client.get(url, follow_redirects=False)
+                with measure_provider("seoul_road"):
+                    response = await client.get(url, follow_redirects=False)
         if response.status_code != 200 or len(response.content) > 2_000_000:
             raise ValueError("invalid Seoul road response")
         return parse_road_response(response.content, area_code)

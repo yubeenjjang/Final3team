@@ -318,13 +318,13 @@ def route_metrics(query: MetricsQuery) -> MetricsResult:
     series = _series(rows, query.window)
     detection_p95_ms = None
     if query.phase == "live" and query.window == "10s":
-        from api.healing.metrics import monitoring_means, monitoring_threshold
+        from api.healing.metrics import monitoring_latencies, monitoring_threshold
 
         detection_p95_ms = monitoring_threshold()
-        means = monitoring_means([point for point in series if not point.is_mock])
+        latencies = monitoring_latencies([point for point in series if not point.is_mock])
         for point in series:
-            if point.metric_id:
-                point.mean_ms = means.get(point.metric_id)
+            if point.metric_id in latencies:
+                point.mean_ms, point.db_p95_ms = latencies[point.metric_id]
     return MetricsResult(detection_p95_ms=detection_p95_ms, window=query.window, from_at=start, to_at=end, filter=filters, summary=_summary(rows),
                          series=series, evidence_refs=[_metric_id(row) for row in rows],
                          p95_aggregation="max_of_windows" if query.window != "10s" else None)

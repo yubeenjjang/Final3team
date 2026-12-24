@@ -9,6 +9,8 @@ from urllib.parse import quote, unquote, urlencode
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 BASE_URL = httpx2.URL(scheme="https", host="apis.data.go.kr", path="/B551011/KorService2/")
 COMMON_PARAMS = {"MobileOS": "ETC", "MobileApp": "noldaga", "_type": "json"}
 LIST_CALL_LIMIT = 900
@@ -159,7 +161,8 @@ class TourApiClient:
             self.calls[endpoint] = calls + 1
             with self._redactor.protect_logs():
                 try:
-                    response = self._client.get(url, timeout=10.0, follow_redirects=False)
+                    with measure_provider("tourapi"):
+                        response = self._client.get(url, timeout=10.0, follow_redirects=False)
                 except (httpx2.ConnectError, httpx2.TimeoutException):
                     continue
                 except (httpx2.RequestError, httpx2.InvalidURL):

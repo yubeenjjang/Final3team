@@ -43,7 +43,7 @@ from api.routers.festivals import catalog, info, onsite, recommendations
 from api.routers.festivals.catalog import uses_festival_db
 from api.routers.routes import routes
 from api.services.assistant import uses_assistant_db
-from api.services import real_festival_info
+from api.services import real_festival_info, site_metrics
 from api.services.real_routes import set_public_crowd_preload_ready, uses_real_routes
 from api.healing import metrics as route_metrics
 from api.services.route_step47_multisource_selection import SDOT_LOAD_ERRORS, prewarm_sdot
@@ -137,7 +137,7 @@ async def _api_lifespan(_app: FastAPI) -> AsyncIterator[dict[str, traffic_incide
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with route_metrics.lifespan(), _api_lifespan(app) as state:
+    async with site_metrics.lifespan(app), route_metrics.lifespan(), _api_lifespan(app) as state:
         yield state
 
 
@@ -239,6 +239,8 @@ async def add_response_headers(
         )
     return response
 
+
+app.add_middleware(site_metrics.SiteMetricsMiddleware)
 
 _REAL_FESTIVAL_PATHS = re.compile(r"^/api/v1/festivals(/(?:popular|recent|discover|fst_[0-9A-Za-z]{6,26}))?/?$")
 _HEALTH_PATH = re.compile(r"^/api/v1/health/?$")

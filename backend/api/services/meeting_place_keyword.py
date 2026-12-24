@@ -6,6 +6,8 @@ import re
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 
 _PRIVATE_TOKENS = re.compile(
     r"https?://\S+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|(?<!\d)0\d{1,2}[- .]?\d{3,4}[- .]?\d{4}(?!\d)"
@@ -46,10 +48,11 @@ async def meeting_place_keyword(message: str) -> str | None:
     }
     try:
         async with httpx2.AsyncClient(timeout=5, trust_env=False) as client:
-            response = await client.post(
-                "https://api.openai.com/v1/responses",
-                headers={"Authorization": f"Bearer {key}"}, json=payload,
-            )
+            with measure_provider("openai"):
+                response = await client.post(
+                    "https://api.openai.com/v1/responses",
+                    headers={"Authorization": f"Bearer {key}"}, json=payload,
+                )
             response.raise_for_status()
         body = response.json()
         for item in body["output"]:

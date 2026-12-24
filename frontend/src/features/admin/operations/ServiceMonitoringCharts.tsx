@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Activity, AlertTriangle, Clock3, Database, Plug, ShieldCheck, Users } from "lucide-react";
+import styles from "./MonitoringCharts.module.css";
 
 type ProviderPoint = { name: string; latency_ms: number; valid: boolean; signal?: string | null };
 
@@ -21,8 +22,8 @@ export type TrafficCount = TrafficBucket & { fiveSecondCount: number | null };
 
 export type MonitoringEvent = { at: string; label: string; stage: "normal" | "warning" | "injected" | "threshold" | "fault" | "validation_wait" | "recovery" | "restored" | "warning_cleared" | "ended" };
 const colors = {
-  normal: "#059669", warning: "#b45309", injected: "#c2410c", threshold: "#c2410c", fault: "#e11d48",
-  validation_wait: "#64748b", recovery: "#2563eb", restored: "#059669", warning_cleared: "#059669", ended: "#64748b",
+  normal: "var(--monitoring-emerald)", warning: "var(--monitoring-amber)", injected: "var(--monitoring-orange)", threshold: "var(--monitoring-orange)", fault: "var(--monitoring-rose)",
+  validation_wait: "var(--monitoring-muted)", recovery: "var(--monitoring-blue)", restored: "var(--monitoring-emerald)", warning_cleared: "var(--monitoring-emerald)", ended: "var(--monitoring-muted)",
 };
 const stageLabels: Record<MonitoringEvent["stage"], string> = {
   normal: "정상 운영", warning: "장애 조짐", injected: "장애 주입", fault: "장애 감지",
@@ -31,7 +32,7 @@ const stageLabels: Record<MonitoringEvent["stage"], string> = {
 const cardClass = "min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm";
 const ranges = [[60, "60초"], [300, "5분"], [900, "15분"]] as const;
 type ChartMetric = "rps" | "p95" | "provider" | "db";
-const providerColors = ["#059669", "#2563eb", "#7c3aed", "#0e7490"];
+const providerColors = ["var(--monitoring-emerald)", "var(--monitoring-blue)", "var(--monitoring-violet)", "var(--monitoring-cyan)"];
 const providerFailures: Record<string, string> = {
   connect: "연결 실패", timeout: "응답 시간 초과", server_error: "서버 오류",
   rate_limited: "호출 제한", stale: "오래된 응답", circuit_open: "호출 차단",
@@ -210,6 +211,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
 
   function chart(label: string, key: ChartMetric, unit: string) {
     const external = key === "provider";
+    const showObservationGaps = !comparison && (key === "p95" || external);
     const currentTraffic = key === "rps" ? trafficReadings : undefined;
     const countTraffic = currentTraffic != null;
     const fixedTraffic = key === "rps" && trafficBuckets != null;
@@ -276,8 +278,13 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
             " L " + x(last.at) + " " + y(last.value);
         return { line, area: line + " V " + y(0) + " H " + x(begin) + " Z" };
       });
+      const gaps = showObservationGaps ? runs.slice(1).map((run, index) => {
+        const previous = runs[index].at(-1)!;
+        const first = run[0];
+        return `M ${x(previous.at)} ${y(previous.value)} L ${x(first.at - first.interval)} ${y(first.value)}`;
+      }) : [];
       const last = runs.at(-1)?.at(-1);
-      const color = idle ? "#94a3b8" : `url(#${strokeId})`;
+      const color = idle ? "var(--monitoring-idle)" : `url(#${strokeId})`;
       const latestColor = showStages ? colors[stageAt(last?.at ?? 0)] : colors.normal;
       return <>
         {paths.length > 0 && <path d={paths.map(path => path.area).join(" ")}
@@ -285,6 +292,8 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         {paths.length > 0 && <path d={paths.map(path => path.line).join(" ")} fill="none"
           stroke={color} strokeWidth={idle ? 1.5 : 2.4}
           strokeLinejoin="round" strokeLinecap="round" strokeDasharray={idle ? "4 3" : undefined} />}
+        {gaps.length > 0 && <path d={gaps.join(" ")} fill="none" stroke="var(--monitoring-muted)" strokeWidth="1.6"
+          strokeDasharray="4 3"><title>관측 없음</title></path>}
         {fixedTraffic && followClock && last && last.at >= start && last.at < end &&
           <path d={`M ${x(last.at)} ${y(last.value)} H ${x(end)}`} stroke={latestColor} strokeWidth={2}
             strokeDasharray="4 3"><title>마지막 완료 구간 값 · 다음 관측값 대기</title></path>}
@@ -300,6 +309,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         const color = providerColors[index % providerColors.length];
         let previous: { at: number; value: number } | undefined;
         const lines: string[] = [];
+        const gaps: string[] = [];
         const failures: { at: number; from: number; signal?: string | null }[] = [];
         for (const point of visibleProviders) {
           const provider = point.providers?.find(item => item.name === name);
@@ -316,12 +326,17 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
             lines.push("M " + x(previous.at) + " " + y(previous.value) + " L " + x(at) + " " + y(value));
           } else {
             lines.push("M " + x(from) + " " + y(value) + " H " + x(at));
+            if (showObservationGaps && previous) {
+              gaps.push(`M ${x(previous.at)} ${y(previous.value)} L ${x(from)} ${y(value)}`);
+            }
           }
           previous = { at, value };
         }
         const markerY = top + (index % 3) * 6;
         return <g key={name}>
           {lines.length > 0 && <path d={lines.join(" ")} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" />}
+          {gaps.length > 0 && <path d={gaps.join(" ")} fill="none" stroke={color} strokeWidth="1.6"
+            strokeOpacity=".7" strokeDasharray="4 3"><title>{name} · 관측 없음</title></path>}
           {failures.map(({ at, from, signal }) => <g key={at} role="img"
             aria-label={`${name} · ${providerFailures[signal ?? ""] ?? "유효 응답 없음"}`}>
             <rect x={x(from)} y={top - 8} width={x(at) - x(from)} height={bottom - top + 8}
@@ -364,6 +379,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
           : fixedTraffic ? `고정 ${windowSeconds}초 구간별 유입 요청 건수${pendingTraffic ? " · 현재 관측값 포함" : ""}`
           : countTraffic ? (trafficWindow === 1 ? "1초마다 들어온 요청 건수" : "최근 5초 동안 들어온 요청 건수")
           : key === "rps" ? "초당 유입 요청 수" : key === "db" ? (databasePoints ? "로컬 DB 확인 쿼리 응답 시간" : "구간별 DB 조회 시간 P95") : "구간별 사용자 요청 처리 시간 P95"}
+        {showObservationGaps && " · 점선은 관측 없음"}
       </p>
       <div className="relative">
       <svg ref={node => { if (node) plotElements.current[key] = node; }} data-plot={key}
@@ -385,8 +401,8 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
           </mask>
         </defs>
         {ticks.map(level => <g key={level}>
-          <line x1={left} x2={right} y1={y(max * level)} y2={y(max * level)} stroke="#e2e8f0" />
-          <text x={left - 7} y={y(max * level) + 4} textAnchor="end" fontSize="11" fill="#64748b">
+          <line x1={left} x2={right} y1={y(max * level)} y2={y(max * level)} stroke="var(--monitoring-grid)" />
+          <text x={left - 7} y={y(max * level) + 4} textAnchor="end" fontSize="11" fill="var(--monitoring-muted)">
             {Number((max * level).toFixed(2)).toLocaleString("ko-KR")}
           </text>
         </g>)}
@@ -433,7 +449,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         {limit != null && <text x={right - 4} y={y(limit) - 5} textAnchor="end" fontWeight="700"
           fontSize="11" fill={colors.fault}>감지 기준 {limit.toLocaleString("ko-KR")} ms</text>}
         {ticks.map(level => <text key={level} x={left + plotWidth * level} y={height - 9}
-          textAnchor={level === 0 ? "start" : level === 1 ? "end" : "middle"} fontSize="11" fill="#64748b">
+          textAnchor={level === 0 ? "start" : level === 1 ? "end" : "middle"} fontSize="11" fill="var(--monitoring-muted)">
           {clock(start + (end - start) * level)}
         </text>)}
       </svg>
@@ -462,7 +478,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
     </div>;
   }
 
-  return <section aria-label={title} className="space-y-2.5">
+  return <section aria-label={title} className={`space-y-2.5 ${styles.palette}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="text-sm font-extrabold text-slate-800">{title}</h2>

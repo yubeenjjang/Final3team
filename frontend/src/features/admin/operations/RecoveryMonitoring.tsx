@@ -45,7 +45,7 @@ type Metrics = {
   to: string;
   summary: { p95_ms: number | null; offered_requests: number | null; valid_route_rate: number | null };
   detection_p95_ms?: number | null;
-  series: { window_at: string; offered_requests: number; mean_ms?: number | null; p95_ms: number | null; upstream_p95_ms?: number | null;
+  series: { window_at: string; offered_requests: number; mean_ms?: number | null; p95_ms: number | null; db_p95_ms?: number | null; upstream_p95_ms?: number | null;
     valid_route_rate: number | null; error_rate: number | null; is_mock: boolean }[];
 };
 type IncidentDetails = Omit<Incident, "mttr_s"> & {
@@ -113,7 +113,7 @@ function LiveMonitoring({ controls }: { controls?: ReactNode }) {
     notice={metrics.result?.error ?? (data ? data.series.some(point => !point.is_mock) ? "10초 집계 · 완료된 관측 구간 기준" : "최근 15분 동안 저장된 경로 지표가 없습니다." : "운영 지표를 조회하고 있습니다.")}
     events={markers} points={(data?.series ?? []).filter(point => !point.is_mock).map(point => ({
       at: new Date(Date.parse(point.window_at) + 10000).toISOString(), rps: point.offered_requests / 10,
-      mean: point.mean_ms ?? null, p95: point.p95_ms,
+      mean: point.mean_ms ?? null, p95: point.p95_ms, dbP95: point.db_p95_ms,
       providers: point.upstream_p95_ms == null ? [] : [{ name: "경로 공급원 p95", latency_ms: point.upstream_p95_ms, valid: true }],
       success: point.valid_route_rate == null ? null : point.valid_route_rate * 100,
       error: point.error_rate == null ? null : point.error_rate * 100,

@@ -4,13 +4,14 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
+from starlette.concurrency import run_in_threadpool
 
 from api.deps import CurrentUser, require_role
 from api.schemas.healing import (
     INCIDENT_PATTERN, AllowedActions, IncidentDetail, IncidentPage, IncidentQuery, MetricsQuery, MetricsResult, PlanReceipt,
     RecoveryPlanInput,
 )
-from api.services import healing
+from api.services import healing, site_metrics
 
 router = APIRouter(prefix="/admin")
 Operator = Annotated[CurrentUser, Depends(require_role("operator", "admin"))]
@@ -28,8 +29,13 @@ def incident_detail(incident_id: IncidentPath, _: Operator) -> IncidentDetail:
 
 
 @router.get("/route-metrics")
-def route_metrics(query: Annotated[MetricsQuery, Query()], _: Operator) -> MetricsResult:
-    return healing.route_metrics(query)
+async def route_metrics(
+    query: Annotated[MetricsQuery, Query()], _: Operator, request: Request,
+) -> MetricsResult | site_metrics.SiteMetricsResult:
+    if query.scope == "site":
+        collector = getattr(request.app.state, "site_metrics", None)
+        return await site_metrics.read(collector, query.window, query.from_at, query.to_at)
+    return await run_in_threadpool(healing.route_metrics, query)
 
 
 @router.get("/incidents/{incident_id}/allowed-actions")

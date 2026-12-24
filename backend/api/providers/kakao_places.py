@@ -8,6 +8,8 @@ from unicodedata import normalize
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 from api.providers.festival_source import MemorySourceCache
 from api.providers.quota import QuotaGuard
 from api.providers.route_base import private_transport_logs
@@ -58,7 +60,8 @@ async def _search(
         raise ValueError("카카오 장소 일일 조회 한도를 사용했어요.")
     try:
         with private_transport_logs():
-            response = await client.get(url, headers={"Authorization": f"KakaoAK {key}"}, params=params)
+            with measure_provider("kakao_places"):
+                response = await client.get(url, headers={"Authorization": f"KakaoAK {key}"}, params=params)
         response.raise_for_status()
         body = response.json()
         if not isinstance(body, dict) or not isinstance(body.get("documents"), list):

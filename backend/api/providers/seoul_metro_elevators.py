@@ -10,6 +10,8 @@ from urllib.parse import quote
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 from api.data.build_seoul_metro_elevators import summarize_rows
 from api.providers.tourapi import _KeyRedactor
 from api.services.api_call_status import observe_sync_call
@@ -39,7 +41,8 @@ def fetch_live_elevator_summary(
                     end = start + _PAGE_SIZE - 1
                     path = f"/{encoded_key}/json/SeoulMetroFaciInfo/{start}/{end}/"
                     url = _BASE_URL.copy_with(path=path)
-                    response = client.get(url, follow_redirects=False)
+                    with measure_provider("seoul_elevator"):
+                        response = client.get(url, follow_redirects=False)
                     if response.status_code != 200:
                         raise RuntimeError(f"SeoulMetroFaciInfo HTTP {response.status_code}")
                     payload = response.json()
