@@ -209,3 +209,10 @@ async def test_discovery_offloaded_without_changing_decision(observed, monkeypat
         "return", *FESTIVAL, now=NOW, other_endpoint=HOME, offload_mapping=True)
     assert ticking.done()
     assert result["recommended_candidate_id"] == "b"
+
+
+def test_shared_nested_area_does_not_supply_independent_observations():
+    overlap = {"area_code": "POI088", "area_codes": ["POI009", "POI088"]}
+    assert not engine._has_distinct_observations([overlap, {"area_code": "POI009"}])
+    assert not engine._has_distinct_observations([overlap, {"area_code": "POI088"}])
+    assert engine._has_distinct_observations([overlap, {"area_code": "POI003"}])

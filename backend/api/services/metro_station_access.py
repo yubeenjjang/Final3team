@@ -39,7 +39,8 @@ def load_stations() -> tuple[dict[str, Any], ...]:
     return tuple(document["stations"])
 
 
-def match_station(stop: object, line: object, stations: tuple[dict[str, Any], ...] | None = None) -> dict[str, Any]:
+def match_station(stop: object, line: object, stations: tuple[dict[str, Any], ...] | None = None,
+                  *, include_diagnostic: bool = False) -> dict[str, Any]:
     if not isinstance(stop, dict) or not _name(stop.get("name")):
         return {"status": "unknown", "reason": "missing_station_name"}
     lat, lng = stop.get("lat"), stop.get("lng")
@@ -48,17 +49,32 @@ def match_station(stop: object, line: object, stations: tuple[dict[str, Any], ..
         return {"status": "unknown", "reason": "missing_station_coordinates"}
     route_line = _line(line)
     candidates = []
+    name_count = line_count = 0
+    nearest_distance = None
     for station in stations if stations is not None else load_stations():
         if _name(station["name"]) != _name(stop["name"]):
             continue
+        name_count += 1
         if route_line and _line(station["line"]) != route_line:
             continue
+        line_count += 1
         distance = point_distance_m(lat, lng, station["lat"], station["lng"])
+        nearest_distance = distance if nearest_distance is None else min(nearest_distance, distance)
         if distance <= MAX_MATCH_DISTANCE_M:
             candidates.append((distance, station))
     if len(candidates) != 1:
-        return {"status": "ambiguous" if candidates else "unknown",
-                "reason": "multiple_station_matches" if candidates else "no_station_match"}
+        result = {"status": "ambiguous" if candidates else "unknown",
+                  "reason": "multiple_station_matches" if candidates else "no_station_match"}
+        if include_diagnostic:
+            result["diagnostic"] = {
+                "check": ("multiple_candidates" if candidates else "distance" if line_count
+                          else "line" if name_count else "name"),
+                "name_matches": name_count,
+                "line_matches": line_count,
+                "within_distance_matches": len(candidates),
+                "nearest_distance_m": round(nearest_distance, 1) if nearest_distance is not None else None,
+            }
+        return result
     distance, station = candidates[0]
     return {"status": "matched", "station_id": station["station_id"], "name": station["name"],
             "line": station["line"], "lat": station["lat"], "lng": station["lng"],

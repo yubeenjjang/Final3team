@@ -14,6 +14,7 @@ from api.services.bus_route_link_map import BusRouteLinkCatalog
 from api.services.route_nearby_facility import (
     festival_walk_failure, has_verified_festival_walk, identify_facility, nearby_facilities,
 )
+from api.services.route_station_population import _nested_overlap_codes
 from api.services.route_decision_budget import checkpoint, decision_budget, remaining_seconds
 from api.services.route_step46_open_data import audit_sdot_bundle, resolve_sdot_locations_path, resolve_step45_dir
 from api.services.route_step47_multisource_selection import evaluate_sdot_walk_proxy, compare_subway_exposure
@@ -412,6 +413,34 @@ async def compare_nearby_crowd(candidates: list[dict], trip: str, lat: float, ln
     return _rank(rows, fastest)
 
 
+def _facility_observation(area_codes, areas, readings, distance, now):
+    evidence = []
+    for code in area_codes:
+        reading = readings.get(code)
+        if getattr(reading, "area_code", code) != code:
+            return None
+        item = metro_map._resolved_area(areas[code], distance, reading, now)
+        if item["level"] not in LEVELS:
+            return None
+        evidence.append({**item, "area_code": code})
+    result = max(evidence, key=lambda item: LEVELS.index(item["level"]))
+    if len(evidence) > 1:
+        result = {**result, "area_codes": list(area_codes),
+                  "observed_at": min((item["observed_at"] for item in evidence), key=datetime.fromisoformat),
+                  "last_success_used": any(item["last_success_used"] for item in evidence),
+                  "latest_fetch_failed": any(item["latest_fetch_failed"] for item in evidence)}
+    return result
+
+
+def _has_distinct_observations(rows):
+    for index, first in enumerate(rows):
+        first_codes = set(first.get("area_codes") or [first["area_code"]])
+        for second in rows[index + 1:]:
+            if first_codes.isdisjoint(second.get("area_codes") or [second["area_code"]]):
+                return True
+    return False
+
+
 async def compare_facility_first(candidates: list[dict], trip: str, lat: float, lng: float,
                                  catalog: BusRouteLinkCatalog | None = None, *,
                                  now: datetime | None = None,
@@ -531,14 +560,19 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
             mapped = _map_facilities(points)
     finally:
         timing_ms["mapping"] = round((perf_counter() - started) * 1000 - timing_ms["discovery"], 1)
-    progress["mapped_count"] = sum(1 for matches, _, reason in mapped if len(matches) == 1 and not reason)
     areas = {}
     selected = {}
     unmapped_reasons: dict[tuple[str, str], str] = {}
+    observation_codes = {}
     for facility, (matches, distance, reason) in zip(facilities, mapped, strict=True):
         checkpoint()
         fkey = (facility["mode"], facility["facility_id"])
-        if reason or len(matches) != 1:
+        overlap_codes = ()
+        if reason == "competing_areas" and distance == 0 and len(matches) == 2:
+            overlap_codes = _nested_overlap_codes(facility["lat"], facility["lng"], metro_map.load_catalog())
+            if set(overlap_codes) != {area.code for area in matches}:
+                overlap_codes = ()
+        if not overlap_codes and (reason or len(matches) != 1):
             # Distinguish outside official observation area vs ambiguous/mapping error.
             unmapped_reasons[fkey] = (
                 "outside_observed_area"
@@ -547,10 +581,13 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
             )
             continue
         area = matches[0]
-        if area.code not in areas and len(areas) >= AREA_LIMIT:
+        codes = overlap_codes or (area.code,)
+        if len(areas.keys() | set(codes)) > AREA_LIMIT:
             continue
-        areas[area.code] = area
+        areas.update((match.code, match) for match in matches)
+        observation_codes[fkey] = codes
         selected[fkey] = (facility, area, distance)
+    progress["mapped_count"] = len(selected)
     progress["stage"] = "citydata"
     current = now if now is not None else datetime.now(KST)
     readings = {}
@@ -566,7 +603,7 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
 
     try:
         existing_codes = list(dict.fromkeys(
-            area.code for key, (_, area, _) in selected.items() if key in facility_priority
+            code for key in selected if key in facility_priority for code in observation_codes[key]
         ))
         await observe(existing_codes)
         quiet_fastest = False
@@ -576,14 +613,13 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
             facility = identities[candidate["candidate_id"]]
             if facility.get("status") != "identified":
                 continue
-            entry = selected.get((facility["mode"], facility["facility_id"]))
+            key = (facility["mode"], facility["facility_id"])
+            entry = selected.get(key)
             if entry is None:
                 continue
-            _, area, distance = entry
-            reading = readings.get(area.code)
-            if (reading is not None and not isinstance(reading, Exception)
-                    and getattr(reading, "area_code", area.code) == area.code
-                    and metro_map._resolved_area(area, distance, reading, current)["level"] == "여유"
+            _, _, distance = entry
+            evidence = _facility_observation(observation_codes[key], areas, readings, distance, current)
+            if (evidence is not None and evidence["level"] == "여유"
                     and has_verified_festival_walk(candidate, trip, lat, lng, facility, other_endpoint)):
                 quiet_fastest = True
                 break
@@ -594,15 +630,10 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
                                       - timing_ms["discovery"] - timing_ms["mapping"], 1)
     progress["citydata_error_count"] = sum(isinstance(value, Exception) for value in readings.values())
     observed = {}
-    for key, (_, area, distance) in selected.items():
-        if area.code not in readings:
-            continue
-        reading = readings[area.code]
-        if isinstance(reading, Exception) or getattr(reading, "area_code", area.code) != area.code:
-            continue
-        evidence = metro_map._resolved_area(area, distance, reading, current)
-        if evidence["level"] in LEVELS:
-            observed[key] = (area, evidence)
+    for key, (_, _, distance) in selected.items():
+        evidence = _facility_observation(observation_codes[key], areas, readings, distance, current)
+        if evidence is not None:
+            observed[key] = (areas[evidence["area_code"]], evidence)
     progress["observed_count"] = len(observed)
     progress["observed_area_levels"] = {
         area.code: evidence["level"] for area, evidence in observed.values()
@@ -686,6 +717,8 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
                    reason="observed", last_success_used=evidence["last_success_used"],
                    latest_fetch_failed=evidence["latest_fetch_failed"],
                    festival_walk_verified=True)
+        if "area_codes" in evidence:
+            row["area_codes"] = evidence["area_codes"]
     unobserved_pending = [row for row in rows if row.get("unmapped_candidate") is not None]
     if walk_enricher is not None and unobserved_pending and len(walk_priority) < 2:
         await walk_enricher([row["unmapped_candidate"] for row in unobserved_pending[:2 - len(walk_priority)]])
@@ -704,7 +737,7 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
     )
     need_supplement = (
         len({(r["facility"]["mode"], r["facility"]["facility_id"]) for r in connected}) < 2
-        or len({r["area_code"] for r in connected}) < 2
+        or not _has_distinct_observations(connected)
         or (len(connected_levels) == 1 and best_connected_idx > 0 and has_quieter_observed)
     )
     fastest_is_quiet = any(row["duration_min"] == fastest and row["level"] == "여유"
@@ -747,6 +780,8 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
                        reason="observed", last_success_used=evidence["last_success_used"],
                        latest_fetch_failed=evidence["latest_fetch_failed"],
                        festival_walk_verified=True)
+            if "area_codes" in evidence:
+                row["area_codes"] = evidence["area_codes"]
             candidates.append(candidate)
         progress["stage"] = "connection"
     timing_ms["connection"] = round((perf_counter() - started) * 1000
@@ -770,10 +805,9 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
     progress["stage"] = "selection"
     candidate_by_id = {candidate["candidate_id"]: candidate for candidate in candidates}
     distinct_facilities = {(row["facility"]["mode"], row["facility"]["facility_id"]) for row in connected}
-    distinct_areas = {row["area_code"] for row in connected}
 
     # 1. Official relative comparison (>= 2 facilities & >= 2 distinct areas)
-    if len(distinct_facilities) >= 2 and len(distinct_areas) >= 2:
+    if len(distinct_facilities) >= 2 and _has_distinct_observations(connected):
         best = min(connected, key=lambda row: (LEVELS.index(row["level"]), row["duration_min"]))
         same_level = all(row["level"] == best["level"] for row in connected)
         if not same_level:
