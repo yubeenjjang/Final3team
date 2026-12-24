@@ -32,7 +32,7 @@ from api.healing.metrics import MIN_SAMPLES, percentile
 from api.repositories import healing as store
 from api.schemas.healing import CrowdDetectionInput, DetectionInput, RouteMetricInput
 from api.services import healing
-from shared.db.session import user_db_session
+from shared.db.session import service_db_session
 
 _THRESHOLD_MS = 3000
 _WINDOW = timedelta(seconds=10)
@@ -300,18 +300,23 @@ class LocalRecoveryTrial:
             if row.phase == "fault":
                 self._observed_windows += 1
 
+    @staticmethod
+    def _query_local_db() -> None:
+        with service_db_session() as db:
+            db.execute(text("SET LOCAL statement_timeout = '1s'"))
+            db.execute(text("SELECT 1"))
+
     async def _observe_local_db(self) -> None:
         while True:
             started = perf_counter()
             try:
-                async with asyncio.timeout(1):
-                    async with user_db_session() as db:
-                        await db.execute(text("SELECT 1"))
-                        latency_ms = (perf_counter() - started) * 1000
+                await asyncio.to_thread(self._query_local_db)
             except (SQLAlchemyError, TimeoutError):
                 pass
             else:
-                self.telemetry.record(db_ms=[latency_ms])
+                latency_ms = (perf_counter() - started) * 1000
+                if latency_ms < 1000:
+                    self.telemetry.record(db_ms=[latency_ms])
             await asyncio.sleep(max(0.1, 1 - (perf_counter() - started)))
 
     def execute(self, actor: UUID) -> None:
