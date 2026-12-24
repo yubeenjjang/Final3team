@@ -1,0 +1,889 @@
+{
+  "review_commit": "48bda8ab",
+  "review_ingester_commit": "9bb87fd7",
+  "main_ingester": "c1ce1052 (unchanged from c80e4b06)",
+  "documents": 5,
+  "chunks": 85,
+  "per_document": {
+    "festival-guide-global-ko": 11,
+    "accessibility-global-ko": 15,
+    "festival-safety-global-ko": 20,
+    "companion-safety-global-ko": 22,
+    "app-guide-ko": 17
+  },
+  "public_text_count": 85,
+  "main_prepare_documents": 5,
+  "main_prepare_chunks": 102,
+  "main_retired_section_count": 24,
+  "review_retired_section_count": 0,
+  "checks": {
+    "guard_allowed": 85,
+    "answer_exact": 85,
+    "evidence_present": 85,
+    "reference_urls_exact": 85
+  },
+  "rows": [
+    {
+      "section_id": "K01-25",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "db06dca11af78cf3e758e7ea80bb3abb94d2c617971ec0259ca83f16df08cda8",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-26",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "0e5245b1fe634c2edb0293ee5718fb062f21366c7ca33e68e2af4c711bc1eefc",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-27",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "0e1c169cd6758cab61d4d1d3aa5085ca197c9241e33b038f517d5adec73778c2",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-29",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "e376754fdc104c17ca461be761d4d13497fa686d1d3d91c261307524455f4e43",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-32",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "f2aa9ca6a66b41ab7f02a8aa2222ca6b47e98616d39e2bec4b06d2e1aee5f882",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-33",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "e6faa6817c4d9e81dcc4b8fc9f2799717a0d690ad1afe75f17f23ea5b29a93e4",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-35",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "2cf9f7bdaee14263e09ddf7cd06a1f161f9ee1c65187e40ab5f6e6dc960ba17d",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-38",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "9974c3e73a9c8a42f2ad88c4e2b70cbc2ebde024526fd6fb77289d404a70bb39",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-39",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "47a570e3ea88d31618f56c17fa9815b8cc90e58de65792cd21a3a6cb006a0c74",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-45",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "00482302e43d14d57d9166b1d5b6a6318d0f8b0e57a18d22f8a2fe5ad0a6411c",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K01-47",
+      "document_key": "festival-guide-global-ko",
+      "category": "festival_common_guide",
+      "public_text_sha256": "ce5c83391c601997b1843ec87fb0d9c0f1b43d344ade95d56614f34b70024b72",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-01",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "050ecb4f2d618f7ffd2eefca65562059580827509e20ad40c288f2de2ec3e100",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-02",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "b203f4115b0a42f8a2dfde283f0ad3cdfe15957d5254145c6fda6ae69b814d02",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-03",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "225754fda94acbb3aab0f3275486f3bd5c74134dbb450b5c08bb8b6c41722976",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-04",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "260907f91d4eb63aaf841119b934fe99b9371c660ae4115ad372a09f1954ada1",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-05",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "d5d2d2cbc22417abe9909b2cd4a259d9d9b1f734c884d1508444d730788f2845",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-06",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "0aa85804c838b6191177d049758b7bc1aa72123517c3b7e4e20e47fe255d9f29",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-07",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "934326d618970b05aa0e56a3b2e8367642dbf3852d306fd5005b197473f8f98d",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-08",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "9e8d1090c4e35815917349fbef25d5debec03140ec60000b332f533903742cbd",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-09",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "542ee9a667aa39ffa7d19673059edd62e61cbeccfb4759e65078b96d5272362b",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-10",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "7ed5a048030e502d08dfa6c0fcb9a7119593c3baeb7731ed9a0164852f6fc991",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-11",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "b32eb5992de289a9957d30efeb29eb4e72d33138f5e5cc075251e4d1a1859582",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-12",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "fca6766d52ccd41c4ff72c10e403b7667defbc4806a8c9b0f740420368ff67c7",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-13",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "d142acfed6f81afbbc293d846720fd6f13ab0950dabdba9055b23508976b5853",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-14",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "e29525b5c2a340af8817d23b7d0cce6a89c0db099decd28c48bbe2f6bc4cfacd",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K02-15",
+      "document_key": "accessibility-global-ko",
+      "category": "accessibility",
+      "public_text_sha256": "b60e56ee42e7463c94ca9f62b454ca4f027bca923adf52e326a23b1c781f4ae3",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-01",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "45d75a9c3be7dc2da0fd0bfb123870de2cecc14a8625eb73e766c55a7a8bf069",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-02",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "aaeb093f92ecd480ca6f9f0f647592310ae2487db2d1344e99e888d36ac36bce",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-03",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "96aa733a6e6e6e190820ec6285524b9f1a8824869aef46a75cc3b74a4dada3a3",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-04",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "d127a120717b19767eb61b8a34922a9ef63d19c300e0e3c14555473ab662c4b7",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-05",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "32a55b0b5a59c9f631ba1afab45698236a27b429f6cdaeebc3b9c42727e9caa4",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-06",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "2ab3bf478f41c1e51e6b48d8f23de348a864436086b15615bdcd4b98caf415ac",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-07",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "e219e0c40d238abe34a2fc13741c7064091dad352ef6d7a6857635897bd4fed7",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-08",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "a077e561001eb8b4bfa56d96e9cf15b56ef5fb1b8744dd597b67700849c7574a",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-09",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "400cffa8db49d5f50344fb5cbc4091219634d55c85e18d9ea46468550ccb86db",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-10",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "6ca69787b8324f9dd23646f1cdf40f55b022f27ebc6bdb548ed4f30c310c1139",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-11",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "ef5abff70e6e52191c1c2f3241a9dabe36cc54d47e790063afca42556f7cf140",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-12",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "efd260121a510cff102ee182740eee2d6969b219a10b0fee2ce34c878ac87cc9",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-13",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "567696a41555e63a4a8817bda6b1687587765d6dc8354315c43064ee29173987",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-14",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "79ed33f3372cb14301a095f808bf2cf77b4e4d529c3db9baa4673c013c916d45",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-15",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "8c08f564947a4c52ab1cb6e3a6606a8ab4a35cd22e88d0b30dda08cff76b7c27",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-16",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "f411ca79535b938cde8c27280a9e9346fc112c362c665b0b6a7a35cbb520e00a",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-17",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "6b95b37aca5cb63b277decfca20d475f47ffbdfdc97a863e5e15c84f57e5bb89",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-19",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "3486e8780a932afaba5de6b7474ba6aedf3a5293c5b832783a3e78bda14d3ad8",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-20",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "2030b0b0d0a0d1e33abbb780905b11581d35b5711d9bd5e02a7814775e4f4ef9",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K03-21",
+      "document_key": "festival-safety-global-ko",
+      "category": "festival_safety",
+      "public_text_sha256": "fbdc6322b953fc8b1f68dd117eafce01a1c342e152d5460c907a59dc55e9895e",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-01",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "fd0f968ef0e7851c2a0cb2057899923ddd3680af79cc3341f85d6d4d347cd67a",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-02",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "32d19a76afd53f36db0930bc2ad71bcb7a311e584ef2e9398e94e71ffc796ff8",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-04",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "801834eaab0233e1a40c4c2ee86b10f5be58801e114fdb8e56ce4019fc210e6e",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-05",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "004777e7f7bafe6abc50ae36a09d7d2c07fb47261d9e4d6cce4d10221969fd20",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-07",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "538d86938d95e466720c66fcf1780abdb8bf0627e26bb1cd922a44cff3112a76",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-08",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "ddf70a2e86dd8a4a9e2b69f29ab50ef783e82d3b4c0cceba8f8f85ed10c2cc53",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-09",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "e9d91bae271993357e720adb962e668b0515093226449b455501d618aa2f24e0",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-11",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "9f410b20e2015e1b678d09092859633e624660e3aa2bf65d93bd05d7f505dfa2",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-12",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "fa3a674c4ada4f2298272bcfb563bceaa0caa7df9005247ae0ff4a7cd40112de",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-13",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "72848f712286e5492f0fa5aefe8f65815a444f9104b7fa0395cca3eb7d441289",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-14",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "f552545adda6d3c4caac5afc30d4646c3fa153ed8eeaf6d4d8e9f54c3d7072d8",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-15",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "bd499260c84f5211829f15eaa5a6defff4633906eedc0b92844b3ab755870248",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-16",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "6e86e28783e13077d63c41435483c967cbbc7bcb4754442be651c62e6833d48c",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-17",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "e5aa74506d5815cb78b7f4b4e52a9c797e9b1c95200dc544f85c6e9f62f437c6",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-18",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "8b74d012b01fa08b63f4414bf7ae29e95a44e953adeeacec3dcfa10f1ec88275",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-19",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "adb30e93479e1c9c14d25d919059aa0b47c121a8185d0c75d48881df42ce3e1e",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-20",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "f142e2ac7208be9cf96d2b93af5d8ab41201148eae0364e34f2b87e015c4b9ba",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-21",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "cae40ca4681889caea20104eb5fac30bd01a368137f7b6654ce52ad61aec0326",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-23",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "565f4405fca857b472add8ce1509464ed8f54e290543ccd0a833b1a89456cc03",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-24",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "7a9fba5dbcafeeef99d60279bb40b4e6c531e07189f320fe7327040654fa1ab0",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-25",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "002795860e002a8b8e5f221654627a4eb5545397f9ce60666884195e1b8d650c",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K04-26",
+      "document_key": "companion-safety-global-ko",
+      "category": "companion_safety",
+      "public_text_sha256": "ef27815ca69dc3f3c9a96d18b8468839846211b87f5cd1e09177f467faf3acba",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-01",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "b19367228dff09945af4b2c34e681a22c86b60b06d17081745fdf8522649c4b2",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-02",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "37b2638f477e7c6f6af723b73ec076e5fd38a310d6b6a21d7526fa1d6369464d",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-03",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "7381ff3d74f3cedb8f6161070f064950d0a7e59fa71613994178e53a605b3ba9",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-05",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "7b0eee2e6bc0e998da514c927fa84f4b51b792ef3bbccc3cc8a427d0ad7371f1",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-07",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "2dbfe23de1dabc4532687fd23f1a6e40d8610ba77b6eb4e59a0ae2303bc89dd4",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-08",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "64fc1ab4276690e0f403ea85f09d8c6aef3c79c30721805da656b728fd134c23",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-09",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "08aea5d2846db31066c6da4ad87921a2b4025565e9b9a120530f65b93ca23de0",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-10",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "1f22e86bf5edf2d9fb6392ef4dd6d5c64f958ee2aa6ed474d96da28394eac750",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-11",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "ea7fc766b0c5a3ff159af1a54c8ee43de1421cbd8184253516c9407eb8d938ba",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-12",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "8c087ea56436d0fbe5969f2221aec1b8274a634d1af7f30f37f5fcb2dbdfbd64",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-15",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "0d0aa70f2201cb9492cb134b5697b59b0b198bc8f9352a15ff336856c7354038",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-17",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "ae6cfc1cfc4288c9173147d94b6c02d65853135dfc0d2316cc69b4ca7253ba3b",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-18",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "99b808ddd7ca79d48b24a39a7def3feaa5a46a94c309c5c312e5535566f55b23",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-19",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "1615464c15aa72736adfcf9e788b2d6bfe39fb8b7214972cd8cf980036448ff3",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-20",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "fdb18f6d28c23df9eea00acb3fb19effd9964bdaf0cdb99767568195c7aa9a28",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-21",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "6ba4a1d72c4deb6bf8ecc095ee2e7da96bed26b34b16b2c850579e5b7401d749",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    },
+    {
+      "section_id": "K05-22",
+      "document_key": "app-guide-ko",
+      "category": "app_guide",
+      "public_text_sha256": "e8881ca260f505f2687f4b85424ef89af37e455e5087616cda2a86571660f95c",
+      "guard_allowed": true,
+      "answer_exact": true,
+      "evidence_present": true,
+      "reference_urls_exact": true
+    }
+  ],
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "db_connections": 0,
+  "scope": "Content and PDF preparation compatibility only; synthetic selected rows bypass approval SQL; no source fact/authority audit",
+  "agent_base_commit": "ea263ee6496aa00fdb32dbb1bdb8c2217eea0d68",
+  "agent_followup": "8676a627 included; pending main merge",
+  "pypdf_version": "7.4.2",
+  "manifest_sha256": "07ede72e7f0e577ef4e202f3037e98ca7f5ee04354ae0d4e60db7f98f2a4343a",
+  "review_ingester_sha256": "fa03c13d964e0e0b0d34839b5d335608a2ae2e941346eea9283f305959a8365d",
+  "package_archive_sha256": "26954ef4c660d947e90d893efcbca6c531d921b6a1fdde81ccea32e14427089b",
+  "review_status": "pending; no approval or replacement performed",
+  "reference_content_verified": false
+}

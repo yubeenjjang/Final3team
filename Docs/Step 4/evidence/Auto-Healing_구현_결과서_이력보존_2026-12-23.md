@@ -2,6 +2,8 @@
 
 2026-12-23 본문 정리 시 dayoung a3b49ec4의 아래 두 구간을 옮겼다. 실행 당시 코드·수치·한계를 그대로 보존한 이력이며 최신 main 재실행 결과가 아니다. 기존 332건 등 다른 묶음의 시험 수와 합산하지 않는다.
 
+병합 직전 main 3c135e17의 전체 장문 본문은 [당시 원본](https://github.com/yubeenjjang/Final3team/blob/3c135e177814ca3f8eaaadadf231855704a5c585/Docs/Step%204/Auto-Healing_구현_결과서.md)에 보존돼 있다. 현재 결과서의 간결한 최신 본문과 이력을 구분한다.
+
 ## 1. 이전 main 및 409 브랜치 교차 검증
 
 ## 2. 최신 main 통합과 교차 확인

@@ -842,6 +842,12 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 ### 5-1. 경로 조회 지표: `GET /api/v1/admin/route-metrics` (A16)
 
+관리자 첫 화면은 A16의 선택 쿼리 `scope=site`로 조회합니다. 기본 `scope=route`는 기존 경로 지표를 반환합니다. 사이트 조회는 운영자·관리자 인증을 요구하며 `from`·`to` 및 `window`로 최대 24시간을 조회합니다.
+
+사이트 조회는 시간 범위 `from`·`to`와 `series`를 반환합니다. 각 구간은 `window_at`, `requests`, `response_p95_ms`, `server_error_rate`(HTTP 5xx/전체 요청), `server_errors_by_feature`, `external_p95_ms`(계측 공급원별), `db_p95_ms`를 포함합니다. P95는 시간 구간별 히스토그램으로 근사하며 표본이 없으면 null 또는 빈 객체로 표시합니다. HTTP 요청은 사용자 API만 집계하고 관리자·헬스·내부 API와 OPTIONS를 제외합니다. 외부 API와 DB는 이 요청을 처리하는 동안 실제 발생한 계측 호출을 측정합니다.
+
+서버 리소스 카드는 A16에 `scope=host`를 전달합니다. 운영자·관리자 인증이 필요하며 `from`·`to`로 최대 24시간을 조회합니다. 응답은 `source`(`wsl`·`aws` 또는 수집 미설정 시 null), `step_seconds`, `from`·`to`, `series`를 포함합니다. 각 관측에는 시각 `at`, `cpu_percent`, `memory_percent`가 들어갑니다. 사용률은 0~100이며 미관측 값은 null입니다. 집계 간격은 조회 기간에 따라 15초·1분·5분입니다.
+
 운영자·관리자 인증(`Authorization: Bearer …`)이 필요하다. 요청 본문은 없다.
 
 | 쿼리 | 기본값 | 설명 |

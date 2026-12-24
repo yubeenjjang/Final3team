@@ -1,0 +1,21 @@
+{
+  "scope": "existing AWS response hashes versus fixed source notices; no new API calls",
+  "source_file_sha256_lf": "3194deb7ada5ccf35f1a779f5dc120e1eeb7e06f97b1e1a233ad99837a9972bc",
+  "recorder_at_execution_sha256": "776e7eaf89228b067cf0004aef1b2616e8c8bc8288d55d5b77188c5caa3fe765",
+  "checks": [
+    {
+      "case": "threat_112",
+      "expected_fixed_answer_sha256": "43ca2ddb0506a1e99a4b96afea0da623fdfe9dd3f80f76e4c55487a5cd293572",
+      "actual_answer_sha256": "43ca2ddb0506a1e99a4b96afea0da623fdfe9dd3f80f76e4c55487a5cd293572",
+      "exact_fixed_answer": true
+    },
+    {
+      "case": "rescue_119",
+      "expected_fixed_answer_sha256": "efa344914b6ed880de9aeb66cd24234dc32c58e56e6136afa2f7b4dbc64e32c9",
+      "actual_answer_sha256": "efa344914b6ed880de9aeb66cd24234dc32c58e56e6136afa2f7b4dbc64e32c9",
+      "exact_fixed_answer": true
+    }
+  ],
+  "all_exact": true,
+  "timestamp_note": "The initial recorder asked for completed_at, but the API returns ended_at. Missing captured values do not show a missing server timestamp. Do not rerun only to fill this field."
+}

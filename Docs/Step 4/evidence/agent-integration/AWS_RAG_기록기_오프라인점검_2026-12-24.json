@@ -1,0 +1,23 @@
+{
+  "scope": "updated recorder only; no live requests",
+  "checks": {
+    "dry_cases_no_network": true,
+    "line_anchor_preserved": true,
+    "query_token_redacted": true,
+    "non_https_refused": true
+  },
+  "dry_cases": [
+    {
+      "case": "R1",
+      "network_calls": 0
+    },
+    {
+      "case": "R2",
+      "network_calls": 0
+    },
+    {
+      "case": "R3",
+      "network_calls": 0
+    }
+  ]
+}

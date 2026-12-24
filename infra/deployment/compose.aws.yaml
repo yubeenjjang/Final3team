@@ -24,7 +24,7 @@ services:
     ports: !reset []
     logging: *aws-logging
     environment:
-      APP_ENV: production
+      APP_ENV: prod
 
   scheduler:
     logging: *aws-logging

@@ -1,0 +1,44 @@
+{
+  "source_commit": "ba3b8716160e41c95ddbd746125c48790395e3b1",
+  "branch": "yubeen",
+  "main_observed": "0c195a30",
+  "fix_in_main": false,
+  "last_migration": 40,
+  "database": "fresh disposable PostgreSQL 17 / pgvector; service and app roles",
+  "redis": "fresh disposable Redis 7",
+  "healing": {
+    "passed": 105,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 35.89,
+    "includes_duplicate_409_cases": 9
+  },
+  "api_db": {
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 5.26
+  },
+  "initial_missing_model_environment": {
+    "passed": 104,
+    "failed": 1,
+    "reason": "OPENAI_MODEL absent: model setting validation precedes missing API key check",
+    "product_changes": 0
+  },
+  "corrected_environment": {
+    "OPENAI_MODEL": "gpt-4o-mini",
+    "ASSISTANT_PROVIDER": "mock",
+    "ROUTE_PROVIDER": "mock",
+    "PYTHON_DOTENV_DISABLED": "1"
+  },
+  "archive_files_unchanged": 967,
+  "source_archive_sha256": "8ac9e934c2df4b464989e979a1299fc10369851357412f397af77ce5fa7f334e",
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "limitations": [
+    "worker duplicate errors injected at internal execution boundary; actual A19 rejection checked separately",
+    "not a simultaneous multi-worker container load test",
+    "no real model run",
+    "source DB version 040 differs from newer main 041"
+  ]
+}

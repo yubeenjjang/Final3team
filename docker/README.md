@@ -60,6 +60,25 @@ API 키(TMAP·카카오·서울시·공공데이터·OpenAI 등)가 비어 있�
 | 상태 보기 | `docker ps --filter name=nol-` |
 | 다른 설정 파일 쓰기 | `ENV_FILE=/경로/.env ./docker/start.sh` |
 
+## 선택 구성 · 서버 리소스 모니터링
+
+기본 구성에 `compose.host-metrics.yaml`을 겹쳐 사용한다. Docker가 실행되는 Linux 호스트의 CPU와 메모리만 조회하며, Windows 전체나 개별 컨테이너의 사용량은 포함하지 않는다. Node Exporter의 CPU·meminfo 수집기만 활성화하고, Prometheus에는 CPU 시간과 전체·가용 메모리만 저장한다.
+
+```bash
+# 로컬 WSL의 저장소 루트에서 실행. 기존 DB·Redis를 사용하는 경우
+./docker/build.sh backend frontend
+HOST_METRICS_SOURCE=wsl \
+BACKEND_VERSION="$(cat docker/images/backend/VERSION)" \
+FRONTEND_VERSION="$(cat docker/images/frontend/VERSION)" \
+docker compose -p nol --env-file .env \
+  -f docker/compose/compose.yaml -f docker/compose/compose.host-metrics.yaml \
+  up -d --no-deps node-exporter prometheus api web
+```
+
+관리자 대시보드에서 수집 상태를 확인한다. CPU 사용률은 전체 코어의 최근 1분 유휴 시간 비율을 기준으로 하므로 최초 값이 나오기까지 수집 간격 몇 회가 필요하다. 기본 보관은 2일 또는 보관 블록 128MB 중 먼저 도달한 조건을 적용하며, WAL과 활성 데이터까지 포함한 볼륨의 엄격한 용량 상한은 아니다. 두 수집기 모두 호스트 포트를 게시하지 않는다.
+
+AWS 적용은 배포 담당자 승인 뒤 진행한다. 실제 운영에서 사용하는 Compose 파일과 이 오버레이의 서비스·네트워크가 호환되는지 확인하고, `HOST_METRICS_SOURCE=aws`로 명시한다. AWS 호스트의 읽기 전용 `/proc`을 수집하며 Prometheus 데이터 볼륨과 디스크 여유를 확인한다. 보안 그룹이나 리버스 프록시에 9090·9100을 게시하지 않는다. 기존 서비스와 함께 기동한 뒤 관리자 화면에서 출처가 AWS 서버 전체로 표시되는지 확인한다.
+
 ## DB 백업·자동 복원
 
 `start.sh`는 DB를 먼저 올린 뒤 **DB가 비어 있으면**(DB가 없거나 표가 0개) `docker/backup/db-backup-*.sql` 중 **파일 이름 시각이 가장 늦은 것**으로 복원하고 나머지 서비스를 시작합니다. 표가 하나라도 있으면 복원하지 않습니다(기존 데이터 보호).

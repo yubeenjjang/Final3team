@@ -1,0 +1,23 @@
+{
+  "incident_id": "inc_01MAB3BF943QTWRGD2XS5N6G3V",
+  "plan_id": "rp_01MAB3BFA36VE6VQR9H41REW5S",
+  "attempt_id": "ra_01MAB3BFA36VE6VQR9H41REW5T",
+  "same_key_replay_same_ids": true,
+  "counts": {
+    "recovery_plans": 1,
+    "recovery_reservations": 1,
+    "recovery_attempts": 1
+  },
+  "applied_events": 1,
+  "redis_enable_calls": 1,
+  "redis_new_activations": 1,
+  "record_application_calls": 1,
+  "judge_calls": {
+    "diagnosis": 1,
+    "recovery": 1
+  },
+  "model_mode": "fixed",
+  "live_model_calls": 0,
+  "product_commit": "a02a9ce96fabc2e3047a73f5a4f7788f49d63235",
+  "scope": "fixed judges, real disposable DB/Redis, submission and application acknowledgments lost; not latest-main live-model trial"
+}

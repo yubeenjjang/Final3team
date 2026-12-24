@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Activity, AlertTriangle, Clock3, Database, Plug, ShieldCheck, Users } from "lucide-react";
+import styles from "./MonitoringCharts.module.css";
 
 type ProviderPoint = { name: string; latency_ms: number; valid: boolean; signal?: string | null };
 
@@ -21,8 +22,8 @@ export type TrafficCount = TrafficBucket & { fiveSecondCount: number | null };
 
 export type MonitoringEvent = { at: string; label: string; stage: "normal" | "warning" | "injected" | "threshold" | "fault" | "validation_wait" | "recovery" | "restored" | "warning_cleared" | "ended" };
 const colors = {
-  normal: "#059669", warning: "#b45309", injected: "#c2410c", threshold: "#c2410c", fault: "#e11d48",
-  validation_wait: "#64748b", recovery: "#2563eb", restored: "#059669", warning_cleared: "#059669", ended: "#64748b",
+  normal: "var(--monitoring-emerald)", warning: "var(--monitoring-amber)", injected: "var(--monitoring-orange)", threshold: "var(--monitoring-orange)", fault: "var(--monitoring-rose)",
+  validation_wait: "var(--monitoring-muted)", recovery: "var(--monitoring-blue)", restored: "var(--monitoring-emerald)", warning_cleared: "var(--monitoring-emerald)", ended: "var(--monitoring-muted)",
 };
 const stageLabels: Record<MonitoringEvent["stage"], string> = {
   normal: "정상 운영", warning: "장애 조짐", injected: "장애 주입", fault: "장애 감지",
@@ -31,7 +32,7 @@ const stageLabels: Record<MonitoringEvent["stage"], string> = {
 const cardClass = "min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm";
 const ranges = [[60, "60초"], [300, "5분"], [900, "15분"]] as const;
 type ChartMetric = "rps" | "p95" | "provider" | "db";
-const providerColors = ["#059669", "#2563eb", "#7c3aed", "#0e7490"];
+const providerColors = ["var(--monitoring-emerald)", "var(--monitoring-blue)", "var(--monitoring-violet)", "var(--monitoring-cyan)"];
 const providerFailures: Record<string, string> = {
   connect: "연결 실패", timeout: "응답 시간 초과", server_error: "서버 오류",
   rate_limited: "호출 제한", stale: "오래된 응답", circuit_open: "호출 차단",
@@ -283,7 +284,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         return `M ${x(previous.at)} ${y(previous.value)} L ${x(first.at - first.interval)} ${y(first.value)}`;
       }) : [];
       const last = runs.at(-1)?.at(-1);
-      const color = idle ? "#94a3b8" : `url(#${strokeId})`;
+      const color = idle ? "var(--monitoring-idle)" : `url(#${strokeId})`;
       const latestColor = showStages ? colors[stageAt(last?.at ?? 0)] : colors.normal;
       return <>
         {paths.length > 0 && <path d={paths.map(path => path.area).join(" ")}
@@ -291,7 +292,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         {paths.length > 0 && <path d={paths.map(path => path.line).join(" ")} fill="none"
           stroke={color} strokeWidth={idle ? 1.5 : 2.4}
           strokeLinejoin="round" strokeLinecap="round" strokeDasharray={idle ? "4 3" : undefined} />}
-        {gaps.length > 0 && <path d={gaps.join(" ")} fill="none" stroke="#64748b" strokeWidth="1.6"
+        {gaps.length > 0 && <path d={gaps.join(" ")} fill="none" stroke="var(--monitoring-muted)" strokeWidth="1.6"
           strokeDasharray="4 3"><title>관측 없음</title></path>}
         {fixedTraffic && followClock && last && last.at >= start && last.at < end &&
           <path d={`M ${x(last.at)} ${y(last.value)} H ${x(end)}`} stroke={latestColor} strokeWidth={2}
@@ -400,8 +401,8 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
           </mask>
         </defs>
         {ticks.map(level => <g key={level}>
-          <line x1={left} x2={right} y1={y(max * level)} y2={y(max * level)} stroke="#e2e8f0" />
-          <text x={left - 7} y={y(max * level) + 4} textAnchor="end" fontSize="11" fill="#64748b">
+          <line x1={left} x2={right} y1={y(max * level)} y2={y(max * level)} stroke="var(--monitoring-grid)" />
+          <text x={left - 7} y={y(max * level) + 4} textAnchor="end" fontSize="11" fill="var(--monitoring-muted)">
             {Number((max * level).toFixed(2)).toLocaleString("ko-KR")}
           </text>
         </g>)}
@@ -448,7 +449,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
         {limit != null && <text x={right - 4} y={y(limit) - 5} textAnchor="end" fontWeight="700"
           fontSize="11" fill={colors.fault}>감지 기준 {limit.toLocaleString("ko-KR")} ms</text>}
         {ticks.map(level => <text key={level} x={left + plotWidth * level} y={height - 9}
-          textAnchor={level === 0 ? "start" : level === 1 ? "end" : "middle"} fontSize="11" fill="#64748b">
+          textAnchor={level === 0 ? "start" : level === 1 ? "end" : "middle"} fontSize="11" fill="var(--monitoring-muted)">
           {clock(start + (end - start) * level)}
         </text>)}
       </svg>
@@ -477,7 +478,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
     </div>;
   }
 
-  return <section aria-label={title} className="space-y-2.5">
+  return <section aria-label={title} className={`space-y-2.5 ${styles.palette}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="text-sm font-extrabold text-slate-800">{title}</h2>

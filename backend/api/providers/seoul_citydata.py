@@ -9,6 +9,8 @@ from urllib.parse import quote
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 from api.providers.quota import QuotaGuard
 from api.providers.route_base import KST
 from api.providers.tourapi import _KeyRedactor
@@ -135,7 +137,8 @@ class SeoulCityData:
                             on_request()
                         if mark:
                             mark("dispatch")
-                        response = await client.get(url, follow_redirects=False, **options)
+                        with measure_provider("seoul_crowd"):
+                            response = await client.get(url, follow_redirects=False, **options)
                         if mark:
                             mark("response_received")
             except (TimeoutError, httpx2.TimeoutException):

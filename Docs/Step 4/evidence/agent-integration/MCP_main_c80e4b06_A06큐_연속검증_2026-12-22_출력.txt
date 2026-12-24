@@ -1,0 +1,134 @@
+QUEUE PROBE STRUCTURED STDOUT
+{
+  "code_commit": "c80e4b06",
+  "runner_commit": "c80e4b06",
+  "model": "fixed_completion_fixture",
+  "api_provider": "mock",
+  "started_at": "2026-12-22T04:16:46.215591+00:00",
+  "cases": [
+    {
+      "run_id": "run_01MADZEM5S2BWHF7400YKMXY8A",
+      "run_status": "succeeded",
+      "used_tools": [
+        {
+          "ok": true,
+          "tool": "get_weather",
+          "error_code": null,
+          "completion_kind": null,
+          "route_request_id": null
+        }
+      ],
+      "queued_at": "2026-12-22T13:16:46.274882+09:00",
+      "started_at": "2026-12-22T13:16:46.524485+09:00",
+      "ended_at": "2026-12-22T13:16:49.224558+09:00",
+      "is_mock": true,
+      "label": "weather_success",
+      "observed_states": [
+        "queued",
+        "running",
+        "succeeded"
+      ],
+      "client_elapsed_s": 3.111
+    },
+    {
+      "run_id": "run_01MADZEQ7QTGSYPMYTFFHEDT0D",
+      "run_status": "succeeded",
+      "used_tools": [],
+      "queued_at": "2026-12-22T13:16:49.399444+09:00",
+      "started_at": "2026-12-22T13:16:49.480322+09:00",
+      "ended_at": "2026-12-22T13:16:51.429332+09:00",
+      "is_mock": false,
+      "label": "emergency_first",
+      "observed_states": [
+        "queued",
+        "running",
+        "succeeded"
+      ],
+      "client_elapsed_s": 2.535
+    },
+    {
+      "run_id": "run_01MADZESPZ2ZWNN9YGH61ZAXVK",
+      "run_status": "succeeded",
+      "used_tools": [
+        {
+          "ok": false,
+          "tool": "get_weather",
+          "error_code": "UPSTREAM_UNAVAILABLE",
+          "completion_kind": null,
+          "route_request_id": null
+        }
+      ],
+      "queued_at": "2026-12-22T13:16:51.935717+09:00",
+      "started_at": "2026-12-22T13:16:52.188030+09:00",
+      "ended_at": "2026-12-22T13:16:54.747638+09:00",
+      "is_mock": false,
+      "label": "upstream_error",
+      "observed_states": [
+        "queued",
+        "running",
+        "succeeded"
+      ],
+      "client_elapsed_s": 3.039
+    }
+  ],
+  "same_request_replay": {
+    "same_run_id": true,
+    "additional_http_tool_calls": 0
+  },
+  "upstream_http_calls": [
+    {
+      "tool": "get_weather",
+      "festival_id": "fst_000001"
+    },
+    {
+      "tool": "get_weather",
+      "festival_id": "fst_000002"
+    }
+  ],
+  "db_rows": [
+    {
+      "run_id": "run_01MADZEM5S2BWHF7400YKMXY8A",
+      "run_status": "succeeded",
+      "attempt": 1,
+      "timestamps_saved": true
+    },
+    {
+      "run_id": "run_01MADZEQ7QTGSYPMYTFFHEDT0D",
+      "run_status": "succeeded",
+      "attempt": 1,
+      "timestamps_saved": true
+    },
+    {
+      "run_id": "run_01MADZESPZ2ZWNN9YGH61ZAXVK",
+      "run_status": "succeeded",
+      "attempt": 1,
+      "timestamps_saved": true
+    }
+  ],
+  "finished_at": "2026-12-22T04:16:55.042860+00:00"
+}
+
+MIGRATION RECEIPT
+applied 41
+last_migration 41 migration_count 41
+
+SEPARATE ROUTE/RAG BOUNDARY
+<test-python>/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.....                                                                    [100%]
+=============================== warnings summary ===============================
+../../../../../../../../..<test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  <test-python>/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+5 passed, 1 warning in 3.20s
+
+INITIAL FIXTURE FAILURE
+Traceback (most recent call last):
+  File "/app/backend/mcp_queue_probe.py", line 37, in <module>
+    assert result['used_tools']==[{'tool':'get_weather','ok':True,'error_code':None}]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

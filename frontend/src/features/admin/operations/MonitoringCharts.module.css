@@ -1,0 +1,14 @@
+.palette {
+  --monitoring-emerald: #059669;
+  --monitoring-amber: #b45309;
+  --monitoring-orange: #c2410c;
+  --monitoring-rose: #e11d48;
+  --monitoring-blue: #2563eb;
+  --monitoring-violet: #7c3aed;
+  --monitoring-cyan: #0e7490;
+  --monitoring-pink: #be185d;
+  --monitoring-series-slate: #475569;
+  --monitoring-muted: #64748b;
+  --monitoring-idle: #94a3b8;
+  --monitoring-grid: #e2e8f0;
+}

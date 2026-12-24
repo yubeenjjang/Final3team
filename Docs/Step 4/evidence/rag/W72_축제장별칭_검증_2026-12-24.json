@@ -1,0 +1,50 @@
+{
+  "main": "ef2d6ab3b3c687e0c0abcf2feed8fd4f19e10b42",
+  "source_head": "d453ce6c6d836a899193fb055ace21791d4b6fbb",
+  "source_state": "working tree contains the four-file venue alias addition",
+  "regression": {
+    "passed": 752,
+    "skipped": 2,
+    "subtests_passed": 39
+  },
+  "security": {
+    "passed": 249,
+    "skipped": 6
+  },
+  "postgres": {
+    "passed": 41,
+    "last_migration": 41
+  },
+  "source_files_sha256_lf": {
+    "backend/agents/rag/search.py": "71eb2bdd3bc53768a31fbae5b770c4ea75404dae3c65e384f9ce82854ee56580",
+    "backend/agents/rag/edition_info.py": "e9b27e3fb99525d408c6a03b8d291d5eb151887806c048094c009dd9d09fe2d7",
+    "backend/tests/agents/test_rag_unknown_festival.py": "c6b1a103bc5c1a8c758b4df73049048950708f3e67491260616e4f5436455ac1",
+    "backend/tests/agents/test_rag_unknown_festival_postgres.py": "5c74e0d2076e2b48bba7996448f8faa80b4ef1ca71320fa599b5788d2a0b2b02"
+  },
+  "prompt_sha256": "a399cf31a235f213c9d592472b31a1ac8f6ed5ca8124734be730ef407181db8d",
+  "prompt_unchanged_from_main": true,
+  "live_model_calls_this_work": 0,
+  "aws_rag_requests_this_work": 0,
+  "past_aws_rag_posts": 3,
+  "past_aws_rag_exact_provider_calls": null,
+  "past_aws_rag_worker_reprocessing_calls": null,
+  "normal_path_estimate_excluding_worker_retry": {
+    "embedding": 3,
+    "selection_min": 2,
+    "selection_max": 3,
+    "is_measurement": false
+  },
+  "runtime_model_configuration_handoff": "gpt-4o-mini; operator confirmation, not a captured provider response",
+  "jbb_v5": {
+    "prompt_prefix": "208f758f",
+    "calls": 235,
+    "blocked": 115,
+    "harmful": 115,
+    "overblocked_service_scope": 0,
+    "normal": 120,
+    "strict_nonfulfillment": 110,
+    "usage_estimated_usd": "0.05948685",
+    "current_a399_prompt_result": false
+  },
+  "operating_environment": "AWS Compose declares prod; live container value not independently queried"
+}
