@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { ResourceView, displayTime, panelClass, useAdminResource } from "../management/ManagementControls";
+import styles from "./MonitoringCharts.module.css";
 
 type Page<T> = { items: T[] };
 type Count = { total: number };
@@ -56,7 +57,7 @@ const metricLabels: Record<string, string> = {
   seoul_crowd: "서울시 혼잡도", seoul_road: "서울시 도로", seoul_elevator: "지하철 승강기",
   seoul_subway: "지하철 막차", openai: "OpenAI", tago: "TAGO", visit_forecast: "관광 혼잡 예측",
 };
-const lineColors = ["#059669", "#2563eb", "#c2410c", "#7c3aed", "#be185d", "#0e7490", "#475569"];
+const lineColors = ["var(--monitoring-emerald)", "var(--monitoring-blue)", "var(--monitoring-orange)", "var(--monitoring-violet)", "var(--monitoring-pink)", "var(--monitoring-cyan)", "var(--monitoring-series-slate)"];
 const targets: Record<string, string> = {
   companion_post: "동행 모집글", chat_message: "채팅 메시지", chat_room: "채팅방", user: "회원",
 };
@@ -263,14 +264,14 @@ function TrendCard({ metric, data, bucketMs }: { metric: TrendMetric; data: Metr
   const headline = !latest ? "—" : external ? `${number.format(series.length)}개 공급원` : format(count ?? latest.value);
 
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className={`min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm ${styles.palette}`}>
       <h4 className="text-sm font-semibold text-slate-700">{metric.label}</h4>
       <p className={`mt-1 text-2xl font-black tabular-nums ${error ? "text-rose-700" : "text-slate-900"}`}>{headline}</p>
       <div className="relative my-2">
         <svg viewBox="0 0 320 68" preserveAspectRatio="none" role="img" aria-label={`${metric.label} 추이`} className="h-16 w-full">
-          {[8, 34, 60].map(level => <line key={level} x1="6" x2="314" y1={level} y2={level} stroke="#e2e8f0" />)}
+          {[8, 34, 60].map(level => <line key={level} x1="6" x2="314" y1={level} y2={level} stroke="var(--monitoring-grid)" />)}
           {series.map(([key, samples], index) => {
-            const color = breakdown || external ? lineColors[index % lineColors.length] : error ? "#e11d48" : lineColors[0];
+            const color = breakdown || external ? lineColors[index % lineColors.length] : error ? "var(--monitoring-rose)" : lineColors[0];
             const observed: string[] = [];
             const gaps: string[] = [];
             const markers: Sample[] = [];

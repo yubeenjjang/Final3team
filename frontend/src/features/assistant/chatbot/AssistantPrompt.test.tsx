@@ -154,9 +154,14 @@ describe("F9 assistant flow", () => {
     reply({ items: [] });
     render(<HomePage />);
     await advance(0);
-    const festivalQuery = new URL(String(fetchApi.mock.calls[0][0]), "http://localhost");
-    expect(festivalQuery.searchParams.get("status")).toBe("ongoing,upcoming");
-    expect(festivalQuery.searchParams.get("page_size")).toBe("4");
+    const festivalQueries = fetchApi.mock.calls.slice(0, 2).map(([url]) =>
+      new URL(String(url), "http://localhost"),
+    );
+    expect(festivalQueries.map(({ pathname }) => pathname)).toEqual([
+      "/api/v1/festivals/popular",
+      "/api/v1/festivals/recent",
+    ]);
+    expect(festivalQueries.map(({ searchParams }) => searchParams.get("page_size"))).toEqual(["4", "4"]);
 
     reply(run, 202);
     reply({ run_status: "running" });
