@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target_sha:
-        description: '배포할 main 브랜치의 커밋 SHA (CI 통과 필수)'
+        description: '배포할 최신 main 브랜치의 커밋 SHA (CI 통과 필수)'
         required: true
         type: string
       services:
@@ -32,56 +32,100 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # 1단계: production Environment(Secrets) 진입 전 권한·브랜치·최신 main SHA·CI 통과 검증
+  gate:
     runs-on: ubuntu-latest
-    environment: production
+    outputs:
+      full_sha: ${{ steps.verify_sha.outputs.full_sha }}
     steps:
-      - name: Verify deployer permission (team lead only)
+      - name: Verify deployer permission and main ref (team lead only)
         env:
           ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          REF: ${{ github.ref }}
           ALLOWED_ACTORS: ${{ vars.DEPLOY_ALLOWED_ACTORS || 'yubeenjjang' }}
         run: |
-          if ! echo ",${ALLOWED_ACTORS}," | grep -q ",${ACTOR},"; then
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error::배포는 main 브랜치에서만 실행할 수 있습니다 (현재: ${REF})."
+            exit 1
+          fi
+          CLEAN_ALLOWED="$(printf '%s' "${ALLOWED_ACTORS}" | tr -d '[:space:]')"
+          if ! printf ',%s,' "${CLEAN_ALLOWED}" | grep -Fq ",${ACTOR},"; then
             echo "::error::배포 권한이 없는 사용자입니다: ${ACTOR}"
             exit 1
           fi
-          echo "Deployer verified: ${ACTOR}"
+          if [ -n "${TRIGGERING_ACTOR}" ] && ! printf ',%s,' "${CLEAN_ALLOWED}" | grep -Fq ",${TRIGGERING_ACTOR},"; then
+            echo "::error::재실행 권한이 없는 사용자입니다: ${TRIGGERING_ACTOR}"
+            exit 1
+          fi
+          echo "Deployer verified: actor=${ACTOR} triggering_actor=${TRIGGERING_ACTOR} ref=${REF}"
 
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Verify target SHA is on main and passed CI
+      - name: Verify target SHA matches latest main and green CI
         id: verify_sha
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET_SHA: ${{ inputs.target_sha }}
         run: |
-          git fetch origin main
-          FULL_SHA="$(git rev-parse "${TARGET_SHA}^{commit}")"
-          if ! git merge-base --is-ancestor "${FULL_SHA}" origin/main; then
-            echo "::error::대상 SHA(${FULL_SHA})가 origin/main에 포함되어 있지 않습니다."
+          if ! printf '%s' "${TARGET_SHA}" | grep -Eq '^[0-9a-fA-F]{7,40}$'; then
+            echo "::error::유효한 커밋 SHA 형식이 아닙니다: ${TARGET_SHA}"
             exit 1
           fi
-          CI_OK="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${FULL_SHA}&status=completed" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
-          if [ "${CI_OK}" -lt 1 ]; then
+          git fetch origin main
+          FULL_SHA="$(git rev-parse "${TARGET_SHA}^{commit}")"
+          MAIN_HEAD_SHA="$(git rev-parse "origin/main^{commit}")"
+          if [ "${FULL_SHA}" != "${MAIN_HEAD_SHA}" ]; then
+            echo "::error::대상 SHA(${FULL_SHA})가 최신 origin/main(${MAIN_HEAD_SHA})과 일치하지 않습니다."
+            exit 1
+          fi
+          RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${FULL_SHA}&status=completed&per_page=20" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success" and .head_sha == "'"${FULL_SHA}"'")] | .[0].id // empty')"
+          if [ -z "${RUN_ID}" ]; then
             echo "::error::대상 SHA(${FULL_SHA})의 CI 성공 이력이 없어 배포를 중단합니다."
             exit 1
           fi
+          JOBS_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=50")"
+          for req_job in backend frontend compose backend-db; do
+            JOB_CONCLUSION="$(printf '%s' "${JOBS_JSON}" | jq -r --arg name "${req_job}" '[.jobs[] | select(.name == $name)] | .[0].conclusion // "missing"')"
+            if [ "${JOB_CONCLUSION}" != "success" ]; then
+              echo "::error::필수 CI 검사(${req_job})가 성공하지 않았습니다 (상태: ${JOB_CONCLUSION}, run_id=${RUN_ID})."
+              exit 1
+            fi
+          done
           echo "full_sha=${FULL_SHA}" >> "${GITHUB_OUTPUT}"
-          echo "Verified main SHA with green CI: ${FULL_SHA}"
+          echo "Verified latest main SHA with all 4 CI checks green: ${FULL_SHA} (run_id=${RUN_ID})"
 
-      - name: Configure SSH key
+  # 2단계: gate 통과 후에만 production Environment Secrets 마운트 및 배포 실행
+  deploy:
+    needs: gate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.full_sha }}
+
+      - name: Configure SSH key and pinned host key
         env:
           AWS_SSH_KEY: ${{ secrets.AWS_SSH_KEY }}
           AWS_SSH_HOST: ${{ secrets.AWS_SSH_HOST }}
-          AWS_SSH_PORT: ${{ secrets.AWS_SSH_PORT || '22' }}
+          AWS_SSH_USER: ${{ secrets.AWS_SSH_USER }}
+          AWS_SSH_KNOWN_HOSTS: ${{ secrets.AWS_SSH_KNOWN_HOSTS }}
         run: |
+          for var_name in AWS_SSH_KEY AWS_SSH_HOST AWS_SSH_USER AWS_SSH_KNOWN_HOSTS; do
+            if [ -z "${!var_name}" ]; then
+              echo "::error::필수 production Secret(${var_name})이 비어 있습니다."
+              exit 1
+            fi
+          done
           install -d -m 700 ~/.ssh
           printf '%s\n' "${AWS_SSH_KEY}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "${AWS_SSH_PORT}" -H "${AWS_SSH_HOST}" >> ~/.ssh/known_hosts 2>/dev/null
+          printf '%s\n' "${AWS_SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
 
       - name: Deploy to AWS EC2 with health check and automatic rollback
         env:
@@ -89,93 +133,19 @@ jobs:
           AWS_SSH_PORT: ${{ secrets.AWS_SSH_PORT || '22' }}
           AWS_SSH_USER: ${{ secrets.AWS_SSH_USER }}
           DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/srv/noldaga/app' }}
-          FULL_SHA: ${{ steps.verify_sha.outputs.full_sha }}
+          FULL_SHA: ${{ needs.gate.outputs.full_sha }}
           SERVICES: ${{ inputs.services }}
           SKIP_DB_BACKUP: ${{ inputs.skip_db_backup }}
         run: |
-          ssh -i ~/.ssh/deploy_key -p "${AWS_SSH_PORT}" -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "${AWS_SSH_USER}@${AWS_SSH_HOST}" bash -s -- "${DEPLOY_DIR}" "${FULL_SHA}" "${SERVICES}" "${SKIP_DB_BACKUP}" <<'EOF'
-          set -euo pipefail
-          DEPLOY_DIR="$1"
-          FULL_SHA="$2"
-          SERVICES="$3"
-          SKIP_DB_BACKUP="$4"
-          COMPOSE_CMD=(sudo NOL_RESTORE=0 docker compose -p nol --env-file .env -f docker/compose/compose.yaml -f docker/compose/compose.aws.yaml)
+          ssh -i ~/.ssh/deploy_key -p "${AWS_SSH_PORT}" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "${AWS_SSH_USER}@${AWS_SSH_HOST}" \
+            bash -s -- "${DEPLOY_DIR}" "${FULL_SHA}" "${SERVICES}" "${SKIP_DB_BACKUP}" < docker/deploy.sh
 
-          cd "${DEPLOY_DIR}"
-
-          # 1. 배포 전 상태 및 이전 이미지 태그 기록 (롤백용)
-          PREV_SHA="$(git rev-parse --short HEAD)"
-          PREV_BACKEND="$(cat docker/images/backend/VERSION 2>/dev/null || echo latest)"
-          PREV_AGENTS="$(cat docker/images/agents/VERSION 2>/dev/null || echo latest)"
-          PREV_FRONTEND="$(cat docker/images/frontend/VERSION 2>/dev/null || echo latest)"
-          echo "Pre-deploy state: sha=${PREV_SHA} backend=${PREV_BACKEND} agents=${PREV_AGENTS} frontend=${PREV_FRONTEND}"
-          sudo docker ps --filter name=nol- --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
-
-          # 2. 대상 SHA 체크아웃 (서버 전용 파일 .env / compose.aws.yaml / caddy 보존)
-          git fetch origin main
-          DB_CHANGED="$(git diff --name-only HEAD "${FULL_SHA}" -- "Docs/Step 2/db/" || true)"
-          git checkout --detach "${FULL_SHA}"
-
-          # 3. DB 마이그레이션 변경 시 사전 백업 (DB·Redis·RAG 볼륨 보존, down -v 금지)
-          if [ -n "${DB_CHANGED}" ] || [ "${SKIP_DB_BACKUP}" != "true" ]; then
-            mkdir -p docker/backup
-            BACKUP_FILE="docker/backup/pre-deploy-$(TZ=Asia/Seoul date +%y%m%d-%H%M).sql"
-            (umask 077; sudo docker exec nol-db pg_dumpall -U postgres --clean --if-exists > "${BACKUP_FILE}")
-            echo "Backup created: ${BACKUP_FILE}"
-          fi
-
-          # 4. 이미지 빌드
-          if [ "${SERVICES}" = "all" ]; then
-            sudo ./docker/build.sh
-          else
-            sudo ./docker/build.sh "${SERVICES}"
-          fi
-
-          # 5. 변경 서비스별 Compose 갱신 (기존 nol-db / nol-state / nol-caddy 볼륨 유지)
-          if [ -n "${DB_CHANGED}" ]; then
-            "${COMPOSE_CMD[@]}" up -d --no-deps migrate
-            "${COMPOSE_CMD[@]}" up -d --no-deps role-passwords
-          fi
-          case "${SERVICES}" in
-            all)
-              "${COMPOSE_CMD[@]}" up -d --no-deps --force-recreate api
-              "${COMPOSE_CMD[@]}" up -d --no-deps --force-recreate web agent-worker scheduler healing-worker
-              ;;
-            backend)
-              "${COMPOSE_CMD[@]}" up -d --no-deps --force-recreate api scheduler
-              ;;
-            frontend)
-              "${COMPOSE_CMD[@]}" up -d --no-deps --force-recreate web
-              ;;
-            agents)
-              "${COMPOSE_CMD[@]}" up -d --no-deps --force-recreate agent-worker healing-worker
-              ;;
-          esac
-
-          # 6. 배포 후 헬스체크 (실패 시 이전 이미지 태그로 자동 롤백)
-          HEALTH_OK=0
-          for i in $(seq 1 15); do
-            if sudo docker exec nol-api python -c 'import json, urllib.request; d=json.loads(urllib.request.urlopen("http://127.0.0.1:8000/api/v1/health", timeout=3).read().decode()); assert d.get("status")=="ok" and d.get("db")=="ok" and d.get("redis")=="ok"' >/dev/null 2>&1; then
-              HEALTH_OK=1
-              break
-            fi
-            sleep 2
-          done
-
-          if [ "${HEALTH_OK}" -ne 1 ]; then
-            echo "::error::Health check failed. Rolling back to previous tags..."
-            sudo BACKEND_VERSION="${PREV_BACKEND}" AGENTS_VERSION="${PREV_AGENTS}" FRONTEND_VERSION="${PREV_FRONTEND}" \
-              NOL_RESTORE=0 docker compose -p nol --env-file .env \
-              -f docker/compose/compose.yaml -f docker/compose/compose.aws.yaml \
-              up -d --no-deps --force-recreate api web agent-worker scheduler healing-worker
-            exit 1
-          fi
-
-          echo "Deploy succeeded at SHA ${FULL_SHA}"
-          sudo docker ps --filter name=nol- --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
-          EOF
-
-      - name: Cleanup SSH key
+      - name: Cleanup SSH material
         if: always()
-        run: rm -f ~/.ssh/deploy_key
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts
