@@ -55,28 +55,35 @@ GitHub는 PR 작성자의 자기 승인을 금지한다. 클래식 Branch Protec
     - 이유: 피처 브랜치에서 `cd.yml`을 변조해 `production` Secrets를 탈취하는 경로를 원천 차단한다.
   - **다중 방어선**: `cd.yml`은 `gate` 잡(Secrets 미접근)에서 `github.ref == refs/heads/main`, `github.actor`/`github.triggering_actor` 팀장 일치, `target_sha == 최신 origin/main`, CI 4종(`backend`, `frontend`, `compose`, `backend-db`) 성공을 모두 확인한 뒤에만 `deploy` 잡(`environment: production`)으로 진입한다.
 
-### 2.2 Environment Secrets & Variables 등록
+### 2.2 Environment Secrets & Variables 등록 (AWS SSM + GitHub OIDC)
 
 | 구분 | 이름 | 설정 위치 | 설명 |
 |---|---|---|---|
-| Secret | `AWS_SSH_KEY` | Environment `production` | 배포 전용 SSH 개인키 (권한 최소화 계정 권장) |
-| Secret | `AWS_SSH_HOST` | Environment `production` | EC2 호스트/IP (문서·코드에 기재 금지) |
-| Secret | `AWS_SSH_USER` | Environment `production` | EC2 SSH 접속 사용자 |
-| Secret | `AWS_SSH_PORT` | Environment `production` | SSH 포트 (미설정 시 `22`, 비표준 포트 권장) |
-| Secret | `AWS_SSH_KNOWN_HOSTS` | Environment `production` | 사전 검증된 EC2 호스트 공개키(`ssh-keyscan -p <PORT> -H <HOST>` 결과를 1회 검증 후 등록) |
-| Variable | `DEPLOY_ALLOWED_ACTORS` | Repository 또는 `production` | 허용 배포자 목록(기본값 `yubeenjjang`) |
-| Variable | `DEPLOY_DIR` | Repository 또는 `production` | 서버 앱 경로(기본값 `/srv/noldaga/app`) |
+| Secret | `AWS_DEPLOY_ROLE_ARN` | Environment `production` | GitHub OIDC 신뢰 정책이 연결된 배포 전용 IAM Role ARN |
+| Secret | `AWS_EC2_INSTANCE_ID` | Environment `production` | 운영 EC2 인스턴스 ID (`i-...`, 문서·코드 기재 금지) |
+| Variable | `AWS_REGION` | Repository 또는 `production` | AWS 리전 (기본값 `ap-northeast-2`) |
+| Variable | `DEPLOY_ALLOWED_ACTORS` | Repository 또는 `production` | 허용 배포자 목록 (기본값 `yubeenjjang`) |
+| Variable | `DEPLOY_DIR` | Repository 또는 `production` | 서버 앱 경로 (기본값 `/srv/noldaga/app`) |
+
+> 정적 SSH 개인키(`AWS_SSH_KEY`), SSH 호스트·포트, `known_hosts`는 사용하지 않는다.
 
 ---
 
-## 3. 안전한 AWS 연결 방안 (SSH 22번 전체 공개 금지)
+## 3. AWS SSM + GitHub OIDC 수동 설정 절차 (SSH 22번 완전 제거)
 
-- **절대 금지**: AWS Security Group에서 TCP `22` 포트를 `0.0.0.0/0`으로 개방하지 않는다.
-- **호스트 키 검증**: `cd.yml`은 런타임 `ssh-keyscan`(TOFU)을 제거하고 `AWS_SSH_KNOWN_HOSTS` 고정 검증(`StrictHostKeyChecking=yes`)만 사용한다.
-- **권장 연결 아키텍처 (우선순위)**:
-  1. **Self-hosted Runner (EC2/VPC 내부) 또는 Tailscale/VPN**: 외부 SSH 포트 자체를 닫고 내부 네트워크에서만 배포 실행.
-  2. **AWS SSM Session Manager (GitHub OIDC IAM Role)**: 인바운드 SSH 포트 없이 AWS API로 배포 명령 실행.
-  3. **임시 `/32` SG 규칙(현재 SSH 방식 유지 시)**: GitHub OIDC IAM Role로 배포 직전 현재 러너의 단일 `/32` IP만 허용하고 `if: always()` 단계에서 즉시 회수.
+- **절대 금지**: AWS Security Group에서 TCP `22` 포트를 `0.0.0.0/0`으로 개방하지 않는다. SSM 방식에서는 인바운드 SSH 포트 자체가 불필요하다.
+- **1단계 — AWS IAM OIDC IdP 등록 (계정당 1회)**:
+  - Provider URL: `https://token.actions.githubusercontent.com`
+  - Audience: `sts.amazonaws.com`
+- **2단계 — 배포 전용 IAM Role 생성**:
+  - 신뢰 정책: [`infra/deployment/iam/github-oidc-trust-policy.json`](../../infra/deployment/iam/github-oidc-trust-policy.json) (`<AWS_ACCOUNT_ID>` 치환, `sub`를 `repo:yubeenjjang/Final3team:environment:production`으로 고정).
+  - 권한 정책(최소 권한): [`infra/deployment/iam/github-ssm-deploy-policy.json`](../../infra/deployment/iam/github-ssm-deploy-policy.json) (`<AWS_REGION>`, `<AWS_ACCOUNT_ID>`, `<AWS_EC2_INSTANCE_ID>` 치환 — 해당 EC2 인스턴스와 `AWS-RunShellScript` 문서에만 `ssm:SendCommand` 허용).
+  - 생성된 Role ARN을 GitHub `production` Environment Secret `AWS_DEPLOY_ROLE_ARN`에 등록.
+- **3단계 — 운영 EC2 인스턴스 준비**:
+  - EC2 인스턴스 프로파일에 AWS 관리형 정책 `AmazonSSMManagedInstanceCore` 연결.
+  - `amazon-ssm-agent` 실행 확인 및 아웃바운드 HTTPS(443) 또는 SSM VPC Endpoint 통신 가능 상태 확인.
+- **실행 흐름**:
+  - `cd.yml` `deploy` 잡이 `id-token: write` 권한으로 OIDC 임시 자격 증명 발급 → `docker/ssm_deploy.sh`가 `docker/deploy.sh`를 `AWS-RunShellScript`로 전달 → 상태 폴링(`Pending`/`InProgress` → `Success`)·타임아웃(`900s`)·원격 STDOUT/STDERR 출력·실패 시 비정상 종료(`exit 1`/`124`) 전파.
 
 ---
 

@@ -1,4 +1,4 @@
-name: CD (Production Manual Deploy)
+name: CD (Production Manual Deploy via AWS SSM + OIDC)
 
 on:
   workflow_dispatch:
@@ -32,7 +32,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 1단계: production Environment(Secrets) 진입 전 권한·브랜치·최신 main SHA·CI 통과 검증
+  # 1단계: production Environment(Secrets) 진입 전 권한·브랜치·최신 main SHA·CI 4종 통과 검증
   gate:
     runs-on: ubuntu-latest
     outputs:
@@ -98,54 +98,54 @@ jobs:
           echo "full_sha=${FULL_SHA}" >> "${GITHUB_OUTPUT}"
           echo "Verified latest main SHA with all 4 CI checks green: ${FULL_SHA} (run_id=${RUN_ID})"
 
-  # 2단계: gate 통과 후에만 production Environment Secrets 마운트 및 배포 실행
+  # 2단계: gate 통과 후에만 production Environment 진입 → GitHub OIDC 임시 자격 증명 → AWS SSM 배포
   deploy:
     needs: gate
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.gate.outputs.full_sha }}
 
-      - name: Configure SSH key and pinned host key
+      - name: Validate production AWS configuration
         env:
-          AWS_SSH_KEY: ${{ secrets.AWS_SSH_KEY }}
-          AWS_SSH_HOST: ${{ secrets.AWS_SSH_HOST }}
-          AWS_SSH_USER: ${{ secrets.AWS_SSH_USER }}
-          AWS_SSH_KNOWN_HOSTS: ${{ secrets.AWS_SSH_KNOWN_HOSTS }}
+          AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          AWS_EC2_INSTANCE_ID: ${{ secrets.AWS_EC2_INSTANCE_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'ap-northeast-2' }}
         run: |
-          for var_name in AWS_SSH_KEY AWS_SSH_HOST AWS_SSH_USER AWS_SSH_KNOWN_HOSTS; do
+          for var_name in AWS_DEPLOY_ROLE_ARN AWS_EC2_INSTANCE_ID AWS_REGION; do
             if [ -z "${!var_name}" ]; then
-              echo "::error::필수 production Secret(${var_name})이 비어 있습니다."
+              echo "::error::필수 production 설정(${var_name})이 비어 있습니다."
               exit 1
             fi
           done
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "${AWS_SSH_KEY}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "${AWS_SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
+          echo "AWS SSM deploy config validated (region=${AWS_REGION})"
 
-      - name: Deploy to AWS EC2 with health check and automatic rollback
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-northeast-2' }}
+          role-session-name: noldaga-prod-deploy-${{ github.run_id }}
+
+      - name: Deploy to AWS EC2 via SSM with polling, health check, and rollback
         env:
-          AWS_SSH_HOST: ${{ secrets.AWS_SSH_HOST }}
-          AWS_SSH_PORT: ${{ secrets.AWS_SSH_PORT || '22' }}
-          AWS_SSH_USER: ${{ secrets.AWS_SSH_USER }}
+          AWS_EC2_INSTANCE_ID: ${{ secrets.AWS_EC2_INSTANCE_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'ap-northeast-2' }}
           DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/srv/noldaga/app' }}
           FULL_SHA: ${{ needs.gate.outputs.full_sha }}
           SERVICES: ${{ inputs.services }}
           SKIP_DB_BACKUP: ${{ inputs.skip_db_backup }}
         run: |
-          ssh -i ~/.ssh/deploy_key -p "${AWS_SSH_PORT}" \
-            -o BatchMode=yes \
-            -o IdentitiesOnly=yes \
-            -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile=~/.ssh/known_hosts \
-            "${AWS_SSH_USER}@${AWS_SSH_HOST}" \
-            bash -s -- "${DEPLOY_DIR}" "${FULL_SHA}" "${SERVICES}" "${SKIP_DB_BACKUP}" < docker/deploy.sh
-
-      - name: Cleanup SSH material
-        if: always()
-        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts
+          bash docker/ssm_deploy.sh \
+            "${AWS_EC2_INSTANCE_ID}" \
+            "${AWS_REGION}" \
+            "${DEPLOY_DIR}" \
+            "${FULL_SHA}" \
+            "${SERVICES}" \
+            "${SKIP_DB_BACKUP}" \
+            "docker/deploy.sh"
