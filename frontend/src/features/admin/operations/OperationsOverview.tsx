@@ -123,7 +123,7 @@ export function OperationsOverview() {
             return <>
               <p className="mt-2 text-xs text-slate-600">
                 {isDayRange ? "5분 구간 집계" : "10초 구간 집계"}
-                {" · 점선은 관측 없음 · 조회 기준 "}{displayTime(data.to)}
+                {" · 옅은 선은 관측값 사이 연결 · 조회 기준 "}{displayTime(data.to)}
               </p>
               {period.zoomed && (
                 <p className="mt-1 text-xs text-slate-600">
@@ -336,12 +336,15 @@ function TrendCard({ metric, data, bucketMs, period }: {
             return <g key={key}>
               <path d={area.join(" ")} fill={color} fillOpacity=".12" />
               {gaps.length > 0 && <path d={gaps.join(" ")} fill="none" stroke={color} strokeOpacity=".5" strokeWidth="1.5"
-                strokeDasharray="4 4" vectorEffect="non-scaling-stroke"><title>관측 없음</title></path>}
+                vectorEffect="non-scaling-stroke"><title>관측값 사이 연결 · 구간 내 측정값 없음</title></path>}
               <path d={observed.join(" ")} fill="none" stroke={color} strokeWidth="2"
                 strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-              {markers.map(({ time, value }) => <circle key={time} cx={x(time)} cy={y(value)} r="2.8" fill={color}>
-                <title>{metricLabels[key] ?? metric.label} · {displayTime(new Date(time).toISOString())} · {format(value)}</title>
-              </circle>)}
+              {markers.map(({ time, value }) => (
+                <line key={time} x1={x(time) - 1.5} x2={x(time) + 1.5} y1={y(value)} y2={y(value)}
+                  stroke={color} strokeWidth="2" strokeLinecap="butt" vectorEffect="non-scaling-stroke">
+                  <title>{metricLabels[key] ?? metric.label} · {displayTime(new Date(time).toISOString())} · {format(value)}</title>
+                </line>
+              ))}
             </g>;
           })}
         </svg>

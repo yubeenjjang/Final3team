@@ -51,7 +51,7 @@ const clock = (at: number) => new Date(at).toLocaleTimeString("ko-KR", {
   hour12: false, timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", second: "2-digit",
 });
 
-export function ServiceMonitoringCharts({ title, points, events, to, threshold, dbThreshold, windowSeconds, notice, followClock = false, controls, activeCount, activeLabel, trialStart, comparison, showTrafficStages = true, latencyFaultMetric, trafficCounts, trafficBuckets, pendingTraffic, fitTrialRange = false, userLatencyEvents, showCrowdProviderErrors = false, collectingFirstSample = false, databasePoints, previewPoints = [] }: {
+export function ServiceMonitoringCharts({ title, points, events, to, threshold, dbThreshold, windowSeconds, notice, followClock = false, controls, activeCount, activeLabel, trialStart, comparison, showTrafficStages = true, latencyFaultMetric, trafficCounts, trafficBuckets, pendingTraffic, fitTrialRange = false, userLatencyEvents, showCrowdProviderErrors = false, collectingFirstSample = false, databasePoints, previewPoints = [], initialRange = null }: {
   title: string;
   points: MonitoringPoint[];
   previewPoints?: MonitoringPoint[];
@@ -66,6 +66,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
   windowSeconds: number;
   notice?: string;
   followClock?: boolean;
+  initialRange?: (typeof ranges)[number][0] | null;
   controls?: ReactNode;
   activeCount?: number;
   activeLabel?: string;
@@ -95,7 +96,7 @@ export function ServiceMonitoringCharts({ title, points, events, to, threshold, 
     for (const plot of Object.values(plotElements.current)) observer.observe(plot);
     return () => observer.disconnect();
   }, []);
-  const [range, setRange] = useState<number | null>(null);
+  const [range, setRange] = useState<number | null>(initialRange);
   const [trafficWindow, setTrafficWindow] = useState<1 | 5>(5);
   const [clockAt, setClockAt] = useState(() => Date.now());
   useEffect(() => {

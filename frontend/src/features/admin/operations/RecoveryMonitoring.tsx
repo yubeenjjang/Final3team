@@ -105,7 +105,7 @@ function LiveMonitoring({ controls }: { controls?: ReactNode }) {
       ...(incident.closed_at ? [{ at: incident.closed_at, label: incident.final_mode === "normal_recovered" ? "정상화 확인" : "사건 종료",
         stage: incident.final_mode === "normal_recovered" ? "restored" as const : "ended" as const }] : []),
     ]) ?? [];
-  return <ServiceMonitoringCharts title="운영 지표 · 귀가 경로" windowSeconds={10} followClock
+  return <ServiceMonitoringCharts title="운영 지표 · 귀가 경로" windowSeconds={10} followClock initialRange={900}
     activeCount={active?.length} activeLabel={active?.length === 0 ? "진행 중 운영 사건 없음" : undefined}
     controls={<>{controls}<button type="button" className={compactButton} onClick={() => { metrics.reload(); incidents.reload(); }} aria-label="운영 지표 새로고침"><RotateCcw size={14} /></button></>}
 
