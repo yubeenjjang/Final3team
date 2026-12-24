@@ -238,11 +238,16 @@ def _secondary_bus_catalog(folder: str):
     return resolve_bis_catalog(folder)
 
 
-def _bus_catalog_if_available():
+def _bus_catalog_folder() -> str | None:
     folder = os.environ.get("ROUTE_ROAD_SOURCE_DIR") or os.environ.get("ROUTE_TOPIS_ROAD_DATA_DIR")
     local = Path(__file__).resolve().parents[3] / "output" / "road_source"
     if not folder and (local / "bus_routes.csv").exists():
         folder = str(local)
+    return folder
+
+
+def _bus_catalog_if_available(folder: str | None = None):
+    folder = folder or _bus_catalog_folder()
     try:
         return _secondary_bus_catalog(folder) if folder else None
     except (OSError, KeyError, ValueError):
@@ -856,7 +861,8 @@ class RealRouteService:
         from api.services.access_connection_points import verified_bus_points
 
         def resolve():
-            catalog = _bus_catalog_if_available() if any(bus_inputs.values()) else None
+            folder = _bus_catalog_folder() if any(bus_inputs.values()) else None
+            catalog = _bus_catalog_if_available(folder) if folder else None
             verified: dict[str, list[dict[str, object]]] = {}
             for candidate_id, legs in bus_inputs.items():
                 resolved = []
