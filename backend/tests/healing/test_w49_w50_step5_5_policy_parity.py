@@ -98,11 +98,14 @@ def test_http_a18_a19_and_worker_claim_share_policy_on_disposable_db(isolated_he
 
 
 def test_admin_demo_policy_remains_available(monkeypatch):
+    for key, value in {"APP_ENV": "local", "HEALING_LAB_ENABLED": "true",
+                       "ROUTE_PROVIDER": "mock", "DB_HOST": "db"}.items():
+        monkeypatch.setenv(key, value)
     incident = _sample_incident()
     incident["status"] = "open"
     incident["injected_test"] = True
     incident["simulation_id"] = "sim_demo"
-    incident["failure_domain"] = "crowd_upstream"
+    incident["failure_domain"] = "route_upstream"
     incident["before_metrics"]["metrics_baseline"] = {"festival_demo": "DEMO_B1"}
     incident["before_metrics"]["detection"]["failures"] = {"server_error": 2}
 
