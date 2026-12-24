@@ -67,7 +67,7 @@ def _start_date_key(festival: FestivalDetail, descending: bool) -> tuple[bool, i
     return False, -ordinal if descending else ordinal
 
 
-def _search_order_key(festival: FestivalDetail) -> tuple[int, bool, int, str, str]:
+def _search_order_key(festival: FestivalListItem) -> tuple[int, bool, int, str, str]:
     status = festival.event_status
     priorities = festival_store.SEARCH_STATUS_PRIORITY
     sort_date = festival.end_date if status in ("ongoing", "ended") else festival.start_date
@@ -124,6 +124,10 @@ def _mock_engagement_7d() -> dict[str, tuple[int, int]]:
     return {}
 
 
+def _mock_visitkorea_likes() -> dict[str, int]:
+    return {}
+
+
 @router.get("/festivals/popular")
 async def list_popular_festivals(query: Annotated[PopularFestivalQuery, Query()]) -> PopularFestivalPage:
     if uses_festival_db():
@@ -131,42 +135,23 @@ async def list_popular_festivals(query: Annotated[PopularFestivalQuery, Query()]
 
     today = datetime.now(KST).date()
     engagement = _mock_engagement_7d()
-    popular_candidates: list[tuple[PopularFestivalItem, datetime]] = []
-    recent_candidates: list[tuple[PopularFestivalItem, datetime]] = []
-
-    for festival, published_at in mock_festival_store.public_festivals_with_publication():
+    likes = _mock_visitkorea_likes()
+    matches: list[PopularFestivalItem] = []
+    for festival, _ in mock_festival_store.public_festivals_with_publication():
         if festival.event_status == "cancelled" or (query.region != "ALL" and festival.region_code != query.region):
             continue
         status = _event_status(festival.start_date, festival.end_date, today)
-        if status == "ended":
+        if status not in ("ongoing", "upcoming"):
             continue
         views_7d, favorites_7d = engagement.get(festival.festival_id, (0, 0))
-        item = PopularFestivalItem.model_validate({
+        matches.append(PopularFestivalItem.model_validate({
             **festival.model_dump(),
             "event_status": status,
             "views_7d": views_7d,
             "favorites_7d": favorites_7d,
-        })
-        pub_kst = published_at.astimezone(KST)
-        recent_candidates.append((item, pub_kst))
-        if status in ("upcoming", "ongoing"):
-            popular_candidates.append((item, pub_kst))
+        }))
 
-    total_engagement = sum(item.views_7d + item.favorites_7d for item, _ in popular_candidates)
-    if total_engagement < festival_store.POPULAR_MIN_ENGAGEMENT:
-        fallback = "recent"
-        ranked = sorted(recent_candidates, key=lambda pair: pair[0].festival_id)
-        ranked.sort(key=lambda pair: pair[1], reverse=True)
-    else:
-        fallback = None
-        ranked = sorted(popular_candidates, key=lambda pair: pair[0].festival_id)
-        ranked.sort(key=lambda pair: pair[1], reverse=True)
-        ranked.sort(
-            key=lambda pair: (pair[0].views_7d + pair[0].favorites_7d, pair[0].favorites_7d, pair[0].views_7d),
-            reverse=True,
-        )
-
-    matches = [item for item, _ in ranked]
+    matches.sort(key=lambda item: (-likes.get(item.festival_id, 0), *_search_order_key(item)))
     offset = (query.page - 1) * query.page_size
     return PopularFestivalPage(
         items=matches[offset : offset + query.page_size],
@@ -174,7 +159,7 @@ async def list_popular_festivals(query: Annotated[PopularFestivalQuery, Query()]
         total=len(matches),
         page=query.page,
         page_size=query.page_size,
-        fallback=fallback,
+        fallback=None,
     )
 
 

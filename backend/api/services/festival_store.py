@@ -7,6 +7,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from api.ingestion.festivals.normalize import KST, TOURAPI_CATEGORIES
 from api.ingestion.festivals.store import FESTIVAL_SOURCES, FESTIVALS, SOURCE_ID
+from api.ingestion.visitkorea_likes.store import FESTIVAL_TRENDS, SOURCE_ID as VISITKOREA_LIKES_SOURCE
 from api.schemas.festivals import (
     DiscoverFestivalPage, FestivalDetail, FestivalListItem, FestivalPage, FestivalQuery,
     PopularFestivalItem, PopularFestivalPage, RecentFestivalItem, RecentFestivalPage, RegionCode,
@@ -26,7 +27,6 @@ FESTIVAL_ENGAGEMENT_DAILY = Table(
     Column("favorites_added", Integer, nullable=False),
 )
 _E = FESTIVAL_ENGAGEMENT_DAILY.c
-POPULAR_MIN_ENGAGEMENT = 20
 _PUBLIC = (
     _F.source_class_level2.in_(tuple(TOURAPI_CATEGORIES)),
     _F.review_status == "approved", _F.published_at.is_not(None),
@@ -136,6 +136,22 @@ def _response_values(row: RowMapping) -> dict[str, object]:
     return values
 
 
+def _search_order(status: ColumnElement[str]) -> tuple[ColumnElement, ...]:
+    status_order = case(SEARCH_STATUS_PRIORITY, value=status, else_=len(SEARCH_STATUS_PRIORITY))
+    soonest_date = case(
+        (status == "ongoing", _F.end_date),
+        (status != "ended", _F.start_date),
+    )
+    latest_end_date = case((status == "ended", _F.end_date))
+    return (
+        status_order.asc(),
+        soonest_date.asc().nulls_last(),
+        latest_end_date.desc().nulls_last(),
+        _F.title.collate("ko-x-icu").asc(),
+        _F.festival_id.asc(),
+    )
+
+
 async def list_festivals(query: FestivalQuery) -> FestivalPage:
     async with user_db_session(user_id=None) as db:
         # Set isolation before the session checks out a connection or runs its first query.
@@ -150,24 +166,13 @@ async def list_festivals(query: FestivalQuery) -> FestivalPage:
         items: list[FestivalListItem] = []
         if offset < total:
             if query.q is not None or query.sort == "name":
-                status_order = case(SEARCH_STATUS_PRIORITY, value=status, else_=len(SEARCH_STATUS_PRIORITY))
-                soonest_date = case(
-                    (status == "ongoing", _F.end_date),
-                    (status != "ended", _F.start_date),
-                )
-                latest_end_date = case((status == "ended", _F.end_date))
-                order_by = (
-                    status_order.asc(),
-                    soonest_date.asc().nulls_last(),
-                    latest_end_date.desc().nulls_last(),
-                    _F.title.collate("ko-x-icu").asc(),
-                )
+                order_by = _search_order(status)
             else:
-                order_by = (_SORT_ORDERS[query.sort],)
+                order_by = (_SORT_ORDERS[query.sort], _F.festival_id.asc())
             page = await db.execute(
                 select(*_list_columns(status))
                 .where(*filters)
-                .order_by(*order_by, _F.festival_id)
+                .order_by(*order_by)
                 .offset(offset)
                 .limit(query.page_size)
             )
@@ -210,10 +215,8 @@ async def list_popular_festivals(
     window_start = today - timedelta(days=6)
     status = _event_status(today)
     popular_filters = [*_PUBLIC, status.in_(("upcoming", "ongoing"))]
-    recent_filters = [*_PUBLIC, status.not_in(("cancelled", "ended"))]
     if region != "ALL":
         popular_filters.append(_F.region_code == region)
-        recent_filters.append(_F.region_code == region)
 
     engagement = (
         select(
@@ -228,34 +231,21 @@ async def list_popular_festivals(
     views_col = func.coalesce(engagement.c.views_7d, 0)
     favorites_col = func.coalesce(engagement.c.favorites_7d, 0)
 
+    trends = FESTIVAL_TRENDS.c
+    visitkorea_rows = (trends.source_id == VISITKOREA_LIKES_SOURCE, trends.match_status == "matched")
+    latest_round = select(func.max(trends.crawled_at)).where(*visitkorea_rows).scalar_subquery()
+    latest_likes = (
+        select(trends.festival_id, func.max(trends.mention_count).label("likes"))
+        .where(*visitkorea_rows, trends.crawled_at == latest_round)
+        .group_by(trends.festival_id)
+        .subquery("latest_likes")
+    )
+
     offset = (page - 1) * page_size
     items: list[PopularFestivalItem] = []
-    fallback: Literal["recent"] | None = None
     async with user_db_session(user_id=None) as db:
         await db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
-        total_engagement = (
-            await db.execute(
-                select(func.coalesce(func.sum(views_col + favorites_col), 0))
-                .select_from(FESTIVALS.outerjoin(engagement, engagement.c.festival_id == _F.festival_id))
-                .where(*popular_filters)
-            )
-        ).scalar_one()
-
-        if int(total_engagement) < POPULAR_MIN_ENGAGEMENT:
-            fallback = "recent"
-            active_filters = recent_filters
-            order_by = (_F.published_at.desc(), _F.festival_id.asc())
-        else:
-            active_filters = popular_filters
-            order_by = (
-                (views_col + favorites_col).desc(),
-                favorites_col.desc(),
-                views_col.desc(),
-                _F.published_at.desc(),
-                _F.festival_id.asc(),
-            )
-
-        total = (await db.execute(select(func.count()).select_from(FESTIVALS).where(*active_filters))).scalar_one()
+        total = (await db.execute(select(func.count()).select_from(FESTIVALS).where(*popular_filters))).scalar_one()
         if offset < total:
             rows = await db.execute(
                 select(
@@ -263,9 +253,12 @@ async def list_popular_festivals(
                     views_col.label("views_7d"),
                     favorites_col.label("favorites_7d"),
                 )
-                .select_from(FESTIVALS.outerjoin(engagement, engagement.c.festival_id == _F.festival_id))
-                .where(*active_filters)
-                .order_by(*order_by)
+                .select_from(
+                    FESTIVALS.outerjoin(engagement, engagement.c.festival_id == _F.festival_id)
+                    .outerjoin(latest_likes, latest_likes.c.festival_id == _F.festival_id)
+                )
+                .where(*popular_filters)
+                .order_by(func.coalesce(latest_likes.c.likes, 0).desc(), *_search_order(status))
                 .offset(offset)
                 .limit(page_size)
             )
@@ -273,7 +266,7 @@ async def list_popular_festivals(
 
     return PopularFestivalPage(
         items=items, window="7d", total=total, page=page, page_size=page_size,
-        fallback=fallback, is_mock=False,
+        fallback=None, is_mock=False,
     )
 
 
