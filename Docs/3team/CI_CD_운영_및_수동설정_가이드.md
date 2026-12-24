@@ -62,7 +62,7 @@ GitHub는 PR 작성자의 자기 승인을 금지한다. 클래식 Branch Protec
 | Secret | `AWS_DEPLOY_ROLE_ARN` | Environment `production` | GitHub OIDC 신뢰 정책이 연결된 배포 전용 IAM Role ARN |
 | Secret | `AWS_EC2_INSTANCE_ID` | Environment `production` | 운영 EC2 인스턴스 ID (`i-...`, 문서·코드 기재 금지) |
 | Variable | `AWS_REGION` | Repository 또는 `production` | AWS 리전 (기본값 `ap-northeast-2`) |
-| Variable | `DEPLOY_ALLOWED_ACTORS` | Repository 또는 `production` | 허용 배포자 목록 (기본값 `yubeenjjang`) |
+| Variable | `DEPLOY_ALLOWED_ACTORS` | **Repository Variable** (필수) | 허용 배포자 목록 (기본값 `yubeenjjang`). `gate` 잡은 `environment: production` 진입 전에 실행되므로 커스터마이징 시 반드시 Repository Variable에 등록 |
 | Variable | `DEPLOY_DIR` | Repository 또는 `production` | 서버 앱 경로 (기본값 `/srv/noldaga/app`) |
 
 > 정적 SSH 개인키(`AWS_SSH_KEY`), SSH 호스트·포트, `known_hosts`는 사용하지 않는다.

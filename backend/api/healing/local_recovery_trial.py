@@ -614,8 +614,8 @@ class LocalRecoveryTrial:
                 from api.schemas.healing import DetectionInput
 
                 sim_id = f"sim_f1{uuid4().hex[:12]}"
-                raw_now = healing.now()
-                det_at = raw_now.replace(second=(raw_now.second // 10) * 10, microsecond=0)
+                detected_at = healing.now()
+                window_end = detected_at.replace(second=(detected_at.second // 10) * 10, microsecond=0)
                 with store.transaction() as db:
                     db.execute(
                         text("""
@@ -624,12 +624,12 @@ class LocalRecoveryTrial:
                                  offered_requests, duration_s, unique_route_keys, cache_state, code_version, started_at)
                             VALUES (:id, :id, 'A1', 'unique_keys', 10, 30, :duration, 10, 'cold', :cv, :started)
                         """),
-                        {"id": sim_id, "duration": self.duration_s, "cv": code_version, "started": det_at},
+                        {"id": sim_id, "duration": self.duration_s, "cv": code_version, "started": detected_at},
                     )
                 # Build 3 real 10s RouteMetricInput rows covering the 30s observation window.
                 fault_metrics = [
                     RouteMetricInput(
-                        window_at=det_at - timedelta(seconds=30 - idx * 10),
+                        window_at=window_end - timedelta(seconds=30 - idx * 10),
                         phase="fault",
                         is_mock=True,
                         offered_requests=10,
@@ -648,8 +648,8 @@ class LocalRecoveryTrial:
                     for idx, win in enumerate(windows)
                 ]
                 det_input = DetectionInput(
-                    from_at=det_at - timedelta(seconds=30),
-                    to_at=det_at,
+                    from_at=window_end - timedelta(seconds=30),
+                    to_at=window_end,
                     sample_count=30,
                     p95_ms=round(windows[-1].user_p95, 1),
                     threshold_exceeded_for_s=30,
@@ -657,7 +657,7 @@ class LocalRecoveryTrial:
                     upstream_status="normal",
                 )
                 incident_id = healing.record_detection(
-                    detected_at=det_at,
+                    detected_at=detected_at,
                     detection=det_input,
                     detection_rule="F-1 격리 시험 · 사용자 p95 350 ms · DB p95 250 ms 초과 30초(3윈도우) 지속",
                     metrics=fault_metrics,

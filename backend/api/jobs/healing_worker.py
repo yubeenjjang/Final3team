@@ -940,7 +940,9 @@ class AutoHealingWorker:
                 await self.execute_f1_trial_action(
                     incident_detail, simulation, F1_TRIAL_ACTION, ttl_s=180
                 )
-                record_app = getattr(self.service, "record_application", None)
+                record_app = getattr(self.service, "record_application", None) or getattr(
+                    getattr(self.service, "healing_service", None), "record_application", None
+                )
                 if callable(record_app):
                     await asyncio.to_thread(record_app, attempt_id, enabled_at=self._clock())
                 self._tracked_f1_attempts[attempt_id] = incident_id
