@@ -408,6 +408,40 @@ class AutoHealingWorker:
         self.claim_max_attempts = claim_max_attempts
         self.renew_interval_s = renew_interval_s
         self.active_key = active_key
+
+    async def execute_f1_trial_action(
+        self,
+        incident: Mapping[str, Any],
+        simulation: Mapping[str, Any] | None,
+        action: str,
+        *,
+        ttl_s: int = 180,
+    ) -> dict[str, Any]:
+        """Execute ONLY trial-scoped valid_cache_serve for verified F-1 incidents.
+
+        Double-guards against any global R2/route recovery action at the executor layer.
+        """
+        from api.healing.f1_trial_runtime import (
+            F1_TRIAL_ACTION,
+            activate_f1_trial_cache,
+            f1_trial_enabled,
+            is_f1_trial_incident,
+        )
+
+        if not f1_trial_enabled() or not is_f1_trial_incident(incident, simulation):
+            raise RuntimeError("F-1 isolated trial precondition not satisfied.")
+        if action != F1_TRIAL_ACTION:
+            raise RuntimeError(
+                f"F-1 isolated trial blocks global recovery action: {action}"
+            )
+        incident_id = str(incident["incident_id"])
+        return await activate_f1_trial_cache(self.redis, incident_id, ttl_s=ttl_s)
+
+    async def cleanup_f1_trial_action(self, incident_id: str) -> bool:
+        """Deactivate trial-only F-1 Redis cache on completion, stop, or error."""
+        from api.healing.f1_trial_runtime import deactivate_f1_trial_cache
+
+        return await deactivate_f1_trial_cache(self.redis, incident_id)
         self.key_prefix = key_prefix
         self._tracked_applied_attempts: set[str] = set()
 
@@ -861,7 +895,9 @@ class AutoHealingWorker:
         )
 
     async def process_pending_reservations(self, *, limit: int = 50) -> list[R2ExecutionReceipt]:
-        """`reserved`/`claimed` 상태의 R2 예약을 선점·적용·복구한다."""
+        """`reserved`/`claimed` 상태의 R2 예약 및 F-1 격리 시험 예약을 선점·적용·복구한다."""
+        from api.healing.f1_trial_runtime import F1_TRIAL_ACTION, is_f1_trial_incident
+
         pending = await asyncio.to_thread(
             self.service.list_pending_reservations,
             statuses=("reserved", "claimed"),
@@ -869,9 +905,46 @@ class AutoHealingWorker:
         )
         receipts: list[R2ExecutionReceipt] = []
         for item in pending:
-            if item.get("action") != "bounded_queue_adjust":
-                continue
+            action = item.get("action")
             attempt_id = str(item["attempt_id"])
+            incident_id = str(item.get("incident_id") or "")
+            if action == F1_TRIAL_ACTION:
+                incident_detail = await asyncio.to_thread(
+                    getattr(self.service, "get_incident", lambda _iid: None), incident_id
+                )
+                simulation = (
+                    incident_detail.get("simulation")
+                    if isinstance(incident_detail, Mapping)
+                    else None
+                )
+                if not is_f1_trial_incident(incident_detail, simulation):
+                    continue
+                await asyncio.to_thread(self.service.claim_reservation, attempt_id)
+                await self.execute_f1_trial_action(
+                    incident_detail, simulation, F1_TRIAL_ACTION, ttl_s=180
+                )
+                receipts.append(
+                    R2ExecutionReceipt(
+                        attempt_id=attempt_id,
+                        incident_id=incident_id,
+                        status="applied",
+                        detail="f1_trial_cache_activated",
+                    )
+                )
+                continue
+            if action != "bounded_queue_adjust":
+                continue
+            # Double-guard: never execute global R2 for an F-1 trial incident.
+            incident_detail = await asyncio.to_thread(
+                getattr(self.service, "get_incident", lambda _iid: None), incident_id
+            )
+            simulation = (
+                incident_detail.get("simulation")
+                if isinstance(incident_detail, Mapping)
+                else None
+            )
+            if is_f1_trial_incident(incident_detail, simulation):
+                continue
             receipt = await self.coordinator.execute_reservation(attempt_id)
             receipts.append(receipt)
             if receipt.status in ("applied", "already_applied", "recovered_claimed_application"):

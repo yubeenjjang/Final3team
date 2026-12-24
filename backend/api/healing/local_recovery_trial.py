@@ -500,7 +500,185 @@ class LocalRecoveryTrial:
         with self._lock:
             self._latency_events.append({"at": healing.now(), "note": note})
 
+    def _run_aws_f1_worker_trial(
+        self,
+        *,
+        acquire_f1_lock,
+        release_f1_lock,
+        is_f1_trial_cache_active,
+        deactivate_f1_trial_cache,
+        probe_isolated_member_db,
+        code_version: str,
+        redis_client=None,
+        db_query=None,
+        window_s: float = LATENCY_WINDOW_S,
+        worker_wait_s: float = 30.0,
+        poll_interval_s: float = 0.5,
+        record_detection_fn=None,
+    ) -> None:
+        from redis.asyncio import from_url as redis_from_url
+
+        owned_redis = redis_client is None
+        redis = redis_client or redis_from_url(
+            os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0"), decode_responses=True
+        )
+        lock_token: str | None = None
+        incident_id: str | None = None
+        expected = ("family_relaxed",)
+        cached_value: tuple[str, ...] | None = None
+        interval = timedelta(seconds=window_s)
+
+        async def _observe_window(injected_delay_s: float, *, use_cache: bool = False) -> Observation:
+            async def _req():
+                start = perf_counter()
+                if use_cache and cached_value is not None:
+                    return cached_value, (perf_counter() - start) * 1000.0
+                return await probe_isolated_member_db(
+                    injected_delay_s=injected_delay_s, db_query=db_query
+                )
+
+            reqs, probes = await asyncio.gather(
+                asyncio.gather(*(_req() for _ in range(SAMPLES))),
+                asyncio.gather(*(
+                    probe_isolated_member_db(injected_delay_s=injected_delay_s, db_query=db_query)
+                    for _ in range(SAMPLES)
+                )),
+            )
+            outcomes, user_ms = zip(*reqs)
+            return Observation(list(user_ms), [ms for _, ms in probes], list(outcomes))
+
+        def _sample(delay_s: float, bucket: str, *, use_cache: bool = False) -> Observation:
+            self._check_active()
+            start = healing.now()
+            self.telemetry.record(offered=SAMPLES)
+            observed = self._run_async(_observe_window(delay_s, use_cache=use_cache))
+            self.telemetry.record(db_ms=observed.db_ms)
+            for elapsed, result in zip(observed.user_ms, observed.outcomes):
+                self.telemetry.record(elapsed_ms=elapsed, valid=result == expected)
+            if window_s > 0:
+                self._wait_until(start + interval)
+            with self._lock:
+                self._series.append({
+                    "at": start, "phase": bucket, "p95_ms": observed.user_p95,
+                    "db_p95_ms": observed.db_p95, "mean_ms": sum(observed.user_ms) / len(observed.user_ms),
+                    "offered_requests": len(observed.outcomes), "window_seconds": int(window_s) or 1,
+                    "valid_rate": sum(item == expected for item in observed.outcomes) / len(observed.outcomes),
+                    "error_rate": 0, "provider_calls": 0, "peak": len(observed.outcomes), "providers": [],
+                })
+                if bucket == "fault":
+                    self._observed_windows += 1
+            return observed
+
+        try:
+            lock_token = self._run_async(acquire_f1_lock(redis, ttl_s=self.duration_s + 30))
+            if not lock_token:
+                raise RuntimeError("F-1 isolated trial is already running (distributed lock active).")
+
+            baseline = _sample(0.0, "baseline")
+            if all(r == expected for r in baseline.outcomes):
+                cached_value = baseline.outcomes[0]
+            with self._lock:
+                self._injected_at = healing.now()
+                self._expires_at = self._injected_at + timedelta(seconds=self.duration_s)
+
+            windows = [_sample(0.52, "fault"), _sample(0.52, "fault")]
+            cause = diagnose_latency(windows)
+            if cause != "database":
+                with self._lock:
+                    self._recovery_hold = "cause_uncertain"
+                raise RuntimeError("F-1 DB latency cause did not validate")
+            self._latency_event("detected")
+
+            recorder = record_detection_fn or healing.record_detection
+            incident_id = recorder(
+                failure_domain="internal_route",
+                injected_test=True,
+                code_version=code_version,
+                metrics_baseline={"festival_demo": self.scenario, "p95_ms": baseline.user_p95},
+                detection={
+                    "user_p95_ms": windows[-1].user_p95,
+                    "db_p95_ms": windows[-1].db_p95,
+                    "observed_windows": len(windows),
+                },
+            )
+            with self._lock:
+                self._incident_id = incident_id
+                self._latency_diagnosis = "사용자 응답과 DB 조회 시간이 두 관측 구간에서 함께 늘었어요."
+            self._latency_event("diagnosis_recorded")
+
+            # Wait for AutoHealingWorker to claim, decide valid_cache_serve, and activate trial Redis cache.
+            deadline = perf_counter() + worker_wait_s
+            cache_active = False
+            while perf_counter() < deadline:
+                self._check_active()
+                cache_active = self._run_async(is_f1_trial_cache_active(redis, incident_id))
+                if cache_active:
+                    break
+                self._run_async(asyncio.sleep(poll_interval_s))
+            if not cache_active:
+                with self._lock:
+                    self._recovery_hold = "worker_timeout"
+                raise RuntimeError("AutoHealingWorker did not activate F-1 trial cache in time")
+
+            with self._lock:
+                self._latency_strategy = "검증된 최근 취향 캐시 적용 (valid_cache_serve)"
+            self._latency_event("reserved")
+            self._latency_event("applied")
+
+            mitigated = _sample(0.52, "after_action", use_cache=True)
+            if not verify_latency(mitigated, expected, verify_db=False):
+                raise RuntimeError("F-1 trial cache mitigation did not restore user latency")
+
+            # Release injected delay and deactivate trial cache, then verify direct DB path.
+            self._run_async(deactivate_f1_trial_cache(redis, incident_id))
+            normal = _sample(0.0, "after_action", use_cache=False)
+            if not verify_latency(normal, expected, verify_db=True):
+                raise RuntimeError("Direct DB path did not recover after F-1 trial")
+            self._latency_event("validated")
+        finally:
+            if incident_id:
+                try:
+                    self._run_async(deactivate_f1_trial_cache(redis, incident_id))
+                except Exception:
+                    pass
+            if lock_token:
+                try:
+                    self._run_async(release_f1_lock(redis, lock_token))
+                except Exception:
+                    pass
+            if owned_redis:
+                try:
+                    self._run_async(redis.aclose())
+                except Exception:
+                    pass
+
     def _run_latency_demo(self) -> None:
+        from api.healing.f1_trial_runtime import (
+            F1_TRIAL_CODE_VERSION,
+            F1_TRIAL_SCENARIO,
+            acquire_f1_lock,
+            deactivate_f1_trial_cache,
+            f1_trial_enabled,
+            is_f1_trial_cache_active,
+            probe_isolated_member_db,
+            release_f1_lock,
+        )
+
+        if (
+            self.scenario == F1_TRIAL_SCENARIO
+            and f1_trial_enabled()
+            and os.environ.get("APP_ENV", "").strip().lower() != "local"
+        ):
+            self._run_aws_f1_worker_trial(
+                acquire_f1_lock=acquire_f1_lock,
+                release_f1_lock=release_f1_lock,
+                is_f1_trial_cache_active=is_f1_trial_cache_active,
+                deactivate_f1_trial_cache=deactivate_f1_trial_cache,
+                probe_isolated_member_db=probe_isolated_member_db,
+                code_version=F1_TRIAL_CODE_VERSION,
+            )
+            return
+
         sandbox = LatencySandbox(self.scenario)
         provider_probe = FestivalProviderTrial(route_switch=True)
         interval = timedelta(seconds=LATENCY_WINDOW_S)
