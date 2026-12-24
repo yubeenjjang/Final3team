@@ -1,0 +1,378 @@
+{
+ "trial": {
+  "trial_id": "62f6a0c6-33a7-4ca3-9b14-ac61b18e3d23",
+  "incident_id": "inc_01MAK11AT8VREWGHVQC67AYSH9",
+  "early_warning": null,
+  "warning_only": false,
+  "skip_warning": true,
+  "warning_cleared": false,
+  "recovery_hold": null,
+  "status": "completed",
+  "scenario": "DEMO_C1",
+  "judge_mode": "rules",
+  "injected_at": "2026-12-24T03:20:10+00:00",
+  "expires_at": "2026-12-24T03:22:10+00:00",
+  "released_at": "2026-12-24T03:21:00.028299+00:00",
+  "release_reason": "completed",
+  "series": [
+   {
+    "at": "2026-12-24T03:20:10+00:00",
+    "phase": "fault",
+    "p95_ms": 4283.4,
+    "mean_ms": 3393.738888888889,
+    "offered_requests": 24,
+    "window_seconds": 10.0,
+    "error_rate": 0.25,
+    "valid_rate": 0.75,
+    "provider_calls": 18,
+    "peak": 18,
+    "signal": "connect",
+    "action_counts": {},
+    "providers": [
+     {
+      "name": "TMAP",
+      "latency_ms": 0.1,
+      "valid": false,
+      "signal": "connect"
+     }
+    ],
+    "queue_depth_max": 0
+   },
+   {
+    "at": "2026-12-24T03:20:20+00:00",
+    "phase": "fault",
+    "p95_ms": 4285.2,
+    "mean_ms": 3394.2388888888886,
+    "offered_requests": 24,
+    "window_seconds": 10.0,
+    "error_rate": 0.25,
+    "valid_rate": 0.75,
+    "provider_calls": 18,
+    "peak": 18,
+    "signal": "connect",
+    "action_counts": {},
+    "providers": [
+     {
+      "name": "TMAP",
+      "latency_ms": 0.2,
+      "valid": false,
+      "signal": "connect"
+     }
+    ],
+    "queue_depth_max": 0
+   },
+   {
+    "at": "2026-12-24T03:20:30+00:00",
+    "phase": "fault",
+    "p95_ms": 4287.6,
+    "mean_ms": 3392.3888888888887,
+    "offered_requests": 24,
+    "window_seconds": 10.0,
+    "error_rate": 0.25,
+    "valid_rate": 0.75,
+    "provider_calls": 18,
+    "peak": 18,
+    "signal": "connect",
+    "action_counts": {},
+    "providers": [
+     {
+      "name": "TMAP",
+      "latency_ms": 0.2,
+      "valid": false,
+      "signal": "connect"
+     }
+    ],
+    "queue_depth_max": 0
+   },
+   {
+    "at": "2026-12-24T03:20:50+00:00",
+    "phase": "after_action",
+    "p95_ms": 1634.6,
+    "mean_ms": 962.6875,
+    "offered_requests": 24,
+    "window_seconds": 10.0,
+    "error_rate": 0.0,
+    "valid_rate": 1.0,
+    "provider_calls": 24,
+    "peak": 4,
+    "signal": "connect",
+    "action_counts": {},
+    "providers": [
+     {
+      "name": "TMAP",
+      "latency_ms": 0.3,
+      "valid": false,
+      "signal": "connect"
+     },
+     {
+      "name": "카카오",
+      "latency_ms": 81.8,
+      "valid": true,
+      "signal": null
+     }
+    ],
+    "queue_depth_max": 20
+   }
+  ],
+  "threshold_ms": 3000,
+  "db_threshold_ms": null,
+  "latency_events": [],
+  "latency_diagnosis": null,
+  "latency_strategy": null,
+  "latency_verified": false,
+  "validation_windows": 1,
+  "observed_windows": 3,
+  "required_windows": 3
+ },
+ "incident": {
+  "incident_id": "inc_01MAK11AT8VREWGHVQC67AYSH9",
+  "failure_domain": "route_upstream",
+  "status": "closed",
+  "detected_at": "2026-12-24T03:20:40.008096Z",
+  "closed_at": "2026-12-24T03:21:00.003204Z",
+  "simulation_id": "sim_62f6a0c633a74ca39b14ac61",
+  "comparison_arm": "A1",
+  "responder_type": "agent",
+  "test_mode": true,
+  "offered_load": {
+   "offered_requests": 144,
+   "concurrency": 24,
+   "unique_route_keys": 24
+  },
+  "detection_rule": "격리 공급원 반복 실패 및 경로 과부하",
+  "detection": {
+   "to": "2026-12-24T03:20:40Z",
+   "from": "2026-12-24T03:20:10Z",
+   "p95_ms": 0.2,
+   "failures": {
+    "connect": 3
+   },
+   "route_p95_ms": 4285.8,
+   "sample_count": 3,
+   "evidence_refs": [
+    "rqm_86",
+    "rqm_87",
+    "rqm_88"
+   ],
+   "route_threshold_seconds": 30
+  },
+  "metrics_baseline": {
+   "festival_demo": "DEMO_C1"
+  },
+  "metrics_before": {
+   "p95_ms": 0.2,
+   "early_warning": null
+  },
+  "metrics_after": {
+   "evidence_refs": [
+    "rqm_89"
+   ],
+   "valid_route_rate": 1.0,
+   "supplier_validation_windows": 1
+  },
+  "diagnosis": {
+   "diagnostic_id": "diag_01MAK11AV3MS37YS31JXWWNNYW",
+   "incident_id": "inc_01MAK11AT8VREWGHVQC67AYSH9",
+   "agent_run_id": "ar_01MAK11ATXDEJ5Q9F1KXE3P1FS",
+   "verified_facts": {
+    "route_p95_ms": 4285.8,
+    "supplier_mode": "transit",
+    "provider_failures": {
+     "connect": 3
+    }
+   },
+   "hypotheses": [
+    "격리 공급원 실패가 반복됐습니다. 경로 처리 과부하도 관측했습니다."
+   ],
+   "unknowns": [],
+   "affected_features": [
+    "return_route"
+   ],
+   "evidence_refs": [
+    "rqm_86",
+    "rqm_87",
+    "rqm_88"
+   ],
+   "created_at": "2026-12-24T03:20:40.033328Z"
+  },
+  "recovery_plans": [
+   {
+    "plan_id": "rp_01MAK11AVKAVZ1AZG7PJ83NPFW",
+    "agent_run_id": "ar_01MAK11AVBPTES5SQKQSKW34YD",
+    "decided_by": "recovery_agent",
+    "decision": "select",
+    "action": "fallback_provider_switch",
+    "rejected_actions": [
+     {
+      "action": "bounded_retry",
+      "reason": "반복된 서버 오류 관측이 필요합니다."
+     },
+     {
+      "action": "circuit_breaker",
+      "reason": "반복된 호출 제한 관측과 유효한 관측값이 필요합니다."
+     },
+     {
+      "action": "singleflight_enable",
+      "reason": "독립 토글 준비 전"
+     },
+     {
+      "action": "safe_degrade",
+      "reason": "이번 사건의 허용 범위 밖"
+     },
+     {
+      "action": "valid_cache_serve",
+      "reason": "이번 사건의 허용 범위 밖"
+     },
+     {
+      "action": "rollback",
+      "reason": "켜진 조치 없음"
+     },
+     {
+      "action": "bounded_queue_adjust",
+      "reason": "A-2 모의 사건의 감지·공급원 정상 조건을 충족하지 않음"
+     }
+    ],
+    "reasons": [
+     "검증된 격리 대중교통 공급원으로 전환합니다."
+    ],
+    "evidence_refs": [
+     "rqm_86",
+     "rqm_87",
+     "rqm_88",
+     "diag_01MAK11AV3MS37YS31JXWWNNYW"
+    ],
+    "stop_condition": {
+     "max_minutes": 5,
+     "rollback_if": "거절이나 시간 초과가 늘거나 유효 완료율이 떨어짐"
+    },
+    "policy_verdict": "allowed",
+    "denied_reason": null,
+    "created_at": "2026-12-24T03:20:40.048263Z",
+    "request_id": "req_local_be9b3cf7a0cb407697f73f178e1d33db",
+    "policy_version": "w48-v1",
+    "attempt_id": "ra_01MAK11AVKAVZ1AZG7PJ83NPFX",
+    "reservation_status": "applied",
+    "reserved_at": "2026-12-24T03:20:40.051923Z",
+    "claimed_at": "2026-12-24T03:20:40.057004Z",
+    "completed_at": "2026-12-24T03:20:40.058983Z"
+   }
+  ],
+  "recovery_attempts": [
+   {
+    "attempt_id": "ra_01MAK11AVKAVZ1AZG7PJ83NPFX",
+    "plan_id": "rp_01MAK11AVKAVZ1AZG7PJ83NPFW",
+    "incident_id": "inc_01MAK11AT8VREWGHVQC67AYSH9",
+    "action": "fallback_provider_switch",
+    "action_enabled_at": "2026-12-24T03:20:40.058983Z",
+    "action_disabled_at": "2026-12-24T03:21:00.003204Z",
+    "after_metrics": {
+     "evidence_refs": [
+      "rqm_89"
+     ],
+     "valid_route_rate": 1.0,
+     "supplier_validation_windows": 1
+    },
+    "validation_result": "improved",
+    "stop_reason": "improved",
+    "rollback_reason": "격리 시험 복구 조치 해제",
+    "validated_at": "2026-12-24T03:21:00.003204Z",
+    "created_at": "2026-12-24T03:20:40.059187Z"
+   }
+  ],
+  "status_history": [
+   {
+    "from": null,
+    "to": "open",
+    "at": "2026-12-24T03:20:40.008096Z",
+    "actor": "detector",
+    "ref_id": null,
+    "note": "detected"
+   },
+   {
+    "from": "open",
+    "to": "diagnosing",
+    "at": "2026-12-24T03:20:40.036379Z",
+    "actor": "service",
+    "ref_id": "diag_01MAK11AV3MS37YS31JXWWNNYW",
+    "note": "diagnosis_recorded"
+   },
+   {
+    "from": "diagnosing",
+    "to": "recovering",
+    "at": "2026-12-24T03:20:40.051923Z",
+    "actor": "recovery_agent",
+    "ref_id": "ra_01MAK11AVKAVZ1AZG7PJ83NPFX",
+    "note": "reserved"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-24T03:20:40.057004Z",
+    "actor": "service",
+    "ref_id": "ra_01MAK11AVKAVZ1AZG7PJ83NPFX",
+    "note": "claimed"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-24T03:20:40.058983Z",
+    "actor": "service",
+    "ref_id": "ra_01MAK11AVKAVZ1AZG7PJ83NPFX",
+    "note": "applied"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-24T03:21:00.003204Z",
+    "actor": "service",
+    "ref_id": "ra_01MAK11AVKAVZ1AZG7PJ83NPFX",
+    "note": "disabled"
+   },
+   {
+    "from": "recovering",
+    "to": "validating",
+    "at": "2026-12-24T03:21:00.003204Z",
+    "actor": "service",
+    "ref_id": "ra_01MAK11AVKAVZ1AZG7PJ83NPFX",
+    "note": "validated"
+   },
+   {
+    "from": "validating",
+    "to": "closed",
+    "at": "2026-12-24T03:21:00.003204Z",
+    "actor": "service",
+    "ref_id": "ra_01MAK11AVKAVZ1AZG7PJ83NPFX",
+    "note": "closed"
+   },
+   {
+    "from": "closed",
+    "to": "closed",
+    "at": "2026-12-24T03:21:00.028299Z",
+    "actor": "service",
+    "ref_id": null,
+    "note": "injection_released_completed"
+   }
+  ],
+  "final_mode": "alternate_source",
+  "agent_runs": [
+   {
+    "agent_run_id": "ar_01MAK11ATXDEJ5Q9F1KXE3P1FS",
+    "agent_name": "diagnosis",
+    "model": "local-observation-rules",
+    "prompt_version": null,
+    "status": "ok",
+    "started_at": "2026-12-24T03:20:40.026921Z",
+    "ended_at": "2026-12-24T03:20:40.026921Z"
+   },
+   {
+    "agent_run_id": "ar_01MAK11AVBPTES5SQKQSKW34YD",
+    "agent_name": "recovery",
+    "model": "local-observation-rules",
+    "prompt_version": null,
+    "status": "ok",
+    "started_at": "2026-12-24T03:20:40.042659Z",
+    "ended_at": "2026-12-24T03:20:40.042659Z"
+   }
+  ]
+ }
+}

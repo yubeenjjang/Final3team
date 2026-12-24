@@ -1,0 +1,164 @@
+[
+  {
+    "step": "0_setup",
+    "post_id": "cpo_01MAK1HF6C537F9KGBGEHZP4G2",
+    "room_id": "crm_01MAK1HF6C537F9KGBGEHZP4G3",
+    "set_place": 200
+  },
+  {
+    "step": "0_author_message",
+    "send_events": [
+      "message",
+      "message",
+      "ack",
+      "message"
+    ]
+  },
+  {
+    "step": "0_db",
+    "members": "A:joined,C:joined",
+    "messages": 3
+  },
+  {
+    "step": "1_B대기",
+    "post_place": "403:FORBIDDEN",
+    "room_place": "403:FORBIDDEN",
+    "messages": "403:FORBIDDEN",
+    "room_in_my_list": false,
+    "detail_http": 200,
+    "leaks_place": false
+  },
+  {
+    "step": "1_D미신청",
+    "post_place": "403:FORBIDDEN",
+    "room_place": "403:FORBIDDEN",
+    "messages": "403:FORBIDDEN",
+    "room_in_my_list": false,
+    "detail_http": 200,
+    "leaks_place": false
+  },
+  {
+    "step": "1_E거절",
+    "post_place": "403:FORBIDDEN",
+    "room_place": "403:FORBIDDEN",
+    "messages": "403:FORBIDDEN",
+    "room_in_my_list": false,
+    "detail_http": 200,
+    "leaks_place": false
+  },
+  {
+    "step": "1_F취소",
+    "post_place": "403:FORBIDDEN",
+    "room_place": "403:FORBIDDEN",
+    "messages": "403:FORBIDDEN",
+    "room_in_my_list": false,
+    "detail_http": 200,
+    "leaks_place": false
+  },
+  {
+    "step": "1_C승인(대조)",
+    "post_place": "200",
+    "room_place": "403:FORBIDDEN",
+    "messages": "200 n=3",
+    "room_in_my_list": true,
+    "detail_http": 200,
+    "leaks_place": true
+  },
+  {
+    "step": "1_A작성자(대조)",
+    "post_place": "200",
+    "room_place": "403:FORBIDDEN",
+    "messages": "200 n=3",
+    "room_in_my_list": true,
+    "detail_http": 200,
+    "leaks_place": true
+  },
+  {
+    "step": "1_비로그인",
+    "post_place": 401,
+    "messages": 401,
+    "ticket": 401,
+    "leaks_place": false
+  },
+  {
+    "step": "2_realtime_B",
+    "ticket_http": 201,
+    "close_code": 1005,
+    "events": [
+      "error:FORBIDDEN",
+      "error:FORBIDDEN"
+    ],
+    "message_events": 0,
+    "leaks": false
+  },
+  {
+    "step": "2_realtime_D",
+    "ticket_http": 201,
+    "close_code": 1005,
+    "events": [
+      "error:FORBIDDEN",
+      "error:FORBIDDEN"
+    ],
+    "message_events": 0,
+    "leaks": false
+  },
+  {
+    "step": "2_realtime_E",
+    "ticket_http": 201,
+    "close_code": 1005,
+    "events": [
+      "error:FORBIDDEN",
+      "error:FORBIDDEN"
+    ],
+    "message_events": 0,
+    "leaks": false
+  },
+  {
+    "step": "2_realtime_F",
+    "ticket_http": 201,
+    "close_code": 1005,
+    "events": [
+      "error:FORBIDDEN",
+      "error:FORBIDDEN"
+    ],
+    "message_events": 0,
+    "leaks": false
+  },
+  {
+    "step": "2_realtime_C",
+    "ticket_http": 201,
+    "close_code": 1005,
+    "events": [
+      "message",
+      "message",
+      "message"
+    ],
+    "message_events": 3,
+    "leaks": false
+  },
+  {
+    "step": "2_messages_after",
+    "count": 3,
+    "from_outsiders": 0
+  },
+  {
+    "step": "2_forged_ticket",
+    "close_code": 4401
+  },
+  {
+    "step": "3_screen_B",
+    "lock_text": 1,
+    "chat_page_shows_author_message": false,
+    "chat_page_text": "이 채팅방에 접근할 수 없습니다. 다시 시도 채팅 목록",
+    "place_in_any_response": []
+  },
+  {
+    "step": "4_B_after_approve",
+    "post_place": 200,
+    "has_coords": true,
+    "messages": "200 n=1",
+    "realtime": [
+      "message"
+    ]
+  }
+]

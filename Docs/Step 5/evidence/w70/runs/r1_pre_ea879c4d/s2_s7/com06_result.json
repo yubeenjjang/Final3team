@@ -1,0 +1,115 @@
+[
+  {
+    "step": "1_after_companion",
+    "a_friends": 0,
+    "b_friends": 0,
+    "friendship_rows": 0,
+    "friend_requests": 0
+  },
+  {
+    "step": "2a_partial_search",
+    "query": "b6my10",
+    "request_buttons": 0,
+    "api": 0
+  },
+  {
+    "step": "2b_exact_search",
+    "request_buttons": 1
+  },
+  {
+    "step": "2c_requested",
+    "notice": 1,
+    "dup_request": "409:REQUEST_PENDING",
+    "self_request": "404:NOT_FOUND"
+  },
+  {
+    "step": "3_accepted",
+    "notice": 1,
+    "a_friends": 1,
+    "b_friends": 1,
+    "friendship_rows": 1,
+    "again_after_friends": "409:ALREADY_FRIENDS"
+  },
+  {
+    "step": "4_deleted",
+    "notice": 1,
+    "a_friends": 0,
+    "b_friends": 0,
+    "friendship_rows": 0,
+    "delete_again": 204,
+    "direct_room_after_delete": "403:NOT_FRIENDS"
+  },
+  {
+    "step": "5a_before_block",
+    "a_friends": 2,
+    "direct_room": "crm_01MAK1AFK0BPNHN301TGDPWXXC",
+    "b_send": [
+      "ack",
+      "message"
+    ]
+  },
+  {
+    "step": "5b_blocked",
+    "notice": 1,
+    "friendship_rows": 0,
+    "a_friends": 1,
+    "b_friends": 1,
+    "direct_room_status": "closed",
+    "companion_room_status": "active / B joined"
+  },
+  {
+    "step": "6a_b_search_a",
+    "items": 0
+  },
+  {
+    "step": "6b_b_request_a",
+    "result": "409:BLOCKED"
+  },
+  {
+    "step": "6c_a_request_b",
+    "result": "409:BLOCKED"
+  },
+  {
+    "step": "6d_b_send_direct",
+    "events": [
+      "error:FORBIDDEN",
+      "error:FORBIDDEN"
+    ],
+    "saved": 0
+  },
+  {
+    "step": "6e_b_history_direct",
+    "result": "403:FORBIDDEN"
+  },
+  {
+    "step": "6f_new_direct_room",
+    "a_to_b": "403:BLOCKED",
+    "b_to_a": "403:BLOCKED"
+  },
+  {
+    "step": "6g_c_group_with_a_and_b",
+    "result": "201",
+    "members": "B:invited,C:joined,A:invited"
+  },
+  {
+    "step": "6h_a_invites_b_to_group",
+    "create": "422:VALIDATION_ERROR",
+    "invite": "방 없음"
+  },
+  {
+    "step": "6i_b_apply_a_post",
+    "result": "409:BLOCKED"
+  },
+  {
+    "step": "6j_b_sees_block",
+    "b_blocks_list": "404:NOT_FOUND",
+    "b_view": false
+  },
+  {
+    "step": "7_unblock",
+    "http": 204,
+    "friendship_rows": 0,
+    "direct_room_status": "closed",
+    "b_request_now": "201"
+  }
+]
