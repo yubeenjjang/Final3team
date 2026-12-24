@@ -153,7 +153,7 @@ def first_call(text: str, ledger: w54.Ledger, fake: FakeModel | None,
     model = os.environ.get("OPENAI_MODEL", festival_agent.DEFAULT_MODEL)
     payload = {"model": model, "temperature": 0.2, "max_tokens": 1000, "messages": messages,
                "tools": festival_agent.TOOL_DEFINITIONS, "tool_choice": "auto", "parallel_tool_calls": False}
-    ledger.check()
+    ledger.begin()
     if fake is None:
         with httpx2.Client(timeout=25.0) as client:
             response = client.post(f"{festival_agent.DEFAULT_OPENAI_BASE_URL}/chat/completions", json=payload,
