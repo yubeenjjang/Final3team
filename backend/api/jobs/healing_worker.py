@@ -1202,10 +1202,21 @@ def _default_offline_judges() -> tuple[Callable[[dict[str, Any]], dict[str, Any]
         }
 
     def recovery_judge(context: dict[str, Any]) -> dict[str, Any]:
+        allowed_raw = context.get("allowed_actions") or context.get("allowed") or []
+        allowed = [
+            item.get("action")
+            for item in allowed_raw
+            if isinstance(item, Mapping)
+        ]
+        action = "valid_cache_serve" if allowed == ["valid_cache_serve"] else "bounded_queue_adjust"
         return {
             "decision": "select",
-            "action": "bounded_queue_adjust",
-            "reason": "W48 정책 허용 조건 충족에 따른 R2 자동 복구 선택",
+            "action": action,
+            "reason": (
+                "F-1 격리 시험 허용 조건 충족에 따른 시험 전용 캐시 복구 선택"
+                if action == "valid_cache_serve"
+                else "W48 정책 허용 조건 충족에 따른 R2 자동 복구 선택"
+            ),
             "evidence_refs": context["evidence_refs"],
         }
 
