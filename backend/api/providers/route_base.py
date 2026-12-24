@@ -10,6 +10,8 @@ from typing import Any, Literal
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 from api.providers.tourapi import HTTP_LOGGERS
 
 KST = timezone(timedelta(hours=9))
@@ -186,10 +188,11 @@ class RouteProviderClient:
         # Transport logs can include the URL, header values and encoded payloads.
         try:
             with private_transport_logs():
-                return client.request(
-                    method, url, headers=headers, params=params, json=json,
-                    timeout=self._timeout, follow_redirects=False,
-                )
+                with measure_provider(self.provider):
+                    return client.request(
+                        method, url, headers=headers, params=params, json=json,
+                        timeout=self._timeout, follow_redirects=False,
+                    )
         except httpx2.TimeoutException:
             kind: ErrorKind = "timeout"
         except (httpx2.RequestError, httpx2.InvalidURL):

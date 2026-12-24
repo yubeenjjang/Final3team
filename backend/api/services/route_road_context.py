@@ -7,6 +7,8 @@ from urllib.parse import quote
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 from api.providers.quota import QuotaGuard
 from api.providers.seoul_road_traffic import _BASE_URL
 from api.providers.tourapi import _KeyRedactor
@@ -39,7 +41,8 @@ def _services(folder_name: str, key: str):
         with redactor.protect_logs():
             url = _BASE_URL.copy_with(path=f"/{encoded}/xml/TrafficInfo/1/1/{service_id}")
             async with httpx2.AsyncClient(trust_env=False, timeout=3.0) as client:
-                response = await client.get(url, follow_redirects=False)
+                with measure_provider("seoul_road"):
+                    response = await client.get(url, follow_redirects=False)
         if response.status_code != 200 or len(response.content) > 200_000:
             raise ValueError("invalid TOPIS response")
         return response.content

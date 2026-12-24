@@ -12,6 +12,8 @@ from urllib.parse import quote
 
 import httpx2
 
+from api.services.site_metrics import measure_provider
+
 from api.providers.festival_source import FestivalSourceError, MemorySourceCache
 from api.providers.route_base import KST, as_kst, private_transport_logs
 from api.providers.transit_arrivals import SERVICE_DAY_START, LastDeparture, subway_station_key
@@ -149,7 +151,8 @@ class SubwayLastTrain:
             with private_transport_logs():
                 async with asyncio.timeout(TIMEOUT_S):
                     async with httpx2.AsyncClient(transport=self._transport, trust_env=False, timeout=TIMEOUT_S) as http:
-                        response = await http.get(url, follow_redirects=False)
+                        with measure_provider("seoul_subway"):
+                            response = await http.get(url, follow_redirects=False)
             if response.status_code != 200:
                 raise FestivalSourceError(http=True)
             payload = response.json()
