@@ -157,11 +157,15 @@ async def probe_isolated_member_db(
         outcome = await db_query()
     else:
         from sqlalchemy import text
-        from shared.db.session import user_db_session
+        from shared.db.session import service_db_session
 
-        async with user_db_session() as db:
-            await db.execute(text("SELECT 1"))
-        outcome = ("family_relaxed",)
+        def _read_member() -> tuple[str, ...]:
+            with service_db_session() as db:
+                # Read-only single-row member table probe (zero writes, zero locks).
+                db.execute(text("SELECT user_id FROM public.users LIMIT 1"))
+            return ("family_relaxed",)
+
+        outcome = await asyncio.to_thread(_read_member)
     if injected_delay_s > 0:
         await asyncio.sleep(injected_delay_s)
     elapsed_ms = (perf_counter() - start) * 1000.0

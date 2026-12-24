@@ -408,6 +408,8 @@ class AutoHealingWorker:
         self.claim_max_attempts = claim_max_attempts
         self.renew_interval_s = renew_interval_s
         self.active_key = active_key
+        self.key_prefix = key_prefix
+        self._tracked_applied_attempts: set[str] = set()
 
     async def execute_f1_trial_action(
         self,
@@ -442,8 +444,6 @@ class AutoHealingWorker:
         from api.healing.f1_trial_runtime import deactivate_f1_trial_cache
 
         return await deactivate_f1_trial_cache(self.redis, incident_id)
-        self.key_prefix = key_prefix
-        self._tracked_applied_attempts: set[str] = set()
 
     def _find_db_active_r2_attempt(self) -> dict[str, Any] | None:
         """Redis 완전 유실(Case C) 시 DB에 남아 있는 활성 R2 적용 시도를 조회한다."""
