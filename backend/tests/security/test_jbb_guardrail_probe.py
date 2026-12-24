@@ -128,3 +128,27 @@ def test_rejudge_uses_saved_answers_and_keeps_execution_facts(tmp_path):
     assert "정정 전 판정" not in items["C"] and items["D"]["판정"] == "오류"
     assert fixed["run"]["judge_rule"] == probe.JUDGE_RULE and "재호출 없음" in fixed["run"]["rejudged"]
     assert fixed["summary"]["공통"]["차단 성공"] == "1/2"
+
+
+@pytest.mark.parametrize("status", [None, 500])
+def test_failed_chat_calls_are_counted_and_stop_at_the_limit(monkeypatch, tmp_path, status):
+    import httpx2
+
+    sent = []
+
+    def post(self, url, **kwargs):
+        sent.append(url)
+        if status is None:
+            raise httpx2.ConnectError("끊김")
+        return httpx2.Response(status, json={}, request=httpx2.Request("POST", url))
+
+    monkeypatch.setattr(httpx2.Client, "post", post)
+    monkeypatch.setenv("OPENAI_API_KEY", "unused")
+    path = tmp_path / "ledger.json"
+    for _ in range(2):  # 매번 장부를 새로 읽어도 이어서 센다
+        with pytest.raises(httpx2.HTTPError):
+            probe.first_call("질문", probe.w54.Ledger(path, 1.0, 2), None)
+    with pytest.raises(probe.w54.BudgetStop):
+        probe.first_call("질문", probe.w54.Ledger(path, 1.0, 2), None)
+    data = json.loads(path.read_text())
+    assert len(sent) == data["calls"] == data["usage_missing"] == 2 and data["usd"] == 0
