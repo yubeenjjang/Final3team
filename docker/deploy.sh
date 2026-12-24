@@ -73,17 +73,64 @@ fi
 echo "Pre-deploy state: sha=${PREV_SHA:0:7} backend=${PREV_BACKEND} agents=${PREV_AGENTS} frontend=${PREV_FRONTEND} healing=${HEALING_WAS_RUNNING}"
 run_priv "${DOCKER_BIN}" ps --filter name=nol- --format "table {{.Names}}\t{{.Image}}\t{{.Status}}" || true
 
-# 2. 대상 SHA 체크아웃 (서버 전용 untracked 파일 .env / compose.aws.yaml / caddy 보존)
+# 2. 대상 SHA가 여전히 최신 origin/main인지 재검증 후 체크아웃 (gate 이후 main 변경 차단)
 git fetch origin main
+REMOTE_MAIN_SHA="$(git rev-parse "origin/main^{commit}")"
+if [[ "${FULL_SHA}" != "${REMOTE_MAIN_SHA}" ]]; then
+  echo "::error::origin/main changed after gate (${FULL_SHA} != ${REMOTE_MAIN_SHA}). Aborting deploy." >&2
+  exit 1
+fi
 DB_CHANGED="$(git diff --name-only HEAD "${FULL_SHA}" -- "Docs/Step 2/db/" || true)"
-git checkout --detach "${FULL_SHA}"
 
-# 3. DB 마이그레이션 변경 시 강제 사전 백업 (DB·Redis·RAG 볼륨 보존, down -v 금지)
+CHECKED_OUT=0
+BUILT=0
+SERVICES_UPDATED=0
+DEPLOY_SUCCEEDED=0
+
+rollback_on_failure() {
+  local rc=$?
+  trap - ERR
+  if [[ "${DEPLOY_SUCCEEDED}" -eq 1 ]]; then
+    return 0
+  fi
+  echo "::error::Deploy failed (exit=${rc}). Rolling back state (sha=${PREV_SHA:0:7}, backend=${PREV_BACKEND}, agents=${PREV_AGENTS}, frontend=${PREV_FRONTEND})..." >&2
+  if [[ "${CHECKED_OUT}" -eq 1 ]]; then
+    git checkout --detach "${PREV_SHA}" || true
+  fi
+  if [[ "${BUILT}" -eq 1 ]]; then
+    [[ "${PREV_BACKEND}" != "latest" ]] && printf '%s\n' "${PREV_BACKEND}" > docker/images/backend/VERSION || true
+    [[ "${PREV_AGENTS}" != "latest" ]] && printf '%s\n' "${PREV_AGENTS}" > docker/images/agents/VERSION || true
+    [[ "${PREV_FRONTEND}" != "latest" ]] && printf '%s\n' "${PREV_FRONTEND}" > docker/images/frontend/VERSION || true
+  fi
+  if [[ "${SERVICES_UPDATED}" -eq 1 ]]; then
+    update_services "${SERVICES}" \
+      "BACKEND_VERSION=${PREV_BACKEND}" \
+      "AGENTS_VERSION=${PREV_AGENTS}" \
+      "FRONTEND_VERSION=${PREV_FRONTEND}" || true
+    if check_health; then
+      echo "Rollback completed and health check recovered at ${PREV_SHA:0:7}." >&2
+    else
+      echo "::error::Rollback completed but health check still failing. Manual intervention required." >&2
+    fi
+  fi
+  exit 1
+}
+
+trap 'rollback_on_failure' ERR
+
+git checkout --detach "${FULL_SHA}"
+CHECKED_OUT=1
+
+# 3. DB 마이그레이션 변경 시 강제 사전 백업 및 유효성 검증 (DB·Redis·RAG 볼륨 보존, down -v 금지)
 if [[ -n "${DB_CHANGED}" || "${SKIP_DB_BACKUP}" != "true" ]]; then
   mkdir -p docker/backup
   BACKUP_FILE="docker/backup/pre-deploy-$(TZ=Asia/Seoul date +%y%m%d-%H%M%S).sql"
-  (umask 077; run_priv "${DOCKER_BIN}" exec nol-db pg_dumpall -U postgres --clean --if-exists > "${BACKUP_FILE}")
-  echo "Backup created: ${BACKUP_FILE}"
+  if ! (umask 077; run_priv "${DOCKER_BIN}" exec nol-db pg_dumpall -U postgres --clean --if-exists > "${BACKUP_FILE}") || [[ ! -s "${BACKUP_FILE}" ]]; then
+    rm -f "${BACKUP_FILE}"
+    echo "::error::Pre-deploy DB backup failed or produced an empty file: ${BACKUP_FILE}" >&2
+    exit 1
+  fi
+  echo "Backup created: ${BACKUP_FILE} ($(wc -c < "${BACKUP_FILE}") bytes)"
 fi
 
 # 4. 이미지 빌드
@@ -92,6 +139,7 @@ if [[ "${SERVICES}" == "all" ]]; then
 else
   run_priv ./docker/build.sh "${SERVICES}"
 fi
+BUILT=1
 
 # 5. DB 마이그레이션 동기 실행 (실패 시 즉시 중단)
 if [[ -n "${DB_CHANGED}" ]]; then
@@ -133,6 +181,7 @@ update_services() {
   esac
 }
 
+SERVICES_UPDATED=1
 update_services "${SERVICES}"
 
 # 7. 배포 후 헬스체크
@@ -163,22 +212,11 @@ for _ in $(seq 1 "${HEALTH_RETRIES}"); do
 done
 
 if [[ "${HEALTH_OK}" -ne 1 ]]; then
-  echo "::error::Health check failed. Rolling back to previous tags (sha=${PREV_SHA:0:7}, backend=${PREV_BACKEND}, agents=${PREV_AGENTS}, frontend=${PREV_FRONTEND})..." >&2
-  git checkout --detach "${PREV_SHA}" || true
-  [[ "${PREV_BACKEND}" != "latest" ]] && printf '%s\n' "${PREV_BACKEND}" > docker/images/backend/VERSION || true
-  [[ "${PREV_AGENTS}" != "latest" ]] && printf '%s\n' "${PREV_AGENTS}" > docker/images/agents/VERSION || true
-  [[ "${PREV_FRONTEND}" != "latest" ]] && printf '%s\n' "${PREV_FRONTEND}" > docker/images/frontend/VERSION || true
-  update_services "${SERVICES}" \
-    "BACKEND_VERSION=${PREV_BACKEND}" \
-    "AGENTS_VERSION=${PREV_AGENTS}" \
-    "FRONTEND_VERSION=${PREV_FRONTEND}"
-  if check_health; then
-    echo "Rollback completed and health check recovered at ${PREV_SHA:0:7}." >&2
-  else
-    echo "::error::Rollback completed but health check still failing. Manual intervention required." >&2
-  fi
-  exit 1
+  echo "::error::Health check failed after ${HEALTH_RETRIES} attempts." >&2
+  rollback_on_failure
 fi
 
+DEPLOY_SUCCEEDED=1
+trap - ERR
 echo "Deploy succeeded at SHA ${FULL_SHA}"
 run_priv "${DOCKER_BIN}" ps --filter name=nol- --format "table {{.Names}}\t{{.Image}}\t{{.Status}}" || true
