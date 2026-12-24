@@ -57,7 +57,7 @@ def server_config(capture: pytest.LogCaptureFixture) -> Config:
 
 @pytest.fixture
 def mode(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch,
-         tmp_path: Path) -> Iterator[tuple[str, list[str]]]:
+         tmp_path: Path) -> Iterator[tuple[str, list[str], list[str]]]:
     mode = request.param
     monkeypatch.setenv("FESTIVAL_DATA", "mock")
     monkeypatch.setenv("ROUTE_STORE", "memory")
@@ -68,11 +68,12 @@ def mode(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch,
     for name, key in _KEYS.items():
         monkeypatch.setenv(name, key)
 
-    calls = []
+    route_calls = []
+    citydata_calls = []
 
     def send_route(request: httpx2.Request) -> httpx2.Response:
         path = request.url.path
-        calls.append(path)
+        route_calls.append(path)
         logging.getLogger("httpcore2.http11").debug(
             "transport request target=%s headers=%s body=%r",
             request.url, dict(request.headers), request.content,
@@ -102,8 +103,8 @@ def mode(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch,
         ))
 
     def send_crowd(request: httpx2.Request) -> httpx2.Response:
-        calls.append("citydata_ppltn")
         _, key, dataset, _, _, _, area_code = request.url.path.split("/")
+        citydata_calls.append(area_code)
         assert key == _KEYS["SEOUL_OPEN_API_KEY"]
         assert f"/{dataset}/citydata_ppltn/" in request.url.path
         payload = json.loads(
@@ -122,7 +123,7 @@ def mode(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch,
         )
         monkeypatch.setattr(real_routes, "get_service", lambda: routes)
         monkeypatch.setattr(seoul_crowd, "get_service", lambda: crowd)
-        yield mode, calls
+        yield mode, route_calls, citydata_calls
 
 
 async def _send(config: Config, request: httpx2.Request) -> httpx2.Response:
@@ -165,9 +166,10 @@ def _assert_no_raw_logs(logs: str, forbidden: dict[str, str]) -> None:
 
 @pytest.mark.parametrize("mode", ["mock", "real"], indirect=True)
 def test_a3_requests_keep_ids_and_status_without_raw_inputs(
-    mode: tuple[str, list[str]], capture: pytest.LogCaptureFixture, server_config: Config,
+    mode: tuple[str, list[str], list[str]], capture: pytest.LogCaptureFixture, server_config: Config,
 ) -> None:
-    mode_name, calls = mode
+    mode_name, route_calls, citydata_calls = mode
+    routing_by_request = {}
 
     async def exercise() -> tuple[dict[str, str], dict[str, str]]:
         tokens = {}
@@ -183,7 +185,9 @@ def test_a3_requests_keep_ids_and_status_without_raw_inputs(
             request = httpx2.Request(
                 method, f"http://testserver{path}", headers=headers, params=params, json=payload,
             )
+            route_call_count = len(route_calls)
             response = await _send(server_config, request)
+            routing_by_request[name] = route_calls[route_call_count:]
             assert response.status_code == status, response.text
             assert response.headers["X-Request-ID"] == request_id
             assert ("X-Mock" in response.headers) == (mode_name == "mock")
@@ -244,12 +248,17 @@ def test_a3_requests_keep_ids_and_status_without_raw_inputs(
     assert any("Started scope=" in record.getMessage()
                for record in capture.records if record.name == "uvicorn.asgi")
     if mode_name == "real":
-        assert calls[:4] == [
-            "/transit/routes", "/v2/routing/publictraffic", "/v2/local/search/keyword.json", "/transit/routes",
-        ]
-        assert calls[4:] and set(calls[4:]) == {"citydata_ppltn"}
+        assert routing_by_request == {
+            "coords": ["/transit/routes", "/v2/routing/publictraffic"],
+            "coords-lookup": [],
+            "search": ["/v2/local/search/keyword.json", "/transit/routes"],
+            "search-lookup": [],
+            "crowd": [],
+        }
+        assert citydata_calls.count("POI009") == 1
+        assert len(citydata_calls) == len(set(citydata_calls))
     else:
-        assert not calls
+        assert not route_calls and not citydata_calls
 
 
 def test_a3_unexpected_error_keeps_envelope_without_raw_traceback(

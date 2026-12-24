@@ -182,6 +182,7 @@ class _SecondarySelection:
     crowd_status: str = "pending"
     identification_task: asyncio.Task[None] | None = field(default=None, repr=False)
     station_task: asyncio.Task[None] | None = field(default=None, repr=False)
+    expiry_task: asyncio.Task[None] | None = field(default=None, repr=False)
     incidents: dict | None = field(default=None, repr=False)
     incident_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
@@ -212,6 +213,7 @@ class _RouteRecord:
     crowd_status: str = "pending"
     run_id: str | None = None
     kakao_sync: bool = False
+    secondary_selection_expired: bool = False
 
 
 _RouteOutcome = _CachedRoute | ProviderResult | _Failure
@@ -297,9 +299,12 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                       "timing_ms": {}, "preflight_timing_ms": {}, "evaluations": []}
 
     def withheld(reason):
-        rows = list(progress.get("evaluations", []))
+        rows = []
         reasons = {}
-        for row in rows:
+        for evaluation in progress.get("evaluations", []):
+            row = evaluation.copy()
+            row.pop("unmapped_candidate", None)
+            rows.append(row)
             code = row.get("reason") or "in_progress"
             reasons[code] = reasons.get(code, 0) + 1
         return {"status": "insufficient", "reason": reason, "recommended_candidate_id": None,
@@ -599,6 +604,7 @@ class RealRouteService:
         self._cache: dict[str, _CachedRoute] = {}
         self._db_match_results: dict[str, _CachedRoute] = {}
         self._secondary_selections: dict[str, _SecondarySelection] = {}
+        self._expired_db_secondary_ids: set[str] = set()
         self._flights: dict[str, asyncio.Task[_PrimaryResult]] = {}
         self._crowd_tasks: dict[str, asyncio.Task[None]] = {}
         self._crowd_semaphore = asyncio.Semaphore(4)
@@ -616,12 +622,6 @@ class RealRouteService:
 
         control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
         record = self._request_keys.get(request_key)
-        # Never reuse a transient unavailable/secondary-only failure on retry.
-        if (record is not None and record.task is None and record.failure is not None
-                and record.failure.status == "unavailable" and run_id is None):
-            self._request_keys.pop(request_key, None)
-            self._records.pop(record.route_id, None)
-            record = None
         if record is None:
             if run_id is not None:
                 self._validate_mode(request)
@@ -678,7 +678,8 @@ class RealRouteService:
             record.accepted = True
 
         if record.accepted:
-            return 202, self._accepted_payload(record.direction, record.route_id, record.access_token)
+            token = record.access_token if record.run_id is None else None
+            return 202, self._accepted_payload(record.direction, record.route_id, token)
         result = secondary or self._record_result(record)
         if result is not None:
             control = await asyncio.to_thread(self._control_snapshot, request.festival_id)
@@ -758,17 +759,62 @@ class RealRouteService:
         entry = self._secondary_selections.get(route_id)
         return entry is not None and self._now() < entry.valid_until
 
-    async def secondary_selection(self, route_id: str, access_token: str | None, candidate_id: str, *, reference_only: bool = False) -> tuple[dict[str, object], dict[str, list[dict[str, object]]], dict[str, list[dict[str, object]]]] | None:
-        entry = self._secondary_selections.get(route_id)
-        if entry is None:
-            return None
+    @staticmethod
+    def _check_secondary_token(access_token: str | None, expected_token: str) -> None:
         if not access_token:
             raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰을 보내 주세요.")
-        if not secrets.compare_digest(access_token.encode(), entry.token.encode()):
+        if not secrets.compare_digest(access_token.encode(), expected_token.encode()):
             raise ApiError(403, "FORBIDDEN", "이 경로를 조회할 수 없는 토큰입니다.")
+
+    def _expired_secondary_token(self, route_id: str) -> str | None:
+        record = self._records.get(route_id)
+        if record is not None and record.secondary_selection_expired:
+            return record.access_token
+        if route_id in self._expired_db_secondary_ids:
+            return self._db_token(route_id)
+        return None
+
+    def _drop_secondary_selection(self, route_id: str, entry: _SecondarySelection, *, expired: bool = False) -> None:
+        if self._secondary_selections.get(route_id) is not entry:
+            return
+        del self._secondary_selections[route_id]
+        if expired:
+            record = self._records.get(route_id)
+            if record is not None:
+                record.secondary_selection_expired = True
+            elif self._store is not None:
+                # The DB already has a token hash. Keep only the ID locally so a
+                # selected lookup can report expiry without retaining provider data.
+                self._expired_db_secondary_ids.add(route_id)
+                asyncio.get_running_loop().call_later(
+                    TOKEN_TTL.total_seconds(), self._expired_db_secondary_ids.discard, route_id,
+                )
+        for task in (entry.expiry_task, entry.identification_task, entry.station_task):
+            if task is not None and task is not asyncio.current_task() and not task.done():
+                task.cancel()
+        entry.expiry_task = entry.identification_task = entry.station_task = None
+
+    async def _expire_secondary_selection(self, route_id: str, entry: _SecondarySelection, deadline: float) -> None:
+        try:
+            await asyncio.sleep(max(0, deadline - asyncio.get_running_loop().time()))
+        except asyncio.CancelledError:
+            self._drop_secondary_selection(route_id, entry)
+            raise
+        self._drop_secondary_selection(route_id, entry, expired=True)
+
+    async def secondary_selection(self, route_id: str, access_token: str | None, candidate_id: str, *, reference_only: bool = False) -> tuple[dict[str, object], dict[str, list[dict[str, object]]], dict[str, list[dict[str, object]]]] | None:
+        entry = self._secondary_selections.get(route_id)
+        expired_message = "선택 후보 정보가 만료됐어요. 경로를 다시 찾아 주세요."
+        if entry is None:
+            expected = self._expired_secondary_token(route_id)
+            if expected is None:
+                return None
+            self._check_secondary_token(access_token, expected)
+            raise ApiError(410, "ROUTE_RESULT_EXPIRED", expired_message)
+        self._check_secondary_token(access_token, entry.token)
         if self._now() >= entry.valid_until:
-            self._secondary_selections.pop(route_id, None)
-            raise ApiError(410, "ROUTE_RESULT_EXPIRED", "선택 후보 정보가 만료됐어요. 경로를 다시 찾아 주세요.")
+            self._drop_secondary_selection(route_id, entry, expired=True)
+            raise ApiError(410, "ROUTE_RESULT_EXPIRED", expired_message)
         if entry.control_version != self._control_snapshot(entry.festival_id).version:
             raise ApiError(409, CONTROL_CHANGED_CODE, CONTROL_CHANGED_MESSAGE)
         selected = next((c for c in entry.candidates if c.get("candidate_id") == candidate_id), None)
@@ -785,13 +831,13 @@ class RealRouteService:
         if tasks:
             # Keep the shared tasks alive for other selections, even on timeout.
             await asyncio.wait(tasks, timeout=8)
+        if self._secondary_selections.get(route_id) is not entry or self._now() >= entry.valid_until:
+            self._drop_secondary_selection(route_id, entry, expired=True)
+            raise ApiError(410, "ROUTE_RESULT_EXPIRED", expired_message)
         identities = entry.bus_legs
         if buses and not reference_only and candidate_id not in identities:
             identities = {candidate_id: [{"leg_index": i, "status": "unobserved",
                                          "reason": "bis_identification_pending"} for i in buses]}
-        if self._now() >= entry.valid_until:
-            self._secondary_selections.pop(route_id, None)
-            raise ApiError(410, "ROUTE_RESULT_EXPIRED", "선택 후보 정보가 만료됐어요. 경로를 다시 찾아 주세요.")
         body: dict[str, object] = {
             "route_request_id": route_id, "route_status": "ready", "direction": "return",
             "provider": "kakao", "provider_tier": "secondary", "is_mock": False,
@@ -841,18 +887,22 @@ class RealRouteService:
             crowd_summary=None if result.provider == "kakao" else record.crowd_v2,
             crowd_status="expired" if result.provider == "kakao" else record.crowd_status,
         )
-        self._secondary_selections[record.route_id] = entry
+        route_id = record.route_id
+        previous = self._secondary_selections.get(route_id)
+        if previous is not None:
+            self._drop_secondary_selection(route_id, previous)
+        self._secondary_selections[route_id] = entry
+        loop = asyncio.get_running_loop()
+        entry.expiry_task = loop.create_task(self._expire_secondary_selection(route_id, entry, loop.time() + _CACHE_TTL_S))
         if any(bus_inputs.values()):
             entry.identification_task = asyncio.create_task(self._resolve_secondary_bus(entry, bus_inputs))
         if any(subway_inputs.values()):
             entry.station_task = asyncio.create_task(self._resolve_secondary_stations(entry, subway_inputs))
-        # 메모리 항목 수를 제한한다. 만료된 항목은 다음 요청에서 정리한다.
+        # 만료 타이머와 별도로 동시 보관 수를 제한한다.
         if len(self._secondary_selections) > 256:
-            expired = [key for key, value in self._secondary_selections.items() if self._now() >= value.valid_until]
-            for key in expired:
-                self._secondary_selections.pop(key, None)
-            if len(self._secondary_selections) > 256:
-                self._secondary_selections.pop(next(iter(self._secondary_selections)))
+            oldest_id = next(iter(self._secondary_selections))
+            oldest = self._secondary_selections[oldest_id]
+            self._drop_secondary_selection(oldest_id, oldest, expired=self._now() >= oldest.valid_until)
 
     async def _resolve_secondary_bus(
         self, entry: _SecondarySelection, bus_inputs: dict[str, list[tuple[int, dict[str, object]]]],
@@ -894,6 +944,10 @@ class RealRouteService:
                 for candidate_id, legs in bus_inputs.items()
             }
         finally:
+            # Cancellation also drops fields from a leg the worker has already taken.
+            for legs in bus_inputs.values():
+                for _, leg in legs:
+                    leg.clear()
             bus_inputs.clear()
 
     async def _resolve_secondary_stations(self, entry: _SecondarySelection, subway_inputs: dict) -> None:
@@ -918,6 +972,9 @@ class RealRouteService:
         except Exception:
             entry.subway_legs = {}
         finally:
+            for legs in subway_inputs.values():
+                for _, leg in legs:
+                    leg.clear()
             subway_inputs.clear()
 
     def get_route(
@@ -1263,6 +1320,10 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
                 record.crowd_status if record else entry.crowd_status)
             summary = entry.crowd_summary
         else:
+            expected = self._expired_secondary_token(route_id)
+            if expected is not None:
+                self._check_secondary_token(access_token, expected)
+                raise ApiError(410, "ROUTE_RESULT_EXPIRED", "혼잡 조회가 만료됐어요.")
             data = await self._load_crowd_redis(route_id)
             if data is None:
                 raise ApiError(410, "ROUTE_RESULT_EXPIRED", "혼잡 조회가 만료됐어요.")

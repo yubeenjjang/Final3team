@@ -51,8 +51,8 @@ def _services(folder_name: str, key: str):
                               boarded_groups=groups, unmatched_reasons=unmatched), bus
 
 
-async def route_road_observations(candidates):
-    if not enabled():
+async def route_road_observations(candidates, *, allow_external: bool = True):
+    if not allow_external or not enabled():
         return {"status": "disabled", "source": "seoul_topis", "candidate_road_observations": [],
                 "external_api_calls": 0}
     # Kakao selection summaries deliberately omit geometry. Do not load the
