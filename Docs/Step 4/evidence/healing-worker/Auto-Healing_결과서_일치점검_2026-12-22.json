@@ -1,0 +1,166 @@
+{
+  "date": "2026-12-22",
+  "main": "43b2d4dbe8558cc4818ac4678285f604a38bc0d4",
+  "scope": "report consistency and Git object link validation; no browser HTTP checks",
+  "links": 31,
+  "passed": 31,
+  "actual_model_calls": 0,
+  "external_api_calls": 0,
+  "checks": [
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_main43b2d4db_%EB%B3%B4%EB%A5%98%EC%97%B0%EA%B2%B0_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-21.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_main8615fc6d_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-21.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_dayoung_%EA%B2%B0%EA%B3%BC%EC%84%9C_2026-12-21.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%ED%94%BC%EB%93%9C%EB%B0%B1_%ED%86%B5%ED%95%A9%ED%8C%90%EC%A0%90%EA%B2%80_2026-12-18.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_86bbd33a_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8_%EC%A0%9C%ED%95%9C%EC%8B%9C%ED%97%98_2026-12-21.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/818b24ce9ee045af13df05091d6b1d57e60d7bc8/Docs/Step%204/evidence/w51/b1/README.md",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/w51/b1/runs/main_summary.json",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/M1_%EB%8C%80%ED%91%9C%EC%82%AC%EA%B1%B4_%EC%9B%90%EC%9E%90%EB%A3%8C_%EB%8C%80%EC%A1%B0_2026-12-18.json",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.ledger.json",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_events.json",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_plans.json",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_attempts.json",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_outcomes.json",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/w51/b1/runs/a1_failed_gpt-6.2-sol.ledger.json",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_86bbd33a_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8_%EC%A0%9C%ED%95%9C%EC%8B%9C%ED%97%98_2026-12-21.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%ED%94%BC%EB%93%9C%EB%B0%B1_%ED%86%B5%ED%95%A9%ED%8C%90%EC%A0%90%EA%B2%80_2026-12-18.md",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/data_submission/loghub_package/README.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/Loghub_%ED%91%9C%EB%B3%B8_%EA%B0%90%EC%A7%80%EA%B2%80%EC%A6%9D.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/loghub_package/loghub_%EA%B0%90%EC%A7%80%EA%B2%B0%EA%B3%BC.json",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/data_submission/loghub_package/EVID-LOGHUB-REPLAY.jpg",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/loghub_package/worker_evidence/Healing_Worker_%EC%8B%A4%EC%A0%9C%EC%8B%9C%EA%B0%84_%EA%B2%B0%EA%B3%BC.json",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/a394931b7afe3d77d3b4275e084daa23dca499b0/Docs/Step%204/evidence/MCP_RAG_%EC%95%88%EC%A0%95%ED%99%94_%EA%B2%80%EC%A6%9D_2026-12-18.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/ba06a43a978d753abd8f8845117a2731d78214aa/Docs/Step%204/evidence/agent-integration/MCP_HTTP_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8_%EB%82%A0%EC%94%A8_%EB%B9%84%EA%B5%90_2026-12-21.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/8a1a4ca757c4a2b1f7a709590d47b0be039c5a81/Docs/Step%204/evidence/agent-integration/MCP_%EC%9D%BD%EA%B8%B0%EC%A0%84%EC%9A%A9_%EC%9B%8C%EC%BB%A4%ED%98%B8%ED%99%98_2026-12-21.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/d40e24459ad1de9376d300a36b3cede957e5828e/Docs/Step%204/evidence/Healing_%EB%AA%A8%EB%8D%B8%EC%84%A4%EC%A0%95_%EC%B0%A8%EB%8B%A8_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-18.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Healing_0a776e4_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D.md",
+      "exists": true
+    },
+    {
+      "kind": "relative_present_in_main",
+      "target": "evidence/data_submission/jbb_package/README.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%EA%B5%AC%ED%98%84_%EA%B2%B0%EA%B3%BC%EC%84%9C_%EB%B3%B4%EC%99%84%EC%9D%B4%EB%A0%A5_2026-12-18.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_dayoung_%EA%B2%B0%EA%B3%BC%EC%84%9C_2026-12-21.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_86bbd33a_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8_%EC%A0%9C%ED%95%9C%EC%8B%9C%ED%97%98_2026-12-21.md",
+      "exists": true
+    },
+    {
+      "kind": "pinned_git_object",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_86bbd33a_%EC%9D%91%EB%8B%B5%EC%9C%A0%EC%8B%A4_%EC%A0%81%EC%9A%A91%ED%9A%8C_2026-12-21.md",
+      "exists": true
+    }
+  ]
+}

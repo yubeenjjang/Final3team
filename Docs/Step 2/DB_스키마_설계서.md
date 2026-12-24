@@ -1153,13 +1153,13 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | source_result_code | TEXT / NULL | 공급원 결과 코드 |
 | | sample_kind | TEXT / CHECK IN ('original','cache','mock') | 모의와 실제 분리 |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
-| **festival_trends** [최종, 004·017] | trend_id | BIGSERIAL / PK | 출처별 축제 수집 결과 한 행(API A42 지금 핫한 축제) |
+| **festival_trends** [최종, 004·017] | trend_id | BIGSERIAL / PK | 출처별 축제 수집 결과 한 행(A39 인기 축제·A42 지금 핫한 축제) |
 | | source_id / job_id | TEXT FK data_sources NOT NULL / TEXT FK ingestion_jobs NULL | `trend_naver_datalab` 또는 `trend_visitkorea`와 해당 수집 작업 |
-| | crawled_at / raw_title | TIMESTAMPTZ / TEXT 1–200자, NOT NULL, `UNIQUE(source_id, crawled_at, raw_title)` | 회차 기준 시각과 데이터랩 검색어 묶음 이름(동명 축제는 지역으로 구분) 또는 대한민국 구석구석 목록의 축제명 |
-| | source_rank / mention_count | INT ≥1 / INT ≥0, 각각 NULL 가능 | `source_rank`는 대한민국 구석구석 인기순. `mention_count`는 004의 기존 데이터 호환용이며 A42 점수에서는 제외 |
+| | crawled_at / raw_title | TIMESTAMPTZ / TEXT 1–200자, NOT NULL, `UNIQUE(source_id, crawled_at, raw_title)` | 회차 기준 시각과 데이터랩 검색어 묶음 이름(동명 축제는 지역으로 구분) 또는 대한민국 구석구석 목록의 축제명. A39는 DB의 축제명을 쓰고 중복 제목에 회차 내 순번을 붙임 |
+| | source_rank / mention_count | INT ≥1 / INT ≥0, 각각 NULL 가능 | A42의 `source_rank`는 대한민국 구석구석 인기순. A39의 `source_rank`는 받은 목록 순서, `mention_count`는 좋아요 수이며 A42 점수에서는 제외 |
 | | trend_ratio | NUMERIC(10,4) / NULL 가능 / CHECK (trend_ratio >= 0) | 데이터랩 최근 7일 평균 ÷ 직전 7일 평균. `no_signal`이면 NULL |
 | | signal | TEXT NOT NULL DEFAULT 'ok' / CHECK IN ('ok','no_signal') | 데이터랩 점수 있음은 `ok`, 검색 신호 부족은 `no_signal`. 017 CHECK는 `source_rank`·`mention_count`·`trend_ratio` 중 하나 이상이 있거나 `signal='no_signal'`을 요구 |
-| | festival_id / match_status / match_rule | TEXT FK festivals NULL / CHECK IN ('matched','unmatched','ambiguous') / TEXT | 데이터랩 묶음은 해당 DB 축제에 직접 연결하고, 대한민국 구석구석은 `name_norm+period`로 연결(LLM 없음). `matched`면 `festival_id` 필수. 공개 API는 `matched`만(RLS) |
+| | festival_id / match_status / match_rule | TEXT FK festivals NULL / CHECK IN ('matched','unmatched','ambiguous') / TEXT | 데이터랩 묶음은 해당 DB 축제에 직접 연결하고, A42 구석구석은 `name_norm+period`로 연결(LLM 없음). A39 구석구석은 TourAPI 원본 번호로 연결(`source_item_id`). `matched`면 `festival_id` 필수. 공개 API는 `matched`만(RLS) |
 | | source_url / created_at | TEXT / TIMESTAMPTZ | 기존 004의 `source_url`은 A42에서 수집하지 않음 |
 | **population_areas** [보조] | area_code | TEXT / PK | 예: `POI009` |
 | | area_name | TEXT / NOT NULL | 예: 광화문·덕수궁 |
@@ -1171,6 +1171,7 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | notes | TEXT / NULL | |
 | | created_at | TIMESTAMPTZ / NOT NULL DEFAULT now() | |
 
+- **A39 수집**은 매일 대한민국 구석구석 목록의 콘텐츠 번호와 좋아요 수만 읽는다. 콘텐츠 번호가 `festival_sources.source_item_id`(`source_id='tourapi'`)와 일치하는 축제만 `trend_visitkorea`에 연결하고, 같은 번호는 한 번만 저장한다. 검증을 통과한 회차를 같은 `crawled_at`으로 한 번에 적재하며, 실패하면 이전 회차를 유지한다. `data_sources`는 최초 실행 시 등록하고 `ingestion_jobs`에 실행 결과를 남긴다.
 - **A42 수집**은 네이버 데이터랩 검색어 트렌드(NAVER API HUB `POST /search-trend/v1/search`, HTTPS)와 대한민국 구석구석 인기순을 사용한다. 진행 중이거나 30일 이내에 시작하는 공개 축제가 대상이다. 데이터랩 요청당 최대 5개 묶음에 공통 기준점 '축제'를 포함해 상대값 척도를 맞춘다. 최근 7일 평균이 기준점 최근 7일 평균의 1% 미만이거나 비율을 계산할 수 없으면 `signal='no_signal'`, `trend_ratio=NULL`로 저장하며 네이버 점수는 산출하지 않는다.
 - 수집기를 등록할 때 `data_sources`에 `trend_naver_datalab`·`trend_visitkorea`를 등록한다. 이 값은 A42의 `items[].sources` 코드 `naver_datalab`·`visitkorea`에 각각 대응한다. 대한민국 구석구석은 약관과 `robots.txt` 허용을 확인하고 축제명·순위만 수집한다.
 - **A42 점수**는 기존 004·017의 회차별 값으로 API에서 계산한다. 네이버 점수는 `trend_ratio`(최근 7일 평균 ÷ 직전 7일 평균)를 같은 회차의 유효한 증가율 최댓값으로 나눈 0–1 값이다. 구석구석 점수는 1 − (`source_rank` − 1) / (같은 회차에서 매칭 전 수집한 구석구석 순위 개수)이다. 두 점수가 있으면 0.6 × 네이버 점수 + 0.4 × 구석구석 점수(`TREND_SCORE_WEIGHTS`)로 계산하고 점수 내림차순으로 표시한다.

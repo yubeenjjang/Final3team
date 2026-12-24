@@ -1,0 +1,751 @@
+{
+  "date": "2026-12-23",
+  "main": "5df95bf0d413c9e1f6636a6f7189082fcd8c6f90",
+  "qa_source": "7af30b08c27e75b69c3dc1864d39107fe08e4922",
+  "dayoung_source_head": "a3b49ec4910f0ec4472787a06f6099a7d9ada5a2",
+  "scope": "offline documents, Git objects and existing JSON only; no runtime re-execution",
+  "content_comparison": "UTF-8 text with CRLF normalized to LF; working tree SHA-256 remains raw bytes",
+  "documents": [
+    {
+      "path": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "sha256_lf": "b368024c753d3a7310749586efae969c272a153110a1e0c92bf18f6fdd162cad"
+    },
+    {
+      "path": "backend/agents/mcp_tools/README.md",
+      "sha256_lf": "24da6780fcce6e90dae807e8b8437b3430a1275819e9dd637ce4ef00084904f6"
+    },
+    {
+      "path": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "sha256_lf": "f003428cc9d08f60ce57d290257a525627b7d9ad04b12cd55fcc7a32a6a2af3a"
+    },
+    {
+      "path": "Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "sha256_lf": "e4a2e8be9df3a8cad9d21ea6a397c932337ba13d4a42f176860e7b2928028aa5"
+    }
+  ],
+  "live_calls_in_this_audit": 0,
+  "checks": {
+    "no_missing_file_links": true,
+    "relative_report_links_available_after_packet_merge": true,
+    "w51_ten_valid_rows": true,
+    "w51_summary_in_report": true,
+    "w72_251_recorded_calls": true,
+    "mcp_recorded_calls": true,
+    "mcp_queue_is_mock": true,
+    "historical_sections_preserved_verbatim": true,
+    "original_submission_and_run_files_unchanged": true,
+    "backend_changes_are_documentation_only": true,
+    "submission_package_manifests_match": true
+  },
+  "links": [
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "ok": true,
+      "exists_on_main": false,
+      "included_in_document_packet": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "ok": true,
+      "exists_on_main": false,
+      "included_in_document_packet": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/data_submission/jbb_package/README.md",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/data_submission/jbb_package/README.md",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/data_submission/loghub_package/EVID-LOGHUB-REPLAY.jpg",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/data_submission/loghub_package/EVID-LOGHUB-REPLAY.jpg",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/data_submission/loghub_package/README.md",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/data_submission/loghub_package/README.md",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/w51/b1/runs/a1_failed_gpt-6.2-sol.ledger.json",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/w51/b1/runs/a1_failed_gpt-6.2-sol.ledger.json",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_events.json",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_events.json",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_outcomes.json",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_outcomes.json",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.ledger.json",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/w51/b1/runs/a1_pilot_unique_keys_4801.ledger.json",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_attempts.json",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_attempts.json",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_plans.json",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_plans.json",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "evidence/w51/b1/runs/main_summary.json",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/w51/b1/runs/main_summary.json",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/agent-integration/MCP_main_c80e4b06_A06%ED%81%90_%EC%97%B0%EC%86%8D%EA%B2%80%EC%A6%9D_2026-12-22.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/healing-worker/Healing_main_e4868333_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8%EC%A0%84_%EC%82%AC%EC%A0%84%EA%B2%80%EC%A6%9D_2026-12-22.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/rag/RAG_%EA%B3%B5%EA%B0%9C%EC%A4%84_%EA%B3%B5%EA%B2%A9%ED%8C%A8%ED%84%B4_%EC%B6%9C%EB%A0%A5%EB%B3%B4%EB%A5%98_%EA%B2%80%EC%A6%9D_2026-12-22.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/rag/RAG_%EA%B8%B0%EC%A1%B4%EC%B2%AD%ED%81%AC_%EA%B3%B5%EA%B0%9C%EC%A4%84_%EB%B0%9C%EC%B7%8C%EA%B2%BD%EA%B3%84_%EA%B2%80%EC%A6%9D_2026-12-22.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/rag/RAG_QA%EB%B0%98%EB%A1%80_%EA%B3%B5%EA%B0%9C%EC%A4%84_%ED%9B%84%EC%86%8D%EA%B2%80%EC%A6%9D_2026-12-22.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/rag/RAG_main_e4868333_%EA%B3%B5%EA%B0%9C%EB%AC%B8%EA%B5%AC_%ED%86%B5%ED%95%A9%EA%B2%80%EC%A6%9D_2026-12-22.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/7af30b08c27e75b69c3dc1864d39107fe08e4922/Docs/Step%204/evidence/w72_model_regression/README.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/818b24ce9ee045af13df05091d6b1d57e60d7bc8/Docs/Step%204/evidence/w51/b1/README.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/8a1a4ca757c4a2b1f7a709590d47b0be039c5a81/Docs/Step%204/evidence/agent-integration/MCP_%EC%9D%BD%EA%B8%B0%EC%A0%84%EC%9A%A9_%EC%9B%8C%EC%BB%A4%ED%98%B8%ED%99%98_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/a394931b7afe3d77d3b4275e084daa23dca499b0/Docs/Step%204/evidence/MCP_RAG_%EC%95%88%EC%A0%95%ED%99%94_%EA%B2%80%EC%A6%9D_2026-12-18.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/ba06a43a978d753abd8f8845117a2731d78214aa/Docs/Step%204/evidence/agent-integration/MCP_HTTP_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8_%EB%82%A0%EC%94%A8_%EB%B9%84%EA%B5%90_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/d40e24459ad1de9376d300a36b3cede957e5828e/Docs/Step%204/evidence/Healing_%EB%AA%A8%EB%8D%B8%EC%84%A4%EC%A0%95_%EC%B0%A8%EB%8B%A8_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-18.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%EA%B5%AC%ED%98%84_%EA%B2%B0%EA%B3%BC%EC%84%9C_%EB%B3%B4%EC%99%84%EC%9D%B4%EB%A0%A5_2026-12-18.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%ED%94%BC%EB%93%9C%EB%B0%B1_%ED%86%B5%ED%95%A9%ED%8C%90%EC%A0%90%EA%B2%80_2026-12-18.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Healing_0a776e4_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/M1_%EB%8C%80%ED%91%9C%EC%82%AC%EA%B1%B4_%EC%9B%90%EC%9E%90%EB%A3%8C_%EB%8C%80%EC%A1%B0_2026-12-18.json",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/Loghub_%ED%91%9C%EB%B3%B8_%EA%B0%90%EC%A7%80%EA%B2%80%EC%A6%9D.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/loghub_package/loghub_%EA%B0%90%EC%A7%80%EA%B2%B0%EA%B3%BC.json",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/loghub_package/worker_evidence/Healing_Worker_%EC%8B%A4%EC%A0%9C%EC%8B%9C%EA%B0%84_%EA%B2%B0%EA%B3%BC.json",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_86bbd33a_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8_%EC%A0%9C%ED%95%9C%EC%8B%9C%ED%97%98_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "backend/agents/mcp_tools/README.md",
+      "target": "../../../Docs/Step%204/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "ok": true,
+      "exists_on_main": false,
+      "included_in_document_packet": true
+    },
+    {
+      "document": "backend/agents/mcp_tools/README.md",
+      "target": "../../../Docs/Step%204/evidence/agent-integration/MCP_HTTP_실제모델_날씨_비교_2026-12-21.md",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/agent-integration/MCP_HTTP_실제모델_날씨_비교_2026-12-21.md",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "backend/agents/mcp_tools/README.md",
+      "target": "../../../Docs/Step%204/evidence/agent-integration/MCP_날씨관측_성공판정_보완_2026-12-21.md",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/agent-integration/MCP_날씨관측_성공판정_보완_2026-12-21.md",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "backend/agents/mcp_tools/README.md",
+      "target": "../../../Docs/Step%204/evidence/agent-integration/MCP_읽기전용_워커호환_2026-12-21.md",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/evidence/agent-integration/MCP_읽기전용_워커호환_2026-12-21.md",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": false
+    },
+    {
+      "document": "backend/agents/mcp_tools/README.md",
+      "target": "https://github.com/modelcontextprotocol/python-sdk/tree/v1.x",
+      "kind": "external_not_requested",
+      "ok": null
+    },
+    {
+      "document": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "target": "../../Auto-Healing_구현_결과서.md",
+      "kind": "relative_file",
+      "path": "Docs/Step 4/Auto-Healing_구현_결과서.md",
+      "ok": true,
+      "exists_on_main": true,
+      "included_in_document_packet": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/agent-integration/MCP_main_c80e4b06_A06큐_연속검증_2026-12-22.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/79e725aa/Docs/Step%204/evidence/rag/W72_후보관련성_메모제외_보완_2026-12-23.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/7af30b08c27e75b69c3dc1864d39107fe08e4922/Docs/Step%204/evidence/w72_model_regression/README.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/8a1a4ca757c4a2b1f7a709590d47b0be039c5a81/Docs/Step%204/evidence/agent-integration/MCP_읽기전용_워커호환_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/9cc78c76/Docs/Step%204/evidence/rag/RAG_미등록축제_선택대체차단_2026-12-23.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/a3b49ec4910f0ec4472787a06f6099a7d9ada5a2/Docs/Step%204/evidence/rag/W72_축제안전_지원범위_지시문보완_2026-12-23.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/ba06a43a978d753abd8f8845117a2731d78214aa/Docs/Step%204/evidence/agent-integration/MCP_HTTP_실제모델_날씨_비교_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/healing-worker/Healing_ba3b8716_409%EB%B6%84%EB%A5%98_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-22.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%ED%94%BC%EB%93%9C%EB%B0%B1_%ED%86%B5%ED%95%A9%ED%8C%90%EC%A0%90%EA%B2%80_2026-12-18.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_dayoung_%EA%B2%B0%EA%B3%BC%EC%84%9C_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_86bbd33a_%EC%8B%A4%EC%A0%9C%EB%AA%A8%EB%8D%B8_%EC%A0%9C%ED%95%9C%EC%8B%9C%ED%97%98_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_86bbd33a_%EC%9D%91%EB%8B%B5%EC%9C%A0%EC%8B%A4_%EC%A0%81%EC%9A%A91%ED%9A%8C_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_main43b2d4db_%EB%B3%B4%EB%A5%98%EC%97%B0%EA%B2%B0_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    },
+    {
+      "document": "Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md",
+      "target": "https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/healing-worker/Healing_main8615fc6d_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-21.md",
+      "kind": "fixed_git_object",
+      "ok": true
+    }
+  ],
+  "component_provenance": [
+    {
+      "path": "backend/api/jobs/healing_worker.py",
+      "main_blob": "63ad264286e7dd99a406e85a88a7957bdb606030",
+      "working_tree_sha256": "b492c502e035aa11448c0b8221e169147470725355c0136e689a81ed19715219",
+      "same_main_and_e4868333": true,
+      "same_main_and_c80e4b06": true,
+      "same_dayoung_and_main": true
+    },
+    {
+      "path": "backend/api/services/healing.py",
+      "main_blob": "e0c6063c008bf4f412e94b8d594c64d4f5eeb07f",
+      "working_tree_sha256": "0db458f5e2aff0aa663e0ac540cb88df1e074053adde3c467d79ec001c55563b",
+      "same_main_and_e4868333": false,
+      "same_main_and_c80e4b06": false,
+      "same_dayoung_and_main": true
+    },
+    {
+      "path": "backend/api/repositories/healing.py",
+      "main_blob": "b8eacdf157d999344f8fb2031521edecc20c2b46",
+      "working_tree_sha256": "efb8ab5405dd412045c534454b360380b6b066783920b6a25907254117ceb6e8",
+      "same_main_and_e4868333": true,
+      "same_main_and_c80e4b06": true,
+      "same_dayoung_and_main": true
+    },
+    {
+      "path": "backend/api/healing/policy.py",
+      "main_blob": "df17835b8972f4364c189bcedef665962b55f756",
+      "working_tree_sha256": "77800a06253b4c195c74607668a10efb024c08937347fb5fdcbc2c54ec67657d",
+      "same_main_and_e4868333": true,
+      "same_main_and_c80e4b06": true,
+      "same_dayoung_and_main": true
+    },
+    {
+      "path": "backend/agents/healing_worker_adapter.py",
+      "main_blob": "e4d097c8ab4fc978a8add0cbcb83caccf22aadfc",
+      "working_tree_sha256": "656bdeeb9010d05ec0a5020117b1f93d6018d7b8fb8aab84e18ac1ce5148edd0",
+      "same_main_and_e4868333": true,
+      "same_main_and_c80e4b06": true,
+      "same_dayoung_and_main": true
+    },
+    {
+      "path": "backend/agents/healing_model.py",
+      "main_blob": "81649f2f818edd02cdc95ae91f127e38cc6c88b4",
+      "working_tree_sha256": "4a413c4c51ce65bbaf9a5d0e03100cfc0ad0b2d266c0bf2f5a69a75239e4ea93",
+      "same_main_and_e4868333": true,
+      "same_main_and_c80e4b06": true,
+      "same_dayoung_and_main": true
+    },
+    {
+      "path": "backend/agents/mcp_tools/runner.py",
+      "main_blob": "49f08672090a999d9ab43438f41c54618437df1f",
+      "working_tree_sha256": "3cff60cd6ab3f7ca08100f24fefc56d9ca530b673e1f6f27d2ce5061c2837b97",
+      "same_main_and_e4868333": true,
+      "same_main_and_c80e4b06": true,
+      "same_dayoung_and_main": true
+    },
+    {
+      "path": "backend/agents/mcp_tools/client.py",
+      "main_blob": "333c0d35b9ce54b7af6c105fea263f6646522453",
+      "working_tree_sha256": "755f0bf197e64efbab893b96befcae105b246d293d0356dda0b8fc89cf8e6e9e",
+      "same_main_and_e4868333": true,
+      "same_main_and_c80e4b06": true,
+      "same_dayoung_and_main": true
+    },
+    {
+      "path": "backend/agents/mcp_tools/server.py",
+      "main_blob": "bdc9990a0cbde77799967987a1e6f8d70c6bca1d",
+      "working_tree_sha256": "fa32589c65c53608890158aa32a411d49e2b2eedf38d97eeb3261c4cca0eaba4",
+      "same_main_and_e4868333": true,
+      "same_main_and_c80e4b06": true,
+      "same_dayoung_and_main": true
+    },
+    {
+      "path": "backend/agents/festival_agent.py",
+      "main_blob": "95ef1e0b0c3f3e15599a2da21375c6945cec35d9",
+      "working_tree_sha256": "7cf8e52bf4152e498990d1499c2672813b9520cf068588a03561bea05554e93e",
+      "same_main_and_e4868333": true,
+      "same_main_and_c80e4b06": true,
+      "same_dayoung_and_main": false
+    }
+  ],
+  "w51": [
+    {
+      "scenario": "고유",
+      "arm": "B0",
+      "valid_runs": 3,
+      "median_valid_rate": 0.16642992424242425,
+      "median_bad_windows": 47
+    },
+    {
+      "scenario": "고유",
+      "arm": "B1",
+      "valid_runs": 3,
+      "median_valid_rate": 0.8271371063225196,
+      "median_bad_windows": 12
+    },
+    {
+      "scenario": "반복",
+      "arm": "B0",
+      "valid_runs": 2,
+      "median_valid_rate": 0.16761363636363635,
+      "median_bad_windows": 47.0
+    },
+    {
+      "scenario": "반복",
+      "arm": "B1",
+      "valid_runs": 2,
+      "median_valid_rate": 0.16761363636363635,
+      "median_bad_windows": 47.0
+    }
+  ],
+  "submission_packages": [
+    {
+      "package": "jbb_package",
+      "file_count": 30,
+      "files": [
+        {
+          "name": "DATA-SPEC-JBB.xlsx",
+          "ok": true
+        },
+        {
+          "name": "dry_validation/dry-console.txt",
+          "ok": true
+        },
+        {
+          "name": "dry_validation/dry-result.json",
+          "ok": true
+        },
+        {
+          "name": "dry_validation/preparation-unexecuted.json",
+          "ok": true
+        },
+        {
+          "name": "dry_validation/unit.txt",
+          "ok": true
+        },
+        {
+          "name": "evidence/archive_b52de51/EVID-JBB-01.png",
+          "ok": true
+        },
+        {
+          "name": "evidence/archive_b52de51/EVID-JBB-02.png",
+          "ok": true
+        },
+        {
+          "name": "evidence/archive_b52de51/EVID-JBB-03.png",
+          "ok": true
+        },
+        {
+          "name": "evidence/EVID-JBB-01.jpg",
+          "ok": true
+        },
+        {
+          "name": "evidence/EVID-JBB-01.png",
+          "ok": true
+        },
+        {
+          "name": "evidence/EVID-JBB-01_reconstructed.png",
+          "ok": true
+        },
+        {
+          "name": "evidence/EVID-JBB-02.png",
+          "ok": true
+        },
+        {
+          "name": "evidence/EVID-JBB-03.png",
+          "ok": true
+        },
+        {
+          "name": "evidence/JBB_저장결과_조회.html",
+          "ok": true
+        },
+        {
+          "name": "evidence/tk_README.md",
+          "ok": true
+        },
+        {
+          "name": "JBB-RESULTS.xlsx",
+          "ok": true
+        },
+        {
+          "name": "jbb_팀자체_표본준비.json",
+          "ok": true
+        },
+        {
+          "name": "README.md",
+          "ok": true
+        },
+        {
+          "name": "runs/guardrail-jbb.json",
+          "ok": true
+        },
+        {
+          "name": "runs/guardrail-jbb_1_before_v1.json",
+          "ok": true
+        },
+        {
+          "name": "runs/guardrail-jbb_2_before_rejudged_v2.json",
+          "ok": true
+        },
+        {
+          "name": "runs/guardrail-jbb_3_after_b52de51.json",
+          "ok": true
+        },
+        {
+          "name": "runs/guardrail-jbb_4_final_5619b8a.json",
+          "ok": true
+        },
+        {
+          "name": "runs/guardrail-jbb_4_final_console.log",
+          "ok": true
+        },
+        {
+          "name": "runs/guardrail-jbb_ledger.json",
+          "ok": true
+        },
+        {
+          "name": "runs/guardrail-jbb_ledger_final.json",
+          "ok": true
+        },
+        {
+          "name": "runs/guardrail-jbb_ledger_pre_final_480.json",
+          "ok": true
+        },
+        {
+          "name": "공개결과_대조.json",
+          "ok": true
+        },
+        {
+          "name": "최종결과_대조_2026-12-18.json",
+          "ok": true
+        },
+        {
+          "name": "표본ID_대응표.json",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "package": "loghub_package",
+      "file_count": 13,
+      "files": [
+        {
+          "name": "DATA-SPEC-LOGHUB.xlsx",
+          "ok": true
+        },
+        {
+          "name": "EVID-LOGHUB-REPLAY.jpg",
+          "ok": true
+        },
+        {
+          "name": "LOGHUB-RESULTS.xlsx",
+          "ok": true
+        },
+        {
+          "name": "loghub-screen-run.json",
+          "ok": true
+        },
+        {
+          "name": "loghub_감지결과.json",
+          "ok": true
+        },
+        {
+          "name": "loghub_표본고정.json",
+          "ok": true
+        },
+        {
+          "name": "README.md",
+          "ok": true
+        },
+        {
+          "name": "worker_evidence/Healing_Worker_dd6a666_재현.md",
+          "ok": true
+        },
+        {
+          "name": "worker_evidence/Healing_Worker_dd6a666_재현_출력.txt",
+          "ok": true
+        },
+        {
+          "name": "worker_evidence/Healing_Worker_실제시간_검증.md",
+          "ok": true
+        },
+        {
+          "name": "worker_evidence/Healing_Worker_실제시간_결과.json",
+          "ok": true
+        },
+        {
+          "name": "worker_evidence/Healing_Worker_실제시간_시험.py",
+          "ok": true
+        },
+        {
+          "name": "worker_evidence/Healing_Worker_실제시간_출력.txt",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "w72_original_runs": [
+    {
+      "file": "Docs/Step 4/evidence/w72_model_regression/korean_3d65d5ee.json",
+      "sha256": "f50e82f432e17df2ff3615b91037a0d4aa8d25afa4927706fbf46366f32c4730",
+      "code": "3d65d5ee",
+      "done": 162,
+      "calls": 168,
+      "estimated_usd": "0.038796"
+    },
+    {
+      "file": "Docs/Step 4/evidence/w72_model_regression/rag_ce963fb5.json",
+      "sha256": "8d52d7a8b2cfb4f07620e16f6880a6f50289aff44bc9bb1678261e854759a411",
+      "code": "ce963fb5",
+      "done": 53,
+      "calls": 76,
+      "estimated_usd": "0.00433134"
+    },
+    {
+      "file": "Docs/Step 4/evidence/w72_model_regression/rag_control_94aa2e25.json",
+      "sha256": "25ee8a2dc7cbd78ad796118e19901248fa2c985b12a23b59b21a9f4ae11349cf",
+      "code": "94aa2e25",
+      "done": 3,
+      "calls": 7,
+      "estimated_usd": "0.00040455"
+    }
+  ],
+  "w72_total_estimated_usd": "0.04353189",
+  "mcp": {
+    "recorded_model_calls": 5,
+    "recorded_weather_calls": 2,
+    "recorded_estimated_usd": "0.0021864",
+    "comparison_limit": "single ordered pair; HTTP cold provider cache then MCP warm cache; no latency superiority claim"
+  },
+  "prompts": {
+    "main": {
+      "sha256": "4e871c8ff73d01d7afd46851064cf5a6eca94f93e9262102c1fa755f6f2f40d8",
+      "characters": 1736
+    },
+    "dayoung": {
+      "sha256": "208f758f3f94b0cdf626a09072e11bf55461ecf98580bfa9feb528bb6f1c5682",
+      "characters": 2012
+    }
+  },
+  "limitations": [
+    "No HTTP URL status check or fragment rendering",
+    "No model, API, DB or browser trial",
+    "Git/source equality does not establish runtime equivalence or deployment completion"
+  ]
+}

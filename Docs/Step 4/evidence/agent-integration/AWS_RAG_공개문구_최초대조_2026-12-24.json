@@ -1,0 +1,29 @@
+{
+  "scope": "saved response hashes and current prepared PDF content only; no new provider calls",
+  "prepared_documents": 21,
+  "prepared_chunks": 108,
+  "manifest_sha256": "137125b100ec570100263d46d83addcf24584a48b7116f867934ac97ba086252",
+  "checks": [
+    {
+      "case": "R1",
+      "section": "K04-01",
+      "matching_prepared_excerpts": 1,
+      "exact_public_excerpt": true,
+      "reference_urls_within_section": true
+    },
+    {
+      "case": "R2",
+      "section": "K05-04",
+      "matching_prepared_excerpts": 1,
+      "exact_public_excerpt": true,
+      "reference_urls_within_section": false
+    },
+    {
+      "case": "R3",
+      "exact_no_evidence_answer": true,
+      "evidence_empty": true
+    }
+  ],
+  "all_passed": false,
+  "new_model_or_embedding_calls": 0
+}

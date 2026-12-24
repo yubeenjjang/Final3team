@@ -4,7 +4,7 @@ import argparse
 import sys
 from collections.abc import Callable
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, timezone
 from time import monotonic
 
@@ -15,6 +15,7 @@ from sqlalchemy.sql.elements import TextClause
 from api.ingestion.festivals import collect
 from api.ingestion.festivals.normalize import KST
 from api.ingestion.seoul_culture import collect as seoul_culture
+from api.ingestion.visitkorea_likes import collect as visitkorea_likes
 from api.jobs import locks, retention
 from api.jobs.maintain_companions import maintain_companions
 from api.jobs.purge_route_results import DEFAULT_PURGE_AFTER_HOURS, RouteStore
@@ -55,6 +56,10 @@ def _collect_festivals(db: Session, now: datetime) -> dict[str, int]:
     return {"scanned": job.scanned, "inserted": job.inserted, "updated": job.updated, "rejected": job.rejected}
 
 
+def _collect_festival_likes(db: Session, now: datetime) -> dict[str, int]:
+    return asdict(visitkorea_likes.collect_to_db(now, locked_engine=db.get_bind()))
+
+
 def _collect_seoul_culture(db: Session, now: datetime) -> dict[str, int]:
     job = seoul_culture.collect_to_db(now, locked_engine=db.get_bind())
     return {"scanned": job.scanned, "inserted": job.inserted, "updated": job.updated, "rejected": job.rejected}
@@ -76,6 +81,7 @@ JOBS = (
     Job("retention", locks.RETENTION, _sweep, daily=True),
     Job("prune_withdrawal_log", locks.WITHDRAWAL_LOG, _prune_withdrawal_log, daily=True),
     Job("collect_festivals", locks.FESTIVALS, _collect_festivals, daily=True),
+    Job("collect_festival_likes", locks.FESTIVAL_LIKES, _collect_festival_likes, daily=True),
     Job("collect_seoul_culture", locks.FESTIVALS, _collect_seoul_culture, daily=True, enabled=seoul_culture.enabled),
     Job("classify_nol_types", locks.FIVE_TYPES, _classify_nol_types, daily=True),
 )

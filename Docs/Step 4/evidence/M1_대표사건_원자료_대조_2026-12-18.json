@@ -1,0 +1,150 @@
+{
+  "source_commit": "818b24ce9ee045af13df05091d6b1d57e60d7bc8",
+  "product_commit": "1732048b904aca8a2d448b2890a7a2ac66f45a80",
+  "model_calls": 4,
+  "input_tokens": 3906,
+  "output_tokens": 282,
+  "estimated_judgment_usd": 0.0007551,
+  "cases": [
+    {
+      "incident_id": "inc_01MA3FHPZ293PNFK2JXYEE1J0N",
+      "plan_id": "rp_01MA3FHVJP22WN8Z56214A47QY",
+      "recovery_agent_run_id": "ar_01MA3FHVJAKHETW6P7XVEBSCK1",
+      "attempt_id": "ra_01MA3FHVJP22WN8Z56214A47QZ",
+      "policy_verdict": "allowed",
+      "timeline": [
+        {
+          "event_id": 200,
+          "note": "detected",
+          "occurred_at": "2026-12-18T02:26:25.890304+00:00",
+          "ref_id": null
+        },
+        {
+          "event_id": 201,
+          "note": "diagnosis_recorded",
+          "occurred_at": "2026-12-18T02:26:30.608529+00:00",
+          "ref_id": "diag_01MA3FHVJFW8WVFAYYPGR93XDB"
+        },
+        {
+          "event_id": 202,
+          "note": "reserved",
+          "occurred_at": "2026-12-18T02:26:30.615258+00:00",
+          "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ"
+        },
+        {
+          "event_id": 203,
+          "note": "claimed",
+          "occurred_at": "2026-12-18T02:26:30.624721+00:00",
+          "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ"
+        },
+        {
+          "event_id": 204,
+          "note": "applied",
+          "occurred_at": "2026-12-18T02:26:30.62724+00:00",
+          "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ"
+        },
+        {
+          "event_id": 205,
+          "note": "disabled",
+          "occurred_at": "2026-12-18T02:32:32.619259+00:00",
+          "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ"
+        },
+        {
+          "event_id": 206,
+          "note": "validated",
+          "occurred_at": "2026-12-18T02:32:32.619259+00:00",
+          "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ"
+        },
+        {
+          "event_id": 207,
+          "note": "closed",
+          "occurred_at": "2026-12-18T02:32:32.619259+00:00",
+          "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ"
+        }
+      ],
+      "final_mode": "unresolved",
+      "stored_mttr_s": null,
+      "sustained_healthy_s": 0,
+      "action_attributed_recovery": false,
+      "detection_metric_ids": [
+        "rqm_3916",
+        "rqm_3917",
+        "rqm_3918"
+      ]
+    },
+    {
+      "incident_id": "inc_01MA3FYH3EW9REN07PGWBEYWDP",
+      "plan_id": "rp_01MA3FYP2X8NSX1GQ0RCTVYV2Q",
+      "recovery_agent_run_id": "ar_01MA3FYP2D2XZPWCXTSJF2ARSP",
+      "attempt_id": "ra_01MA3FYP2X8NSX1GQ0RCTVYV2R",
+      "policy_verdict": "allowed",
+      "timeline": [
+        {
+          "event_id": 208,
+          "note": "detected",
+          "occurred_at": "2026-12-18T02:33:25.870668+00:00",
+          "ref_id": null
+        },
+        {
+          "event_id": 209,
+          "note": "diagnosis_recorded",
+          "occurred_at": "2026-12-18T02:33:30.966284+00:00",
+          "ref_id": "diag_01MA3FYP2NK5A8CVR6P2W99899"
+        },
+        {
+          "event_id": 210,
+          "note": "reserved",
+          "occurred_at": "2026-12-18T02:33:30.974351+00:00",
+          "ref_id": "ra_01MA3FYP2X8NSX1GQ0RCTVYV2R"
+        },
+        {
+          "event_id": 211,
+          "note": "claimed",
+          "occurred_at": "2026-12-18T02:33:30.989571+00:00",
+          "ref_id": "ra_01MA3FYP2X8NSX1GQ0RCTVYV2R"
+        },
+        {
+          "event_id": 212,
+          "note": "applied",
+          "occurred_at": "2026-12-18T02:33:30.992296+00:00",
+          "ref_id": "ra_01MA3FYP2X8NSX1GQ0RCTVYV2R"
+        },
+        {
+          "event_id": 213,
+          "note": "validated",
+          "occurred_at": "2026-12-18T02:38:57.66678+00:00",
+          "ref_id": "ra_01MA3FYP2X8NSX1GQ0RCTVYV2R"
+        },
+        {
+          "event_id": 214,
+          "note": "disabled",
+          "occurred_at": "2026-12-18T02:38:57.66678+00:00",
+          "ref_id": "ra_01MA3FYP2X8NSX1GQ0RCTVYV2R"
+        },
+        {
+          "event_id": 215,
+          "note": "closed",
+          "occurred_at": "2026-12-18T02:38:57.66678+00:00",
+          "ref_id": "ra_01MA3FYP2X8NSX1GQ0RCTVYV2R"
+        }
+      ],
+      "final_mode": "normal_recovered",
+      "stored_mttr_s": 331,
+      "sustained_healthy_s": 300,
+      "action_attributed_recovery": false,
+      "detection_metric_ids": [
+        "rqm_3958",
+        "rqm_3959",
+        "rqm_3960"
+      ]
+    }
+  ],
+  "scope": "existing pilot source cross-check; no new load/model run; no response-loss injection",
+  "source_sha256": {
+    "a1_pilot_unique_keys_4801.ledger.json": "48ab1d3b32d106446caa15989c9cd286953324d5bc8f6525d5921131abf52166",
+    "a1_pilot_unique_keys_4801.recovery_plans.json": "7bc70411d675ea67b8a724cc3c9a7b08d54bcaa56e3bf8624a1fbd6e7ca6f1aa",
+    "a1_pilot_unique_keys_4801.recovery_attempts.json": "0d90bb502f7447d25fc3f10f7d10d8bbf8437b73e62ffa66796b902c7bd00887",
+    "a1_pilot_unique_keys_4801.incident_events.json": "a14acf2f7c3fe1d211fc4118182c7eaa54a71a8e1dbe97fc0759154fadb334b4",
+    "a1_pilot_unique_keys_4801.incident_outcomes.json": "811a89e6b45f591c921e6d020afd76ac4c746945056d4b9ebf67f350bbe4ea54"
+  }
+}

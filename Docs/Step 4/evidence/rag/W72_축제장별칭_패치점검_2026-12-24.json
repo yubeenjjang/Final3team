@@ -1,0 +1,17 @@
+{
+  "base": "ef2d6ab3b3c687e0c0abcf2feed8fd4f19e10b42",
+  "combined_applies_to_clean_main": true,
+  "addition_applies_after_original_five_file_patch": true,
+  "final_six_files_match": true,
+  "patches": [
+    {
+      "name": "W72_축제장별칭_추가.patch",
+      "sha256": "76541327ada859cc5457304d00e0b315b6844b41d6d0594585470239c947d53a"
+    },
+    {
+      "name": "W72_mainef2d6ab3_후속합본.patch",
+      "sha256": "7ca1e6566b525ba9c2b5a6685041dff39da5692c3eabbd6c062ed82ad9a3050a"
+    }
+  ],
+  "live_calls": 0
+}

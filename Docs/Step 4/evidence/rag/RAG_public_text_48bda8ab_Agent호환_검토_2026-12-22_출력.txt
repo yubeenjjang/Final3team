@@ -1,0 +1,29 @@
+{
+  "review_commit": "48bda8ab",
+  "review_ingester_commit": "9bb87fd7",
+  "main_ingester": "c1ce1052 (unchanged from c80e4b06)",
+  "documents": 5,
+  "chunks": 85,
+  "per_document": {
+    "festival-guide-global-ko": 11,
+    "accessibility-global-ko": 15,
+    "festival-safety-global-ko": 20,
+    "companion-safety-global-ko": 22,
+    "app-guide-ko": 17
+  },
+  "public_text_count": 85,
+  "main_prepare_documents": 5,
+  "main_prepare_chunks": 102,
+  "main_retired_section_count": 24,
+  "review_retired_section_count": 0,
+  "checks": {
+    "guard_allowed": 85,
+    "answer_exact": 85,
+    "evidence_present": 85,
+    "reference_urls_exact": 85
+  },
+  "actual_model_calls": 0,
+  "external_provider_calls": 0,
+  "db_connections": 0,
+  "scope": "Content and PDF preparation compatibility only; synthetic selected rows bypass approval SQL; no source fact/authority audit"
+}

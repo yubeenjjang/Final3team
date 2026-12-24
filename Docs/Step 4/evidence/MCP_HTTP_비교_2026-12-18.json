@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-18T02:22:02.411608+00:00",
+  "tool": "get_weather",
+  "samples_ms": {
+    "http": [
+      16.468,
+      1.049,
+      0.696,
+      1.159,
+      0.598,
+      1.01,
+      0.455,
+      0.861,
+      0.645,
+      0.995
+    ],
+    "mcp": [
+      671.856,
+      655.383,
+      665.216,
+      651.597,
+      662.86,
+      649.842,
+      671.086,
+      690.28,
+      668.643,
+      672.053
+    ]
+  },
+  "summary": {
+    "http": {
+      "n": 10,
+      "median_ms": 0.9279999999999999,
+      "p95_nearest_rank_ms": 16.468,
+      "http_calls": 10
+    },
+    "mcp": {
+      "n": 10,
+      "median_ms": 666.9295,
+      "p95_nearest_rank_ms": 690.28,
+      "http_calls": 10
+    }
+  },
+  "median_delta_ms": 666.0015,
+  "results_equal_pairs": 10,
+  "model_calls": 0,
+  "external_api_calls": 0,
+  "measured_llm_usd": 0,
+  "scope": "local fixed HTTP fixture; MCP initializes one stdio process/session per call"
+}
+

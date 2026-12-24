@@ -1,11 +1,16 @@
+import os
+from datetime import datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.pool import StaticPool
 
+from api.ingestion.festivals.normalize import KST
 from api.mocks.store import festivals
+from api.routers.festivals import catalog
 from api.services import festival_store
 
 _FESTIVALS = "/api/v1/festivals"
@@ -134,8 +139,9 @@ def test_R7_list_defaults_and_sorts(client: TestClient) -> None:
     assert _ids(_list(client, "?sort=-start_date")) == [
         "fst_000005", "fst_000002", "fst_000001", "fst_000003", "fst_000004", "fst_000006",
     ]
-    names = [item["name"] for item in _list(client, "?sort=name")["items"]]
-    assert names == sorted(names)
+    assert _ids(_list(client, "?sort=name")) == [
+        "fst_000003", "fst_000001", "fst_000002", "fst_000005", "fst_000004", "fst_000006",
+    ]
 
 
 def test_R7_region_and_status_filters(client: TestClient) -> None:
@@ -159,6 +165,135 @@ def test_R7_searches_names_and_venues(client: TestClient) -> None:
     assert _ids(_list(client, "?q=별빛")) == ["fst_000002"]
     assert _ids(_list(client, "?q=여의도")) == ["fst_000002"]
     assert _ids(_list(client, "?q=별빛축제")) == ["fst_000002"]
+
+
+def test_search_regions_match_agent_aliases() -> None:
+    from agents.festival_agent import _REGION_NAMES
+
+    assert festival_store.SEARCH_REGION_CODES == {
+        name: code for code, names in _REGION_NAMES.items() if code != "ALL" for name in names
+    }
+
+
+@pytest.fixture(params=["mock", pytest.param("db", marks=pytest.mark.db)])
+def search_catalog(request, monkeypatch, use_user_db):
+    now = datetime.now(KST)
+    today = now.date()
+    id_prefix = f"fst_{uuid4().hex[:12]}"
+    rows = [
+        ("가람 등불 행사", "GANGWON", "강원 산책로", "ongoing", -1, 2),
+        ("가을 들판 빛 축제", "GANGWON", "솔밭 공원", "ongoing", -2, 2),
+        ("가을 들판 빛 축제", "GANGWON", None, "ongoing", -3, 2),
+        ("나비빛", "GANGWON", None, "ongoing", -4, 1),
+        ("가을빛", "GANGWON", None, "upcoming", 3, 4),
+        ("겨울빛", "GANGWON", None, "ended", -6, -5),
+        ("가을 취소 행사", "GANGWON", None, "cancelled", 1, 2),
+        ("가을빛 미정", "GANGWON", None, "needs_review", None, None),
+        ("서울 빛 축제", "SEOUL", None, "ongoing", -5, 2),
+        ("남산 별 축제", "SEOUL", None, "upcoming", 2, 4),
+        ("강원 교류 행사", "BUSAN", None, "ongoing", -7, 2),
+        ("하늘빛", "GANGWON", None, "ended", -9, -2),
+        ("하늘 취소 행사", "GANGWON", None, "cancelled", -8, 0),
+        ("종료일 미정 행사", "GANGWON", None, "needs_review", -10, None),
+    ]
+    items = [
+        dict(
+            festival_id=f"{id_prefix}{index:02d}", name=name, region_code=region, venue_name=venue,
+            event_status=status,
+            start_date=today + timedelta(days=start) if start is not None else None,
+            end_date=today + timedelta(days=end) if end is not None else None,
+        )
+        for index, (name, region, venue, status, start, end) in enumerate(rows, 1)
+    ]
+    items.reverse()  # 동명 축제의 입력 순서와 ID 순서를 다르게 둔다.
+    if request.param == "mock":
+        seed = festivals["fst_000001"]
+        monkeypatch.setattr(catalog, "public_mock_festivals", lambda: [seed.model_copy(update=item) for item in items])
+        yield True, id_prefix
+        return
+
+    monkeypatch.setenv("FESTIVAL_DATA", "db")
+    user_engine = use_user_db(os.environ["TEST_DB_APP_URL"])
+
+    @event.listens_for(user_engine.sync_engine, "begin")
+    def isolate_search_rows(connection):
+        # 같은 DB의 다른 시험 데이터와 섞이지 않게 하면서 앱 역할로 공개 테이블을 조회한다.
+        connection.exec_driver_sql(f"""
+            CREATE TEMP VIEW festivals AS
+            SELECT * FROM public.festivals WHERE starts_with(festival_id, '{id_prefix}')
+        """)
+
+    engine = create_engine(os.environ["TEST_DB_URL"], hide_parameters=True)
+    try:
+        with engine.begin() as db:
+            db.execute(text("""
+                INSERT INTO public.festivals (
+                    festival_id, title, region_code, venue_name, category, source_class_level2,
+                    review_status, event_status, start_date, end_date, published_at
+                ) VALUES (
+                    :festival_id, :name, :region_code, :venue_name, 'festival', 'EV01',
+                    'approved', :event_status, :start_date, :end_date, :published_at
+                )
+            """), [{**item, "published_at": now} for item in items])
+        yield False, id_prefix
+    finally:
+        try:
+            with engine.begin() as db:
+                db.execute(text("DELETE FROM public.festivals WHERE festival_id = ANY(:ids)"),
+                           {"ids": [item["festival_id"] for item in items]})
+        finally:
+            engine.dispose()
+
+
+@pytest.fixture
+def search(client, search_catalog):
+    is_mock, id_prefix = search_catalog
+
+    def get(expected_ids, *, total=None, **params):
+        response = client.get(_FESTIVALS, params=params)
+        assert response.status_code == 200
+        body = response.json()
+        assert body["is_mock"] is is_mock
+        assert body["total"] == (len(expected_ids) if total is None else total)
+        assert _ids(body) == [f"{id_prefix}{index:02d}" for index in expected_ids]
+
+    return get
+
+
+def test_search_region_aliases_match_text_or_region_once(search) -> None:
+    search([4, 1, 2, 3, 11, 5, 12, 6, 14, 13, 7, 8], q="강원")
+    for alias in ("강원도", "강원특별자치도", " 강원 특별\t자치도 "):
+        search([4, 1, 2, 3, 5, 12, 6, 14, 13, 7, 8], q=alias)
+    search([1, 11], q="강")
+    for keyword in ("강원특별", "전국", "전체"):
+        search([], q=keyword)
+    search([9, 10], q="서울")
+
+
+def test_search_preserves_filters_and_compact_text_matching(search) -> None:
+    search([4, 1, 2, 3, 12, 6], q="강원", status="ongoing,ended", region="GANGWON")
+    search([11], q="강원", region="BUSAN")
+    search([], q="강원도", region="BUSAN")
+    search([2, 3], q="가을들판빛축제")
+    search([2], q="솔밭공원")
+    search([5], q="강원도", date_from=(datetime.now(KST).date() + timedelta(days=3)).isoformat())
+
+
+def test_search_sorts_by_status_then_date_then_korean_name_and_id(search) -> None:
+    search([4, 1, 2, 3, 11, 9, 10, 5, 12, 6, 14, 13, 7, 8], sort="name")
+    for sort in ("start_date", "-start_date", "name"):
+        search([4, 2, 3, 9, 5, 12, 6, 8], q="빛", sort=sort)
+
+
+def test_search_pages_preserve_date_order_without_missing_or_duplicate_ids(search) -> None:
+    # 날짜와 이름이 같은 2번·3번을 서로 다른 페이지에 둔다.
+    for page, ids in enumerate(([4, 1, 2], [3, 11, 5], [12, 6, 14], [13, 7, 8], []), 1):
+        search(ids, q="강원", page=page, page_size=3, total=12)
+
+
+def test_date_orders_without_search_keep_the_existing_order(search) -> None:
+    search([14, 12, 13, 11, 6, 9, 4, 3, 2, 1, 7, 10, 5, 8])
+    search([5, 10, 7, 1, 2, 3, 4, 9, 6, 11, 13, 12, 14, 8], sort="-start_date")
 
 
 def test_R7_list_paginates_after_filtering_and_sorting(client: TestClient) -> None:
@@ -234,6 +369,12 @@ def test_I20_catalog_filters_without_relying_on_rls(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, use_sqlite_user_session,
 ) -> None:
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+
+    @event.listens_for(engine, "connect")
+    def register_test_collation(db, _):
+        # SQLite는 공개 조건만 검증하고 실제 가나다순은 PostgreSQL 시험에서 확인한다.
+        db.create_collation("ko-x-icu", lambda left, right: (left > right) - (left < right))
+
     try:
         with engine.begin() as connection:
             connection.exec_driver_sql("""

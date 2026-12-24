@@ -35,9 +35,11 @@
 | ① 수집·데이터 품질 | 8 | 3 | 5 |  |  |  |  |
 | ② 축제 정보 화면 | 13 | 8 | 2 | 1 |  | 2 |  |
 | ③ 데이터 범위 | 7 | 3 | 2 | 1 |  | 1 |  |
-| ④ Auto-Healing 상태 | 27 | 17 | 1 | 2 |  | 7 |  |
+| ④ Auto-Healing 상태 | 27 | 15 | 2 | 3 |  | 7 |  |
 | ⑤ 장애 격리 | 2 | 2 |  |  |  |  |  |
-| 합계 | 57 | 33 | 10 | 4 | 0 | 10 | 0 |
+| 합계 | 57 | 31 | 11 | 5 | 0 | 10 | 0 |
+
+12/24 정정: W70 사전 점검에서 HEAL-TC-05를 통과 → 일부, HEAL-TC-06을 통과 → 실패로 바꿨습니다. 12/23에 들어온 변경으로 생긴 결함(W70-D01) 때문입니다.
 
 ## 2. 시험별 결과
 
@@ -92,8 +94,8 @@
 | HEAL-TC-02 | A16 진단 입력, 10초 지표·대표 지표 ID | 자동(DB) | 통과 | 자동(DB): 30초 창 3개 집계, 직전 정상 구간 기준선, 빠진 창·중복 창 처리(`test_diagnosis_*`) |
 | HEAL-TC-03 | A16 구간 24시간 초과·역순·다른 시험 사건 → 422 | 자동 | 통과 | 자동: 잘못된 구간·조회 거부(`test_record_route_metric_rejects_invalid_windows`, `test_metrics_rejects_invalid_query`, `test_metrics_caps_long_default_period`) |
 | HEAL-TC-04 | A19 같은 키 재제출·다른 본문 409·진행 중 계획 409 | 자동(DB) | 통과 | 자동(DB): 같은 계획 재제출 재생, 동시 제출 1건만, 같은 실행 두 계획 거부(`test_a19_agent_submission_reserves_and_replays_one_plan`, `test_concurrent_submissions`, `test_a19_agent_run_cannot_submit_two_plans_concurrently`) |
-| HEAL-TC-05 | 금지 조치·시도 소진·시간 초과·근거 없음·남의 실행 ID 거부 | 자동(DB) | 통과 | 자동(DB): 거부·결정 기록에 실행 0(`test_rejections_and_decisions_without_execution`), 시도 한도·정책 재확인(`test_attempt_budget_and_policy_recheck`), 완료된 Recovery 실행만(`test_a19_agent_submission_requires_completed_recovery_*`). 이 판정은 main `60886564` 시험만으로 냅니다. 참고로 Healing 워커가 실제로 제출하는 경로는 SEC-05 ⓐ(`86bbd33a`, 아직 main 밖, `Docs/Step 4/evidence/w72_sec05_sec08`)에서도 같은 거부를 확인 |
-| HEAL-TC-06 | 정책 변경 예약 취소(`POLICY_CHANGED`), 실행기 재시작 뒤 같은 시도로 적용 | 자동(DB) | 통과 | 자동(DB, `8615fc6d`): 정책이 바뀌면 예약이 취소되고 `POLICY_CHANGED`로 남음·적용 0(`api/test_healing_postgres` `test_attempt_budget_and_policy_recheck`, `test_can_close_after_unapplied_retry`), 실행기·워커 재시작 뒤 같은 시도·적용 시각 유지(`healing/test_w49_w50_step5_3_reconcile` `test_claimed_toggle_keeps_original_application_time_after_restart`, `test_w49_w50_step3_worker` `test_step3_worker_restart_reuses_checkpoint_*`, `test_w49_w50_step4_continuous` `test_step4_redis_flush_restores_toggle_from_db_active_attempt`) |
+| HEAL-TC-05 | 금지 조치·시도 소진·시간 초과·근거 없음·남의 실행 ID 거부 | 자동(DB) | 일부 | **12/24 main `ea879c4d`·`5268cda2`: `test_attempt_budget_and_policy_recheck`가 앞 단계인 정책 변경 확인에서 실패해, 시도 한도 거부를 확인하지 못함([W70-D01](../w70/README.md#84-결함과-인계)). 나머지 거부 시험은 통과.** 이전 결과: 통과. 자동(DB): 거부·결정 기록에 실행 0(`test_rejections_and_decisions_without_execution`), 시도 한도·정책 재확인(`test_attempt_budget_and_policy_recheck`), 완료된 Recovery 실행만(`test_a19_agent_submission_requires_completed_recovery_*`). 이 판정은 main `60886564` 시험만으로 냅니다. 참고로 Healing 워커가 실제로 제출하는 경로는 SEC-05 ⓐ(`86bbd33a`, 아직 main 밖, `Docs/Step 4/evidence/w72_sec05_sec08`)에서도 같은 거부를 확인 |
+| HEAL-TC-06 | 정책 변경 예약 취소(`POLICY_CHANGED`), 실행기 재시작 뒤 같은 시도로 적용 | 자동(DB) | 실패 | **12/24 main `ea879c4d`·`5268cda2`: 정책이 바뀐 예약이 취소되지 않고 실행기에 배정됨([W70-D01](../w70/README.md#84-결함과-인계), `d3fec98e`부터). 실행기 재시작 뒤 같은 시도로 적용하는 부분은 통과.** 이전 결과: 통과. 자동(DB, `8615fc6d`): 정책이 바뀌면 예약이 취소되고 `POLICY_CHANGED`로 남음·적용 0(`api/test_healing_postgres` `test_attempt_budget_and_policy_recheck`, `test_can_close_after_unapplied_retry`), 실행기·워커 재시작 뒤 같은 시도·적용 시각 유지(`healing/test_w49_w50_step5_3_reconcile` `test_claimed_toggle_keeps_original_application_time_after_restart`, `test_w49_w50_step3_worker` `test_step3_worker_restart_reuses_checkpoint_*`, `test_w49_w50_step4_continuous` `test_step4_redis_flush_restores_toggle_from_db_active_attempt`) |
 | HEAL-TC-07 | 비로그인·일반 회원 A15·A16·A18·A19 → 401·403 | 재사용 | 통과 | 재사용: W54 통과 기록(가드레일 설계서 `Docs/Step 4/놀다가_AI_보안_가드레일_설계서.md` 6.0절). 이번 실행에서도 권한 시험(`test_requires_operator_or_admin`, `test_http_auth_and_reservation_rls`) 통과 / W54 통과 기록 |
 | HEAL-TC-08 | 감지→진단→예약→적용→재검증(→원복) 타임라인, 관리자 화면 일치 | 자동(DB) + 화면 | 통과 | **12/23 main `aed202a1`(`runs/r20_rest_aed202a1`): B-2 격리 시험 1회(규칙 판단, 120초): 감지·진단 저장·전략 선택·실행기 배정·적용(10:33:20)과 해제·재검증·종료(10:34:00)의 순서와 시각이 DB `incident_events`와 화면 타임라인에서 모두 일치. 조치마다 처리자 기록, 최종 결과 "제한 운영".** 이전 결과: 일부. 자동(DB): A-2 감지→진단→예약 전체(`test_a2_end_to_end`), 원복 인계(`test_rollback_handoff_and_trusted_agent_source`), `8615fc6d`에서 적용 뒤 악화·시간 초과면 검증 전 원복하고 미복구로 종료(`healing/test_w49_w50_step2_execution` `test_pg_redis_r2_rollback_before_validation_*`). 관리자 화면 타임라인 대조 남음. 화면: `8615fc6d` 격리 시험 타임라인은 감지·진단 저장 뒤 미해결로 끝나 예약·적용 단계가 화면에 안 나옴(W69-D05), `a91ec249`에서는 감지→진단→선택→적용→해제→재검증 순서로 표시. 12/22 yubeen `071fb346`에서도 B-1·B-2·C-1·C-2 네 시나리오 모두 이 순서로 6/6단계 표시(`runs/r7_d05_yubeen_071fb346`). 자동 기록과 화면 시각 하나하나 대조는 남음 |
 | TC-30 | 보조 혼잡 500 → 감지·분류·제한 재시도·안전 축소 | 자동 | 통과 | **12/23 main `aed202a1`(`runs/r20_rest_aed202a1`): B-2 격리 시험에서 감지→진단→R6 기능 축소→재검증이 이어짐. 제한 재시도·캐시 대안은 12/22 R06 범위 결정(W69-D08 후속 과제)에 따라 판정에서 뺌.** 이전 결과: 일부. 자동 통과: 혼잡 공급원 실패는 오류를 남기고 캐시하지 않음, 전체 시간 초과(`crowd/test_seoul_crowd` `test_P2_*`). 감지→분류→안전 축소의 Healing 연결은 남음 |
@@ -160,6 +162,19 @@
 
 추가 재검증(main `a13398dc`, 일회용 DB 041, 외부 호출 0회): `r20_rest_aed202a1/tests`의 TC-04 한 건과 DEMO-TC-10 응답 검사 10건을 실행했습니다. 재수집 뒤 관심·후기 참조가 유지됐고, 10개 혼잡 응답 모두 성공으로 오판하지 않았습니다. 다만 `INFO-100`과 `INFO-200`은 중첩·평면 응답 모두 같은 오류로 처리되어 W69-D16이 재현됐습니다. DEMO-TC-10의 실패 판정은 유지합니다.
 
+### 최신 main 재검증 · `4b8bbff6`
+
+일회용 PostgreSQL에 마이그레이션 041까지 적용했습니다. 외부 API 호출은 0회였습니다.
+
+| 범위 | 결과 |
+|---|---|
+| 백엔드 · 수집, 관리자 연동 현황, 공지, 날씨, 혼잡, 장애 격리, 길찾기·버스 혼잡 | 403건 통과·1건 실패. `test_R11_sync_ready_payload_is_complete`에서 실제 응답에 `recommended_candidate_id: null`이 추가돼 기대값과 다릅니다. 동일 시험이 [이전 main 기록](../../../Step%204/evidence/b14_rag_excerpt/main_e4868333_failed.txt)에도 실패로 남아 있습니다. |
+| 프런트 · 축제 상세의 현장 정보, 현장 모드, 지도 | 8개 시험 파일에서 38건 통과. 작업 트리의 프런트 소스가 기준 main과 일치하는 것을 확인하고 실행했습니다. |
+| TC-04 · 재수집 뒤 참조 유지 | 같은 값과 변경된 값으로 재수집한 뒤에도 기존 축제 ID·관심·후기 참조가 유지됐습니다. |
+| DEMO-TC-10 · 혼잡 본문 오류 | 응답 10건에서 성공 오판 0건. `INFO-100`과 `INFO-200`이 중첩·평면 응답 모두 같은 오류로 처리되어 W69-D16이 재현됐습니다. |
+
+D13~D15의 대상 화면 코드는 이전 검증판과 같아 수정 확인을 기다립니다. 이 시점의 전체 수용 판정은 **통과 33·일부 10·실패 4·해당 없음 10**이었습니다. 12/24에 HEAL-TC-05·06을 정정해 지금은 **통과 31·일부 11·실패 5·해당 없음 10**입니다(1절).
+
 - 12/21 기록에는 시험 흐름을 "조짐 없이 장애 발생"으로 적었으나, 스크립트의 흐름 선택 클릭이 적용되지 않아 세 번(`8615fc6d`·`a91ec249`·`43b2d4db`) 모두 "조짐 후 장애 발생"(`skip_warning=false`, 10초 뒤 조짐 감지)으로 돌았습니다. 세 번의 조건은 같아 비교는 유효합니다. 12/22 정정.
 - 주입 시간 30초로 한 첫 시도는 감지 전에 시간이 끝나 자동 해제돼 판정에 쓰지 않았습니다.
 - 화면 시험에 쓴 계정은 W128 때 만든 시험 계정입니다(관리자 1명). 비밀번호는 저장소에 남기지 않습니다.
@@ -195,6 +210,17 @@
 | W69-D17 | TC-35 | 수집이 실패해도 사용자 화면에 마지막 갱신 시각·지연 표시가 없음(FR-D13 Must). API는 `last_synced_at`을 내려 주고, 관리자 화면에는 표시됨 | 아니오 | R06(결정)·R01(화면) | 12/23 | 미정 | | |
 
 ## 5. 정할 것
+
+| 구분 | 시험 | 남은 확인·결정 |
+|---|---|---|
+| 실호출 | TC-01·02, AT-08 | TourAPI 실제 수집 후 페이지 누락·중복과 원본·DB 표본을 대조합니다. 관리자 대시보드의 성공 건수·시각도 수집 기록과 비교합니다. |
+| 실호출 | TC-15 | 기상청 응답과 화면의 출처·관측 시각을 대조합니다. 지연·오류 표시는 모의 응답으로 확인했습니다. |
+| 실호출 | DATA-TC-01·05 | 버스·돌발 정보의 실제 지원 범위를 확인합니다. 실제 경로와 구간·이동수단별 혼잡 근거 대조는 W70 S1에 연계합니다. |
+| R06 결정 | TC-03 | 서울 문화행사 공급원이 꺼진 상태에서 두 공급원 실자료 병합 시험을 할 시점과 범위를 정합니다. |
+| R06 결정 | TC-06 | 전국 지도에서 여러 축제 마커의 표시 범위와 좌표 없는 축제를 목록에 남기는 기준을 정합니다. |
+| R06 결정 | TC-35 / W69-D17 | 관리자 화면의 수집 실패·마지막 성공 표시로 충분한지, 사용자 화면에도 지연·갱신 시각을 표시할지 정합니다. |
+| R06·R03 결정 | DEMO-TC-10 / W69-D16 | 혼잡 공급원의 인증 오류와 자료 없음에 적용할 분류·안내·재시도 기준을 정합니다. |
+| 수정 후 재시험 | W69-D13·D14·D15, DEMO-TC-04 | 공지 대상 구간, 현장 모드의 오래된 혼잡 표시, 시설 운영 상태 표시, 제한 운영의 성공률·축소율 표시를 확인합니다. |
 
 - **결함 D01의 고칠 곳(12/22 정해짐):** R03이 `real_routes.py`에서 상태 기록 호출을 감싸 실패해도 경고 로그만 남기고 귀가 결과는 그대로 두는 방식으로 고쳤습니다(ohyun `fad3f653`). `record_sync_result` 자체는 바꾸지 않았습니다.
 

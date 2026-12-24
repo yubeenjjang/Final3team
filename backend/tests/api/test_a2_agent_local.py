@@ -71,7 +71,7 @@ def test_actual_db_blocks_unsafe_plans(make_incident, healing_db):
 
 def test_baseline_from_real_db_reaches_diagnosis(make_simulation, healing_db):
     from .test_healing_postgres import metric, detection_window
-    from datetime import timedelta
+    from datetime import datetime, timedelta
     sid,start=make_simulation()
     det=detection_window(start)
     iid=healing.record_detection(detection=det,detection_rule="p95 > 3000",simulation_id=sid,
@@ -86,10 +86,23 @@ def test_baseline_from_real_db_reaches_diagnosis(make_simulation, healing_db):
         return {"cause":"uncertain","evidence_refs":[c["metric_id"]]}
     result=prepare_a2_with_internal_service(iid,service=healing,diagnosis_judge=judge,
         recovery_judge=lambda c:None)
-    assert seen[0]["facts"]["baseline_30s"]["complete"] is True
+    assert len(seen) == 1
+    # The model receives numeric facts; evidence metadata belongs to the
+    # returned structured diagnosis, not the model input projection.
+    assert not ({"complete", "from", "to", "metric_ids"} & set(seen[0]["facts"]["baseline_30s"]))
     assert seen[0]["facts"]["baseline_30s"]["p95_ms"]==1400
     assert seen[0]["facts"]["threshold_exceeded_for_s"]==30
     assert seen[0]["facts"]["configured_concurrency_limit"] is None
+    baseline = result["diagnosis"]["facts"]["baseline_30s"]
+    snapshot_baseline = healing.build_diagnosis_input(iid)["baseline_30s"]
+    assert baseline["complete"] is snapshot_baseline["complete"] is True
+    assert baseline["p95_ms"] == 1400
+    for key in ("from", "to"):
+        assert datetime.fromisoformat(baseline[key]) == datetime.fromisoformat(snapshot_baseline[key])
+    assert datetime.fromisoformat(baseline["to"]) - datetime.fromisoformat(baseline["from"]) == timedelta(seconds=30)
+    assert baseline["metric_ids"] == snapshot_baseline["metric_ids"]
+    assert len(baseline["metric_ids"]) == 3
+    assert set(baseline["metric_ids"]).isdisjoint(result["diagnosis"]["evidence_refs"])
     assert result["a19_body"] is None
 
 

@@ -133,3 +133,24 @@ def test_no_applicable_evidence_reaches_no_evidence_answer(monkeypatch, question
     assert result.evidence == []
     assert result.used_tools[0].ok
     model.assert_not_called()
+
+
+@pytest.mark.parametrize("question,heading,advice", [
+    ("밤길 안전수칙 알려줘", "밤길 안전수칙", "혼자 이동하지 말고 이동 계획을 공유하세요."),
+    ("놀이기구 안전수칙 알려줘", "놀이기구 안전수칙", "보호 장치를 확인하고 직원의 안내를 따르세요."),
+])
+def test_public_heading_can_supply_safety_topic(question, heading, advice):
+    model = Mock(side_effect=lambda *a, **kw: response({"festival_safety": "passage_A"}))
+    assert select_relevant_candidate(question, {"festival_safety": [
+        {"content": f"{heading}\n- **안내:** {advice}"},
+    ]}, api_key="fixture", model="fixture", urlopen=model) == {"festival_safety": 0}
+    model.assert_called_once()
+
+
+
+def test_cancellation_in_heading_alone_cannot_confirm_cancellation():
+    model = Mock(side_effect=AssertionError("no cancellation evidence in body"))
+    assert select_relevant_candidate("취소됐다는데 진짜야?", {"official_notice": [
+        {"content": "취소 문의 안내\n운영 시간은 10시부터입니다."},
+    ]}, api_key="fixture", model="fixture", urlopen=model) == {}
+    model.assert_not_called()
