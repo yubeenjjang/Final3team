@@ -1,0 +1,10 @@
+# 공개 서버(AWS) 컨테이너 설정값, 2026-12-24
+# R06이 실행 중인 컨테이너에서 확인해 알려 준 값을 옮겨 적음. R04가 직접 출력한 원본이 아님.
+api APP_ENV=prod
+api AUTH_PROVIDER=db
+api HEALING_LAB_ENABLED=false
+api ROUTE_DEMO_SCENARIOS=false
+api ONSITE_DEMO_FESTIVAL_IDS=(빈 값)
+api ROUTE_MULTISOURCE_EXPERIMENT_ENABLED=(미설정)
+web APP_ENV=prod
+web ADMIN_DEV_LOGIN_EMAIL=(빈 값)

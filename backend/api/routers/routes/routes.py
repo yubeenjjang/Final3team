@@ -236,7 +236,7 @@ async def get_return_route(
                 leg.get("mode") == "bus" for leg in selected.get("legs", [])
             ) else []
             body["road_traffic_observation"] = await route_road_context.route_road_observations(
-                road_candidates,
+                road_candidates, allow_external=uses_real_route_request(request),
             )
             body["traffic_incidents_reference"] = (
                 service.selected_return_incidents(route_request_id, candidate_id)

@@ -1,0 +1,44 @@
+{"last_migration": 41, "migration_count": 41, "source_commit": "7b5af011b7e9adf165b92703affbc2059078c6cb", "live_model_calls": 0}
+/home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+..........................................s........................F.... [ 73%]
+...................FF.....                                               [100%]
+=================================== FAILURES ===================================
+______________________________ test_a2_end_to_end ______________________________
+backend/tests/api/test_healing_postgres.py:1084: in test_a2_end_to_end
+    assert next(item["reason"] for item in allowed["not_allowed"] if item["action"] == R1) == "기본 _flights 외 독립 복구 토글 미제공"
+E   AssertionError: assert '독립 토글 준비 전' == '기본 _flights 외 독립 복구 토글 미제공'
+E     
+E     - 기본 _flights 외 독립 복구 토글 미제공
+E     + 독립 토글 준비 전
+____________________ test_attempt_budget_and_policy_recheck ____________________
+backend/tests/api/test_healing_postgres.py:1584: in test_attempt_budget_and_policy_recheck
+    assert healing.HealingService(NewPolicy()).claim_reservation(cancelled) is None
+E   AssertionError: assert {'attempt_id': 'ra_01MAKAKMC117JDZJPGKB37S61B', 'plan_id': 'rp_01MAKAKMC117JDZJPGKB37S61A', 'incident_id': 'inc_01MAKAKMBAWY2XFDJZQXM6GCWM', 'status': 'claimed', ...} is None
+E    +  where {'attempt_id': 'ra_01MAKAKMC117JDZJPGKB37S61B', 'plan_id': 'rp_01MAKAKMC117JDZJPGKB37S61A', 'incident_id': 'inc_01MAKAKMBAWY2XFDJZQXM6GCWM', 'status': 'claimed', ...} = claim_reservation('ra_01MAKAKMC117JDZJPGKB37S61B')
+E    +    where claim_reservation = <api.services.healing.HealingService object at 0x726f8457e780>.claim_reservation
+E    +      where <api.services.healing.HealingService object at 0x726f8457e780> = <class 'api.services.healing.HealingService'>(<backend.tests.api.test_healing_postgres.NewPolicy object at 0x726f84575a90>)
+E    +        where <class 'api.services.healing.HealingService'> = healing.HealingService
+E    +        and   <backend.tests.api.test_healing_postgres.NewPolicy object at 0x726f84575a90> = NewPolicy()
+________ test_can_close_after_unapplied_retry[cancelled-POLICY_CHANGED] ________
+backend/tests/api/test_healing_postgres.py:1618: in test_can_close_after_unapplied_retry
+    assert healing.HealingService(NewPolicy()).claim_reservation(second_id) is None
+E   AssertionError: assert {'attempt_id': 'ra_01MAKAKMFNYWZ1VQXZJ5JTBBYJ', 'plan_id': 'rp_01MAKAKMFNYWZ1VQXZJ5JTBBYH', 'incident_id': 'inc_01MAKAKMDT95BCYTPHH74CJPYK', 'status': 'claimed', ...} is None
+E    +  where {'attempt_id': 'ra_01MAKAKMFNYWZ1VQXZJ5JTBBYJ', 'plan_id': 'rp_01MAKAKMFNYWZ1VQXZJ5JTBBYH', 'incident_id': 'inc_01MAKAKMDT95BCYTPHH74CJPYK', 'status': 'claimed', ...} = claim_reservation('ra_01MAKAKMFNYWZ1VQXZJ5JTBBYJ')
+E    +    where claim_reservation = <api.services.healing.HealingService object at 0x726f8457fce0>.claim_reservation
+E    +      where <api.services.healing.HealingService object at 0x726f8457fce0> = <class 'api.services.healing.HealingService'>(<backend.tests.api.test_healing_postgres.NewPolicy object at 0x726f84697250>)
+E    +        where <class 'api.services.healing.HealingService'> = healing.HealingService
+E    +        and   <backend.tests.api.test_healing_postgres.NewPolicy object at 0x726f84697250> = NewPolicy()
+=============================== warnings summary ===============================
+../../../../../../home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/api/test_healing_postgres.py::test_a2_end_to_end - Asser...
+FAILED backend/tests/api/test_healing_postgres.py::test_attempt_budget_and_policy_recheck
+FAILED backend/tests/api/test_healing_postgres.py::test_can_close_after_unapplied_retry[cancelled-POLICY_CHANGED]
+3 failed, 94 passed, 1 skipped, 1 warning in 11.30s

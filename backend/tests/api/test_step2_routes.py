@@ -134,6 +134,7 @@ def test_R11_sync_ready_payload_is_complete(client: TestClient) -> None:
         },
         "coverage": {"scope": "national", "region_code": "SEOUL", "supported": True},
         "score_version": None,
+        "recommended_candidate_id": None,
         "notices": [
             "공식 교통통제 반영 여부를 확인하지 못했어요.",
             "지하철 승강기 정보 출처: 서울교통공사 승강기 가동현황(공공누리), "
