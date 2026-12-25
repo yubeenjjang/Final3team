@@ -125,3 +125,20 @@ GitHub는 PR 작성자의 자기 승인을 금지한다. 클래식 Branch Protec
    ```bash
    sudo docker exec nol-api python -c "import os; print({k: bool(os.getenv(k)) for k in ('KAKAO_REST_API_KEY','OPENAI_API_KEY')}); print({k: os.getenv(k) for k in ('ROUTE_PROVIDER','ROUTE_TMAP_DAILY_LIMIT','ASSISTANT_PROVIDER')})"
    ```
+
+### 5.4 운영 보안·환경변수·TMAP 임시 한도 검증 기록 (2026-12-25)
+- **운영 환경변수 6종 정상 유지 확인**: `APP_ENV=prod`, `AUTH_PROVIDER=db`, `ROUTE_PROVIDER=real`, `ROUTE_TMAP_DAILY_LIMIT=0`(저장소 기본 기준), `ASSISTANT_RAG_ENABLED=false`, `HEALING_LAB_ENABLED=false`.
+- **태경님 보안 재검증 결과**:
+  - HTTP→HTTPS `308` 리다이렉트 및 요청 URI 유지: **PASS**
+  - 화면(`/`)·API(`/api/v1/*`)·오류 응답 HSTS(`Strict-Transport-Security: max-age=31536000`): **PASS**
+  - 관리자·권한 차단(공개 서버 잠금): **PASS**
+- **TMAP 일일 한도 임시 허용 및 복원 절차** *(임시 운영 설정이며 저장소 기본값은 `0` 유지)*:
+  - **임시 허용 기록**: 실제 경로 시험을 위해 운영 서버 `.env`의 `ROUTE_TMAP_DAILY_LIMIT=10` 임시 적용 → `nol-api`만 재생성(`--no-deps --force-recreate api`) 및 `healthy` 확인.
+  - **시험 종료 후 `0` 복원 절차**:
+    ```bash
+    # 운영 서버 .env에서 ROUTE_TMAP_DAILY_LIMIT=0 으로 복원 후 api만 재생성
+    sudo NOL_RESTORE=0 docker compose -p nol --env-file .env \
+      -f docker/compose/compose.yaml -f docker/compose/compose.aws.yaml \
+      up -d --no-deps --force-recreate api
+    sudo docker exec nol-api printenv ROUTE_TMAP_DAILY_LIMIT   # 기대값: 0
+    ```
