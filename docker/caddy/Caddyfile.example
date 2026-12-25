@@ -1,0 +1,51 @@
+# 신규 운영 서버용 Caddyfile 표준 템플릿
+# 사용법: cp docker/caddy/Caddyfile.example docker/caddy/Caddyfile
+# 필수 환경변수: SITE_ADDRESS (예: noldaga.example.com)
+
+http://{$SITE_ADDRESS} {
+	redir https://{$SITE_ADDRESS}{uri} 308
+}
+
+{$SITE_ADDRESS} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	# 백엔드 API, SSE(flush_interval -1), 채팅 WebSocket(/api/v1/*) 프록시
+	handle /api/v1/* {
+		reverse_proxy api:8000 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Next.js 프런트엔드
+	handle {
+		reverse_proxy web:3000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}
+
+# 로컬 헬스·터널 접속용 (필요 시 유지)
+http://localhost {
+	handle /api/v1/* {
+		reverse_proxy api:8000 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy web:3000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}
+
+# 기존 주소 리다이렉트가 필요한 경우 아래 블록을 활성화해 사용
+# {$LEGACY_SITE_ADDRESS} {
+# 	redir https://{$SITE_ADDRESS}{uri} 308
+# }
