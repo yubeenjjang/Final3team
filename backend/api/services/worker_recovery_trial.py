@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from api.errors import ApiError
 
+_WORKER_TRIAL_URL = "http://worker-trial-control:8000/trial"
+
 WorkerScenario = Literal[
     "A1", "DEMO_A1", "DEMO_A2", "DEMO_B1", "DEMO_B2",
     "DEMO_C1", "DEMO_C2", "DEMO_D1", "DEMO_F1",
@@ -22,10 +24,10 @@ class WorkerTrialStatus(BaseModel):
     trial_points: list[dict] = Field(default_factory=list)
 
 
-def _connection() -> tuple[str, str] | None:
-    url = os.getenv("HEALING_WORKER_TRIAL_URL", "").strip().rstrip("/")
+def _connection_token() -> str | None:
+    url = os.getenv("HEALING_WORKER_TRIAL_URL", "").strip().removesuffix("/")
     token = os.getenv("HEALING_WORKER_TRIAL_TOKEN", "").strip()
-    return (url, token) if url and token else None
+    return token if url == _WORKER_TRIAL_URL and token else None
 
 
 def _unavailable() -> ApiError:
@@ -33,14 +35,13 @@ def _unavailable() -> ApiError:
 
 
 async def _request(method: str, suffix: str = "", body: dict | None = None) -> dict:
-    connection = _connection()
-    if connection is None:
+    token = _connection_token()
+    if token is None:
         raise _unavailable()
-    url, token = connection
     try:
         async with httpx2.AsyncClient(timeout=3.0, follow_redirects=False, trust_env=False) as client:
             response = await client.request(
-                method, url + suffix, json=body, headers={"Authorization": f"Bearer {token}"},
+                method, _WORKER_TRIAL_URL + suffix, json=body, headers={"Authorization": f"Bearer {token}"},
             )
         if response.status_code == 409:
             raise ApiError(409, "HEALING_WORKER_TRIAL_CONFLICT", "시험 상태가 바뀌었습니다. 화면을 새로고침해 주세요.")
@@ -64,7 +65,7 @@ def _status_payload(result: dict) -> dict:
 
 
 async def status() -> dict:
-    if _connection() is None:
+    if _connection_token() is None:
         return _status_payload({"available": False})
     return _status_payload(await _request("GET"))
 

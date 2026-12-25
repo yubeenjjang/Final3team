@@ -200,8 +200,21 @@ def _call_path(expr: ast.expr) -> str:
     return ""
 
 
-def _network_calls(source: str) -> list[tuple[int, str]]:
+def _network_calls(source: str, *, allow_internal_worker_trial: bool = False) -> list[tuple[int, str]]:
     tree = ast.parse(source)
+    worker_client = None
+    if allow_internal_worker_trial:
+        expected = ast.dump(ast.parse(
+            "httpx2.AsyncClient(timeout=3.0, follow_redirects=False, trust_env=False)", mode="eval",
+        ).body)
+        candidates = [
+            node for function in tree.body
+            if isinstance(function, ast.AsyncFunctionDef) and function.name == "_request"
+            for node in ast.walk(function)
+            if isinstance(node, ast.Call) and ast.dump(node) == expected
+        ]
+        if len(candidates) == 1:
+            worker_client = candidates[0]
     aliases = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -229,6 +242,8 @@ def _network_calls(source: str) -> list[tuple[int, str]]:
             if member in _NETWORK_CALLS.get(module, ()):
                 if member in {"Client", "AsyncClient"} and in_process(node):
                     continue  # 예: httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app))
+                if node is worker_client and path == "httpx2.AsyncClient":
+                    continue  # Isolated Compose worker; authenticated control requests only.
                 violations.append((node.lineno, path))
     return violations
 
@@ -238,9 +253,75 @@ def test_R5_no_external_calls() -> None:
     violations = [
         f"{source.relative_to(api_dir)}:{line} {call}"
         for source in _mock_api_sources(api_dir)
-        for line, call in _network_calls(source.read_text(encoding="utf-8"))
+        for line, call in _network_calls(
+            source.read_text(encoding="utf-8"),
+            allow_internal_worker_trial=source.relative_to(api_dir).as_posix() == "services/worker_recovery_trial.py",
+        )
     ]
     assert not violations, f"모의 API에서 허용되지 않는 네트워크 호출 {violations}"
+
+
+def test_R5_worker_exception_does_not_skip_other_clients() -> None:
+    source = """import httpx2
+async def _request():
+    return httpx2.AsyncClient(timeout=3.0, follow_redirects=False, trust_env=False)
+
+async def other_request():
+    return httpx2.AsyncClient(timeout=3.0, follow_redirects=False, trust_env=False)
+"""
+    assert len(_network_calls(source)) == 2
+    assert _network_calls(source, allow_internal_worker_trial=True) == [(6, "httpx2.AsyncClient")]
+
+
+@pytest.mark.parametrize(("url", "token"), [
+    ("https://example.test/trial", "test-token"),
+    ("http://worker-trial-control:8001/trial", "test-token"),
+    ("http://worker-trial-control:8000/trial/other", "test-token"),
+    ("http://worker-trial-control:8000/trial", ""),
+    ("", "test-token"),
+])
+def test_R5_worker_control_rejects_other_destinations_and_missing_token(monkeypatch, url, token) -> None:
+    from api.errors import ApiError
+    from api.services import worker_recovery_trial as worker
+
+    monkeypatch.setenv("HEALING_WORKER_TRIAL_URL", url)
+    monkeypatch.setenv("HEALING_WORKER_TRIAL_TOKEN", token)
+    client = Mock(side_effect=AssertionError("Rejected configuration must not create an HTTP client"))
+    monkeypatch.setattr(worker.httpx2, "AsyncClient", client)
+
+    assert asyncio.run(worker.status())["available"] is False
+    with pytest.raises(ApiError) as error:
+        asyncio.run(worker.stop("920098e0-cb5e-4144-9e8e-8cfdf0e21544", "test-user"))
+    assert error.value.code == "HEALING_WORKER_TRIAL_UNAVAILABLE"
+    client.assert_not_called()
+
+
+def test_R5_worker_control_only_requests_the_authenticated_internal_address(monkeypatch) -> None:
+    import httpx2
+
+    from api.services import worker_recovery_trial as worker
+
+    monkeypatch.setenv("HEALING_WORKER_TRIAL_URL", "http://worker-trial-control:8000/trial/")
+    monkeypatch.setenv("HEALING_WORKER_TRIAL_TOKEN", "test-token")
+    requests = []
+
+    def reply(request):
+        requests.append(request)
+        return httpx2.Response(200, json={"available": True, "supported_scenarios": ["DEMO_F1"]})
+
+    async_client = httpx2.AsyncClient
+
+    def client(**kwargs):
+        assert kwargs["trust_env"] is False
+        assert kwargs["follow_redirects"] is False
+        return async_client(transport=httpx2.MockTransport(reply), **kwargs)
+
+    monkeypatch.setattr(worker.httpx2, "AsyncClient", client)
+
+    assert asyncio.run(worker.status())["supported_scenarios"] == ["DEMO_F1"]
+    assert len(requests) == 1
+    assert str(requests[0].url) == "http://worker-trial-control:8000/trial"
+    assert requests[0].headers["Authorization"] == "Bearer test-token"
 
 
 def test_R5_mock_selected_route_disables_topis_with_live_settings(client, monkeypatch, tmp_path) -> None:
