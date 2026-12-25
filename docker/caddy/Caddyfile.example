@@ -1,0 +1,26 @@
+# 신규 운영 서버용 Caddyfile 표준 템플릿
+# 사용법: docker/caddy/Caddyfile 로 복사 후 {$PUBLIC_DOMAIN} 환경변수 설정
+# 디렉터리 마운트 권장: ../caddy:/etc/caddy:ro (단일 파일 bind mount inode 불일치 방지)
+
+http://{$PUBLIC_DOMAIN} {
+	redir https://{$PUBLIC_DOMAIN}{uri} 308
+}
+
+{$PUBLIC_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	# 백엔드 API 및 채팅 WebSocket(/api/v1/chat-rooms/* 등) 프록시
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Next.js 프런트엔드
+	handle {
+		reverse_proxy web:3000
+	}
+}

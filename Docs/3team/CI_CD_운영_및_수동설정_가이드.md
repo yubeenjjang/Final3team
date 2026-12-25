@@ -95,3 +95,36 @@ GitHub는 PR 작성자의 자기 승인을 금지한다. 클래식 Branch Protec
 - DB 마이그레이션(`migrate`)과 역할 비밀번호 설정(`role-passwords`)은 `compose run --rm --no-deps`로 동기 실행되어 실패 시 즉시 배포를 중단한다.
 - 헬스체크(`nol-api` `/api/v1/health`의 `status=ok`, `db=ok`, `redis=ok` 및 대상 서비스 컨테이너 실행 상태) 실패 시 이전 `SHA`, `VERSION` 파일, 이전 이미지 태그로 자동 롤백하고 재검증한다.
 - 주의: DB 스키마 마이그레이션 자체는 자동 롤백되지 않으므로, 모든 SQL 변경은 "추가 먼저, 삭제는 나중에(expand-and-contract)" 원칙을 따른다.
+
+---
+
+## 5. 운영 Caddy 보안 구성·단일 파일 마운트 영구 해결 및 운영 점검
+
+### 5.1 신규 서버 표준 Caddyfile ([docker/caddy/Caddyfile.example](../../docker/caddy/Caddyfile.example))
+- HTTP(`80`) → HTTPS(`443`) `308` 리다이렉트 및 `{uri}` 경로 보존.
+- HTTPS 보안 헤더: `Strict-Transport-Security "max-age=31536000"`, `X-Content-Type-Options "nosniff"`, `X-Frame-Options "SAMEORIGIN"`, `Referrer-Policy "strict-origin-when-cross-origin"`.
+- `/api/*` → `api:8000`(WebSocket 업그레이드 기본 지원), 그 외 → `web:3000`.
+
+### 5.2 Caddy 단일 파일 bind mount 불일치 영구 해결 방안
+- **원인**: `./caddy/Caddyfile:/etc/caddy/Caddyfile:ro`처럼 **단일 파일**을 bind mount하면, 호스트에서 `sed -i`/`mv`/에디터로 파일을 교체할 때 새 inode가 생성되어 실행 중인 `nol-caddy` 컨테이너는 이전 inode를 계속 읽게 된다(`caddy reload`가 변경을 보지 못함).
+- **영구 해결**: `compose.aws.yaml`의 볼륨을 **디렉터리 마운트**로 전환:
+  ```yaml
+  volumes:
+    - ../caddy:/etc/caddy:ro
+  ```
+  전환 후에는 호스트에서 `Caddyfile`을 원자적으로 교체해도 컨테이너 내부 `/etc/caddy/Caddyfile`에 즉시 반영되어 `docker exec nol-caddy caddy validate --config /etc/caddy/Caddyfile && docker exec nol-caddy caddy reload --config /etc/caddy/Caddyfile`만으로 무중단 갱신된다.
+
+### 5.3 운영 환경변수·시험 데이터·실제 기능 점검 절차 (읽기 전용)
+1. **지정 환경변수 6종 확인** (비밀값 출력 금지):
+   ```bash
+   sudo docker exec nol-api printenv APP_ENV AUTH_PROVIDER ROUTE_PROVIDER ROUTE_TMAP_DAILY_LIMIT HEALING_LAB_ENABLED
+   sudo docker exec nol-agent-worker printenv ASSISTANT_RAG_ENABLED
+   ```
+   - 기대값: `APP_ENV=prod`, `AUTH_PROVIDER=db`, `ROUTE_PROVIDER=real`, `ROUTE_TMAP_DAILY_LIMIT=0`, `HEALING_LAB_ENABLED=false`, `ASSISTANT_RAG_ENABLED=false`.
+2. **동행·채팅 시험 데이터 식별 및 정리 방안**:
+   - 1단계(읽기 전용 식별): `companion_posts` / `chat_rooms` / `users`에서 테스트 접두어(`test`, `qa`, `w117`, `smoke` 등) 및 비정상 대량 생성 행을 `SELECT`로만 식별.
+   - 2단계(정리 시 필수 절차): 반드시 사전 `pg_dumpall` 백업 후, 대상 `post_id`/`room_id`를 명시한 트랜잭션(`BEGIN; ... ROLLBACK/COMMIT;`)으로만 정리(임의 전체 `TRUNCATE` 금지).
+3. **카카오 실제 경로·AI 답변 시험 가능 상태 확인** (외부 API 호출 없이 설정 존재 여부만 확인):
+   ```bash
+   sudo docker exec nol-api python -c "import os; print({k: bool(os.getenv(k)) for k in ('KAKAO_REST_API_KEY','OPENAI_API_KEY')}); print({k: os.getenv(k) for k in ('ROUTE_PROVIDER','ROUTE_TMAP_DAILY_LIMIT','ASSISTANT_PROVIDER')})"
+   ```
