@@ -371,14 +371,14 @@ Content-Type: application/json
 | `SIMULATION_RUNNING` | 409 | 이미 실행 중인 부하 시험 (A20) |
 | `SIMULATION_NOT_FOUND` | 404 | 없는 `simulation_id` (A16·A21·A31) |
 | `RUN_NOT_FOUND` | 404 | 없는 챗봇 작업 `run_id` (A06-1·A06-2) |
-| `ROUTE_RESULT_EXPIRED` | 200 (A05의 `error`) | **메모리 모드** 60초 캐시 만료, `retryable=true`, “경로가 만료됐어요. 다시 조회해 주세요.” **DB 모드** TMAP 결과 정리 또는 복원 후 `ready` 요청의 결과 행 없음, `retryable=false`, “경로 보관 시간이 지났어요. 새 경로를 다시 요청해 주세요.” (4-4) |
+| `ROUTE_RESULT_EXPIRED` | 200 (A05 상태의 `error`) / 410 (A05 선택·혼잡 조회) | **메모리 모드** TMAP 캐시 60초 만료, `retryable=true`. **DB 모드** TMAP 결과 정리 또는 복원 후 `ready` 요청의 결과 행 없음, `retryable=false`. **카카오 후보 선택** 60초 경과 후 유효 토큰으로 조회하면 410 (4-4절) |
 | `NOTICE_NOT_FOUND` | 404 | 없는 공식 공지 ID |
 | `NOTICE_NOT_APPROVED` / `ALREADY_ENDED` | 409 | 수동 종료를 요청한 공지가 승인 대기·반려 상태이거나 이미 종료됨 |
 | `NOTICE_STORE_UNAVAILABLE` | 503 | 공지 저장소에 연결할 수 없음. 재시도 가능 |
 | `ROUTE_CONTROL_CHANGED` | 200 (A04·A05·A25 상태의 `error`) | 생성 뒤 통제 버전이 바뀐 경로. 기존 요청 ID를 반환하고 새 요청 ID로 조회를 안내 |
 | `ROUTE_ACCESS_EXPIRED` | 200 (A04·A25 POST의 `error`, A06-1의 `route.code`) | A04·A25의 DB 모드에서 접수 10분 이후 동일 요청을 재전송하면 기존 `route_request_id`를 반환한다. A06-1은 접수 10분이 지난 연결 경로를 `failed`로 표시한다. |
 | `TOOL_TIMEOUT` | — (도구 출력) | 도구 호출 제한 시간 초과 (6-5) |
-| `ROUTE_SECONDARY_SYNC_ONLY` | 200 (A05의 `error`) | 2차(카카오맵) 결과는 저장할 수 없어 비동기로 전달 불가 → 새로 요청 (6-7절) |
+| `ROUTE_SECONDARY_SYNC_ONLY` | 200 (A04·A05의 `error`) | 카카오 전환 또는 동기 전달 시간 초과, 또는 동기 응답의 카카오 경로를 상태 조회로 다시 요청함. 새 `request_id`로 조회 (6-7절) |
 | `ROUTE_CONTROL_UNVERIFIED` | 200 (경고) | 경로는 있으나 공식 통제 반영 여부 확인 불가 — 오류가 아니라 `notices`에 표시 |
 | `AI_AGENT_FAILED` | 200/503 | 에이전트 실패. 기본 귀가 조회·축제 기능은 계속 제공 |
 | `REGION_UNSUPPORTED` | 200 | 그 지역에 해당 데이터가 없음(`status=unsupported`) |
@@ -397,8 +397,8 @@ Content-Type: application/json
 1. **축제 검색 A02**(4-1) — 지역·기간·키워드로 축제 목록을 받고, 고른 축제의 `festival_id`를 다음 호출에 쓴다.
 2. **축제 상세 A03**(4-2) — 같은 `festival_id`로 장소·좌표·기간·소개를 확인한다. 귀가 출발지 기본값은 이 축제 좌표이다.
 3. **귀가 요청 A04**(4-3) — 같은 `festival_id`와 목적지로 `POST /api/v1/routes/return`을 부른다. 결과는 두 가지이다.
-   - **200(동기 완료):** 동기 대기 3초 안에 끝나면 결과가 본문에 바로 담긴다. `ready`이면 경로 후보가 함께 오고, 후보 선택용 조회 토큰은 본문이 아니라 **`X-Route-Access-Token` 응답 헤더**로 온다. 경로 후보와 이 헤더는 **TMAP `ready` 결과에만** 붙는다. 카카오맵(2차) 결과와 `unavailable` 결과에는 조회 토큰 헤더가 없으므로 A05를 부르지 않는다(`unavailable`이면 경로 후보도 없음).
-   - **202(접수, 처리 중):** 3초 안에 끝나지 않으면 `queued` 상태로 `route_request_id`·`status_url`·**본문의 `route_access_token`**·`retry_after_s`(초기값 2초)를 돌려주고 처리는 계속된다. DB 저장 모드(`ROUTE_STORE=db`)에서 같은 `request_id`를 다시 보내면 `processing` 상태의 202가 올 수 있다.
+   - **200(동기 완료)** — TMAP은 3초, 카카오 2차로 전환한 요청은 요청 시작부터 8초까지 기다린다. 화면의 `ready` 응답에는 경로 후보와 **`X-Route-Access-Token` 응답 헤더**가 온다. 카카오 `ready`의 토큰은 같은 요청의 후보 선택에 쓴다.
+   - **202(접수, 처리 중)** — 동기 대기 안에 처리가 끝나지 않으면 `queued` 상태로 `route_request_id`·`status_url`·**본문의 `route_access_token`**·`retry_after_s`(2초)를 반환하고 처리는 계속된다. DB 저장 모드(`ROUTE_STORE=db`)에서 같은 `request_id`를 다시 보내면 `processing` 상태의 202가 올 수 있다.
 4. **귀가 상태 조회 A05**(4-4) — `GET /api/v1/routes/return/{route_request_id}`에 **`X-Route-Access-Token` 요청 헤더**를 붙여 부른다. 넣는 값은 200 `ready`이면 응답 헤더의 토큰, 202이면 본문의 `route_access_token`이다. 202였다면 `retry_after_s` 간격(초기값 2초)으로 다시 조회하고(호출하는 쪽 상한 최대 5회, 8-4 ③), `ready`가 되면 경로를 표시한다. 경로를 고른 뒤에는 `candidate_id`를 붙여 그 후보의 버스 혼잡을 확인한다. 토큰이 없으면 401, 다른 요청의 토큰은 403이다. 토큰 수명(접수 후 10분)과 만료 시 401은 DB 저장 모드의 규칙이다.
 5. **가는 길 A25**(4-5) — 출발과 도착만 바꾼 같은 처리(`/api/v1/routes/visit`)이지만 응답에 차이가 있다. 202의 본문 `route_access_token`으로 상태를 조회하는 것은 같고, 동기 200에는 후보 선택용 `X-Route-Access-Token` 헤더가 없으며, 상태 조회 GET은 `candidate_id`를 받지 않는다(버스 혼잡 선택 흐름 없음).
 
@@ -493,38 +493,39 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 3 | **경로·쿼리** | 없음 |
 | 4 | **요청 본문** | 아래 '요청 필드 명세'와 예시 |
 | 5 | **검증·권한** | 형식은 8-1절 `ReturnRouteRequest`(422). 같은 `request_id`·본문이면 기존 요청으로 응답하고 본문이 다르면 409. 새 요청은 축제 존재(404) → 출발이 축제 장소면 축제 좌표 있음(400 `FESTIVAL_LOCATION_UNKNOWN`) → 목적지 해석(400 `ROUTE_INVALID`)을 검사. 인증 없음(anonymous 허용), 요청 수 제한(429) |
-| 6 | **정상 응답** | 화면 호출은 `200` 제한 시간 안에 끝남(`ready` 또는 `unavailable`, 카카오맵을 제외한 동기 `ready`는 `X-Route-Access-Token` 헤더 제공) 또는 `202` 처리 중(상태 조회 URL·본문의 `route_access_token`·`retry_after_s` 제공, 토큰 수명 10분은 DB 저장 모드). 워커의 접수와 재시도는 아래 내부 202 응답을 사용한다. |
+| 6 | **정상 응답** | 화면 호출은 동기 `200` 또는 접수 `202`. 동기 `ready`는 TMAP·카카오 모두 후보와 `X-Route-Access-Token` 헤더를 제공한다. 202는 상태 조회 URL·본문의 `route_access_token`·`retry_after_s`를 제공한다. 워커는 아래 내부 호출 규칙을 따른다. |
 | 7 | **오류 응답** | 아래 '오류 응답 표' |
-| 8 | **실행 규칙** | **동기 대기 3초**(넘으면 그때까지의 상태로 202 반환, 처리는 계속) · **전체 처리 제한 10초**(넘으면 `route_status=timed_out` — 202 뒤에는 A05로 확인, 3초 안에 판정되면 504) (모두 초기값) · 길찾기 어댑터 1회 호출 상한 TMAP 5초·카카오 3초(8-4절) · 1차 공급원 실패 때 **2차 공급원으로 1회** — **어떤 응답을 실패로 보고 넘길지는 [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidence오류응답_정리md) 표가 유일한 기준**(시간 초과·429·5xx·403 키 오류·TMAP `result.status` 12–14 등). 단 카카오(2차)는 **동기 3초 안에 끝날 때만** 결과를 줄 수 있으므로, 1차가 3초 안에 실패하지 않으면(예: 5초 시간 초과) 202 뒤 `ROUTE_SECONDARY_SYNC_ONLY`로 끝냄(6-7절) · 우리 요청 잘못(400/404/409/422)은 재시도 없음 · 같은 `request_id`는 처음 만든 `route_request_id`를 돌려줌(멱등) · 8-3절 |
+| 8 | **실행 규칙** | **TMAP 동기 대기 3초**. 이 안에 전환 가능한 실패를 확인하면 카카오 대중교통을 1회 호출하고 **요청 시작부터 8초**까지 기다린다. 동기 대기를 넘으면 202로 접수하고 전체 처리 상한은 10초다. 전체 처리 시간 초과는 `timed_out`, 대기열 시간 초과를 동기 응답에서 알릴 때는 504다. 어댑터 호출 상한 TMAP 5초·카카오 3초(8-4절). 전환 오류는 [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidence오류응답_정리md), `ROUTE_SECONDARY_SYNC_ONLY`는 6-7절을 따른다. 요청 오류(400/404/409/422)는 재시도하지 않으며 같은 `request_id`는 기존 `route_request_id`로 응답한다. |
 
 **동작 규칙** — A04/A25의 v2 키는 축제와 공통 공지의 통제 버전을 사용한다. 버전이 달라진 기존 경로는 같은 요청 ID로 `unavailable`·`ROUTE_CONTROL_CHANGED`를 반환한다. 활성 통제 공지 제목과 A07 경로를 `notices[]`에 표시하고 `control_unverified` 상태를 유지한다.
 
-**처리 순서:** ① 축제 존재·좌표 확인 → ② 목적지 확인(좌표 또는 카카오 장소 검색) → ③ 경로 키(`route_key`) 계산 → ④ 켜져 있는 복구 조치(동일 요청 병합 등) 적용 → ⑤ **길찾기 어댑터 호출: 1차 TMAP 대중교통 → 실패 시 2차 카카오맵 대중교통**(개발·시험은 모의) → ⑥ 결과 검증(출처·수단·시각·확인 가능한 통제) → ⑦ 경로 근거 붙이기 → ⑧ 추천 기준으로 점수 매겨 정렬 → ⑨ 기록(`route_requests`·`route_results`·지표)
+**처리 순서** — 축제·목적지 확인 → 경로 키(`route_key`) 계산과 복구 조치 적용 → TMAP 대중교통 조회와 필요 시 카카오 전환 → 경로 검증과 축제 쪽 시설 혼잡 비교 → 요청 기준으로 기본 후보 정렬 및 추천 후보 표시 → 요청 상태·저장 가능한 결과·지표 기록
 
 **경로 근거(evidence) — 두 가지로 나눈다 **
 
 | 근거 | 무엇을 고르는 데 쓰나 | 데이터 | 지역 |
 |---|---|---|---|
 | `area_evidence` 지역 선택 근거 | **어느 역·지역으로 갈지** (예: 삼각지역이 붐비니 이태원역) | 서울 실시간 인구 혼잡 구역(OA-21778), 교통 돌발(경찰청 전국·TOPIS 서울) | 혼잡 = 서울만, 돌발 = 전국 |
-| `mode_evidence` 교통수단 선택 근거 | **무엇을 탈지** (만석 버스 대신 지하철) | 서울 버스도착정보 15000314의 차내 혼잡. 선택한 귀가 경로의 버스 승차 정류장에 표시 | 서울만. 서울 밖과 카카오맵은 `unsupported`. 확인이 안 된 선택 결과는 `unknown`. 혼잡을 확인할 수 없어도 경로는 제공 |
+| `mode_evidence` 교통수단 선택 근거 | **무엇을 탈지** (만석 버스 대신 지하철) | 서울 버스도착정보 15000314의 차내 혼잡. 선택한 귀가 경로의 버스 승차 정류장에 표시 | 서울만. 카카오 버스는 BIS 노선·정류장·진행 방향을 식별한 뒤 확인한다. 혼잡을 확인할 수 없어도 경로는 제공한다. |
 
 - TMAP `stationID`(6자리)와 서울 `arsId`(5자리)는 공급원별 식별자이다. **정규화한 승차 정류장 이름, 30m 이내 거리(8-4 ⑧), 노선 번호, 바로 다음 정류장으로 확인한 진행 방향**이 모두 맞는 후보가 정확히 하나일 때 연결한다. 일치 후보가 없거나 둘 이상이면 `unknown`이다.
 - 버스 차내 혼잡은 **지역이 붐빈다는 근거로 쓰지 않는다**(버스 승객은 지나가는 사람). 처음부터 다 보여 주지 않고, 사용자가 경로를 고른 뒤 그 경로의 버스에만 보여 준다.
 
-**동작 규칙** — A04의 동기 `ready` 응답은 `X-Route-Access-Token` 헤더로 후보 선택용 토큰을 전달한다(카카오맵 제외). 202 응답은 기존 `route_access_token` 본문 필드를 사용한다. 선택 후 화면은 A05에 `candidate_id`와 조회 토큰을 보내며, 해당 후보의 `mode_evidence.bus_crowding`과 `mode_evidence.boarding_info`를 읽는다.
+**동작 규칙** — 화면은 동기 `ready`의 `X-Route-Access-Token` 헤더 또는 202의 본문 `route_access_token`을 A05에 보낸다. 선택 시 `candidate_id`를 붙이고 해당 후보의 `mode_evidence.bus_crowding`과 `mode_evidence.boarding_info`를 읽는다. 카카오 후보 선택은 60초 동안 가능하다(4-4절).
 
 **A06 워커 내부 호출** — 워커는 A04/A05를 호출할 도구를 실행마다 만든다. 이 도구는 `X-Assistant-Internal-Token`(서버 설정 `ASSISTANT_INTERNAL_API_TOKEN`), `X-Assistant-Run-ID`, `X-Assistant-Conversation-ID`를 함께 보낸다. API는 유효한 실행 중 챗봇 작업과 대화를 확인하고, 실패하면 403 `FORBIDDEN`을 반환한다.
 
 - 요청 본문에는 A04 형식의 `request_id`를 보낸다. 서버는 멱등 비교·등록에 서버 비밀과 `run_id`로 파생한 고정 키를 쓰고, 경로 등록과 함께 `route_requests.run_id`를 저장한다. 내부 요청 본문의 해시는 검증을 마친 값과 기본값을 포함해 계산한다.
-- 내부 접수는 202로 `route_request_id`·`route_status:"queued"`·`status_url`·`retry_after_s`·`is_mock`을 반환한다. 경로 토큰은 본문과 헤더에서 생략한다. 같은 실행에서 워커 요청 키를 바꿔도 같은 본문이면 최초 접수 응답을 재사용한다. 목적지·출발 축제·이동 수단 등 본문이 바뀌면 409 `IDEMPOTENCY_CONFLICT`다.
-- 워커는 실제 처리 상태를 A05로 확인한다. A05에서 다시 열 수 없는 카카오 결과만 확보한 경우 `ROUTE_SECONDARY_SYNC_ONLY`를 사용한다.
+- 카카오 2차로 전환해 동기 창 안에 유효한 결과를 얻으면 200 `ready`를 반환한다. 내부 동기 응답에는 시설 혼잡 판정을 생략한다. 202 접수는 `route_request_id`·`route_status:"queued"`·`status_url`·`retry_after_s`·`is_mock`을 반환한다. 두 응답 모두 경로 토큰을 본문과 헤더에서 생략한다.
+- 같은 실행에서 워커 요청 키를 바꿔도 같은 본문이면 기존 요청을 사용한다. 목적지·출발 축제·이동 수단 등 본문이 바뀌면 409 `IDEMPOTENCY_CONFLICT`다. 워커는 202 이후 A05를 내부 인증으로 조회한다. 카카오 경로가 A04에서 동기로 전달되지 않은 경우는 6-7절을 따른다.
+- 워커는 경로 요청 ID·상태·공급원·조회 시각·완료 여부 등 허용된 요약만 에이전트에 전달한다. 동기 카카오 성공에는 `completion_kind=kakao_sync_valid`를 붙이고 토큰·후보 본문·경로선은 전달하지 않는다.
 
-**추천 기준과 점수 (기획서 FR-R01–R05 '고급 5유형'과 같은 이름, 비율 미정, Should)**
+**추천 기준 (기획서 FR-R01–R05와 같은 이름)**
 
-| `route_preference` 값 | 뜻 | 점수에 크게 반영하는 것 |
+| `route_preference` 값 | 뜻 | 적용 기준 |
 |---|---|---|
 | `fastest` (기본) | **최단시간 경로** (FR-R01) | 소요 시간 |
-| `less_crowded` | **혼잡 회피 경로** (FR-R02) | 혼잡(지역·차내) — 구간 단위 근거가 있을 때만, 지역 혼잡을 길 혼잡으로 단정하지 않음 |
+| `less_crowded` | **혼잡 회피 경로** (FR-R02) | 기본 후보는 소요 시간순이며 시설 주변 혼잡 비교의 추천을 별도 표시 |
 | `accessible` | **교통약자 배려** (FR-R03) | 지하철역 지상 연결·이용 승강장 엘리베이터, 환승 횟수, 도보 거리·구간 수 |
 | `min_walk` | **최소 도보 경로** (FR-R04) — 노약자·보행 약자를 위해 **엘리베이터·에스컬레이터 등 보행 부담이 적은 동선과 도보 구간**을 안내. '최단 거리'가 아님 | 도보 거리·계단 회피(시설 데이터 확인 범위) |
 | `fewest_transfers` | **최소 환승 경로** (FR-R05) | 환승 횟수 |
@@ -537,7 +538,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 - KRIC로 판정하는 승·하차역에 지상 연결 기록이 없으면 같은 역의 다른 노선에서 지상 연결을 확인한다. 이 기록으로 `available`이 되면 `accessibility_reason`에 사용한 노선을 표시한다. 승강장은 이용하는 노선의 자료로 확인한다. 지상 연결을 확인할 기록이 없으면 `unknown`으로 표시한다.
 - `accessible_status`는 확인 범위에 따라 `verified`, `partially_verified`, `unverified`, `blocked`로 표시한다. 승강기 점검 중이거나 승차·하차에 필요한 지상 연결이 없으면 `blocked`로 맨 뒤에 정렬한다. 같은 상태에서는 `accessibility_score`가 높을수록 우선하며 도보 거리를 모르면 최대 25점을 감점한다. 도보 계단·경사와 버스 구간은 승강기 판정 범위에서 제외한다.
 
-점수 = 시간·거리·비용·혼잡에 기준별 비율을 곱한 합(낮을수록 좋음). **비율은 실제 응답을 넣어 보고 정한다**(지금은 미정). 점수와 쓴 비율 버전을 응답(`score`, `score_version`)에 남긴다.
+최단시간은 소요 시간·환승·도보 순, 최소 도보는 도보·소요 시간·환승 순, 최소 환승은 환승·소요 시간·도보 순으로 정렬한다. 혼잡 추천 ID는 별도로 제공하며 후보 배열의 기본 순서를 바꾸지 않는다.
 
 **요청 필드 명세**
 
@@ -556,7 +557,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 **정상 응답 필드 명세 (200)** — 202는 아래 '처리 중 응답' 필드만 돌려준다
 
-동기 200의 `ready` 응답에 경로 후보가 담겨 있으므로 화면에 바로 표시한다. `status_url`과 `route_access_token` 본문 필드는 202에 포함한다. 동기 완료 뒤 버스 혼잡을 조회할 때는 응답 헤더의 토큰과 `route_request_id`로 A05를 호출한다.
+동기 200의 `ready` 응답에 경로 후보가 담겨 있으므로 화면에 바로 표시한다. 202의 `status_url`은 A05 주소이며 공개 호출은 본문의 `route_access_token`을 사용한다. 동기 완료 뒤 후보를 선택할 때는 응답 헤더의 토큰과 `route_request_id`로 A05를 호출한다.
 
 아래 경로 상세 필드는 `ready` 기준이다. DB 모드에서 조회 토큰 만료 후 같은 `request_id`와 본문을 보내면 기존 `route_request_id`, `route_status=unavailable`, `completed_valid_route=false`, `error`(`code`, `message`, `retryable`), `updated_at`, `is_mock`, `notices`를 반환한다.
 
@@ -574,11 +575,28 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `verification_status` | string | 불가 | `verified_basic`·`constraint_unverified`·`control_unverified`·`failed` |
 | `constraint_status` | object | `{}` | 조건별 `verified`·`not_verifiable`·`unverified`(통제 등 공급원 미확인) |
 | `coverage` | object | 불가 | 2절 공통 형식 |
-| `score_version` | string | null | 점수 비율 버전 |
+| `route_recommendations` | object | — | `fastest`·`min_walk`·`fewest_transfers`·`less_crowded`·`accessible`마다 `status`, `candidate_id`, `reason`. 근거가 부족하면 `status=insufficient`와 `candidate_id=null` |
+| `recommended_candidate_id` | string | null | 화면에 표시할 혼잡 추천 후보 ID. `route_candidates[]`에 있는 유효 후보만 쓰며 비교 보류·동률·모의 응답·내부 카카오 동기 응답은 `null` |
+| `nearby_crowd_decision` | object | 생략 가능 | 실제 경로의 시설 우선 혼잡 판정. 비교를 보류해도 `insufficient`를 제공한다. 모의 응답과 내부 카카오 동기 응답에서는 생략한다. |
+| `score_version` | string | null | 시설 우선 응답과 모의 응답은 `null`. v2 요약을 읽을 때의 `crowd-v2`는 4-4절 참조 |
 | `is_mock` | boolean | 불가 | 모의 응답이면 true |
 | `notices[]` | array | 빈 배열 | 활성 공식 교통통제 제목·A07 경로와 통제 반영 여부 안내 |
 | `festival_id` · `travel_mode` | string | 불가 | 요청 값 그대로 |
 | `completed_valid_route` | boolean | 불가 | 검증된 경로가 실제로 담겼으면 true(`ready`일 때만) |
+
+**시설 우선 혼잡 판정 (`nearby_crowd_decision`)** — 축제 쪽 승하차 시설과 보행 연결을 확인하고 서울시 공식 구역 관측을 비교한다. 우회 시간은 최단 후보 대비 15분 및 30% 이내다. 과거 자료는 관측 범위를 밝혀 별도로 안내한다.
+
+| 필드 | 값과 조건 |
+|---|---|
+| `status` · `reason` | `recommended`(추천), `tied`(동률), `insufficient`(보류). `reason` 예시는 `lowest_level_then_duration`, `same_level_shorter_route`, `insufficient_connected_facilities`, `unsupported_region`, `nearby_timeout`, `insufficient_sync_time`, `decision_expired` |
+| `recommended_candidate_id` · `crowd_advantage` | 판정이 고른 ID 또는 `null`, 혼잡 근거에 따른 우위 여부는 boolean. 동률에도 후보 ID를 담을 수 있다. 이때 `crowd_advantage=false`, 최상위 추천 ID는 `null` |
+| `fastest_min` · `selection_basis` | 유효한 최단 후보의 소요 분. 유효 후보가 없으면 `null`, 비교 시작 전 보류면 생략 가능. 선택 근거는 있을 때만 `lower_crowd_level`·`duration_tiebreak`·`solo_quiet_official`·`crowd_zone_avoidance`·`historical_sdot_facility_point`·`historical_subway_onboard` 중 하나 |
+| `source` · `evidence_kind` | 관측 출처. 근거 종류는 `live_area`·`historical_estimate`·`partial`·`unavailable`. 유효성 재확인으로 판정을 다시 만들 때 `evidence_kind`는 생략 가능 |
+| `evaluations[]` | 후보별 `candidate_id`, `duration_min`, `facility`, `area_code`, `level`, `observed_at`, `reason`. 시설·구역·관측을 확인하지 못한 값은 `null`. 확인한 행은 `area_name`, `festival_walk_verified`, 보행·연결 진단 등을 함께 담을 수 있다. `level`은 `여유`·`보통`·`약간 붐빔`·`붐빔`. 비교 전 보류는 빈 배열 |
+| `diagnostics` · `timing_ms` | 시설·매핑·관측 수(`facility_count`·`mapped_count`·`observed_count`), 보행 확인 대상(`walk_targets`), 추가 호출 수(`walk_api_calls`·`transit_api_calls`), 보완 조회(`supplement_attempts`)와 단계별 시간(ms). 보류 시 처리 단계·오류 이유를 담을 수 있고 유효성 재확인 응답에서는 생략 가능 |
+| 근거 범위 · 유효 시간 | 해당할 때 `evidence_scope`, `observation_scope`, `historical_scopes[]`, `historical_notice`, `observed_until`, `sensor_distance_m`, 근거 충돌 정보(`evidence_conflict`·`conflicting_subway_candidate_id`), 관측 구역 요약(`observed_area_count`·`congested_area_ratio`·`mostly_congested`) 또는 회피 비율(`avoidance_ratio`)을 담는다. 신규 판정은 `decided_at`과 60초 뒤 `valid_until`을 담는다. |
+
+화면은 `route_recommendations.less_crowded.candidate_id`와 판정 안의 `recommended_candidate_id`를 후보에 연결한다. 비교 안내는 `selection_basis`(없으면 `reason`), 추천 후보의 `evaluations[]`, `crowd_advantage`를 읽는다.
 
 **처리 중 응답 필드 명세 (202)**
 
@@ -586,7 +604,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 |---|---|---|---|
 | `route_request_id` · `route_status`(`queued`·`processing`) | string | 불가 | |
 | `status_url` | string | 불가 | A05 주소 |
-| `route_access_token` | string | 불가 | 짧은 수명(10분) 조회 토큰. A05의 `X-Route-Access-Token` 헤더로 보냄 |
+| `route_access_token` | string | 내부 호출에서 생략 | 공개 A05의 `X-Route-Access-Token` 헤더로 보낸다. DB 모드 상태 조회 토큰은 접수 후 10분 유효하다. |
 | `retry_after_s` | int | 불가 | 다음 조회까지 기다릴 초 |
 | `is_mock` | boolean | 불가 | |
 
@@ -604,7 +622,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 }
 ```
 
-**정상 응답 예시 (200, ready)** — 수치·구간은 모양을 보이기 위한 **가상 값**이다(실호출 전, `is_mock: true`). 점수 비율이 미정이라 `score`는 `null`이다.
+**정상 응답 예시 (200, ready)** — 모의 응답에서 후보 세부 정보를 줄인 예시다.
 
 ```json
 {
@@ -612,22 +630,22 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
   "route_status": "ready",
   "direction": "return",
   "festival_id": "fst_000123",
-  "origin": { "name": "축제장 정문(축제 DB 좌표)", "lat": 37.0, "lng": 127.0 },
-  "destination": { "label": "서울역", "resolved_by": "kakao_place_search" },
+  "origin": { "type": "festival", "name": "축제장 정문", "lat": 37.0, "lng": 127.0 },
+  "destination": { "type": "place", "label": "서울역" },
   "travel_mode": "transit",
   "route_preference": "less_crowded",
   "route_candidates": [
     {
-      "candidate_id": "c1", "summary": "지하철 1회 환승",
+      "candidate_id": "c1", "summary": "지하철 1회 환승(모의)",
       "duration_min": 38, "distance_m": 9200, "walk_m": 650, "transfers": 1, "fare_krw": 1550,
-      "legs": [ { "mode": "walk", "duration_min": 6 }, { "mode": "subway", "line": "(가상)", "duration_min": 24 }, { "mode": "walk", "duration_min": 8 } ],
+      "service_running": true,
       "score": null,
       "area_evidence": {
-        "crowd_areas": [ { "area_code": "POI009", "congest_level": "보통", "observed_at": "…" } ],
+        "crowd_areas": [],
         "traffic_incidents": []
       },
       "mode_evidence": {
-        "bus_crowding": { "status": "unverified", "reason": "버스 혼잡을 확인하지 않았어요." }
+        "bus_crowding": { "status": "unverified", "reason": "모의 응답" }
       }
     }
   ],
@@ -639,8 +657,34 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
   "constraint_status": { "with_child": "not_verifiable", "control": "unverified" },
   "coverage": { "scope": "national", "region_code": "SEOUL", "supported": true },
   "score_version": null,
+  "recommended_candidate_id": null,
+  "route_recommendations": {
+    "fastest": { "status": "available", "candidate_id": "c1", "reason": "소요 시간이 가장 짧은 후보예요." },
+    "min_walk": { "status": "available", "candidate_id": "c1", "reason": "도보 거리가 가장 짧은 후보예요." },
+    "fewest_transfers": { "status": "available", "candidate_id": "c1", "reason": "환승 횟수가 가장 적은 후보예요." },
+    "less_crowded": { "status": "insufficient", "candidate_id": null, "reason": "축제 주변 혼잡을 비교할 근거가 부족해 추천을 보류했어요." },
+    "accessible": { "status": "insufficient", "candidate_id": null, "reason": "이동 편의 정보를 확인할 수 없어 추천을 보류했어요." }
+  },
   "is_mock": true,
   "notices": ["공식 교통통제 반영 여부를 확인하지 못했어요."]
+}
+```
+
+**시설 우선 응답 예시 (200, 발췌)**
+
+```json
+{
+  "score_version": null,
+  "recommended_candidate_id": "c2",
+  "nearby_crowd_decision": {
+    "status": "recommended",
+    "reason": "lowest_level_then_duration",
+    "fastest_min": 20,
+    "recommended_candidate_id": "c2",
+    "crowd_advantage": true,
+    "selection_basis": "lower_crowd_level",
+    "evidence_kind": "live_area"
+  }
 }
 ```
 
@@ -692,18 +736,22 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 4 | 요청 본문 | 없음 |
 | 5 | 검증·권한 | 형식 오류 422 · 토큰 없음 401 · 다른 요청의 토큰 403 · 없는 ID 404. DB 저장 모드(`ROUTE_STORE=db`)의 조회 토큰은 접수 후 10분 유효하며 만료 시 401이다. 기본 메모리 모드와 모의 모드는 별도의 시간 만료를 검사하지 않고, 서버 메모리에 해당 요청 기록이 남아 있는 동안 토큰 일치 여부를 검사한다([기록 17-3](evidence/api-db/API_구현_검증기록.md#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)) |
 | 6 | 정상 응답 | **200** — 요청 처리가 실패했어도 '조회'는 성공이므로 200. 실패는 `route_status`·`error`로 알림(수업 가이드 S29). 경로는 `ready`일 때만 `route_candidates`에 담음 |
-| 7 | 오류 응답 | 401 `UNAUTHORIZED` / 403 `FORBIDDEN` / 404 `ROUTE_REQUEST_NOT_FOUND`·`ROUTE_CANDIDATE_NOT_FOUND`(`ready` 응답 내 후보 없음) / 422 `VALIDATION_ERROR` |
+| 7 | 오류 응답 | 401 `UNAUTHORIZED` / 403 `FORBIDDEN` / 404 `ROUTE_REQUEST_NOT_FOUND`·`ROUTE_CANDIDATE_NOT_FOUND` / 409 `ROUTE_CONTROL_CHANGED`(카카오 후보 선택·혼잡 조회) / 410 `ROUTE_RESULT_EXPIRED`(카카오 후보 선택 또는 혼잡 조회 만료) / 422 `VALIDATION_ERROR` |
 | 8 | 실행 규칙 | 조회는 멱등이며 DB 모드는 조회 중 만료된 TMAP 본문을 정리할 수 있음. 폴링 간격 2초·최대 5회(초기값), 그 뒤엔 '확인 불가' 안내 |
 
 **선택 쿼리 (기본값 모두 `false`)** — 같은 조회 토큰 검사를 거친 뒤 적용한다.
 
 | 쿼리 | 쓰는 곳 | 동작 |
 |---|---|---|
-| `crowd_only=true` | 귀갓길 화면의 혼잡 결과 다시 받기 | 실제 경로(`ROUTE_PROVIDER=real`)에서만 쓴다. 경로를 다시 만들지 않고 `route_request_id`·`route_status`·`crowd_status`와 혼잡 요약만 돌려준다. 혼잡 결과가 만료되면 410 `ROUTE_RESULT_EXPIRED`, 통제 정보가 바뀌었으면 409 `ROUTE_CONTROL_CHANGED` |
-| `subway_only=true` | 선택한 후보의 지하철 참고 정보만 받기 | `candidate_id`와 함께 보내고 `ready`일 때 적용한다. `subway_onboard_reference`·`traffic_incidents_reference`·`observation_decision`만 담은 짧은 응답을 돌려준다. 후보가 없으면 404 `ROUTE_CANDIDATE_NOT_FOUND` |
+| `crowd_only=true` | 귀갓길 화면의 혼잡 결과 다시 받기 | 실제 경로에서 `route_request_id`·`route_status`·`crowd_status`를 반환한다. 저장된 TMAP v2 혼잡 요약이 있으면 함께 돌려준다. 유효한 카카오 후보는 `crowd_status=expired`만 제공한다. 조회할 혼잡 결과가 만료되면 410, 통제가 바뀌었으면 409 |
+| `subway_only=true` | 선택한 후보의 지하철 참고 정보만 받기 | `candidate_id`와 함께 보내고 `ready`일 때 적용한다. `route_request_id`·`route_status`·`is_mock`과 `subway_onboard_reference`·`traffic_incidents_reference`·`observation_decision`을 반환한다. 카카오의 `observation_decision`은 `null` |
 | `multisource_experiment=true` | 개발용 혼잡 자료 비교 실험 | `candidate_id`가 있고 `ready`이며, `APP_ENV`가 `prod`가 아니고 `ROUTE_MULTISOURCE_EXPERIMENT_ENABLED=true`일 때만 응답에 `multisource_experiment`를 붙인다. 조건이 맞지 않으면 무시한다 |
 
 실제 경로의 메모리 모드에서 경로 결과의 60초 보관 시간은 조회 토큰 유효기간과 별개다. 토큰으로 A05를 호출해도 결과가 만료되어 `ROUTE_RESULT_EXPIRED`가 나올 수 있으며, 서버 재시작으로 요청 기록이 사라지면 조회할 수 없다.
+
+**카카오 후보 선택** — A04의 동기 `ready`를 받은 화면은 같은 요청 ID·조회 토큰·`candidate_id`로 A05를 호출한다. 같은 API 프로세스의 후보 요약을 60초 동안 사용하고 만료 즉시 삭제한다. 토큰이 없으면 401, 다른 토큰이면 403, 올바른 토큰으로 만료된 후보를 선택하면 410 `ROUTE_RESULT_EXPIRED`다. `candidate_id` 없는 상태 조회는 `unavailable`·`ROUTE_SECONDARY_SYNC_ONLY`를 반환한다.
+
+카카오 선택 응답은 `route_request_id`, `route_status=ready`, `direction`, `festival_id`, `provider=kakao`, `provider_tier=secondary`, `is_mock=false`, `route_candidates[]`를 반환한다. 후보는 ID·요약·소요 시간·거리·도보 범위·환승·요금·운행 여부와 구간의 수단·노선·시간·거리, 확인 가능한 지하철 승차 참고 정보를 담는다. 공급원 원문·정류장 원본 좌표·경로선은 제외한다. 선택한 후보에 승차·혼잡 근거를 붙이며, 공개 자료로 확인한 승하차 연결점은 `access_connection_points`에 둘 수 있다.
 
 **A06 워커 내부 조회** — `X-Assistant-Internal-Token`·`X-Assistant-Run-ID`·`X-Assistant-Conversation-ID`로 유효한 실행을 확인한다. 해당 작업이 만든 귀가 경로 또는 A06 접수에서 승인한 `context.route_request_id`만 조회할 수 있다. 서버가 조회에 필요한 경로 토큰을 내부에서 처리하며 워커 응답에는 넣지 않는다. 내부 조회는 DB·메모리·모의 모드에서 최초 접수 10분이 지나면 401 `UNAUTHORIZED`다.
 
@@ -731,7 +779,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `completed_valid_route` | boolean | 불가 | 항상 | 검증된 경로가 `route_candidates`에 실제로 담겼을 때만 true | 계산값(`route_results` 있음 + 검증 통과) |
 | `retry_after_s` | int | — | `queued`·`processing` | 다음 조회까지 기다릴 초(초기값 2초) | 없음(설정값) |
 | `direction`·`festival_id`·`travel_mode`·`route_preference` | string | 불가 | `ready` | 요청 값 그대로 | `route_requests` |
-| `route_candidates[]` | array | 빈 배열 가능 | `ready` | 4-3절 정상 응답 필드와 같은 모양 | `route_results.candidates` (카카오는 저장 안 함 → 6-7절 규칙) |
+| `route_candidates[]` | array | 빈 배열 가능 | `ready` | TMAP·모의 경로는 4-3절과 같은 모양. 카카오 선택 조회는 위 후보 요약 | `route_results.candidates` 또는 서버 메모리 |
 | `provider`·`provider_tier`·`queried_at` | string | 불가 | `ready` | 실제로 답한 공급원·순위·조회 시각 | `route_results` |
 | `verification_status`·`constraint_status` | string·object | 불가 | `ready` | 4-3절과 같음 | `route_results.validation_status` · `route_results.evidence` |
 | `error` | object | — | `unavailable`·`rejected`·`timed_out` | `{code, message, retryable}` — `ROUTE_UPSTREAM_ERROR`·`ROUTE_QUOTA_EXCEEDED`·`ROUTE_OVERLOADED`·`ROUTE_TIMEOUT`·`ROUTE_SECONDARY_SYNC_ONLY`·`ROUTE_PROVIDER_UNVERIFIED`·`ROUTE_RESULT_EXPIRED`·`ROUTE_NO_RESULT` | `route_requests.error_code` |
@@ -739,12 +787,21 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `is_mock` | boolean | 불가 | 항상 | 모의 응답이면 true | `route_results.is_mock` |
 | `updated_at` | string | 불가 | 항상 | 상태가 마지막으로 바뀐 시각 | 계산값 `completed_at` → `started_at` → `submitted_at` 중 처음 값 |
 
+**혼잡 응답 구조**
+
+| 응답 | 시설 판정·추천 | v2 필드 |
+|---|---|---|
+| A04 공개 동기 `ready`, A05 TMAP `ready` | 저장 또는 보관 중인 `nearby_crowd_decision`을 4-3절 형식으로 전달하고 `recommended_candidate_id`와 `route_recommendations`를 제공한다. 유효한 판정이 없으면 최상위 추천 ID는 `null` | 시설 우선 판정은 `score_version=null`이며 v2 비교 필드를 생성하지 않는다. |
+| A05 DB의 TMAP `ready`에 저장된 v2 요약이 있는 경우 | `nearby_crowd_decision`은 보관된 판정이 있을 때만 제공한다. v2 점수로 시설 추천 후보를 만들지 않는다. | `score_version=crowd-v2`, `crowd_comparison_status`(`compared`·`insufficient`), `crowd_comparison_reason`, `crowd_evidence_kind`, `ranked_comparable_candidate_ids[]`, `comparison_scope`, `excluded_candidates[]`, `crowd_collection_diagnostics`, `observation_decision`, `crowd_decision`, 후보별 `crowd_evidence_v2` |
+| A05 카카오 후보 선택 | A04에서 제공한 혼잡 판정·추천 ID는 선택 응답에 담지 않는다. | `crowd_status=expired`와 `score_version=crowd-v2`만 제공한다. v2 비교 근거는 생략한다. |
+| 모의 A04/A05 `ready` | `route_recommendations`를 제공하고 `recommended_candidate_id=null` | `score_version=null` |
+
 **동작 규칙** — `candidate_id`가 있고 상태가 `ready`일 때 선택한 후보의 차내 혼잡을 응답에 붙인다. 기존 경로 토큰 검사를 통과한 요청에 적용한다. `BUS_CROWD_PROVIDER=mock`이 기본이며 `real`은 `DATA_GO_KR_SERVICE_KEY`로 조회한다. 외부 조회는 버스 구간당 전체 3초 이내에 끝내며, 결과를 서버 메모리에서 60초 재사용한다.
 
 | 선택한 후보의 필드 | 타입 | 설명 |
 |---|---|---|
-| `mode_evidence.bus_crowding.status` | string | `available`은 유효한 관측이 있는 경우. 검증 정보 부족·중복·공급원 실패는 `unknown`, 카카오맵·버스 구간 없음·서울 범위 밖은 `unsupported` |
-| `mode_evidence.bus_crowding.source`·`is_mock` | string·boolean | 공급원 구분 `mock` 또는 `seoul_bus_15000314`와 모의 여부. 구간 정보가 있는 응답에 포함 |
+| `mode_evidence.bus_crowding.status` | string | `available`은 유효한 관측이 있는 경우. 확인 불가 시 `unknown`, 버스 구간 없음·서울 범위 밖은 `unsupported`. 카카오는 BIS 식별을 마친 구간에서 확인한다. |
+| `mode_evidence.bus_crowding.source`·`is_mock` | string·boolean | 공급원 `mock`·`seoul_bus_15000314`·`seoul_bus_bis_verified`와 모의 여부. 구간 정보가 있는 응답에 포함 |
 | `mode_evidence.bus_crowding.legs[]` | array | 버스 구간별 0부터 시작하는 `leg_index`, `status`, 유효한 혼잡 값이 있으면 `arrivals[]`. 도착 순서 `arrival_order`는 1 또는 2이며 `crowding`은 `여유`·`보통`·`혼잡` |
 
 **승차 정보** — `route_status=ready`이고 `candidate_id`를 보낸 A05에서 선택한 후보에만 `mode_evidence.boarding_info`를 담는다. 선택한 시점에 조회하며 경로 저장 결과에는 포함하지 않는다.
@@ -766,7 +823,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `legs[].last_service.departures[].departs_at`·`next_day` | string·boolean | KST `HH:MM`. 운행일 다음 날 시각이면 `next_day: true`. 공급원이 24시 이상으로 표기한 시각은 `00:46`처럼 변환 |
 | `legs[].last_service.departures[].destination` | string 또는 null | 지하철은 공급원 종착역명. 버스는 null |
 
-- 버스는 기존 혼잡 조회가 확정한 승차 정류장 행의 `busType1/2`·`isLast1/2`를 사용한다. 혼잡 값이 비어 있어도 승차 정보는 채운다. 승차 정류장 행을 확정하면 `available`, 확인에 실패하면 `unknown`, 서울 범위 밖·카카오맵은 `unsupported`다.
+- 버스는 확인된 승차 정류장 행의 `busType1/2`·`isLast1/2`를 사용한다. 카카오는 BIS 식별 결과로 승차 정류장과 노선을 맞춘다. 혼잡 값이 비어 있어도 승차 정보는 채운다. 승차 정류장 행을 확정하면 `available`, 확인에 실패하면 `unknown`, 서울 범위 밖은 `unsupported`다.
 - 지하철은 `TRANSIT_PROVIDER=real` 및 `SEOUL_SUBWAY_API_KEY` 설정 시 A26과 같은 승차역 캐시(30초)를 사용한다. 선택 후보의 고유 승차역을 한 번씩 조회하고, `subwayId`가 노선과 일치하며 `trainLineNm`의 다음 역 방면이 같은 열차를 도착 순서대로 최대 두 개 제공한다. 키 없음·노선 불명·일치 행 없음·조회 실패·시간 초과는 해당 구간을 `unknown`으로 반환한다.
 - 카카오 지하철은 승차역 좌표가 유효하면 그 좌표를 사용한다. 좌표가 없거나 유효하지 않으면 공식 역 목록에서 정규화한 역 이름으로 찾고, 같은 이름의 역이 서울 지원 범위 안팎으로 갈릴 때만 노선이 일치하는 역으로 좁힌다. 범위 안팎을 확정할 수 없으면 승차·막차 모두 `unknown`, 범위 밖으로 확인하면 모두 `unsupported`로 반환한다.
 - 버스 공급원이 `mock`이거나 미설정이면 1번 버스 `bus_type: "low_floor"`·`is_last: false`를 제공한다. 지하철은 A26과 동일하게 `TRANSIT_PROVIDER`가 `real` 이외의 값(빈 값·미설정 포함)이면 1번 지하철 `is_last: false`를 제공한다. 모의 경로 후보에도 선택 시 같은 고정값을 제공한다.
@@ -1848,10 +1905,10 @@ HTTP 202
   → Supervisor: 의도 = 귀가, 필요한 값 확인(festival_id, 목적지)
       ├─ 축제가 정해지지 않았으면 search_festivals → (첫 결과 선택 등)
       ├─ 장소를 모르면 get_festival
-  → Route: request_return_route
-      ├─ ready → 코드 검증(출처·시각·조건) + 경로 근거(혼잡 구역·교통 돌발) → Supervisor가 답변 통합
-      └─ queued/processing → get_route_request_status(폴링 상한 있음) → ready/unavailable
-  → 답변: 경로 + provider + queried_at + 확인 못 한 조건 + 미지원 데이터 표시
+  → Route: request_return_route (내부 A04, 토큰 없음)
+      ├─ 200 카카오 ready → 완료 여부·요청 ID·공급원·조회 시각을 받아 답변에 사용
+      └─ 202 queued/processing → 내부 A05 조회(폴링 상한 있음) → 상태·오류 또는 완료 요약
+  → 답변: 조회 상태·출처·화면 이동용 요청 ID (후보 본문은 에이전트에 전달하지 않음)
 ```
 
 **길찾기 공급원 전환 (어댑터 안, 코드가 처리)**
@@ -1872,8 +1929,11 @@ Route Query Service → 1차 TMAP 대중교통 어댑터 (제한 5초, 출발·�
 - **막차:** TMAP 응답의 `service`(1 운행 중 / 0 운행 종료)로 `service_running`을 정한다. **구간마다 대표 노선 `service`와 대체 노선 `lane[].service` 중 하나라도 1이면 그 구간은 운행 중**으로 보고, 응답 `legs[].line`에 확인된 운행 중 노선 이름(lane 포함, 예: '수도권1호선(급행)')을 보여 준다. 모두 0인 구간이 있으면 `notices`에 '운행이 끝난 구간이 있어요'를 넣는다. **그런 구간이 있는 후보는 유효 경로로 세지 않는다** — 남은 후보가 없으면 `route_status=unavailable`, `ROUTE_NO_RESULT`('지금은 대중교통으로 갈 수 없어요'), `completed_valid_route=false`. 운행 정보가 없는 공급원(카카오)은 `service_running: null`로 두고 '막차 확인 불가'를 표시한다.
  - **운행 종료 처리:** TMAP 후보가 모두 운행 종료로 제외되면 카카오로 전환하지 않고 HTTP 200, `unavailable`, `ROUTE_NO_RESULT`, `retryable=false`로 반환한다. TMAP 운행 정보가 누락되거나 해석할 수 없으면 종료가 확인된 구간이 없는 후보를 유지하고 `service_running=null`로 표시한다. 대체 노선 키·노선명의 원본 필드는 [SPEC P13](../../backend/Doc/route-providers/SPEC.md#p13-tmap-후보-판정)에 확인 필요로 기록했다.
 - **TMAP 약관 — 받은 데이터는 저장 후 24시간 넘게 쓸 수 없음:** 경로 캐시는 서버 메모리에서만 60초 유지한다(`valid_until`). DB 모드는 조회 후 기본 23시간 이상 된 TMAP 요약을 시간당 작업으로 정리해 정상 실행 시 본문을 최대 24시간 보관한다. 7일 논리 백업(SK 회신 없이 적용하는 확정 기준)은 013까지 적용 후 [백업 실행기](db/backup_long_term.sh)로 만들며, 공급원 원본·후보 상세를 담을 수 있는 `route_results`의 데이터 전체를 제외한다. `route_requests`에는 결과의 조회 시각·공급원·본문 삭제 시각과 요청 상태·오류 코드를 보존한다([기록 17-3](evidence/api-db/API_구현_검증기록.md#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)절, DB 설계서 7-0 ④). Redis 장소 라벨 연결은 후속 작업이다. 원본 JSON 근거 파일도 24시간 안에 필드만 확인하고 지우며, 제출용 근거는 합성 예시와 메타데이터로 남긴다.
-- **카카오맵 결과는 A04의 동기 응답(3초 안)에서만 전달한다.** 카카오 개발자 답변상 임시 캐싱도 허용되지 않아, 이미 202로 접수한 요청의 결과를 나중에 A05로 돌려줄 수 없다. 그래서 202 이후 1차(TMAP)가 실패하면 A05는 `route_status=unavailable`, 오류 `ROUTE_SECONDARY_SYNC_ONLY`('다시 조회해 주세요')로 답하고 사용자가 새로 요청하면 2차를 동기로 부른다. **이 문제가 풀리기 전에는 2차 공급원을 쓴 비동기 복구를 '복구 완료'로 세지 않는다**.
-- **카카오맵 응답은 저장·캐시하지 않는다** — **카카오 공식 답변(데브톡 6/29): 다른 회사 지도 위 표시는 가능, 단 실시간 호출만·저장 불가.** 011 DB 모드에서는 `route_requests`의 상태와 오류 코드만 기록하고 `route_results` 행은 만들지 않는다(DB 설계서 6-1). 카카오 장소 검색 결과(이름·좌표)도 같은 규칙 — 목적지 라벨 `route:label`에는 **사용자가 입력한 문자열만** 넣는다.
+- TMAP 동기 대기는 3초다. 전환 가능한 TMAP 실패를 그 안에 확인하면 카카오를 1회 호출하며, 전환한 요청의 동기 대기는 **요청 시작부터 8초**다. 요청 전체 처리 상한은 10초다. 호출 자체의 제한은 TMAP 5초·카카오 3초다.
+- 전환 가능한 TMAP 실패가 202 뒤에 확인되면 카카오를 호출하지 않으며 A05는 `unavailable`·`ROUTE_SECONDARY_SYNC_ONLY`를 반환한다. 202 전에 호출한 카카오의 결과가 동기 응답에 들어가지 못한 경우에도 경로는 A05에 제공하지 않는다. 카카오 호출이 동기 창에서 시간 초과하면 그 상태를 A04의 200 또는 접수 후 A05로 알린다. 늦게 끝난 TMAP 성공은 A05에서 조회할 수 있다. 입력 오류·너무 가까운 구간·TMAP 전 후보 운행 종료는 공급원 전환 없이 해당 오류로 끝난다.
+- 카카오 경로 본문은 A04·A25의 동기 `ready`에서 제공한다. A04 공개 응답에 한해 같은 요청의 후보 선택을 A05로 60초 동안 지원한다. 다시 검색하려면 새 `request_id`를 사용한다. 카카오의 비동기 종료는 복구 완료로 세지 않는다.
+- 카카오 응답 원문과 가공 데이터는 DB·Redis·로그·큐에 남기거나 다른 요청이나 이용자에게 재사용하지 않는다. 동기 귀가의 같은 요청에서 후보를 선택할 수 있도록 응답 요약만 해당 서버 프로세스 메모리에 60초 두고 만료 즉시 삭제한다. DB 모드는 `route_requests`의 상태와 오류 코드를 기록하고 `route_results` 행을 만들지 않는다. [카카오 데브톡 답변 151736](https://devtalk.kakao.com/t/api/151736/2) · [DB 설계서 7-0](DB_스키마_설계서.md#7-0-보존-기간만료-통합표-단일-기준)
+- 카카오 장소 검색 결과의 이름·좌표는 저장하지 않는다. 목적지 라벨에는 사용자가 입력한 문자열만 쓴다.
 - TMAP 1차는 정류장 ID·좌표와 출발·도착 도보 구간, 출발 시각(`searchDttm`)을 제공한다. Free 하루 10건(오류 포함)을 유지하고, 한도 도달 시 카카오 2차(하루 1,000건)를 사용한다. 부하 시험은 모의 응답을 사용한다.
 
 
@@ -3356,7 +3416,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | 축제 장소 좌표 | 축제 상세·지도·귀가 출발 | 공개 정보 그대로 | 모두 | 그대로 | — |
 | **사용자 출발·도착 장소**(검색어·좌표) | 귀가·가는 길(A04·A25)만 | 카카오 장소 검색(검색어)·TMAP/카카오 경로(좌표)는 요청 처리 중에만 전달 | 요청한 본인(A05 조회 토큰, 로그인 여부 공통) | `ROUTE_PROVIDER=real`에서 메모리 원문은 TMAP 캐시가 만료될 때 또는 카카오·실패 처리 종료 때 정리([기록 17-3](evidence/api-db/API_구현_검증기록.md#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)). DB에는 장소 **HMAC 해시**만(009). Redis 라벨 보존은 24시간으로 확정했고 연동은 후속이다. 서버 로그는 경로 템플릿·`X-Request-ID`·`route_request_id`·HTTP/처리 상태, 공급원 호출 로그는 공급원·HTTP 상태를 기록 | 원문 좌표·검색어를 로그·DB·모델 프롬프트 기록에 남기지 않음, 다른 기능(추천·동행)에 재사용하지 않음 |
 | 경로 결과(TMAP) | A04·A05 | — | 본인 | 메모리 캐시 60초. DB 후보 요약은 기본 23시간 기준으로 시간당 정리(정상 실행 시 최대 24시간 보관). 정리 작업 운영 예약·감시는 후속 | 만료 후보 제공 |
-| 경로 결과(카카오) | A04 동기 응답 | — | 본인 | **아무 데도 안 남김** | 캐시·재전달 |
+| 경로 결과(카카오) | A04·A25 동기 응답 및 같은 A04 요청의 후보 선택 | — | 본인(후보 선택은 조회 토큰 확인) | 후보 선택 요약만 서버 메모리에 60초 보관 후 즉시 삭제 | 원문·가공 데이터의 DB·Redis·로그 저장, 다른 요청·이용자에게 재사용 금지. [카카오 데브톡 답변 151736](https://devtalk.kakao.com/t/api/151736/2) |
 | 챗봇 질문(A06) | AI 질문 | 에이전트: 질문 문장 + 선택한 `festival_id` | 본인 | 마스킹한 질문(전화·이메일·주소·주민등록번호 및 외국인등록번호, DB 설계서 7-0) | 동행 채팅 원문·다른 사용자 정보를 프롬프트에 넣지 않음 |
 | 동행 채팅 원문 | 채팅방 참여자 간 전달 | **에이전트·LLM에 넘기지 않음** | 참여자. 관리자(A77)는 신고된 메시지 1건만, 방 신고는 방 정보·사유만 | DB 보존 규칙(동행 종료 3일, DB 설계서 7-0) | 모델·로그로 전달 |
 | 가입 정보(출생연도·성별) | 동행 신청 확인 | `app_applicant_profile`(글 작성자만) | 동행 글 작성자 | DB | 에이전트·추천에 원문 전달 |
@@ -3370,7 +3430,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | 장치 | 설정(초안) | 이유 |
 |---|---|---|
 | 작업 풀 분리 | 귀가 조회 처리와 축제 검색·상세를 서로 다른 동시성 한도로 처리 | 귀가 부하가 검색을 멈추지 않게 (FR-H18, BFCL NLD-06) |
-| 타임아웃 | 길찾기 어댑터 TMAP 5초·카카오 3초 · 그 밖의 외부 데이터 3초 · **도구 호출 5초(`TOOL_TIMEOUT`, 공통 실행기 기본값 — A04는 3초 안에 200 또는 202로 답함)** · **에이전트 실행(A06) 시도 1회 30초, 재시도 1회 포함 최대 65초** | 무한 대기 방지 |
+| 타임아웃 | 길찾기 어댑터 TMAP 5초·카카오 3초 · A04 동기 대기 TMAP 3초·카카오 전환 시 요청 시작부터 8초 · A04 전체 처리·화면 요청·워커 길찾기 도구 10초 · 그 밖의 외부 데이터 3초 · 공통 도구 실행기 기본 5초(`TOOL_TIMEOUT`) · A06 실행 시도 1회 30초, 재시도 포함 최대 65초 | 8-4절 |
 | 재시도 | 일시적 오류(시간 초과·429·5xx)만 최대 1회, **1초 뒤**(429는 `Retry-After`), 같은 멱등 키 | 무제한 재시도 금지 (FR-H02) |
 | 요청 수 제한 | 귀가·가는 길 요청 IP·세션당 분당 10회, 챗봇 분당 10회(초기값, 8-4 ⑤) | 외부 쿼터·비용 보호 |
 | **길찾기 일일 한도** | TMAP Free 10건(오류 포함) 도달 시 카카오 2차(하루 1,000건). 하루 비용 상한 0원. **80%: 운영 경고 + 그 공급원으로 보내는 우회 조치(`fallback_provider_switch`) 원복. 100%: 그 공급원 호출 중지**(양쪽 소진 시 `ROUTE_QUOTA_EXCEEDED`). 카운터의 현재 저장 위치와 설정 기준은 8-4 ⑤ 참조 | 확정 |
@@ -3395,11 +3455,12 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 
 | 설정 키 | 값 | 쓰는 곳 | 이유 | 상태 |
 | --- | --- | --- | --- | --- |
-| `ROUTE_SYNC_WAIT_S` | 3초 | A04 동기 대기(넘으면 202) | 화면이 오래 멈추지 않게. 카카오(2차)는 이 안에서만 전달(6-7절) | 초기값 |
-| `ROUTE_TOTAL_TIMEOUT_S` | 10초 | A04/A05 전체 처리(넘으면 `timed_out`) | 요청 전체 상한. 카카오 응답 전달은 동기 3초 안 | 초기값 |
+| `_SYNC_WAIT_S` | 3초 | A04·A25 TMAP 동기 대기 | 이 안에 전환 실패 사유가 확인되면 카카오 동기 창을 적용한다. 동기 대기를 넘으면 202 | 코드 값 |
+| `_KAKAO_SYNC_WAIT_S` | 8초 | A04·A25 카카오 2차 동기 대기 | 요청 시작부터 잰다(6-7절) | 코드 값 |
+| `_REQUEST_LIMIT_S` | 10초 | A04·A25 길찾기 전체 처리 | 초과 시 `timed_out`. 202 뒤 처리 상태는 상태 조회에서 확인 | 코드 값 |
 | `ROUTE_ADAPTER_TIMEOUT_S`(통합 설정 예정) | TMAP 5초·카카오 3초 | 길찾기 1회 호출 | TMAP 실측 평균 응답 273ms·처리 314ms(4건) — 여유 크게 둠, 부하 시험은 모의라 W36에서 다시 봄 | 초기값 |
 | `EXT_DATA_TIMEOUT_S` | 3초 | 날씨·도착·돌발·혼잡 호출 | 부가 정보라 짧게 | 초기값 |
-| `TOOL_TIMEOUT_S` | 5초 | 에이전트 도구 1회(`TOOL_TIMEOUT`) | 공통 도구 실행기 기본값(`backend/agents/tools`). A04는 동기 대기 3초 뒤 202로 답하므로 5초 안에 끝남 | 초기값 |
+| 도구 호출 제한 | 기본 5초, 워커 길찾기 10초 | 에이전트 도구 1회(`TOOL_TIMEOUT`) | A06 워커는 내부 A04·A05에 10초를 적용한다. 화면도 A04 요청에 10초를 적용한다. | 코드 값 |
 | `AGENT_RUN_SOFT_LIMIT_S` | 30초 | A06 작업 1건(넘으면 `failed`) | 챗봇 답변은 짧아야 함 | 초기값 |
 | `AGENT_RUN_HARD_LIMIT_S` | 40초 | 워커 강제 종료 | soft + 10초 | 초기값 |
 | `INGEST_SCHEDULE` | 매일 06:00 (KST) | 축제 정기 수집(A23 이력) | TourAPI 하루 갱신이면 충분 | 실행기 구현 완료 |
@@ -3436,7 +3497,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 
 | 설정 키 | 값 | 쓰는 곳 | 상태 |
 | --- | --- | --- | --- |
-| `ROUTE_CACHE_TTL_S` | 60초 | TMAP 서버 메모리 캐시(`valid_until`), `valid_cache_serve` | 확정 |
+| `_CACHE_TTL_S` | 60초 | TMAP 서버 메모리 캐시(`valid_until`), `valid_cache_serve`. 카카오는 같은 A04 요청의 후보 선택 요약을 이 시간 동안 유지하고 만료 즉시 삭제 | 코드 값 |
 | `EXT_CACHE_TTL_S.arrival` | 30초 | 지하철·버스 도착 | 초기값 |
 | `EXT_CACHE_TTL_S.incident`·`.crowd`·`.bike` | 60초 | 돌발·혼잡·자전거 | 초기값 |
 | `EXT_CACHE_TTL_S.weather` | 600초 | 기상청 | 초기값 |

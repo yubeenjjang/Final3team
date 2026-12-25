@@ -10,13 +10,15 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from threading import Barrier, Event
+from types import SimpleNamespace
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Client, MockTransport, Request, Response
 
+from api.errors import ApiError
 from api.main import app
 from api.providers.kakao import KakaoClient
 from api.providers.quota import QuotaProvider
@@ -31,7 +33,7 @@ from api.providers.route_base import (
 )
 from api.providers.tmap import TmapClient
 from api.schemas.routes import ReturnRouteRequest, VisitRouteRequest
-from api.services import real_routes
+from api.services import real_routes, route_nearby_crowd, seoul_crowd
 from . import FIXTURES, QUERY, TEST_KEY
 
 _RETURN = "/api/v1/routes/return"
@@ -189,38 +191,41 @@ def test_route_lookup_preserves_outcome_when_status_recording_fails(monkeypatch,
     assert caplog.messages == ["경로 공급원 호출 상태 기록에 실패했습니다."]
 
 
-def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: Routes) -> None:
+def test_P9_primary_preserves_response_shape_and_ignores_mock_scenario(routes: Routes, monkeypatch) -> None:
+    _synthetic_nearby_facilities(monkeypatch)
+    citydata = _synthetic_citydata(monkeypatch, level_by_area={"SYN1": "여유"})
     ready = _body(routes.client.post(_RETURN, json=_BODY, headers={"X-Mock-Scenario": "overloaded"}), 200)
     assert set(ready) == {
         "route_request_id", "route_status", "direction", "festival_id", "origin",
         "destination", "travel_mode", "route_preference", "route_candidates", "provider", "provider_tier",
         "queried_at", "verification_status", "completed_valid_route", "constraint_status", "coverage",
         "route_recommendations",
-        "score_version", "notices", "is_mock",
-        "crowd_comparison_status", "recommended_candidate_id",
-        "ranked_comparable_candidate_ids", "comparison_scope", "excluded_candidates", "crowd_comparison_reason",
-        "crowd_evidence_kind", "crowd_collection_diagnostics", "observation_decision", "crowd_decision",
-            "crowd_status",
+        "score_version", "notices", "is_mock", "nearby_crowd_decision", "recommended_candidate_id",
     }
     assert ready["provider"] == "tmap"
     assert ready["provider_tier"] == "primary"
     assert ready["route_status"] == "ready"
     assert ready["completed_valid_route"] is True
-    assert ready["score_version"] == "crowd-v2"
-    decision = ready["crowd_decision"]
-    assert decision["schema_version"] == "crowd-d-v1"
-    assert decision["crowd_recommendation_mode"] == "insufficient_observation"
-    assert decision["selected_candidate_id"] is None
-    assert decision["whole_route_crowding_claim"] is False
-    assert decision["operational_recommendation_unchanged"] is True
-    assert ready["crowd_comparison_status"] == "insufficient"
-    assert ready["recommended_candidate_id"] is None
+    assert ready["score_version"] is None
+    decision = ready["nearby_crowd_decision"]
+    assert decision["status"] == "insufficient"
+    assert decision["reason"] == "insufficient_connected_facilities"
+    assert decision["evidence_kind"] == "unavailable"
+    assert decision["recommended_candidate_id"] is ready["recommended_candidate_id"] is None
+    assert decision["crowd_advantage"] is False
+    assert "selection_basis" not in decision
+    assert decision["diagnostics"]["observed_count"] == 0
+    assert [(row["candidate_id"], row["level"], row["reason"]) for row in decision["evaluations"]] == [
+        ("c1", None, "festival_walk_unverified"),
+    ]
+    assert ready["route_recommendations"]["less_crowded"]["status"] == "insufficient"
     assert set(ready["route_recommendations"]) == {
         "fastest", "min_walk", "fewest_transfers", "less_crowded", "accessible",
     }
     assert ready["destination"] == {"type": "place", "label": "37.5,126.9"}
     assert routes.tmap.queries == [RouteQuery((37.5759, 126.9768), (37.5, 126.9), routes.clock.now, "first")]
     assert routes.quota.calls == ["tmap"]
+    citydata.assert_not_called()
     assert routes.client.get("/api/v1/health").headers["X-Mock"] == "true"
 
 
@@ -585,97 +590,360 @@ def test_P11_secondary_response_is_only_available_on_sync_post(routes: Routes) -
     assert len(routes.kakao.queries) == 1
 
 
-def test_P11_kakao_crowd_timeout_keeps_route_without_persisted_followup(routes: Routes, monkeypatch: pytest.MonkeyPatch) -> None:
-    routes.tmap.error = "temporary"
+def test_failed_request_rejects_changed_body_and_new_id_requeries(routes: Routes) -> None:
+    routes.tmap.error = routes.kakao.error = "temporary"
+    failed = _body(routes.client.post(_RETURN, json=_BODY), 200)
+    assert failed["route_status"] == "unavailable"
+    assert failed["error"]["code"] == "ROUTE_UPSTREAM_ERROR"
+    assert len(routes.tmap.queries) == len(routes.kakao.queries) == 1
 
-    async def slow_crowd(record, source, **kwargs):
-        await asyncio.sleep(8.2)
-        return {"crowd_decision": {"schema_version": "crowd-d-v1",
-                                   "crowd_recommendation_mode": "insufficient_observation"}}
+    changed = {**_BODY, "travel_mode": "walk"}
+    conflict = _body(routes.client.post(_RETURN, json=changed), 409)
+    assert conflict["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert len(routes.tmap.queries) == len(routes.kakao.queries) == 1
 
-    monkeypatch.setattr(routes.service, "_collect_crowd_v2", slow_crowd)
-    started = time.monotonic()
-    response = routes.client.post(_RETURN, json={**_BODY, "request_id": "crowd-followup"})
-    elapsed = time.monotonic() - started
-    assert response.status_code == 200
-    assert elapsed < 8.0
-    ready = response.json()
-    assert ready["provider"] == "kakao" and ready["crowd_status"] == "expired"
-    assert "crowd_decision" not in ready
-    token = response.headers[_TOKEN]
-    url = f"{_RETURN}/{ready['route_request_id']}?crowd_only=true"
+    fresh = _body(routes.client.post(_RETURN, json={**_BODY, "request_id": "new-route-request"}), 200)
+    assert fresh["route_request_id"] != failed["route_request_id"]
+    assert len(routes.tmap.queries) == len(routes.kakao.queries) == 2
+
+
+def _synthetic_nearby_facilities(monkeypatch, *, area_count=2):
+    # Synthetic geography isolates discovery/mapping while keeping collection and selection real.
+    facilities = [
+        {"facility_id": f"c{i}", "lat": 37.5, "lng": 126.9 + i / 1000}
+        for i in range(1, area_count + 1)
+    ]
+    monkeypatch.setattr(route_nearby_crowd, "nearby_facilities",
+                        lambda *_: {"subway": facilities, "bus": []})
+    monkeypatch.setattr(route_nearby_crowd, "_map_facilities", lambda points: [
+        ((SimpleNamespace(code=f"SYN{i}", name=f"Synthetic area {i}"),), 0, None)
+        for i, _ in enumerate(points, 1)
+    ])
+    monkeypatch.setattr(route_nearby_crowd, "identify_facility", lambda candidate, *_: {
+        "status": "identified", "mode": "subway", "facility_id": candidate["candidate_id"],
+    })
+    monkeypatch.setattr(route_nearby_crowd, "festival_walk_failure", lambda *_: None)
+
+
+def _synthetic_citydata(monkeypatch, *, level_by_area):
+    async def get_area(area):
+        level = level_by_area.get(area.code)
+        if level is None:
+            return None
+        return SimpleNamespace(area_code=area.code, status="ok", data=SimpleNamespace(
+            observed_at=datetime.now(KST), congest_level=level, population_min=100, population_max=200,
+        ))
+
+    fetch = AsyncMock(side_effect=get_area)
+    monkeypatch.setattr(seoul_crowd, "get_service", lambda: SimpleNamespace(get_area=fetch))
+    return fetch
+
+
+def _interrupt_nearby_collection(monkeypatch):
+    from api.services import route_station_population
+
+    # Cancel at the request deadline after the engine has assembled a temporary evaluation.
+    async def collect(candidates, *args, diagnostics, **kwargs):
+        diagnostics.update(stage="connection", evaluations=[{
+            "candidate_id": candidates[0]["candidate_id"], "reason": "unobserved_facility",
+            "unmapped_candidate": candidates[0],
+        }])
+        try:
+            await asyncio.Future()
+        finally:
+            cancelled.set()
+
+    cancelled = Event()
+    monkeypatch.setattr(route_station_population, "DEFAULT_COLLECTION_TIMEOUT_S", 0.12)
+    monkeypatch.setattr(route_nearby_crowd, "compare_facility_first", AsyncMock(side_effect=collect))
+    return cancelled
+
+
+def _assert_no_kakao_crowd_followup(routes, body, token):
+    route_id = body["route_request_id"]
+    record = routes.service._records[route_id]
+    assert record.task is None and record.cached is None and record.request is None
+    assert record.crowd_v2 is None and record.nearby_crowd_decision is None
+    entry = routes.service._secondary_selections[route_id]
+    assert entry.crowd_summary is None
+    assert '"path"' not in json.dumps(entry.candidates)
+    assert route_id not in routes.service._crowd_tasks
+    url = f"{_RETURN}/{route_id}?crowd_only=true"
     assert routes.client.get(url).status_code == 401
     assert routes.client.get(url, headers={_TOKEN: "wrong"}).status_code == 403
-    final = routes.client.get(url, headers={_TOKEN: token})
-    assert final.status_code == 200
-    assert final.json()["crowd_status"] == "expired"
-    assert "crowd_decision" not in final.json()
+    followup = routes.client.get(url, headers={_TOKEN: token})
+    assert followup.status_code == 200
+    assert followup.json() == {
+        "route_request_id": route_id, "route_status": "ready", "crowd_status": "expired",
+    }
+
+
+def test_P11_kakao_crowd_timeout_keeps_route_without_persisted_followup(
+    routes, monkeypatch,
+):
+    cancelled = _interrupt_nearby_collection(monkeypatch)
+    routes.tmap.error = "temporary"
+    monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
+    persist = Mock(wraps=routes.service._persist_result)
+    register = AsyncMock(wraps=routes.service._register_crowd_redis)
+    store = AsyncMock(wraps=routes.service._store_crowd_redis)
+    monkeypatch.setattr(routes.service, "_persist_result", persist)
+    monkeypatch.setattr(routes.service, "_register_crowd_redis", register)
+    monkeypatch.setattr(routes.service, "_store_crowd_redis", store)
+    original_query = routes.kakao.query
+
+    def query_with_provider_raw(query):
+        result = original_query(query)
+        result.candidates[0]["raw_provider"] = "synthetic kakao raw payload"
+        return result
+
+    monkeypatch.setattr(routes.kakao, "query", query_with_provider_raw)
+    started = time.monotonic()
+    response = routes.client.post(_RETURN, json={
+        **_BODY, "request_id": "crowd-followup", "destination": {"query": "synthetic private destination"},
+    })
+    assert time.monotonic() - started < 3.0
+    body = _body(response, 200)
+    assert cancelled.is_set()
+    assert body["provider"] == "kakao" and body["route_status"] == "ready"
+    assert body["route_candidates"][0]["legs"][0]["path"]
+    decision = body["nearby_crowd_decision"]
+    assert decision["status"] == "insufficient" and decision["reason"] == "nearby_timeout"
+    assert decision["evaluations"] == [{"candidate_id": "c1", "reason": "unobserved_facility"}]
+    assert body["recommended_candidate_id"] is None
+    _assert_no_kakao_crowd_followup(routes, body, response.headers[_TOKEN])
+    entry = routes.service._secondary_selections[body["route_request_id"]]
+    for saved in (decision, entry.candidates):
+        serialized = json.dumps(saved)
+        assert "synthetic kakao raw payload" not in serialized
+        assert "synthetic private destination" not in serialized
+    for write in (persist, register, store):
+        write.assert_not_called()
     assert len(routes.kakao.queries) == 1
 
 
-def test_P11_kakao_inline_crowd_finishes_in_a04_without_redis(routes: Routes, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_P11_kakao_inline_crowd_finishes_in_a04_without_redis(routes, monkeypatch):
+    from shared import redis
+
     routes.tmap.error = "temporary"
     monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
-
-    async def fast_crowd(record, source, **kwargs):
-        assert kwargs["inline_summary"] is True
-        return {"score_version": "crowd-v2", "crowd_decision": {
-            "schema_version": "crowd-d-v1", "selection_status": "withheld",
-            "crowd_recommendation_mode": "insufficient_observation"}}
-
-    monkeypatch.setattr(routes.service, "_collect_crowd_v2", fast_crowd)
+    _synthetic_nearby_facilities(monkeypatch)
+    citydata = _synthetic_citydata(monkeypatch, level_by_area={"SYN1": "여유"})
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    monkeypatch.setattr(redis, "get_redis", lambda: None)
+    register = AsyncMock(wraps=routes.service._register_crowd_redis)
+    store = AsyncMock(wraps=routes.service._store_crowd_redis)
+    monkeypatch.setattr(routes.service, "_register_crowd_redis", register)
+    monkeypatch.setattr(routes.service, "_store_crowd_redis", store)
     started = time.monotonic()
     response = routes.client.post(_RETURN, json={**_BODY, "request_id": "kakao-inline-fast"})
     assert time.monotonic() - started < 3.0
-    assert response.status_code == 200
-    body = response.json()
-    assert body["provider"] == "kakao" and body["crowd_status"] == "ready"
-    assert body["crowd_decision"]["schema_version"] == "crowd-d-v1"
+    body = _body(response, 200)
+    assert body["provider"] == "kakao" and body["route_status"] == "ready"
+    decision = body["nearby_crowd_decision"]
+    assert decision["status"] == "recommended" and decision["reason"] == "solo_quiet_official"
+    assert decision["recommended_candidate_id"] == body["recommended_candidate_id"] == "c1"
+    assert citydata.await_count == 2
+    _assert_no_kakao_crowd_followup(routes, body, response.headers[_TOKEN])
+    register.assert_not_called()
+    store.assert_not_called()
     assert len(routes.kakao.queries) == 1
-    route_id = body["route_request_id"]
-    assert routes.service._records[route_id].crowd_v2 is None
-    assert routes.service._secondary_selections[route_id].crowd_summary is None
-    followup = routes.client.get(f"{_RETURN}/{route_id}?crowd_only=true",
-                                 headers={_TOKEN: response.headers[_TOKEN]})
-    assert followup.status_code == 200
-    assert followup.json()["crowd_status"] == "expired"
-    assert "crowd_decision" not in followup.json()
 
 
-def test_P11_kakao_inline_existing_engine_with_mock_population(routes: Routes, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_P11_kakao_inline_existing_engine_with_mock_population(routes, monkeypatch):
     routes.tmap.error = "temporary"
     monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
+    _synthetic_nearby_facilities(monkeypatch)
+    citydata = _synthetic_citydata(monkeypatch, level_by_area={"SYN1": "여유"})
     response = routes.client.post(_RETURN, json={**_BODY, "request_id": "kakao-inline-engine"})
-    assert response.status_code == 200
-    body = response.json()
-    assert body["provider"] == "kakao" and body["crowd_status"] == "ready"
-    assert body["crowd_decision"]["schema_version"] == "crowd-d-v1"
-    assert body["crowd_decision"]["crowd_recommendation_mode"] == "insufficient_observation"
+    body = _body(response, 200)
+    assert body["provider"] == "kakao" and body["route_status"] == "ready"
+    assert [item["candidate_id"] for item in body["route_candidates"]] == ["c1"]
+    decision = body["nearby_crowd_decision"]
+    assert decision["status"] == "insufficient" and decision["diagnostics"]["mapped_count"] == 2
+    assert decision["diagnostics"]["observed_count"] == 0
+    assert decision["recommended_candidate_id"] is body["recommended_candidate_id"] is None
+    assert body["route_recommendations"]["less_crowded"]["status"] == "insufficient"
+    citydata.assert_not_called()
     assert len(routes.kakao.queries) == 1
 
 
 def test_P11_failed_public_preload_keeps_general_route_without_crowd_file_io(
     routes: Routes, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from api.services import metro_map, route_step46_open_data
+
     routes.tmap.error = "temporary"
     monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", False)
+    original_query = routes.kakao.query
 
-    async def forbidden_collect(*_args, **_kwargs):
-        pytest.fail("failed preload retried public-data collection during A04")
+    def walking_candidate(query):
+        # Isolate crowd I/O from the separate bus-boarding selection lookup.
+        result = original_query(query)
+        result.candidates[0]["legs"][0]["mode"] = "walk"
+        return result
 
-    monkeypatch.setattr(routes.service, "_collect_crowd_v2", forbidden_collect)
+    monkeypatch.setattr(routes.kakao, "query", walking_candidate)
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    metro_catalog = Mock(wraps=metro_map.load_catalog)
+    bis_catalog = Mock(wraps=real_routes._bus_catalog_if_available)
+    historical = Mock(wraps=route_step46_open_data.load_line9_2026)
+    monkeypatch.setattr(metro_map, "load_catalog", metro_catalog)
+    monkeypatch.setattr(real_routes, "_bus_catalog_if_available", bis_catalog)
+    monkeypatch.setattr(route_step46_open_data, "load_line9_2026", historical)
+    citydata = _synthetic_citydata(monkeypatch, level_by_area={})
     response = routes.client.post(_RETURN, json={**_BODY, "request_id": "kakao-preload-failed"})
-    assert response.status_code == 200
-    body = response.json()
-    assert body["provider"] == "kakao"
-    assert body["route_status"] == "ready"
-    assert body["crowd_status"] == "expired"
-    assert "crowd_decision" not in body
+    body = _body(response, 200)
+    assert body["provider"] == "kakao" and body["route_status"] == "ready"
+    assert [item["candidate_id"] for item in body["route_candidates"]] == ["c1"]
+    decision = body["nearby_crowd_decision"]
+    assert decision["status"] == "insufficient" and decision["reason"] == "insufficient_sync_time"
+    assert decision["diagnostics"]["stage"] == "live_area_preload"
+    assert decision["evaluations"] == []
+    for dependency in (metro_catalog, bis_catalog, historical, citydata):
+        dependency.assert_not_called()
     assert len(routes.kakao.queries) == 1
 
 
+def test_kakao_selection_expires_without_lookup(routes, monkeypatch):
+    monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 0.03)
+    routes.tmap.error = "temporary"
+    ready = routes.client.post(_RETURN, json=_BODY)
+    assert ready.status_code == 200 and ready.json()["provider"] == "kakao"
+    route_id = ready.json()["route_request_id"]
+    token = ready.headers[_TOKEN]
+
+    async def wait_for_expiration():
+        async with asyncio.timeout(1):
+            while route_id in routes.service._secondary_selections:
+                await asyncio.sleep(0.005)
+
+    routes.client.portal.call(wait_for_expiration)
+    assert route_id not in routes.service._secondary_selections
+    for headers, status, code in (
+        ({_TOKEN: token}, 410, "ROUTE_RESULT_EXPIRED"),
+        ({}, 401, "UNAUTHORIZED"),
+        ({_TOKEN: "rrt_WRONGTOKENSYNTHETICTEST1"}, 403, "FORBIDDEN"),
+    ):
+        response = routes.client.get(f"{_RETURN}/{route_id}", headers=headers, params={"candidate_id": "c1"})
+        assert response.status_code == status
+        assert response.json()["error"]["code"] == code
+    assert len(routes.kakao.queries) == 1
+
+
+def test_kakao_selection_expiry_in_db_mode_keeps_only_request_id(routes, monkeypatch):
+    async def check():
+        store = Mock()
+        service = real_routes.RealRouteService(store=store, now=lambda: routes.clock.now)
+        route_id = "rr_SYNTHETIC_DB"
+        token = service.return_selection_token(route_id)
+        record = service._new_record(
+            "return", ReturnRouteRequest.model_validate(_BODY), "test-key", "test-body", route_id, token,
+        )
+        result = routes.kakao.query(RouteQuery((37.5, 126.9), (37.6, 127.0), routes.clock.now))
+        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 0.02)
+        service._remember_secondary(record, result)
+        await service._secondary_selections[route_id].expiry_task
+        assert service._expired_db_secondary_ids == {route_id}
+        assert not service._secondary_selections and not service._records
+        assert store.mock_calls == []
+        for supplied, expected in ((token, 410), (None, 401), ("wrong", 403)):
+            with pytest.raises(ApiError) as exc:
+                await service.secondary_selection(route_id, supplied, "c1")
+            assert exc.value.status == expected
+        assert store.mock_calls == []
+
+    routes.client.portal.call(check)
+
+
+def test_kakao_selection_expiry_leaves_replacement(routes, monkeypatch):
+    async def check():
+        service = routes.service
+        record = service._new_record(
+            "return", ReturnRouteRequest.model_validate(_BODY), "test-key", "test-body", "rr_SYNTHETIC", "test-token",
+        )
+        result = routes.kakao.query(RouteQuery((37.5, 126.9), (37.6, 127.0), routes.clock.now))
+        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 0.02)
+        service._remember_secondary(record, result)
+        original = service._secondary_selections[record.route_id]
+        await asyncio.sleep(0)
+        first_timer = original.expiry_task
+        assert first_timer is not None
+        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 60)
+        service._remember_secondary(record, result)
+        replacement = service._secondary_selections[record.route_id]
+        await asyncio.gather(first_timer, return_exceptions=True)
+        assert original is not replacement
+        assert service._secondary_selections[record.route_id] is replacement
+        assert await service.secondary_selection(record.route_id, record.access_token, "c1") is not None
+
+    routes.client.portal.call(check)
+
+
+@pytest.mark.parametrize("shutdown", [False, True])
+def test_kakao_selection_cancels_pending_identification(routes, monkeypatch, tmp_path, shutdown):
+    from api.services import access_connection_points, bus_route_identity
+
+    release = Event()
+    bus_started, subway_started = Event(), Event()
+    bus_inputs, retained_legs = [], []
+    service = routes.service
+    resolve_bus = service._resolve_secondary_bus
+
+    async def capture_bus_inputs(entry, inputs):
+        bus_inputs.append(inputs)
+        await resolve_bus(entry, inputs)
+
+    def identify_bus(leg, _catalog):
+        retained_legs.append(leg)
+        bus_started.set()
+        release.wait()
+        return {"status": "unobserved"}
+
+    def identify_subway(*_):
+        subway_started.set()
+        release.wait()
+        return {"status": "unconfirmed"}
+
+    monkeypatch.setattr(service, "_resolve_secondary_bus", capture_bus_inputs)
+    monkeypatch.setenv("ROUTE_ROAD_SOURCE_DIR", str(tmp_path))
+    monkeypatch.setattr(real_routes, "_bus_catalog_if_available", lambda *_: object())
+    monkeypatch.setattr(bus_route_identity, "identify_bus_leg", identify_bus)
+    monkeypatch.setattr(access_connection_points, "subway_entrance_points", identify_subway)
+
+    async def check():
+        record = service._new_record(
+            "return", ReturnRouteRequest.model_validate(_BODY), "test-key", "test-body", "rr_SYNTHETIC", "test-token",
+        )
+        result = routes.kakao.query(RouteQuery((37.5, 126.9), (37.6, 127.0), routes.clock.now))
+        result.candidates[0]["legs"].append({"mode": "subway", "line": "1호선",
+                                             "stops": [{"name": "가역"}, {"name": "나역"}]})
+        monkeypatch.setattr(real_routes, "_CACHE_TTL_S", 60 if shutdown else 1.5)
+        service._remember_secondary(record, result)
+        entry = service._secondary_selections[record.route_id]
+        tasks = (entry.identification_task, entry.station_task)
+        async with asyncio.timeout(1):
+            while not (bus_started.is_set() and subway_started.is_set()):
+                await asyncio.sleep(0.005)
+        assert retained_legs[0]["path"]
+        expiry_task = entry.expiry_task
+        assert expiry_task is not None
+        if shutdown:
+            expiry_task.cancel()
+        await asyncio.gather(expiry_task, return_exceptions=shutdown)
+        await asyncio.wait(tasks, timeout=0.5)
+        assert all(task.cancelled() for task in tasks)
+        assert entry.identification_task is entry.station_task is entry.expiry_task is None
+        assert bus_inputs == [{}] and retained_legs == [{}]
+        assert record.route_id not in service._secondary_selections
+
+    try:
+        routes.client.portal.call(check)
+    finally:
+        release.set()
+
+
 def test_P11_internal_kakao_returns_same_request_decision(routes: Routes, monkeypatch: pytest.MonkeyPatch) -> None:
-    from types import SimpleNamespace
     from api.services import assistant_internal, assistant_destination
 
     routes.tmap.error = "temporary"
@@ -685,14 +953,20 @@ def test_P11_internal_kakao_returns_same_request_decision(routes: Routes, monkey
     response = routes.client.post(_RETURN, json={**_BODY, "request_id": "internal-kakao-inline"})
     assert response.status_code == 200
     body = response.json()
-    assert body["provider"] == "kakao"
-    assert body["crowd_decision"]["schema_version"] == "crowd-d-v1"
-    assert "X-Route-Access-Token" not in response.headers
+    assert body["route_status"] == "ready" and body["completed_valid_route"] is True
+    assert body["provider"] == "kakao" and body["provider_tier"] == "secondary"
+    assert [item["candidate_id"] for item in body["route_candidates"]] == ["c1"]
+    assert body["score_version"] is body["recommended_candidate_id"] is None
+    assert {"nearby_crowd_decision", "crowd_decision", "route_access_token"}.isdisjoint(body)
+    assert _TOKEN not in response.headers
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert routes.quota.calls == ["tmap", "kakao"]
     assert len(routes.kakao.queries) == 1
 
 
+@pytest.mark.parametrize("expect_sync", [True, False], ids=["sync-200", "accepted-202"])
 def test_P11_authenticated_internal_kakao_to_supervisor_scope(
-    routes: Routes, monkeypatch: pytest.MonkeyPatch,
+    routes: Routes, monkeypatch: pytest.MonkeyPatch, expect_sync: bool,
 ) -> None:
     from api.jobs.assistant_runner import _route_metadata
     from api.services import assistant_internal
@@ -704,25 +978,66 @@ def test_P11_authenticated_internal_kakao_to_supervisor_scope(
     monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, "offline-internal-token")
     routes.tmap.error = "temporary"
     monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
-    run, _ = _start_memory_run(routes.client, "offline-internal-kakao")
+    run, _ = _start_memory_run(routes.client, f"offline-internal-kakao-{expect_sync}")
     body = {**_BODY, "request_id": "internal-kakao-real-auth"}
     headers = _internal_headers(run["run_id"], run["conversation_id"], "offline-internal-token")
-    response = routes.client.post(_RETURN, json=body, headers=headers)
-    assert response.status_code == 200
-    ready = response.json()
-    assert ready["provider"] == "kakao"
-    assert ready["crowd_decision"]["schema_version"] == "crowd-d-v1"
-    assert "X-Route-Access-Token" not in response.headers
+    gate = asyncio.Event()
+    looked_up = Event()
+    if not expect_sync:
+        # Hold completion after the Kakao lookup, so this request crosses its sync window.
+        nearby = real_routes._nearby_decision
+
+        async def hold_after_lookup(record, source, *args):
+            assert source.provider == "kakao"
+            looked_up.set()
+            await gate.wait()
+            return await nearby(record, source, *args)
+
+        monkeypatch.setattr(real_routes, "_nearby_decision", hold_after_lookup)
+        monkeypatch.setattr(real_routes, "_SYNC_WAIT_S", 0.2)
+        monkeypatch.setattr(real_routes, "_KAKAO_SYNC_WAIT_S", 0.35)
+    try:
+        response = routes.client.post(_RETURN, json=body, headers=headers)
+    finally:
+        routes.client.portal.call(gate.set)
+    expected_status = 200 if expect_sync else 202
+    assert response.status_code == expected_status
+    payload = response.json()
+    route_id = payload["route_request_id"]
+    assert _TOKEN not in response.headers and "route_access_token" not in payload
+    assert response.headers["Cache-Control"] == "private, no-store"
     assert routes.client.post(_RETURN, json=body, headers={**headers,
         assistant_internal.INTERNAL_TOKEN_HEADER: "wrong"}).status_code == 403
-    scoped = _route_metadata(200, ready)
-    assert "route_candidates" not in scoped
+
+    scoped = _route_metadata(expected_status, payload, allow_sync_completion=True)
+    if expect_sync:
+        assert scoped == {"route_request_id": route_id, "route_status": "ready", "provider": "kakao",
+                          "is_mock": False, "completed_valid_route": True, "queried_at": payload["queried_at"],
+                          "completion_kind": "kakao_sync_valid"}
+        assert payload["route_candidates"][0]["legs"][0]["path"]
+    else:
+        assert looked_up.is_set()
+        assert payload == {"route_request_id": route_id, "route_status": "queued", "is_mock": False,
+                           "status_url": f"{_RETURN}/{route_id}", "retry_after_s": 2}
+        assert scoped == {"route_request_id": route_id, "route_status": "queued", "is_mock": False}
+        routes.finish(route_id)
+        polled = _body(routes.client.get(payload["status_url"], headers=headers), 200)
+        assert polled["route_status"] == "unavailable"
+        assert polled["error"]["code"] == "ROUTE_SECONDARY_SYNC_ONLY"
+        assert {"route_access_token", "route_candidates"}.isdisjoint(polled)
+
+    # Even if an upstream payload includes a token or a candidate, metadata is the boundary.
+    assert _route_metadata(expected_status, {**payload, "route_access_token": "synthetic-unused-token",
+        "route_candidates": [{"summary": "synthetic-hidden-candidate", "legs": [{"path": [[1, 2]]}]}]},
+        allow_sync_completion=True) == scoped
     agent = RouteAgent(lambda *_: {"ok": True, "data": scoped})
     result = SupervisorAgent(None, agent).run(
-        SupervisorRequest("route_status", route_request_id=ready["route_request_id"]),
+        SupervisorRequest("route_status", route_request_id=route_id),
         ConversationMemory(),
     )
-    assert result.route_request_id == ready["route_request_id"]
+    assert result.route_request_id == route_id
+    assert {"route_access_token", "route_candidates", "legs", "path"}.isdisjoint(agent.check_status(route_id).evidence)
+    assert "synthetic-hidden-candidate" not in result.answer and "synthetic-unused-token" not in result.answer
     assert len(routes.kakao.queries) == 1
 
 
@@ -730,28 +1045,42 @@ def test_P11_authenticated_internal_kakao_to_supervisor_scope(
 def test_P11_kakao_blocking_decision_preserves_general_route_after_completion(
     routes: Routes, monkeypatch: pytest.MonkeyPatch, blocking_s: float,
 ) -> None:
-    from api.services import route_crowding
-
     routes.tmap.error = "temporary"
     monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
-    original = route_crowding.v2_response_summary
+    _synthetic_nearby_facilities(monkeypatch)
+    # Shorten the Kakao and overall deadlines while leaving response headroom.
+    # The first delay crosses the sync deadline and the second crosses both.
+    sync_limit = 1.6
+    monkeypatch.setattr(real_routes, "_SYNC_WAIT_S", sync_limit)
+    monkeypatch.setattr(real_routes, "_KAKAO_SYNC_WAIT_S", sync_limit)
+    monkeypatch.setattr(real_routes, "_REQUEST_LIMIT_S", 1.8)
+    entered, released, finished = Event(), Event(), Event()
+    map_facilities = route_nearby_crowd._map_facilities
 
-    def blocked(comparison, **kwargs):
-        time.sleep(blocking_s)
-        return original(comparison, **kwargs)
+    def blocked(points):
+        entered.set()
+        try:
+            released.wait(0.8 + blocking_s / 10)
+            return map_facilities(points)
+        finally:
+            finished.set()
 
-    monkeypatch.setattr(route_crowding, "v2_response_summary", blocked)
+    monkeypatch.setattr(route_nearby_crowd, "_map_facilities", blocked)
     started = time.monotonic()
-    response = routes.client.post(_RETURN, json={**_BODY, "request_id": f"blocked-{blocking_s}"})
-    elapsed = time.monotonic() - started
-    assert response.status_code == 200
-    body = response.json()
-    assert body["provider"] == "kakao" and body["route_status"] == "ready"
-    assert body["crowd_status"] == "expired" and "crowd_decision" not in body
-    assert elapsed >= blocking_s
-    record = routes.service._records[body["route_request_id"]]
-    assert record.task is None and record.cached is None and record.crowd_v2 is None
-    assert routes.service._secondary_selections[body["route_request_id"]].crowd_summary is None
+    try:
+        response = routes.client.post(_RETURN, json={**_BODY, "request_id": f"blocked-{blocking_s}"})
+        assert time.monotonic() - started < sync_limit
+        assert entered.is_set() and not finished.is_set()
+        body = _body(response, 200)
+        assert body["provider"] == "kakao" and body["route_status"] == "ready"
+        assert [item["candidate_id"] for item in body["route_candidates"]] == ["c1"]
+        decision = body["nearby_crowd_decision"]
+        assert decision["status"] == "insufficient" and decision["reason"] == "nearby_timeout"
+        assert decision["diagnostics"]["stage"] == "mapping"
+    finally:
+        released.set()
+    assert finished.wait(1)
+    _assert_no_kakao_crowd_followup(routes, body, response.headers[_TOKEN])
     assert len(routes.kakao.queries) == 1
 
 

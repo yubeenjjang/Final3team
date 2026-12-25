@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 from ulid import ULID
 
 from api.errors import ApiError
-from api.healing.policy import W48RecoveryPolicy
+from api.healing.policy import POLICY_VERSION, W48RecoveryPolicy
 from api.repositories import healing as store
 from api.schemas.healing import (
     ActiveAction, AllowedAction, AllowedActions, CrowdDetectionInput, DetectionInput, IncidentDetail, IncidentPage, IncidentQuery, MetricPoint,
@@ -706,9 +707,20 @@ class HealingService:
     def _evaluate(self, db: Session, incident: dict, *, exclude: str = "") -> tuple[AllowedActions, int]:
         active, pending, used = store.policy_state(db, incident["incident_id"], exclude=exclude)
         simulation = store.simulation(db, incident["simulation_id"])
-        demo = (incident["before_metrics"].get("metrics_baseline") or {}).get("festival_demo")
-        use_legacy = isinstance(self.policy, W48RecoveryPolicy) and (
-            incident["injected_test"] or incident["failure_domain"] != "internal_route" or demo
+        # Only the original, explicitly enabled local trials need the legacy
+        # actions. Injected load tests and external incidents still use W48;
+        # in particular, never replace a caller-supplied policy revision.
+        use_legacy = type(self.policy) is W48RecoveryPolicy and (
+            self.policy.policy_version == POLICY_VERSION
+            and incident["injected_test"] is True
+            and simulation is not None
+            and simulation.get("code_version") in {
+                "local-live-trial", "local-crowd-trial", "local-compound-trial",
+            }
+            and os.getenv("APP_ENV") == "local"
+            and os.getenv("HEALING_LAB_ENABLED") == "true"
+            and os.getenv("ROUTE_PROVIDER") == "mock"
+            and os.getenv("DB_HOST") == "db"
         )
         policy = MockA2Policy() if use_legacy else self.policy
         return policy.evaluate(incident, simulation,

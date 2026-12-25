@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from agents.roles.route import RouteAgent
 from api.providers.kakao import _candidate as kakao_normalize_candidate
@@ -23,11 +23,11 @@ from api.services.route_step49_kakao_adapter import (
     enrich_candidates_for_selection,
 )
 
+from tests.routes.synthetic_public_data import (  # noqa: F401
+    synthetic_bus_data, synthetic_line9_dir, synthetic_sdot_data,
+)
+
 KST = timezone(timedelta(hours=9))
-ROOT = Path(__file__).resolve().parents[3]
-STEP45_DIR = ROOT / "output" / "open_data" / "step45"
-STEP42_DIR = ROOT / "output" / "open_data" / "step42"
-ROAD_SOURCE_DIR = ROOT / "output" / "road_source"
 T_AM_WEEKDAY = datetime(2026, 12, 14, 8, 5, tzinfo=KST)
 T_PM_WEEKDAY = datetime(2026, 12, 14, 19, 5, tzinfo=KST)
 T_AM_SATURDAY = datetime(2026, 12, 12, 8, 5, tzinfo=KST)
@@ -46,7 +46,7 @@ def _kakao_route(total_s: int, transfers: int, steps: list[dict], route_type: st
     }
 
 
-def test_real_kakao_subway_and_walk_path_bind_without_invented_fields():
+def test_real_kakao_subway_and_walk_path_bind_without_invented_fields(synthetic_line9_dir):
     raw_express = _kakao_route(1200, 0, [
         {"properties": {"type": "WALK", "time": 240, "distance": 250},
          "path": {"points": [[127.0858, 37.5425], [127.0860, 37.5427]]}},
@@ -67,7 +67,7 @@ def test_real_kakao_subway_and_walk_path_bind_without_invented_fields():
     assert normalized[0]["legs"][1]["vehicle_type"] == "급행"
     assert normalized[1]["legs"][1]["vehicle_type"] == "일반"
 
-    enriched = enrich_candidates_for_selection(normalized, step45_dir=STEP45_DIR)
+    enriched = enrich_candidates_for_selection(normalized, step45_dir=synthetic_line9_dir)
     assert enriched[0]["legs"][1]["train_type"] == "급행"
     assert enriched[0]["legs"][1]["onboard_direction"] == "상선"
     assert enriched[1]["legs"][1]["train_type"] == "일반"
@@ -76,10 +76,19 @@ def test_real_kakao_subway_and_walk_path_bind_without_invented_fields():
     assert enriched[0]["_step49_binding"]["provider_field_audit"]["walk_path_point_count"] == 2
     assert enriched[0]["_step49_binding"]["subway_legs"][0]["station_master"]["board"]["status"] == "matched"
 
+    reverse = deepcopy(raw_express)
+    reverse["steps"][1]["properties"]["stops"].reverse()
+    reverse["steps"][1]["path"]["points"].reverse()
+    reverse_candidate = enrich_candidates_for_selection(
+        [kakao_normalize_candidate(3, reverse)], step45_dir=synthetic_line9_dir,
+    )[0]
+    assert reverse_candidate["legs"][1]["onboard_direction"] == "하선"
+    assert reverse_candidate["legs"][1]["train_type"] == "급행"
+
     # Initial and selected API evidence must agree on staged_selection & expose de-identified diagnostics.
-    initial = initial_experimental_evidence(normalized, departure_at=T_AM_WEEKDAY, step45_dir=str(STEP45_DIR))
+    initial = initial_experimental_evidence(normalized, departure_at=T_AM_WEEKDAY, step45_dir=str(synthetic_line9_dir))
     selected = selected_experimental_evidence(
-        normalized, "c1", departure_at=T_AM_WEEKDAY, step45_dir=str(STEP45_DIR)
+        normalized, "c1", departure_at=T_AM_WEEKDAY, step45_dir=str(synthetic_line9_dir)
     )
     assert initial["experimental_candidate_id"] == "c2"
     assert initial["staged_selection"]["selected_candidate_id"] == "c2"
@@ -118,8 +127,9 @@ def test_legacy_first_boarding_id_cannot_override_staged_selection(monkeypatch):
     assert trial["staged_selection"]["selected_candidate_id"] == "c1"
 
 
-def test_real_kakao_bus_bis_identification_and_concordant_oa12913_guidance():
-    # Exact real BIS stops & coordinates in Kakao [lng, lat] format (including gapped stop list for 마포05).
+def test_real_kakao_bus_bis_identification_and_concordant_oa12913_guidance(synthetic_bus_data):
+    road_dir, boardings = synthetic_bus_data
+    # Kakao-format paths use the same geometry as the synthetic BIS catalog.
     raw_1711 = _kakao_route(1200, 0, [
         {"properties": {"type": "BUS", "time": 900, "distance": 1200,
                         "vehicles": [{"name": "1711", "type": "지선"}],
@@ -135,7 +145,7 @@ def test_real_kakao_bus_bis_identification_and_concordant_oa12913_guidance():
     ], route_type="BUS")
     normalized = [kakao_normalize_candidate(1, raw_1711), kakao_normalize_candidate(2, raw_mapo05)]
     enriched = enrich_candidates_for_selection(
-        normalized, road_source_dir=ROAD_SOURCE_DIR, step45_dir=STEP45_DIR
+        normalized, road_source_dir=road_dir, step45_dir=road_dir
     )
     assert enriched[0]["legs"][0]["bis_route_id"] == "100100185"
     assert enriched[0]["legs"][0]["board_stop_id"] == "100000021"
@@ -145,8 +155,8 @@ def test_real_kakao_bus_bis_identification_and_concordant_oa12913_guidance():
     assert enriched[1]["legs"][0]["board_ars_id"] == "14512"
     assert enriched[1]["_step49_binding"]["bus_legs"][0]["basis"] == "unique_bis_gapped_subsequence_and_provider_path"
 
-    bus_flows = load_bus_flows(STEP42_DIR / "bus_boardings_202611.csv")
-    sel = select_less_crowded_candidate(enriched, departure_at=T_PM_WEEKDAY, now=T_PM_WEEKDAY, bus_flows=bus_flows)
+    bus_flows = load_bus_flows(boardings)
+    sel = select_less_crowded_candidate(enriched, departure_at=T_PM_WEEKDAY, now=T_PM_WEEKDAY, bus_flows=bus_flows, step45_dir=road_dir)
     assert sel["selection_status"] == "selected"
     assert sel["selected_candidate_id"] == "c2"
     assert sel["recommendation_level"] == "indirect_proxy_guidance"
@@ -158,29 +168,23 @@ def test_real_kakao_bus_bis_identification_and_concordant_oa12913_guidance():
     assert diag["linkage"]["bus_bis_link_rate"] == 1.0
     assert diag["linkage"]["bus_ars_linked"] == 2
 
-    # Non-concordant synthetic bus_flows: stop A has lower peak-ratio (0.20) but HUGE volume (2000),
-    # while stop B has higher peak-ratio (0.80) but TINY volume (160) -> must fail closed!
-    conflict_flows = {
-        ("202611", "100", "S1", "A1", "정류장A"): {"slots": {"19_승차": 2000.0, "08_승차": 10000.0},
-                                                  "source": "OA-12913", "period": "202611"},
-        ("202611", "200", "S2", "A2", "정류장B"): {"slots": {"19_승차": 160.0, "08_승차": 200.0},
-                                                  "source": "OA-12913", "period": "202611"},
-    }
+    # The other two synthetic rows disagree on absolute volume and peak ratio.
     bus_conflict = evaluate_bus_dual_track(
         [
             {"candidate_id": "a", "duration_min": 20, "legs": [{"mode": "bus", "line": "100", "board_stop_id": "S1", "board_ars_id": "A1"}]},
             {"candidate_id": "b", "duration_min": 22, "legs": [{"mode": "bus", "line": "200", "board_stop_id": "S2", "board_ars_id": "A2"}]},
         ],
-        None, now=T_PM_WEEKDAY, bus_flows=conflict_flows, hour=19,
+        None, now=T_PM_WEEKDAY, bus_flows=bus_flows, hour=19,
     )
     assert bus_conflict["historical_stop_demand"]["candidate_id"] is None
     assert bus_conflict["historical_stop_demand"]["reason"] == "bus_demand_volume_vs_peak_ratio_conflict"
 
 
-def test_kakao_walk_path_connects_to_sdot_and_guards_cross_sensor_claims():
-    # Feed real Kakao WALK leg `path` near sensors 4041 (normal 0.99x) and 4048 (surging 4.94x).
-    from api.services.route_step46_open_data import load_sdot_locations, resolve_sdot_locations_path
-    locs = load_sdot_locations(str(resolve_sdot_locations_path()))
+def test_kakao_walk_path_connects_to_sdot_and_guards_cross_sensor_claims(synthetic_sdot_data):
+    from api.services.route_step46_open_data import load_sdot_locations
+
+    data_dir, locations = synthetic_sdot_data
+    locs = load_sdot_locations(str(locations))
     p_low = locs["4041"]
     p_high = locs["4048"]
     cands = [
@@ -193,20 +197,25 @@ def test_kakao_walk_path_connects_to_sdot_and_guards_cross_sensor_claims():
              "path": {"points": [[p_low["longitude"], p_low["latitude"]], [p_low["longitude"] + 0.0002, p_low["latitude"]]]}},
         ], route_type="WALK")),
     ]
-    sdot = evaluate_sdot_walk_proxy(cands, departure_at=T_PM_WEEKDAY, step45_dir=STEP45_DIR)
+    sdot = evaluate_sdot_walk_proxy(cands, departure_at=T_PM_WEEKDAY, step45_dir=data_dir)
+    assert {cid: row["sensor_code"] for cid, row in sdot["details"].items()} == {"c1": "4048", "c2": "4041"}
+    assert sdot["values"]["c1"] >= 2.0
+    assert sdot["values"]["c2"] <= 1.25
     assert sdot["candidate_id"] == "c2"
     assert sdot["not_sensor_observation_radius"] is True
     assert sdot["not_absolute_walk_crowding"] is True
     assert sdot["sdot_comparison_mode"] == "cross_sensor_relative_surge_guidance"
 
     # Two sensors both near normal baseline at 08:00 -> must NOT claim cross-sensor winner!
-    mild = evaluate_sdot_walk_proxy(cands, departure_at=T_AM_WEEKDAY, step45_dir=STEP45_DIR)
-    if mild["values"] and max(mild["values"].values()) < 2.0:
-        assert mild["candidate_id"] is None
-        assert mild["reason"] == "cross_sensor_surge_separation_insufficient"
+    mild = evaluate_sdot_walk_proxy(cands, departure_at=T_AM_WEEKDAY, step45_dir=data_dir)
+    assert set(mild["values"]) == {"c1", "c2"}
+    assert mild["values"]["c1"] != mild["values"]["c2"]
+    assert max(mild["values"].values()) < 2.0
+    assert mild["candidate_id"] is None
+    assert mild["reason"] == "cross_sensor_surge_separation_insufficient"
 
 
-def test_fairness_subset_coverage_cross_tier_conflict_and_p1_subway_safeguards():
+def test_fairness_subset_coverage_cross_tier_conflict_and_p1_subway_safeguards(synthetic_line9_dir):
     cands = [
         {"candidate_id": "c_exp", "duration_min": 20, "transfers": 0, "modes": ["walk", "subway"], "legs": [
             {"mode": "walk", "duration_min": 4},
@@ -224,7 +233,7 @@ def test_fairness_subset_coverage_cross_tier_conflict_and_p1_subway_safeguards()
             {"mode": "walk", "duration_min": 2}]},
     ]
     # 1) Subset coverage: only 2 of 3 eligible candidates compared on subway -> never whole_route!
-    sel = select_less_crowded_candidate(cands, departure_at=T_AM_WEEKDAY, timing_verified=True, step45_dir=STEP45_DIR)
+    sel = select_less_crowded_candidate(cands, departure_at=T_AM_WEEKDAY, timing_verified=True, step45_dir=synthetic_line9_dir)
     assert sel["selected_candidate_id"] == "c_loc"
     assert sel["recommendation_level"] == "mode_conditional_recommendation"
     assert sel["comparison_coverage"] == "subset_of_eligible_cohort"
@@ -232,10 +241,9 @@ def test_fairness_subset_coverage_cross_tier_conflict_and_p1_subway_safeguards()
     assert sel["uncompared_eligible_ids"] == ["c_bus_only"]
     assert sel["signals"]["subway_multi_leg_exposure"]["comparison_method"] == "strict_time_split_invariant_bound_dominance"
 
-    # 2) Cross-tier major transit burden conflict: Tier 1 live P/S favors c_exp (169.7% 혼잡!),
-    # while Tier 2 subway favors c_loc (83.2% 보통) -> must surface tradeoff_alternatives!
+    # Live P/S favors c_exp while synthetic onboard evidence favors c_loc.
     conflict = select_less_crowded_candidate(
-        cands[:2], departure_at=T_AM_WEEKDAY, timing_verified=True, step45_dir=STEP45_DIR,
+        cands[:2], departure_at=T_AM_WEEKDAY, timing_verified=True, step45_dir=synthetic_line9_dir,
         citydata_decision={"scope": "observed_segments", "candidate_id": "c_exp", "eligible_ids": ["c_exp", "c_loc"]},
     )
     assert conflict["selection_status"] == "tradeoff_alternatives"
@@ -254,12 +262,12 @@ def test_fairness_subset_coverage_cross_tier_conflict_and_p1_subway_safeguards()
              "stops": [{"name": "여의도"}, {"name": "여의나루"}, {"name": "마포"}]},
             {"mode": "walk", "duration_min": 2}]},
     ]
-    sat_cross = compare_subway_exposure(cross_cands, departure_at=T_AM_SATURDAY, timing_verified=True, step45_dir=STEP45_DIR)
+    sat_cross = compare_subway_exposure(cross_cands, departure_at=T_AM_SATURDAY, timing_verified=True, step45_dir=synthetic_line9_dir)
     assert sat_cross["candidate_id"] is None
     assert sat_cross["reason"] == "cross_operator_holiday_definition_mismatch"
     assert sat_cross["is_official_threshold"] is False
 
-    wk_cross = compare_subway_exposure(cross_cands, departure_at=T_AM_WEEKDAY, timing_verified=True, step45_dir=STEP45_DIR)
+    wk_cross = compare_subway_exposure(cross_cands, departure_at=T_AM_WEEKDAY, timing_verified=True, step45_dir=synthetic_line9_dir)
     assert wk_cross["candidate_id"] == "c_l5"
     assert wk_cross["is_official_threshold"] is False
 

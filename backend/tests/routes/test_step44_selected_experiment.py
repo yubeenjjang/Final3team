@@ -28,32 +28,46 @@ def test_selected_experiment_rejects_foreign_candidate():
 
 def test_real_route_selected_api_experiment_is_opt_in(routes, monkeypatch):
     from tests.routes.test_p9_real_routes import _BODY, _RETURN, _TOKEN
-    from tests.routes.test_route_v2_api import _setup
-    _setup(routes, monkeypatch)
+    from tests.routes.test_route_v2_api import _setup_nearby
+
+    _setup_nearby(routes, monkeypatch)
     monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("ROUTE_MULTISOURCE_EXPERIMENT_ENABLED", "false")
     ready = routes.client.post(_RETURN, json={**_BODY, "request_id": "step44-opt-in"})
     assert ready.status_code == 200
     assert "multisource_initial_experiment" not in ready.json()
+    assert ready.json()["recommended_candidate_id"] == "c2"
+    url = f"{_RETURN}/{ready.json()['route_request_id']}"
+    headers = {_TOKEN: ready.headers["X-Route-Access-Token"]}
+    selected = {"candidate_id": "c1"}
+    opted_in = {**selected, "multisource_experiment": "true"}
+
+    disabled = routes.client.get(url, params=opted_in, headers=headers)
+    assert disabled.status_code == 200
+    assert "multisource_experiment" not in disabled.json()
     monkeypatch.setenv("ROUTE_MULTISOURCE_EXPERIMENT_ENABLED", "true")
     first = routes.client.post(_RETURN, json={**_BODY, "request_id": "step45-first"})
     assert first.status_code == 200
-    assert first.json()["multisource_initial_experiment"]["candidate_ids"] == ["c1", "c2"]
-    assert first.json()["multisource_initial_experiment"]["whole_route_crowding_claim"] is False
-    url = f"{_RETURN}/{ready.json()['route_request_id']}"
-    headers = {_TOKEN: ready.headers["X-Route-Access-Token"]}
-    ordinary = routes.client.get(url, params={"candidate_id": "c1"}, headers=headers)
+    assert "multisource_initial_experiment" not in first.json()
+    assert "multisource_experiment" not in first.json()
+    no_candidate = routes.client.get(url, params={"multisource_experiment": "true"}, headers=headers)
+    assert no_candidate.status_code == 200
+    assert "multisource_experiment" not in no_candidate.json()
+    ordinary = routes.client.get(url, params=selected, headers=headers)
     assert ordinary.status_code == 200
     assert "multisource_experiment" not in ordinary.json()
-    trial = routes.client.get(url, params={"candidate_id": "c1", "multisource_experiment": "true"}, headers=headers)
+    trial = routes.client.get(url, params=opted_in, headers=headers)
     assert trial.status_code == 200
     body = trial.json()
     assert body["multisource_experiment"]["candidate_id"] == "c1"
     assert body["multisource_experiment"]["operational_recommendation_unchanged"] is True
-    assert body["recommended_candidate_id"] == ordinary.json()["recommended_candidate_id"]
+    assert body["recommended_candidate_id"] == ordinary.json()["recommended_candidate_id"] == "c2"
+    assert body["nearby_crowd_decision"] == ordinary.json()["nearby_crowd_decision"]
     monkeypatch.setenv("APP_ENV", "prod")
-    production = routes.client.get(url, params={"candidate_id": "c1", "multisource_experiment": "true"}, headers=headers)
+    production = routes.client.get(url, params=opted_in, headers=headers)
     assert production.status_code == 200
     assert "multisource_experiment" not in production.json()
+    assert production.json()["recommended_candidate_id"] == "c2"
 
 
 def test_initial_experiment_strict_history_and_operational_conflict(monkeypatch):

@@ -65,7 +65,7 @@ def test_a04_a05_ready_keeps_primary_candidates_without_additional_query(routes)
     ), 200)
     assert ready["route_status"] == final["route_status"] == "ready"
     assert ready["route_candidates"] == final["route_candidates"]
-    assert ready["crowd_decision"] == final["crowd_decision"]
+    assert ready["nearby_crowd_decision"] == final["nearby_crowd_decision"]
     assert routes.quota.calls == ["tmap"]
     assert len(routes.tmap.queries) == 1
     assert not routes.kakao.queries

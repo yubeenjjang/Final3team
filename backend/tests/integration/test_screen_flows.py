@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timedelta
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy import text
 from api.auth.tokens import refresh_hash
 from api.ingestion.festivals.normalize import KST
 from api.ingestion.festivals.store import JobResult
+from api.ingestion.visitkorea_likes.client import CollectionCounts
 from api.jobs import scheduler
 from api.jobs.assistant_queue import PostgresAssistantQueue
 from api.jobs.assistant_runner import AgentResult
@@ -366,9 +368,12 @@ def test_scheduler_once_removes_expired_rows_and_keeps_recent(browser, register,
         return JobResult("fixture", "succeeded", 0, 0, 0, 0)
 
     monkeypatch.setattr(scheduler.collect, "collect_to_db", collect_fixture)
+    collect_likes = Mock(return_value=CollectionCounts())
+    monkeypatch.setattr(scheduler.visitkorea_likes, "collect_to_db", collect_likes)
     now = datetime.now(KST).replace(hour=7, minute=0, second=0, microsecond=0)
     assert scheduler.run_due(now) == 0
     assert calls == [(now.date().replace(month=1, day=1), service_db)]
+    collect_likes.assert_called_once_with(now, locked_engine=service_db)
     ids = {"old": old, "recent": recent}
     with service_db.connect() as db:
         assert db.execute(text("""

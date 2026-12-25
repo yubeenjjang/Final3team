@@ -1,7 +1,9 @@
 import ast
+import asyncio
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -40,6 +42,8 @@ _REAL_API_MODULES = {
     "recommend/five_types/llm.py",
     "services/real_routes.py", "services/seoul_crowd.py", "services/festival_store.py",
     "services/meeting_place_keyword.py",  # db·openai 모드에서 키가 있을 때만 OpenAI 호출
+    "services/route_road_context.py",  # 실제 경로를 선택하고 TOPIS 설정을 켠 경우에만 호출
+    "services/host_metrics.py",  # Prometheus 주소를 설정한 경우에만 서버 운영 지표 조회
 }
 
 
@@ -237,6 +241,56 @@ def test_R5_no_external_calls() -> None:
         for line, call in _network_calls(source.read_text(encoding="utf-8"))
     ]
     assert not violations, f"모의 API에서 허용되지 않는 네트워크 호출 {violations}"
+
+
+def test_R5_mock_selected_route_disables_topis_with_live_settings(client, monkeypatch, tmp_path) -> None:
+    from api.services import route_road_context
+
+    monkeypatch.setenv("ROUTE_TOPIS_ROAD_ENABLED", "true")
+    monkeypatch.setenv("SEOUL_OPEN_API_KEY", "synthetic-topis-key")
+    monkeypatch.setenv("ROUTE_TOPIS_ROAD_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(route_road_context, "load_topis_links", lambda *_: [])
+    monkeypatch.setattr(route_road_context, "load_topis_boarded_groups", lambda *_: ([], {}))
+    monkeypatch.setattr(route_road_context, "load_bus_route_catalog", lambda _: None)
+
+    async def collect_boarded(collector, _candidates, _bus):
+        await collector._fetch_xml("101")
+
+    monkeypatch.setattr(route_road_context.TopisRoadCollector, "collect_boarded", collect_boarded)
+    http = Mock(side_effect=AssertionError("모의 경로에서 TOPIS HTTP 호출이 발생했습니다."))
+    monkeypatch.setattr(route_road_context.httpx2, "AsyncClient", http)
+
+    ready = client.post("/api/v1/routes/return", headers={"X-Mock-Scenario": "sync_bus_ready"}, json={
+        "request_id": "mock-topis-road", "festival_id": "fst_000001", "destination": {"query": "서울역"},
+    })
+    assert ready.status_code == 200
+    route = ready.json()
+    candidate = route["route_candidates"][0]
+    assert any(leg["mode"] == "bus" and len(leg["path"]) >= 2 for leg in candidate["legs"])
+    selected = client.get(
+        f"/api/v1/routes/return/{route['route_request_id']}",
+        headers={"X-Route-Access-Token": ready.headers["X-Route-Access-Token"]},
+        params={"candidate_id": candidate["candidate_id"]},
+    )
+    assert selected.status_code == 200
+    http.assert_not_called()
+    assert selected.json()["road_traffic_observation"] == {
+        "status": "disabled", "source": "seoul_topis", "candidate_road_observations": [], "external_api_calls": 0,
+    }
+
+
+def test_R5_host_metrics_without_prometheus_url_does_not_call_http(monkeypatch) -> None:
+    from api.services import host_metrics
+
+    monkeypatch.delenv("HOST_METRICS_PROMETHEUS_URL", raising=False)
+    monkeypatch.setenv("HOST_METRICS_SOURCE", "wsl")
+    http = Mock(side_effect=AssertionError("운영 지표 주소 없이 HTTP 호출이 발생했습니다."))
+    monkeypatch.setattr(host_metrics.httpx2, "AsyncClient", http)
+
+    metrics = asyncio.run(host_metrics.read(None, None))
+    assert metrics.source is None
+    assert metrics.series == []
+    http.assert_not_called()
 
 
 @pytest.mark.parametrize("code", [

@@ -2,9 +2,23 @@
 
 **이게 뭔가:** 공개 서버에서 관리자 기능·시험 기능이 닫혀 있는지 보는 점검이다. 강사 보완 의견 ①("부록 B.2 점검표를 실제 배포 환경에서 확인")에 대한 기록이다.
 
-**12/24 추가:** 12/23에 AWS 배포 기록이 생겼지만 실제 공개 서버 점검은 아직 하지 않았다. 배포본과 같은 코드로 한 로컬 사전 점검은 맨 아래에 있다.
+**12/24 실제 공개 서버(AWS) HTTP 점검: PASS.** 결과 파일은 `b2_lockdown_result_2026-12-24_public_7b5af011.json`이다.
 
-아래는 12/18 기록이다. **그때는 공개 서버가 없었다.** 12/18 기준 배포 환경과 도메인은 정하지 않았다(AGENTS.md 7절). 그래서 이번 기록은 **공개 서버와 같은 설정으로 R04 컴퓨터에 따로 띄운 서비스**에서 잰 것이다. 실제 공개 서버 결과는 배포 직후 같은 스크립트로 다시 재서 이 폴더에 더한다(예정).
+| B.2 | 점검 | 결과 |
+|---|---|---|
+| 2 | 관리자 로그인 화면 | 시연 안내 0개, 채워진 입력칸 0개 |
+| 4 | 복구 실험 경로 | 비로그인 401, 관리자 403 `HEALING_LAB_DISABLED` |
+| 5 | 관리자 API 33개 × 비로그인·회원 | 66건 모두 401/403, 응답에 DB 주소·예외 흔적 0건 |
+| 1·3·6 | 컨테이너 설정값(`APP_ENV`, 시연 스위치, `AUTH_PROVIDER`) | **통과(R06 확인).** 8개 항목 중 7개는 기대한 값 그대로, `ROUTE_DEMO_SCENARIOS`는 `false` |
+
+- 배포본은 R06이 `main` `7b5af011`이라고 알려 왔다. API 목록도 같은 커밋에서 뽑아 썼다. 배포 커밋 자체를 이 점검으로 증명한 것은 아니다.
+- `ROUTE_DEMO_SCENARIOS=false`는 꺼진 상태다. 코드가 `true`일 때만 켠다. 빈 값·`false`·`true`를 넣어 비교하니 `prod`에서는 셋 다 시연 헤더를 무시했고, `local`에서는 `true`일 때만 적용했다.
+- 설정값은 R06이 실행 중인 컨테이너에서 확인해 알려 준 내용이다. 받은 값은 `b2_container_env_2026-12-24_public_R06.txt`에 옮겨 적었다. R04가 서버 안을 직접 본 것은 아니다. `ROUTE_MULTISOURCE_EXPERIMENT_ENABLED`는 미설정이며, 코드는 이때 `false`로 본다.
+- 기존 시험 회원과 관리자 계정으로 점검했다. 모델 호출은 없었고, 결과 파일에 주소와 계정은 없다.
+
+로컬에서 미리 한 점검은 맨 아래에 있다.
+
+아래는 12/18 기록이다. **그때는 공개 서버가 없었다.** 12/18 기준 배포 환경과 도메인은 정하지 않았다(AGENTS.md 7절). 그래서 이번 기록은 **공개 서버와 같은 설정으로 R04 컴퓨터에 따로 띄운 서비스**에서 잰 것이다. 실제 공개 서버 결과는 위 12/24 표에 있다.
 
 ## 어떻게 띄웠나
 - 코드: `tk` `50169c8`(main `e518253`과 내용 같음)을 `git archive`로 꺼내 이미지 `nol-backend:prodcheck`·`nol-frontend:prodcheck`로 빌드했다.
@@ -31,7 +45,7 @@
 docker exec nol-api python -c 'import os; [print("api", k, os.getenv(k) or "(비어 있음)") for k in ("APP_ENV","AUTH_PROVIDER","HEALING_LAB_ENABLED","ROUTE_DEMO_SCENARIOS","ONSITE_DEMO_FESTIVAL_IDS","ROUTE_MULTISOURCE_EXPERIMENT_ENABLED")]'
 docker exec nol-web node -e 'console.log("web APP_ENV", process.env.APP_ENV || "(비어 있음)"); console.log("web ADMIN_DEV_LOGIN_EMAIL", process.env.ADMIN_DEV_LOGIN_EMAIL ? "값 있음" : "(비어 있음)")'
 ```
-기대 결과는 api·web의 `APP_ENV`가 `prod`, `AUTH_PROVIDER`가 `db`, `HEALING_LAB_ENABLED`가 `false`나 빈 값, 나머지는 빈 값이다. **`APP_ENV`가 `production`이어도 2번 점검은 통과하므로 이 단계를 건너뛰면 안 된다**(12/24 확인, 아래).
+기대 결과는 api·web의 `APP_ENV`가 `prod`, `AUTH_PROVIDER`가 `db`, `HEALING_LAB_ENABLED`·`ROUTE_DEMO_SCENARIOS`·`ROUTE_MULTISOURCE_EXPERIMENT_ENABLED`가 `false`나 빈 값, 나머지는 빈 값이다. **`APP_ENV`가 `production`이어도 2번 점검은 통과하므로 이 단계를 건너뛰면 안 된다**(12/24 확인, 아래).
 
 **2. HTTP 점검 (시험 회원과 관리자 계정이 있는 사람).**
 ```bash
