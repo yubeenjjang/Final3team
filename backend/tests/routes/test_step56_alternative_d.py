@@ -1,7 +1,6 @@
 """STEP 56 — Alternative D selection engine, subset fairness, and unified contract tests.
 
-All tests in this module use synthetic fixtures or local official public CSV/JSON
-bundles (zero external API calls, zero operational policy activation).
+The tests run offline with synthetic observations and a synthetic Line 9 workbook.
 """
 
 from __future__ import annotations
@@ -27,6 +26,7 @@ from api.services.route_step47_multisource_selection import (
     select_less_crowded_candidate,
 )
 from api.services.seoul_areas import load_catalog
+from tests.routes.synthetic_public_data import synthetic_line9_dir  # noqa: F401
 
 KST = timezone(timedelta(hours=9))
 NOW = datetime(2026, 12, 14, 17, 30, tzinfo=KST)
@@ -204,7 +204,7 @@ def test_coverage_gap_20pp_and_60pct_thresholds_are_never_relaxed():
     assert sub_low["candidate_id"] is None
 
 
-def test_fastest_route_inclusion_guard_blocks_detour_winner_when_c1_uncompared():
+def test_fastest_route_inclusion_guard_blocks_detour_winner_when_c1_uncompared(synthetic_line9_dir):
     # Live Layer 1 guard: c1 (26m) is unobserved, c2 (31m) < c4 (32m) -> must NOT promote c2!
     cands = [
         {"candidate_id": "c1", "duration_min": 26, "transfers": 1, "modes": ["subway"], "legs": [
@@ -238,7 +238,7 @@ def test_fastest_route_inclusion_guard_blocks_detour_winner_when_c1_uncompared()
     # Tier 2 guard: c1 is Line 2 (unsupported direction table), c2 vs c4 (Line 9) has c4 winner,
     # but c1 (fastest) is NOT in compared_ids -> must block detour promotion!
     t_am = datetime(2026, 12, 14, 8, 5, tzinfo=KST)
-    sel = select_less_crowded_candidate(cands, departure_at=t_am, now=t_am, timing_verified=True, step45_dir=STEP45_DIR)
+    sel = select_less_crowded_candidate(cands, departure_at=t_am, now=t_am, timing_verified=True, step45_dir=synthetic_line9_dir)
     assert sel["selection_status"] == "withheld"
     assert sel["selected_candidate_id"] is None
     assert sel["crowd_recommendation_mode"] == "insufficient_observation"
@@ -278,7 +278,7 @@ def test_unobserved_mode_risk_reversal_blocks_mixed_bus_winner_over_full_subway(
     assert sel["applicability"]["c4"]["bus_vehicle_live"] == "unobserved"
 
 
-def test_four_state_modes_parity_and_historical_conditional():
+def test_four_state_modes_parity_and_historical_conditional(synthetic_line9_dir):
     cands = [
         {"candidate_id": "c1", "duration_min": 20, "transfers": 0, "modes": ["walk", "subway"], "legs": [
             {"mode": "walk", "duration_min": 4},
@@ -306,7 +306,7 @@ def test_four_state_modes_parity_and_historical_conditional():
     # Case A: Live parity + Layer 2 historical subway advantage -> State 2: historical_subway_conditional!
     t_am = datetime(2026, 12, 14, 8, 5, tzinfo=KST)
     hist_win = select_less_crowded_candidate(
-        cands, departure_at=t_am, now=t_am, citydata_decision=dec_parity, timing_verified=True, step45_dir=STEP45_DIR,
+        cands, departure_at=t_am, now=t_am, citydata_decision=dec_parity, timing_verified=True, step45_dir=synthetic_line9_dir,
     )
     assert hist_win["selection_status"] == "selected"
     assert hist_win["crowd_recommendation_mode"] == "historical_subway_conditional"
@@ -336,7 +336,7 @@ def test_four_state_modes_parity_and_historical_conditional():
     assert crowded_win["selected_candidate_id"] is None
 
 
-def test_unified_crowd_decision_across_v2_initial_and_selected_without_path_leak(monkeypatch):
+def test_unified_crowd_decision_across_v2_initial_and_selected_without_path_leak(monkeypatch, synthetic_line9_dir):
     cands = [
         {"candidate_id": "c1", "duration_min": 20, "transfers": 0, "walk_m": 100, "modes": ["walk", "subway"], "legs": [
             {"mode": "walk", "duration_min": 4, "path": [[37.52, 126.92], [37.521, 126.924]]},
@@ -352,7 +352,6 @@ def test_unified_crowd_decision_across_v2_initial_and_selected_without_path_leak
         ]},
     ]
     t_am = datetime(2026, 12, 14, 8, 5, tzinfo=KST)
-    monkeypatch.setenv("ROUTE_STEP45_DATA_DIR", str(STEP45_DIR))
     monkeypatch.setattr(seoul_crowd, "uses_real_crowd", lambda: True)
 
     async def fake_collect(items, **kwargs):
@@ -387,10 +386,10 @@ def test_unified_crowd_decision_across_v2_initial_and_selected_without_path_leak
         summary,
     )
     init = initial_experimental_evidence(
-        cands, body["observation_decision"], departure_at=t_am, step45_dir=str(STEP45_DIR),
+        cands, body["observation_decision"], departure_at=t_am, step45_dir=str(synthetic_line9_dir),
     )
     selected = selected_experimental_evidence(
-        cands, "c1", departure_at=t_am, citydata_decision=body["observation_decision"], step45_dir=str(STEP45_DIR),
+        cands, "c1", departure_at=t_am, citydata_decision=body["observation_decision"], step45_dir=str(synthetic_line9_dir),
     )
 
     # Operational recommendation remains unchanged (not activated for parity/historical),
@@ -407,7 +406,7 @@ def test_unified_crowd_decision_across_v2_initial_and_selected_without_path_leak
     # A later selection or a different experiment clock must preserve the API view.
     reused = selected_experimental_evidence(
         cands, "c2", departure_at=t_am + timedelta(hours=10),
-        citydata_decision=body["observation_decision"], step45_dir=str(STEP45_DIR),
+        citydata_decision=body["observation_decision"], step45_dir=str(synthetic_line9_dir),
         crowd_decision=body["crowd_decision"],
     )
     assert reused["crowd_decision"] == body["crowd_decision"]

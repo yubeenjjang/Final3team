@@ -95,6 +95,20 @@ def _local_trial_enabled() -> bool:
     )
 
 
+def _allowed_trial_scenarios() -> list[str]:
+    from api.healing.f1_trial_runtime import F1_TRIAL_SCENARIO, f1_trial_enabled
+
+    if _local_trial_enabled():
+        return [
+            "A1", "A2", "B1", "B2", "B3", "B4", "B5", "C",
+            "DEMO_A1", "DEMO_A2", "DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2",
+            "DEMO_D1", "DEMO_F1",
+        ]
+    if f1_trial_enabled():
+        return [F1_TRIAL_SCENARIO]
+    return []
+
+
 @router.post("/local-recovery-trial/traffic/{action}", status_code=202)
 async def control_normal_traffic(_: TrialAdmin, action: str):
     global _traffic_task, _traffic_stop, _traffic_failed
@@ -115,13 +129,16 @@ async def control_normal_traffic(_: TrialAdmin, action: str):
 
 @router.get("/local-recovery-trial")
 async def local_trial_status(_: TrialAdmin):
-    enabled = _local_trial_enabled()
+    allowed = _allowed_trial_scenarios()
+    enabled = bool(allowed)
+    local_only = _local_trial_enabled()
     trial = _latest_trial if enabled else None
-    traffic_active = bool(enabled and _traffic_task and not _traffic_task.done())
-    return {"available": enabled, "model_available": enabled and bool(os.getenv("OPENAI_API_KEY")),
+    traffic_active = bool(local_only and _traffic_task and not _traffic_task.done())
+    return {"available": enabled, "allowed_scenarios": allowed,
+            "model_available": enabled and bool(os.getenv("OPENAI_API_KEY")),
             "trial": trial.snapshot() if trial else None,
-            "traffic_active": traffic_active, "traffic_failed": enabled and _traffic_failed,
-            "normal_points": _traffic.snapshot() if enabled else [],
+            "traffic_active": traffic_active, "traffic_failed": local_only and _traffic_failed,
+            "normal_points": _traffic.snapshot() if local_only else [],
             "trial_points": trial.telemetry.snapshot() if trial else [],
             }
 
@@ -129,7 +146,8 @@ async def local_trial_status(_: TrialAdmin):
 @router.post("/local-recovery-trial", status_code=202)
 async def start_local_trial(admin: TrialAdmin, body: LocalTrialRequest):
     global _latest_trial, _local_trial_task
-    if not _local_trial_enabled():
+    allowed = _allowed_trial_scenarios()
+    if body.scenario not in allowed:
         raise ApiError(403, "HEALING_LAB_DISABLED", "로컬 모의 장애 시험이 비활성 상태입니다.")
     if body.scenario.startswith("DEMO_") and body.judge_mode != "rules":
         raise ApiError(422, "VALIDATION_ERROR", "축제 격리 시연은 관측 규칙 모드로 실행해 주세요.")
@@ -148,12 +166,12 @@ async def start_local_trial(admin: TrialAdmin, body: LocalTrialRequest):
         _local_trial_task = task
         _tasks.add(task)
         task.add_done_callback(_tasks.discard)
-    return {"available": True, "trial": trial.snapshot()}
+    return {"available": True, "allowed_scenarios": allowed, "trial": trial.snapshot()}
 
 
 @router.post("/local-recovery-trial/{trial_id}/stop", status_code=202)
 async def stop_local_trial(_: TrialAdmin, trial_id: UUID):
-    if not _local_trial_enabled():
+    if not _allowed_trial_scenarios():
         raise ApiError(403, "HEALING_LAB_DISABLED", "로컬 모의 장애 시험이 비활성 상태입니다.")
     async with _lock:
         trial = _latest_trial

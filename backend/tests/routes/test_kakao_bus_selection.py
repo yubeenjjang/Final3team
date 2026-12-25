@@ -24,11 +24,30 @@ CATALOG = BusRouteLinkCatalog(
 )
 
 
-def _submit(routes: Routes, monkeypatch):
+@pytest.fixture
+def bis_catalog_folder(tmp_path):
+    route_id = "100100118"
+    files = {
+        "bus_routes.csv": ["노선ID,노선명", f"{route_id},{CATALOG.names[route_id]}"],
+        "bus_stops.csv": ["정류장ID,정류장명,좌표Y,좌표X", *(
+            f"{stop_id},{CATALOG.stop_names[stop_id]},{lat},{lng}"
+            for stop_id, (lat, lng) in CATALOG.stop_locations.items()
+        )],
+        "bus_route_links.csv": ["노선ID,링크순번,링크ID"],
+        "bus_route_nodes.csv": ["노선ID,노드순번,노드ID,링크순번", *(
+            f"{route_id},{order},{stop_id},{link_order}"
+            for order, stop_id, link_order in CATALOG.stops[route_id]
+        )],
+    }
+    for name, rows in files.items():
+        (tmp_path / name).write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return tmp_path
+
+
+def _submit(routes: Routes, monkeypatch, bis_catalog_folder):
     monkeypatch.setenv("BUS_CROWD_PROVIDER", "real")
-    monkeypatch.setenv("ROUTE_TOPIS_ROAD_DATA_DIR", "unused-test-catalog")
+    monkeypatch.setenv("ROUTE_ROAD_SOURCE_DIR", str(bis_catalog_folder))
     monkeypatch.setenv("SEOUL_BUS_LOCATION_API_KEY", "synthetic-test-key")
-    monkeypatch.setattr("api.services.bus_route_link_map.load_bus_route_catalog", lambda _path: CATALOG)
     routes.tmap.error = "temporary"
     original = FakeProvider.query
 
@@ -50,8 +69,8 @@ def _submit(routes: Routes, monkeypatch):
     return response
 
 
-def test_selected_kakao_candidate_uses_token_and_verified_bus_without_route_requery(routes, monkeypatch):
-    response = _submit(routes, monkeypatch)
+def test_selected_kakao_candidate_uses_token_and_verified_bus_without_route_requery(routes, monkeypatch, bis_catalog_folder):
+    response = _submit(routes, monkeypatch, bis_catalog_folder)
     token = response.headers[_TOKEN]
     body = response.json()
     route_id = body["route_request_id"]
@@ -99,8 +118,8 @@ def test_selected_kakao_candidate_uses_token_and_verified_bus_without_route_requ
     assert len(routes.kakao.queries) == 1
 
 
-def test_unidentified_kakao_bus_does_not_call_arrival_or_location(routes, monkeypatch):
-    response = _submit(routes, monkeypatch)
+def test_unidentified_kakao_bus_does_not_call_arrival_or_location(routes, monkeypatch, bis_catalog_folder):
+    response = _submit(routes, monkeypatch, bis_catalog_folder)
     route_id = response.json()["route_request_id"]
     entry = routes.service._secondary_selections[route_id]
     async def unidentified():
@@ -168,8 +187,8 @@ def test_selected_subway_reports_unconfirmed_exits_without_guessing_walk(routes,
 
 
 @pytest.mark.parametrize(("timed_out", "status"), [(False, "failed"), (True, "timeout")])
-def test_kakao_bus_source_failure_preserves_selected_route(routes, monkeypatch, timed_out, status):
-    response = _submit(routes, monkeypatch)
+def test_kakao_bus_source_failure_preserves_selected_route(routes, monkeypatch, timed_out, status, bis_catalog_folder):
+    response = _submit(routes, monkeypatch, bis_catalog_folder)
     route_id = response.json()["route_request_id"]
 
     async def broken(*_args):
@@ -212,7 +231,7 @@ def test_verified_arrival_requires_ordered_board_next_and_alight(monkeypatch, tm
     asyncio.run(check())
 
 
-def test_first_snapshot_carried_to_both_selection_clients(routes, monkeypatch):
+def test_first_snapshot_carried_to_both_selection_clients(routes, monkeypatch, bis_catalog_folder):
     from agents.roles.route import RouteAgent
     from api.providers.traffic_incidents import Incident, IncidentReading
 
@@ -227,7 +246,7 @@ def test_first_snapshot_carried_to_both_selection_clients(routes, monkeypatch):
 
     store = Store()
     routes.client.app_state["utic_store"] = store
-    response = _submit(routes, monkeypatch)
+    response = _submit(routes, monkeypatch, bis_catalog_folder)
     assert store.calls == 1
     monkeypatch.setenv("BUS_CROWD_PROVIDER", "off")
     rid = response.json()["route_request_id"]

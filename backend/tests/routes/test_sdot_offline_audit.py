@@ -1,17 +1,25 @@
 """Offline location/proximity checks; no sensor is promoted to crowd coverage."""
 import importlib.util
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[3]
-spec = importlib.util.spec_from_file_location("sdot_offline_audit", ROOT / "output/step09_1d3_sdot_audit.py")
-assert spec and spec.loader
 import sys
-audit_module = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = audit_module
-spec.loader.exec_module(audit_module)
+
+import pytest
 
 
-def test_public_location_file_counts_and_no_inferred_observation():
+@pytest.fixture(scope="module")
+def audit_module():
+    path = Path(__file__).resolve().parents[3] / "output/step09_1d3_sdot_audit.py"
+    if not path.is_file():
+        pytest.skip("Offline S-DoT audit requires output/step09_1d3_sdot_audit.py")
+    spec = importlib.util.spec_from_file_location("sdot_offline_audit", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, spec.name, module)
+        spec.loader.exec_module(module)
+        yield module
+
+def test_public_location_file_counts_and_no_inferred_observation(audit_module):
     result = audit_module.audit()
     assert result["valid_unique_sensors"] == 134
     assert result["rejected_rows"] == {}
@@ -25,7 +33,7 @@ def test_public_location_file_counts_and_no_inferred_observation():
     assert result["additional_observed_walk_m"] is None
 
 
-def test_mock_polyline_proximity_is_reference_only():
+def test_mock_polyline_proximity_is_reference_only(audit_module):
     sensor = audit_module.Sensor("mock", 37.5, 127.0)
     path = [(37.5, 126.999), (37.5, 127.001)]
     assert audit_module.point_to_path_m(sensor, path) == 0

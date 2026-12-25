@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import time
@@ -112,6 +113,112 @@ def body_for(festival_id):
         "request_id": f"synthetic-{uuid4().hex}", "festival_id": festival_id,
         "destination": {"lat": 37.123456, "lng": 126.789123},
     }
+
+
+@pytest.mark.parametrize(("reason", "stage"), [
+    ("nearby_timeout", "connection"),
+    ("insufficient_sync_time", "supplement"),
+    ("nearby_lookup_failed", "connection"),
+])
+def test_P18_db_withheld_crowd_evidence_has_no_route_body(
+    route_engine, app_engine, festival_id, monkeypatch, use_user_db, reason, stage,
+):
+    from api.services import route_nearby_crowd
+
+    clock = Clock()
+    tmap, kakao = FakeProvider("tmap", clock), FakeProvider("kakao", clock)
+    _, new_service = use_db(route_engine, app_engine, monkeypatch, use_user_db, clock, tmap, kakao)
+    monkeypatch.setattr(real_routes, "_SYNC_WAIT_S", 3)
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    monkeypatch.setattr(real_routes, "_bus_catalog_if_available", lambda: None)
+
+    facility = {"mode": "bus", "facility_id": "test-stop", "lat": 37.5, "lng": 127.0}
+    monkeypatch.setattr(route_nearby_crowd, "nearby_facilities",
+                        lambda *_: {"subway": [], "bus": [facility]})
+    monkeypatch.setattr(route_nearby_crowd, "identify_facility",
+                        lambda *_: {**facility, "status": "identified"})
+    monkeypatch.setattr(route_nearby_crowd, "_map_facilities",
+                        lambda _: [((), None, "outside_area")])
+    monkeypatch.setattr(route_nearby_crowd, "has_verified_festival_walk", lambda *_: True)
+
+    queried = tmap.query
+
+    def route_with_stops(query):
+        result = queried(query)
+        leg = result.candidates[0]["legs"][0]
+        leg["stops"] = [{"name": f"test-stop-{i}", "lat": lat, "lng": lng}
+                        for i, (lat, lng) in enumerate(leg["path"], 1)]
+        return result
+
+    monkeypatch.setattr(tmap, "query", route_with_stops)
+    compare = route_nearby_crowd.compare_facility_first
+    interrupted_rows = []
+
+    async def interrupt_comparison(candidates, *args, **kwargs):
+        progress = kwargs["diagnostics"]
+
+        async def interrupt(*_):
+            assert progress["stage"] == stage
+            row, = progress["evaluations"]
+            assert row["unmapped_candidate"] is candidates[0]
+            interrupted_rows.append(row)
+            if reason == "nearby_lookup_failed":
+                raise RuntimeError("synthetic crowd calculation error")
+            async with asyncio.timeout(0):
+                await asyncio.Event().wait()
+
+        # Exercise the real supplement stage with synthetic TMAP input. Production supplements Kakao only.
+        hook = "extra_routes" if stage == "supplement" else "walk_enricher"
+        kwargs[hook] = interrupt
+        return await compare(candidates, *args, **kwargs)
+
+    monkeypatch.setattr(route_nearby_crowd, "compare_facility_first", interrupt_comparison)
+    with TestClient(app) as client:
+        submitted = client.post(_RETURN, json=body_for(festival_id))
+        assert submitted.status_code == 200
+        ready = submitted.json()
+        route_id = ready["route_request_id"]
+        replacement = new_service()
+        monkeypatch.setattr(real_routes, "get_service", lambda: replacement)
+        polled = client.get(f"{_RETURN}/{route_id}", headers={_TOKEN: submitted.headers[_TOKEN]})
+        assert polled.status_code == 200
+        status = polled.json()
+
+    with route_engine.connect() as connection:
+        persisted = connection.execute(text("""
+            SELECT candidates, evidence FROM public.route_results WHERE route_request_id = :id
+        """), {"id": route_id}).one()
+
+    original, = interrupted_rows
+    raw_candidate = original["unmapped_candidate"]
+    assert ready["route_status"] == status["route_status"] == "ready"
+    assert ready["provider"] == status["provider"] == "tmap"
+    live, = ready["route_candidates"]
+    summary, = status["route_candidates"]
+    assert live["candidate_id"] == summary["candidate_id"] == raw_candidate["candidate_id"]
+    assert live["duration_min"] == summary["duration_min"] == raw_candidate["duration_min"]
+    assert live["legs"] == json.loads(json.dumps(raw_candidate["legs"]))
+    assert "path" not in summary["legs"][0]
+    assert "path" not in persisted.candidates[0]["legs"][0]
+    assert len(tmap.queries) == 1 and not kakao.queries
+
+    surfaces = {"evidence": persisted.evidence,
+                "A04": {key: value for key, value in ready.items() if key != "route_candidates"},
+                "A05": {key: value for key, value in status.items() if key != "route_candidates"}}
+    leaks = {}
+    for name, surface in surfaces.items():
+        decision = surface["nearby_crowd_decision"]
+        assert decision["status"] == "insufficient"
+        assert decision["reason"] == reason
+        assert decision["diagnostics"]["stage"] == stage
+        assert decision["diagnostics"]["failure_counts"] == {"outside_observed_area": 1}
+        row, = decision["evaluations"]
+        assert row["reason"] == original["reason"] and row["level"] == original["level"]
+        serialized = json.dumps(surface)
+        leaked = [key for key in ("unmapped_candidate", "path", "stops") if f'"{key}":' in serialized]
+        if leaked:
+            leaks[name] = leaked
+    assert not leaks
 
 
 def test_P18_db_a02_a03_a04_a05_status_and_expiry(route_engine, app_engine, festival_id, monkeypatch, use_user_db):
