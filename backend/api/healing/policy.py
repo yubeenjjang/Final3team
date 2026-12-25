@@ -266,6 +266,31 @@ class W48RecoveryPolicy:
                 limits={"max_minutes": 5}, rollback_if=ROLLBACK_CONDITION,
             ))
 
+        # Isolated AWS F-1 (DEMO_F1) DB latency trial: block all global recovery
+        # actions and allow ONLY trial-scoped valid_cache_serve.
+        from api.healing.f1_trial_runtime import (
+            F1_TRIAL_ACTION,
+            f1_trial_enabled,
+            is_f1_trial_incident,
+        )
+
+        if f1_trial_enabled() and is_f1_trial_incident(incident, simulation):
+            allowed = [
+                AllowedAction(
+                    action=F1_TRIAL_ACTION,
+                    preconditions={"isolated_f1_trial": True},
+                    limits={"max_minutes": 3},
+                    rollback_if=ROLLBACK_CONDITION,
+                )
+            ]
+            denied = {
+                "bounded_queue_adjust": "F-1 격리 시험에서는 전역 복구 조치(R2)를 차단합니다",
+                "singleflight_enable": "F-1 격리 시험에서는 전역 복구 조치를 차단합니다",
+                "safe_degrade": "F-1 격리 시험에서는 전역 복구 조치를 차단합니다",
+                "fallback_provider_switch": "F-1 격리 시험에서는 전역 복구 조치를 차단합니다",
+                "rollback": "활성 조치의 원복은 실행기가 처리함" if active else "켜진 조치 없음",
+            }
+
         bounded_used = max(0, min(int(attempts_used), self.max_attempts_per_incident))
         return AllowedActions(
             incident_id=str(incident["incident_id"]),

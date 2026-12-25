@@ -64,7 +64,7 @@ def test_step5_2_d2_prod_blocks_mock_and_llm_requires_api_key():
     with pytest.raises(RuntimeError, match="mock"):
         resolve_worker_judges(app_env="prod", judge_mode="mock")
     with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
-        resolve_worker_judges(app_env="prod", judge_mode="llm", api_key="")
+        resolve_worker_judges(app_env="prod", judge_mode="llm", api_key="", model="test-model")
     with pytest.raises(ValueError):
         resolve_worker_judges(app_env="local", judge_mode="invalid")
 

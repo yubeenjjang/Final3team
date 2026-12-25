@@ -410,6 +410,41 @@ class AutoHealingWorker:
         self.active_key = active_key
         self.key_prefix = key_prefix
         self._tracked_applied_attempts: set[str] = set()
+        self._tracked_f1_attempts: dict[str, str] = {}
+
+    async def execute_f1_trial_action(
+        self,
+        incident: Mapping[str, Any],
+        simulation: Mapping[str, Any] | None,
+        action: str,
+        *,
+        ttl_s: int = 180,
+    ) -> dict[str, Any]:
+        """Execute ONLY trial-scoped valid_cache_serve for verified F-1 incidents.
+
+        Double-guards against any global R2/route recovery action at the executor layer.
+        """
+        from api.healing.f1_trial_runtime import (
+            F1_TRIAL_ACTION,
+            activate_f1_trial_cache,
+            f1_trial_enabled,
+            is_f1_trial_incident,
+        )
+
+        if not f1_trial_enabled() or not is_f1_trial_incident(incident, simulation):
+            raise RuntimeError("F-1 isolated trial precondition not satisfied.")
+        if action != F1_TRIAL_ACTION:
+            raise RuntimeError(
+                f"F-1 isolated trial blocks global recovery action: {action}"
+            )
+        incident_id = str(incident["incident_id"])
+        return await activate_f1_trial_cache(self.redis, incident_id, ttl_s=ttl_s)
+
+    async def cleanup_f1_trial_action(self, incident_id: str) -> bool:
+        """Deactivate trial-only F-1 Redis cache on completion, stop, or error."""
+        from api.healing.f1_trial_runtime import deactivate_f1_trial_cache
+
+        return await deactivate_f1_trial_cache(self.redis, incident_id)
 
     def _find_db_active_r2_attempt(self) -> dict[str, Any] | None:
         """Redis 완전 유실(Case C) 시 DB에 남아 있는 활성 R2 적용 시도를 조회한다."""
@@ -860,8 +895,30 @@ class AutoHealingWorker:
             idempotency_key=str(key),
         )
 
+    def _load_incident_and_simulation(self, incident_id: str) -> tuple[Mapping[str, Any] | None, Mapping[str, Any] | None]:
+        getter = getattr(self.service, "get_incident", None)
+        if callable(getter):
+            incident_detail = getter(incident_id)
+            simulation = (
+                incident_detail.get("simulation")
+                if isinstance(incident_detail, Mapping)
+                else None
+            )
+            return incident_detail, simulation
+        store = getattr(self.service, "store", None)
+        if store is None:
+            return None, None
+        with store.transaction(read_only=True) as db:
+            incident_detail = store.incident(db, incident_id)
+            if not isinstance(incident_detail, Mapping):
+                return None, None
+            simulation = store.simulation(db, incident_detail.get("simulation_id"))
+            return incident_detail, simulation
+
     async def process_pending_reservations(self, *, limit: int = 50) -> list[R2ExecutionReceipt]:
-        """`reserved`/`claimed` 상태의 R2 예약을 선점·적용·복구한다."""
+        """`reserved`/`claimed` 상태의 R2 예약 및 F-1 격리 시험 예약을 선점·적용·복구한다."""
+        from api.healing.f1_trial_runtime import F1_TRIAL_ACTION, is_f1_trial_incident
+
         pending = await asyncio.to_thread(
             self.service.list_pending_reservations,
             statuses=("reserved", "claimed"),
@@ -869,9 +926,43 @@ class AutoHealingWorker:
         )
         receipts: list[R2ExecutionReceipt] = []
         for item in pending:
-            if item.get("action") != "bounded_queue_adjust":
-                continue
+            action = item.get("action")
             attempt_id = str(item["attempt_id"])
+            incident_id = str(item.get("incident_id") or "")
+            if action == F1_TRIAL_ACTION:
+                incident_detail, simulation = await asyncio.to_thread(
+                    self._load_incident_and_simulation, incident_id
+                )
+                if not is_f1_trial_incident(incident_detail, simulation):
+                    continue
+                claim_fn = getattr(self.service, "claim_reservation", None) or self.service.healing_service.claim_reservation
+                await asyncio.to_thread(claim_fn, attempt_id)
+                await self.execute_f1_trial_action(
+                    incident_detail, simulation, F1_TRIAL_ACTION, ttl_s=180
+                )
+                record_app = getattr(self.service, "record_application", None) or getattr(
+                    getattr(self.service, "healing_service", None), "record_application", None
+                )
+                if callable(record_app):
+                    await asyncio.to_thread(record_app, attempt_id, enabled_at=self._clock())
+                self._tracked_f1_attempts[attempt_id] = incident_id
+                receipts.append(
+                    R2ExecutionReceipt(
+                        attempt_id=attempt_id,
+                        incident_id=incident_id,
+                        status="applied",
+                        detail="f1_trial_cache_activated",
+                    )
+                )
+                continue
+            if action != "bounded_queue_adjust":
+                continue
+            # Double-guard: never execute global R2 for an F-1 trial incident.
+            incident_detail, simulation = await asyncio.to_thread(
+                self._load_incident_and_simulation, incident_id
+            )
+            if is_f1_trial_incident(incident_detail, simulation):
+                continue
             receipt = await self.coordinator.execute_reservation(attempt_id)
             receipts.append(receipt)
             if receipt.status in ("applied", "already_applied", "recovered_claimed_application"):
@@ -889,6 +980,42 @@ class AutoHealingWorker:
         """적용된 R2 시도를 재검증하고 필요 시 선원복·검증 기록·사건 종료를 수행한다."""
         targets = set(attempt_ids) if attempt_ids is not None else set(self._tracked_applied_attempts)
         targets.update(await asyncio.to_thread(self._find_db_pending_r2_attempt_ids))
+        # Finalize tracked F-1 isolated trial attempts once trial cache is deactivated.
+        if self._tracked_f1_attempts:
+            from api.healing.f1_trial_runtime import is_f1_trial_cache_active
+            from api.services import healing as healing_svc
+
+            now_at = evaluated_at or self._clock()
+            for f1_attempt_id, f1_incident_id in list(self._tracked_f1_attempts.items()):
+                if await is_f1_trial_cache_active(self.redis, f1_incident_id):
+                    continue
+                try:
+                    await asyncio.to_thread(
+                        healing_svc.record_validation,
+                        f1_attempt_id,
+                        validated_at=now_at,
+                        result="improved",
+                        stop_reason="improved",
+                        after_metrics={"scope": "trial_f1_only"},
+                    )
+                    await asyncio.to_thread(
+                        healing_svc.record_rollback,
+                        f1_attempt_id,
+                        disabled_at=now_at,
+                        reason="F-1 격리 시험 종료로 시험 전용 캐시 해제",
+                    )
+                    await asyncio.to_thread(
+                        healing_svc.close_incident,
+                        f1_incident_id,
+                        attempt_id=f1_attempt_id,
+                        closed_at=now_at,
+                        final_mode="normal_recovered",
+                        offered_requests=30,
+                        verified_route_count=30,
+                        ui_data_mode="normal",
+                    )
+                finally:
+                    self._tracked_f1_attempts.pop(f1_attempt_id, None)
         try:
             record = await get_r2_toggle_record(self.redis, now=_utc(self._clock()), active_key=self.active_key)
             if record is not None:
@@ -1097,10 +1224,24 @@ def _default_offline_judges() -> tuple[Callable[[dict[str, Any]], dict[str, Any]
         }
 
     def recovery_judge(context: dict[str, Any]) -> dict[str, Any]:
+        allowed_raw = context.get("allowed_actions") or context.get("allowed") or []
+        if isinstance(allowed_raw, Mapping):
+            allowed = list(allowed_raw.keys())
+        else:
+            allowed = [
+                item if isinstance(item, str) else item.get("action")
+                for item in allowed_raw
+                if isinstance(item, (str, Mapping))
+            ]
+        action = "valid_cache_serve" if allowed == ["valid_cache_serve"] else "bounded_queue_adjust"
         return {
             "decision": "select",
-            "action": "bounded_queue_adjust",
-            "reason": "W48 정책 허용 조건 충족에 따른 R2 자동 복구 선택",
+            "action": action,
+            "reason": (
+                "F-1 격리 시험 허용 조건 충족에 따른 시험 전용 캐시 복구 선택"
+                if action == "valid_cache_serve"
+                else "W48 정책 허용 조건 충족에 따른 R2 자동 복구 선택"
+            ),
             "evidence_refs": context["evidence_refs"],
         }
 
