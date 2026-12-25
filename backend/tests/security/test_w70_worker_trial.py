@@ -50,7 +50,7 @@ def as_role(role):
 
 
 def connect(monkeypatch):
-    monkeypatch.setenv("HEALING_WORKER_TRIAL_URL", "http://trial.invalid/trial")
+    monkeypatch.setenv("HEALING_WORKER_TRIAL_URL", "http://worker-trial-control:8000/trial")  # 이 내부 주소만 받는다
     monkeypatch.setenv("HEALING_WORKER_TRIAL_TOKEN", "test-token")
 
 
