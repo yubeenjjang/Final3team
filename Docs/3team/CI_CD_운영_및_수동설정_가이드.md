@@ -101,18 +101,15 @@ GitHub는 PR 작성자의 자기 승인을 금지한다. 클래식 Branch Protec
 ## 5. 운영 Caddy 보안 구성·단일 파일 마운트 영구 해결 및 운영 점검
 
 ### 5.1 신규 서버 표준 Caddyfile ([docker/caddy/Caddyfile.example](../../docker/caddy/Caddyfile.example))
+- **신규 서버 적용 절차**: `cp docker/caddy/Caddyfile.example docker/caddy/Caddyfile` 후 `.env`에 `SITE_ADDRESS=<운영 도메인>` 설정 (`compose.aws.yaml`의 `nol-caddy`가 해당 파일을 마운트해 사용).
 - HTTP(`80`) → HTTPS(`443`) `308` 리다이렉트 및 `{uri}` 경로 보존.
 - HTTPS 보안 헤더: `Strict-Transport-Security "max-age=31536000"`, `X-Content-Type-Options "nosniff"`, `X-Frame-Options "SAMEORIGIN"`, `Referrer-Policy "strict-origin-when-cross-origin"`.
-- `/api/*` → `api:8000`(WebSocket 업그레이드 기본 지원), 그 외 → `web:3000`.
+- `/api/v1/*` → `api:8000` (`flush_interval -1` SSE 지원, `header_up X-Real-IP {remote_host}`, WebSocket 업그레이드 기본 지원), 그 외 → `web:3000`, `http://localhost` 로컬 접속 및 기존 주소 리다이렉트 템플릿 보존.
 
-### 5.2 Caddy 단일 파일 bind mount 불일치 영구 해결 방안
+### 5.2 Caddy 단일 파일 bind mount 불일치 영구 해결 방안 (별도 유지보수 범위)
+- **범위 분리**: 현재 운영 배포(`deploy.sh`·기존 `compose.aws.yaml`)에는 즉시 적용하지 않고, **별도 유지보수 창구**에서 전환한다.
 - **원인**: `./caddy/Caddyfile:/etc/caddy/Caddyfile:ro`처럼 **단일 파일**을 bind mount하면, 호스트에서 `sed -i`/`mv`/에디터로 파일을 교체할 때 새 inode가 생성되어 실행 중인 `nol-caddy` 컨테이너는 이전 inode를 계속 읽게 된다(`caddy reload`가 변경을 보지 못함).
-- **영구 해결**: `compose.aws.yaml`의 볼륨을 **디렉터리 마운트**로 전환:
-  ```yaml
-  volumes:
-    - ../caddy:/etc/caddy:ro
-  ```
-  전환 후에는 호스트에서 `Caddyfile`을 원자적으로 교체해도 컨테이너 내부 `/etc/caddy/Caddyfile`에 즉시 반영되어 `docker exec nol-caddy caddy validate --config /etc/caddy/Caddyfile && docker exec nol-caddy caddy reload --config /etc/caddy/Caddyfile`만으로 무중단 갱신된다.
+- **전환 방안**: 유지보수 시 `compose.aws.yaml`의 볼륨을 **디렉터리 마운트**(`../caddy:/etc/caddy:ro`)로 전환 후 `nol-caddy` 1회 재생성. 이후에는 호스트 원자적 교체 시에도 `caddy validate` → `caddy reload`로 무중단 반영된다.
 
 ### 5.3 운영 환경변수·시험 데이터·실제 기능 점검 절차 (읽기 전용)
 1. **지정 환경변수 6종 확인** (비밀값 출력 금지):
