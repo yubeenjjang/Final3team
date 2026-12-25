@@ -1,0 +1,146 @@
+[
+  {
+    "step": "0_post",
+    "http": 201,
+    "post_id": "cpo_01MANHANY87J7EWF4KQZ88ACV5",
+    "room_id": "crm_01MANHANY87J7EWF4KQZ88ACV6",
+    "capacity": 3
+  },
+  {
+    "step": "1a_apply_ui",
+    "db": "pending",
+    "cancel_button": 1
+  },
+  {
+    "step": "1b_after_reload",
+    "cancel_enabled": true
+  },
+  {
+    "step": "1c_cancel_ui",
+    "db": "cancelled",
+    "apply_button_back": 1
+  },
+  {
+    "step": "1d_reapply_ui",
+    "db": "cancelled>pending"
+  },
+  {
+    "step": "1e_members_before_decision",
+    "members": "A:joined"
+  },
+  {
+    "step": "2a_c_apply",
+    "http": 201,
+    "status": "pending"
+  },
+  {
+    "step": "2b_d_apply",
+    "http": 201,
+    "status": "pending"
+  },
+  {
+    "step": "2c_d_apply_again",
+    "http": 409,
+    "code": "APPLICATION_EXISTS"
+  },
+  {
+    "step": "2d_own_post_apply",
+    "http": 403,
+    "code": "OWN_POST"
+  },
+  {
+    "step": "2e_author_list",
+    "http": 200,
+    "items": [
+      {
+        "name": "b2my2dzh64",
+        "age": 30,
+        "gender": "male",
+        "status": "pending",
+        "has_birth_year": false
+      },
+      {
+        "name": "c2my2dzh64",
+        "age": 30,
+        "gender": "male",
+        "status": "pending",
+        "has_birth_year": false
+      },
+      {
+        "name": "d2my2dzh64",
+        "age": 30,
+        "gender": "male",
+        "status": "pending",
+        "has_birth_year": false
+      }
+    ]
+  },
+  {
+    "step": "2f_list_by_applicant",
+    "http": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "step": "3a_after_ui_decisions",
+    "b": "cancelled>approved",
+    "c": "rejected",
+    "d": "pending",
+    "members": "A:joined,B:joined",
+    "approved_count": 1
+  },
+  {
+    "step": "4a_c_reapply_after_reject",
+    "http": 409,
+    "code": "APPLICATION_EXISTS"
+  },
+  {
+    "step": "4b_b_apply_after_approve",
+    "http": 409,
+    "code": "APPLICATION_EXISTS"
+  },
+  {
+    "step": "4c_b_cancel_after_approve",
+    "http": 409,
+    "code": "APPLICATION_NOT_PENDING"
+  },
+  {
+    "step": "4d_d_self_approve",
+    "http": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "step": "4e_b_decides_d",
+    "http": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "step": "4f_a_cancels_d",
+    "http": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "step": "4g_a_reapprove_b",
+    "http": 409,
+    "code": "APPLICATION_NOT_PENDING"
+  },
+  {
+    "step": "5a_final",
+    "members": "A:joined,B:joined",
+    "b": "cancelled>approved",
+    "c": "rejected",
+    "d": "pending",
+    "post": "open approved=1",
+    "system_messages": 1,
+    "notifications": "A:companion_applied,A:companion_applied,A:companion_applied,A:companion_applied,B:companion_approved,C:companion_rejected",
+    "friends_created": 0
+  },
+  {
+    "step": "5b_b_view",
+    "status": "approved"
+  },
+  {
+    "step": "5c_c_view",
+    "status": "rejected",
+    "apply_button": 0
+  }
+]

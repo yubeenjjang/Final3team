@@ -1,0 +1,2 @@
+시험 46초 status=running release=failed 이유=worker_timeout 오류=ValueError: Only an isolated local trial can record injection release
+incident_logs {'status': 'diagnosing', 'injected_test': True}

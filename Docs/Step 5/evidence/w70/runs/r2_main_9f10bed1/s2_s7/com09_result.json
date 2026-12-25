@@ -1,0 +1,84 @@
+[
+  {
+    "step": "0_group",
+    "members": "A:owner:joined,C:member:joined,B:member:joined,D:member:joined",
+    "owner": "A / owner 역할 1명"
+  },
+  {
+    "step": "1_after_owner_leave",
+    "a_page": "/chats",
+    "members": "A:member:left,C:owner:joined,B:member:joined,D:member:joined",
+    "owner": "C / owner 역할 1명",
+    "system_msgs": ""
+  },
+  {
+    "step": "2_left_A",
+    "accept_again": "409:ROOM_STATE_CONFLICT",
+    "history": "403:FORBIDDEN",
+    "send": {
+      "events": [
+        "error:FORBIDDEN"
+      ],
+      "saved": 0
+    },
+    "invite": "403:FORBIDDEN",
+    "rename": "403:FORBIDDEN",
+    "in_list": false
+  },
+  {
+    "step": "3a_rename",
+    "c": "200",
+    "b": "403:FORBIDDEN"
+  },
+  {
+    "step": "3b_c_invites_a_not_friend",
+    "result": "200"
+  },
+  {
+    "step": "3c_reinvite_by_owner",
+    "invite": "200",
+    "accept": "200",
+    "a_history": [
+      "text:A 재입장 뒤 C 메시지"
+    ],
+    "members": "C:owner:joined,B:member:joined,D:member:joined,A:member:joined",
+    "owner": "C / owner 역할 1명"
+  },
+  {
+    "step": "4_c_leaves",
+    "leave": "200",
+    "members": "C:member:left,B:owner:joined,D:member:joined,A:member:joined",
+    "owner": "B / owner 역할 1명"
+  },
+  {
+    "step": "5_after_unfriend",
+    "friendship_rows": 0,
+    "room_status": "closed",
+    "a_history": "200 [\"삭제 전 A\",\"삭제 전 B\"]",
+    "b_history": "200 n=2",
+    "b_send": {
+      "events": [
+        "room_status",
+        "message",
+        "error:FORBIDDEN"
+      ],
+      "saved": 0
+    },
+    "a_send": {
+      "events": [
+        "room_status",
+        "message",
+        "error:FORBIDDEN"
+      ],
+      "saved": 0
+    },
+    "new_direct": "403:NOT_FRIENDS",
+    "c_outsider_history": "403:FORBIDDEN",
+    "shared_group_still": "joined"
+  },
+  {
+    "step": "5_ui_direct_after_unfriend",
+    "input_enabled": false,
+    "text": "b9my2e7uoo 연결 중… 닫힌 대화예요. 새로 대화를 시작할 수 있어요 새 대화 만남 장소 아직 만남 장소가 정해지지 않았어요. 오전 11:50 삭제 전 A b9my2e7uoo 삭제 전 B 오전 11:50"
+  }
+]

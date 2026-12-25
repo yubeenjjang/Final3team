@@ -1,0 +1,3 @@
+시험 21초 status=running release=failed 이유=None 오류=ValueError: Only an isolated local trial can record injection release
+incident_logs {'status': 'closed', 'injected_test': True}
+recovery_attempts {'action': 'valid_cache_serve', 'validation_result': 'improved', 'stop_reason': 'improved'}
