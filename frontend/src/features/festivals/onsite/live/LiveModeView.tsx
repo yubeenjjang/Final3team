@@ -17,7 +17,7 @@ import { getMyBingo, type BingoBoard } from "../bingo/api";
 type BingoState = { kind: "loading" } | { kind: "login" } | { kind: "none" } | { kind: "board"; board: BingoBoard };
 
 interface Summary {
-  crowd: { level: string; color: CrowdArea["congest_color"] } | null;
+  crowd: { level: string; color: CrowdArea["congest_color"]; stale: boolean } | null;
   weather: string | null;
 }
 
@@ -70,8 +70,17 @@ export function LiveModeView({ festivalId }: { festivalId: string }) {
       .catch(() => undefined);
     getFestivalCrowd(festivalId, signal)
       .then((res) => {
-        const area = res.areas?.[0] ?? res.nearby_areas?.find((a) => a.data)?.data ?? null;
-        setSummary((prev) => ({ ...prev, crowd: area ? { level: area.congest_level, color: area.congest_color } : null }));
+        const primary = res.areas?.[0];
+        const nearby = primary ? undefined : res.nearby_areas?.find(({ status, data }) => status === "ok" && data)
+          ?? res.nearby_areas?.find(({ status, data }) => status === "stale" && data);
+        const area = primary ?? nearby?.data;
+        const stale = res.status === "stale" || nearby?.status === "stale";
+        if (!signal.aborted) {
+          setSummary((prev) => ({
+            ...prev,
+            crowd: area ? { level: area.congest_level, color: area.congest_color, stale } : null,
+          }));
+        }
       })
       .catch(() => undefined);
     getFestivalWeather(festivalId, signal)
@@ -142,7 +151,7 @@ export function LiveModeView({ festivalId }: { festivalId: string }) {
         </h2>
         <div className="grid grid-cols-3 gap-1.5">
           <InfoChip href={`${base}#live-info`} label="주변 혼잡">
-            {summary.crowd ? (
+            {summary.crowd?.stale ? "정보가 오래됐어요" : summary.crowd ? (
               <>
                 <span className={`h-2 w-2 shrink-0 rounded-full ${CROWD_DOT[summary.crowd.color]}`} aria-hidden="true" />
                 {summary.crowd.level}

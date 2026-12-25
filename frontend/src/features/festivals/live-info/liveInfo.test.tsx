@@ -164,6 +164,7 @@ describe("F7 live info", () => {
               type: "traffic_control",
               title: "차량 통제 안내",
               content: "일부 구간 통제",
+              targets: [{ kind: "road_segment", name: "세종대로" }],
               effective_from: "2026-11-22T12:00:00+09:00",
               effective_to: "2026-11-22T22:00:00+09:00",
               source: "seoul_topis",
@@ -194,6 +195,7 @@ describe("F7 live info", () => {
       expect(screen.getByText("8°C")).toBeInTheDocument();
       expect(screen.getByText("강수 없음")).toBeInTheDocument();
       expect(screen.getByText("차량 통제 안내")).toBeInTheDocument();
+      expect(screen.getByText("대상 구간: 세종대로")).toBeInTheDocument();
       expect(screen.getByText("야간 연장 운영")).toBeInTheDocument();
       expect(screen.getByText("광화문역 6번 출구")).toBeInTheDocument();
       expect(screen.getByText(/700번/)).toBeInTheDocument();

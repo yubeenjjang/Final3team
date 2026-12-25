@@ -298,7 +298,8 @@ function LocalRecoveryTrialCard() {
   const [retainedTrialData, setRetainedTrialData] = useState<TrialState>();
   useEffect(() => { if (trialData) setRetainedTrialData(trialData); }, [trialData]);
   const monitoring = trialData ?? retainedTrialData;
-  const liveWorkerTrial = monitoring?.allowed_scenarios !== undefined;
+  const liveWorkerTrial = monitoring?.allowed_scenarios?.length === 1
+    && monitoring.allowed_scenarios[0] === "DEMO_F1";
   const isolatedWorkerTrial = monitoring?.mode === "worker" && !liveWorkerTrial;
   const workerTrial = liveWorkerTrial || isolatedWorkerTrial;
   const allowedScenarios = monitoring?.allowed_scenarios
@@ -384,14 +385,23 @@ function LocalRecoveryTrialCard() {
     ? ((after.p95_ms - before.p95_ms) / before.p95_ms) * 100
     : null;
   const rateChange = before && after ? (after.valid_rate - before.valid_rate) * 100 : null;
-  const resultLabel = trial?.warning_cleared ? "조짐 후 정상화"
+  const unsuccessfulTrial = trial?.status === "failed" || trial?.status === "stopped" || trial?.status === "expired"
+    || trial?.release_reason === "failed" || trial?.release_reason === "manual" || trial?.release_reason === "automatic";
+  const resultLabel = unsuccessfulTrial
+    ? trial?.release_reason && trial.release_reason !== "completed"
+      ? releaseLabels[trial.release_reason]
+      : trial?.status === "stopped" ? "시험 중단"
+      : trial?.status === "expired" ? "시간 만료 · 장애 해제 확인 대기"
+      : "시험 실패"
+    : trial?.warning_cleared ? "조짐 후 정상화"
     : trial?.latency_verified ? "정상 운영"
     : incident?.final_mode === "normal_recovered" ? "장애 후 정상화"
     : incident?.final_mode ? label(incident.final_mode, outcomes)
     : trial?.release_reason ? releaseLabels[trial.release_reason]
     : trial?.status === "expired" ? "시간 만료 · 장애 해제 확인 대기"
     : "결과 대기 중";
-  const restored = incident?.final_mode === "normal_recovered" || Boolean(trial?.warning_cleared || trial?.latency_verified);
+  const restored = !unsuccessfulTrial && (incident?.final_mode === "normal_recovered"
+    || Boolean(trial?.warning_cleared || trial?.latency_verified));
   const detectedAt = incident?.detected_at ?? trial?.latency_events?.find(event => event.note === "detected")?.at;
   const completedSeconds = completedAt && detectedAt
     ? Math.max(0, Math.round((Date.parse(completedAt) - Date.parse(detectedAt)) / 1000))
@@ -472,7 +482,8 @@ function LocalRecoveryTrialCard() {
   } : undefined;
   const trafficStart = trial?.injected_at ?? trialStart;
   if (completedAt) {
-    const stage = trial?.latency_verified ? "normal" : trial?.warning_cleared ? "warning_cleared" : restored ? "restored" : "ended";
+    const stage = !restored ? "ended" : trial?.latency_verified ? "normal"
+      : trial?.warning_cleared ? "warning_cleared" : "restored";
     chartEvents.push({ at: completedAt, label: resultLabel, stage });
     const closedAt = Date.parse(completedAt);
     const resumed = normalPoints.find(point => Date.parse(point.at) - 1000 >= closedAt &&

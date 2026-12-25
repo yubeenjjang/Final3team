@@ -96,3 +96,32 @@ it("disables starting every scenario when the AWS allowlist is empty", async () 
   fireEvent.click(start);
   expect(apiPost).not.toHaveBeenCalled();
 });
+
+it("does not show F-1 as recovered when the trial failed", async () => {
+  apiGet.mockImplementation(async (route: string) => {
+    if (route.endsWith("/local-recovery-trial")) return {
+      available: true, model_available: false, allowed_scenarios: ["DEMO_F1"],
+      trial: { trial_id: "f1-failed", scenario: "DEMO_F1", status: "failed",
+        incident_id: "inc_f1", series: [], release_reason: "failed", latency_verified: true },
+    };
+    if (route === "/admin/incidents/inc_f1") return {
+      incident_id: "inc_f1", final_mode: "normal_recovered", metrics_before: {}, metrics_after: null,
+      detection: null, diagnosis: null, recovery_plans: [], recovery_attempts: [],
+      agent_runs: [], status_history: [],
+    };
+    return { items: [] };
+  });
+  render(<RecoveryMonitoring />);
+  await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/admin/incidents/inc_f1", expect.anything()));
+  const result = screen.getByRole("region", { name: "복구 결과" });
+  expect(await within(result).findByText("실행 오류로 해제")).toBeVisible();
+  expect(within(result).queryByText("장애 후 정상화")).not.toBeInTheDocument();
+});
+
+it("keeps the normal traffic control available when the local API returns an allowlist", async () => {
+  apiGet.mockImplementation(async (route: string) => route.endsWith("/local-recovery-trial")
+    ? { available: true, allowed_scenarios: ["A1", "DEMO_F1"], trial: null }
+    : { items: [] });
+  render(<RecoveryMonitoring />);
+  expect(await screen.findByRole("button", { name: "정상 시험 요청 시작" })).toBeVisible();
+});
