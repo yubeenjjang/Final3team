@@ -103,7 +103,7 @@ cp .env.example .env
 | 서울 인파·도로·교통 돌발 | `SEOUL_OPEN_API_KEY` + `CROWD_PROVIDER=real` 등 | 모의 |
 | 지하철 도착 | `SEOUL_SUBWAY_API_KEY` | 모의 |
 | 주변 시설·귀가 2차 | `KAKAO_REST_API_KEY` | 모의 |
-| 지도 표시 | `NEXT_PUBLIC_KAKAO_JS_KEY` | 지도 자리에 안내 문구 |
+| 지도 표시 | `NEXT_PUBLIC_KAKAO_JS_KEY` | 카카오 지도 대신 OpenStreetMap 지도 |
 | 귀가 경로(TMAP) | `TMAP_APP_KEY` + `ROUTE_PROVIDER=real` | 모의 (**팀 전체 하루 10회** — 로컬은 `mock` 유지) |
 | AI 챗봇 | `OPENAI_API_KEY` + `ASSISTANT_PROVIDER=openai` | 모의 답변 (비용 발생 — 필요할 때만) |
 
@@ -147,6 +147,23 @@ nol-scheduler      Up
 nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
 ```
 
+### Docker 없이 모의 데이터로 잠깐 켜 보기
+
+DB 없이 화면만 볼 때 씁니다. [uv](https://docs.astral.sh/uv/)와 Node.js 26이 필요하고, 축제는 모의 데이터로 나옵니다. `.env.example`은 DB를 쓰는 설정이라, 아래처럼 `FESTIVAL_DATA=mock AUTH_PROVIDER=mock`을 붙이지 않으면 API 상태가 503으로 나옵니다.
+
+```bash
+# 터미널 1: API
+cd backend
+FESTIVAL_DATA=mock AUTH_PROVIDER=mock uv run --python 3.14 --with-requirements api/requirements.txt uvicorn api.main:app --port 8000
+
+# 터미널 2: 화면
+cd frontend
+npm ci
+npm run dev
+```
+
+브라우저에서 http://localhost:3000 을 엽니다. 끌 때는 두 터미널에서 `Ctrl+C`를 누릅니다. Docker로 이미 켜 두었다면 포트가 겹치므로 `./docker/stop.sh`로 먼저 내립니다.
+
 ## 5. 확인
 
 | 확인 | 방법 | 정상 |
@@ -154,7 +171,7 @@ nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
 | 화면 | 브라우저 http://localhost:3000 | 홈·축제 목록이 보임 |
 | API 상태 | `curl -s http://127.0.0.1:8000/api/v1/health` | `"status":"ok","db":"ok","redis":"ok"` |
 | API 문서 | http://localhost:8000/docs | Swagger 화면 |
-| 축제 데이터 | `curl -s "http://127.0.0.1:8000/api/v1/festivals?size=1"` | `"total": 878` 근처, `"is_mock": false` (백업을 넣은 경우) |
+| 축제 데이터 | `curl -s "http://127.0.0.1:8000/api/v1/festivals?page_size=1"` | `"total": 878` 근처, `"is_mock": false` (백업을 넣은 경우) |
 
 ## 6. 평소 사용
 
@@ -182,7 +199,7 @@ nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
 | `Bind for ...:5432 failed: port is already allocated` (주소는 `0.0.0.0` 또는 `127.0.0.1`) | 내 컴퓨터에 다른 PostgreSQL이 5432 사용 → `.env`에 `NOL_DB_PORT=5433` (API·화면은 `NOL_API_PORT`·`NOL_WEB_PORT`) |
 | `DB 볼륨 'nol-db'이 이미 있는데 .env의 POSTGRES_PASSWORD가 비어 있습니다` | `.env`를 새로 만들어 예전 비밀번호를 잃음 → 예전 `.env`의 값을 넣기. 예전 데이터가 필요 없으면 아래 "처음부터 다시" |
 | `nol-api`가 `unhealthy` | `docker logs nol-api` 확인. DB 접속 오류면 `docker logs nol-role-passwords`·`nol-migrate` 확인 |
-| 화면은 뜨는데 지도가 안 나옴 | `NEXT_PUBLIC_KAKAO_JS_KEY` 비어 있음, 또는 `localhost:3000`이 아닌 주소로 접속. 키를 넣었으면 `./docker/build.sh frontend && ./docker/restart.sh` |
+| 카카오 지도 대신 OpenStreetMap이 나옴 | `NEXT_PUBLIC_KAKAO_JS_KEY` 비어 있음, 또는 `localhost:3000`이 아닌 주소로 접속. 키를 넣었으면 `./docker/build.sh frontend && ./docker/restart.sh` |
 | 축제가 0건 | 백업 없이 시작함(`docker/backup/`의 `-test.sql`이 없음) → `git pull`로 받은 뒤 아래 "처음부터 다시" |
 | 빌드 중 멈추거나 `Killed` | WSL 메모리 부족 → 0-3 참고 |
 
