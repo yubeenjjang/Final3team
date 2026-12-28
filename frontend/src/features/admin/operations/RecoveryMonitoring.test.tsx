@@ -125,3 +125,29 @@ it("keeps the normal traffic control available when the local API returns an all
   render(<RecoveryMonitoring />);
   expect(await screen.findByRole("button", { name: "정상 시험 요청 시작" })).toBeVisible();
 });
+
+it.each([
+  { status: "completed", releaseReason: "completed", verified: true, expected: "6 / 6 단계 완료" },
+  { status: "completed", releaseReason: "completed", verified: false, expected: "5 / 6 단계 기록" },
+  { status: "stopped", releaseReason: "manual", verified: true, expected: "5 / 6 단계 기록" },
+])("counts the unrecorded F-1 warning only after verified completion ($status, $verified)", async ({
+  status, releaseReason, verified, expected,
+}) => {
+  const at = new Date().toISOString();
+  apiGet.mockImplementation(async (route: string) => route.endsWith("/local-recovery-trial") ? {
+    mode: "worker", available: true, model_available: false, supported_scenarios: ["DEMO_F1"],
+    trial: {
+      trial_id: "f1-result", scenario: "DEMO_F1", status, release_reason: releaseReason, released_at: at,
+      latency_verified: verified, series: [],
+      latency_events: ["detected", "diagnosis_recorded", "reserved", "applied", "validated"].map(note => ({ note, at })),
+    },
+  } : { items: [] });
+  render(<RecoveryMonitoring />);
+  const steps = screen.getByRole("region", { name: "실시간 Agent 협업 흐름" });
+  expect(await within(steps).findByText(expected)).toBeVisible();
+  if (expected.startsWith("6")) {
+    expect(within(steps).getByText("별도 조짐 기록 없음")).toBeVisible();
+  } else {
+    expect(within(steps).queryByText("별도 조짐 기록 없음")).not.toBeInTheDocument();
+  }
+});
