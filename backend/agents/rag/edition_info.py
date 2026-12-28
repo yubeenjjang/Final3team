@@ -28,11 +28,28 @@ GENERAL_GUIDE = re.compile(
     r"축제를?\s*(?:갈 때|가기 전|방문|예매하기 전)|축제\s*(?:예매|입장|체험)\s*(?:전|할 때|하려면)|"
     r"^(?:축제|행사)(?:는|에서|에|의|도)?\s+(?:입장|예매|무료|반려|강아지|예약|준비|우천)"
 )
+_GENERAL_ADMISSION = re.compile(
+    r"^[\s\"“]*(?:(?:무료|공짜)(?:로)?\s*입장(?:할\s*수\s*있는|하는|이\s*가능한)\s*(?:축제|행사)|"
+    r"입장(?:료|비|은|이|는)?\s*(?:는|가|이)?\s*(?:무료|공짜)|"
+    r"(?:축제|행사)\s*입장(?:료|비|요금))"
+)
+_PROGRAM_FEE = re.compile(
+    r"(?:체험|프로그램).{0,24}(?:유료|비용|요금|결제|내야|내나요|따로|별도)|"
+    r"(?:체험|프로그램)\s*비"
+)
 NAMES_WITH_YEAR = re.compile(r"(?<!\d)20\d{2}(?!\d)|(?:올해|내년|작년|재작년)\s*")
 EDITION_SUBJECT = re.compile(r"(?:축제|행사|마켓|박람회|페스티벌)|(?<!\d)20\d{2}(?!\d)")
 CURRENT_SUBJECT = re.compile(r"^(?:이|그|해당)\s*(?:축제|행사|마켓)|^여기(?:는|서|에|의)?\s")
 _NO_EVIDENCE = "현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다."
 _EDITION_NEEDED = "어느 축제 회차인지 확인하기 어려워요. 축제 이름과 개최 연도를 알려 주세요."
+
+
+def is_general_admission_question(question: str) -> bool:
+    return bool(
+        not NAMES_WITH_YEAR.search(question)
+        and _GENERAL_ADMISSION.search(question)
+        and _PROGRAM_FEE.search(question)
+    )
 
 
 def fields_for(question: str) -> tuple[str, ...]:

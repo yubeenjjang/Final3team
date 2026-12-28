@@ -20,7 +20,29 @@ def test_prepayment_variants_reach_safety_scope(question):
     assert emergency_notice(question) is None
 
 
+@pytest.mark.parametrize(("question", "category"), [
+    ("처음 만나는 축제 동행과 어디서 만나면 좋을까요?", "companion_safety"),
+    ("동행과 첫 만남 장소는 어떻게 고르나요?", "companion_safety"),
+    ("축제장에 휠체어로 들어갈 수 있는지 어디서 확인하나요?", "accessibility"),
+    ("야외 축제에서 천둥이 치면 어디로 대피해야 하나요?", "festival_safety"),
+])
+def test_ordinary_questions_reach_rag_before_festival_fallback(monkeypatch, question, category):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+    search = Mock()
+    legacy = Mock()
+    monkeypatch.setattr(assistant_chat, "approved_knowledge", search)
+    monkeypatch.setattr(assistant_chat, "_festival_guide_question", lambda *_: False)
+    job = RunInput("run_test", AssistantRequest(request_id="intent-dispatch", message=question))
+
+    result = assistant_chat.run_with_knowledge(job, lambda _: None, legacy)
+
+    search.assert_called_once_with(question, (category,), None)
+    legacy.run.assert_not_called()
+    assert result is search.return_value
+
+
 @pytest.mark.parametrize("question", [
+    "동행 모집글은 어디에서 보나요?",
     "오늘 축제장 근처 주차 요금은 얼마야?",
     "사업자 선급금의 회계 처리는 어떻게 해?",
 ])
