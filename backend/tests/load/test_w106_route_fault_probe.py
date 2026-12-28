@@ -35,7 +35,9 @@ def test_fault_shows_up_only_in_its_own_latency(fault, raised, flat):
         return max(w[name] or 0 for w in result["windows"] if w["phase"] == phase)
 
     assert worst("fault", raised) > worst("baseline", raised) + 400  # 0.6초 주입이 해당 지연에만 나타남
-    assert worst("fault", flat) < worst("baseline", flat) + 200
+    # 창마다 요청이 5건뿐이라 p95가 곧 최댓값이다. CI 서버가 잠깐 멈춘 1건(12/28 +210ms)으로 실패하지 않게,
+    # 0.6초 주입이 섞이면 반드시 넘는 400ms를 위와 같은 경계로 쓴다.
+    assert worst("fault", flat) < worst("baseline", flat) + 400
 
 
 def test_duplicate_keys_raise_duplicate_lower_bound():
