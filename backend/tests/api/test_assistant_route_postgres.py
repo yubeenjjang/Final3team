@@ -1,5 +1,6 @@
 """A06, A04 and A05 against PostgreSQL with offline route providers."""
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -12,7 +13,7 @@ from sqlalchemy import text
 
 from api.auth.tokens import hash_password
 from api.jobs.assistant_queue import PostgresAssistantQueue
-from api.jobs.assistant_runner import AgentResult
+from api.jobs.assistant_runner import AgentResult, ScopedSupervisorRunner
 from api.repositories.route_store import RouteStore
 from api.services import account_deletion, assistant, assistant_internal, real_routes
 from api.services.assistant_destination import DESTINATION_TTL_SECONDS, destination_key
@@ -29,7 +30,7 @@ pytestmark = pytest.mark.db
 
 
 @pytest.fixture
-def route_flow(database, festival_id, monkeypatch):
+def route_flow(database, festival_id, monkeypatch, request):
     monkeypatch.setenv("FESTIVAL_DATA", "db")
     monkeypatch.setenv("ROUTE_PROVIDER", "real")
     monkeypatch.setenv("ROUTE_STORE", "db")
@@ -50,7 +51,8 @@ def route_flow(database, festival_id, monkeypatch):
         yield tmap, redis
     finally:
         tmap.gate.set()
-        assert kakao.queries == kakao.searches == []
+        assert kakao.queries == []
+        assert kakao.searches == getattr(request, 'param', [])
 
 
 def _submit(client, request_id, headers=None, **fields):
@@ -97,6 +99,119 @@ def _wait_ready(client, route, headers):
         time.sleep(0.01)
 
 
+def test_inferred_destination_and_kakao_sync_festival_postgres(client, database, festival_id, monkeypatch, caplog):
+    db, _, (owner, other), prefix = database
+    monkeypatch.setenv('FESTIVAL_DATA', 'db')
+    monkeypatch.setenv('ROUTE_PROVIDER', 'real')
+    monkeypatch.setenv('ROUTE_STORE', 'db')
+    monkeypatch.setenv('ROUTE_KEY_SECRET', TEST_ROUTE_SECRET)
+    monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, TEST_INTERNAL_TOKEN)
+    monkeypatch.setenv('ASSISTANT_INTERNAL_API_BASE', 'http://testserver/api/v1')
+    monkeypatch.setenv('ASSISTANT_RAG_ENABLED', 'false')
+    monkeypatch.setenv('REDIS_URL', 'redis://localhost:56396/0')
+    redis = FakeRedis()
+    monkeypatch.setattr(Redis, 'from_url', lambda *_args, **_kwargs: redis)
+    clock = Clock(datetime.now(timezone.utc))
+    kakao = FakeProvider('kakao', clock)
+    service = real_routes.RealRouteService(
+        tmap=lambda: FakeProvider('tmap', clock, error='temporary'), kakao=lambda: kakao,
+        quota=FakeQuota(), now=lambda: clock.now, store=RouteStore(),
+    )
+    monkeypatch.setattr(real_routes, 'get_service', lambda: service)
+    monkeypatch.setattr(real_routes, '_PUBLIC_CROWD_PRELOAD_READY', True)
+
+    destination = '서울역'
+    message = f'{destination}까지 가는 길 알려줘'
+    response = _submit(client, prefix, owner, message=message,
+                       context={'festival_id': festival_id})
+    assert response.status_code == 202
+    accepted = response.json()
+    assert accepted['inferred_destination'] == destination
+    assert destination not in accepted['status_url'] + accepted['events_url']
+    queue = PostgresAssistantQueue()
+    claim = queue.claim()
+    assert claim.run_id == accepted['run_id']
+    job = queue.load(claim)
+    assert job.query.message == '목적지까지 가는 길 알려줘'
+    assert job.query.context.destination.query == destination
+
+    def transport(request, _timeout):
+        assert request.full_url.startswith('http://testserver' + RETURN_ROUTE)
+        reply = client.request(request.get_method(), request.full_url, content=request.data,
+                               headers=dict(request.header_items()))
+        payload = reply.json()
+        assert reply.status_code == 200
+        if request.get_method() == 'POST':
+            assert payload['provider'] == 'kakao'
+        else:
+            assert payload['error']['code'] == 'ROUTE_SECONDARY_SYNC_ONLY'
+        return reply.status_code, dict(reply.headers), payload
+
+    runner = ScopedSupervisorRunner(None, transport=transport)
+    result = runner.run(job, lambda _node: None)
+    assert result.route_request_id is not None
+    queue.finish(claim, result)
+    assert destination_key(claim.run_id) not in redis.values
+    completed = client.get(accepted['status_url'], headers=owner).json()
+    assert completed['route_festival_id'] == festival_id
+    assert completed['route']['status'] == 'ready'
+    assert completed['route']['requery_available'] is False
+    assert completed['route_access_token'] is None
+    assert completed['route_request_id'] == result.route_request_id
+    assert completed['answer'] == assistant.ROUTE_ANSWER
+    assert 'inferred_destination' not in completed
+    assert destination not in json.dumps(completed, ensure_ascii=False)
+    sse = client.get(accepted['events_url'], headers=owner).text
+    assert 'event: done' in sse and destination not in sse
+    assert destination not in caplog.text
+    forbidden = client.get(accepted['status_url'], headers=other)
+    assert forbidden.status_code == 403 and forbidden.json().get('route_festival_id') is None
+    replay = _submit(client, prefix, owner, message=message,
+                     context={'festival_id': festival_id}).json()
+    assert replay['run_id'] == claim.run_id and replay['inferred_destination'] == destination
+    assert destination_key(claim.run_id) not in redis.values
+    tokens = []
+    for turn, question in enumerate(('아까 경로 다시 알려줘', '이 축제 입장료 얼마야?'), start=2):
+        followup = _submit(
+            client, f'{prefix}-{turn}', owner, message=question,
+            conversation_id=accepted['conversation_id'],
+            context={'route_request_id': result.route_request_id},
+        )
+        assert followup.status_code == 202
+        next_run = followup.json()
+        next_claim = queue.claim()
+        assert next_claim.run_id == next_run['run_id']
+        if turn == 2:
+            next_result = runner.run(queue.load(next_claim), lambda _node: None)
+        else:
+            next_result = AgentResult(answer='입장료는 무료예요.')
+        queue.finish(next_claim, next_result)
+        response = client.get(next_run['status_url'], headers=owner)
+        assert response.status_code == 200
+        later = response.json()
+        assert later['run_status'] == 'succeeded'
+        assert later['route'] == {'status': 'failed', 'code': 'ROUTE_SECONDARY_SYNC_ONLY', 'retry_after_s': None}
+        assert later['route_request_id'] == result.route_request_id
+        assert later['route_festival_id'] == festival_id
+        if turn == 2:
+            assert '새 귀가 경로' in later['answer']
+        else:
+            assert later['answer'] == next_result.answer
+        tokens.append(later['route_access_token'])
+
+    assert len(kakao.queries) == 1
+    assert tokens == [None, None]
+    with db.begin() as conn:
+        stored = conn.execute(text('''
+            SELECT to_jsonb(a), to_jsonb(r), rs.route_request_id
+              FROM public.assistant_runs a JOIN public.route_requests r USING (run_id)
+              LEFT JOIN public.route_results rs ON rs.route_request_id = r.route_request_id
+             WHERE a.run_id = :run_id
+        '''), {'run_id': claim.run_id}).one()
+    assert stored[2] is None
+    assert destination not in json.dumps(stored[:2], ensure_ascii=False)
+
+
 def test_a06_postgres_route_registration_retry_followup_and_status(
     client, database, festival_id, route_flow, monkeypatch,
 ):
@@ -139,6 +254,7 @@ def test_a06_postgres_route_registration_retry_followup_and_status(
     pending = client.get(run["status_url"], headers=owner).json()
     assert pending["run_status"] == "succeeded"
     assert pending["route"] == {"status": "pending", "code": None, "retry_after_s": 2}
+    assert pending["route_festival_id"] == festival_id
     assert pending["answer"] == assistant.ROUTE_PENDING_ANSWER
     route_token = pending["route_access_token"]
     assert route_token and route_token not in client.get(run["events_url"], headers=owner).text
@@ -154,6 +270,7 @@ def test_a06_postgres_route_registration_retry_followup_and_status(
     _wait_ready(client, route, next_internal)
     ready = client.get(run["status_url"], headers=owner).json()
     assert ready["route"] == {"status": "ready", "code": None, "retry_after_s": None}
+    assert ready["route_festival_id"] == festival_id
     assert ready["answer"] == assistant.ROUTE_ANSWER
     assert len(tmap.queries) == 1
     with db.begin() as conn:
@@ -294,6 +411,75 @@ def test_a06_postgres_route_token_does_not_extend_conversation_ownership(client,
     with db.connect() as conn:
         assert conn.scalar(text("SELECT run_id FROM public.route_requests WHERE route_request_id = :id"),
                            {"id": route_id}) == origin["run_id"]
+
+
+@pytest.mark.parametrize('route_flow', [['용산역']], indirect=True)
+@pytest.mark.parametrize('with_route_token', [False, True])
+def test_a06_postgres_new_sentence_replaces_inherited_route(client, database, festival_id, route_flow,
+                                                         monkeypatch, with_route_token):
+    db, _, (owner, other), prefix = database
+    tmap, _ = route_flow
+    queue, claim, origin, old_route, internal, _ = _register(client, festival_id, prefix, owner)
+    old_id = old_route['route_request_id']
+    tmap.gate.set()
+    _wait_ready(client, old_route, internal)
+    queue.finish(claim, AgentResult(answer='귀가 안내', route_request_id=old_id))
+    token = client.get(origin['status_url'], headers=owner).json()['route_access_token']
+    assert token
+    headers = {**owner, **({'X-Route-Access-Token': token} if with_route_token else {})}
+    fields = {'conversation_id': origin['conversation_id'],
+              'context': {'route_request_id': old_id, 'festival_id': festival_id}}
+    key = prefix + '-replace'
+    accepted_response = _submit(client, key, headers, message='용산역으로 가는 길', **fields)
+    assert accepted_response.status_code == 202
+    accepted = accepted_response.json()
+    assert accepted['inferred_destination'] == '용산역'
+    assert _submit(client, key, headers, message='용산역으로 가는 길', **fields).json() == accepted
+    assert _submit(client, key, headers, message='수원역으로 가는 길', **fields).status_code == 409
+    assert _submit(client, key, other, message='용산역으로 가는 길', **fields).status_code == 403
+    assert _submit(client, prefix + '-wrong-conversation', {**other, 'X-Route-Access-Token': token},
+                   message='용산역으로 가는 길', **fields).status_code == 403
+
+    claim = queue.claim()
+    assert claim.run_id == accepted['run_id']
+    job = queue.load(claim)
+    assert job.query.context.route_request_id is None
+    assert job.query.context.destination.query == '용산역'
+    assert job.query.message == '목적지로 가는 길'
+    monkeypatch.setenv('ASSISTANT_INTERNAL_API_BASE', 'http://testserver/api/v1')
+
+    def new_route_transport(request, _timeout):
+        assert request.get_method() == 'POST' and request.full_url == f'http://testserver{RETURN_ROUTE}'
+        assert json.loads(request.data)['destination']['query'] == '용산역'
+        reply = client.post(request.full_url, content=request.data, headers=dict(request.header_items()))
+        assert reply.status_code in {200, 202}
+        return reply.status_code, dict(reply.headers), reply.json()
+
+    result = ScopedSupervisorRunner(None, transport=new_route_transport).run(job, lambda _node: None)
+    assert result.route_request_id and result.route_request_id != old_id
+    queue.finish(claim, result)
+    completed = client.get(accepted['status_url'], headers=owner).json()
+    assert completed['route_request_id'] == result.route_request_id
+    assert '용산역' not in json.dumps(completed, ensure_ascii=False)
+    with db.connect() as conn:
+        assert conn.scalar(text('SELECT run_id FROM public.route_requests WHERE route_request_id = :id'),
+                           {'id': old_id}) == origin['run_id']
+
+    followup = _submit(client, prefix + '-repeat', headers, message='아까 경로 다시 알려줘', **fields)
+    assert followup.status_code == 202 and followup.json()['inferred_destination'] is None
+    assert _submit(client, prefix + '-repeat-forbidden', other, message='아까 경로 다시 알려줘', **fields).status_code == 403
+    claim = queue.claim()
+    assert claim.run_id == followup.json()['run_id']
+
+    def transport(request, _timeout):
+        assert request.get_method() == 'GET' and request.full_url == f'http://testserver{RETURN_ROUTE}/{old_id}'
+        reply = client.get(request.full_url, headers=dict(request.header_items()))
+        assert reply.status_code == 200
+        return reply.status_code, dict(reply.headers), reply.json()
+
+    result = ScopedSupervisorRunner(None, transport=transport).run(queue.load(claim), lambda _node: None)
+    assert result.route_request_id == old_id
+    queue.finish(claim, result)
 
 
 @pytest.mark.parametrize("failed", [False, True])

@@ -177,6 +177,7 @@ def notify_channel(run_id: str) -> str:
 
 def run_payload(
     row: Mapping, *, route_id: str | None, route: dict | None, route_token: str | None,
+    route_festival_id: str | None,
 ) -> dict[str, object]:
     status = row["run_status"]
     route_output = row["route_request_id"] or (route_id if route_id != row["context_route_id"] else None)
@@ -188,6 +189,7 @@ def run_payload(
         "result": row["result"] if status == "succeeded" else None,
         "used_tools": row["used_tools"], "evidence": row["evidence"] if status == "succeeded" else [],
         "route_request_id": route_id, "route_access_token": route_token, "route": route,
+        "route_festival_id": route_festival_id,
         "error": failure(row["error_code"], row["error_retryable"]) if status == "failed" else None,
         "queued_at": row["queued_at"].astimezone(KST).isoformat(),
         "started_at": row["started_at"].astimezone(KST).isoformat() if row["started_at"] else None,

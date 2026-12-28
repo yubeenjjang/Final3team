@@ -19,6 +19,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { storeRouteAccess } from "@/features/routes/return/api";
+import { rememberChatReturnDestination } from "@/features/routes/return/chatReturnDestination";
 import { AssistantSources } from "./AssistantSources";
 import {
   askAssistant,
@@ -29,7 +30,7 @@ import {
 
 type ConversationTurn =
   | { id: number; status: "running"; question: string }
-  | { id: number; status: "succeeded"; question: string; answer: AssistantAnswer }
+  | { id: number; status: "succeeded"; question: string; answer: Pick<AssistantAnswer, "text" | "sources"> }
   | { id: number; status: "failed"; question: string; message: string; routeContext: AssistantRouteContext | null };
 
 const QUICK_QUESTIONS = [
@@ -56,7 +57,7 @@ export function AssistantHub() {
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
   const routeRequestId = useRef<string | undefined>(undefined);
-  const [routeAccess, setRouteAccess] = useState<AssistantAnswer["route"]>();
+  const [returnAction, setReturnAction] = useState<{ href: string; destination?: string }>();
   const nextTurnId = useRef(0);
   const composer = useRef<HTMLFormElement | null>(null);
   const pendingReply = useRef<HTMLDivElement | null>(null);
@@ -83,6 +84,11 @@ export function AssistantHub() {
     const message = rawQuestion.trim();
     if (!message || activeRequest.current) return;
 
+    if (routeContext?.destination) {
+      routeRequestId.current = undefined;
+      setReturnAction(undefined);
+    }
+
     const controller = new AbortController();
     const turnId = retryTurnId ?? ++nextTurnId.current;
     activeRequest.current = controller;
@@ -94,10 +100,10 @@ export function AssistantHub() {
         : turn));
 
     try {
+      const festivalId = new URLSearchParams(window.location.search).get("festival_id") || undefined;
       const answer = await askAssistant(
         message,
-        new URLSearchParams(window.location.search)
-          .get("festival_id") || undefined,
+        festivalId,
         controller.signal,
         conversationAccess.current,
         routeContext ?? undefined,
@@ -105,15 +111,25 @@ export function AssistantHub() {
       if (controller.signal.aborted) return;
       conversationAccess.current = answer.conversation;
       const nextRouteId = answer.routeRequestId ?? answer.route?.id;
-      if (routeContext?.destination || nextRouteId) {
+      const returnDestination = routeContext?.destination?.query ?? answer.inferredDestination;
+      const changedRoute = nextRouteId && nextRouteId !== routeRequestId.current;
+      if (returnDestination || nextRouteId) {
         routeRequestId.current = nextRouteId;
-        setRouteAccess(answer.route);
       }
       if (answer.route) {
+        setReturnAction({ href: `/routes/return?${new URLSearchParams({ id: answer.route.id })}` });
         storeRouteAccess(answer.route);
+      } else if (returnDestination) {
+        const params = new URLSearchParams({ direction: "return" });
+        const returnFestival = answer.routeFestivalId ?? festivalId;
+        if (returnFestival) params.set("festivalId", returnFestival);
+        setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination });
+      } else if (changedRoute) {
+        setReturnAction(undefined);
       }
+      const { text, sources } = answer;
       setTurns((current) => current.map((turn) => turn.id === turnId
-        ? { id: turnId, status: "succeeded", question: message, answer }
+        ? { id: turnId, status: "succeeded", question: message, answer: { text, sources } }
         : turn));
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -229,9 +245,12 @@ export function AssistantHub() {
                   동행 찾기
                 </Link>
                 <Link
-                  href={routeAccess
-                    ? `/routes/return?${new URLSearchParams({ id: routeAccess.id })}`
-                    : "/routes/return"}
+                  href={returnAction?.href ?? "/routes/return"}
+                  onNavigate={() => {
+                    if (returnAction?.destination) {
+                      rememberChatReturnDestination(returnAction.href, returnAction.destination);
+                    }
+                  }}
                   prefetch={false}
                   className="assistant-action-link"
                 >

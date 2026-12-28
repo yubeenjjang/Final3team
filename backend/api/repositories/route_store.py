@@ -140,7 +140,7 @@ class RouteStore:
     def assistant_route_binding(self, route_id: str) -> RowMapping | None:
         with self._transaction() as session:
             return session.execute(text("""
-                SELECT route_request_id, run_id, access_token_hash, submitted_at
+                SELECT route_request_id, run_id, access_token_hash, submitted_at, festival_id
                   FROM public.route_requests
                  WHERE route_request_id = :route_id
                    AND direction = 'return'
