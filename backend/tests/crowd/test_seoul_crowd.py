@@ -432,6 +432,70 @@ def test_P2_key_does_not_escape_through_logs_or_public_messages(caplog) -> None:
     assert _TEST_KEY not in response.model_dump_json()
 
 
+@pytest.mark.parametrize("nested", [True, False], ids=["nested", "flat"])
+@pytest.mark.parametrize(
+    ("code", "message", "retryable"), [
+        ("ERROR-500", "서울시에서 혼잡 자료를 가져오지 못했어요.", True),
+        ("ERROR-600", "서울시에서 혼잡 자료를 가져오지 못했어요.", True),
+        ("INFO-100", "지금은 혼잡 정보를 확인할 수 없어요.", False),
+        ("INFO-200", "이 지역은 혼잡 자료가 없어요.", False),
+        ("INFO-999", "서울시에서 혼잡 자료를 가져오지 못했어요.", True),
+    ],
+    ids=["server-error", "data-error", "auth-error", "no-data", "unknown-code"],
+)
+def test_citydata_body_error_reaches_crowd_api(monkeypatch, caplog, code, message, retryable, nested) -> None:
+    calls = []
+
+    def send(request: httpx2.Request) -> httpx2.Response:
+        calls.append(_request_area(request))
+        logging.getLogger("httpx2").info("request %s", request.url)
+        result = {"RESULT.CODE": code, "RESULT.MESSAGE": _TEST_KEY}
+        return httpx2.Response(200, json={"RESULT": result} if nested else result)
+
+    service = _service(send)
+    record_result = AsyncMock()
+    monkeypatch.setattr(seoul_crowd, "get_service", lambda: service)
+    monkeypatch.setattr(seoul_crowd, "record_result", record_result)
+    monkeypatch.setenv("CROWD_PROVIDER", "real")
+    with caplog.at_level(logging.INFO, logger="httpx2"), TestClient(app) as client:
+        response = client.get(_URL)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "unavailable" and body["areas"] == [] and body["observed_at"] is None
+    assert body["error"] == {"code": "SOURCE_RESULT_ERROR", "message": message, "retryable": retryable}
+    assert body["nearby_areas"][0]["error"] == body["error"]
+    assert calls == ["POI009"]
+    record_result.assert_awaited_once_with("seoul_crowd", "failed")
+    assert "request http" in caplog.text
+    assert _TEST_KEY not in caplog.text and _TEST_KEY not in response.text
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "message", "retryable"), [
+        ("INFO-100", "INFO-100", "지금은 혼잡 정보를 확인할 수 없어요.", False),
+        ("INFO-200", "INFO-200", "이 지역은 혼잡 자료가 없어요.", False),
+        ("INFO-100", "INFO-200", "서울시 혼잡 정보를 가져오지 못했어요.", False),
+        ("INFO-200", "ERROR-500", "서울시 혼잡 정보를 가져오지 못했어요.", True),
+    ],
+    ids=["all-auth-error", "all-no-data", "mixed-non-retryable", "mixed-retryable"],
+)
+def test_all_areas_failed_uses_specific_message_only_when_errors_match(
+    monkeypatch, first, second, message, retryable,
+) -> None:
+    codes = {"POI009": first, "POI008": second}
+    _set_areas(monkeypatch, (_area("POI009"), _area("POI008", 0.001)))
+
+    def send(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"RESULT": {"CODE": codes[_request_area(request)]}})
+
+    result = asyncio.run(_service(send).get_crowd(_FESTIVAL))
+
+    assert result.status == "unavailable"
+    assert [area.area_code for area in result.nearby_areas] == list(codes)
+    assert result.error.model_dump() == {"code": "SOURCE_RESULT_ERROR", "message": message, "retryable": retryable}
+
+
 @pytest.mark.parametrize("failure", ["http_error", "replacement"])
 def test_P3_partial_failure_preserves_order_and_uses_nearest_success(monkeypatch, write_mappings, failure) -> None:
     codes = ["POI009", "POI008", "POI007", "POI006"]

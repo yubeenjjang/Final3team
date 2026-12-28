@@ -164,10 +164,14 @@ def _parse_reading(body: Any, area_code: str, redactor: _KeyRedactor) -> Populat
     if not isinstance(result, dict):
         raise ValueError
     code = result.get("RESULT.CODE") or result.get("CODE")
+    if code == "INFO-100":
+        raise CityDataError("지금은 혼잡 정보를 확인할 수 없어요.", retryable=False)
+    if code == "INFO-200":
+        raise CityDataError("이 지역은 혼잡 자료가 없어요.", retryable=False)
     if code != "INFO-000":
         raise CityDataError(
             "서울시에서 혼잡 자료를 가져오지 못했어요.",
-            retryable=code not in ("INFO-100", "INFO-200"),
+            retryable=True,
         )
 
     items = body["SeoulRtd.citydata_ppltn"]
