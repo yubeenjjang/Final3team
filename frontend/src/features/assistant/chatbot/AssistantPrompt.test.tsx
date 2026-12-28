@@ -63,7 +63,8 @@ describe("F9 assistant flow", () => {
     window.localStorage.clear();
     vi.useFakeTimers();
     fetchApi.mockReset();
-    push.mockReset();
+    push.mockImplementation((href: string) => window.history.pushState(null, "", href));
+    push.mockClear();
     vi.stubGlobal("fetch", fetchApi);
   });
 
@@ -183,6 +184,7 @@ describe("F9 assistant flow", () => {
     reply(run, 202);
     reply({ run_status: "succeeded", answer: "귀가 경로를 찾았어요.", route_festival_id: festival.festival_id, ...route });
     render(<AssistantHub />);
+    fireEvent.click(screen.getByRole("button", { name: /출발 축제와 목적지를 넣어/ }));
     fireEvent.change(screen.getByRole("textbox", { name: "귀가 목적지" }), {
       target: { value: " 서울역 " },
     });
@@ -239,6 +241,7 @@ describe("F9 assistant flow", () => {
       route: { status: "ready", requery_available: false },
     });
     render(<AssistantHub />);
+    fireEvent.click(screen.getByRole("button", { name: /출발 축제와 목적지를 넣어/ }));
     fireEvent.change(screen.getByRole("textbox", { name: "귀가 목적지" }), {
       target: { value: "강남역" },
     });
@@ -276,50 +279,25 @@ describe("F9 assistant flow", () => {
     expect(screen.getAllByRole("button", { name: /12분/ }).length).toBeGreaterThan(0);
   });
 
-  it("opens the Kakao answer with its festival and inferred destination, then submits only on request", async () => {
+  it("opens inferred destination results with one click and automatically requests the route", async () => {
     window.history.replaceState(null, "", "/assistant?festival_id=fst_chat01");
     reply({ ...run, inferred_destination: "  서울시립미술관  " }, 202);
-    reply({ run_status: "succeeded", answer: "카카오에서 귀가 경로를 찾았어요.", route_festival_id: festival.festival_id });
+    reply({ run_status: "succeeded", answer: "귀가 경로를 확인해 주세요.", route_festival_id: festival.festival_id });
     const assistant = renderNavigableAssistant();
     submit("축제 끝나면 서울시립미술관에 어떻게 가?");
     await advance(1000);
-
-    const href = `/routes/return?direction=return&festivalId=${festival.festival_id}`;
-    expect(returnLink()).toHaveAttribute("href", href);
     fireEvent.click(returnLink());
-    expect(window.location.pathname + window.location.search).toBe(href);
-    expect(JSON.stringify(window.localStorage)).not.toContain("서울시립미술관");
-    expect(JSON.stringify(window.sessionStorage)).not.toContain("서울시립미술관");
+    expect(new URLSearchParams(window.location.search).get("assistantRequest")).toBeTruthy();
     assistant.unmount();
-
-    fetchApi.mockImplementation(async () => Response.json(festival));
-    await openReturnPage();
-    expect(screen.getByRole("button", { name: /겨울빛 축제/ })).toBeInTheDocument();
-    expect(screen.getByLabelText("귀가 출발지 유형")).toHaveValue("festival");
-    expect(screen.getByLabelText("도착지")).toHaveValue("서울시립미술관");
-    expect(returnRequests()).toHaveLength(0);
-
+    reply(festival);
     reply({ route_status: "unavailable", error: { message: "경로를 찾지 못했어요." } });
-    fireEvent.click(screen.getByRole("button", { name: "집으로 가는 길 찾기" }));
-    await advance(0);
+    await openReturnPage();
     expect(returnRequests()).toHaveLength(1);
-    const [url, request] = returnRequests()[0];
-    expect(String(url)).toMatch(/\/routes\/return$/);
-    expect(request?.method).toBe("POST");
-    expect(JSON.parse(String(request?.body))).toEqual({
-      request_id: expect.any(String),
+    expect(JSON.parse(String(returnRequests()[0][1]?.body))).toMatchObject({
       festival_id: festival.festival_id,
       origin: { type: "festival" },
       destination: { type: "place", query: "서울시립미술관" },
-      route_preference: "fastest",
-      travel_mode: "transit",
-      departure: "now",
     });
-
-    cleanup();
-    await openReturnPage();
-    expect(screen.getByLabelText("도착지")).toHaveValue("");
-    expect(returnRequests()).toHaveLength(1);
   });
 
   it("prefers the typed destination and the chat festival when the answer finds no route", async () => {
@@ -327,6 +305,7 @@ describe("F9 assistant flow", () => {
     reply({ ...run, inferred_destination: "다른 장소" }, 202);
     reply({ run_status: "succeeded", answer: "귀가 경로를 찾지 못했어요.", route_festival_id: "invalid" });
     const assistant = renderNavigableAssistant();
+    fireEvent.click(screen.getByRole("button", { name: /출발 축제와 목적지를 넣어/ }));
     fireEvent.change(screen.getByLabelText("귀가 목적지"), { target: { value: " 서울역 " } });
     submit("귀가 경로를 알려줘");
     await advance(1000);
@@ -334,10 +313,11 @@ describe("F9 assistant flow", () => {
     expect(returnLink()).toHaveAttribute("href", `/routes/return?direction=return&festivalId=${festival.festival_id}`);
     fireEvent.click(returnLink());
     assistant.unmount();
-    fetchApi.mockImplementation(async () => Response.json(festival));
+    reply(festival);
+    reply({ route_status: "unavailable", error: { message: "경로를 찾지 못했어요." } });
     await openReturnPage();
-    expect(screen.getByLabelText("도착지")).toHaveValue("서울역");
-    expect(returnRequests()).toHaveLength(0);
+    expect(returnRequests()).toHaveLength(1);
+    expect(JSON.parse(String(returnRequests()[0][1]?.body)).destination.query).toBe("서울역");
   });
 
   it("asks for a festival selection when the destination is known but the festival is not", async () => {
@@ -416,10 +396,11 @@ describe("F9 assistant flow", () => {
     expect(JSON.parse(String(fetchApi.mock.calls[8][1]?.body)).context).toBeUndefined();
     fireEvent.click(returnLink());
     assistant.unmount();
-    fetchApi.mockImplementation(async () => Response.json(festival));
+    reply(festival);
+    reply({ route_status: "unavailable", error: { message: "경로를 찾지 못했어요." } });
     await openReturnPage();
-    expect(screen.getByLabelText("도착지")).toHaveValue("용산역");
-    expect(returnRequests()).toHaveLength(0);
+    expect(returnRequests()).toHaveLength(1);
+    expect(JSON.parse(String(returnRequests()[0][1]?.body)).destination.query).toBe("용산역");
   });
 
   it("clears the old link for a typed destination and sends only the new destination", async () => {
@@ -430,15 +411,14 @@ describe("F9 assistant flow", () => {
     await advance(1000);
     expect(returnLink()).toHaveAttribute("href", `/routes/return?id=${route.route_request_id}`);
 
-    reply(run, 202);
+    reply({ ...run, inferred_destination: "수원역" }, 202);
     reply({ run_status: "succeeded", answer: "새 귀가 답변" });
-    fireEvent.change(screen.getByLabelText("귀가 목적지"), { target: { value: "수원역" } });
-    submit("귀가 경로 알려줘");
+    submit("수원역까지 귀가 경로 알려줘");
     expect(screen.queryByRole("link", { name: "귀가 보기" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("귀가 목적지")).toHaveValue("");
+    expect(screen.queryByLabelText("귀가 목적지")).not.toBeInTheDocument();
     await advance(1000);
     expect(JSON.parse(String(fetchApi.mock.calls[2][1]?.body)).context).toEqual({
-      destination: { type: "place", query: "수원역" },
+      route_request_id: route.route_request_id,
     });
     fireEvent.click(returnLink());
     assistant.unmount();

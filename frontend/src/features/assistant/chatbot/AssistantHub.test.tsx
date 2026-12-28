@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssistantHub } from "./AssistantHub";
 import { askAssistant } from "./api";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push }) }));
 vi.mock("./api", () => ({ askAssistant: vi.fn() }));
 vi.mock("@/features/routes/return/api", () => ({ storeRouteAccess: vi.fn() }));
 
@@ -20,6 +21,9 @@ describe("AssistantHub conversation", () => {
   afterEach(() => {
     cleanup();
     ask.mockReset();
+    push.mockReset();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, "", "/");
   });
 
   it("keeps previous turns on screen and continues with the same conversation", async () => {
@@ -74,4 +78,28 @@ describe("AssistantHub conversation", () => {
       else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
     }
   });
+  it("opens a route lookup directly with the festival and destination inferred in chat", async () => {
+    ask.mockResolvedValueOnce({
+      text: "경로를 확인해 주세요.",
+      conversation: { id: "cv_test01", accessToken: "fixture-token" },
+      inferredDestination: "서울역",
+      routeFestivalId: "fst_test01",
+    });
+    render(<AssistantHub />);
+    submit("서울역까지 귀가 경로 알려줘");
+    await screen.findByText("경로를 확인해 주세요.");
+    fireEvent.click(screen.getByRole("link", { name: "귀가 보기" }));
+    expect(push).toHaveBeenCalledOnce();
+    const url = new URL(push.mock.calls[0][0], window.location.origin);
+    expect(url.searchParams.get("festivalId")).toBe("fst_test01");
+    expect(url.searchParams.get("assistantRequest")).toBeTruthy();
+    const request = JSON.parse(window.sessionStorage.getItem("noldaga.assistant-return")!);
+    expect(request).toMatchObject({
+      id: url.searchParams.get("assistantRequest"),
+      festivalId: "fst_test01",
+      destination: "서울역",
+    });
+    expect(url.href).not.toContain(encodeURIComponent("서울역"));
+  });
+
 });

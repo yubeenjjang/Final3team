@@ -243,20 +243,23 @@ export function ReturnRouteView({
         setState({ kind: "input" });
       } else {
         const { signal } = controller;
-        setInputs((previous) => ({ ...previous, destination: request.destination }));
-        void submitAndResolve("return", {
-          request_id: request.id,
-          festival_id: request.festivalId,
-          origin: { type: "festival" },
-          destination: { type: "place", query: request.destination },
-          route_preference: "fastest",
-          travel_mode: "transit",
-          departure: "now",
-        }, "", signal).then((next) => {
-          if (!signal.aborted) {
-            setLookingUp(false);
-            setState(next);
-          }
+        queueMicrotask(() => {
+          if (signal.aborted) return;
+          setInputs((previous) => ({ ...previous, destination: request.destination }));
+          void submitAndResolve("return", {
+            request_id: request.id,
+            festival_id: request.festivalId,
+            origin: { type: "festival" },
+            destination: { type: "place", query: request.destination },
+            route_preference: "fastest",
+            travel_mode: "transit",
+            departure: "now",
+          }, "", signal).then((next) => {
+            if (!signal.aborted) {
+              setLookingUp(false);
+              setState(next);
+            }
+          });
         });
       }
     }

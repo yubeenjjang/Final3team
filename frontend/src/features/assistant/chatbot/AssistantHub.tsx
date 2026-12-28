@@ -87,6 +87,11 @@ export function AssistantHub() {
   const needsDestination = quickKind === "route" && !destination.trim();
 
   useEffect(() => () => activeRequest.current?.abort(), []);
+  useEffect(() => {
+    if (quickKind === "route" && (selectedFestival || entryFestivalId)) {
+      destinationInput.current?.focus();
+    }
+  }, [quickKind, selectedFestival, entryFestivalId]);
   useLayoutEffect(() => {
     const target = pendingReply.current ?? conversationEnd.current;
     if (!target) return;
@@ -149,7 +154,7 @@ export function AssistantHub() {
         const params = new URLSearchParams({ direction: "return" });
         const returnFestival = answer.routeFestivalId ?? festivalId;
         if (returnFestival) params.set("festivalId", returnFestival);
-        const autoRequest = nextRouteId && routeContext?.destination && returnFestival
+        const autoRequest = returnFestival
           ? { id: createRouteRequestId(), festivalId: returnFestival, destination: returnDestination }
           : undefined;
         setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination, autoRequest });
@@ -357,11 +362,25 @@ export function AssistantHub() {
                 <div className="mt-3 rounded-card border border-line-light px-3 py-2">
                   <p className="text-sm font-semibold text-ink" role="status">
                     {needsFestival ? (quickKind === "route" ? "먼저 출발할 축제를 선택해 주세요." : "먼저 질문할 축제를 선택해 주세요.")
-                      : needsDestination ? "아래 귀가 목적지 칸에 도착할 장소를 입력해 주세요."
+                      : needsDestination ? "아래에서 귀가 목적지를 입력해 주세요."
                       : "아래 질문을 확인한 뒤 전송해 주세요."}
                   </p>
                   {(!entryFestivalId || selectedFestival) && (
                     <FestivalPicker festival={selectedFestival} loading={false} error={null} onChange={selectExampleFestival} />
+                  )}
+                  {quickKind === "route" && (
+                    <label className="mt-3 flex flex-col gap-1.5 text-sm font-medium text-ink">
+                      귀가 목적지
+                      <input
+                        ref={destinationInput}
+                        value={destination}
+                        onChange={(event) => setDestination(event.target.value)}
+                        disabled={running}
+                        maxLength={100}
+                        placeholder="예: 서울역"
+                        className="min-w-0 rounded-input bg-surface-muted px-3 py-2"
+                      />
+                    </label>
                   )}
                 </div>
               )}
@@ -390,18 +409,6 @@ export function AssistantHub() {
         onSubmit={submit}
         className="assistant-chat-composer fixed inset-x-0 bottom-0 z-20 mx-auto grid grid-cols-[auto_1fr_auto] items-center gap-2 border-t border-line-light bg-surface/95 px-4 pb-[calc(14px+var(--safe-area-bottom))] pt-3 backdrop-blur md:px-8"
       >
-        <label className="col-span-full flex items-center gap-2 text-sm font-medium text-ink">
-          귀가 목적지
-          <input
-            ref={destinationInput}
-            value={destination}
-            onChange={(event) => setDestination(event.target.value)}
-            disabled={running}
-            maxLength={100}
-            placeholder="예: 서울역"
-            className="min-w-0 flex-1 rounded-input bg-surface-muted px-3 py-2"
-          />
-        </label>
         <MessageCircleHeart className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
         <input
           ref={questionInput}
