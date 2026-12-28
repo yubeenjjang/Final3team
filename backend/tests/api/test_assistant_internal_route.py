@@ -219,6 +219,7 @@ def test_a06_route_status_follows_a05_without_advancing_mock_processing(
     assert pending["route"] == {"status": "pending", "code": None, "retry_after_s": 2}
     assert pending["answer"] == assistant.ROUTE_PENDING_ANSWER
     assert pending["route_request_id"] == route_id
+    assert pending["route_festival_id"] == "fst_000001"
     assert mock_store.route_requests[route_id].status == "queued"
     assert len(mock_store.route_requests) == 1
     route_token = pending["route_access_token"]
@@ -234,6 +235,7 @@ def test_a06_route_status_follows_a05_without_advancing_mock_processing(
     assert expired["route"] == {"status": "failed", "code": "ROUTE_ACCESS_EXPIRED", "retry_after_s": None}
     assert expired["answer"] == assistant.ROUTE_EXPIRED_ANSWER
     assert expired["route_access_token"] is None
+    assert expired["route_festival_id"] is None
 
 
 def test_a06_ready_route_without_displayable_candidates_is_failed(client, monkeypatch):
@@ -264,6 +266,7 @@ def test_a06_route_forbidden_tool_result_is_reflected_in_status(client, monkeypa
     assert result["route"] == {"status": "forbidden", "code": "FORBIDDEN", "retry_after_s": None}
     assert result["answer"] == assistant.ROUTE_FORBIDDEN_ANSWER
     assert result["route_access_token"] is None
+    assert result["route_festival_id"] is None
 
 
 @pytest.mark.parametrize("status", ["ready", "clarification_needed"])
@@ -281,7 +284,7 @@ def test_a06_route_context_preserves_masked_non_route_answer(client, monkeypatch
         "run_status": "succeeded", "answer": answer,
         "route_request_id": route_id if status == "clarification_needed" else None,
     })
-    monkeypatch.setattr(assistant_internal, "return_route_status", lambda *_, **__: ({"status": status}, None))
+    monkeypatch.setattr(assistant_internal, "return_route_status", lambda *_, **__: ({"status": status}, None, None))
     run, access = _start_memory_run(
         client, "context-only-answer", context={"route_request_id": route_id},
         headers={"X-Route-Access-Token": route["route_access_token"]},
@@ -988,7 +991,7 @@ def test_scoped_supervisor_and_final_a06_preserve_verified_historical_scope(clie
     assert response.status_code == 202
     registered_id = response.json()["route_request_id"]
     body["route_request_id"] = registered_id
-    monkeypatch.setattr(assistant_internal, "_read_return_route", lambda _: (body, "test-token"))
+    monkeypatch.setattr(assistant_internal, "_read_return_route", lambda _: (body, "test-token", None))
     ready = client.get(run["status_url"], headers=access).json()
     assert ready["run_status"] == "succeeded"
     assert "과거 지하철 통계 기준 2번 경로" in ready["answer"]

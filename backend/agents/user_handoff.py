@@ -17,7 +17,12 @@ from agents.roles.supervisor import SupervisorAgent, SupervisorRequest, Supervis
 from agents.safety_gate import emergency_notice
 
 
-_ROUTE = re.compile(r"귀가|돌아가|집에|길찾기|경로|가는\s*길")
+_ROUTE = re.compile(
+    r"귀가|돌아가|집에|길찾기|경로|가는\s*길"
+    r"|(?<![가-힣0-9])목적지(?:까지|(?:으)?로|에)?"
+    r"\s+(?:[가-힣]{1,8}로\s+)?(?:어떻게\s*가|가려면|가고\s*싶|갈\s*거|갈래|가려고|가야|가는\s*방법)"
+    r"|(?<![가-힣0-9])목적지(?:까지|(?:으)?로)\s*(?:[.?!]+\s*)?$"
+)
 _STATUS = re.compile(r"상태|결과|완료|진행|어떻게\s*됐|다시\s*확인")
 _CROWD = re.compile(r"혼잡|붐비|사람\s*많")
 _LESS_CROWDED_ROUTE = re.compile(r"혼잡\s*(?:이\s*)?적|덜\s*붐비|사람\s*(?:이\s*)?적")

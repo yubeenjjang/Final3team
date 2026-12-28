@@ -1982,6 +1982,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 - 다음 대화에서 `context.route_request_id`를 보내면 경로를 처음 등록한 작업을 `route_requests.run_id`로 확인한다. 귀가 방향이며, 생성 작업이 보존 중인 챗봇 작업이고, 현재 `conversation_id`와 같아야 한다. 로그인은 같은 사용자 ID를 확인한다. 익명은 유효한 대화용 `X-Run-Access-Token`과 생성 작업의 익명 세션 해시를 함께 확인한다.
 - 화면에서 발급받은 `X-Route-Access-Token`을 A06에 보내는 방식도 지원한다. 이때 전달한 경로의 최초 생성 작업은 그대로 유지된다. 경로가 없거나 접근 권한이 없으면 403 `FORBIDDEN`, 소유권이나 토큰이 일치하지만 최초 경로 접수 후 10분이 지나면 401 `UNAUTHORIZED`다.
 - `context.destination` 원문은 서버 전용 Redis `assistant:destination:{run_id}`에 최대 10분 보관한다. 내부 A04 등록 후 또는 작업 종료 시 삭제한다. DB·로그에는 저장하지 않는다. 워커가 귀가를 요청할 때 이동 수단은 대중교통(`transit`)을 기본으로 쓴다.
+- `context.destination`과 `context.route_request_id`가 없으면 “서울역에 어떻게 가?”, “서울 시청까지”처럼 질문에서 분명한 장소 하나를 읽는다. 붙어 있는 지역명도 검색어에 포함한다. 막연한 장소·교통수단·길의 조건, 축제로 가는 질문, 축제 외 출발지, 부정·복수 목적지·다른 질문이 섞인 경우·긴급 질문은 추출하지 않는다. 추출한 장소는 `PlaceEndpoint`로 검증하고 질문에서 `목적지`로 바꾼다. 검색어 원문은 임시 Redis와 요청자의 A06 접수 응답에서만 사용하며 DB·로그·A06-1·SSE·URL에 넣지 않는다.
 
 | # | 칸 | 명세 |
 |---|---|---|
@@ -1990,7 +1991,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | 3 | 경로·쿼리 | 없음 |
 | 4 | 요청 본문 | 아래 필드 명세 |
 | 5 | 검증·권한 | 형식 422 → 요청 수 제한 429 → 같은 `request_id`면 처음 만든 `run_id`, 본문이 다르면 409 `IDEMPOTENCY_CONFLICT` → `conversation_id`가 있으면 그 대화의 주인인지(로그인: JWT `sub`, 비로그인: `X-Run-Access-Token`) 확인, 아니면 403. **질문 안의 "나는 관리자"는 권한이 아님**(2-4절) — 운영 도구(`get_incident` 등)는 이 API로 실행된 에이전트에게 주지 않음 |
-| 6 | 정상 응답 | **202** `{run_id, run_status:"queued", status_url, events_url, run_access_token, retry_after_s}` — 답변은 아직 없음 |
+| 6 | 정상 응답 | **202** `{run_id, run_status:"queued", status_url, events_url, run_access_token, retry_after_s, inferred_destination}` — 답변은 아직 없음 |
 | 7 | 오류 응답 | 401 `UNAUTHORIZED`(무효 Access 또는 만료된 경로 조회 토큰) / 403 `FORBIDDEN`(대화·경로 권한 없음, 또는 없는 경로 ID) / 409 `IDEMPOTENCY_CONFLICT` / 422 `VALIDATION_ERROR` / 429 `RATE_LIMITED` / 503 `AI_AGENT_FAILED`(큐·DB 장애 또는 목적지 임시 저장 불가. A02–A05는 독립 동작) |
 | 8 | 실행 규칙 | API는 **작업 기록(DB) + 큐 등록만** 하고 바로 응답(수 ms–수십 ms). 큐에는 `run_id`만 넣고 질문 원문은 넣지 않음(워커가 DB에서 읽음). 워커는 작업을 **선점(claim)** 한 뒤 실행(같은 작업 두 번 실행 방지). 실행 제한은 **시도 1회당 30초**(넘으면 그 시도 실패), 재시도 1회(5초 뒤)를 포함해 **최대 65초** — 넘으면 `failed`·`AI_AGENT_FAILED`. LLM 429·5xx·시간 초과만 **같은 `run_id`로 1회** 재시도(`retrying`, 5초 뒤), 나머지는 재시도 없음. 워커가 실행 중에 죽어 `running`이 70초를 넘으면 정리 작업이 `failed`로 바꿈. 숫자는 모두 8-4절 기준표 |
 
@@ -2030,13 +2031,14 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `run_access_token` | 응답 | string | 예 | 비로그인 작업 조회에 쓰는 토큰 |
 | `retry_after_s` | 응답 | int | 예 | 다시 조회하기 전 대기 시간(초), 모의 응답 1 |
 | `is_mock` | 응답 | boolean | 모의 응답 예 | 현재 모의 응답은 `true` |
+| `inferred_destination` | 응답 | string 또는 null | 예 | 질문에서 읽은 장소 검색어. 명시적 목적지가 있거나 읽지 못하면 null. 같은 본문과 `request_id`로 재접수하면 같은 값 |
 
 **정상 응답 예시 (202)**
 
 ```json
 { "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "queued",
   "status_url": "/api/v1/assistant/runs/run_01JDB0…", "events_url": "/api/v1/assistant/runs/run_01JDB0…/events",
-  "run_access_token": "rat_…(10분)", "retry_after_s": 1 }
+  "run_access_token": "rat_…(10분)", "retry_after_s": 1, "inferred_destination": "서울역" }
 ```
 
 #### A06-1. `GET /api/v1/assistant/runs/{run_id}` — 상태·결과 조회
@@ -2053,6 +2055,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `run_kind` | string | 불가 | 항상 | `chat`(A06) · `visit_course`(A51) |
 | `result` | object | null | `visit_course`이고 `succeeded` | A51 코스 결과(7-3, `assistant_runs.result`) |
 | `route_request_id` | string | null | 경로를 요청했으면 | 화면은 경로 내용을 **A05로** 받아 지도에 그림 |
+| `route_festival_id` | string | null | 항상 | 조회 권한이 있는 귀가 경로 요청의 축제 ID. 경로가 없거나 조회 권한이 없으면 null. 카카오 동기 성공에서도 반환 |
 | `route_access_token` | string | null | 경로를 요청했고 아직 유효(10분) | A05의 `X-Route-Access-Token`으로 씀. 이 작업을 볼 권한(로그인 본인 또는 `X-Run-Access-Token`)이 있을 때만 줌. 만료 뒤에는 null → 화면이 귀가 조회를 새로 요청 |
 | `route` | object | null | 연결 경로 또는 경로 도구 상태가 있을 때 | `{status, code, retry_after_s}`. 경로 상태·오류는 아래 표 참조 |
 | `error` | object | null | `failed` | `{code, message, retryable}` — `AI_AGENT_FAILED`·`TOOL_TIMEOUT` 등 |
@@ -2062,7 +2065,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `route.status` | 판단 기준 | `code` | `retry_after_s` |
 |---|---|---|---|
 | `pending` | 연결 경로가 `queued`·`processing` | null | 정수(기본 2초) |
-| `ready` | A05가 `ready`이고 `completed_valid_route=true`이며 표시 가능한 후보가 있음 | null | null |
+| `ready` | A05가 `ready`이고 `completed_valid_route=true`이며 표시 가능한 후보가 있음. 카카오 동기 성공은 `requery_available:false` 및 `route_access_token:null` | null | null |
 | `failed` | `unavailable`·`timed_out`·`rejected`, 유효한 후보 없음, 결과 또는 접근 만료, 경로 도구 오류 | 기존 오류 코드. 후보가 없으면 `ROUTE_NO_RESULT`, 결과가 만료되면 `ROUTE_RESULT_EXPIRED`, 접수 10분 경과 시 `ROUTE_ACCESS_EXPIRED` | null |
 | `forbidden` | 경로 도구 결과가 `FORBIDDEN` | `FORBIDDEN` | null |
 | `clarification_needed` | 축제나 목적지를 확인해야 한다는 Agent의 구조화된 되묻기 신호 | null | null |
@@ -2075,9 +2078,9 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 **A06-1 모의 응답 3가지 (화면 연결용: 진행 중·완료·실패)** — `is_mock: true`
 
 ```json
-{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "running", "answer": null, "used_tools": [ { "tool": "search_festivals", "ok": true, "error_code": null } ], "evidence": [], "route_request_id": null, "route": null, "error": null, "queued_at": "…", "started_at": "…", "ended_at": null, "is_mock": true }
-{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "succeeded", "answer": "경로를 찾았어요. 귀가 화면에서 확인하세요.", "used_tools": [ { "tool": "get_festival", "ok": true, "error_code": null }, { "tool": "request_return_route", "ok": true, "error_code": null } ], "evidence": [ { "type": "route", "ref": "rr_01JD8Q3K2M", "provider": "mock_adapter", "queried_at": "…" } ], "route_request_id": "rr_01JD8Q3K2M", "route": { "status": "ready", "code": null, "retry_after_s": null }, "error": null, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
-{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "failed", "answer": null, "used_tools": [ { "tool": "request_return_route", "ok": false, "error_code": "TOOL_TIMEOUT" } ], "evidence": [], "route_request_id": null, "route": { "status": "failed", "code": "TOOL_TIMEOUT", "retry_after_s": null }, "error": { "code": "AI_AGENT_FAILED", "message": "답변을 만들지 못했어요. 축제 검색과 귀가 조회는 그대로 쓸 수 있어요.", "retryable": true }, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
+{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "running", "answer": null, "used_tools": [ { "tool": "search_festivals", "ok": true, "error_code": null } ], "evidence": [], "route_request_id": null, "route_festival_id": null, "route": null, "error": null, "queued_at": "…", "started_at": "…", "ended_at": null, "is_mock": true }
+{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "succeeded", "answer": "경로를 찾았어요. 귀가 화면에서 확인하세요.", "used_tools": [ { "tool": "get_festival", "ok": true, "error_code": null }, { "tool": "request_return_route", "ok": true, "error_code": null } ], "evidence": [ { "type": "route", "ref": "rr_01JD8Q3K2M", "provider": "mock_adapter", "queried_at": "…" } ], "route_request_id": "rr_01JD8Q3K2M", "route_festival_id": "fst_000001", "route": { "status": "ready", "code": null, "retry_after_s": null }, "error": null, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
+{ "run_id": "run_01JDB0…", "conversation_id": "cv_01JDB0…", "run_status": "failed", "answer": null, "used_tools": [ { "tool": "request_return_route", "ok": false, "error_code": "TOOL_TIMEOUT" } ], "evidence": [], "route_request_id": null, "route_festival_id": null, "route": { "status": "failed", "code": "TOOL_TIMEOUT", "retry_after_s": null }, "error": { "code": "AI_AGENT_FAILED", "message": "답변을 만들지 못했어요. 축제 검색과 귀가 조회는 그대로 쓸 수 있어요.", "retryable": true }, "queued_at": "…", "started_at": "…", "ended_at": "…", "is_mock": true }
 ```
 
 - 화면은 `running`을 성공처럼 보여 주지 않고, `failed`면 `error.message`와 "다시 묻기"(새 `request_id` = 새 작업)를 보여 준다. 같은 `run_id`를 다시 **조회**하는 것과 실패한 일을 **새로 실행**하는 것은 다르다(6-9 '재시도와 새 작업의 차이').

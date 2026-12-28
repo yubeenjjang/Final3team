@@ -130,6 +130,7 @@ def test_mock_a06_worker_supervisor_a04_completed_http(client, monkeypatch):
     assert body["route"]["status"] == "ready", body["route"]
     assert body["route"]["requery_available"] is False
     assert body["route_access_token"] is None
+    assert body["route_festival_id"] == "fst_000001"
     assert body["answer"] == assistant.ROUTE_ANSWER
     assert body["route_request_id"] == result.route_request_id
     assert kakao.calls == 1

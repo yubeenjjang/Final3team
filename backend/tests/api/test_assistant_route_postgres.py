@@ -1,5 +1,6 @@
 """A06, A04 and A05 against PostgreSQL with offline route providers."""
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -12,7 +13,7 @@ from sqlalchemy import text
 
 from api.auth.tokens import hash_password
 from api.jobs.assistant_queue import PostgresAssistantQueue
-from api.jobs.assistant_runner import AgentResult
+from api.jobs.assistant_runner import AgentResult, ScopedSupervisorRunner
 from api.repositories.route_store import RouteStore
 from api.services import account_deletion, assistant, assistant_internal, real_routes
 from api.services.assistant_destination import DESTINATION_TTL_SECONDS, destination_key
@@ -97,6 +98,81 @@ def _wait_ready(client, route, headers):
         time.sleep(0.01)
 
 
+def test_inferred_destination_and_kakao_sync_festival_postgres(client, database, festival_id, monkeypatch, caplog):
+    db, _, (owner, other), prefix = database
+    monkeypatch.setenv('FESTIVAL_DATA', 'db')
+    monkeypatch.setenv('ROUTE_PROVIDER', 'real')
+    monkeypatch.setenv('ROUTE_STORE', 'db')
+    monkeypatch.setenv('ROUTE_KEY_SECRET', TEST_ROUTE_SECRET)
+    monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, TEST_INTERNAL_TOKEN)
+    monkeypatch.setenv('ASSISTANT_INTERNAL_API_BASE', 'http://testserver/api/v1')
+    monkeypatch.setenv('ASSISTANT_RAG_ENABLED', 'false')
+    monkeypatch.setenv('REDIS_URL', 'redis://localhost:56396/0')
+    redis = FakeRedis()
+    monkeypatch.setattr(Redis, 'from_url', lambda *_args, **_kwargs: redis)
+    clock = Clock(datetime.now(timezone.utc))
+    kakao = FakeProvider('kakao', clock)
+    service = real_routes.RealRouteService(
+        tmap=lambda: FakeProvider('tmap', clock, error='temporary'), kakao=lambda: kakao,
+        quota=FakeQuota(), now=lambda: clock.now, store=RouteStore(),
+    )
+    monkeypatch.setattr(real_routes, 'get_service', lambda: service)
+    monkeypatch.setattr(real_routes, '_PUBLIC_CROWD_PRELOAD_READY', True)
+
+    destination = '가온시청'
+    response = _submit(client, prefix, owner, message=f'{destination}까지 어떻게 가?',
+                       context={'festival_id': festival_id})
+    assert response.status_code == 202
+    accepted = response.json()
+    assert accepted['inferred_destination'] == destination
+    assert destination not in accepted['status_url'] + accepted['events_url']
+    queue = PostgresAssistantQueue()
+    claim = queue.claim()
+    assert claim.run_id == accepted['run_id']
+    job = queue.load(claim)
+    assert job.query.message == '목적지까지 어떻게 가?'
+    assert job.query.context.destination.query == destination
+
+    def transport(request, _timeout):
+        assert request.full_url == 'http://testserver' + RETURN_ROUTE
+        reply = client.request(request.get_method(), request.full_url, content=request.data,
+                               headers=dict(request.header_items()))
+        assert reply.status_code == 200 and reply.json()['provider'] == 'kakao'
+        return reply.status_code, dict(reply.headers), reply.json()
+
+    runner = ScopedSupervisorRunner(None, transport=transport)
+    result = runner.run(job, lambda _node: None)
+    assert result.route_request_id is not None
+    queue.finish(claim, result)
+    assert destination_key(claim.run_id) not in redis.values
+    completed = client.get(accepted['status_url'], headers=owner).json()
+    assert completed['route_festival_id'] == festival_id
+    assert completed['route']['status'] == 'ready'
+    assert completed['route']['requery_available'] is False
+    assert completed['route_access_token'] is None
+    assert 'inferred_destination' not in completed
+    assert destination not in json.dumps(completed, ensure_ascii=False)
+    sse = client.get(accepted['events_url'], headers=owner).text
+    assert 'event: done' in sse and destination not in sse
+    assert destination not in caplog.text
+    forbidden = client.get(accepted['status_url'], headers=other)
+    assert forbidden.status_code == 403 and forbidden.json().get('route_festival_id') is None
+    replay = _submit(client, prefix, owner, message=f'{destination}까지 어떻게 가?',
+                     context={'festival_id': festival_id}).json()
+    assert replay['run_id'] == claim.run_id and replay['inferred_destination'] == destination
+    assert destination_key(claim.run_id) not in redis.values
+    assert len(kakao.queries) == 1
+    with db.begin() as conn:
+        stored = conn.execute(text('''
+            SELECT to_jsonb(a), to_jsonb(r), rs.route_request_id
+              FROM public.assistant_runs a JOIN public.route_requests r USING (run_id)
+              LEFT JOIN public.route_results rs ON rs.route_request_id = r.route_request_id
+             WHERE a.run_id = :run_id
+        '''), {'run_id': claim.run_id}).one()
+    assert stored[2] is None
+    assert destination not in json.dumps(stored[:2], ensure_ascii=False)
+
+
 def test_a06_postgres_route_registration_retry_followup_and_status(
     client, database, festival_id, route_flow, monkeypatch,
 ):
@@ -139,6 +215,7 @@ def test_a06_postgres_route_registration_retry_followup_and_status(
     pending = client.get(run["status_url"], headers=owner).json()
     assert pending["run_status"] == "succeeded"
     assert pending["route"] == {"status": "pending", "code": None, "retry_after_s": 2}
+    assert pending["route_festival_id"] == festival_id
     assert pending["answer"] == assistant.ROUTE_PENDING_ANSWER
     route_token = pending["route_access_token"]
     assert route_token and route_token not in client.get(run["events_url"], headers=owner).text
@@ -154,6 +231,7 @@ def test_a06_postgres_route_registration_retry_followup_and_status(
     _wait_ready(client, route, next_internal)
     ready = client.get(run["status_url"], headers=owner).json()
     assert ready["route"] == {"status": "ready", "code": None, "retry_after_s": None}
+    assert ready["route_festival_id"] == festival_id
     assert ready["answer"] == assistant.ROUTE_ANSWER
     assert len(tmap.queries) == 1
     with db.begin() as conn:

@@ -2,14 +2,15 @@
 
 import json
 import logging
-from unittest.mock import Mock
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock
 from urllib.parse import urlsplit
 
 import pytest
 from redis import Redis
 
 from agents import tools
-from api.jobs import assistant_runner
+from api.jobs import assistant_runner, assistant_worker
 from api.jobs.assistant_runner import AgentResult, RunInput, ScopedSupervisorRunner, UsedTool
 from api.mocks.store import assistant_runs, route_requests
 from api.repositories.route_store import TOKEN_TTL
@@ -51,6 +52,36 @@ def test_default_runner_and_explicit_supervisor_factory(monkeypatch):
     monkeypatch.setattr(assistant_runner, "_festival_runner", lambda: festival)
     assert isinstance(assistant_runner.get_runner(), assistant_runner.AssistantRunner)
     assert isinstance(assistant_runner.get_supervisor_runner(), ScopedSupervisorRunner)
+
+
+@pytest.mark.parametrize('rag_enabled', ['true', 'false'])
+@pytest.mark.parametrize('supervisor_enabled', ['true', 'false'])
+def test_worker_missing_destination_guidance(monkeypatch, rag_enabled, supervisor_enabled):
+    monkeypatch.setenv('ASSISTANT_RAG_ENABLED', rag_enabled)
+    monkeypatch.setenv('ASSISTANT_SUPERVISOR_ENABLED', supervisor_enabled)
+    job = RunInput('run_123456', AssistantRequest(
+        request_id='missing-destination', conversation_id='cv_123456', message='귀가 경로 알려줘',
+        context={'festival_id': 'fst_000001'},
+    ))
+    queue = SimpleNamespace(load=lambda _claim: job, step=Mock())
+    festival = Mock()
+    festival.run.return_value = AgentResult(answer='기존 Festival 실행기 응답')
+    monkeypatch.setattr(assistant_runner, '_festival_runner', lambda: festival)
+    monkeypatch.setattr(assistant_worker, 'PostgresAssistantQueue', lambda: queue)
+    monkeypatch.setattr(assistant_worker.signal, 'alarm', Mock())
+    monkeypatch.setattr(assistant_worker.logging, 'disable', Mock())
+    monkeypatch.setattr(tools, '_http_transport', lambda *_: pytest.fail('목적지 없이 경로 호출'))
+
+    sender = MagicMock()
+    assistant_worker._child(sender, SimpleNamespace(seconds_left=10))
+    result, retry = sender.send.call_args.args[0]
+    assert retry is False
+    if supervisor_enabled == 'true':
+        assert result.answer == "돌아갈 목적지를 알려주세요. 아래 '귀가 목적지' 칸에 역이나 장소 이름을 입력해도 돼요."
+        festival.run.assert_not_called()
+    else:
+        assert result == festival.run.return_value
+        festival.run.assert_called_once()
 
 
 def test_route_calls_use_exact_headers_for_each_execution(monkeypatch):

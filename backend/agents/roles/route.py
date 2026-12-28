@@ -155,7 +155,10 @@ class RouteAgent:
         if not isinstance(request.festival_id, str) or not request.festival_id.strip():
             return RouteResult("clarification_needed", "어느 축제에서 출발하시는지 알려주세요.")
         if not isinstance(request.destination, dict) or not request.destination:
-            return RouteResult("clarification_needed", "돌아갈 목적지를 알려주세요.")
+            return RouteResult(
+                "clarification_needed",
+                "돌아갈 목적지를 알려주세요. 아래 '귀가 목적지' 칸에 역이나 장소 이름을 입력해도 돼요.",
+            )
         try:
             response = self.call_tool("request_return_route", {
                 "festival_id": request.festival_id,

@@ -66,10 +66,11 @@ def test_used_tool_schema_drops_raw_response_and_answer():
 ])
 def test_sync_completion_requires_matching_successful_run(monkeypatch, tools, allowed):
     monkeypatch.setattr(assistant_internal, "_read_return_route",
-                        lambda _route_id: (SECONDARY_ONLY, "private-token"))
-    route, token = assistant_internal.return_route_status(
+                        lambda _route_id: (SECONDARY_ONLY, "private-token", "fst_000001"))
+    route, token, festival_id = assistant_internal.return_route_status(
         ROUTE_ID, tools, allow_sync_completion=allowed,
     )
+    assert festival_id == "fst_000001"
     if tools == [MARKER] and allowed:
         assert route == {"status": "ready", "code": None,
                          "retry_after_s": None, "requery_available": False}
@@ -84,21 +85,23 @@ def test_expiry_and_foreign_run_failure_precede_completion_marker(monkeypatch):
         raise ApiError(401, "UNAUTHORIZED", "expired")
 
     monkeypatch.setattr(assistant_internal, "_read_return_route", expired)
-    route, token = assistant_internal.return_route_status(
+    route, token, festival_id = assistant_internal.return_route_status(
         ROUTE_ID, [MARKER], allow_sync_completion=True,
     )
     assert route["status"] == "failed" and route["code"] == "ROUTE_ACCESS_EXPIRED"
     assert token is None
+    assert festival_id is None
 
     def forbidden(_route_id):
         raise ApiError(403, "FORBIDDEN", "foreign run")
 
     monkeypatch.setattr(assistant_internal, "_read_return_route", forbidden)
-    route, token = assistant_internal.return_route_status(
+    route, token, festival_id = assistant_internal.return_route_status(
         ROUTE_ID, [MARKER], allow_sync_completion=True,
     )
     assert route["status"] == "failed" and route["code"] == "FORBIDDEN"
     assert token is None
+    assert festival_id is None
 
 
 def test_followup_without_marker_uses_generic_requery_guidance():
