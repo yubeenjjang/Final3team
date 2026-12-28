@@ -1,0 +1,107 @@
+[
+  {
+    "step": "0_before",
+    "system_msgs": 0,
+    "notif_B": 0,
+    "notif_C": 0,
+    "notif_D": 0,
+    "notif_A": 0,
+    "place": {
+      "status": "undecided"
+    }
+  },
+  {
+    "step": "1a_confirm",
+    "saved_notice": 1,
+    "system_msgs": 1,
+    "notif_B": 1,
+    "notif_C": 1,
+    "notif_D": 0,
+    "notif_A": 0
+  },
+  {
+    "step": "1b_change",
+    "saved_notice": 1,
+    "system_msgs": 2,
+    "notif_B": 2,
+    "notif_C": 2,
+    "notif_D": 0,
+    "notif_A": 0
+  },
+  {
+    "step": "1c_same_again",
+    "saved_notice": 1,
+    "system_msgs": 2,
+    "notif_B": 2,
+    "notif_C": 2,
+    "notif_D": 0,
+    "notif_A": 0
+  },
+  {
+    "step": "2a_B_participant",
+    "http": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "step": "2b_D_pending",
+    "http": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "step": "2c_anonymous",
+    "http": 401
+  },
+  {
+    "step": "2d_after_attempts",
+    "place_name": "수성못 상화동산 입구",
+    "system_msgs": 2,
+    "notif_B": 2,
+    "notif_C": 2,
+    "notif_D": 0,
+    "notif_A": 0
+  },
+  {
+    "step": "3a_B_notifications_api",
+    "http": 200,
+    "items": [
+      "meeting_place_changed:cpo_01MA",
+      "meeting_place_changed:cpo_01MA",
+      "companion_approved:cap_01MA"
+    ]
+  },
+  {
+    "step": "3b_system_messages",
+    "bodies": "새 참여자가 동행에 합류했어요. / 새 참여자가 동행에 합류했어요. / 만남 장소가 변경됐어요. / 만남 장소가 변경됐어요."
+  },
+  {
+    "step": "3c_notifications_page",
+    "status": "놀다가 (NOLDAGA)",
+    "text": "4 b 404 This page could not be found. 홈 축제 동행 길찾기 지도"
+  },
+  {
+    "step": "4a_set_coords_api",
+    "http": 200,
+    "system_msgs": 3,
+    "notif_B": 3,
+    "notif_C": 3,
+    "notif_D": 0,
+    "notif_A": 0
+  },
+  {
+    "step": "4b_B_view_sdk_failed",
+    "name": 1,
+    "address": 1,
+    "guide": 1,
+    "leaflet_map": 1,
+    "tiles_loaded": 3,
+    "kakao_requests": 0
+  },
+  {
+    "step": "4c_B_view_all_maps_blocked",
+    "name": 1,
+    "address": 1,
+    "guide": 1,
+    "leaflet_map": 1,
+    "tiles_loaded": 0
+  }
+]

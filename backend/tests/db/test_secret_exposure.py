@@ -80,6 +80,19 @@ KNOWN_TEST_FIXTURES = frozenset({
      "715dc8493c36579a5b116995100f635e3572fdf8703e708ef1a08d943b36774e"),
     ("backend/tests/agents/test_rag_safety_evaluation.py", "접속주소_비밀번호",
      "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d"),
+    # yubeen d52e3879 CI 일회용 DB의 가짜 비밀번호 3개. 작성자 확인(12/25), ci-placeholder로 교체 예정
+    (".github/workflows/ci.yml", "설정파일_비밀변수",
+     "9309cc6b8957a1bc1143b59642f50715eebe90a49cffee68c62ccae293020660"),
+    (".github/workflows/ci.yml", "접속주소_비밀번호",
+     "9309cc6b8957a1bc1143b59642f50715eebe90a49cffee68c62ccae293020660"),
+    (".github/workflows/ci.yml", "설정파일_비밀변수",
+     "66433c3c12c96c0166d63583784c39fb4eaa21aa8cffec5e890199ac42a2889b"),
+    (".github/workflows/ci.yml", "접속주소_비밀번호",
+     "66433c3c12c96c0166d63583784c39fb4eaa21aa8cffec5e890199ac42a2889b"),
+    (".github/workflows/ci.yml", "설정파일_비밀변수",
+     "b5b7d31e8d1ed5fc89adbbbe8ab57e84cb2afe636a84c31d23804f59cbed27c9"),
+    (".github/workflows/ci.yml", "접속주소_비밀번호",
+     "b5b7d31e8d1ed5fc89adbbbe8ab57e84cb2afe636a84c31d23804f59cbed27c9"),
 })
 
 
@@ -139,6 +152,9 @@ def test_sec02_historical_exception_does_not_hide_other_values():
     assert find_committed_secrets(sample) == [
         "7a1715d backend/tests/agents/test_rag_safety_evaluation.py [접속주소_비밀번호]"
     ]
+    sample = ("@@COMMIT d52e3879\n+++ b/.github/workflows/ci.yml\n"
+              "+      DB_USER_PASSWORD: anotherNeverCommitSecret123\n")
+    assert find_committed_secrets(sample) == ["d52e3879 .github/workflows/ci.yml [설정파일_비밀변수]"]
 
 
 @needs_git

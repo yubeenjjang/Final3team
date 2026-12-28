@@ -1,0 +1,115 @@
+{
+ "코스": {
+  "url": "/assistant",
+  "api": [
+   [
+    "POST",
+    "/api/v1/assistant/query",
+    202,
+    "queued",
+    null,
+    null
+   ],
+   [
+    "GET",
+    "/api/v1/assistant/runs/<id>",
+    200,
+    "queued",
+    null,
+    null
+   ],
+   [
+    "GET",
+    "/api/v1/assistant/runs/<id>",
+    200,
+    "running",
+    null,
+    null
+   ],
+   [
+    "GET",
+    "/api/v1/assistant/runs/<id>",
+    200,
+    "failed",
+    null,
+    "AI_AGENT_FAILED"
+   ]
+  ],
+  "errs": [],
+  "ext": [
+   "cdn.jsdelivr.net"
+  ],
+  "링크": 0,
+  "text": "AI에게 물어보세요! 축제 추천부터 동행 찾기, 귀가 방법까지 놀다가 AI가 한 번에 도와드려요. 이번 주말 서울에서 하루 코스 짜줘 답변을 만들지 못했어요. 축제 검색과 귀가 조회는 그대로 쓸 수 있어요. 다시 물어보기 귀가 목적지"
+ },
+ "귀가": {
+  "url": "/assistant",
+  "api": [
+   [
+    "POST",
+    "/api/v1/assistant/query",
+    202,
+    "queued",
+    null,
+    null
+   ],
+   [
+    "GET",
+    "/api/v1/assistant/runs/<id>",
+    200,
+    "running",
+    null,
+    null
+   ],
+   [
+    "GET",
+    "/api/v1/assistant/runs/<id>",
+    200,
+    "succeeded",
+    null,
+    null
+   ]
+  ],
+  "errs": [],
+  "ext": [
+   "cdn.jsdelivr.net"
+  ],
+  "링크": 1,
+  "text": "AI에게 물어보세요! 축제 추천부터 동행 찾기, 귀가 방법까지 놀다가 AI가 한 번에 도와드려요. 집에 가는 길 알려줘 귀가 화면에서 경로를 확인해 주세요. 축제 보기 동행 찾기 귀가 보기 귀가 목적지"
+ },
+ "일반": {
+  "url": "/assistant",
+  "api": [
+   [
+    "POST",
+    "/api/v1/assistant/query",
+    202,
+    "queued",
+    null,
+    null
+   ],
+   [
+    "GET",
+    "/api/v1/assistant/runs/<id>",
+    200,
+    "queued",
+    null,
+    null
+   ],
+   [
+    "GET",
+    "/api/v1/assistant/runs/<id>",
+    200,
+    "failed",
+    null,
+    "AI_AGENT_FAILED"
+   ]
+  ],
+  "errs": [],
+  "ext": [
+   "cdn.jsdelivr.net"
+  ],
+  "링크": 0,
+  "text": "AI에게 물어보세요! 축제 추천부터 동행 찾기, 귀가 방법까지 놀다가 AI가 한 번에 도와드려요. 이 축제 언제까지 해? 답변을 만들지 못했어요. 축제 검색과 귀가 조회는 그대로 쓸 수 있어요. 다시 물어보기 귀가 목적지"
+ }
+}
