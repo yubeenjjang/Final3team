@@ -218,7 +218,8 @@ def test_stored_decision_expiry_withholds_recommendation():
     assert checked["reason"] == "decision_expired"
 
 
-def test_db_evidence_survives_new_service(routes, nearby, monkeypatch):
+@pytest.mark.parametrize("mixed_walk", [False, True])
+def test_db_evidence_survives_new_service(routes, nearby, monkeypatch, mixed_walk):
     import json
     from api.services import real_routes
 
@@ -246,14 +247,34 @@ def test_db_evidence_survives_new_service(routes, nearby, monkeypatch):
 
     store = Store()
     routes.service._store = store
+    if mixed_walk:
+        from copy import deepcopy
+        record.cached.original_result = deepcopy(record.cached.result)
+        record.cached.result.candidates[1]["legs"].insert(
+            0, {"mode": "walk", "duration_min": 1, "source": "kakao_walk"})
+        record.cached.result.candidates[1]["duration_min"] += 1
+        record.cached.nearby_by_id[route_id] = record.nearby_crowd_decision
+        routes.service._db_match_results[route_id] = record.cached
     routes.service._persist_result(record, record.cached)
-    assert json.loads(store.saved["evidence"])["nearby_crowd_decision"]["status"] == "recommended"
+    saved_decision = json.loads(store.saved["evidence"])["nearby_crowd_decision"]
+    if mixed_walk:
+        assert saved_decision is None
+        saved = json.loads(store.saved["candidates"])
+        assert saved[1]["duration_min"] == record.cached.original_result.candidates[1]["duration_min"]
+        monkeypatch.setattr(routes.service, "_control_snapshot", lambda _: record.control)
+        _, live = routes.service._db_status("return", route_id, record.access_token)
+        assert live["nearby_crowd_decision"]["recommended_candidate_id"] == "c2"
+    else:
+        assert saved_decision["status"] == "recommended"
     monkeypatch.setenv("ROUTE_KEY_SECRET", "offline-test-secret")
     other = real_routes.RealRouteService(store=store, controls=routes.service._controls)
     monkeypatch.setattr(other, "_control_snapshot", lambda _: record.control)
     failure, replay = other._db_status("return", route_id, record.access_token)
     assert failure is None
-    assert replay["nearby_crowd_decision"]["recommended_candidate_id"] == "c2"
+    if mixed_walk:
+        assert "nearby_crowd_decision" not in replay
+    else:
+        assert replay["nearby_crowd_decision"]["recommended_candidate_id"] == "c2"
 
 
 @pytest.mark.parametrize("direction", ["visit", "return"])

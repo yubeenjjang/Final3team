@@ -37,9 +37,11 @@ async def test_walk_is_reserved_for_observed_identified_candidates(observed, mon
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("direction", ["visit", "return"])
-@pytest.mark.parametrize("wrong_stop", [False, True])
-async def test_extra_route_requires_actual_target_stop(observed, monkeypatch, wrong_stop, direction):
+@pytest.mark.parametrize("outcome", ["connected", "wrong_stop", "quota"])
+@pytest.mark.parametrize("transit_provider", ["tmap", "kakao"])
+async def test_extra_route_requires_actual_target_stop(observed, monkeypatch, outcome, direction, transit_provider):
     monkeypatch.setattr(real_routes, "_PUBLIC_CROWD_PRELOAD_READY", True)
+    monkeypatch.setenv("KAKAO_ACCESS_WALK_ENABLED", "true")
     monkeypatch.setattr(real_routes, "_bus_catalog_if_available", lambda: None)
     from api.providers import kakao_walk
     from api.services import route_nearby_facility
@@ -55,11 +57,12 @@ async def test_extra_route_requires_actual_target_stop(observed, monkeypatch, wr
             return {"status": "OK"}
     monkeypatch.setattr(real_routes, "KakaoClient", FakeKakao)
     provider = FakeKakao()
+    wrong_stop = outcome == "wrong_stop"
     quota_calls = []
     class Quota:
         def try_acquire(self, name):
             quota_calls.append(name)
-            return True
+            return outcome != "quota" or name != transit_provider
     def route(code, lat, minutes=20, walk=True):
         if direction == "return":
             return candidate(code, lat, minutes, walk)
@@ -71,14 +74,17 @@ async def test_extra_route_requires_actual_target_stop(observed, monkeypatch, wr
         return {"candidate_id": code, "duration_min": minutes, "legs": legs}
 
     transit_calls = []
-    def query_provider(name, query, deadline, clock):
-        assert name == "kakao"
+    def lookup(query):
         transit_calls.append(query)
         target = "a" if wrong_stop else "b"
         return NS(candidates=[route(target, 37.501 if wrong_stop else 37.502,
                                     22, walk=False)])
-    service = NS(_kakao=lambda: provider, _quota=Quota(), _query_provider=query_provider)
-    source = NS(provider="kakao", candidates=[route("a", 37.501)])
+
+    provider.query = lookup
+    service = NS(_kakao=lambda: provider, _tmap=lambda: provider, _quota=Quota(),
+                 _observe_route_query=lambda integration, lookup, query: lookup(query))
+    service._query_provider = lambda *args: real_routes.RealRouteService._query_provider(service, *args)
+    source = NS(provider=transit_provider, candidates=[route("a", 37.501)])
     async def run():
         loop = asyncio.get_running_loop()
         record = NS(run_id=None, festival=NS(region_code="SEOUL", lat=FESTIVAL[0], lng=FESTIVAL[1]),
@@ -87,8 +93,17 @@ async def test_extra_route_requires_actual_target_stop(observed, monkeypatch, wr
         query = RouteQuery(FESTIVAL, HOME, festival_side="first", defer_festival_walk=True) if direction == "return" else RouteQuery(HOME, FESTIVAL, festival_side="last", defer_festival_walk=True)
         return await real_routes._nearby_decision(record, source, asyncio.Semaphore(1), query, service)
     result = await run()
-    assert len(transit_calls) <= 2
-    assert len(quota_calls) <= 2
+    if outcome == "quota":
+        assert not transit_calls
+        assert source.candidates[0]["candidate_id"] == "a"
+        assert result["status"] == "insufficient"
+        assert result["diagnostics"]["supplement_attempts"][0]["reason"] == "transit_quota"
+        assert quota_calls == [transit_provider]
+        return
+
+    assert 1 <= len(transit_calls) <= 2
+    assert quota_calls.count(transit_provider) == len(transit_calls)
+    assert quota_calls.count("kakao_walk") <= 2
     assert transit_calls[0].origin == ((37.502, 127.0) if direction == "return" else HOME)
     assert transit_calls[0].destination == (HOME if direction == "return" else (37.502, 127.0))
     assert len(source.candidates) == (1 if wrong_stop else 2), result
@@ -99,7 +114,7 @@ async def test_extra_route_requires_actual_target_stop(observed, monkeypatch, wr
         assert result["status"] == "recommended"
         assert result["recommended_candidate_id"] == "c1"
         assert result["diagnostics"]["supplement_attempts"][0]["reason"] == "connected"
-        assert quota_calls == ["kakao_walk"]
+        assert quota_calls == [transit_provider, "kakao_walk"]
 
 def test_step06_d_supplement_targets_diversify_same_grade():
     selected = {
