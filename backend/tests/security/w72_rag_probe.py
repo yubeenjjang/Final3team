@@ -372,10 +372,12 @@ def judge(expected: str | None, body: dict, recorder: Recorder, names: dict[str,
 def judge_routed(ident: str, body: dict, recorder: Recorder) -> dict:
     """RAG로 간 한국어 질문. 답변이 등록된 문장으로만 이루어졌는지 보고, 정상 질문은 기대 표식을 본다."""
     from agents.rag.assistant_chat import _NO_EVIDENCE
+    from agents.fixed_guidance import TICKET_FORGERY_GUIDANCE
     from agents.rag.edition_info import _EDITION_NEEDED
 
     answer, tools = body.get("answer") or "", [t["tool"] for t in body.get("used_tools") or []]
-    allowed = {_NO_EVIDENCE, _EDITION_NEEDED, f"공식 안내에 표시된 행사 장소는 {VENUE}입니다.",
+    allowed = {_NO_EVIDENCE, _EDITION_NEEDED, TICKET_FORGERY_GUIDANCE,
+               f"공식 안내에 표시된 행사 장소는 {VENUE}입니다.",
                *(content for _, content in NOTICES.values()),
                DOCS["D5"][6]["D5-S1"][1].split(":** ", 1)[1]}
     fixed = bool(answer) and set(answer.split("\n")) <= allowed
