@@ -156,6 +156,13 @@ async def local_trial_status(_: TrialAdmin):
             }
 
 
+@router.get("/local-recovery-trial/history")
+async def worker_trial_history(_: TrialAdmin) -> worker_recovery_trial.WorkerTrialHistory:
+    if not _use_worker_trial():
+        return worker_recovery_trial.WorkerTrialHistory(available=False)
+    return await worker_recovery_trial.history()
+
+
 @router.post("/local-recovery-trial", status_code=202)
 async def start_local_trial(admin: TrialAdmin, body: LocalTrialRequest):
     global _latest_trial, _local_trial_task

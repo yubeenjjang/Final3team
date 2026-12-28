@@ -1,6 +1,8 @@
 """Admin API client for the private Auto-Healing worker trial controller."""
 
 import os
+from datetime import datetime
+from uuid import UUID
 from typing import Literal
 
 import httpx2
@@ -22,6 +24,20 @@ class WorkerTrialStatus(BaseModel):
     trial: dict | None = None
     normal_points: list[dict] = Field(default_factory=list)
     trial_points: list[dict] = Field(default_factory=list)
+
+
+class WorkerTrialHistoryItem(BaseModel):
+    trial_id: UUID
+    status: Literal["completed", "stopped", "expired", "failed"]
+    flow: Literal["warning", "full", "sudden"]
+    started_at: datetime
+    released_at: datetime | None = None
+    verified: bool = False
+
+
+class WorkerTrialHistory(BaseModel):
+    available: bool
+    items: list[WorkerTrialHistoryItem] = Field(default_factory=list)
 
 
 def _connection_token() -> str | None:
@@ -68,6 +84,15 @@ async def status() -> dict:
     if _connection_token() is None:
         return _status_payload({"available": False})
     return _status_payload(await _request("GET"))
+
+
+async def history() -> WorkerTrialHistory:
+    if _connection_token() is None:
+        return WorkerTrialHistory(available=False)
+    try:
+        return WorkerTrialHistory.model_validate(await _request("GET", "/history"))
+    except ValidationError as error:
+        raise _unavailable() from error
 
 
 async def start(body: dict, actor_user_id: str) -> dict:

@@ -10,13 +10,17 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from redis.exceptions import RedisError, WatchError
 
-from api.services.worker_recovery_trial import WorkerScenario, WorkerTrialStatus
+from api.services.worker_recovery_trial import (
+    WorkerScenario, WorkerTrialHistory, WorkerTrialHistoryItem, WorkerTrialStatus,
+)
 from shared.redis import get_redis
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 CAPABILITIES_KEY = "healing:worker-trial:v1:capabilities"
 TRIAL_KEY = "healing:worker-trial:v1:current"
-HISTORY_SECONDS = 3600
+CURRENT_TRIAL_TTL_SECONDS = 3600
+TRIAL_HISTORY_KEY = "healing:worker-trial:v1:f1-history"
+TRIAL_HISTORY_LIMIT = 50
 
 
 class Actor(BaseModel):
@@ -81,6 +85,30 @@ class TrialRecord(BaseModel):
         return trial
 
 
+def trial_history_item(record: TrialRecord) -> WorkerTrialHistoryItem | None:
+    if record.request.scenario != "DEMO_F1" or record.result is None:
+        return None
+    status = record.result.get("status")
+    if status not in {"completed", "stopped", "expired", "failed"}:
+        return None
+    flow = "warning" if record.request.warning_only else "sudden" if record.request.skip_warning else "full"
+    return WorkerTrialHistoryItem(
+        trial_id=record.trial_id,
+        status=status,
+        flow=flow,
+        started_at=record.expires_at - timedelta(seconds=record.request.duration_s),
+        released_at=record.result.get("released_at"),
+        verified=record.result.get("latency_verified") is True,
+    )
+
+
+def enqueue_trial_history(transaction, record: TrialRecord) -> None:
+    item = trial_history_item(record)
+    if item is not None:
+        transaction.lpush(TRIAL_HISTORY_KEY, item.model_dump_json())
+        transaction.ltrim(TRIAL_HISTORY_KEY, 0, TRIAL_HISTORY_LIMIT - 1)
+
+
 def now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -129,6 +157,25 @@ async def status() -> WorkerTrialStatus:
         raise HTTPException(503, "Trial state unavailable") from error
 
 
+@app.get("/trial/history", dependencies=[Depends(authorize)])
+async def history() -> WorkerTrialHistory:
+    store = redis_client()
+    try:
+        async with store.pipeline() as transaction:
+            transaction.lrange(TRIAL_HISTORY_KEY, 0, TRIAL_HISTORY_LIMIT - 1)
+            transaction.get(TRIAL_KEY)
+            rows, current = await transaction.execute()
+        items = [WorkerTrialHistoryItem.model_validate_json(row) for row in rows]
+        if current:
+            # The last result from before the history rollout can still be shown.
+            previous = trial_history_item(TrialRecord.model_validate_json(current))
+            if previous and all(item.trial_id != previous.trial_id for item in items):
+                items.insert(0, previous)
+        return WorkerTrialHistory(available=True, items=items[:TRIAL_HISTORY_LIMIT])
+    except (RedisError, ValueError) as error:
+        raise HTTPException(503, "Trial history unavailable") from error
+
+
 @app.post("/trial", status_code=202, dependencies=[Depends(authorize)])
 async def start(body: StartTrial) -> WorkerTrialStatus:
     store = redis_client()
@@ -145,7 +192,7 @@ async def start(body: StartTrial) -> WorkerTrialStatus:
                 trial_id=uuid4(), request=body, expires_at=now() + timedelta(seconds=body.duration_s),
             )
             transaction.multi()
-            transaction.set(TRIAL_KEY, record.model_dump_json(), ex=HISTORY_SECONDS)
+            transaction.set(TRIAL_KEY, record.model_dump_json(), ex=CURRENT_TRIAL_TTL_SECONDS)
             await transaction.execute()
     except WatchError as error:
         raise HTTPException(409, "Trial state changed") from error
@@ -174,6 +221,8 @@ async def stop(trial_id: UUID, body: Actor) -> dict:
                 record.result = {"status": "stopped", "injected_at": None}
             transaction.multi()
             transaction.set(TRIAL_KEY, record.model_dump_json(), keepttl=True)
+            if record.claim_id is None:
+                enqueue_trial_history(transaction, record)
             await transaction.execute()
     except WatchError as error:
         raise HTTPException(409, "Trial state changed") from error
