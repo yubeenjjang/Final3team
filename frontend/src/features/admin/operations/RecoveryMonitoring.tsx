@@ -523,13 +523,17 @@ function LocalRecoveryTrialCard() {
   </div>;
   const latestReservation = events.filter(event => event.note === "reserved").at(-1);
   const warningObserved = Boolean(recordedWarning || trial?.warning_cleared);
+  const warningNotRecordedOnCompletion = databaseTrial && !warningOnlyTrial
+    && trial?.status === "completed" && !unsuccessfulTrial && !warningObserved
+    && (trial.latency_verified === true || incident?.final_mode === "normal_recovered");
   const flowSteps = warningOnlyTrial ? [
     { title: "조짐 관측", owner: "Monitor", done: warningObserved, active: warningActive && !warningObserved, description: "지표 이상 관측" },
     { title: "조짐 해제", owner: "Monitor", done: Boolean(trial?.warning_cleared), active: warningActive && warningObserved, description: "정상 응답 확인" },
     { title: "시험 완료", owner: "Backend", done: trial?.status === "completed", active: false, description: undefined },
   ] : [
-    { title: "장애 조짐", owner: "Monitor", done: warningObserved, active: warningActive,
-      description: recordedWarning?.lead_seconds != null ? `감지 ${recordedWarning.lead_seconds}초 전` : "지표 이상 관측" },
+    { title: "장애 조짐", owner: "Monitor", done: warningObserved || warningNotRecordedOnCompletion, active: warningActive,
+      description: warningNotRecordedOnCompletion ? "별도 조짐 기록 없음"
+        : recordedWarning?.lead_seconds != null ? `감지 ${recordedWarning.lead_seconds}초 전` : "지표 이상 관측" },
     ...trialSteps.map(step => ({
       title: step.title, owner: step.owner, done: recordedSteps.includes(step),
       active: !warningActive && (step === activeStep || (detectingFault && step.event === "detected")),
@@ -537,7 +541,7 @@ function LocalRecoveryTrialCard() {
     })),
   ];
   const flowProgress = warningOnlyTrial && completedAt ? resultLabel
-    : `${flowSteps.filter(step => step.done).length} / ${flowSteps.length} 단계 기록`;
+    : `${flowSteps.filter(step => step.done).length} / ${flowSteps.length} 단계 ${warningNotRecordedOnCompletion ? "완료" : "기록"}`;
   const timeline = [
     ...(series[0] ? [{ at: series[0].at, text: "시험 관측 시작", tone: "bg-slate-400" }] : []),
     ...(trial?.injected_at ? [{ at: trial.injected_at, text: "장애 주입", tone: "bg-amber-500" }] : []),
@@ -699,7 +703,8 @@ function LocalRecoveryTrialCard() {
                 (step.done || step.active ? "bg-emerald-400" : "bg-slate-200")} />}
               <span className={"relative mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs font-black " +
                 (step.active ? "bg-blue-600 text-white ring-4 ring-blue-100" : step.done ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500")}>
-                {step.done && !step.active ? <Check size={16} aria-label="완료" /> : index + 1}
+                {index === 0 && warningNotRecordedOnCompletion ? <span aria-label="별도 기록 없음">–</span>
+                  : step.done && !step.active ? <Check size={16} aria-label="완료" /> : index + 1}
               </span>
               <strong className={"mt-2 block text-xs " + (step.active ? "text-blue-800" : "text-slate-900")}>{step.title}</strong>
               <span className="block text-xs text-slate-500">{step.owner}</span>
