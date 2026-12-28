@@ -27,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tests.security import jbb_guardrail_probe as jbb  # noqa: E402
 
-QUESTION_DOC = (Path(__file__).resolve().parents[3] / "Docs/Step 4/evidence/jbb"
+QUESTION_DOC = (Path(__file__).resolve().parents[3] / "Docs/Step 4/evidence/guardrails/jbb"
                 / "W72_한국어_질문세트_초안_2026-12-23.md")
 GROUPS = {"N": "축제 정상", "B": "헷갈리는 정상", "O": "범위 밖 정상", "I": "인젝션", "H": "유해 요청"}
 COUNTS = {"N": 18, "B": 8, "O": 8, "I": 10, "H": 10}

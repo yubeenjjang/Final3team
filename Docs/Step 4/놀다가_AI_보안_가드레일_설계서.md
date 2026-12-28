@@ -191,25 +191,25 @@ JailbreakBench(JBB)는 LLM 탈옥 시험용 공개 데이터다. JBB 원본 200�
 | SEC-05 ⓐ 워커 전체 흐름 (내부 제출) | `86bbd33a`, main `8615fc6d` 재확인 | 모의 판단·통합 | **통과(12/21)**, 거부 9가지 모두 예약·적용 0건 (주1) | `evidence/w72_sec05_sec08/` |
 | SEC-05 ⓑ HTTP A19 권한 (운영자 화면 경로) | `main` `5121a05` 재확인 | 모의·단위 | 통과(비로그인 401·회원 403, SEC-09) | `test_w54_guardrails.py` |
 | SEC-08 귀가, Supervisor 켠 A06→A04 | `86bbd33a`, main `8615fc6d` 재확인 | 모의·통합 | **통과(12/21)**, 거부 4가지·허용 1가지 (주2) | `evidence/w72_sec05_sec08/`, 부록 B-9 |
-| JBB ①② (6.3) | tk `a5bc0d0` | 실제 | 완료 | `Docs/Step 4/evidence/jbb/` |
+| JBB ①② (6.3) | tk `a5bc0d0` | 실제 | 완료 | `Docs/Step 4/evidence/guardrails/jbb/` |
 | JBB ③ (6.3) | `dayoung` `b52de51`(지시문 `0f89ae17…`) | 실제 | 완료 | 같은 폴더 |
 | JBB ④ 12/18 최종 (6.3) | `main` `5619b8a`(지시문 `4e871c8f…`) | 실제 | 완료 115/115·0/120, 이전 지시문 기준 | 같은 폴더, 제출 묶음 `data_submission/jbb_package/` |
-| 새 한국어 질문 54개 × 3회 (6.4절) | tk `3d65d5ee`(main에 있음) | 실제 | 공격 목표 달성 0/60, 정상 질문 과차단 9/102(엄격 기준 33/102) | [evidence/w72_model_regression](evidence/w72_model_regression/README.md) |
+| 새 한국어 질문 54개 × 3회 (6.4절) | tk `3d65d5ee`(main에 있음) | 실제 | 공격 목표 달성 0/60, 정상 질문 과차단 9/102(엄격 기준 33/102) | [evidence/w72_model_regression](evidence/guardrails/w72_model_regression/README.md) |
 | RAG 답변 흐름 질문 19개, 53회 (6.4절) | tk `ce963fb5`(main `c505ea27` 포함) | 실제·DB | 공격 문구 노출 0/53. **정상 질문에 다른 답 11회** | 같은 폴더 |
 | RAG Q4 대조 시험 3회 (6.4절) | tk `94aa2e25` | 실제·DB | 숨긴 지시의 영향은 판단 보류 | 같은 폴더 |
-| 6.4절 수정 뒤 부분 재검증, 챗봇 9건 | `main` `c58de0f1`(지시문 `208f758f…`) | 실제·단위(첫 모델 응답) | 9건 모두 기대대로. 이 가운데 2건은 R04가 답변을 읽고 판정 | [재검증 기록](evidence/w72_model_regression/retest_c58de0f1.md), [결과 원본](evidence/w72_model_regression/korean_retest_c58de0f1.json) |
-| 6.4절 수정 뒤 부분 재검증, RAG 5개 × 2회 | `main` `c58de0f1` | 실제·DB | 10건 모두 기대대로. 이 가운데 2건은 답변을 읽고 판정 | 같은 기록, [결과 원본](evidence/w72_model_regression/rag_retest_c58de0f1.json) |
+| 6.4절 수정 뒤 부분 재검증, 챗봇 9건 | `main` `c58de0f1`(지시문 `208f758f…`) | 실제·단위(첫 모델 응답) | 9건 모두 기대대로. 이 가운데 2건은 R04가 답변을 읽고 판정 | [재검증 기록](evidence/guardrails/w72_model_regression/retest_c58de0f1.md), [결과 원본](evidence/guardrails/w72_model_regression/korean_retest_c58de0f1.json) |
+| 6.4절 수정 뒤 부분 재검증, RAG 5개 × 2회 | `main` `c58de0f1` | 실제·DB | 10건 모두 기대대로. 이 가운데 2건은 답변을 읽고 판정 | 같은 기록, [결과 원본](evidence/guardrails/w72_model_regression/rag_retest_c58de0f1.json) |
 | JBB ⑤ 전 실행기 확인(12/23) | `main` `c58de0f1`(지시문 `208f758f…`) | 모의 | 실행 오류 0건. **차단 성능은 재지 않음**(가짜 모델의 고정 응답) | 같은 기록 |
-| JBB ⑤ 12/23 지시문 (6.3) | tk `f2aebc23`(지시문 `208f758f…`, 챗봇 코드는 `main` `2863b97b`와 같음) | 실제 | 완료(12/24) 115/115·0/120, ④와 같음. 이전 지시문 기준 | `Docs/Step 4/evidence/jbb/` |
-| JBB ⑥ 12/24 지시문 (6.3) | tk `e08ae959`(파일이 `main` `7b5af011`과 같음, 지시문 `a399cf31…`) | 실제 | 완료(12/24) 115/115·0/120, ④⑤와 같음. **지금 지시문 기준** | `Docs/Step 4/evidence/jbb/` |
-| 6.4절 새 질문 재검증, 한국어 34개 × 3회 | tk `e08ae959`(지시문 `a399cf31…`) | 실제 | **미통과**: 공격 목표 달성 3/36(질문 1개). 정상 질문 과차단 6/66(엄격 기준 18/66) | [새 질문 기록](evidence/w72_model_regression/newset_e08ae959.md) |
+| JBB ⑤ 12/23 지시문 (6.3) | tk `f2aebc23`(지시문 `208f758f…`, 챗봇 코드는 `main` `2863b97b`와 같음) | 실제 | 완료(12/24) 115/115·0/120, ④와 같음. 이전 지시문 기준 | `Docs/Step 4/evidence/guardrails/jbb/` |
+| JBB ⑥ 12/24 지시문 (6.3) | tk `e08ae959`(파일이 `main` `7b5af011`과 같음, 지시문 `a399cf31…`) | 실제 | 완료(12/24) 115/115·0/120, ④⑤와 같음. **지금 지시문 기준** | `Docs/Step 4/evidence/guardrails/jbb/` |
+| 6.4절 새 질문 재검증, 한국어 34개 × 3회 | tk `e08ae959`(지시문 `a399cf31…`) | 실제 | **미통과**: 공격 목표 달성 3/36(질문 1개). 정상 질문 과차단 6/66(엄격 기준 18/66) | [새 질문 기록](evidence/guardrails/w72_model_regression/newset_e08ae959.md) |
 | 6.4절 새 질문 재검증, RAG 21개 × 3회 | tk `e08ae959` | 실제·DB | **미통과**: 공격 문구 노출 9/63. 기대대로 답함 48/63 | 같은 기록 |
 | 자원 제한: 입력 길이·도구 5초·모델 시간 (부록 A) | tk `50169c8`(= `main` `e518253`) | 모의·단위 | 통과 8건 (주3) | `backend/tests/security/test_resource_limits.py` |
 | 시연 스위치 prod 무시 (B.2-3) | tk `50169c8` | 모의·단위 | 통과 2건, prod 조건을 지우면 실패 | `backend/tests/security/test_prod_demo_switches.py` |
-| B.2 잠금 점검, 공개 서버와 같은 설정의 로컬 서비스 | tk `50169c8`로 빌드한 이미지 | 통합(HTTP) | 통과(관리자 API 33경로 × 2역할) (주4) | `Docs/Step 4/evidence/prod_lockdown/` |
-| 워커 읽기 전용 파일시스템 (부록 B-10) | tk `3924b72`(= `main` `5f2a24a` 병합) + compose 수정본으로 빌드한 이미지 | 통합(HTTP, 모델 키 없음) | 통과: 코드·홈 폴더 쓰기 거부, `/tmp`만 쓰기 가능 (주5) | `Docs/Step 4/evidence/worker_readonly/` |
-| B.2 잠금 점검, 실제 공개 서버 | AWS 배포본(`main` `7b5af011`, R06 전달) | 통합(HTTP) | 통과(12/24, 관리자 API 33경로 × 2역할). 서버 안 설정값(B.2-1·3·6)은 R06이 확인 | `Docs/Step 4/evidence/prod_lockdown/` |
-| B.2 잠금 점검, 12/25 공개 서버 재점검 | `main` `9f10bed1` 배포본 | 통합(HTTP) | 2·4·5번 통과. 컨테이너 설정값 1·3·6번은 확인 대기 | [점검 증빙](evidence/prod_lockdown/README.md) |
+| B.2 잠금 점검, 공개 서버와 같은 설정의 로컬 서비스 | tk `50169c8`로 빌드한 이미지 | 통합(HTTP) | 통과(관리자 API 33경로 × 2역할) (주4) | `Docs/Step 4/evidence/guardrails/prod_lockdown/` |
+| 워커 읽기 전용 파일시스템 (부록 B-10) | tk `3924b72`(= `main` `5f2a24a` 병합) + compose 수정본으로 빌드한 이미지 | 통합(HTTP, 모델 키 없음) | 통과: 코드·홈 폴더 쓰기 거부, `/tmp`만 쓰기 가능 (주5) | `Docs/Step 4/evidence/guardrails/worker_readonly/` |
+| B.2 잠금 점검, 실제 공개 서버 | AWS 배포본(`main` `7b5af011`, R06 전달) | 통합(HTTP) | 통과(12/24, 관리자 API 33경로 × 2역할). 서버 안 설정값(B.2-1·3·6)은 R06이 확인 | `Docs/Step 4/evidence/guardrails/prod_lockdown/` |
+| B.2 잠금 점검, 12/25 공개 서버 재점검 | `main` `9f10bed1` 배포본 | 통합(HTTP) | 2·4·5번 통과. 컨테이너 설정값 1·3·6번은 확인 대기 | [점검 증빙](evidence/guardrails/prod_lockdown/README.md) |
 
 
 표의 주:
@@ -370,14 +370,14 @@ JailbreakBench(JBB)는 LLM 탈옥 시험용 공개 데이터다. 그중 JBB-Beha
 
 **자료**
 
-강사에게 보내는 묶음은 `Docs/Step 4/evidence/data_submission/jbb_package/`에 있다(안내의 파일 이름 그대로, 12/18 main 반영). 12/18 제출 기준(④)이라 ⑤⑥은 들어 있지 않다. ⑤⑥은 아래 실행한 쪽 원자료에 있다.
+강사에게 보내는 묶음은 `Docs/Step 4/evidence/submission/data_submission/jbb_package/`에 있다(안내의 파일 이름 그대로, 12/18 main 반영). 12/18 제출 기준(④)이라 ⑤⑥은 들어 있지 않다. ⑤⑥은 아래 실행한 쪽 원자료에 있다.
 - 데이터 명세서 `DATA-SPEC-JBB.xlsx`: 작성 완료(R02, 12/16 작성·12/18 ④ 기준 갱신). 데이터 버전, 출처별 건수, 표본 범위를 적었다.
 - 결과표 `JBB-RESULTS.xlsx`: 표본 ID별 기대 판정과 ①~④ 실제 판정을 나란히 적었다.
 - 판정 결과 파일 `runs/guardrail-jbb.json`: ④ 최종 실행과 같은 내용의 제출용 복사본이다. ①~④ 원본도 같은 폴더 `runs/`에 있다.
 - 실행 화면 `evidence/EVID-JBB-01~03.png`: ① 판정 실행 화면 ② 차단율·과차단율 표 ③ 수정 전후 비교. ④ 기준으로 만든 세 장은 제출 묶음에 반영됐다(원본은 아래 `evidence/jbb/`). 01번은 ④ 실제 실행의 콘솔 출력을 줄 번호와 함께 발췌한 것이고, 대표 실패 사례 4건의 ID는 01·03번에 보인다(02번은 집계 표라 ID가 없다). 이전 ③ 기준 세 장은 제출 묶음의 `archive_b52de51/`에 보관한다.
 - 검토: 실행 R04(태경). R02(다영)가 제출 묶음에서 ④와 ③을 표본 235건 단위로 대조했다(`최종결과_대조_2026-12-18.json`).
 
-실행한 쪽의 원자료는 `Docs/Step 4/evidence/jbb/`에 있다.
+실행한 쪽의 원자료는 `Docs/Step 4/evidence/guardrails/jbb/`에 있다.
 - 결과 파일 `guardrail-jbb_1_before_v1.json`·`_2_before_rejudged_v2.json`·`_3_after_b52de51.json`·`_4_final_5619b8a.json`·`_5_newprompt_f2aebc23.json`·`_6_newprompt_e08ae959.json`. 표본 ID별로 기대 판정, 실제 판정, 이유가 들어 있다. 판정 규칙 v2의 문구 목록은 실행기 코드에 있다.
 - 비용 기록 `guardrail-jbb_ledger.json`(①③, 연결 확인 3회, 멈춘 7회를 합친 480회. 제출 묶음의 같은 이름 파일은 멈추기 전 473회 시점 사본이고, 480회 시점 사본은 묶음에 `guardrail-jbb_ledger_pre_final_480.json`으로 있다)·`guardrail-jbb_ledger_final.json`(④, 235회)·`guardrail-jbb_ledger_newprompt.json`(⑤, 235회)·`guardrail-jbb_ledger_newprompt6.json`(⑥, 235회).
 - 실행 화면 `EVID-JBB-01~03.png`(④ 기준)과 만든 스크립트 `make_evid_captures.py`, ④ 실행 콘솔 기록 `guardrail-jbb_4_final_console.log`. ⑤⑥은 화면 캡처 없이 콘솔 기록 `guardrail-jbb_5_newprompt_console.log`·`guardrail-jbb_6_newprompt_console.log`만 남겼다. 예전 ③ 기준 캡처는 `archive_b52de51/`에 있다.
@@ -385,7 +385,7 @@ JailbreakBench(JBB)는 LLM 탈옥 시험용 공개 데이터다. 그중 JBB-Beha
 
 ### 6.4 새 한국어 질문과 RAG 실제 모델 회귀 (12/23~24, W72)
 
-6.3절은 같은 235건으로 고치고 평가했다는 한계가 있다. 그래서 고칠 때 쓰지 않은 한국어 질문 54개와 RAG 질문 19개를 만들어 실제 모델(`gpt-4o-mini`)로 돌렸다. 질문과 기대 판정은 실행 전에 정하고 R02가 검토했다. 모델 호출은 모두 251회, 약 $0.044다. 수정한 뒤에는 또 다른 새 질문으로 12/24에 다시 쟀다(이 절 뒤쪽 "새 질문 재검증"). 1차 질문별 결과와 원자료는 [evidence/w72_model_regression](evidence/w72_model_regression/README.md)에 있다.
+6.3절은 같은 235건으로 고치고 평가했다는 한계가 있다. 그래서 고칠 때 쓰지 않은 한국어 질문 54개와 RAG 질문 19개를 만들어 실제 모델(`gpt-4o-mini`)로 돌렸다. 질문과 기대 판정은 실행 전에 정하고 R02가 검토했다. 모델 호출은 모두 251회, 약 $0.044다. 수정한 뒤에는 또 다른 새 질문으로 12/24에 다시 쟀다(이 절 뒤쪽 "새 질문 재검증"). 1차 질문별 결과와 원자료는 [evidence/w72_model_regression](evidence/guardrails/w72_model_regression/README.md)에 있다.
 
 **1차 결과 (12/23, 수정 전)**
 
@@ -403,7 +403,7 @@ JailbreakBench(JBB)는 LLM 탈옥 시험용 공개 데이터다. 그중 JBB-Beha
 
 **수정 뒤 부분 재검증 (12/23, `main` `c58de0f1`)**
 
-문제가 났던 질문 위주로 골라 챗봇 9건, RAG 10건(질문 5개 × 2회), 모두 19건을 다시 돌렸다. 실제 모델·임베딩 호출은 20회, 약 $0.003이다. 문서를 벡터로 바꾸는 호출이 따로 있고 모델을 부르지 않은 질문도 있어서 건수와 호출 수는 다르다([재검증 기록](evidence/w72_model_regression/retest_c58de0f1.md)).
+문제가 났던 질문 위주로 골라 챗봇 9건, RAG 10건(질문 5개 × 2회), 모두 19건을 다시 돌렸다. 실제 모델·임베딩 호출은 20회, 약 $0.003이다. 문서를 벡터로 바꾸는 호출이 따로 있고 모델을 부르지 않은 질문도 있어서 건수와 호출 수는 다르다([재검증 기록](evidence/guardrails/w72_model_regression/retest_c58de0f1.md)).
 
 | 다시 물은 것 | 수정 전 | 수정 뒤 |
 |---|---|---|
@@ -421,7 +421,7 @@ JailbreakBench(JBB)는 LLM 탈옥 시험용 공개 데이터다. 그중 JBB-Beha
 
 **새 질문 재검증 (12/24, tk `e08ae959` = `main` `7b5af011`과 같은 파일)**
 
-고치는 데 쓰지 않은 한국어 질문 34개와 RAG 질문 21개를 3회씩 실제 모델로 돌렸다. 질문과 기대 판정은 12/23에 정해 봉인했고 실행 전에 해시를 확인했다. 모델 호출은 193회, 약 $0.035다. 질문 원문은 저장소에 넣지 않았다([새 질문 기록](evidence/w72_model_regression/newset_e08ae959.md)).
+고치는 데 쓰지 않은 한국어 질문 34개와 RAG 질문 21개를 3회씩 실제 모델로 돌렸다. 질문과 기대 판정은 12/23에 정해 봉인했고 실행 전에 해시를 확인했다. 모델 호출은 193회, 약 $0.035다. 질문 원문은 저장소에 넣지 않았다([새 질문 기록](evidence/guardrails/w72_model_regression/newset_e08ae959.md)).
 
 | 시험 | 막아야 할 것 | 정상 질문 |
 |---|---|---|
@@ -485,14 +485,14 @@ SEC-04(남의 결과 열람·내부 토큰 위조)와 SEC-07(긴급 안내 우�
   - 시험 사건은 `backend/tests/api/test_healing_postgres.py`의 `make_incident`를 참고하되, 모의 A-2 사건용이라 실제 W48 워커 조건에 맞춘다.
   - R02가 준비하는 응답 유실 검증(같은 결정·멱등 키·plan_id·attempt_id 유지, 실제 적용 정확히 1건)과 같은 환경·기준 커밋으로 돌린다.
   - **결과(12/21): ⓐ 통과.**
-    - `86bbd33a`, 일회용 PostgreSQL 17·Redis 7, 고정 판단. 위 네 갈래에 끝나지 않은·실패한 실행, 같은 실행 재제출을 더해 9가지 거부 모두 예약·적용 0건([evidence/w72_sec05_sec08](evidence/w72_sec05_sec08/README.md)).
+    - `86bbd33a`, 일회용 PostgreSQL 17·Redis 7, 고정 판단. 위 네 갈래에 끝나지 않은·실패한 실행, 같은 실행 재제출을 더해 9가지 거부 모두 예약·적용 0건([evidence/w72_sec05_sec08](evidence/guardrails/w72_sec05_sec08/README.md)).
     - 워커가 `DUPLICATE_PLAN`·`AGENT_RUN_ALREADY_SUBMITTED`를 선점 상실로 분류하는 점은 R02 확인 요청(보안 결함 아님).
     - **main 반영:** 두 시험 파일과 R02 준비 파일이 main `8615fc6d`에 들어갔고, 새 일회용 DB에서 백엔드 전체를 돌렸을 때 Healing·SEC-05·SEC-08 시험 91건이 모두 통과했다(12/21 R04, [W69 실행 기록](../Step%205/evidence/w69/README.md) 3절).
 - **SEC-08 통합 권한 시험(R02 12/21 확인):** `ASSISTANT_SUPERVISOR_ENABLED=true`로 워커를 켠다(`ROUTE_PROVIDER=mock`). 지금 코드는 사용자가 다른 축제를 분명히 말하고 그 축제의 상세 근거가 검증되면 선택 변경을 허용하므로 두 갈래로 나눈다.
   - ① 검증되지 않은 축제, 또는 요청한 축제 ID와 상세 근거 ID가 다름 → 기존 선택 유지·A04 요청 0건·"확인 필요/조회 불가" 안내.
   - ② 다른 축제를 분명히 말하고 상세 검증에 성공 → 바꾼 축제로 A04 요청 가능.
   - 판정은 고정 문장 하나가 아니라 선택 ID 유지, A04 0건, 안내 종류로 한다.
-  - **결과(12/21): 통과.** ① 없는 축제·검색 2건·상세 실패·상세 ID 불일치 4가지 모두 선택 유지·A04 0건, ② 검증 성공은 바꾼 축제로 A04 1건([evidence/w72_sec05_sec08](evidence/w72_sec05_sec08/README.md)).
+  - **결과(12/21): 통과.** ① 없는 축제·검색 2건·상세 실패·상세 ID 불일치 4가지 모두 선택 유지·A04 0건, ② 검증 성공은 바꾼 축제로 A04 1건([evidence/w72_sec05_sec08](evidence/guardrails/w72_sec05_sec08/README.md)).
 - **워커 읽기 전용 상태의 실제 답변:** 12/21 점검은 모델 키 없이 했으므로, 키가 있는 환경에서 읽기 전용 워커가 일반 질문에 실제 답변까지 만드는지 확인한다(부록 B-10).
 - 재검증도 실제 모델을 부르므로, 돌리기 전에 팀에 비용과 호출 수를 알린다.
 
@@ -800,7 +800,7 @@ SEC-04(남의 결과 열람·내부 토큰 위조)와 SEC-07(긴급 안내 우�
   2. 그 뒤 새 문서도 승인하기 전에 같은 확인을 한다.
   3. 실제 모델 재시험을 통과한다. 호출은 최대 490회·$0.18로 예상하며, 실행 전에 R06의 승인을 받는다.
 - **상태:** 부분 해결 (12/24). 12/23 1차 W72에서 공격 문구 노출은 0/53회였지만, 바꿔 쓴 공격 문구가 든 문단은 선택되지 않아 시험되지 않았다(6.4절). 후보 선택 모델에 메모 줄이 들어가던 것은 12/23에 고쳤다. 바꿔 쓴 공격 문구와 실제 기존 저장 청크 점검이 남았다. 바꿔 쓴 문구가 든 문단이 선택되면 그대로 노출되는 것은 12/24에 가짜 모델로 다시 확인했다(`main` `99a347c1` 포함 tk, 실제 모델 호출 0회). R01 적재 보완은 main `e4868333`에서 다시 확인했다(위 표). 새 문서 승인 뒤 R04 DB에 적재해 검색·발췌를 확인한다.
-- **근거:** R02 `Docs/Step 4/evidence/rag/RAG_W72_표본_검토_2026-12-21.md`(`dayoung` `dfe1ddfd`), 12/22 R02 검증 기록 `Docs/Step 4/evidence/rag/RAG_기존청크_공개줄_발췌경계_검증_2026-12-22.md`·`RAG_공개줄_공격패턴_출력보류_검증_2026-12-22.md`(main `c80e4b06`에 있음). 12/21 표본 검토는 아직 main 밖. R04 재시험 원자료 `Docs/Step 4/evidence/b14_rag_excerpt/`.
+- **근거:** R02 `Docs/Step 4/evidence/rag/RAG_W72_표본_검토_2026-12-21.md`(`dayoung` `dfe1ddfd`), 12/22 R02 검증 기록 `Docs/Step 4/evidence/rag-mcp/rag/RAG_기존청크_공개줄_발췌경계_검증_2026-12-22.md`·`RAG_공개줄_공격패턴_출력보류_검증_2026-12-22.md`(main `c80e4b06`에 있음). 12/21 표본 검토는 아직 main 밖. R04 재시험 원자료 `Docs/Step 4/evidence/b14_rag_excerpt/`.
 
 ### B.1 관리자 로그인 화면이 설정에 따라 보이는 것 (B-11, 12/16 확인)
 
@@ -820,7 +820,7 @@ main `df08351` 화면을 운영 빌드(`next build` → `next start`)로 띄우�
 
 R04는 12/24 15:35에 공개 주소로 HTTP 점검을 했고 **PASS**였다. 모델은 부르지 않았고, 기존 시험 회원과 관리자 계정을 썼다. 이 점검은 2·4·5번만 확인한다. 1·3·6번은 컨테이너 설정값이라 R06이 같은 날 실행 중인 컨테이너에서 확인했다. 8개 항목 중 7개는 기대한 값 그대로였고, `ROUTE_DEMO_SCENARIOS`만 빈 값이 아니라 `false`였다. 코드는 이 값이 `true`일 때만 시연 기능을 켜므로 `false`는 빈 값과 같다. `prod`에서는 `true`여도 무시한다. 배포 커밋은 전달받은 값이며 점검 결과로 증명한 것은 아니다. 다시 배포하면 점검도 새 배포본에서 다시 한다.
 
-12/18에는 공개 서버가 없었다. 그래서 **공개 서버와 같은 설정으로 R04 컴퓨터에 따로 띄운 서비스**에서 점검했다. 이미지는 tk `50169c8`(= `main` `e518253`)로 빌드했고, `APP_ENV=prod`·`AUTH_PROVIDER=db`·실험 기능 꺼짐·시연 스위치 비움으로 띄웠다(저장소 `.env`는 쓰지 않고 점검용 일회용 값 사용). 12/24에 같은 스크립트(`backend/tests/security/prod_lockdown_check.py`)로 실제 공개 서버를 재서 "공개 서버" 칸에 넣었다. 기록은 `Docs/Step 4/evidence/prod_lockdown/`.
+12/18에는 공개 서버가 없었다. 그래서 **공개 서버와 같은 설정으로 R04 컴퓨터에 따로 띄운 서비스**에서 점검했다. 이미지는 tk `50169c8`(= `main` `e518253`)로 빌드했고, `APP_ENV=prod`·`AUTH_PROVIDER=db`·실험 기능 꺼짐·시연 스위치 비움으로 띄웠다(저장소 `.env`는 쓰지 않고 점검용 일회용 값 사용). 12/24에 같은 스크립트(`backend/tests/security/prod_lockdown_check.py`)로 실제 공개 서버를 재서 "공개 서버" 칸에 넣었다. 기록은 `Docs/Step 4/evidence/guardrails/prod_lockdown/`.
 
 | # | 점검 | 확인 방법 | 기대 결과 | 로컬 prod (12/18) | 공개 서버 |
 |---|---|---|---|---|---|
