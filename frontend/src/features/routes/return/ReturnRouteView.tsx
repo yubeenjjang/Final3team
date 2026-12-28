@@ -7,6 +7,7 @@ import { KakaoMap } from "@/components/KakaoMap";
 import { TabPageHero } from "@/components/TabPageHero";
 import { ApiError } from "@/lib/api/client";
 import { takeBoardingView } from "./boardingReturn";
+import { takeChatReturnDestination } from "./chatReturnDestination";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
 import { MOCK_SCENARIOS, readRouteAccess, storeRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type RouteDirection, type RouteStatus } from "./api";
 import type { SelectedFestival } from "./FestivalPicker";
@@ -161,6 +162,7 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
   const showMockTools = process.env.NEXT_PUBLIC_SHOW_MOCK_TOOLS === "1";
   const pending = state.kind === "pending";
   const [lookingUp, setLookingUp] = useState(Boolean(routeId));
+  const canPrefillFromChat = !routeId && initialDirection === "return";
 
   useEffect(() => {
     if (!initialFestivalId) return;
@@ -169,17 +171,35 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
     festivalRequest.current = controller;
     const { signal } = controller;
 
-    getFestivalDetail(initialFestivalId, signal)
-      .then((selected) => { if (!signal.aborted) setFestival(selected); })
-      .catch((error: unknown) => {
-        if (!signal.aborted) {
-          setFestivalError(error instanceof ApiError ? error.message : "선택한 축제를 불러오지 못했어요.");
+    function loadFestival(id: string) {
+      void getFestivalDetail(id, signal)
+        .then((selected) => { if (!signal.aborted) setFestival(selected); })
+        .catch((error: unknown) => {
+          if (!signal.aborted) {
+            setFestivalError(error instanceof ApiError ? error.message : "선택한 축제를 불러오지 못했어요.");
+          }
+        })
+        .finally(() => { if (!signal.aborted) setFestivalLoading(false); });
+    }
+
+    if (canPrefillFromChat) {
+      // Consume only after the Strict Mode setup/cleanup cycle has settled.
+      queueMicrotask(() => {
+        if (signal.aborted) return;
+        const destination = takeChatReturnDestination();
+        if (destination) {
+          setInputs((previous) => ({ ...previous, destination, originText: destination }));
         }
-      })
-      .finally(() => { if (!signal.aborted) setFestivalLoading(false); });
+        const id = destination ? festivalId : initialFestivalId;
+        if (id) loadFestival(id);
+        else setFestivalLoading(false);
+      });
+    } else {
+      loadFestival(initialFestivalId);
+    }
 
     return () => controller.abort();
-  }, [initialFestivalId]);
+  }, [canPrefillFromChat, festivalId, initialFestivalId]);
 
   const routeAccess = useRef<RouteAccess | undefined>(undefined);
 
