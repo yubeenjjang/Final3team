@@ -32,10 +32,10 @@ Docs/
 - 혼잡도 v2: [정책 구현](verification/CROWD_V2_POLICY_IMPLEMENTATION_RESULT_2026-12-03.md) · [실제 관측](verification/CROWD_V2_REAL_OBSERVATION_VALIDATION_RESULT_2026-12-03.md) · [기준 시뮬레이션](verification/CROWD_V2_THRESHOLD_SIMULATION_RESULT_2026-12-03.md) · [UI·정책 최종 검증](verification/CROWD_V2_UI_POLICY_FINAL_RESULT_2026-12-03.md) · [로컬 통합](verification/LOCAL_CROWD_V2_INTEGRATION_RESULT_2026-12-03.md)
 - Festival Auto-Healing: [A06 시연](verification/FESTIVAL_AUTOHEALING_A06_DEMO_RESULT_2026-12-03.md) · [최종 보고](verification/FESTIVAL_AUTOHEALING_FINAL_REPORT_2026-12-03.md)
 
-## 프론트엔드 기준 요약 (기존 `frontend/Doc/README.md` 통합)
+## 프론트엔드 기준 요약 (작성 당시 2026-11-25 기준, 기존 `frontend/Doc/README.md` 통합)
 
-- 최신 기준 문서(`Docs/Step 2/handoff/frontend/`): `FRONTEND-PLAN.md`, `UI-DESIGN-SYSTEM.md`, `FRONTEND-IMP-PLAN.md`, `API-INTEGRATION.md` (1차 코드 리뷰 증빙: `REVIEW_1122_codex.md`)
-- 핵심 확정 사항: 브랜드 기본색 `#F74F85`, 축제 포스터·썸네일 `1:1.414`, 지도 주변 시설 가로형 썸네일, 축제 찜·좋아요 제공, 알림·소셜 로그인 제외, Next.js App Router + TypeScript + Tailwind CSS.
+- 작성 당시(2026-11-25) 기준 문서(`Docs/Step 2/handoff/frontend/`): `FRONTEND-PLAN.md`, `UI-DESIGN-SYSTEM.md`, `FRONTEND-IMP-PLAN.md`, `API-INTEGRATION.md` (11/22 1차 코드 리뷰 및 E2E 8/8 재시험 증빙: `REVIEW_1122_codex.md`)
+- 작성 당시(2026-11-25) 핵심 확정 사항: 브랜드 기본색 `#F74F85`, 축제 포스터·썸네일 `1:1.414`, 지도 주변 시설 가로형 썸네일, 축제 찜·좋아요 제공, 알림·소셜 로그인 제외, Next.js App Router + TypeScript + Tailwind CSS.
 - OpenAPI 스키마 사본(`frontend/Doc/openapi.json`)은 `frontend`의 `npm run gen:api` 실행 의존성 보존을 위해 기존 위치를 유지합니다.
 
 ## 문서 관리 기준
