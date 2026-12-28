@@ -43,7 +43,7 @@ TOPIS 독립 도로 조회, 축제 500m 주변 관측 구역 추가 탐색, 지�
 
 - 원인: 기존 로컬 18000 API는 `CROWD_PROVIDER`와 `ROAD_TRAFFIC_PROVIDER`가 비어 있었다. `/crowd-map`의 인파·도로가 `crowd_provider_not_real`로 반환됐다. 기존 컨테이너와 DB 설정은 바꾸지 않고 `CROWD_PROVIDER=real`, `ROAD_TRAFFIC_PROVIDER=real`인 별도 로컬 API 컨테이너를 18002에 실행했다. 같은 로컬 DB의 서울한국춤페스티벌을 조회했다.
 - API 실응답: `/api/v1/festivals/fst_01M8CTH3WSE4YSK36D81HYHP22/crowd-map`은 `is_mock=false`, 인파 `ok` 1구역(남산공원), 도로 `ok` 93링크를 반환했다. 프론트 3000의 API 프록시에서도 같은 결과를 확인했다. `/traffic-incidents`는 `is_mock=false`, `status=ok`, 서울 TOPIS 출처이며 현재 사건 0건이었다.
-- 카카오 도메인: 팀원이 제공한 키는 SDK 요청 기준 `localhost:3000`, `localhost:3001`에서 각각 401 `domain mismatched`였다. 등록된 `192.100.200.242:3000`은 200이었다. 저장소의 기존 로컬 키는 `localhost:3000`에서 200, `localhost:3001`에서 401이었다. 별도 프론트 테스트 복사본에 기존 로컬 키를 적용하고 3000에서 실행했다. 저장소의 카카오 키 파일은 바꾸지 않았다.
+- 카카오 도메인: 팀원이 제공한 키는 SDK 요청 기준 `localhost:3000`, `localhost:3001`에서 각각 401 `domain mismatched`였다. 등록된 `[당시 등록 IP 비공개]:3000`은 200이었다. 저장소의 기존 로컬 키는 `localhost:3000`에서 200, `localhost:3001`에서 401이었다. 별도 프론트 테스트 복사본에 기존 로컬 키를 적용하고 3000에서 실행했다. 저장소의 카카오 키 파일은 바꾸지 않았다.
 - PC Chrome 1280×900 및 모바일 Chrome 390×844: 혼잡도 진입 후 카카오 지도, 남산공원 인파 폴리곤, 초록·주황·빨강 도로선과 축제 마커를 실제 화면에서 확인했다. 인파 기본 ON, 도로·돌발 기본 OFF였고 각 버튼을 눌러 레이어 범례·상태 안내가 나타났다. 돌발은 실조회 0건 안내를 표시했다. 혼잡 지도 닫기 후 레이어 버튼이 사라지고 축제 지도가 남았다.
 - 실제 카카오맵 캡처: [PC](mentoring-kakao-live-pc-2026-12-01.png), [모바일](mentoring-kakao-live-mobile-2026-12-01.png). 이전 `mentoring-map-*` 이미지는 3001의 카카오 도메인 불일치와 공급자 비활성화 상태를 보여주는 초기 캡처다.
 - 화면의 전역 `모의 데이터` 배지는 부가 시설 등 다른 API가 모의 응답임을 알리는 기존 표시다. 이번 인파·도로·돌발 응답 자체는 `is_mock=false`로 확인했으며 배지를 숨기거나 실제 데이터로 위장하지 않았다.
