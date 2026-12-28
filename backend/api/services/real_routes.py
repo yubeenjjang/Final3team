@@ -8,6 +8,7 @@ import secrets
 from base64 import b32encode
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
+from copy import deepcopy
 from datetime import datetime, timedelta
 from functools import lru_cache
 from math import inf
@@ -88,6 +89,13 @@ def _rank_candidates(
 ) -> list[dict[str, object]]:
     # 카카오는 첫·끝 도보를 직선 거리로 추정하므로 이유 문장의 도보 거리에 "약"을 붙인다.
     enriched = attach_accessibility(candidates, walk_estimated=walk_estimated)
+    for candidate in enriched:
+        legs = candidate.get("legs", [])
+        if any("transit_id_source" in leg for leg in legs):
+            candidate["legs"] = [
+                {key: value for key, value in leg.items() if key != "transit_id_source"}
+                for leg in legs
+            ]
     if preference == "accessible":
         return rank_accessible_candidates(enriched)
 
@@ -165,6 +173,7 @@ class _CachedRoute:
     request_keys: set[str] = field(default_factory=set, repr=False)
     nearby_by_id: dict[str, dict] = field(default_factory=dict, repr=False)
     db_route_ids: set[str] = field(default_factory=set, repr=False)
+    original_result: ProviderResult | None = field(default=None, repr=False)
     incidents: dict | None = field(default=None, repr=False)
     incident_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
@@ -254,6 +263,11 @@ def _bus_catalog_if_available(folder: str | None = None):
         return _secondary_bus_catalog(folder) if folder else None
     except (OSError, KeyError, ValueError):
         return None
+
+
+def _uses_kakao_walk(result: ProviderResult) -> bool:
+    return any(leg.get("source") in ("kakao_walk", "kakao_affiliate_walk")
+               for candidate in result.candidates for leg in candidate.get("legs", []))
 
 
 def _diverse_supplement_targets(selected: dict, observed: dict, connected: set) -> list:
@@ -346,8 +360,10 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
         async with asyncio.timeout_at(deadline), semaphore:
             progress["preflight_timing_ms"]["semaphore"] = round((loop.time() - started) * 1000, 1)
             with decision_budget(deadline):
+                enabled = service is not None and query is not None and query.defer_festival_walk
                 catalog = None
-                if any(leg.get("mode") == "bus" for item in source.candidates for leg in item.get("legs", [])):
+                if enabled or any(leg.get("mode") == "bus" for item in source.candidates
+                                  for leg in item.get("legs", [])):
                     progress["stage"] = "bis_catalog"
                     bis_started = loop.time()
                     try:
@@ -359,15 +375,17 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                     festival_walk_failure, identify_facility,
                 )
                 from api.services.seoul_areas import point_distance_m
-                provider = service._kakao() if (service is not None and kakao) else None
-                enabled = (query is not None and query.defer_festival_walk
-                           and isinstance(provider, KakaoClient))
+                walk_enabled = kakao or os.environ.get("KAKAO_ACCESS_WALK_ENABLED", "").lower() == "true"
+                provider = service._kakao() if enabled and walk_enabled else None
+                walker = isinstance(provider, KakaoClient)
+                # Preserve the Kakao fallback's existing eligibility contract.
+                enabled = enabled and (not kakao or walker)
                 walk_used = 0
                 verified_walks: dict[tuple, dict] = {}
 
                 async def prepare_walks(rows):
                     nonlocal walk_used
-                    if not enabled or not rows:
+                    if not walker or not rows:
                         return
                     def enrich():
                         return enrich_access_walks(
@@ -379,7 +397,7 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
 
                 async def supplement(selected, observed, fastest):
                     nonlocal walk_used
-                    if not enabled or source.provider != "kakao":
+                    if not enabled:
                         return []
                     origin, destination = query.origin, query.destination
                     other = origin if record.direction == "visit" else destination
@@ -400,7 +418,7 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                         if loop.time() + 0.9 >= deadline:
                             attempt["reason"] = "insufficient_sync_time"
                             break
-                        if walk_used >= 2 and not verified_walks:
+                        if kakao and walk_used >= 2 and not verified_walks:
                             attempt["reason"] = "walk_budget_exceeded"
                             break
                         target_point = target["lat"], target["lng"]
@@ -411,7 +429,7 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                         try:
                             progress["transit_api_calls"] = progress.get("transit_api_calls", 0) + 1
                             result = await asyncio.to_thread(
-                                service._query_provider, "kakao", targeted, deadline, loop.time)
+                                service._query_provider, source.provider, targeted, deadline, loop.time)
                         except ProviderError as error:
                             attempt["reason"] = "transit_" + error.kind
                             if error.kind in ("config", "quota", "bad_request"):
@@ -421,8 +439,9 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                         if not result.candidates:
                             attempt["reason"] = "no_route"
                             continue
-                        for candidate in result.candidates:
+                        for provider_candidate in result.candidates:
                             checkpoint()
+                            candidate = deepcopy(provider_candidate)
                             candidate_diag = {"candidate_id": candidate.get("candidate_id"),
                                               "reason": None}
                             attempt["candidate_diagnostics"].append(candidate_diag)
@@ -457,59 +476,67 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                                 candidate_diag["reason"] = "facility_endpoint_mismatch"
                                 candidate_diag["distance_m"] = round(endpoint_distance, 1)
                                 continue
-                            walk_start, walk_end = (
-                                (tuple(endpoint), (festival.lat, festival.lng))
-                                if record.direction == "visit" else
-                                ((festival.lat, festival.lng), tuple(endpoint)))
-                            walk_key = (*walk_start, *walk_end)
-                            walk = verified_walks.get(walk_key)
-                            reason = None
-                            if walk is not None:
-                                candidate_diag["walk_source"] = "verified_request_cache"
+                            if festival_walk_failure(
+                                    candidate, record.direction, festival.lat, festival.lng,
+                                    facility, other) is None:
+                                candidate_diag["walk_source"] = "provided"
                             else:
-                                if walk_used >= 2:
-                                    attempt["reason"] = "walk_budget_exceeded"
-                                    candidate_diag["reason"] = "walk_budget_exceeded"
-                                    break
-                                if loop.time() + 0.35 >= deadline:
-                                    attempt["reason"] = "insufficient_sync_time"
-                                    candidate_diag["reason"] = "insufficient_sync_time"
-                                    break
-                                try:
-                                    if not service._quota.try_acquire("kakao_walk"):
-                                        attempt["reason"] = "walk_quota"
-                                        candidate_diag["reason"] = "walk_quota"
-                                        break
-                                    walk_used += 1
-                                    attempt["walk_attempts"] += 1
-                                    progress["walk_api_calls"] = walk_used
-                                    body = await asyncio.to_thread(
-                                        provider._get, "/v2/routing/walk",
-                                        {"start_x": walk_start[1], "start_y": walk_start[0],
-                                         "end_x": walk_end[1], "end_y": walk_end[0]})
-                                    walk, reason = _walk_leg_result(body, walk_start, walk_end)
-                                except ProviderError as error:
-                                    attempt["reason"] = "walk_" + error.kind
-                                    candidate_diag["reason"] = attempt["reason"]
-                                    if error.kind in ("config", "quota", "bad_request"):
-                                        return accepted
-                                    break
+                                walk_start, walk_end = (
+                                    (tuple(endpoint), (festival.lat, festival.lng))
+                                    if record.direction == "visit" else
+                                    ((festival.lat, festival.lng), tuple(endpoint)))
+                                walk_key = (*walk_start, *walk_end)
+                                walk = verified_walks.get(walk_key)
+                                reason = None
                                 if walk is not None:
-                                    verified_walks[walk_key] = dict(walk)
-                                    candidate_diag["walk_source"] = "api"
-                            if walk is None:
-                                attempt["reason"] = reason or "walk_unverified"
-                                candidate_diag["reason"] = attempt["reason"]
-                                # Preserve the other lookup for another facility.
-                                break
-                            # Every leg comes from a provider; only join proven endpoints.
-                            candidate["legs"] = (legs + [walk] if record.direction == "visit"
-                                                 else [walk] + legs)
-                            candidate["duration_min"] += walk["duration_min"]
-                            if type(candidate.get("walk_m")) is int:
-                                candidate["walk_m"] += walk["distance_m"]
-                            if type(candidate.get("distance_m")) is int:
-                                candidate["distance_m"] += walk["distance_m"]
+                                    candidate_diag["walk_source"] = "verified_request_cache"
+                                else:
+                                    if not walker:
+                                        attempt["reason"] = candidate_diag["reason"] = "walk_unavailable"
+                                        break
+                                    if walk_used >= 2:
+                                        attempt["reason"] = "walk_budget_exceeded"
+                                        candidate_diag["reason"] = "walk_budget_exceeded"
+                                        break
+                                    if loop.time() + 0.35 >= deadline:
+                                        attempt["reason"] = "insufficient_sync_time"
+                                        candidate_diag["reason"] = "insufficient_sync_time"
+                                        break
+                                    try:
+                                        if not service._quota.try_acquire("kakao_walk"):
+                                            attempt["reason"] = "walk_quota"
+                                            candidate_diag["reason"] = "walk_quota"
+                                            break
+                                        walk_used += 1
+                                        attempt["walk_attempts"] += 1
+                                        progress["walk_api_calls"] = walk_used
+                                        body = await asyncio.to_thread(
+                                            provider._get, "/v2/routing/walk",
+                                            {"start_x": walk_start[1], "start_y": walk_start[0],
+                                             "end_x": walk_end[1], "end_y": walk_end[0]})
+                                        walk, reason = _walk_leg_result(body, walk_start, walk_end)
+                                    except ProviderError as error:
+                                        attempt["reason"] = "walk_" + error.kind
+                                        candidate_diag["reason"] = attempt["reason"]
+                                        if error.kind in ("config", "quota", "bad_request"):
+                                            return accepted
+                                        break
+                                    if walk is not None:
+                                        verified_walks[walk_key] = dict(walk)
+                                        candidate_diag["walk_source"] = "api"
+                                if walk is None:
+                                    attempt["reason"] = reason or "walk_unverified"
+                                    candidate_diag["reason"] = attempt["reason"]
+                                    # Preserve the other lookup for another facility.
+                                    break
+                                # Every leg comes from a provider; only join proven endpoints.
+                                candidate["legs"] = (legs + [walk] if record.direction == "visit"
+                                                     else [walk] + legs)
+                                candidate["duration_min"] += walk["duration_min"]
+                                if type(candidate.get("walk_m")) is int:
+                                    candidate["walk_m"] += walk["distance_m"]
+                                if type(candidate.get("distance_m")) is int:
+                                    candidate["distance_m"] += walk["distance_m"]
                             if (candidate["duration_min"] > fastest + 15
                                     or candidate["duration_min"] > fastest * 1.30):
                                 attempt["reason"] = "detour_exceeded"
@@ -546,7 +573,7 @@ async def _nearby_decision(record: _RouteRecord, source: ProviderResult,
                     other_endpoint=(query.origin if record.direction == "visit" else query.destination)
                     if query is not None else None,
                     diagnostics=progress,
-                    walk_enricher=prepare_walks if enabled else None,
+                    walk_enricher=prepare_walks if walker else None,
                     extra_routes=supplement if enabled else None,
                 )
                 decision["timing_ms"] = {**progress["preflight_timing_ms"],
@@ -1164,6 +1191,12 @@ class RealRouteService:
             result = _UPSTREAM_ERROR
 
         source = result.result if isinstance(result, _CachedRoute) else result if isinstance(result, ProviderResult) else None
+        if isinstance(result, _CachedRoute) and source is not None and query.defer_festival_walk:
+            # Crowd enrichment is scoped to one request, never to the shared TMAP cache.
+            source = replace(source, candidates=deepcopy(source.candidates))
+            result = _CachedRoute(result.key, result.valid_until, source, original_result=result.result)
+            asyncio.get_running_loop().call_later(
+                max(0, (result.valid_until - self._now()).total_seconds()), self._expire_cache, result)
         if source is not None:
             record.nearby_crowd_decision = await _nearby_decision(
                 record, source, self._crowd_semaphore, query, self)
@@ -1605,6 +1638,7 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
 
     def _expire_cache(self, cached: _CachedRoute) -> None:
         cached.result = None
+        cached.original_result = None
         cached.incidents = None
         for request_key in cached.request_keys:
             self._request_keys[request_key].request = None
@@ -1637,6 +1671,11 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
         now = self._now()
         result = outcome.result if isinstance(outcome, _CachedRoute) else None
         if result is not None:
+            decision = record.nearby_crowd_decision
+            if outcome.original_result is not None and _uses_kakao_walk(result):
+                # Kakao walk geometry and derived route totals stay in request memory.
+                result = outcome.original_result
+                decision = None
             candidates = json.dumps(stored_candidates(result), ensure_ascii=False, sort_keys=True)
             self._store.finish(
                 record.route_id, now, record.route_key, status="ready", error_code=None,
@@ -1646,7 +1685,7 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
                     "evidence": json.dumps({
                         "notices": result.notices, "control_version": record.control.version,
                         "crowd_v2": record.crowd_v2,
-                        "nearby_crowd_decision": record.nearby_crowd_decision,
+                        "nearby_crowd_decision": decision,
                     }, ensure_ascii=False),
                     "route_hash": self._private_hash("result", candidates),
                     "source_type": record.source_type,
@@ -1732,6 +1771,11 @@ redis.call('SET',KEYS[1],cjson.encode(state),'KEEPTTL'); return 1"""
             })
             if isinstance(evidence.get("nearby_crowd_decision"), dict):
                 payload["nearby_crowd_decision"] = evidence["nearby_crowd_decision"]
+            live = self._db_match_results.get(route_id)
+            live_result = self._live_result(live) if live is not None else None
+            if live_result is not None and live.original_result is not None and _uses_kakao_walk(live_result):
+                payload["route_candidates"] = _rank_candidates(live_result.candidates, request["route_preference"])
+                payload["nearby_crowd_decision"] = live.nearby_by_id.get(route_id)
             if direction == "return" and isinstance(evidence.get("crowd_v2"), dict):
                 from api.services.route_crowding import attach_v2_response
                 payload = attach_v2_response(payload, evidence["crowd_v2"])

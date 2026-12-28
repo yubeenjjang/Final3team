@@ -78,7 +78,7 @@ def test_worker_missing_destination_guidance(monkeypatch, rag_enabled, superviso
     result, retry = sender.send.call_args.args[0]
     assert retry is False
     if supervisor_enabled == 'true':
-        assert result.answer == "돌아갈 목적지를 알려주세요. 아래 '귀가 목적지' 칸에 역이나 장소 이름을 입력해도 돼요."
+        assert result.answer == "돌아갈 목적지를 알려주세요. '서울역까지'처럼 적어 주세요."
         festival.run.assert_not_called()
     else:
         assert result == festival.run.return_value

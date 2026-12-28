@@ -18,7 +18,8 @@ def reply(data):
 
 def model_with_support(answerable, quote):
     return Mock(side_effect=[reply({"app_guide": "passage_A"}), reply({
-        "app_guide": {"answerable": answerable, "support_quote": quote},
+        "app_guide": {"answerable": answerable, "support_quote": quote,
+                      "coverage": "direct", "missing_information": []},
     })])
 
 
@@ -27,7 +28,7 @@ def model_with_support(answerable, quote):
 ])
 def test_unsupported_selection_is_discarded(answerable, quote):
     model = model_with_support(answerable, quote)
-    assert select_relevant_candidate("사용 기록을 인쇄하려면?", {"app_guide": [{
+    assert select_relevant_candidate("관심 축제는 어떻게 저장해?", {"app_guide": [{
         "content": "관심 저장\n- **안내:** 하트 버튼으로 관심 목록에 저장하세요.",
     }]}, api_key="example", model="fixture", urlopen=model) == {}
     assert model.call_count == 2
