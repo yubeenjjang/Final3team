@@ -6,7 +6,8 @@ import { FestivalAiPrompt } from "@/features/festivals/detail/FestivalAiPrompt";
 import { AssistantHub } from "./AssistantHub";
 import { AssistantPrompt } from "./AssistantPrompt";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push }) }));
 vi.mock("@/components/KakaoMap", () => ({ KakaoMap: () => null }));
 
 const fetchApi = vi.fn<typeof fetch>();
@@ -36,6 +37,7 @@ describe("F9 assistant flow", () => {
     window.sessionStorage.clear();
     vi.useFakeTimers();
     fetchApi.mockReset();
+    push.mockReset();
     vi.stubGlobal("fetch", fetchApi);
   });
 
@@ -146,6 +148,53 @@ describe("F9 assistant flow", () => {
     const [url, options] = fetchApi.mock.calls[4];
     expect(String(url)).toMatch(/\/routes\/return\/rr_test01$/);
     expect(new Headers(options?.headers).get("X-Route-Access-Token")).toBe(route.route_access_token);
+    expect(screen.getAllByRole("button", { name: /12분/ }).length).toBeGreaterThan(0);
+  });
+
+  it("opens the map results using the same festival and destination when chat cannot reopen a route", async () => {
+    window.history.replaceState(null, "", "/assistant?festival_id=fst_test01");
+    reply(run, 202);
+    reply({
+      run_status: "succeeded",
+      answer: "귀가 화면에서 경로를 확인해 주세요.",
+      route_request_id: route.route_request_id,
+      route: { status: "ready", requery_available: false },
+    });
+    render(<AssistantHub />);
+    fireEvent.change(screen.getByRole("textbox", { name: "귀가 목적지" }), {
+      target: { value: "강남역" },
+    });
+    submit("테스트 축제에서 강남역까지 귀가하는 경로를 알려줘.");
+    await advance(1000);
+    fireEvent.click(screen.getByRole("link", { name: "귀가 보기" }));
+
+    const url = new URL(push.mock.calls[0][0], window.location.origin);
+    expect(url.searchParams.get("direction")).toBe("return");
+    expect(url.href).not.toContain(encodeURIComponent("강남역"));
+    cleanup();
+
+    reply({ festival_id: "fst_test01", name: "테스트 축제" });
+    reply({
+      route_request_id: route.route_request_id,
+      route_status: "ready",
+      travel_mode: "transit",
+      origin: { name: "테스트광장" },
+      destination: { label: "강남역" },
+      route_candidates: [{ candidate_id: "c1", duration_min: 12, walk_m: 100, transfers: 0, legs: [] }],
+    });
+    render(await ReturnRoutePage({
+      searchParams: Promise.resolve(Object.fromEntries(url.searchParams)),
+    }));
+    await advance(0);
+
+    const [requestUrl, options] = fetchApi.mock.calls[3];
+    expect(String(requestUrl)).toMatch(/\/routes\/return$/);
+    expect(JSON.parse(String(options?.body))).toMatchObject({
+      request_id: url.searchParams.get("assistantRequest"),
+      festival_id: "fst_test01",
+      origin: { type: "festival" },
+      destination: { type: "place", query: "강남역" },
+    });
     expect(screen.getAllByRole("button", { name: /12분/ }).length).toBeGreaterThan(0);
   });
 

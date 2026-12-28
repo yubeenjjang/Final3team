@@ -5,14 +5,16 @@ interface ReturnRoutePageProps {
 }
 
 export default async function ReturnRoutePage({ searchParams }: ReturnRoutePageProps) {
-  const { festivalId, id, direction } = await searchParams;
+  const { festivalId, id, direction, assistantRequest } = await searchParams;
   const initialFestivalId = typeof festivalId === "string" ? festivalId : undefined;
   const routeId = typeof id === "string" && id ? id : undefined;
+  const assistantRequestId = typeof assistantRequest === "string" ? assistantRequest : undefined;
   const initialDirection = routeId || direction === "return" ? "return" : "visit";
 
   return (
     <ReturnRouteView
-      key={JSON.stringify([initialFestivalId, routeId, initialDirection])}
+      key={JSON.stringify([initialFestivalId, routeId, initialDirection, assistantRequestId])}
+      assistantRequestId={assistantRequestId}
       festivalId={initialFestivalId}
       routeId={routeId}
       initialDirection={initialDirection}

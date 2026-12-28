@@ -18,7 +18,9 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { createRouteRequestId, rememberAssistantReturn } from "@/features/routes/return/returnRouteNavigation";
 import { storeRouteAccess } from "@/features/routes/return/api";
+import { FestivalPicker, type SelectedFestival } from "@/features/routes/return/FestivalPicker";
 import { AssistantSources } from "./AssistantSources";
 import {
   askAssistant,
@@ -33,13 +35,25 @@ type ConversationTurn =
   | { id: number; status: "failed"; question: string; message: string; routeContext: AssistantRouteContext | null };
 
 const QUICK_QUESTIONS = [
-  { label: "이번 주말 축제 추천해줘", icon: CalendarDays },
-  { label: "같이 갈 동행 찾아줘", icon: Users },
-  { label: "축제 끝나고 귀가 방법 알려줘", icon: Route },
-  { label: "지금 축제장 혼잡도 어때?", icon: ShieldCheck },
-  { label: "지금 열리는 지역 축제 알려줘", icon: MapPin },
-  { label: "축제 날씨는 어때?", icon: CloudSun },
+  { kind: "recommend", label: "이번 주말 서울 축제 추천해줘", icon: CalendarDays },
+  { kind: "companion", label: "놀다가에서 동행 모집에 어떻게 신청해?", icon: Users },
+  { kind: "route", label: "출발 축제와 목적지를 넣어 귀가 경로 찾기", icon: Route },
+  { kind: "crowd", label: "축제를 골라 지금 혼잡도 확인하기", icon: ShieldCheck },
+  { kind: "region", label: "지금 부산에서 열리는 축제 알려줘", icon: MapPin },
+  { kind: "weather", label: "축제를 골라 오늘 날씨 확인하기", icon: CloudSun },
 ] as const;
+type QuickQuestion = (typeof QUICK_QUESTIONS)[number];
+type FestivalQuestion = "route" | "crowd" | "weather";
+
+function festivalQuestion(kind: FestivalQuestion, name = "선택한 축제"): string {
+  if (kind === "route") return `${name}에서 귀가하는 경로를 알려줘.`;
+  if (kind === "crowd") return `${name} 주변의 현재 혼잡도를 알려줘.`;
+  return `${name} 주변의 오늘 날씨를 알려줘.`;
+}
+
+function festivalIdFromPage() {
+  return new URLSearchParams(window.location.search).get("festival_id") || undefined;
+}
 
 const CAPABILITIES = [
   "내 상황에 맞는 축제 추천",
@@ -52,17 +66,25 @@ export function AssistantHub() {
   const router = useRouter();
   const [question, setQuestion] = useState("");
   const [destination, setDestination] = useState("");
+  const [quickKind, setQuickKind] = useState<FestivalQuestion | null>(null);
+  const [entryFestivalId, setEntryFestivalId] = useState<string>();
+  const [selectedFestival, setSelectedFestival] = useState<SelectedFestival | null>(null);
+  const questionInput = useRef<HTMLInputElement>(null);
+  const destinationInput = useRef<HTMLInputElement>(null);
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
   const routeRequestId = useRef<string | undefined>(undefined);
   const [routeAccess, setRouteAccess] = useState<AssistantAnswer["route"]>();
+  const [returnInput, setReturnInput] = useState<{ festivalId: string; destination: string }>();
   const nextTurnId = useRef(0);
   const composer = useRef<HTMLFormElement | null>(null);
   const pendingReply = useRef<HTMLDivElement | null>(null);
   const conversationEnd = useRef<HTMLDivElement | null>(null);
   const running = turns.some((turn) => turn.status === "running");
   const latestTurn = turns[turns.length - 1];
+  const needsFestival = quickKind !== null && !selectedFestival && !entryFestivalId;
+  const needsDestination = quickKind === "route" && !destination.trim();
 
   useEffect(() => () => activeRequest.current?.abort(), []);
   useLayoutEffect(() => {
@@ -93,11 +115,11 @@ export function AssistantHub() {
         ? { id: turnId, status: "running", question: message }
         : turn));
 
+    const festivalId = selectedFestival?.festival_id ?? festivalIdFromPage();
     try {
       const answer = await askAssistant(
         message,
-        new URLSearchParams(window.location.search)
-          .get("festival_id") || undefined,
+        festivalId,
         controller.signal,
         conversationAccess.current,
         routeContext ?? undefined,
@@ -105,12 +127,20 @@ export function AssistantHub() {
       if (controller.signal.aborted) return;
       conversationAccess.current = answer.conversation;
       const nextRouteId = answer.routeRequestId ?? answer.route?.id;
+      if (routeContext?.destination) {
+        const destinationQuery = routeContext.destination.query?.trim();
+        setReturnInput(festivalId && destinationQuery ? { festivalId, destination: destinationQuery } : undefined);
+      }
       if (routeContext?.destination || nextRouteId) {
         routeRequestId.current = nextRouteId;
         setRouteAccess(answer.route);
       }
       if (answer.route) {
-        storeRouteAccess(answer.route);
+        try {
+          storeRouteAccess(answer.route);
+        } catch {
+          setRouteAccess(undefined);
+        }
       }
       setTurns((current) => current.map((turn) => turn.id === turnId
         ? { id: turnId, status: "succeeded", question: message, answer }
@@ -131,17 +161,63 @@ export function AssistantHub() {
     }
   }
 
+  function openAssistantReturn() {
+    if (!returnInput) return;
+    const params = new URLSearchParams({ direction: "return", festivalId: returnInput.festivalId });
+    const id = createRouteRequestId();
+    try {
+      rememberAssistantReturn({ ...returnInput, id });
+      params.set("assistantRequest", id);
+    } catch {
+      // The selected festival can still be opened without tab storage.
+    }
+    router.push(`/routes/return?${params}`);
+  }
+
+  function chooseExample({ kind, label }: QuickQuestion) {
+    if (kind === "route" || kind === "crowd" || kind === "weather") {
+      const festivalId = festivalIdFromPage();
+      setEntryFestivalId(festivalId);
+      setQuickKind(kind);
+      setQuestion(festivalQuestion(kind, selectedFestival?.name));
+      if (kind !== "route") setDestination("");
+      if (selectedFestival || festivalId) {
+        (kind === "route" ? destinationInput : questionInput).current?.focus();
+      }
+    } else {
+      setQuickKind(null);
+      setSelectedFestival(null);
+      setDestination("");
+      setQuestion(label);
+      questionInput.current?.focus();
+    }
+  }
+
+  function selectExampleFestival(festival: SelectedFestival) {
+    setSelectedFestival(festival);
+    if (!quickKind) return;
+    setQuestion(festivalQuestion(quickKind, festival.name));
+    (quickKind === "route" ? destinationInput : questionInput).current?.focus();
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (needsFestival || needsDestination) return;
+
     const query = destination.trim();
+    let message = question.trim();
     if (query) {
-      void runQuery(question.trim() || "귀가 경로를 알려주세요.", {
+      if (quickKind === "route" && message === festivalQuestion("route", selectedFestival?.name)) {
+        message = `${selectedFestival?.name ?? "선택한 축제"}에서 ${query}까지 귀가하는 경로를 알려줘.`;
+      }
+      void runQuery(message || "귀가 경로를 알려주세요.", {
         destination: { type: "place", query },
       });
       setDestination("");
     } else {
-      void runQuery(question);
+      void runQuery(message, quickKind ? null : undefined);
     }
+    setQuickKind(null);
   }
 
   return (
@@ -231,7 +307,14 @@ export function AssistantHub() {
                 <Link
                   href={routeAccess
                     ? `/routes/return?${new URLSearchParams({ id: routeAccess.id })}`
-                    : "/routes/return"}
+                    : "/routes/return?direction=return"}
+                  onClick={(event) => {
+                    if (!routeAccess && returnInput && !event.defaultPrevented &&
+                        !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                      event.preventDefault();
+                      openAssistantReturn();
+                    }
+                  }}
                   prefetch={false}
                   className="assistant-action-link"
                 >
@@ -247,18 +330,31 @@ export function AssistantHub() {
             <section className="mt-7">
               <h2 className="text-xl font-black tracking-[-0.03em] text-ink">이런 질문을 많이 해요 👀</h2>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                {QUICK_QUESTIONS.map(({ label, icon: Icon }) => (
-                  <button
-                    key={label}
+                {QUICK_QUESTIONS.map((example) => {
+                  const { label, kind, icon: Icon } = example;
+                  return <button
+                    key={kind}
                     type="button"
-                    onClick={() => void runQuery(label)}
+                    onClick={() => chooseExample(example)}
                     className="flex min-h-14 items-center gap-2.5 rounded-card bg-gradient-to-r from-brand-soft/75 to-surface-soft/55 px-3 text-left text-[13px] font-bold leading-5 text-ink transition-transform hover:-translate-y-0.5"
                   >
                     <Icon className="h-6 w-6 shrink-0 text-brand" strokeWidth={2.3} aria-hidden="true" />
                     {label}
-                  </button>
-                ))}
+                  </button>;
+                })}
               </div>
+              {quickKind && (
+                <div className="mt-3 rounded-card border border-line-light px-3 py-2">
+                  <p className="text-sm font-semibold text-ink" role="status">
+                    {needsFestival ? (quickKind === "route" ? "먼저 출발할 축제를 선택해 주세요." : "먼저 질문할 축제를 선택해 주세요.")
+                      : needsDestination ? "아래 귀가 목적지 칸에 도착할 장소를 입력해 주세요."
+                      : "아래 질문을 확인한 뒤 전송해 주세요."}
+                  </p>
+                  {(!entryFestivalId || selectedFestival) && (
+                    <FestivalPicker festival={selectedFestival} loading={false} error={null} onChange={selectExampleFestival} />
+                  )}
+                </div>
+              )}
             </section>
 
             <section className="mt-7 overflow-hidden rounded-card-lg bg-gradient-to-br from-surface-soft to-brand-soft px-5 py-5">
@@ -287,6 +383,7 @@ export function AssistantHub() {
         <label className="col-span-full flex items-center gap-2 text-sm font-medium text-ink">
           귀가 목적지
           <input
+            ref={destinationInput}
             value={destination}
             onChange={(event) => setDestination(event.target.value)}
             disabled={running}
@@ -297,6 +394,7 @@ export function AssistantHub() {
         </label>
         <MessageCircleHeart className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
         <input
+          ref={questionInput}
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           disabled={running}
@@ -307,7 +405,7 @@ export function AssistantHub() {
         />
         <button
           type="submit"
-          disabled={running || (!question.trim() && !destination.trim())}
+          disabled={running || needsFestival || needsDestination || (!question.trim() && !destination.trim())}
           aria-label="AI에게 질문하기"
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand text-surface transition-opacity disabled:opacity-40"
         >

@@ -131,3 +131,24 @@ def test_unknown_venue_alias_cannot_reuse_selection(monkeypatch):
     )
     assert result.answer == edition_info._EDITION_NEEDED
     assert result.selected_festival_id is None
+
+
+@pytest.mark.parametrize("question", [
+    "무료로 입장할 수 있는 축제도 체험 프로그램은 별도로 결제해야 하나요?",
+    "입장은 공짜인데 체험비는 따로 내나요?",
+    "축제 입장료랑 체험비는 따로인가요?",
+])
+def test_general_admission_and_program_fees_use_common_guide(monkeypatch, question):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+    knowledge = Mock()
+    edition_search = Mock()
+    monkeypatch.setattr(assistant_chat, "approved_knowledge", knowledge)
+    monkeypatch.setattr(assistant_chat, "occurrence_answer", edition_search)
+    runner = Mock()
+    request = RunInput("admission-guide", AssistantRequest(
+        request_id="admission-guide-fixture", message=question,
+    ))
+    assert assistant_chat.run_with_knowledge(request, Mock(), runner) is knowledge.return_value
+    knowledge.assert_called_once_with(question, ("festival_common_guide",), None)
+    edition_search.assert_not_called()
+    runner.run.assert_not_called()
