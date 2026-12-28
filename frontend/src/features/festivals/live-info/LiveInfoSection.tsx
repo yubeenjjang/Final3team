@@ -60,6 +60,7 @@ function CrowdObservation({ observedAt, source }: { observedAt?: string | null; 
 
 type LiveNotice = NonNullable<NoticeResponse["items"]>[number] & {
   source_published_at?: string | null;
+  targets?: { name: string; line?: string | null }[];
 };
 
 function getNoticeSourceUrl(value?: string | null): URL | null {
@@ -81,6 +82,9 @@ function NoticeMetadata({ notice }: { notice: LiveNotice }) {
   const sourceUrl = getNoticeSourceUrl(notice.source_url);
   const sourceCode = notice.source?.trim();
   const source = sourceCode ? liveSourceLabels[sourceCode] ?? sourceCode : sourceUrl?.hostname;
+  const targets = [...new Set((notice.targets ?? []).map(({ name, line }) =>
+    line && line !== name ? `${name} (${line})` : name,
+  ))];
 
   return (
     <div className="mt-1 space-y-1 text-[11px] text-muted">
@@ -109,6 +113,7 @@ function NoticeMetadata({ notice }: { notice: LiveNotice }) {
         적용 기간: {formatDateTimeShort(notice.effective_from) || "시작 미제공"} ~{" "}
         {formatDateTimeShort(notice.effective_to) || "종료 미제공"}
       </p>
+      {targets.length > 0 && <p>대상 구간: {targets.join(", ")}</p>}
     </div>
   );
 }
