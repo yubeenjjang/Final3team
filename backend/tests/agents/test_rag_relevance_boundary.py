@@ -23,7 +23,8 @@ def verified_model(selection):
         payload = json.loads(req.data)
         if payload["text"]["format"]["name"] == "passage_support":
             passages = json.loads(payload["input"][1]["content"])["passages"]
-            return response({category: {"answerable": True, "support_quote": rows[0]["content"]}
+            return response({category: {"answerable": True, "support_quote": rows[0]["content"],
+                                        "coverage": "direct", "missing_information": []}
                              for category, rows in passages.items()})
         return response(selection)
     return model

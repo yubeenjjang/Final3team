@@ -250,6 +250,8 @@ def _failed(tool_error: str) -> dict[str, object]:
 async def complete_run(
     request: AssistantRequest, *, in_process_routes: bool = True, run_id: str | None = None,
 ) -> dict[str, object]:
+    if isinstance(request, assistant_destination.BareStationReturnRequest) and request.context.festival_id is None:
+        return {"run_status": "succeeded", "answer": "어느 축제인지 선택해 주세요."}
     if "실패" in request.message:
         return _failed("TOOL_TIMEOUT")
     wants_route = any(keyword in request.message for keyword in ("귀가", "돌아가", "가는 길"))
