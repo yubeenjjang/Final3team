@@ -25,6 +25,7 @@ from agents.rag.output_guard import excerpt_allowed
 from agents.rag.public_excerpt import _PUBLIC_NOTE, public_excerpt
 from agents.rag.search import search_chat_candidates
 from agents.safety_gate import emergency_notice
+from agents.fixed_guidance import fixed_feature_guidance
 from api.jobs.assistant_runner import (
     AgentResult, AgentRunner, Evidence, EvidenceReference, FestivalEditionEvidence, LicenseAttribution, RunInput, UsedTool,
 )
@@ -270,6 +271,13 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
     notice = emergency_notice(question)
     if notice:
         return AgentResult(answer=notice)
+    guidance = fixed_feature_guidance(question)
+    if guidance is not None:
+        from agents.user_handoff import classify_a06_message
+
+        if classify_a06_message(question, route_request_id=job.query.context.route_request_id) == "clarify":
+            return AgentResult(answer="확인할 내용을 한 가지씩 말씀해 주세요.")
+        return AgentResult(answer=guidance)
     if os.environ.get("ASSISTANT_RAG_ENABLED", "").lower() != "true":
         return festival.run(job, step)
     context = job.query.context

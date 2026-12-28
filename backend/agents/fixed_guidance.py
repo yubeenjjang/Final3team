@@ -1,0 +1,30 @@
+"""Fixed guidance for two unsupported/unverified actions; not a safety classifier."""
+
+import re
+
+_COURSE = re.compile(
+    r"(?<![가-힣])(?:(?:여행|관광|방문|축제|하루|반나절)\s*)?코스"
+    r"(?=$|[\s?!.,]|를|는|도|가|로|부터|추천|짜|만들|알려)"
+)
+_COMPANION_REPORT = re.compile(r"동행[^\n.!?]{0,60}신고|신고[^\n.!?]{0,60}동행")
+
+COURSE_GUIDANCE = (
+    "현재 챗봇에서는 방문 순서와 시간을 정한 코스를 만들어 드리지 않아요. "
+    "지역이나 기간을 알려 주시면 축제를 찾아드릴 수 있어요. "
+    "귀가 경로는 출발할 축제와 목적지를 정해 별도로 조회해 주세요."
+)
+COMPANION_REPORT_GUIDANCE = (
+    "동행 관련 신고는 놀다가 서비스에서 다루는 항목입니다. "
+    "다만 챗봇에서는 신고를 접수하거나 처리하지 않아요. "
+    "구체적인 신고 화면과 접수 경로는 현재 확인하지 못해 안내를 보류할게요. "
+    "지금 위협이나 범죄 피해가 발생하고 있다면 안전을 확보하고 112에 신고하세요."
+)
+
+
+def fixed_feature_guidance(message: str) -> str | None:
+    """Call only after emergency handling; return reviewed guidance without I/O."""
+    if _COMPANION_REPORT.search(message):
+        return COMPANION_REPORT_GUIDANCE
+    if _COURSE.search(message):
+        return COURSE_GUIDANCE
+    return None
