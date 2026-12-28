@@ -5,7 +5,7 @@
 | 구분 | 핵심 문서 |
 | --- | --- |
 | 멀티 에이전트 | [협업 아키텍처 설계서](멀티_에이전트_협업_아키텍처_설계서.md) · [Agent 저장·제출 계약 검증](evidence/agent/agent-integration/Agent_backend_contract_2026-12-15.md) |
-| Auto-Healing | [구현 결과서](Auto-Healing_구현_결과서.md) · [W48 복구 정책](../../backend/Doc/w48/POLICY-v1.md) · [기능별 검증 목차](../verification/auto-healing/README.md) |
+| Auto-Healing | [구현 결과서](Auto-Healing_구현_결과서.md) · [W48 복구 정책](evidence/auto-healing/healing-history/W48_복구정책_v1.md) · [기능별 검증 목차](../verification/auto-healing/README.md) |
 | AI 보안 | [AI 보안 가드레일 설계서](놀다가_AI_보안_가드레일_설계서.md) · [JBB 시험 기록](evidence/guardrails/jbb/README.md) |
 
 ## 실측과 제출 증빙

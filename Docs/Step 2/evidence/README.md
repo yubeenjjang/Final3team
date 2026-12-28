@@ -59,3 +59,10 @@ python3 scripts/noldaga_api_test.py
 2. 결과는 `scripts/결과/`에 `YYYY-MM-DD_<api>_<조건>.json`으로 저장됩니다.
 3. TMAP은 무료 한도(하루 10건) 보호를 위해 정상 호출한 항목을 같은 날 다시 부르지 않습니다.
 4. TMAP·카카오 경로 원본은 저장 후 23시간이 지나면 자동으로 지웁니다.
+
+## 초기 공급원·로컬 통합 증빙
+
+- [서울 혼잡 공급원 검증](route-providers/W89_서울혼잡_공급원_검증기록.md) · [서울 혼잡 승인 사례](route-providers/APPROVAL_CASES_1130.md)
+- [교통돌발·방문예측 공급원 대조](api-db/교통돌발_방문예측_공급원_확인.md) · [축제정보 실호출 절차](api-db/축제정보_실호출_절차.md) · [축제 수집 W100](api-db/W100_축제수집_검증기록.md)
+- [W64 Docker](api-db/W64_Docker_기동_검증_2026-11-25.md) · [W82 세션·개인정보](api-db/W82_검증기록_2026-11-25.md) · [W90 주변 시설](api-db/W90_주변시설_검증기록.md)
+- 초기 5유형 시험: [11/27](recommendation/RESULT_1127.md) · [11/30](recommendation/RESULT_1130.md) · [수동 연결](recommendation/RESULT_1130_seoul_link_only.md) · [12/1 실험 준비](recommendation/RESULT_1201_llmrun_prep.md)
