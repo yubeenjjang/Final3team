@@ -8,6 +8,7 @@
 실제 LLM·DB·외부 API는 부르지 않는다(가짜 모델, 도구 실행기 대체, 인증 대체).
 """
 
+import importlib.util
 import json
 import re
 from types import SimpleNamespace
@@ -150,6 +151,9 @@ ADMIN_ROUTES = _admin_routes()
 LAB_ROUTES = [(m, re.sub("x_Test0001", "00000000-0000-4000-8000-000000000001", p)) for m, p in ADMIN_ROUTES
               if p.startswith(LAB_PREFIX) and p != f"{LAB_PREFIX}/api-status"]
 LAB_STATUS = ("GET", f"{LAB_PREFIX}/local-recovery-trial")  # 꺼져 있으면 '사용 불가'만 알려 주는 상태 조회
+# 운영 환경의 시험 시작·중지는 격리된 시험 워커로만 전달한다(별도 시험 서버가 들어온 판). 워커가 연결되지 않으면 503으로 거절한다.
+# 자세한 시험은 test_w70_worker_trial.py. 이 기능이 없는 판에서는 전과 같이 403이다.
+WORKER_TRIAL = importlib.util.find_spec("api.services.worker_recovery_trial") is not None
 
 
 @pytest.fixture
@@ -192,6 +196,8 @@ def test_sec09_lab_routes_closed_for_admin_when_lab_disabled(client, monkeypatch
     monkeypatch.delenv("HEALING_LAB_ENABLED", raising=False)
     monkeypatch.setenv("APP_ENV", "local")
     monkeypatch.setenv("ROUTE_PROVIDER", "mock")
+    for name in ("HEALING_WORKER_TRIAL_URL", "HEALING_WORKER_TRIAL_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
     as_role("admin")
@@ -201,6 +207,9 @@ def test_sec09_lab_routes_closed_for_admin_when_lab_disabled(client, monkeypatch
     if (method, path) == LAB_STATUS:
         assert response.status_code == 200
         assert response.json()["available"] is False and response.json()["trial"] is None
+    elif WORKER_TRIAL and env.get("APP_ENV") == "prod" and (path == LAB_STATUS[1] or path.endswith("/stop")):
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "HEALING_WORKER_TRIAL_UNAVAILABLE"
     else:
         assert response.status_code == 403
         assert response.json()["error"]["code"] == "HEALING_LAB_DISABLED"
