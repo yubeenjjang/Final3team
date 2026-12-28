@@ -20,6 +20,8 @@ services:
   worker-trial-control:
     image: nol-backend:${BACKEND_VERSION:-latest}
     command: ["uvicorn", "api.worker_trial_control:app", "--host", "0.0.0.0", "--port", "8000"]
+    cpus: "0.3"
+    mem_limit: 256m
     environment:
       REDIS_URL: redis://worker-trial-redis:6379/0
       HEALING_WORKER_TRIAL_TOKEN: ${HEALING_WORKER_TRIAL_TOKEN:?Trial controller token required}
@@ -32,12 +34,16 @@ services:
   worker-trial-redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    cpus: "0.2"
+    mem_limit: 128m
     networks:
       - worker-trial
     restart: unless-stopped
 
   worker-trial-db:
     image: pgvector/pgvector:pg17
+    cpus: "0.5"
+    mem_limit: 512m
     environment:
       POSTGRES_DB: noldaga_worker_trial
       POSTGRES_PASSWORD: ${HEALING_TRIAL_DB_ADMIN_PASSWORD:?Trial database admin password required}
@@ -81,6 +87,8 @@ services:
   worker-trial:
     image: nol-backend:${BACKEND_VERSION:-latest}
     command: ["python", "-m", "api.jobs.worker_trial_main"]
+    cpus: "0.5"
+    mem_limit: 512m
     environment:
       <<: *trial-db-roles
       APP_ENV: local

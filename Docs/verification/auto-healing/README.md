@@ -34,4 +34,4 @@
 | R2 적용·재검증·원복 | 시험 부하와 합성 관측 조건에서 검증. 운영 장애 복구율과 MTTR 개선은 미확정 |
 | 실제 모델 비교 | 모델 연결과 조치 실행을 시범으로 확인. 동일 코드·부하 조건의 반복 비교는 미완료 |
 
-[시험별 실행 기준과 후속 과제](../../Step%204/Auto-Healing_구현_결과서.md) · [1차 제출 안내](../../Step%204/evidence/Auto-Healing_1차제출_전달안내.md)
+[시험별 실행 기준과 후속 과제](../../Step%204/Auto-Healing_구현_결과서.md) · [1차 제출 안내](../../Step%204/evidence/healing-history/Auto-Healing_1%EC%B0%A8%EC%A0%9C%EC%B6%9C_%EC%A0%84%EB%8B%AC%EC%95%88%EB%82%B4.md)

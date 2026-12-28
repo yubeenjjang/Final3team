@@ -147,3 +147,13 @@ DB 관리자 비밀번호는 마이그레이션 DSN에도 들어가므로 URL �
 시험 서비스를 시작하고 API와 프론트에 새 이미지를 적용하면, 워커가 준비 상태를 보고한 뒤 관리자
 Auto-Healing 탭에서 시험을 시작할 수 있습니다. 운영 작업의 대기열과 사건 및 시험 기록은 각각의
 데이터베이스와 Redis에 저장됩니다.
+
+- `HEALING_TRIAL_F1_ENABLED=false`는 그대로 유지합니다(`APP_ENV=prod`에서 `HEALING_WORKER_TRIAL_URL`·`HEALING_WORKER_TRIAL_TOKEN`이 설정되면 별도 시험 제어 API 경로만 사용).
+- **일반 CD(`docker/deploy.sh`) 이후 재연결**: `docker/deploy.sh`는 기본 운영 Compose(`compose.yaml` + `COMPOSE_EXTRA_FILE`)만으로 `api`를 재생성하므로, 일반 CD 실행 후에는 `nol-api`의 `worker-trial` 네트워크 연결과 `HEALING_WORKER_TRIAL_*` 환경변수가 해제될 수 있습니다. 시험 환경을 다시 연결하려면 AWS 서버에서 아래처럼 오버레이를 포함해 `api`와 시험 스택을 재적용합니다.
+  ```bash
+  docker compose -p nol --env-file .env \
+    -f docker/compose/compose.yaml \
+    -f docker/compose/compose.aws.yaml \
+    -f docker/compose/compose.worker-trial.yaml \
+    up -d --no-deps --force-recreate api worker-trial-control worker-trial
+  ```
