@@ -37,7 +37,7 @@ def departure_festival_name(message: str) -> str | None:
 
 
 def classify_a06_message(message: str, *, route_request_id: str | None = None) -> str:
-    """Choose a safe dispatch lane before any model or tool call."""
+    """Choose structured dispatch or the existing bounded Festival runner."""
     if not isinstance(message, str) or not message.strip():
         return "clarify"
     if emergency_notice(message) is not None:
@@ -48,9 +48,14 @@ def classify_a06_message(message: str, *, route_request_id: str | None = None) -
         return "clarify"
     if legacy:
         return "festival"
-    if route or _CROWD.search(message) or _NOTICES.search(message) or _SEARCH.search(message):
-        return "supervisor" if not _OTHER_INTENT.search(message) else "clarify"
-    return "clarify"
+    if route:
+        return "clarify" if _OTHER_INTENT.search(message) else "supervisor"
+    if _CROWD.search(message) or _NOTICES.search(message) or _SEARCH.search(message):
+        return "festival" if _OTHER_INTENT.search(message) else "supervisor"
+    # The handoff is not a relevance/security classifier. Unstructured text,
+    # including follow-ups without keywords, belongs to the bounded Festival
+    # runner with its existing prompt, tool allow-list and selection checks.
+    return "festival"
 
 
 def prepare_user_handoff(
