@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { REPORT_REASONS, type ReportReason } from "@/features/community/reports/reasons";
 import { apiPost } from "@/lib/api/client";
 import styles from "./InlineDetails.module.css";
 import {
@@ -9,9 +10,6 @@ import {
 } from "./ManagementControls";
 
 const statuses = { received: "접수", reviewing: "검토 중", actioned: "조치 완료", dismissed: "기각" };
-const reasons: Record<string, string> = {
-  spam: "스팸", abuse: "욕설·비방", harassment: "괴롭힘", fraud: "사기", privacy: "개인정보", other: "기타",
-};
 const targets = {
   companion_post: { title: "동행 모집글", action: "hide_post", label: "모집글 숨기기" },
   chat_message: { title: "채팅 메시지", action: "hide_message", label: "메시지 숨기기" },
@@ -21,7 +19,7 @@ const targets = {
 
 type Report = {
   report_id: string; target_type: keyof typeof targets; target_id: string;
-  reason: string; status: keyof typeof statuses; created_at: string;
+  reason: ReportReason; status: keyof typeof statuses; created_at: string;
 };
 type ReportDetail = {
   report: Report; room: { room_id: string; name: string | null } | null;
@@ -47,7 +45,7 @@ export function ReportsManagement({ initialReportId = null }: { initialReportId?
           return (
             <>
               <h2 className="text-lg font-bold">신고 상세</h2>
-              <p className="break-all text-sm">{target.title} · {report.target_id} · {reasons[report.reason]}</p>
+              <p className="break-all text-sm">{target.title} · {report.target_id} · {REPORT_REASONS[report.reason]}</p>
               {room && <p className="text-sm">채팅방 {room.name ?? room.room_id}</p>}
               {message && <blockquote className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm">{message.body ?? "표시할 메시지 내용이 없습니다."}</blockquote>}
               {access_id !== null && <p className="text-xs text-slate-600">열람 기록 {access_id}</p>}
@@ -111,7 +109,7 @@ export function ReportsManagement({ initialReportId = null }: { initialReportId?
                 <li key={report.report_id} className="space-y-3 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="font-semibold">{targets[report.target_type].title} · {reasons[report.reason]}</p>
+                      <p className="font-semibold">{targets[report.target_type].title} · {REPORT_REASONS[report.reason]}</p>
                       <p className="text-sm text-slate-600">{statuses[report.status]} · {displayTime(report.created_at)} · {report.report_id}</p>
                     </div>
                     <button type="button" className={secondaryButton} aria-expanded={selected === report.report_id}

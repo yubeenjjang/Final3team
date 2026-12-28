@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportDialog } from "@/features/community/reports/ReportDialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -146,6 +147,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
   const [placeSearchMessage, setPlaceSearchMessage] = useState<{ seq: number } | null>(null);
   const [placeCandidateSeq, setPlaceCandidateSeq] = useState<number | null>(null);
   const [roomStatus, setRoomStatus] = useState<RoomStatus>("active");
+  const [reportedMessageId, setReportedMessageId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -715,6 +717,10 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
 
   return (
     <div className="flex h-[calc(100dvh-var(--app-header-height)-var(--app-bottom-nav-height)-var(--safe-area-bottom)-var(--space-4))] min-h-[420px] flex-col overflow-hidden px-4 py-3 md:h-[calc(100dvh-var(--app-header-height)-var(--space-8))]">
+      {reportedMessageId !== null && (
+        <ReportDialog targetType="chat_message" targetId={String(reportedMessageId)}
+          onClose={() => setReportedMessageId(null)} />
+      )}
       {/* 상단 바 */}
       <div className="flex items-center justify-between gap-2 border-b border-line-light pb-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -915,6 +921,12 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
                       </span>
                     ) : null}
                   </div>
+                  {me?.userId && msg.sender_id && !isMine && msg.message_id > 0 && (
+                    <button type="button" onClick={() => setReportedMessageId(msg.message_id)}
+                      className="mt-0.5 px-1 text-[11px] font-semibold text-muted underline underline-offset-2 hover:text-brand">
+                      메시지 신고
+                    </button>
+                  )}
                   {canSearchForPlace && msg.seq === placeCandidateSeq && msg.seq > placeRevision ? (
                     <button
                       type="button"
