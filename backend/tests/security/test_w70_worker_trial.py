@@ -71,7 +71,8 @@ def test_admin_cannot_start_without_trial_server(prod):
     as_role("admin")
 
     assert client.get(TRIAL).json()["available"] is False
-    assert client.get(f"{TRIAL}/history").json() == {"available": False, "items": []}
+    history = client.get(f"{TRIAL}/history")
+    assert (history.status_code, history.json()["error"]["code"]) == (403, "HEALING_LAB_DISABLED")
     for url in (TRIAL, f"{TRIAL}/{uuid4()}/stop"):
         response = client.post(url, json=BODY)
         assert (response.status_code, response.json()["error"]["code"]) == (503, "HEALING_WORKER_TRIAL_UNAVAILABLE")
