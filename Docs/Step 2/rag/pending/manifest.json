@@ -4557,9 +4557,9 @@
           "stage": null,
           "origin": "team_reviewed_expansion",
           "approval_status": "pending",
-          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "review_note": "2026-12-28 공개 문구 검수 반영: 추천 이유 미표시 화면에 맞춰 문구 수정. WSL yejin cc0ce128 코드 대조. 운영 DB 반영·승인은 별도.",
           "page_start": 1,
-          "public_text": "맞춤 추천에서 관심 유형을 선택해 관련 축제 카드와 추천 이유를 볼 수 있어요. 원하는 축제가 나오지 않으면 축제 검색에서 이름이나 지역을 바꿔 찾아보세요.",
+          "public_text": "맞춤 추천에서 관심 유형을 선택해 관련 축제 카드를 볼 수 있어요. 원하는 축제가 나오지 않으면 축제 검색에서 이름이나 지역을 바꿔 찾아보세요.",
           "source_review": {
             "status": "team_implementation_verified",
             "checked_on": "2026-12-23"
@@ -4577,9 +4577,9 @@
           "stage": null,
           "origin": "team_reviewed_expansion",
           "approval_status": "pending",
-          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "review_note": "2026-12-28 공개 문구 검수 반영: 실제 화면 이름인 찜한 축제·행사로 수정. WSL yejin cc0ce128 코드 대조. 운영 DB 반영·승인은 별도.",
           "page_start": 1,
-          "public_text": "축제 상세에서 찜 버튼을 누르면 저장할 수 있어요. 로그인한 계정에서 찜한 축제는 마이페이지의 관심 축제 목록에서 다시 확인하세요.",
+          "public_text": "축제 상세에서 찜 버튼을 누르면 저장할 수 있어요. 로그인한 계정에서 찜한 축제는 마이페이지의 찜한 축제·행사에서 다시 확인하세요.",
           "source_review": {
             "status": "team_implementation_verified",
             "checked_on": "2026-12-23"
@@ -4862,7 +4862,9 @@
             "checked_on": "2026-12-23"
           }
         }
-      ]
+      ],
+      "sha256": "c431855989dc336aa703ddb72e1dd5e1b95da441c433a61f8de0cb4280ba8921",
+      "page_count": 3
     },
     {
       "file": "K01_축제_이용_안내_출처_후속_보완_v1.0.pdf",
