@@ -1,0 +1,337 @@
+{
+ "시작": "2026-12-28T11:03:13+09:00",
+ "확인": [
+  {
+   "항목": "시험 서버 준비, F-1만 가능",
+   "통과": false,
+   "내용": "['A1', 'DEMO_A1', 'DEMO_A2', 'DEMO_B1', 'DEMO_B2', 'DEMO_C1', 'DEMO_C2', 'DEMO_D1', 'DEMO_F1']"
+  },
+  {
+   "항목": "완주: 실행 중 두 번째 시작 거절",
+   "통과": true,
+   "내용": "409 HEALING_WORKER_TRIAL_CONFLICT"
+  },
+  {
+   "항목": "완주: 일반 회원의 중단 거절",
+   "통과": true,
+   "내용": "403 FORBIDDEN"
+  },
+  {
+   "항목": "완주: 완료, 복구 검증됨",
+   "통과": true,
+   "내용": "completed / completed / True"
+  },
+  {
+   "항목": "완주: 감지부터 검증까지 순서대로",
+   "통과": true,
+   "내용": "['detected', 'diagnosis_recorded', 'reserved', 'applied', 'validated']"
+  },
+  {
+   "항목": "완주: 장애 때 350ms·250ms 초과",
+   "통과": true,
+   "내용": "[('fault', 617, 531), ('fault', 626, 531)]"
+  },
+  {
+   "항목": "완주: 마지막 구간은 기준 안",
+   "통과": true,
+   "내용": "[('after_action', 57, 531), ('after_action', 65, 9)]"
+  },
+  {
+   "항목": "중단: 실행 중 두 번째 시작 거절",
+   "통과": true,
+   "내용": "409 HEALING_WORKER_TRIAL_CONFLICT"
+  },
+  {
+   "항목": "중단: 일반 회원의 중단 거절",
+   "통과": true,
+   "내용": "403 FORBIDDEN"
+  },
+  {
+   "항목": "중단: 관리자의 중단 접수",
+   "통과": true,
+   "내용": "202"
+  },
+  {
+   "항목": "중단: 멈췄고 복구 성공으로 표시하지 않음",
+   "통과": true,
+   "내용": "stopped / manual / False"
+  },
+  {
+   "항목": "격리: 운영 복구 기록이 늘지 않음",
+   "통과": true,
+   "내용": "전 {'전체': 0, '시험 표시': 0, '진행 중': 0} / 후 {'전체': 0, '시험 표시': 0, '진행 중': 0} / 새 사건 []"
+  },
+  {
+   "항목": "격리: 시험 중 공개 축제 목록 정상",
+   "통과": true,
+   "내용": "{'전': {'횟수': 5, '정상': 5, '중앙값 ms': 49, '최대 ms': 52}, '완주': {'횟수': 11, '정상': 11, '중앙값 ms': 49, '최대 ms': 182}, '중단': {'횟수': 3, '정상': 3, '중앙값 ms': 49, '최대 ms': 49}, '후': {'횟수': 5, '정상': 5, '중앙값 ms': 48, '최대 ms': 55}}"
+  },
+  {
+   "항목": "시험 뒤 서버 상태",
+   "통과": true,
+   "내용": "200"
+  }
+ ],
+ "앞선 시험": {
+  "status": "stopped",
+  "release_reason": "manual",
+  "incident_id": null,
+  "injected_at": "2026-12-28T01:41:19.772827+00:00",
+  "released_at": "2026-12-28T01:41:22.563104+00:00",
+  "latency_verified": false,
+  "latency_diagnosis": null,
+  "latency_strategy": null,
+  "latency_events": [],
+  "recovery_hold": null,
+  "observed_windows": 0,
+  "required_windows": 4,
+  "skip_warning": false,
+  "series": [
+   {
+    "at": "2026-12-28T01:41:15.772654+00:00",
+    "phase": "baseline",
+    "p95_ms": 64.23985696164891,
+    "db_p95_ms": 12.747109984047711,
+    "mean_ms": 64.2149729974335,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 81.7,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   }
+  ]
+ },
+ "완주": {
+  "status": "completed",
+  "release_reason": "completed",
+  "incident_id": null,
+  "injected_at": "2026-12-28T02:03:28.694617+00:00",
+  "released_at": "2026-12-28T02:03:44.695751+00:00",
+  "latency_verified": true,
+  "latency_diagnosis": "사용자 응답과 DB 조회 시간이 두 관측 구간에서 함께 늘었어요.",
+  "latency_strategy": "검증된 최근 취향 캐시 적용",
+  "latency_events": [
+   {
+    "at": "2026-12-28T02:03:36.695059+00:00",
+    "note": "detected"
+   },
+   {
+    "at": "2026-12-28T02:03:36.695065+00:00",
+    "note": "diagnosis_recorded"
+   },
+   {
+    "at": "2026-12-28T02:03:36.695077+00:00",
+    "note": "reserved"
+   },
+   {
+    "at": "2026-12-28T02:03:36.695079+00:00",
+    "note": "applied"
+   },
+   {
+    "at": "2026-12-28T02:03:44.695723+00:00",
+    "note": "validated"
+   }
+  ],
+  "recovery_hold": null,
+  "observed_windows": 2,
+  "required_windows": 2,
+  "skip_warning": true,
+  "series": [
+   {
+    "at": "2026-12-28T02:03:24.694393+00:00",
+    "phase": "baseline",
+    "p95_ms": 67.27964599849656,
+    "db_p95_ms": 9.17179201496765,
+    "mean_ms": 66.73147248511668,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 82.5,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:03:28.694634+00:00",
+    "phase": "fault",
+    "p95_ms": 616.9577480177395,
+    "db_p95_ms": 530.5737699964084,
+    "mean_ms": 607.685829512775,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 87.5,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:03:32.694851+00:00",
+    "phase": "fault",
+    "p95_ms": 626.3693239889108,
+    "db_p95_ms": 530.7225189753808,
+    "mean_ms": 614.8293492296943,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 89.3,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:03:36.695090+00:00",
+    "phase": "after_action",
+    "p95_ms": 57.34412604942918,
+    "db_p95_ms": 530.7003709604032,
+    "mean_ms": 57.33946526015643,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 82.5,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:03:40.695440+00:00",
+    "phase": "after_action",
+    "p95_ms": 64.97316103195772,
+    "db_p95_ms": 8.790139050688595,
+    "mean_ms": 64.91123427986167,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 81.0,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   }
+  ],
+  "걸린 초": 21,
+  "중단 뒤 초": null
+ },
+ "중단": {
+  "status": "stopped",
+  "release_reason": "manual",
+  "incident_id": null,
+  "injected_at": "2026-12-28T02:03:50.704490+00:00",
+  "released_at": "2026-12-28T02:03:52.736697+00:00",
+  "latency_verified": false,
+  "latency_diagnosis": null,
+  "latency_strategy": null,
+  "latency_events": [],
+  "recovery_hold": null,
+  "observed_windows": 0,
+  "required_windows": 2,
+  "skip_warning": true,
+  "series": [
+   {
+    "at": "2026-12-28T02:03:46.704321+00:00",
+    "phase": "baseline",
+    "p95_ms": 64.38960204832256,
+    "db_p95_ms": 9.30095900548622,
+    "mean_ms": 64.36132852104492,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 81.4,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   }
+  ],
+  "걸린 초": 7,
+  "중단 뒤 초": 1.1
+ },
+ "운영 기록": {
+  "전": {
+   "전체": 0,
+   "시험 표시": 0,
+   "진행 중": 0
+  },
+  "후": {
+   "전체": 0,
+   "시험 표시": 0,
+   "진행 중": 0
+  },
+  "새 사건": []
+ },
+ "공개 화면 응답": {
+  "전": {
+   "횟수": 5,
+   "정상": 5,
+   "중앙값 ms": 49,
+   "최대 ms": 52
+  },
+  "완주": {
+   "횟수": 11,
+   "정상": 11,
+   "중앙값 ms": 49,
+   "최대 ms": 182
+  },
+  "중단": {
+   "횟수": 3,
+   "정상": 3,
+   "중앙값 ms": 49,
+   "최대 ms": 49
+  },
+  "후": {
+   "횟수": 5,
+   "정상": 5,
+   "중앙값 ms": 48,
+   "최대 ms": 55
+  }
+ }
+}

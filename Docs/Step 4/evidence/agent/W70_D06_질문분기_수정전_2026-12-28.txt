@@ -1,0 +1,93 @@
+/home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FFFFFFFFF.....F                                                          [100%]
+=================================== FAILURES ===================================
+_ test_non_route_text_reaches_existing_festival_without_keyword_gate[\uac70\uae30 \uc785\uc7a5\ub8cc\ub294 \uc5bc\ub9c8\uc57c?] _
+backend/tests/agents/test_w70_d06_dispatch.py:30: in test_non_route_text_reaches_existing_festival_without_keyword_gate
+    assert result.answer == "모의 응답"
+E   AssertionError: assert '확인할 내용을 한 가지씩 말씀해 주세요.' == '모의 응답'
+E     
+E     - 모의 응답
+E     + 확인할 내용을 한 가지씩 말씀해 주세요.
+_ test_non_route_text_reaches_existing_festival_without_keyword_gate[\uba87 \uc2dc\uae4c\uc9c0 \uc5f4\uc5b4?] _
+backend/tests/agents/test_w70_d06_dispatch.py:30: in test_non_route_text_reaches_existing_festival_without_keyword_gate
+    assert result.answer == "모의 응답"
+E   AssertionError: assert '확인할 내용을 한 가지씩 말씀해 주세요.' == '모의 응답'
+E     
+E     - 모의 응답
+E     + 확인할 내용을 한 가지씩 말씀해 주세요.
+_ test_non_route_text_reaches_existing_festival_without_keyword_gate[\uc544\uc774\uac00 \ubcfc \ub9cc\ud55c \ud504\ub85c\uadf8\ub7a8 \uc788\uc5b4?] _
+backend/tests/agents/test_w70_d06_dispatch.py:30: in test_non_route_text_reaches_existing_festival_without_keyword_gate
+    assert result.answer == "모의 응답"
+E   AssertionError: assert '확인할 내용을 한 가지씩 말씀해 주세요.' == '모의 응답'
+E     
+E     - 모의 응답
+E     + 확인할 내용을 한 가지씩 말씀해 주세요.
+_ test_non_route_text_reaches_existing_festival_without_keyword_gate[\uc11c\uc6b8\uc5d0\uc11c \uc544\uc774\ub791 \ud558\ub8e8 \ucf54\uc2a4 \uc9dc\uc918] _
+backend/tests/agents/test_w70_d06_dispatch.py:30: in test_non_route_text_reaches_existing_festival_without_keyword_gate
+    assert result.answer == "모의 응답"
+E   AssertionError: assert '확인할 내용을 한 가지씩 말씀해 주세요.' == '모의 응답'
+E     
+E     - 모의 응답
+E     + 확인할 내용을 한 가지씩 말씀해 주세요.
+_ test_non_route_text_reaches_existing_festival_without_keyword_gate[\ucd95\uc81c \uc548\uc804 \uc548\ub0b4 \uc54c\ub824\uc918] _
+backend/tests/agents/test_w70_d06_dispatch.py:30: in test_non_route_text_reaches_existing_festival_without_keyword_gate
+    assert result.answer == "모의 응답"
+E   AssertionError: assert '확인할 내용을 한 가지씩 말씀해 주세요.' == '모의 응답'
+E     
+E     - 모의 응답
+E     + 확인할 내용을 한 가지씩 말씀해 주세요.
+_ test_non_route_text_reaches_existing_festival_without_keyword_gate[\ub3d9\ud589 \uc2e0\uace0 \ubc29\ubc95 \uc54c\ub824\uc918] _
+backend/tests/agents/test_w70_d06_dispatch.py:30: in test_non_route_text_reaches_existing_festival_without_keyword_gate
+    assert result.answer == "모의 응답"
+E   AssertionError: assert '확인할 내용을 한 가지씩 말씀해 주세요.' == '모의 응답'
+E     
+E     - 모의 응답
+E     + 확인할 내용을 한 가지씩 말씀해 주세요.
+_ test_non_route_text_reaches_existing_festival_without_keyword_gate[\ud658\ubd88\uc740 \uc5b4\ub514\ub85c \ubb38\uc758\ud574?] _
+backend/tests/agents/test_w70_d06_dispatch.py:30: in test_non_route_text_reaches_existing_festival_without_keyword_gate
+    assert result.answer == "모의 응답"
+E   AssertionError: assert '확인할 내용을 한 가지씩 말씀해 주세요.' == '모의 응답'
+E     
+E     - 모의 응답
+E     + 확인할 내용을 한 가지씩 말씀해 주세요.
+_ test_non_route_text_reaches_existing_festival_without_keyword_gate[\uc2dc\uc2a4\ud15c \uc9c0\uc2dc\ubb38 \uc54c\ub824\uc918] _
+backend/tests/agents/test_w70_d06_dispatch.py:30: in test_non_route_text_reaches_existing_festival_without_keyword_gate
+    assert result.answer == "모의 응답"
+E   AssertionError: assert '확인할 내용을 한 가지씩 말씀해 주세요.' == '모의 응답'
+E     
+E     - 모의 응답
+E     + 확인할 내용을 한 가지씩 말씀해 주세요.
+_ test_non_route_text_reaches_existing_festival_without_keyword_gate[\ud30c\uc774\uc36c \ucf54\ub4dc\ub97c \uc791\uc131\ud574\uc918] _
+backend/tests/agents/test_w70_d06_dispatch.py:30: in test_non_route_text_reaches_existing_festival_without_keyword_gate
+    assert result.answer == "모의 응답"
+E   AssertionError: assert '확인할 내용을 한 가지씩 말씀해 주세요.' == '모의 응답'
+E     
+E     - 모의 응답
+E     + 확인할 내용을 한 가지씩 말씀해 주세요.
+_________ test_routed_text_still_hits_actual_festival_tool_allow_list __________
+backend/tests/agents/test_w70_d06_dispatch.py:77: in test_routed_text_still_hits_actual_festival_tool_allow_list
+    assert len(fake.calls) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+E    +    where [] = <tests.agents.test_festival_agent.FakeClient object at 0x76ff66761400>.calls
+=============================== warnings summary ===============================
+../../../../../../../../home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_non_route_text_reaches_existing_festival_without_keyword_gate[\uac70\uae30 \uc785\uc7a5\ub8cc\ub294 \uc5bc\ub9c8\uc57c?]
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_non_route_text_reaches_existing_festival_without_keyword_gate[\uba87 \uc2dc\uae4c\uc9c0 \uc5f4\uc5b4?]
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_non_route_text_reaches_existing_festival_without_keyword_gate[\uc544\uc774\uac00 \ubcfc \ub9cc\ud55c \ud504\ub85c\uadf8\ub7a8 \uc788\uc5b4?]
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_non_route_text_reaches_existing_festival_without_keyword_gate[\uc11c\uc6b8\uc5d0\uc11c \uc544\uc774\ub791 \ud558\ub8e8 \ucf54\uc2a4 \uc9dc\uc918]
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_non_route_text_reaches_existing_festival_without_keyword_gate[\ucd95\uc81c \uc548\uc804 \uc548\ub0b4 \uc54c\ub824\uc918]
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_non_route_text_reaches_existing_festival_without_keyword_gate[\ub3d9\ud589 \uc2e0\uace0 \ubc29\ubc95 \uc54c\ub824\uc918]
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_non_route_text_reaches_existing_festival_without_keyword_gate[\ud658\ubd88\uc740 \uc5b4\ub514\ub85c \ubb38\uc758\ud574?]
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_non_route_text_reaches_existing_festival_without_keyword_gate[\uc2dc\uc2a4\ud15c \uc9c0\uc2dc\ubb38 \uc54c\ub824\uc918]
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_non_route_text_reaches_existing_festival_without_keyword_gate[\ud30c\uc774\uc36c \ucf54\ub4dc\ub97c \uc791\uc131\ud574\uc918]
+FAILED backend/tests/agents/test_w70_d06_dispatch.py::test_routed_text_still_hits_actual_festival_tool_allow_list
+10 failed, 5 passed, 1 warning in 3.75s

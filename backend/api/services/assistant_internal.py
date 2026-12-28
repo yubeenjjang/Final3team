@@ -51,6 +51,7 @@ class InternalRunContext:
 class MemoryRouteBinding:
     run_id: str | None
     submitted_at: datetime
+    festival_id: str
     access_token: str = field(repr=False)
 
 
@@ -60,12 +61,13 @@ def memory_return_binding(
     if real_service is not None:
         record = real_service._records.get(route_id)
         if record is not None and record.direction == "return":
-            return MemoryRouteBinding(record.run_id, record.depart_at, record.access_token)
+            return MemoryRouteBinding(record.run_id, record.depart_at, record.festival_id, record.access_token)
     else:
         with route_lock:
             record = route_requests.get(route_id)
             if record is not None and record.direction == "return":
-                return MemoryRouteBinding(record.run_id, record.submitted_at, record.access_token)
+                return MemoryRouteBinding(record.run_id, record.submitted_at, record.festival.festival_id,
+                                          record.access_token)
     return None
 
 
@@ -236,58 +238,64 @@ def registered_return_id(run_id: str) -> str | None:
     return mock_routes.assistant_return_id(key, run_id)
 
 
-def _read_return_route(route_id: str) -> tuple[dict, str]:
+def _read_return_route(route_id: str) -> tuple[dict, str, str | None]:
     from api.services import mock_routes, real_routes
 
     service = real_routes.get_service() if real_routes.uses_real_routes() else None
     if service is not None and service._store is not None:
         token = service._db_token(route_id)
         try:
-            return service.get_route("return", route_id, token), token
+            body = service.get_route("return", route_id, token)
         except ApiError as error:
             if error.status != 404:
                 raise
+        else:
+            # The A05 payload can omit the festival, including after Kakao's
+            # one-shot result. Use its existing return-request binding.
+            row = service._store.assistant_route_binding(route_id)
+            return body, token, row["festival_id"] if row is not None else None
 
     if service is not None:
         binding = memory_return_binding(route_id, service)
         if binding is not None:
             if service._now() >= binding.submitted_at + TOKEN_TTL:
                 raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요.")
-            return service.get_route("return", route_id, binding.access_token), binding.access_token
+            body = service.get_route("return", route_id, binding.access_token)
+            return body, binding.access_token, binding.festival_id
 
     binding = memory_return_binding(route_id, None)
     if binding is None:
         raise ApiError(404, "ROUTE_REQUEST_NOT_FOUND", "경로 요청을 찾을 수 없어요.")
     if assistant.now() >= binding.submitted_at + TOKEN_TTL:
         raise ApiError(401, "UNAUTHORIZED", "경로 조회 토큰이 만료됐어요.")
-    return mock_routes.peek_return_route(route_id), binding.access_token
+    return mock_routes.peek_return_route(route_id), binding.access_token, binding.festival_id
 
 
 def return_route_status(
     route_id: str | None, used_tools: list[dict], *, allow_sync_completion: bool = False,
-) -> tuple[dict | None, str | None]:
+) -> tuple[dict | None, str | None, str | None]:
     failures = [
         tool["error_code"] for tool in used_tools
         if tool.get("tool") in assistant.ROUTE_TOOLS and not tool.get("ok") and tool.get("error_code")
     ]
     if "FORBIDDEN" in failures:
-        return {"status": "forbidden", "code": "FORBIDDEN", "retry_after_s": None}, None
+        return {"status": "forbidden", "code": "FORBIDDEN", "retry_after_s": None}, None, None
     if route_id is None:
         if failures:
-            return {"status": "failed", "code": failures[-1], "retry_after_s": None}, None
-        return None, None
+            return {"status": "failed", "code": failures[-1], "retry_after_s": None}, None, None
+        return None, None, None
 
     try:
-        body, token = _read_return_route(route_id)
+        body, token, festival_id = _read_return_route(route_id)
     except ApiError as error:
         if error.status not in (401, 403, 404):
             raise
         code = "ROUTE_ACCESS_EXPIRED" if error.status == 401 else error.code
-        return {"status": "failed", "code": code, "retry_after_s": None}, None
+        return {"status": "failed", "code": code, "retry_after_s": None}, None, None
 
     status = body["route_status"]
     if status in ("queued", "processing"):
-        return {"status": "pending", "code": None, "retry_after_s": body.get("retry_after_s", 2)}, token
+        return {"status": "pending", "code": None, "retry_after_s": body.get("retry_after_s", 2)}, token, festival_id
     if status == "ready" and body.get("completed_valid_route") is True and any(
         candidate.get("candidate_id") and candidate.get("service_running") is not False
         for candidate in (body.get("route_candidates") or [])
@@ -300,7 +308,7 @@ def return_route_status(
         notice = crowd_decision_notice(body)
         if notice:
             ready["crowd_notice"] = notice
-        return ready, token
+        return ready, token, festival_id
     fallback = {"timed_out": "ROUTE_TIMEOUT", "rejected": "ROUTE_OVERLOADED"}.get(status, "ROUTE_NO_RESULT")
     code = (body.get("error") or {}).get("code") or fallback
     if (allow_sync_completion and code == "ROUTE_SECONDARY_SYNC_ONLY" and
@@ -308,5 +316,7 @@ def return_route_status(
                 and tool.get("route_request_id") == route_id
                 and tool.get("completion_kind") == "kakao_sync_valid" for tool in used_tools)):
         return {"status": "ready", "code": None, "retry_after_s": None,
-                "requery_available": False}, None
-    return {"status": "failed", "code": code, "retry_after_s": None}, token
+                "requery_available": False}, None, festival_id
+    if code == "ROUTE_SECONDARY_SYNC_ONLY":
+        token = None
+    return {"status": "failed", "code": code, "retry_after_s": None}, token, festival_id

@@ -20,6 +20,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { BrandLogo } from "@/components/BrandLogo";
 import { createRouteRequestId, rememberAssistantReturn } from "@/features/routes/return/returnRouteNavigation";
 import { storeRouteAccess } from "@/features/routes/return/api";
+import { rememberChatReturnDestination } from "@/features/routes/return/chatReturnDestination";
 import { FestivalPicker, type SelectedFestival } from "@/features/routes/return/FestivalPicker";
 import { AssistantSources } from "./AssistantSources";
 import {
@@ -31,7 +32,7 @@ import {
 
 type ConversationTurn =
   | { id: number; status: "running"; question: string }
-  | { id: number; status: "succeeded"; question: string; answer: AssistantAnswer }
+  | { id: number; status: "succeeded"; question: string; answer: Pick<AssistantAnswer, "text" | "sources"> }
   | { id: number; status: "failed"; question: string; message: string; routeContext: AssistantRouteContext | null };
 
 const QUICK_QUESTIONS = [
@@ -75,8 +76,7 @@ export function AssistantHub() {
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
   const routeRequestId = useRef<string | undefined>(undefined);
-  const [routeAccess, setRouteAccess] = useState<AssistantAnswer["route"]>();
-  const [returnInput, setReturnInput] = useState<{ festivalId: string; destination: string }>();
+  const [returnAction, setReturnAction] = useState<{ href: string; destination?: string; autoRequest?: { id: string; festivalId: string; destination: string } }>();
   const nextTurnId = useRef(0);
   const composer = useRef<HTMLFormElement | null>(null);
   const pendingReply = useRef<HTMLDivElement | null>(null);
@@ -105,6 +105,11 @@ export function AssistantHub() {
     const message = rawQuestion.trim();
     if (!message || activeRequest.current) return;
 
+    if (routeContext?.destination) {
+      routeRequestId.current = undefined;
+      setReturnAction(undefined);
+    }
+
     const controller = new AbortController();
     const turnId = retryTurnId ?? ++nextTurnId.current;
     activeRequest.current = controller;
@@ -117,6 +122,7 @@ export function AssistantHub() {
 
     const festivalId = selectedFestival?.festival_id ?? festivalIdFromPage();
     try {
+      const festivalId = selectedFestival?.festival_id ?? festivalIdFromPage();
       const answer = await askAssistant(
         message,
         festivalId,
@@ -127,23 +133,32 @@ export function AssistantHub() {
       if (controller.signal.aborted) return;
       conversationAccess.current = answer.conversation;
       const nextRouteId = answer.routeRequestId ?? answer.route?.id;
-      if (routeContext?.destination) {
-        const destinationQuery = routeContext.destination.query?.trim();
-        setReturnInput(festivalId && destinationQuery ? { festivalId, destination: destinationQuery } : undefined);
-      }
-      if (routeContext?.destination || nextRouteId) {
+      const returnDestination = routeContext?.destination?.query ?? answer.inferredDestination;
+      const changedRoute = nextRouteId && nextRouteId !== routeRequestId.current;
+      if (returnDestination || nextRouteId) {
         routeRequestId.current = nextRouteId;
-        setRouteAccess(answer.route);
       }
       if (answer.route) {
         try {
           storeRouteAccess(answer.route);
+          setReturnAction({ href: `/routes/return?${new URLSearchParams({ id: answer.route.id })}` });
         } catch {
-          setRouteAccess(undefined);
+          setReturnAction(undefined);
         }
+      } else if (returnDestination) {
+        const params = new URLSearchParams({ direction: "return" });
+        const returnFestival = answer.routeFestivalId ?? festivalId;
+        if (returnFestival) params.set("festivalId", returnFestival);
+        const autoRequest = nextRouteId && routeContext?.destination && returnFestival
+          ? { id: createRouteRequestId(), festivalId: returnFestival, destination: returnDestination }
+          : undefined;
+        setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination, autoRequest });
+      } else if (changedRoute) {
+        setReturnAction(undefined);
       }
+      const { text, sources } = answer;
       setTurns((current) => current.map((turn) => turn.id === turnId
-        ? { id: turnId, status: "succeeded", question: message, answer }
+        ? { id: turnId, status: "succeeded", question: message, answer: { text, sources } }
         : turn));
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -159,19 +174,6 @@ export function AssistantHub() {
     } finally {
       if (activeRequest.current === controller) activeRequest.current = null;
     }
-  }
-
-  function openAssistantReturn() {
-    if (!returnInput) return;
-    const params = new URLSearchParams({ direction: "return", festivalId: returnInput.festivalId });
-    const id = createRouteRequestId();
-    try {
-      rememberAssistantReturn({ ...returnInput, id });
-      params.set("assistantRequest", id);
-    } catch {
-      // The selected festival can still be opened without tab storage.
-    }
-    router.push(`/routes/return?${params}`);
   }
 
   function chooseExample({ kind, label }: QuickQuestion) {
@@ -202,7 +204,7 @@ export function AssistantHub() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (needsFestival || needsDestination) return;
+    if (needsFestival || needsDestination || activeRequest.current) return;
 
     const query = destination.trim();
     let message = question.trim();
@@ -215,7 +217,7 @@ export function AssistantHub() {
       });
       setDestination("");
     } else {
-      void runQuery(message, quickKind ? null : undefined);
+      void runQuery(question, quickKind ? null : undefined);
     }
     setQuickKind(null);
   }
@@ -305,14 +307,22 @@ export function AssistantHub() {
                   동행 찾기
                 </Link>
                 <Link
-                  href={routeAccess
-                    ? `/routes/return?${new URLSearchParams({ id: routeAccess.id })}`
-                    : "/routes/return?direction=return"}
+                  href={returnAction?.href ?? "/routes/return"}
                   onClick={(event) => {
-                    if (!routeAccess && returnInput && !event.defaultPrevented &&
-                        !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                      event.preventDefault();
-                      openAssistantReturn();
+                    const request = returnAction?.autoRequest;
+                    if (!request || !returnAction || event.defaultPrevented ||
+                        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    try {
+                      rememberAssistantReturn(request);
+                    } catch {
+                      return;
+                    }
+                    event.preventDefault();
+                    router.push(`${returnAction.href}&assistantRequest=${encodeURIComponent(request.id)}`);
+                  }}
+                  onNavigate={() => {
+                    if (returnAction?.destination) {
+                      rememberChatReturnDestination(returnAction.href, returnAction.destination);
                     }
                   }}
                   prefetch={false}
@@ -396,7 +406,10 @@ export function AssistantHub() {
         <input
           ref={questionInput}
           value={question}
-          onChange={(event) => setQuestion(event.target.value)}
+          onChange={(event) => {
+            setQuestion(event.target.value);
+            if (!event.target.value.trim()) setQuickKind(null);
+          }}
           disabled={running}
           maxLength={500}
           aria-label="AI 질문 입력"

@@ -56,10 +56,13 @@ async def submit_run(
     assistant.enforce_rate_limit(request.client.host if request.client else "unknown", access.user_id)
     body = await request.json()
     submit = queue.enqueue if assistant.uses_assistant_db() else mock_assistant.create_run
-    result = await run_in_threadpool(submit, assistant_destination.with_inferred_destination(run), body, access)
+    command = assistant_destination.with_inferred_destination(run)
+    result = await run_in_threadpool(submit, command, body, access)
     if session_created:
         response.set_cookie(
             assistant.ANONYMOUS_COOKIE, access.session, httponly=True, secure=request.url.scheme == "https",
             samesite="lax", max_age=int(assistant.TOKEN_TTL.total_seconds()), path="/api/v1/assistant",
         )
-    return result
+    # Same authorized body on replay yields the same inference without storing it.
+    inferred = command.context.destination if run.context.destination is None else None
+    return {**result, "inferred_destination": inferred.query if inferred else None}

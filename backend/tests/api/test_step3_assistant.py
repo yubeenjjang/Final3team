@@ -101,6 +101,7 @@ def test_R15_running_then_succeeded(client: TestClient) -> None:
         "evidence": [],
         "result": None,
         "route_request_id": None,
+        "route_festival_id": None,
         "route_access_token": None,
         "route": None,
         "error": None,

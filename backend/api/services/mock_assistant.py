@@ -228,14 +228,15 @@ async def get_run(run_id: str, access: assistant.RunAccess) -> dict[str, object]
             **{key: value for key, value in (run.outcome or {}).items() if key != "selected_festival_id"},
         }
         route_id = approved_id or (result.get("route_request_id") if not assistant.uses_assistant_openai() else None)
-        route, token = await run_in_threadpool(
+        route, token, festival_id = await run_in_threadpool(
             return_route_status, route_id, result["used_tools"],
             allow_sync_completion=result["run_status"] == "succeeded",
         )
         result["answer"] = assistant.route_answer(
             result["answer"], route, registered_id or result.get("route_request_id"), result["used_tools"],
         )
-        return {**result, "route_request_id": route_id, "route_access_token": token, "route": route}
+        return {**result, "route_request_id": route_id, "route_access_token": token, "route": route,
+                "route_festival_id": festival_id}
 
 
 def _failed(tool_error: str) -> dict[str, object]:
@@ -252,6 +253,12 @@ async def complete_run(
     if "실패" in request.message:
         return _failed("TOOL_TIMEOUT")
     wants_route = any(keyword in request.message for keyword in ("귀가", "돌아가", "가는 길"))
+    if not wants_route and request.context.destination is not None and "목적지" in request.message:
+        from agents.conversation_memory import ConversationMemory
+        from agents.user_handoff import prepare_user_handoff
+
+        intent = prepare_user_handoff(request.message, ConversationMemory())
+        wants_route = intent is not None and intent.intent == "route"
     route_id = request.context.route_request_id
     if wants_route and (route_id or not in_process_routes):
         return {

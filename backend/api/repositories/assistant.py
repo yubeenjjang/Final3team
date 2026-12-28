@@ -182,12 +182,12 @@ def _read_run_route(row):
     from api.services.assistant_internal import registered_return_id, return_route_status
 
     if row["run_kind"] != "chat" or row["purged_at"] is not None:
-        return None, None, None
+        return None, None, None, None
     route_id = row["route_request_id"] or registered_return_id(row["run_id"]) or row["context_route_id"]
-    status, token = return_route_status(
+    status, token, festival_id = return_route_status(
         route_id, row["used_tools"], allow_sync_completion=row["run_status"] == "succeeded",
     )
-    return route_id, status, token
+    return route_id, status, token, festival_id
 
 
 def _read_anonymous(run_id: str, access: assistant.RunAccess) -> dict[str, object]:
@@ -222,5 +222,6 @@ async def read(
                 raise assistant.forbidden()
             raise assistant.not_found()
 
-    route_id, route, token = await run_in_threadpool(_read_run_route, row)
-    return assistant.run_payload(row, route_id=route_id, route=route, route_token=token if include_route_token else None)
+    route_id, route, token, festival_id = await run_in_threadpool(_read_run_route, row)
+    return assistant.run_payload(row, route_id=route_id, route=route, route_festival_id=festival_id,
+                                 route_token=token if include_route_token else None)

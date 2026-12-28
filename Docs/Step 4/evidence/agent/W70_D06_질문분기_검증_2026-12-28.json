@@ -1,0 +1,31 @@
+{
+  "date_kst": "2026-12-28",
+  "base_main": "149cc7e0befa5c650543729d481f62f37c3d2cbe",
+  "branch": "dayoung-w70-d06",
+  "source_state": "one product file and the added test file before commit",
+  "new_regression_cases": 15,
+  "before": {
+    "failed": 10,
+    "passed": 5
+  },
+  "agent_security": {
+    "passed": 1061,
+    "skipped": 8,
+    "subtests_passed": 39
+  },
+  "security_and_mock_api": {
+    "passed": 262,
+    "skipped": 6,
+    "note": "explicit GIT_DIR mapping for the Windows-created worktree; no DB fixture required"
+  },
+  "system_prompt_sha256": "a399cf31a235f213c9d592472b31a1ac8f6ed5ca8124734be730ef407181db8d",
+  "prompt_unchanged": true,
+  "live_model_calls": 0,
+  "aws_calls": 0,
+  "external_api_calls": 0,
+  "d07_implemented": false,
+  "source_sha256_lf": {
+    "backend/agents/user_handoff.py": "0233344d60b01ff120b584dc699651beec96305ab9e855292ad11f59ded0924a",
+    "backend/tests/agents/test_w70_d06_dispatch.py": "59a78e3569607219d8b76442c981356ae102b9417e42d4271848a05aa9e2420e"
+  }
+}

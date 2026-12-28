@@ -201,6 +201,7 @@ def test_real_memory_acceptance_replays_after_destination_is_deleted(client, mon
     ("async_unavailable", "failed", "ROUTE_UPSTREAM_ERROR"),
     ("async_timeout", "failed", "ROUTE_TIMEOUT"),
     ("async_no_result", "failed", "ROUTE_NO_RESULT"),
+    ("async_secondary_sync_only", "failed", "ROUTE_SECONDARY_SYNC_ONLY"),
 ])
 def test_a06_route_status_follows_a05_without_advancing_mock_processing(
     client, monkeypatch, scenario, final_status, code,
@@ -219,6 +220,7 @@ def test_a06_route_status_follows_a05_without_advancing_mock_processing(
     assert pending["route"] == {"status": "pending", "code": None, "retry_after_s": 2}
     assert pending["answer"] == assistant.ROUTE_PENDING_ANSWER
     assert pending["route_request_id"] == route_id
+    assert pending["route_festival_id"] == "fst_000001"
     assert mock_store.route_requests[route_id].status == "queued"
     assert len(mock_store.route_requests) == 1
     route_token = pending["route_access_token"]
@@ -228,12 +230,20 @@ def test_a06_route_status_follows_a05_without_advancing_mock_processing(
         assert client.get(registered.json()["status_url"], headers={"X-Route-Access-Token": route_token}).status_code == 200
     completed = client.get(run["status_url"], headers=access).json()
     assert completed["route"] == {"status": final_status, "code": code, "retry_after_s": None}
-    assert completed["answer"] == (assistant.ROUTE_ANSWER if final_status == "ready" else assistant.ROUTE_CHECK_ANSWER)
+    assert completed["route_request_id"] == route_id
+    assert completed["route_festival_id"] == "fst_000001"
+    if code == "ROUTE_SECONDARY_SYNC_ONLY":
+        assert "새 귀가 경로" in completed["answer"]
+        assert completed["route_access_token"] is None
+    else:
+        assert completed["answer"] == (assistant.ROUTE_ANSWER if final_status == "ready" else assistant.ROUTE_CHECK_ANSWER)
+        assert completed["route_access_token"] == route_token
     mock_store.route_requests[route_id].submitted_at -= TOKEN_TTL
     expired = client.get(run["status_url"], headers=access).json()
     assert expired["route"] == {"status": "failed", "code": "ROUTE_ACCESS_EXPIRED", "retry_after_s": None}
     assert expired["answer"] == assistant.ROUTE_EXPIRED_ANSWER
     assert expired["route_access_token"] is None
+    assert expired["route_festival_id"] is None
 
 
 def test_a06_ready_route_without_displayable_candidates_is_failed(client, monkeypatch):
@@ -264,6 +274,7 @@ def test_a06_route_forbidden_tool_result_is_reflected_in_status(client, monkeypa
     assert result["route"] == {"status": "forbidden", "code": "FORBIDDEN", "retry_after_s": None}
     assert result["answer"] == assistant.ROUTE_FORBIDDEN_ANSWER
     assert result["route_access_token"] is None
+    assert result["route_festival_id"] is None
 
 
 @pytest.mark.parametrize("status", ["ready", "clarification_needed"])
@@ -281,7 +292,7 @@ def test_a06_route_context_preserves_masked_non_route_answer(client, monkeypatch
         "run_status": "succeeded", "answer": answer,
         "route_request_id": route_id if status == "clarification_needed" else None,
     })
-    monkeypatch.setattr(assistant_internal, "return_route_status", lambda *_, **__: ({"status": status}, None))
+    monkeypatch.setattr(assistant_internal, "return_route_status", lambda *_, **__: ({"status": status}, None, None))
     run, access = _start_memory_run(
         client, "context-only-answer", context={"route_request_id": route_id},
         headers={"X-Route-Access-Token": route["route_access_token"]},
@@ -988,7 +999,7 @@ def test_scoped_supervisor_and_final_a06_preserve_verified_historical_scope(clie
     assert response.status_code == 202
     registered_id = response.json()["route_request_id"]
     body["route_request_id"] = registered_id
-    monkeypatch.setattr(assistant_internal, "_read_return_route", lambda _: (body, "test-token"))
+    monkeypatch.setattr(assistant_internal, "_read_return_route", lambda _: (body, "test-token", None))
     ready = client.get(run["status_url"], headers=access).json()
     assert ready["run_status"] == "succeeded"
     assert "과거 지하철 통계 기준 2번 경로" in ready["answer"]

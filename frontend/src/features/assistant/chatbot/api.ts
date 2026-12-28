@@ -12,6 +12,7 @@ interface AssistantSubmission {
   run_id: string;
   conversation_id: string;
   run_access_token: string;
+  inferred_destination?: unknown;
 }
 
 interface AssistantRun {
@@ -22,6 +23,7 @@ interface AssistantRun {
   message?: string;
   route_request_id?: string | null;
   route_access_token?: string | null;
+  route_festival_id?: unknown;
   evidence?: unknown;
   error?: { message?: string } | null;
 }
@@ -149,6 +151,8 @@ export interface AssistantAnswer {
   text: string;
   route?: RouteAccess;
   routeRequestId?: string;
+  inferredDestination?: string;
+  routeFestivalId?: string;
   sources?: AssistantSource[];
   conversation: AssistantConversation;
 }
@@ -196,7 +200,7 @@ export async function askAssistant(
     conversation_id: conversation?.id,
     context: festivalId || routeContext ? { festival_id: festivalId, ...routeContext } : undefined,
   };
-  const { run_id, conversation_id, run_access_token } = await apiPost<AssistantSubmission>(
+  const { run_id, conversation_id, run_access_token, inferred_destination } = await apiPost<AssistantSubmission>(
     "/assistant/query", request, {
       headers: conversation
         ? { "X-Run-Access-Token": conversation.accessToken }
@@ -205,6 +209,7 @@ export async function askAssistant(
       timeoutMs: 10_000,
     },
   );
+  const inferredDestination = typeof inferred_destination === "string" ? inferred_destination.trim() : "";
 
   // The assistant worker may spend up to 30 seconds on one model/tool attempt.
   // Keep polling long enough for a real LLM response instead of failing after 10 seconds.
@@ -227,6 +232,11 @@ export async function askAssistant(
         route: run.route_request_id && run.route_access_token
           ? { id: run.route_request_id, token: run.route_access_token }
           : undefined,
+        inferredDestination: inferredDestination && [...inferredDestination].length <= 100
+          && !inferredDestination.includes("\0") && !/[\uD800-\uDFFF]/u.test(inferredDestination)
+          ? inferredDestination : undefined,
+        routeFestivalId: typeof run.route_festival_id === "string" && /^fst_[0-9A-Za-z]{6,26}$/.test(run.route_festival_id)
+          ? run.route_festival_id : undefined,
         sources: readSources(run.evidence),
         conversation: { id: conversation_id, accessToken: run_access_token },
       };

@@ -78,7 +78,11 @@ class SupervisorAgent:
 
         if request.intent == "route":
             if not request.destination:
-                return SupervisorResult("clarification_needed", "돌아갈 목적지를 알려주세요.", memory)
+                return SupervisorResult(
+                    "clarification_needed",
+                    "돌아갈 목적지를 알려주세요. 아래 '귀가 목적지' 칸에 역이나 장소 이름을 입력해도 돼요.",
+                    memory,
+                )
             result = self.route.request(RouteRequest(
                 festival_id=festival_id, destination=request.destination,
                 travel_mode=request.travel_mode,
