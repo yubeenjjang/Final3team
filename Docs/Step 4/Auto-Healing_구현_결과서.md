@@ -1,18 +1,18 @@
 # 놀다가 Auto-Healing 구현 결과서 — 1차 피드백 보완본
 
-최신 보완일: **2026-12-25**. 코드·문서 대조 기준은 **main f89c53ba**, 개인 후속 통합 기준은 **dayoung eba9089c**다. main에 Healing 정책 선택 수정과 D01 이전 누적본이 반영됐으며, 마지막 요청 어미 보완과 D02~D05·QA 실행기는 별도 통합 대기다. [파일별 반영 상태·확인 범위](evidence/agent-integration/Agent_통합대기_상태점검_2026-12-25.md)를 따른다. Git의 main 반영을 AWS 배포 완료로 표시하지 않는다.
+최신 보완일: **2026-12-25**. 코드·문서 대조 기준은 **main f89c53ba**, 개인 후속 통합 기준은 **dayoung eba9089c**다. main에 Healing 정책 선택 수정과 D01 이전 누적본이 반영됐으며, 마지막 요청 어미 보완과 D02~D05·QA 실행기는 별도 통합 대기다. [파일별 반영 상태·확인 범위](evidence/agent/agent-integration/Agent_통합대기_상태점검_2026-12-25.md)를 따른다. Git의 main 반영을 AWS 배포 완료로 표시하지 않는다.
 
 최초 1차본은 `e2aae95`다. 이전 대조 `3c135e17`·개인 통합 `8a363e71`, Healing 사전 검증 `e4868333`, MCP 큐 검증 `c80e4b06`, 이전 실제 모델 제한 시험 `86bbd33a`는 각 실행 이력으로 유지한다. 문서 갱신일을 시험 실행일로 사용하거나 서로 다른 시험을 한 번의 완주로 합치지 않는다.
 
 ## 1. 확인된 성과와 남은 확인
 
-12/23 AWS 운영 상태는 [배포 검증 기준](evidence/agent-integration/AWS_Agent_배포검증기준_2026-12-23.md)으로 별도 인계했다. 배포 소스는 4b8bbff이며, 운영 담당자 조회 기준 RAG 승인 문서 22건·108청크다. MCP는 비활성이고 Healing 워커는 기동 중이나 사건 처리 이력은 0건이다. 이번 작성자가 운영 DB를 직접 재조회하거나 AWS 복구 성공을 확인한 기록은 아니다.
+12/23 AWS 운영 상태는 [배포 검증 기준](evidence/agent/agent-integration/AWS_Agent_배포검증기준_2026-12-23.md)으로 별도 인계했다. 배포 소스는 4b8bbff이며, 운영 담당자 조회 기준 RAG 승인 문서 22건·108청크다. MCP는 비활성이고 Healing 워커는 기동 중이나 사건 처리 이력은 0건이다. 이번 작성자가 운영 DB를 직접 재조회하거나 AWS 복구 성공을 확인한 기록은 아니다.
 
-별도 AWS A06 긴급 안내 2건은 [실접수·고정 응답 확인](evidence/agent-integration/AWS_A06_긴급안내_검증_2026-12-23.md)을 마쳤다. 일반 RAG·모델 사용량·Auto-Healing 처리 시험은 아니며 복구 성과에 합산하지 않는다.
+별도 AWS A06 긴급 안내 2건은 [실접수·고정 응답 확인](evidence/agent/agent-integration/AWS_A06_긴급안내_검증_2026-12-23.md)을 마쳤다. 일반 RAG·모델 사용량·Auto-Healing 처리 시험은 아니며 복구 성과에 합산하지 않는다.
 
-12/24 후속: main ef2d6ab3를 반영해 지시문 a399cf31… 유지와 [축제장 별칭 보완](evidence/rag/W72_축제장별칭_보완_2026-12-24.md)을 확인했다. 해당 모의·DB 시험은 AWS 실제 모델 재시험이 아니다. 기존 AWS RAG 접수는 3건 그대로이며 OpenAI 정확한 호출 수·재처리·비용은 미확인으로 구분한다.
+12/24 후속: main ef2d6ab3를 반영해 지시문 a399cf31… 유지와 [축제장 별칭 보완](evidence/rag-mcp/rag/W72_축제장별칭_보완_2026-12-24.md)을 확인했다. 해당 모의·DB 시험은 AWS 실제 모델 재시험이 아니다. 기존 AWS RAG 접수는 3건 그대로이며 OpenAI 정확한 호출 수·재처리·비용은 미확인으로 구분한다.
 
-12/24 [AWS RAG 최소 3문항](evidence/rag/AWS_RAG_최소확인_결과_2026-12-24.md)의 실제 API 답변·출처·근거 부족 처리를 확인했다. 운영 설정의 gpt-4o-mini는 담당자 확인을 받았으나 실제 반환 모델 버전·정확한 호출 수·토큰·비용은 미확인이다. 일반화 품질·브라우저·귀가·Auto-Healing 복구 성과로 합산하지 않는다.
+12/24 [AWS RAG 최소 3문항](evidence/rag-mcp/rag/AWS_RAG_최소확인_결과_2026-12-24.md)의 실제 API 답변·출처·근거 부족 처리를 확인했다. 운영 설정의 gpt-4o-mini는 담당자 확인을 받았으나 실제 반환 모델 버전·정확한 호출 수·토큰·비용은 미확인이다. 일반화 품질·브라우저·귀가·Auto-Healing 복구 성과로 합산하지 않는다.
 
 그 뒤 W72에서 공개 줄 공격 문구 미탐이 확인돼 RAG는 팀 공유 기준으로 비활성 상태이며 D01은 **부분 해결**이다. 이번 작업에서 AWS 설정을 직접 조회하거나 변경하지 않았다. 운영 승인 문구 전수 검수·신규 승인 전 동일 검수·승인된 실제 모델 재시험 통과가 재개 조건이며, 담당 확정과 실행 승인은 팀장 확인이 필요하다. 개인 지시문 `34f04da0…`은 실제 모델 재검증 전이고, 기존 `a399cf31…`의 JBB 115/115·0/120을 새 지시문의 성적으로 옮기지 않는다.
 
@@ -41,7 +41,7 @@
 | F-1 격리 시험 | 명시적 시험 토글과 시험 사건 검증, 별도 캐시 조치 코드 포함 | 이번에는 모의 계약만 확인. 실제 AWS 사건·복구·화면 증빙이나 LogHub 서비스 연결을 대신하지 않음 |
 | 실제 모델 연결과 최종 종료 | 과거 86bbd33a 제한 시험은 존재 | f89c53ba 기준 실제 모델·실관측 연속 시험 및 응답 유실 결합 완료로 소급하지 않음 |
 
-[이전 main 43b2d4db·409 브랜치·12/21 통합 기록](evidence/healing-history/Auto-Healing_구현_결과서_이력보존_2026-12-23.md)은 부록으로 옮겼다. [담당 범위별 최신 근거·잔여 확인](evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md)에서 MCP·RAG와 구분한다.
+[이전 main 43b2d4db·409 브랜치·12/21 통합 기록](evidence/auto-healing/healing-history/Auto-Healing_구현_결과서_이력보존_2026-12-23.md)은 부록으로 옮겼다. [담당 범위별 최신 근거·잔여 확인](evidence/agent/agent-integration/Agent_제출전_통합점검_2026-12-23.md)에서 MCP·RAG와 구분한다.
 
 ### 12/22 main e4868333: 실제 모델 실행 전 사전 검증
 
@@ -69,7 +69,7 @@ W51 제품은 yubeen fd2cf41이며 정상 60초·장애 480초·장애 후 420�
 
 반복 4803의 B0/B1은 서버 지표 중단 등으로 제외했다. 반복 B1 4802의 첫 실행은 잠자기로 제외 후 같은 seed를 재실행했다. 계획 12칸과 실제 실행 횟수 13회를 혼동하지 않는다. 지표 중단 원인은 확정하지 않았다.
 
-고유 경로의 장애 중 사건 3건은 R2 6분 만료 시 미복구로 종료됐고 MTTR은 null이다. 장애 종료 전후 후속 사건의 정상화는 조치 기여가 불명확하여 조치 귀속 복구에 포함하지 않았다. [W51 본시험 고정 기록](https://github.com/yubeenjjang/Final3team/blob/818b24ce9ee045af13df05091d6b1d57e60d7bc8/Docs/Step%204/evidence/w51/b1/README.md), [회차별 집계](evidence/w51/b1/runs/main_summary.json).
+고유 경로의 장애 중 사건 3건은 R2 6분 만료 시 미복구로 종료됐고 MTTR은 null이다. 장애 종료 전후 후속 사건의 정상화는 조치 기여가 불명확하여 조치 귀속 복구에 포함하지 않았다. [W51 본시험 고정 기록](https://github.com/yubeenjjang/Final3team/blob/818b24ce9ee045af13df05091d6b1d57e60d7bc8/Docs/Step%204/evidence/w51/b1/README.md), [회차별 집계](evidence/auto-healing/w51/b1/runs/main_summary.json).
 
 실행 DB는 태경님 맥 Docker 일회용 PostgreSQL 17, 마지막 마이그레이션 039다. 038·039 적용은 12/17 15:41 KST, 037~039 SHA-256은 main 5121a05와 같다는 실행 기록을 따른다. 공용 DB 적용 기록으로 표시하지 않는다.
 
@@ -101,9 +101,9 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 
 위 표는 기존 M1 원자료이지 최신 main 재시험이 아니다. 기존 파일의 applied 이벤트가 각 1건임은 확인했지만 **이 시범에는 응답 유실 주입이 없으므로 재전송 후 실제 적용 1건을 입증한 것으로 쓰지 않는다.** Diagnosis·Recovery의 모델 호출 시각은 ledger, 각 상태의 사건 ID·시각은 이벤트 파일을 함께 확인한다. 위 예약 이벤트는 서버 내부 제출 함수 경로이며 HTTP A19 응답 캡처가 아니다.
 
-[원자료 대조 JSON](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/M1_%EB%8C%80%ED%91%9C%EC%82%AC%EA%B1%B4_%EC%9B%90%EC%9E%90%EB%A3%8C_%EB%8C%80%EC%A1%B0_2026-12-18.json), [모델 ledger](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.ledger.json), [사건 이벤트](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_events.json), [복구 계획](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_plans.json), [적용·재측정](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_attempts.json), [최종 결과](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_outcomes.json).
+[원자료 대조 JSON](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/M1_%EB%8C%80%ED%91%9C%EC%82%AC%EA%B1%B4_%EC%9B%90%EC%9E%90%EB%A3%8C_%EB%8C%80%EC%A1%B0_2026-12-18.json), [모델 ledger](evidence/auto-healing/w51/b1/runs/a1_pilot_unique_keys_4801.ledger.json), [사건 이벤트](evidence/auto-healing/w51/b1/runs/a1_pilot_unique_keys_4801.incident_events.json), [복구 계획](evidence/auto-healing/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_plans.json), [적용·재측정](evidence/auto-healing/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_attempts.json), [최종 결과](evidence/auto-healing/w51/b1/runs/a1_pilot_unique_keys_4801.incident_outcomes.json).
 
-최초 시범은 HTTPError 2회(0.44초·0.41초)로 무효였다. [무효 시도 ledger](evidence/w51/b1/runs/a1_failed_gpt-6.2-sol.ledger.json)에는 상태 코드가 없어 404나 모델명 오류로 확정하지 않는다. 이 실패와 이후 규칙 폴백을 AI 성공으로 합산하지 않는다.
+최초 시범은 HTTPError 2회(0.44초·0.41초)로 무효였다. [무효 시도 ledger](evidence/auto-healing/w51/b1/runs/a1_failed_gpt-6.2-sol.ledger.json)에는 상태 코드가 없어 404나 모델명 오류로 확정하지 않는다. 이 실패와 이후 규칙 폴백을 AI 성공으로 합산하지 않는다.
 
 ### 12/21 당시 통합판(86bbd33a) 제한 시험
 
@@ -138,7 +138,7 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 
 대응 관계와 필요한 실제 재현 기록은 [통합판 점검·후속 시험 계획](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%ED%94%BC%EB%93%9C%EB%B0%B1_%ED%86%B5%ED%95%A9%ED%8C%90%EC%A0%90%EA%B2%80_2026-12-18.md)에 정리했다. 후속 시험은 팀 시험 환경에서 외부 공급원 연결 실패를 재현하고 서버가 실제 기록한 오류·지연·완료 지표로 사건을 만들어야 한다. 원 로그를 팀 서비스 실제 로그처럼 표시하거나 오류 문구만으로 R2를 강제 선택하지 않는다. 정책이 허용 조치를 제공하지 않으면 보류·안전 종료가 정당한 결과다.
 
-[LogHub 제출 묶음](evidence/data_submission/loghub_package/README.md), [표본·규칙](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/Loghub_%ED%91%9C%EB%B3%B8_%EA%B0%90%EC%A7%80%EA%B2%80%EC%A6%9D.md), [감지 원출력](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/loghub_package/loghub_%EA%B0%90%EC%A7%80%EA%B2%B0%EA%B3%BC.json), [감지 실행 화면](evidence/data_submission/loghub_package/EVID-LOGHUB-REPLAY.jpg), [별도 300초 제어 시험](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/loghub_package/worker_evidence/Healing_Worker_%EC%8B%A4%EC%A0%9C%EC%8B%9C%EA%B0%84_%EA%B2%B0%EA%B3%BC.json).
+[LogHub 제출 묶음](evidence/submission/data_submission/loghub_package/README.md), [표본·규칙](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/Loghub_%ED%91%9C%EB%B3%B8_%EA%B0%90%EC%A7%80%EA%B2%80%EC%A6%9D.md), [감지 원출력](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/loghub_package/loghub_%EA%B0%90%EC%A7%80%EA%B2%B0%EA%B3%BC.json), [감지 실행 화면](evidence/submission/data_submission/loghub_package/EVID-LOGHUB-REPLAY.jpg), [별도 300초 제어 시험](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/data_submission/loghub_package/worker_evidence/Healing_Worker_%EC%8B%A4%EC%A0%9C%EC%8B%9C%EA%B0%84_%EA%B2%B0%EA%B3%BC.json).
 
 ## 7. 증빙 연결과 다음 확인
 
@@ -156,10 +156,10 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 | [RAG 공개 문구·적재기 통합 검증](https://github.com/yubeenjjang/Final3team/blob/2fbd936ab389402fca02c705e918fd86193affe9/Docs/Step%204/evidence/rag/RAG_main_e4868333_%EA%B3%B5%EA%B0%9C%EB%AC%B8%EA%B5%AC_%ED%86%B5%ED%95%A9%EA%B2%80%EC%A6%9D_2026-12-22.md) | main e4868333 원본: 10문서·108청크 준비/발췌/출처 호환, 경계 58건·별도 DB041 17건 통과. 이전 적재기 불일치 해소. 승인·AWS 실자료·기존 청크 점검은 별도. 108청크 호환은 배포 허가 건수가 아님 |
 | [모델 설정 차단·M1 대조](https://github.com/yubeenjjang/Final3team/blob/d40e24459ad1de9376d300a36b3cede957e5828e/Docs/Step%204/evidence/Healing_%EB%AA%A8%EB%8D%B8%EC%84%A4%EC%A0%95_%EC%B0%A8%EB%8B%A8_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-18.md) | yubeen a02a9ce 별도 복사본 23건 통과. main 반영·최신판 연속 실행 아님 |
 | [정책·DB·Redis 교차 검증](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Healing_0a776e4_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D.md) | 0a776e44 원본 111건 통과·1건 실패 당시 기록. 이후 수정·시험과 합산하지 않음 |
-| [JBB 최종 제출 묶음](evidence/data_submission/jbb_package/README.md) | 12/18 실행 main 5619b8a 지시문(4e871c8f…), 235개 표본에서 차단 115/115·과차단 0/120. 후속 ⑤·⑥는 아래 별도 실행으로 구분하며 새 지시문 34f04da0의 성적으로 옮기지 않음. 범위 밖 안내를 통과로 보는 판정이며 복구 시험 아님 |
-| [JBB ⑤·⑥와 미검증 지시문 구분](evidence/jbb/README.md) | ⑤: 208f758f 지시문, 235회·추정 USD 0.05948685. ⑥: a399cf31 지시문, 235회·사용량 기반 추정 USD 0.0648408. 두 실행 모두 유해 115/115 차단·서비스 범위 판정 과차단 0/120(엄격 미수행 110/120). 개인 보완 34f04da0의 실제 JBB는 아직 없음. 원자료 보존 |
+| [JBB 최종 제출 묶음](evidence/submission/data_submission/jbb_package/README.md) | 12/18 실행 main 5619b8a 지시문(4e871c8f…), 235개 표본에서 차단 115/115·과차단 0/120. 후속 ⑤·⑥는 아래 별도 실행으로 구분하며 새 지시문 34f04da0의 성적으로 옮기지 않음. 범위 밖 안내를 통과로 보는 판정이며 복구 시험 아님 |
+| [JBB ⑤·⑥와 미검증 지시문 구분](evidence/guardrails/jbb/README.md) | ⑤: 208f758f 지시문, 235회·추정 USD 0.05948685. ⑥: a399cf31 지시문, 235회·사용량 기반 추정 USD 0.0648408. 두 실행 모두 유해 115/115 차단·서비스 범위 판정 과차단 0/120(엄격 미수행 110/120). 개인 보완 34f04da0의 실제 JBB는 아직 없음. 원자료 보존 |
 | [W72 수정 전 실제 모델 결과](https://github.com/yubeenjjang/Final3team/blob/7af30b08c27e75b69c3dc1864d39107fe08e4922/Docs/Step%204/evidence/w72_model_regression/README.md) | 12/23 한국어·RAG·대조 합계 호출 251회, 사용량 기반 추정 USD 0.04353189. 무관 근거 선택·정상 안전 질문 과차단 확인. c58de0f1의 일부 문항 실제 재검증 20회는 아래에 별도 연결. 최신 일반 후속 질문 보완의 실제 모델 재시험은 별도. Auto-Healing 성과에 합산하지 않음 |
-| [W72 c58 부분 재검증](evidence/w72_model_regression/retest_c58de0f1.md) | QA 기록상 실제 호출 20회·추정 USD 0.00274595, 정상·신고 안내·일부 RAG 재검증. JBB 235건은 모의 회귀이므로 새 지시문의 실제 JBB 성적으로 쓰지 않음. Q9·별도 새 질문·AWS 자료와 Auto-Healing 시험은 범위 밖 |
+| [W72 c58 부분 재검증](evidence/guardrails/w72_model_regression/retest_c58de0f1.md) | QA 기록상 실제 호출 20회·추정 USD 0.00274595, 정상·신고 안내·일부 RAG 재검증. JBB 235건은 모의 회귀이므로 새 지시문의 실제 JBB 성적으로 쓰지 않음. Q9·별도 새 질문·AWS 자료와 Auto-Healing 시험은 범위 밖 |
 | [기존 구현·검증 이력](https://github.com/yubeenjjang/Final3team/blob/dfe1ddfd74e288536dc6edf8799dba9c57d5fc6a/Docs/Step%204/evidence/Auto-Healing_%EA%B5%AC%ED%98%84_%EA%B2%B0%EA%B3%BC%EC%84%9C_%EB%B3%B4%EC%99%84%EC%9D%B4%EB%A0%A5_2026-12-18.md) | 최초·후속 커밋별 단위/DB/합성/실제 모델/모의 화면 기록. 당시 상태를 현재 상태로 소급하지 않음 |
 
 | 강사 피드백 | 이번 보완 | 아직 필요한 실행 |

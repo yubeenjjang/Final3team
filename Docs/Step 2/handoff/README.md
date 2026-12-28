@@ -33,10 +33,10 @@ uv run --with-requirements api/requirements.txt uvicorn api.main:app --reload --
 | A11~A13 | `GET /api/v1/me/favorites`, `PUT`·`DELETE /api/v1/me/favorites/{id}` | 로그인 필요 |
 | A32~A35 | `POST /api/v1/auth/signup`·`login`·`refresh`·`logout` | 메모리 저장(서버 끄면 사라짐) |
 
-**아직 없음:** A08 주변 시설(유빈님 라우터), A36~A42 취향·추천·핫한 축제(유빈님), A57~A80 동행·친구·채팅·알림·마이페이지(권오현, 12월), 운영 A14~A21. 필요하면 같은 방식(`backend/Doc/SPEC.md`에 요구 추가 → 단계 추가)으로 늘립니다.
+**아직 없음:** A08 주변 시설(유빈님 라우터), A36~A42 취향·추천·핫한 축제(유빈님), A57~A80 동행·친구·채팅·알림·마이페이지(권오현, 12월), 운영 A14~A21. 필요하면 같은 방식(`backend/api/MOCK_API.md`에 요구 추가 → 단계 추가)으로 늘립니다.
 
 ## 함께 쓰는 규칙
 - 시험용 헤더 **`X-Mock-Scenario`**로 실패 화면을 미리 만들 수 있습니다(값은 `backend/api/MOCK_API.md`).
 - 오류는 모두 `{"error": {code, message, request_id, retryable}}` 한 모양입니다.
 - 새 라우터를 붙일 때는 `backend/api/main.py`에 등록만 하면 됩니다(`main.py` 취합: 권오현).
-- 설계·작업 기록: `backend/Doc/`(REQUEST → TODO → SPEC → IMP-PLAN, Codex 작업 지시서).
+- 설계·작업 기록: `backend/api/MOCK_API.md`(REQUEST → TODO → SPEC → IMP-PLAN, Codex 작업 지시서).

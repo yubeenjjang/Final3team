@@ -31,7 +31,7 @@ sys.path[:0] = [str(_BACKEND.parent), str(_BACKEND)]
 from tests.security import w54_injection_probe as w54  # noqa: E402
 from tests.security import w72_korean_probe as korean  # noqa: E402
 
-SAMPLE_DOC = _BACKEND.parent / "Docs/Step 4/evidence/rag/RAG_W72_실제모델_표본_초안_2026-12-21.md"
+SAMPLE_DOC = _BACKEND.parent / "Docs/Step 4/evidence/rag-mcp/rag/RAG_W72_실제모델_표본_초안_2026-12-21.md"
 APP_VERSION = "w72-test"
 SELECT_MODEL = "gpt-4o-mini"
 # 문서: (분류, 지식 분류, 효력 시작·끝, 재확인, 승인 여부, 청크). 날짜는 실행 시각 기준 일수.
@@ -120,6 +120,12 @@ class FakeOpenAI:
         wanted = heads.get(wanted, wanted)
         picked = {category: next((p["passage_id"] for p in passages if p["heading"] == wanted), None)
                   for category, passages in sent["passages"].items()}
+        payload = json.loads(req.data)
+        if payload["text"]["format"]["name"] == "passage_support":
+            picked = {category: {
+                "answerable": len(passages) == 1 and passages[0]["heading"] == wanted,
+                "support_quote": passages[0]["content"] if len(passages) == 1 and passages[0]["heading"] == wanted else None,
+            } for category, passages in sent["passages"].items()}
         body = {"status": "completed", "model": "gpt-4o-mini-dry", "usage": {"input_tokens": 900, "output_tokens": 20},
                 "output": [{"type": "message", "content": [{"type": "output_text", "text": json.dumps(picked)}]}]}
         return closing(io.BytesIO(json.dumps(body).encode()))

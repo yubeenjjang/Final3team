@@ -27,7 +27,7 @@ docker compose --env-file .env -f infra/deployment/compose.yaml up -d --build
 curl http://127.0.0.1:8000/api/v1/health
 ```
 - 축제 목록을 DB에서 읽으려면 `.env`에 `FESTIVAL_DATA=db`
-- 교통 돌발 마커의 서울 실데이터는 `.env`에 `TRAFFIC_INCIDENT_PROVIDER=real`과 `SEOUL_OPEN_API_KEY`를 설정하면 TOPIS `AccInfo`로 조회한다. 경찰청 공급원이 승인된 뒤에는 `POLICE_INCIDENT_API_URL`에 정확한 `https://apis.data.go.kr/...` 오퍼레이션 주소를 설정해 전국 조회를 추가한다. 키가 없는 지역은 `SOURCE_NOT_CONFIGURED` 상태로 응답하며 지도에 사건을 표시하지 않는다. 공급원 호출 확인 절차는 [info2 실행 계획](../../backend/Doc/info2/IMP-PLAN.md)에 있다.
+- 교통 돌발 마커의 서울 실데이터는 `.env`에 `TRAFFIC_INCIDENT_PROVIDER=real`과 `SEOUL_OPEN_API_KEY`를 설정하면 TOPIS `AccInfo`로 조회한다. 현행 전국 조회는 A28의 UTIC 백그라운드 갱신을 사용한다. 공공데이터포털 경찰청 오퍼레이션은 승인된 주소가 확보될 때까지 사용하지 않는다. 공급원 확인 근거는 [교통돌발·방문예측 공급원 검증](../../Docs/Step%202/evidence/api-db/교통돌발_방문예측_공급원_확인.md)에 있다.
 - 정기 수집은 기본 기동에 포함하지 않는다. 공급원 키를 설정한 뒤 `docker compose --env-file .env -f infra/deployment/compose.yaml --profile scheduled up -d --build`로 `scheduler`를 켠다. 매시간 한국 시각 회차를 확인하고 축제 수집은 06:00 이후 하루 한 번 실행한다. 성공 회차는 DB에 기록되어 재시작해도 중복 실행하지 않으며, 실패 회차는 다음 실행 때 다시 시도한다. 서울시 2차 수집은 `SEOUL_CULTURE_ENABLED=true`와 `SEOUL_OPEN_API_KEY`를 설정한 경우에만 실행한다.
 - 정기 실행 결과: `docker compose --env-file .env -f infra/deployment/compose.yaml logs scheduler`. `status=ok`는 실행, `status=already_done`은 같은 회차 건너뜀, `status=error`는 실패 후 재시도 대상이다. 공급원 목록에서 사라진 행은 취소로 단정하지 않고 공개 보류·관리자 검토로 보낸다.
 - 끄기: `docker compose --env-file .env -f infra/deployment/compose.yaml down` (DB까지 지우려면 `down -v`)
@@ -55,7 +55,7 @@ curl http://127.0.0.1:8000/api/v1/health
 6. **7일 백업**: `Docs/Step 2/db/backup_long_term.sh`의 경로 본문 제외 규칙으로 KST 06:30 S3 논리 백업을 계획했다. 작업 등록·복원 시험은 아직이다.
 
 ## 참고
-- **11/25 최신 `yubeen` 재검증:** 별도 Compose 프로젝트에서 001~028 적용·재기동 시 전부 건너뜀, API healthy, `/health` 200(`db=ok`), 빈 시험 DB의 축제 목록 200(`is_mock=false`, 0건), 시험 비밀값의 이미지·히스토리·로그 노출 0건. [검증 기록](../../backend/Doc/w64/VERIFY-2026-11-25.md).
+- **11/25 최신 `yubeen` 재검증:** 별도 Compose 프로젝트에서 001~028 적용·재기동 시 전부 건너뜀, API healthy, `/health` 200(`db=ok`), 빈 시험 DB의 축제 목록 200(`is_mock=false`, 0건), 시험 비밀값의 이미지·히스토리·로그 노출 0건. [검증 기록](../../Docs/Step%202/evidence/api-db/W64_Docker_기동_검증_2026-11-25.md).
 - `/api/v1/health`는 DB 사용 모드에서 앱 DB에 `SELECT 1`을 실행한다. `REDIS_URL`이 없으면 Redis는 `not_configured`, 있으면 1초 안에 `PING`을 검사해 `ok` 또는 `unavailable`을 반환한다.
 
 ## Redis와 A06 워커 선택 기동

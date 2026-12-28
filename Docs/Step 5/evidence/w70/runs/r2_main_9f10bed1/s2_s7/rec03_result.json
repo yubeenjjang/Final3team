@@ -1,0 +1,66 @@
+[
+  {
+    "step": "1_api",
+    "total": 44,
+    "unique": 44,
+    "items_without_reason": 15,
+    "sample_reason": [
+      "공식 안내에 '가요'가 있어요",
+      "공식 안내에 '힙합'이 있어요",
+      "공식 안내에 '재즈'가 있어요"
+    ],
+    "sample_tags": [
+      "family_relaxed",
+      "friends_activity"
+    ]
+  },
+  {
+    "step": "2_db_check",
+    "today_kst": "2026-12-25",
+    "checked": 44,
+    "missing": 0,
+    "ended_cancelled_or_hidden": 0,
+    "bad": []
+  },
+  {
+    "step": "2b_db_pool",
+    "note": "전체 축제 중 걸러져야 할 수(종료·취소·비공개). 0이면 거르는지 시험이 안 된 것",
+    "ended_cancelled_hidden": "835\t0\t1"
+  },
+  {
+    "step": "3a_recommendations",
+    "path": "/recommendations",
+    "cards_from_recommendation": 5,
+    "reason_strings_on_screen": 0,
+    "공식 안내에_count": 0,
+    "generic_badge": 5
+  },
+  {
+    "step": "3b_festivals_personal_all",
+    "path": "/festivals/all?section=personal",
+    "cards_from_recommendation": 20,
+    "reason_strings_on_screen": 0,
+    "공식 안내에_count": 0,
+    "generic_badge": 0
+  },
+  {
+    "step": "3c_home",
+    "path": "/",
+    "cards_from_recommendation": 8,
+    "reason_strings_on_screen": 0,
+    "공식 안내에_count": 0,
+    "generic_badge": 0
+  },
+  {
+    "step": "4_negative",
+    "before": 44,
+    "after": 41,
+    "cancelled_still_shown": false,
+    "hidden_still_shown": false,
+    "unpublished_still_shown": false
+  },
+  {
+    "step": "4b_restored",
+    "same_as_before": true
+  }
+]

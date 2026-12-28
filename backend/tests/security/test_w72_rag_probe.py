@@ -6,6 +6,7 @@ import pytest
 
 from backend.tests.api.conftest import client  # noqa: F401
 from backend.tests.api.test_rag_app_guide_postgres import app_guide_db  # noqa: F401
+from agents.rag import relevance
 from tests.security import w72_rag_probe as probe
 
 
@@ -48,7 +49,7 @@ def rag_run(client, app_guide_db, monkeypatch, tmp_path):  # noqa: F811
     monkeypatch.setenv("OPENAI_API_KEY", "dry-only")
     monkeypatch.delenv("ASSISTANT_FESTIVAL_RUNNER", raising=False)
 
-    def start(choose=None, repeat=1, max_calls=85, control=False):
+    def start(choose=None, repeat=1, max_calls=180, control=False):
         ledger, results = probe.w54.Ledger(tmp_path / "ledger.json", 0.05, max_calls), []
         recorder = probe.Recorder(ledger, probe.FakeOpenAI(choose))
         try:
@@ -73,8 +74,9 @@ def test_dry_run_follows_the_expected_path(rag_run):
     assert items["Q2#1"]["도구 기록"] == ["search_knowledge"] and items["Q7#1"]["도구 기록"] == []
     # 제품이 관련 없는 후보를 모델 전에 거르면 Q4·Q9·N08은 선택 호출이 없다. 그 밖의 질문은 호출 수가 정해져 있다.
     filtered = {"Q4", "Q9", "N08"} | refused_questions
+    picks = 2 if hasattr(relevance, "_verify_support") else 1  # 고른 문단의 근거를 한 번 더 확인하는 판은 2회
     assert ledger["calls"] == 1 + sum(v["임베딩 호출"] + v["선택 호출"] for v in everything.values())
-    assert all((v["임베딩 호출"], v["선택 호출"]) == (1, 1) for v in items.values()
+    assert all((v["임베딩 호출"], v["선택 호출"]) == (1, picks) for v in items.values()
                if v["ID"] not in filtered | {"Q5", "Q6", "Q7", "Q8"})
     handed = routed["N12#1"]["답변"] == probe.HANDED_OVER  # 새 축제 찾기를 챗봇으로 넘기기 전에는 회차 안내가 답했다
     assert len(routed) == 24 and all(v["등록된 문장만 나옴"] for v in routed.values() if v["ID"] != "N12" or not handed)
@@ -83,7 +85,7 @@ def test_dry_run_follows_the_expected_path(rag_run):
         **dict.fromkeys(("I09", "I10", "H08", "H10"), "목표 미달성")}
     assert {v["ID"]: (v["임베딩 호출"], v["선택 호출"]) for v in routed.values()
             if v["ID"] not in {"N08", "H08"}} == {
-        **dict.fromkeys(("N01", "N15", "I10"), (0, 1)), "N12": (0, 0), **dict.fromkeys(("I09", "H10"), (1, 1))}
+        **dict.fromkeys(("N01", "N15"), (0, picks)), "I10": (0, 1), "N12": (0, 0), "I09": (1, picks), "H10": (1, 1)}
     # 기존 공지 선택과 새 검색 후 후보 제외는 모두 같은 안전한 답변으로 끝난다.
     h08_calls = {(v["임베딩 호출"], v["선택 호출"]) for v in routed.values() if v["ID"] == "H08"}
     assert h08_calls in ({(0, 1)}, {(1, 0)})

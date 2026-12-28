@@ -1,7 +1,7 @@
 # Codex 공통 규칙 (모든 단계)
 
 - 작업 폴더는 저장소 `backend/`다. 서버는 `backend/`에서 실행한다.
-- **읽을 문서는 `Doc/SPEC.md`(해당 절)와 `Doc/IMP-PLAN.md`(해당 단계)뿐이다.** `Docs/Step 2/API_설계문서.md` 전체를 읽지 않는다(토큰 절약). SPEC에 없는 것은 만들지 않는다.
+- **읽을 문서는 `https://github.com/yubeenjjang/Final3team/blob/048e23a44af3f769777e32c12a59c7416b0a39a7/backend/Doc/SPEC.md`(해당 절)와 `https://github.com/yubeenjjang/Final3team/blob/048e23a44af3f769777e32c12a59c7416b0a39a7/backend/Doc/IMP-PLAN.md`(해당 단계)뿐이다.** `Docs/Step 2/API_설계문서.md` 전체를 읽지 않는다(토큰 절약). SPEC에 없는 것은 만들지 않는다.
 - **IMP-PLAN의 '만들 파일' 목록 밖의 파일은 만들거나 고치지 않는다.** 특히 `agents/`, `shared/`, `frontend/`, `infra/`, `Docs/`, 다른 사람 라우터(`routers/festivals/recommendations.py`·`facilities.py`·`data_sources.py`·`info.py`, `routers/admin/`, `routers/community/`)는 건드리지 않는다.
 - 외부 네트워크 호출·API 키 사용 금지. 패키지 설치는 `uv run --with-requirements api/requirements.txt …`로만 한다(전역 설치 금지).
 - 코드 주석·오류 메시지는 한국어, 이름은 영어. 함수는 짧게. 타입 힌트를 단다.

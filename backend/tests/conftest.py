@@ -146,7 +146,7 @@ _MISSING_APP_URL_MESSAGE = (
     "- 이유: 권한 분리 규칙상 noldaga_service 계정은 `SET LOCAL ROLE noldaga_app`을 실행할 수 없어 "
     "noldaga_app 계정으로 직접 로그인해야 합니다.\n"
     "- 설정 예시: TEST_DB_APP_URL=postgresql+psycopg://noldaga_app:<비밀번호>@127.0.0.1:<포트>/noldaga\n"
-    "- 근거 문서: backend/Doc/auth/IMP-PLAN.md (16행)"
+    "- 근거 문서: backend/README.md (공통 시험)"
 )
 
 

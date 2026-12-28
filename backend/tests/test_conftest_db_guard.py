@@ -104,7 +104,7 @@ def test_with_db_url_and_missing_app_url_exits_with_guidance(tmp_path: Path) -> 
     assert "noldaga_app" in output
     assert "SET LOCAL ROLE noldaga_app" in output
     assert "TEST_DB_APP_URL=postgresql+psycopg://noldaga_app:<비밀번호>@127.0.0.1:<포트>/noldaga" in output
-    assert "backend/Doc/auth/IMP-PLAN.md" in output
+    assert "backend/README.md" in output
     assert probe not in output
 
 
@@ -153,4 +153,4 @@ def test_with_blank_app_url_exits_with_guidance(tmp_path: Path, blank_value: str
 
     assert result.returncode == int(pytest.ExitCode.USAGE_ERROR), output
     assert "TEST_DB_APP_URL" in output
-    assert "backend/Doc/auth/IMP-PLAN.md" in output
+    assert "backend/README.md" in output

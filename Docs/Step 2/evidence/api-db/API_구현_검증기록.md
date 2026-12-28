@@ -361,7 +361,7 @@ A32~A35는 `AUTH_PROVIDER=db`에서 실제 PostgreSQL에 연결합니다. 가입
 
 ## 13. 외부 데이터 공급원과 지역 범위 (11/18 회의 반영)
 
-**OA-15486 구현 상태** · `culturalEventInfo`의 축제 분류만 수집하고, 정규화한 제목·겹치는 기간·500m 이내 좌표로 TourAPI 축제를 확인합니다. 정기 실행은 기본 비활성입니다. [src2 명세](../../../../backend/Doc/src2/SPEC.md)
+**OA-15486 구현 상태** · `culturalEventInfo`의 축제 분류만 수집하고, 정규화한 제목·겹치는 기간·500m 이내 좌표로 TourAPI 축제를 확인합니다. 정기 실행은 기본 비활성입니다. [src2 명세](../../API_설계문서.md)
 
 > 키 발급 가이드·키 정리표의 기준 목록입니다. **실제 키 값은 설계서·기록 문서에 적지 않습니다.** `scope`는 데이터가 존재하는 지역이고, 1차에 실제로 켜는 지역은 2-2절(D-022: 전국 데이터 = 전국, 지역별 데이터 = 서울만)을 따릅니다.
 
@@ -603,7 +603,7 @@ A32~A35는 `AUTH_PROVIDER=db`에서 실제 PostgreSQL에 연결합니다. 가입
 | ③ 귀가 요청 | A04 `POST /routes/return` | **모의 축제 ID**로 실제 카카오 장소 검색 → TMAP(1차) | 200 `ready`, `provider=tmap`, 0.4~0.5초, 후보 3개 |
 | ④ 상태 조회 | A05 `GET /routes/return/{id}` | 시험의 모의 공급원 응답 | `processing`→`ready`(202 뒤 조회) |
 | 별도 2차 호출 | A04 (TMAP 건너뜀) | 모의 축제 ID로 **실제** 카카오 대중교통 | 200 `kakao/secondary`, 재조회 시 `ROUTE_SECONDARY_SYNC_ONLY` |
-- ①②의 DB 조회는 [수집 구현 계획 3단계](../../../../backend/Doc/festival-ingestion/IMP-PLAN.md#3단계--a02a03-db-조회-i12i13), ③과 별도 2차 호출은 [경로 공급원 구현 계획의 3단계 실행 결과](../../../../backend/Doc/route-providers/IMP-PLAN.md), ④는 `test_P11_slow_primary_returns_202_then_finishes_in_background`로 확인했습니다. 같은 실제 축제 ID로 검색→상세→귀가→상태 조회를 화면에서 이어 확인하는 일은 남아 있습니다.
+- ①②의 DB 조회는 [초기 축제 적재 검증](DB_구현_검증기록.md#초기-축제-적재와-단계별-검증), ③과 별도 2차 호출은 [초기 경로 공급원 검증](#초기-경로-공급원과-db-재검증), ④는 `test_P11_slow_primary_returns_202_then_finishes_in_background`로 확인했습니다. 같은 실제 축제 ID로 검색→상세→귀가→상태 조회를 화면에서 이어 확인하는 일은 남아 있습니다.
 - **모의로 남은 구간:** 공지(A07)·날씨(A09)의 **값**, AI 질문(A06) 답변. 가입·로그인(A32~A35)은 기본 모의 모드이며 `AUTH_PROVIDER=db`로 실제 인증을 선택합니다. 화면은 응답의 `is_mock`·`X-Mock`으로 "모의 데이터"를 표시합니다. API별 최신 상태는 `Docs/Step 2/handoff/API_연동_현황표.md`.
 - **켜는 방법:** `FESTIVAL_DATA=db`(축제 실제), `ROUTE_PROVIDER=real`(경로 실제). 기본값은 둘 다 모의 — 시험·시연 예비용.
 
@@ -617,11 +617,13 @@ A32~A35는 `AUTH_PROVIDER=db`에서 실제 PostgreSQL에 연결합니다. 가입
 | 11/23 13시대 | 카카오 장소 검색 | "서울역"·"부산역" | 공급원 결과 좌표 확인(저장 안 함). 요청 검색어는 메모리에 남음(17-3절) | 4 |
 - TMAP 경로는 24시간 이내 삭제, 카카오는 저장 금지라 **응답 원본은 화면에서 요약만 보고 버렸습니다.** 시험은 한태경 님 **합성 예시**(`evidence/responses/합성예시_*`)를 씁니다.
 
+### 최초 TourAPI 실수집 표본
+
 ### 17-3. 저장·캐시 규칙 ↔ 실제 코드 (강사 11/20 API 2)
 
-**구현 상태** · 026 적용 뒤 `api.jobs.scheduler`가 시간당 TMAP 결과 정리(23시간)와 06:00 KST 일일 경로 요청 보존 정리를 실행합니다. [실행·감시 예시](../../../../backend/Doc/jobs/IMP-PLAN.md)
+**구현 상태** · 026 적용 뒤 `api.jobs.scheduler`가 시간당 TMAP 결과 정리(23시간)와 06:00 KST 일일 경로 요청 보존 정리를 실행합니다. [실행·감시 예시](../../../3team/정기작업_운영_예시.md)
 
-실제 경로 모드에서 `ROUTE_STORE` 기본값은 `memory`입니다. `db` 선택 시 011 적용 DB에서 공통 서비스 세션으로 A04 요청과 결과를 저장하고 A05 토큰 해시와 결과를 조회합니다. `FESTIVAL_DATA=db`이면 A02·A03과 같은 축제를 사용합니다. 서비스 계정 설정과 마이그레이션 파일 선택은 [귀가 경로 SPEC](../../../../backend/Doc/route-providers/SPEC.md#8-step5-공통-db-연결과-시험-명령)에 기록했습니다.
+실제 경로 모드에서 `ROUTE_STORE` 기본값은 `memory`입니다. `db` 선택 시 011 적용 DB에서 공통 서비스 세션으로 A04 요청과 결과를 저장하고 A05 토큰 해시와 결과를 조회합니다. `FESTIVAL_DATA=db`이면 A02·A03과 같은 축제를 사용합니다. 서비스 계정 설정과 마이그레이션 파일 선택은 [이 기록의 17-3절](#17-3-저장캐시-규칙--실제-코드-강사-1120-api-2)에 기록했습니다.
 11/24 10:29 합의에 따라 011 이전 요청 행은 보존하며 조회 토큰은 재발급하지 않습니다. 조회하려면 새 요청을 접수합니다. API 컨테이너에는 `.env.example`의 DB 환경변수 7개를 전달하고, `DB_MIGRATION_DSN`은 관리자용 실행 환경에만 둡니다.
 
 TMAP 정리는 013까지 적용한 DB에 연결해 `backend/`에서 `python -m api.jobs.purge_route_results`, 저장소 루트에서 `PYTHONPATH=backend python -m api.jobs.purge_route_results`를 실행합니다. 정리 명령은 `queried_at` 기준으로 기본 23시간 이상 된 결과를 처리합니다. `ROUTE_PURGE_AFTER_HOURS`에는 1~23 사이의 정수만 설정할 수 있습니다. 시간당 실행이 정상적으로 이어지면 본문은 최대 24시간 보관됩니다. 유효 토큰의 A05 조회 정리는 24시간 기준으로 같은 저장소 SQL을 사용합니다. 정리할 때 트리거가 `route_results.purged_at`과 같은 값을 `route_requests.result_purged_at`에 같은 트랜잭션에서 기록합니다. `--dry-run`은 대상 건수만 출력합니다. 권오현이 명령을 제공하고 신유빈이 W64·W65에서 시간당 실행과 감시를 구성합니다. 종료 코드 `0`은 완료(0건 포함), `1`은 실행 실패, `2`는 인자 또는 정리 기준 설정 오류, `3`은 중복 실행입니다. 정기 실행의 0 이외 종료 또는 65분간 성공 누락을 경보로 잡고, 건수와 소요 시간을 로그 한 줄에서 확인합니다.
@@ -653,6 +655,8 @@ TMAP 정리는 013까지 적용한 DB에 연결해 `backend/`에서 `python -m a
 | A04 동일 요청 재전송(멱등) | DB 모드에서 조회 토큰 만료 후에도 기존 `route_request_id`를 유지하고 `200 unavailable`·`ROUTE_ACCESS_EXPIRED` 반환 | P17 단위 시험, P18 로컬 DB 통과 | — |
 | 막차: 운행 종료 후보 제외, 카카오 `service_running:null` | TMAP은 종료 후보를 제외하고 남은 후보만 `ready`. 모두 종료면 HTTP 200 · `unavailable` · `ROUTE_NO_RESULT` · `retryable=false`. 카카오는 동기 응답에서 `null` + '막차 확인 불가' | `test_P13_tmap_all_candidates_running`, `test_P13_tmap_excludes_ended_candidates`, `test_P14_tmap_service_ended_after_202`, `test_P14_kakao_last_service_unknown_in_sync_response` (합성 고정 파일) | 대체 노선 목록·노선명 원본 필드 확인(P13) |
 | 2차로 답해도 '자동 복구'로 세지 않음 | `provider_tier=secondary` 표시만 | — | 복구 판정은 [설계서 5-8](../../API_설계문서.md#5-8-조치-뒤-재검증종료-기준)절(구현 전) |
+
+### 초기 경로 공급원과 DB 재검증
 
 ### 17-4. 합성 예시와 실제 근거 구분
 | 구분 | 위치 | 쓰는 곳 | 증거로 쓰는가 |
@@ -755,7 +759,7 @@ AWS에서는 아직 실행하지 않았습니다(W65, AWS 환경 신유빈 관�
 | 끝난 축제 숨김 → A02 여러 상태 필터 `status=ongoing,upcoming` | ✅ | A02([설계서 4-1](../../API_설계문서.md#4-1-축제-검색-get-apiv1festivals-a02--필드-명세) 필드 표·8-1절 모델), 시험 `backend/tests/api/test_i13_multi_status.py` | 권오현 / 검토 대기 | 11/23 |
 | 실제 축제 ID로 귀가·현장 정보 동작 | ✅ 시험 · 화면 확인 전 | 시험 `backend/tests/api/test_i14_festival_lookup.py` | 권오현 / 검토 대기 | 11/23 |
 | `route_key` v2 HMAC | ✅ 조건·통제 버전·공급원 반영 및 기존 요청 조회 호환 | 17-3, DB 설계서 4절 | 권오현 / 검토 대기 | 11/24 |
-| 귀가 조회 토큰 확인 칸(011 `access_token_hash TEXT NOT NULL`, 원본 토큰은 DB에 저장하지 않음). 로그인·비로그인 모두 A05 토큰 해시 비교, **`user_id` 칸은 두지 않음** | ✅ 신유빈 11/24 10:29 확정. API DB 환경변수는 `.env.example` 기준. 011 이전 요청은 보존하고 토큰 재발급 없이 새 요청으로 조회. 권오현이 정리 명령을 제공하고 신유빈이 W64·W65에서 시간당 실행·실패 감시 | DB 설계서 4·7-0절, [DB 구현·검증 기록 8](DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)절, 이 기록 17-3절. 011과 A04·A05 로컬 DB 시험 11/24 통과. 기존 요청은 보존하고 토큰 조회 대상에서 제외. [STEP4 SPEC](../../../../backend/Doc/route-providers/SPEC.md#7-step4-db-저장-강사-db-피드백-4) | 권오현 / 신유빈 | 11/24 |
+| 귀가 조회 토큰 확인 칸(011 `access_token_hash TEXT NOT NULL`, 원본 토큰은 DB에 저장하지 않음). 로그인·비로그인 모두 A05 토큰 해시 비교, **`user_id` 칸은 두지 않음** | ✅ 신유빈 11/24 10:29 확정. API DB 환경변수는 `.env.example` 기준. 011 이전 요청은 보존하고 토큰 재발급 없이 새 요청으로 조회. 권오현이 정리 명령을 제공하고 신유빈이 W64·W65에서 시간당 실행·실패 감시 | DB 설계서 4·7-0절, [DB 구현·검증 기록 8](DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)절, 이 기록 17-3절. 011과 A04·A05 로컬 DB 시험 11/24 통과. 기존 요청은 보존하고 토큰 조회 대상에서 제외. [DB 검증 기록 8절](DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목) | 권오현 / 신유빈 | 11/24 |
 | 축제 실제 수집 코드 = `api/ingestion/festivals/`(권오현), `tourapi_snapshot.py`(신유빈)는 증빙 파일 검증용 | ✅ 합의(11/23 신유빈) | 17-1 | 권오현 / 신유빈 | 11/23 |
 | 연결 반납 때 `RESET ALL`(앞 사용자 정보 남지 않게) | ✅ 11/24 `ohyun` 병합·PG17 실DB 연결·권한 시험 17개 통과. 11/23 별도 DB-09 세션 누출 회귀 시험 통과 | `backend/shared/db/connection.py`(`6f767d9`), `backend/tests/db/test_session.py` 6개, DB 설계서 3절 ⑤, [DB 구현·검증 기록 10-A](DB_구현_검증기록.md#10-a-112324-추가-실행-확인-강사-1120-db-피드백-134)절 | 권오현(기록) / 신유빈·한태경 | 11/24 |
 | TourAPI 지역 코드 `12`(전남광주통합특별시) 나누기 | ⬜ 미결정(임시: 구→광주, 시·군→전남) | 2-1 지역 코드 | 권오현 → 팀 / 검토 대기 | 11/23 |
@@ -784,15 +788,15 @@ AWS에서는 아직 실행하지 않았습니다(W65, AWS 환경 신유빈 관�
 
 | 설계서 절 | 기록 |
 |---|---|
-| 2-5 | **구현 상태 (itest)** — 가입·로그인·Refresh 교체와 재사용 폐기·로그아웃을 DB 모드에서 호출하는 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
-| 6-9 | **구현 상태 (itest)** — A06 접수와 PostgreSQL 워커 1회 모의 답변 처리, A06-1 결과 조회를 연결한 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
-| 4-1 | **구현 상태 (itest)** — A02·A03에서 승인·게시된 EV01만 목록·상세에 보이는지 확인하는 통합 시험을 추가했습니다. DB 모드의 404 상세 응답에는 `X-Mock` 헤더를 붙이지 않습니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
-| 7-1 | **구현 상태 (itest)** — 저장·목록·해제와 타인 행 차단을 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
-| 7-2 | **구현 상태 (itest)** — 신청·수락·차단·해제와 기존 1:1 방 상태를 이어서 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
-| 7-2 | **구현 상태 (itest)** — 글 작성부터 승인 뒤 장소 조회까지 이어서 호출하고 대기자의 장소 접근 차단을 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
-| 7-2 | **구현 상태 (itest)** — 동시 1:1 방 생성, WebSocket 발신, 마지막 수신 순번으로 HTTP 재조회, 차단 전후 방 상태를 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
-| 7-2 | **검증 상태 (W82, 11/25)** — 로그아웃·만료·정지 계정의 보호 API 거부, 로그아웃·탈퇴 뒤 열린 WebSocket 종료(4403), 탈퇴자 메시지 작성자 비공개를 실제 DB로 확인했습니다(DB 시험 62). [W82 검증 기록](../../../../backend/Doc/w82/VERIFY.md) |
-| 7-2 | **구현 상태 (itest)** — A76 신고 접수와 A77 운영자 열람에 해당하는 감사 행을 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
+| 2-5 | **구현 상태 (itest)** — 가입·로그인·Refresh 교체와 재사용 폐기·로그아웃을 DB 모드에서 호출하는 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
+| 6-9 | **구현 상태 (itest)** — A06 접수와 PostgreSQL 워커 1회 모의 답변 처리, A06-1 결과 조회를 연결한 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
+| 4-1 | **구현 상태 (itest)** — A02·A03에서 승인·게시된 EV01만 목록·상세에 보이는지 확인하는 통합 시험을 추가했습니다. DB 모드의 404 상세 응답에는 `X-Mock` 헤더를 붙이지 않습니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
+| 7-1 | **구현 상태 (itest)** — 저장·목록·해제와 타인 행 차단을 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
+| 7-2 | **구현 상태 (itest)** — 신청·수락·차단·해제와 기존 1:1 방 상태를 이어서 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
+| 7-2 | **구현 상태 (itest)** — 글 작성부터 승인 뒤 장소 조회까지 이어서 호출하고 대기자의 장소 접근 차단을 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
+| 7-2 | **구현 상태 (itest)** — 동시 1:1 방 생성, WebSocket 발신, 마지막 수신 순번으로 HTTP 재조회, 차단 전후 방 상태를 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
+| 7-2 | **검증 상태 (W82, 11/25)** — 로그아웃·만료·정지 계정의 보호 API 거부, 로그아웃·탈퇴 뒤 열린 WebSocket 종료(4403), 탈퇴자 메시지 작성자 비공개를 실제 DB로 확인했습니다(DB 시험 62). [W82 검증 기록](W82_검증기록_2026-11-25.md) |
+| 7-2 | **구현 상태 (itest)** — A76 신고 접수와 A77 운영자 열람에 해당하는 감사 행을 확인하는 DB 통합 시험을 추가했습니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
 | 7-2-6 | **A82 비밀번호 변경 (11/25)** — 모의: `test_my_account.py::test_mock_password_change_validates_and_ends_sessions`(규칙 위반 422 4종·틀린 비밀번호 403·성공 뒤 이 기기 Access 거부·다른 기기 Access는 만료까지 유지·두 기기 Refresh 거부·옛 비밀번호 로그인 401·새 비밀번호 로그인). 실제 DB: `test_w82_session_privacy_postgres.py::test_a82_password_change_postgres`(실패 시 해시·Refresh 그대로, 성공 시 Argon2id 새 해시·Refresh 0개). 오프라인 637·DB 63 통과 |
 
 ## 21. 정보 전달 허용·차단 시험 (설계서 8-2-2에서 옮김)
@@ -803,7 +807,7 @@ AWS에서는 아직 실행하지 않았습니다(W65, AWS 환경 신유빈 관�
 | 서버 로그·수집 결과에 API 키 없음 | ✅ 11/23 | `tests/ingestion`(I1·I8), `tests/routes`(P2·P5) + 실제 실행 로그 검사 |
 | A04·A05·장소 검색·A10 서버 로그에 출발·도착 좌표(소수 4자리 이상)·장소 검색어·조회 토큰·키 원문 없음. 요청 ID와 HTTP/처리 상태는 기록 | ✅ 모의·실제 모드(가짜 전송) | `backend/tests/api/test_a3_log_redaction.py`. Python 로깅과 Uvicorn HTTP/1.1 접근·ASGI 추적 로그를 오프라인으로 캡처. 500 응답과 원문을 고의로 기록한 대조 시험도 통과 |
 | 다른 요청의 토큰으로 경로 조회 → 403 | ✅ | `backend/tests/api/test_step2_routes.py`의 `test_R12_lookup_validates_id_and_token_without_advancing_state` |
-| 게시 시각이 있어도 검토 대기 축제는 A02·A03에서 제외 | ✅ 수집 DB 시험 | `backend/tests/ingestion/test_i12_catalog_db.py`. 010 권한 시험 T010a~e는 별도이며 [수집 구현 계획 3단계 첫 문단](../../../../backend/Doc/festival-ingestion/IMP-PLAN.md#3단계--a02a03-db-조회-i12i13)에 통과 기록만 있음([DB 구현·검증 기록 10-A-3](DB_구현_검증기록.md#10-a-3-마이그레이션-010-부록-10)) |
+| 게시 시각이 있어도 검토 대기 축제는 A02·A03에서 제외 | ✅ 수집 DB 시험 | `backend/tests/ingestion/test_i12_catalog_db.py`. 010 권한 시험 T010a~e는 별도이며 [초기 축제 적재 검증](DB_구현_검증기록.md#초기-축제-적재와-단계별-검증)에 통과 기록만 있음([DB 구현·검증 기록 10-A-3](DB_구현_검증기록.md#10-a-3-마이그레이션-010-부록-10)) |
 | A04 DB의 `route_requests`·`route_results` 행에 출발·도착 좌표(소수 4자리 이상)·장소 검색어가 없음 | ✅ 11/24 `-m db` 통과(전체 16개) · 오프라인에서는 `TEST_DB_URL` 미설정으로 건너뜀 | `backend/tests/routes/test_p18_route_store_db.py`의 `test_a3_db_route_rows_exclude_raw_places_before_and_after_purge`. 정리 전후 두 테이블의 전체 행과 장소 해시 칸 검사 |
 | 에이전트 도구 입력에 채팅 원문·좌표가 없음 | ⬜ 예정 | 한다영 W24·W25(11/27) 도구 스키마 시험 |
 | A04 TMAP 캐시 만료 뒤 메모리 저장소에 출발·도착 좌표·장소 검색어가 없음 | ✅ 오프라인 통과 | `backend/tests/routes/test_p9_real_routes.py`의 `test_a3_memory_expiry_removes_raw_places_from_all_cached_requests`. `ROUTE_STORE=memory`에서 공유 캐시·요청 기록과 재전송 검사 |
@@ -851,7 +855,7 @@ AWS에서는 아직 실행하지 않았습니다(W65, AWS 환경 신유빈 관�
 
 | 설정 키 | 초기값([설계서 8-4](../../API_설계문서.md#8-4-제한값-기준표-단일-기준)) | 확정값 | `LIMITS_VERSION` | 근거(측정·결정) | 확정일·담당 |
 |---|---|---|---|---|---|
-| 장애 감지(8-4 '장애 감지' 행) | p95 3초 초과 30초 지속 | **3초 / 30초 유지**(30초 관측창 p95, 창마다 완료 표본 30개 이상 — 미달 창은 `insufficient_sample`) | `w48-v1` | [W48 정책 v1](../../../../backend/Doc/w48/POLICY-v1.md) 2-4절, W96 로컬 계측 | 11/25 신유빈 |
+| 장애 감지(8-4 '장애 감지' 행) | p95 3초 초과 30초 지속 | **3초 / 30초 유지**(30초 관측창 p95, 창마다 완료 표본 30개 이상 — 미달 창은 `insufficient_sample`) | `w48-v1` | [W48 정책 v1](../../../Step%204/evidence/auto-healing/healing-history/W48_복구정책_v1.md) 2-4절, W96 로컬 계측 | 11/25 신유빈 |
 | 복구(8-4 '복구' 행) | p95 3초 이하 5분 유지 | **5분 유지**(유효 관측창에서 p95 3초 이하 5분 연속 + 거절·시간 초과·유효 완료율 악화 없음) | `w48-v1` | W48 정책 v1 1절 | 11/25 신유빈 |
 | `RECOVERY_DEFAULT_MAX_MIN` | 5분 | **5분 유지**(한 사건의 자동 조치 시도 상한, 정상 복귀 확인 5분과 별도 시계) | `w48-v1` | W48 정책 v1 1절 | 11/25 신유빈 |
 | 유효 완료 기준 | 10초 | **10초 유지**(요청 제출부터 10초 안에 검증된 경로) | `w48-v1` | W48 정책 v1 3절 | 11/25 신유빈 |
@@ -942,3 +946,79 @@ AWS에서는 아직 실행하지 않았습니다(W65, AWS 환경 신유빈 관�
 | 학원 DB 값 = 매핑 | 서울빛초롱축제·청계천의 빛 모두 좌표·장소명·주소·지역·EV01·공개 상태 일치 |
 | 대표 구역 | 세 구역 모두 거리 0 동률일 때 구역 코드순 → 명동(POI003)이 대표였음. 안쪽 깊이 순으로 바꿈 → 광화문·덕수궁(약 145m) → 시의회 앞(약 41m) → 명동(약 9m). `seoul_areas.nearby_areas`, 시험 `test_P1_ties_inside_several_areas_order_by_depth_not_code` 추가, `test_P1_polygon_interior_edge_and_inclusive_radius` 기대 순서 변경 |
 | POI006 종로·청계 관광특구 | 보류(사용자 11/25). 매핑 점에서 3.3m 밖이고 표시 최대 3곳이라 승인해도 잘림. 중간 발표 뒤 구간형 축제의 대표 점 여러 개 방식 검토 |
+
+## 모의 API 초기 검토
+
+## 4단계 — 검토·인계 (Claude, 5단계 뒤 다시)
+- [x] Claude가 전체 시험을 직접 다시 실행하고 서버를 띄워 `/docs`·`curl` 3개 확인
+- [x] agy(Gemini 4 Hydrogen High, 읽기 전용)로 SPEC ↔ 코드 대조 검토 → 꼭 고칠 것 0개, 작은 수정 2개 Codex로 반영(FIX1)
+
+- [x] R23 `sync_secondary` + 재조회 `ROUTE_SECONDARY_SYNC_ONLY`
+- [x] R24 `async_secondary_sync_only`
+- [x] R25 `async_no_result`·`async_quota_exceeded`
+- [x] R26 MOCK_API.md 표·새 시험
+- [x] 기존 시험 112개 + 새 시험 전부 통과
+
+## 관리자 축제 초기 시험
+
+검증 결과는 538개 통과, 36개 DB 시험 건너뜀, 하위 시험 2개 통과다. 샌드박스에서는 쓰기 가능한 uv 캐시와 asyncio 파이프를 사용했다. `TEST_DB_URL` 미설정과 Docker 소켓 권한 제한으로 PostgreSQL 및 SQL 실행기의 실제 적용은 확인하지 못했다. SQL 실행기 셸 구문은 `bash -n`으로 확인했다.
+
+## 관리자 검토 초기 시험
+
+- [x] 오프라인 백엔드 전체 시험 504개 통과, DB 표시 시험 26개 건너뜀
+- [ ] 일회용 DB에서 RLS·동시성 및 019 적용·되돌리기 시험 실행
+
+## 0. 실제 데이터에서 확인한 것 (11/23 Claude 실호출, 2026-01-01 이후 시작 870건)
+| 항목 | 결과 | 반영 |
+|---|---|---|
+| 지역 | `areacode`는 거의 비어 있음(860/870). **`lDongRegnCd`**로 판단. 값: 11·26·27·28·30·31·**36110**(세종)·41·43·44·47·48·50·**51**(강원특별자치도)·**52**(전북특별자치도)·**12**(전남광주통합특별시) | I4 |
+| `12` 전남광주통합특별시 | 광주 구(동구·서구·남구·북구·광산구, `lDongSignguCd` 200~399)와 전남 시·군이 섞임 | I4 (임시 규칙, 팀 확인 필요) |
+| 좌표 | 모두 있음. **1건 한국 밖**(lat 19.69, lng 117.99) | I5 |
+| 날짜 | 모두 `YYYYMMDD`, 끝 < 시작 0건 | I5 |
+| 이미지 | 없음 6건, 있으면 `cpyrhtDivCd=Type3`(864건) | I5 |
+| 소개 | `detailCommon2.overview`(HTML `<br>` 섞임) | I6 |
+| 장소·입장료·시간·주최 | `detailIntro2.eventplace`·`usetimefestival`·`playtime`·`sponsor1`, 홈페이지는 `eventhomepage` 또는 `detailCommon2.homepage`(HTML `<a href>`일 수 있음) | I6 |
+| 오류 | 틀린 키 → **HTTP 403** + 본문 `OpenAPI_ServiceResponse.cmmMsgHeader.errMsg = SERVICE_KEY_IS_NOT_REGISTERED_ERROR`(11/23 확인). 정상 응답이라도 본문 `header.resultCode != "0000"`이면 오류 | I2 |
+
+- 11/24 `--since 2026-01-01 --no-detail --db` 수집은 성공했습니다. `_mark_missing`은 같은 범위의 이전 성공 작업이 기록한 `error.listing.ids`와 현재 ID를 비교합니다. 무안 YD 페스티벌이 그 이전 목록에 없었거나 이전 목록이 기록되지 않았다면 차집합에 들어가지 않습니다. 저장 시작일이 범위 밖이어도 제외됩니다. 보관된 11/24 보고서에는 이전 목록과 해당 행의 시작일이 없어 어느 조건에 해당했는지는 확인할 수 없습니다.
+- 운영 시 `ingestion_jobs.error.listing.scope`·`ids`와 `festival_sources.source_item_id`, 저장된 시작일을 확인합니다. 같은 조건의 첫 전체 성공은 기준을 쌓고 이후 전체 성공에서 그 목록과 비교합니다. 기존 기준에 없던 축제는 원본과 저장 행을 대조해 관리자 검토로 처리하며, 미분류 공개 행은 I19의 기준을 적용합니다.
+
+## A32 가입 제한과 당시 캐시 정책
+
+A32에 429가 명시되어 있으나 한도 설정은 A33에만 있습니다. API·DB 설계서에는 요청 범위의 `Cache-Control: private, no-store` 강제 조항이 없습니다.
+
+## 3-실행 결과 (11/23, 집 PC 로컬 서버 — AWS 아님, 응답 원본 저장 안 함)
+| 시각대 | 조건 | 공급원 호출 | 결과 |
+|---|---|---|---|
+| 13시대 | 모의 축제 fst_000001(광화문) → "서울역" | 장소 검색 1 · **TMAP 1** | 200 `tmap/primary` 0.5초, 후보 3개(첫: 버스 1회 20분·1,500원·운행 중), 경로선 `[위도, 경도]` 확인 |
+| | 같은 요청 다시(60초 안) | 장소 검색 1 · TMAP **0** | 200 0.1초 — **캐시 동작** |
+| | fst_000003(부산 광복로) → "부산역" | 장소 검색 1 · **TMAP 1** | 200 `tmap/primary` 0.4초, 후보 3개 |
+| | `ROUTE_TMAP_DAILY_LIMIT=0`으로 카카오 강제 | 장소 검색 1 · **카카오 대중교통 1** | 200 `kakao/secondary`, 후보 3개, 버스 혼잡 `unsupported`, 안내 3개 → A05 재조회 `unavailable`+`ROUTE_SECONDARY_SYNC_ONLY`, 본문 없음 |
+- 합계: **TMAP 2건(하루 10건 중)**, 카카오 대중교통 1건, 카카오 장소 검색 4건. 서버 로그에 키 없음. `X-Mock` 없음·`is_mock:false` 확인.
+- 남은 것: 카카오 경로선 좌표가 소수 8자리로 옴(TMAP은 6자리) — 화면에는 문제없음, 나중에 맞춤.
+
+- 오프라인 `python -m pytest` 전체 결과는 335개 통과, 일회용 DB가 필요한 6개는 건너뜀. 현재 샌드박스에서는 TestClient 스레드 알림에 임시 파이프를 사용했다.
+
+**4-실행 결과 (11/23 밤 일회용 DB(로컬, AWS 아님))**
+
+- `Docs/Step 2/db/run_tests.sh` 통과. 로그 PASS 156건은 기존 SQL·백업 149건, T011a~d 4건 및 재적용 T011a~c 3건이다. 별도 컨테이너에서도 001~011을 적용했다. 010 자체의 `BEGIN/COMMIT` 때문에 중복 트랜잭션 경고가 나왔다.
+- 백엔드 `-m db` 9개 통과, 3개 실패. 귀가 경로 4개 중 011 적용·되돌리기·재적용 통과. A02→A05 상태·만료, 카카오 결과 미저장, TMAP 캐시 조기 정리 시험은 실패했다.
+- 당시 시험 데이터의 서울 지역 코드 `11`이 API 규격 `SEOUL`과 달랐다. A02 응답 검증(`api/services/festival_store.py:122`)과 귀가 요청 중 축제 상세 검증(`api/services/festival_store.py:149`)에서 실패했다.
+
+**11/24 검토 반영**
+
+- 축제 시험 데이터를 `SEOUL`로 고쳤다. P18은 축제 조회에 `TEST_DB_APP_URL`의 `noldaga_app` 계정을 쓰고, 경로 저장과 시험 데이터 준비에 `TEST_DB_URL`을 쓴다. 011 되돌리기 SQL은 두 경로 테이블을 먼저 잠근다.
+- A04·A25의 동일 요청 재전송은 조회 권한 만료 뒤에도 기존 경로 ID를 유지해야 한다. API 설계서가 이 시점의 응답을 지정하지 않아 200 `unavailable`·`ROUTE_ACCESS_EXPIRED`로 명시했다. 조회 토큰·후보·폴링 URL은 생략한다. 단위 시험은 기존 ID와 A05 401을 확인했고, P18에도 만료 재전송 검증을 추가했다.
+- 011 DDL 시험에는 테이블 소유자 권한 또는 `TEST_DB_MIGRATION_URL`이 필요하다.
+
+**11/24 로컬 재실행 결과 (`ohyun` `f24671e`)**
+
+- 집 PC 일회용 `pgvector/pgvector:pg17`에서 `Docs/Step 2/db/run_tests.sh` PASS 표기 164건. 011·012 적용·되돌리기·재적용 및 T25a·b 복원에서 결과 0행과 요청 증빙 보존을 확인했다. AWS 검증은 예정이다. [11/24 SQL 로그](../../db/results_2026-11-24.log)
+- 001~012 적용 후 저장소 루트 `python -m pytest backend/tests -m db -q` 12개 통과(P18 4개 포함). P18은 같은 시험 축제로 A02→A05를 호출하고 모의 공급원으로 결과 저장·조회·만료를 검증했다.
+- 기준 커밋의 오프라인 전체 `python -m pytest backend/tests -q`는 380개 통과·16개 건너뜀이다.
+
+- [x] P20 귀가 저장소의 별도 엔진을 공통 `service_db_session()`으로 교체했다. 단위 시험에서 A05가 결과 접근 전에 토큰을 검사하고 공통 DB 설정 오류를 기존 503으로 반환하는지 확인했다.
+- [x] P21 `backend/tests/conftest.py`에서 두 실행 위치의 import 경로를 맞췄다. 설계서와 시험 안내를 저장소 루트 공통 명령으로 갱신했다. 루트와 `backend/`에서 각각 380개 통과, 16개 건너뜀, 하위 시험 2개 통과. 샌드박스에서는 asyncio 스레드 알림에 임시 파이프를 사용했다.
+- [x] 직접 DB 연결 없이 적용 파일을 확인했다. 009 중복 때문에 실행기가 멈춘다. 사전 검사 파일을 제외한 선택 시험에서 011·012가 확인됐다. 적용 전 조치와 010의 트랜잭션 경계는 SPEC의 유빈님 확인 사항에 기록했다.
+
+- 오프라인 전체 시험은 390개 통과, 19개 건너뜀, 하위 시험 2개 통과다. 샌드박스에서 asyncio 알림용 임시 파이프를 사용했다. 이 실행에서는 `TEST_DB_URL`이 없어 새 PostgreSQL 정리 시험을 건너뛰었다.
