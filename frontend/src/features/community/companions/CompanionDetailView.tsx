@@ -124,7 +124,6 @@ export function CompanionDetailView({ postId }: CompanionDetailViewProps) {
 
   // Check author ownership & pending application ID when signed in
   useEffect(() => {
-    setReportablePostId(null);
     if (!signedIn || !post) {
       return;
     }
