@@ -1,0 +1,307 @@
+{
+ "available": true,
+ "supported_scenarios": [
+  "A1",
+  "DEMO_A1",
+  "DEMO_A2",
+  "DEMO_B1",
+  "DEMO_B2",
+  "DEMO_C1",
+  "DEMO_C2",
+  "DEMO_D1",
+  "DEMO_F1"
+ ],
+ "trial": {
+  "status": "completed",
+  "injected_at": "2026-12-28T02:46:04.979537+00:00",
+  "incident_id": null,
+  "observed_windows": 2,
+  "required_windows": 2,
+  "validation_windows": 2,
+  "series": [
+   {
+    "at": "2026-12-28T02:46:00.978977+00:00",
+    "phase": "baseline",
+    "p95_ms": 59.149355000045034,
+    "db_p95_ms": 25.048592000530334,
+    "mean_ms": 59.11579274970791,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 81.2,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:04.979627+00:00",
+    "phase": "fault",
+    "p95_ms": 604.7989510007028,
+    "db_p95_ms": 529.4856609998533,
+    "mean_ms": 604.7755967497324,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 81.4,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:08.979982+00:00",
+    "phase": "fault",
+    "p95_ms": 604.1772579992539,
+    "db_p95_ms": 524.6571570005472,
+    "mean_ms": 598.8524032495661,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 80.7,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:12.980413+00:00",
+    "phase": "after_action",
+    "p95_ms": 60.95943499894929,
+    "db_p95_ms": 527.1323670003767,
+    "mean_ms": 60.958351499721175,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 80.9,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:16.980605+00:00",
+    "phase": "after_action",
+    "p95_ms": 63.95439599873498,
+    "db_p95_ms": 7.859294000809314,
+    "mean_ms": 63.77860399970814,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 80.9,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   }
+  ],
+  "release_reason": "completed",
+  "trial_id": "72cb43ed-26a8-4fef-a6e0-e3ea901f2b42",
+  "early_warning": null,
+  "warning_only": false,
+  "skip_warning": true,
+  "warning_cleared": false,
+  "recovery_hold": null,
+  "scenario": "DEMO_F1",
+  "judge_mode": "rules",
+  "expires_at": "2026-12-28T02:47:30.609286+00:00",
+  "released_at": "2026-12-28T02:46:20.981190+00:00",
+  "threshold_ms": 350,
+  "db_threshold_ms": 250,
+  "latency_events": [
+   {
+    "at": "2026-12-28T02:46:12.980380+00:00",
+    "note": "detected"
+   },
+   {
+    "at": "2026-12-28T02:46:12.980389+00:00",
+    "note": "diagnosis_recorded"
+   },
+   {
+    "at": "2026-12-28T02:46:12.980401+00:00",
+    "note": "reserved"
+   },
+   {
+    "at": "2026-12-28T02:46:12.980402+00:00",
+    "note": "applied"
+   },
+   {
+    "at": "2026-12-28T02:46:20.981153+00:00",
+    "note": "validated"
+   }
+  ],
+  "latency_diagnosis": "사용자 응답과 DB 조회 시간이 두 관측 구간에서 함께 늘었어요.",
+  "latency_strategy": "검증된 최근 취향 캐시 적용",
+  "latency_verified": true
+ },
+ "normal_points": [],
+ "trial_points": [
+  {
+   "at": "2026-12-28T02:46:01+00:00",
+   "rps": 4,
+   "mean": null,
+   "providers": [],
+   "dbP95": null,
+   "p95": null,
+   "success": null,
+   "error": null
+  },
+  {
+   "at": "2026-12-28T02:46:02+00:00",
+   "rps": 0,
+   "mean": 59.11579274970791,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 81.2,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 25.048592000530334,
+   "p95": 59.149355000045034,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:05+00:00",
+   "rps": 4,
+   "mean": null,
+   "providers": [],
+   "dbP95": null,
+   "p95": null,
+   "success": null,
+   "error": null
+  },
+  {
+   "at": "2026-12-28T02:46:06+00:00",
+   "rps": 0,
+   "mean": 604.7755967497324,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 81.4,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 529.4856609998533,
+   "p95": 604.7989510007028,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:09+00:00",
+   "rps": 4,
+   "mean": null,
+   "providers": [],
+   "dbP95": null,
+   "p95": null,
+   "success": null,
+   "error": null
+  },
+  {
+   "at": "2026-12-28T02:46:10+00:00",
+   "rps": 0,
+   "mean": 598.8524032495661,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 80.7,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 524.6571570005472,
+   "p95": 604.1772579992539,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:13+00:00",
+   "rps": 4,
+   "mean": null,
+   "providers": [],
+   "dbP95": null,
+   "p95": null,
+   "success": null,
+   "error": null
+  },
+  {
+   "at": "2026-12-28T02:46:14+00:00",
+   "rps": 0,
+   "mean": 60.958351499721175,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 80.9,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 527.1323670003767,
+   "p95": 60.95943499894929,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:17+00:00",
+   "rps": 4,
+   "mean": null,
+   "providers": [],
+   "dbP95": null,
+   "p95": null,
+   "success": null,
+   "error": null
+  },
+  {
+   "at": "2026-12-28T02:46:18+00:00",
+   "rps": 0,
+   "mean": 63.77860399970814,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 80.9,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 7.859294000809314,
+   "p95": 63.95439599873498,
+   "success": 100.0,
+   "error": 0.0
+  }
+ ],
+ "mode": "worker",
+ "model_available": false
+}
