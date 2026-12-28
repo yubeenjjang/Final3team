@@ -1,7 +1,7 @@
 # Codex 공통 규칙 — 귀가 경로 실제 조회 트랙
 
 - 작업 폴더는 `backend/`. 공통 시험은 저장소 루트에서 실행한다.
-- **읽을 문서는 `Doc/route-providers/SPEC.md`(해당 절)와 `Doc/route-providers/IMP-PLAN.md`(해당 단계)뿐.** SPEC에 없는 것은 만들지 않는다.
+- **읽을 문서는 `https://github.com/yubeenjjang/Final3team/blob/048e23a44af3f769777e32c12a59c7416b0a39a7/backend/Doc/route-providers/SPEC.md`(해당 절)와 `https://github.com/yubeenjjang/Final3team/blob/048e23a44af3f769777e32c12a59c7416b0a39a7/backend/Doc/route-providers/IMP-PLAN.md`(해당 단계)뿐.** SPEC에 없는 것은 만들지 않는다.
 - **IMP-PLAN '만들 파일' 밖은 만들거나 고치지 않는다.** 특히 `agents/`, `shared/`, `frontend/`, `infra/`, `Docs/`, `tests/routes/fixtures/`, 다른 사람 파일.
 - 외부 네트워크·실제 키 금지(시험은 `httpx2.MockTransport`·가짜 객체·합성 고정 파일). 새 패키지 금지. 시험용 가짜 키 `"TEST_KEY_DO_NOT_USE"`.
 - **고정 파일은 합성 데이터다.** 실제 경로처럼 문서·주석에 쓰지 않는다.

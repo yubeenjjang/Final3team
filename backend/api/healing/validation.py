@@ -1,7 +1,7 @@
 """W48 정책 기반 복구 조치 뒤 5분 지속 재검증 판정기(p95·유효 완료율·거절률·시간 초과율).
 
 기준 문서:
-- `backend/Doc/w48/POLICY-v1.md` §1·§4:
+- `Docs/Step 4/evidence/auto-healing/healing-history/W48_복구정책_v1.md` §1·§4:
   - 각 30초 관측창(연속 10초 창 3개)에 유효 완료 표본 30개 이상(`MIN_SAMPLES = 30`).
     미달 창은 `insufficient_sample`로 취급하며 p95만으로 정상 복귀를 판정하지 않는다.
   - 정상 복귀(`improved`): 유효한 연속 관측창에서 `p95 <= 3,000ms`가 **5분(300초 = 10초 창 30개) 연속 유지**되고,

@@ -54,10 +54,10 @@
 
 - **관측 및 정책 근거:**
   - `Docs/Step 2/API_설계문서.md` §8-4 ①: TMAP 실측 평균 응답 **273ms**(처리 **314ms**, 4건), 어댑터 단건 타임아웃 TMAP **5,000ms**·카카오 **3,000ms**, 동기 응답 대기 `ROUTE_SYNC_WAIT_S = 3,000ms`.
-  - `backend/Doc/w96/VERIFY.md`: 로컬 기준 시험용 공급원 기본 지연 **50ms**.
+  - `Docs/Step 4/evidence/auto-healing/diagnosis-recovery/W96_귀가_API_계측_2026-11-25.md`: 로컬 기준 시험용 공급원 기본 지연 **50ms**.
   - `Docs/Step 2/API_설계문서.md` §5-4 및 `backend/tests/api/test_healing_postgres.py`: 내부 과부하(A-2) 정상 공급원 기준 `upstream_p95_ms = 400ms`(전체 `p95_ms = 4,200~4,375ms`).
   - `backend/tests/load/w106_route_fault_probe.py`: 공급원 지연 장애(`upstream_delay`) 기본 주입값 **2,000ms**(`fault_delay_s = 2.0`).
-  - `backend/Doc/w48/POLICY-v1.md` §1: 귀가 완료 지연 과부하 감지 임계값 **3,000ms**(`30초 지속`, `표본 30개 이상`).
+  - `Docs/Step 4/evidence/auto-healing/healing-history/W48_복구정책_v1.md` §1: 귀가 완료 지연 과부하 감지 임계값 **3,000ms**(`30초 지속`, `표본 30개 이상`).
 
 - **확정 판정 규칙 (`classify_upstream_status`, 기본 `threshold = 3000ms` 기준):**
   1. **`unknown` (근거 부족 시 강제 유지):**

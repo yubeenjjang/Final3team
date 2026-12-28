@@ -13,7 +13,7 @@
 | ★ A03 축제 상세 | `GET /festivals/{id}` | **실제 ✅ 11/23 학원 노트북** (`FESTIVAL_DATA=db`) | — | TourAPI 상세. 검색과 같은 ID의 [실제 응답 발췌][festival-db-evidence] | — | ✅ |
 | A42 지금 핫한 축제 | `GET /festivals/trending` | 계약 확정 · 구현 전 | API 신유빈(W125) · 화면 정예진(W127) | 네이버 데이터랩 검색 증가율·대한민국 구석구석 인기순 점수 60:40 합산 | W125 12/03–04 · W127 12/09–11 | ✅ |
 | A81 요즘 올라온 글 | `GET /festivals/{festival_id}/posts` | 계약 확정 · 구현 전 | API 신유빈(W125) · 화면 정예진(W127) | 네이버 블로그·뉴스·카페 검색 결과 | W125 12/03–04 · W127 12/09–11 | ✅ |
-| A38 맞춤 추천(5유형) | *(API 미구현)* | DB 030(`festival_source_texts`·`festival_tags`)·원문 수집·5유형(v1.1) 분류 모듈 구현 ✅ 11/30 (**API 미노출**, 판정은 `status='candidate'` 저장) | API 신유빈(결정 13) | TourAPI·서울 문화행사 원문 + LLM 5유형 분류(v1.1) · 수집 CLI `--refetch-missing-texts` · 서울 제목 연도·`제N회` 제거 | 030 마이그레이션 · `backend/Doc/five_types/RESULT_1130.md` | ✅ *(예정)* |
+| A38 맞춤 추천(5유형) | *(API 미구현)* | DB 030(`festival_source_texts`·`festival_tags`)·원문 수집·5유형(v1.1) 분류 모듈 구현 ✅ 11/30 (**API 미노출**, 판정은 `status='candidate'` 저장) | API 신유빈(결정 13) | TourAPI·서울 문화행사 원문 + LLM 5유형 분류(v1.1) · 수집 CLI `--refetch-missing-texts` · 서울 제목 연도·`제N회` 제거 | 030 마이그레이션 · `Docs/Step 2/evidence/recommendation/RESULT_1130.md` | ✅ *(예정)* |
 | ★ A04·A05 귀가 경로 | `POST /routes/return` → `GET /routes/return/{id}` | 기본 모의 · 실제 모드 막차 및 `ROUTE_STORE=db` 연결 구현(11/24 P18 로컬 DB 통과) · **`accessible` 이동 편한 판정·정렬 ✅ 11/30** (모의·실제 공통, 후보 5칸·`notices`·모의 2후보, [1-4절](#1-4-a04a05a25-이동-편한-경로accessible-응답-칸)) | **11/27** | TMAP 1차 · 카카오 2차 · 서울교통공사 1~8호선 승강기 가동현황(공공누리) | W36 · 강사 DB 4 | 접수는 비회원 가능. DB 상태 조회 토큰은 접수 후 10분 유효 |
 | A25 가는 길 | `POST /routes/visit` → `GET /routes/visit/{id}` | 기본 모의 · 실제 모드 막차 및 DB 저장 구현(P18 완료) · **`accessible` 이동 편한 판정·정렬 ✅ 11/30** (A04·A05와 공통, [1-4절](#1-4-a04a05a25-이동-편한-경로accessible-응답-칸)) | 11/27 (A04와 같은 코드) | 같음 | W36 | A04·A05와 같음 |
 | A10 주변 지역 혼잡(서울만) | `GET /festivals/{id}/crowd` | 기본 모의 · 11/23 학원망 공급원 조회 확인 · **11/27 121구역 경계 자동 승인 구현 ✅**(`c933d3a`·`cb3da74`, 안쪽 25m 초과 자동 승인·±25m 검토·범위 밖 미지원, 사람 확인 제외). 12/8 대표 축제 서울한국춤페스티벌(남산공원 POI091)·대체 서울빛초롱축제(결정 16) | 승인 매핑 배포와 HTTP 전송 확인 후 | 서울시 실시간 인구 관측값 · 수동 승인 구역(지역 코드+좌표 100m 이내 일치, 1km 이내 최대 3곳) 또는 공식 121구역 경계 안쪽 25m 초과 자동 승인(최대 3곳, 사람 확인·승인 취소 축제 제외) | W89 · 결정 17 | ✅ |
@@ -21,13 +21,13 @@
 | A07 공지·통제 | `GET /festivals/{id}/notices` | 기본 모의 · 승인 공지 조회 구현 및 SQL 시험 | 승인 자료 적재 후 | `official_notices` 승인 공지 | 유빈 11/23 일정 | ✅ |
 | A26 대중교통 실시간 도착 | `GET /festivals/{id}/transit` | 기본 모의 · 실제 모드 구현 및 fixture 검증 | 시설 적재·키 확인 후 | 서울 지하철·서울시 버스·서울 밖 TAGO | 6-2 A26 | ✅ |
 | A29 방문 집중 예측 | `GET /festivals/{id}/visit-forecast` | 기본 모의 · 실제 모드 구현, 승인 연결 2건 | 화면 연결은 이번 배포 범위 제외(12/22) | 관광공사 관광지 집중률·지역 수요 | 6-2 A29 | ✅ |
-| A08 주변 시설 | `GET /festivals/{id}/facilities` | **구현 ✅ 11/26** (API W90 유빈 4504dd7 · 정적 시설 적재 366f52e, `FACILITIES_PROVIDER=real`) · 학원 노트북 실데이터 | — | 서울 열린데이터광장 6종(버스 정류장·지하철역·따릉이·공중화장실·좌표 있는 공영주차장·병원/응급실) + 맛집·관광은 카카오 로컬 요청 때만(저장 안 함). **11/26 f9d8fa3:** 반경 안에 DB 시설이 없는 분류 중 지하철역·주차장·병원은 카카오 분류 검색(SW8·PK6·HP8)으로 보충(서울 밖 축제용, 저장 안 함, 실패 시 `unverified`). 버스 정류장·화장실·응급실·택시 승강장은 서울 밖에서 `unverified`(전국 표준데이터 활용 신청 필요), 주차는 위치만 | W90 · `backend/Doc/w90/VERIFY.md` | ✅ |
+| A08 주변 시설 | `GET /festivals/{id}/facilities` | **구현 ✅ 11/26** (API W90 유빈 4504dd7 · 정적 시설 적재 366f52e, `FACILITIES_PROVIDER=real`) · 학원 노트북 실데이터 | — | 서울 열린데이터광장 6종(버스 정류장·지하철역·따릉이·공중화장실·좌표 있는 공영주차장·병원/응급실) + 맛집·관광은 카카오 로컬 요청 때만(저장 안 함). **11/26 f9d8fa3:** 반경 안에 DB 시설이 없는 분류 중 지하철역·주차장·병원은 카카오 분류 검색(SW8·PK6·HP8)으로 보충(서울 밖 축제용, 저장 안 함, 실패 시 `unverified`). 버스 정류장·화장실·응급실·택시 승강장은 서울 밖에서 `unverified`(전국 표준데이터 활용 신청 필요), 주차는 위치만 | W90 · `Docs/Step 2/evidence/api-db/W90_주변시설_검증기록.md` | ✅ |
 | A27 실시간 주차 빈자리 | — | **채택 안 함(11/24)** | — | — | 11/24 팀 결정 | — |
 | A32~A35 가입·로그인 | `/auth/*` | 모의(메모리) | 11/26 목표, **시연 흐름 뒤로 밀릴 수 있음** | DB `users` | W18 | — |
 | A11~A13 관심 축제 | `/me/favorites` | 모의 | 12/02 | DB `favorites` | W41 | ❌ 로그인 |
 | A82 비밀번호 변경 | `POST /me/password` | **구현 ✅ 11/25** (모의·`AUTH_PROVIDER=db` 둘 다) | — | DB `users.password_hash`, 성공 시 모든 기기 Refresh 폐기 | FR-COM22 | ❌ 로그인 |
 | 동행 전체 피드(A 번호 부여 대기) | `GET /companion-posts` | **구현 ✅ 11/27** (모의·`AUTH_PROVIDER=db` 둘 다, 정예진 패치 반영 `cf3cb35`) | — | 공개·승인 축제(`EV01`)의 숨김 아닌 동행 글 전체를 **최신 작성순** 반환(`festival_id`·`q`·`status`·`page`·`page_size`≤100, 항목에 `festival_id`·`festival_name`·`festival_thumbnail_url`·`festival_venue_name`·`festival_region_code` 포함) | 설계서 12/04 반영 대기 | ✅ |
-| A59 동행 글 상세 | `GET /companion-posts/{post_id}` | **구현 ✅ 11/27 `room_id` 추가** (모의·`AUTH_PROVIDER=db` 둘 다, `270da35`) | — | 공개 상세 + 로그인 본인 `my_application_status`. **`room_id`는 작성자·입장 승인 참여자에게만 반환, 그 외(비회원·대기·거절·취소 등)는 `null`** | `backend/Doc/companions/SPEC.md` | ✅ |
+| A59 동행 글 상세 | `GET /companion-posts/{post_id}` | **구현 ✅ 11/27 `room_id` 추가** (모의·`AUTH_PROVIDER=db` 둘 다, `270da35`) | — | 공개 상세 + 로그인 본인 `my_application_status`. **`room_id`는 작성자·입장 승인 참여자에게만 반환, 그 외(비회원·대기·거절·취소 등)는 `null`** | `Docs/Step 2/API_설계문서.md` | ✅ |
 | A83~A85 RAG 공식 문서 검토(운영자) | `GET /admin/rag-documents` · `GET /admin/rag-documents/{document_id}` · `POST /admin/rag-documents/{document_id}/review` | **구현 ✅ 11/26** (모의 메모리·`AUTH_PROVIDER=db` 둘 다, 마이그레이션 029) | — (설계서 반영은 기준 시점에 묶어서) | DB `rag_documents`·`rag_chunks`·`rag_document_events` | W27 · [1-3절](#1-3-a83a85-rag-공식-문서-검토-w27) | ❌ operator·admin |
 | A06 AI 질문 | `POST /assistant/query` → `GET /assistant/runs/{id}` | 모의(키워드로 흉내) | 12월(에이전트 연결) | LangGraph | W24·W45 | ✅ |
 
@@ -36,7 +36,7 @@
 
 - **11/23 추가:** A02 `status`에 여러 값(`status=ongoing,upcoming`) — 화면에서 끝난 축제를 빼고 부를 때. 기존 한 값 사용법은 그대로.
 - **11/23:** DB 모드에서도 귀가·공지·날씨·혼잡·관심·AI 질문이 **실제 축제 ID**를 받습니다.
-- **11/24 W89:** 서울빛초롱축제(`fst_01M835B57450M888RBNEFVRWWA`)를 혼잡 시연 대상으로 확정했습니다. 승인 구역은 광화문·덕수궁 POI009, 시의회 앞 POI130, 명동 관광특구 POI003입니다. 숭례문 파수의식은 TourAPI EV03 행사로 범위에서 제외합니다. 화면 문구는 ‘주변 지역 혼잡’이며 대체 평균은 표시에서 제외합니다. 첫 시연에서 혼잡을 보여 줄 때는 모의 값을 사용합니다. [실연동 확인 절차](../../../backend/Doc/seoul-crowd/SPEC.md)
+- **11/24 W89:** 서울빛초롱축제(`fst_01M835B57450M888RBNEFVRWWA`)를 혼잡 시연 대상으로 확정했습니다. 승인 구역은 광화문·덕수궁 POI009, 시의회 앞 POI130, 명동 관광특구 POI003입니다. 숭례문 파수의식은 TourAPI EV03 행사로 범위에서 제외합니다. 화면 문구는 ‘주변 지역 혼잡’이며 대체 평균은 표시에서 제외합니다. 첫 시연에서 혼잡을 보여 줄 때는 모의 값을 사용합니다. [실연동 확인 절차](../evidence/route-providers/W89_서울혼잡_공급원_검증기록.md)
 - **11/27 A10 자동 승인(`c933d3a`·`cb3da74`):** 수동 승인 매핑(일치 조건: `region_code` 일치 + 좌표 100m 이내)이 없으면 서울시 공식 121구역 경계로 자동 판정합니다. 경계 안쪽 **25m 초과**는 자동 승인(최대 3구역, 깊이순), **경계 ±25m**는 검토 대상(`status: "unsupported"`, `unsupported_reason: "no_approved_mapping"`), **범위 밖**은 미지원(`unsupported_reason: "no_nearby_areas"`)입니다. 매핑 사유가 `multiple_sites_or_route`·`venue_to_confirm`·`missing_venue_name`이거나 사람이 승인을 취소한 축제는 자동 승인에서 제외하고 `no_approved_mapping`을 유지합니다(스키마 허용 `unsupported_reason` 4값: `outside_seoul`·`missing_coordinates`·`no_approved_mapping`·`no_nearby_areas`).
 - **11/30 맞춤 추천 5유형(`a081a1f`~`1af2bbf`):** 마이그레이션 030(`festival_source_texts` 새 테이블, `festival_tags` 5유형·`decision`·`pending_reason`·`score`·`coverage`·`answers` 확장), 원문 저장, 수집 CLI `--refetch-missing-texts`, 서울 문화행사 제목 연결 시 연도·`제N회` 제거(`match_title_key`), 5유형 분류 모듈(v1.1)을 구현했습니다. **아직 A38 API로는 노출되지 않았고**, 분류 판정은 `festival_tags`에 `status = 'candidate'`로 저장됩니다.
 
@@ -46,9 +46,9 @@
 |---|---|---|
 | A02 검색 → A03 상세 | 2026-11-23 15:40 KST, 학원 노트북 API의 실제 TourAPI 적재 DB. 서울 진행·예정 22건 중 DDP 건축투어를 선택했고, 같은 ID의 상세가 HTTP 200·`is_mock:false`로 응답했습니다. [실제 응답 발췌][festival-db-evidence]에는 공개 행사 필드만 들어 있습니다. 전체 응답 원본 캡처는 필요합니다. | 실제 DB |
 | A04 귀가 → A05 상태 조회 | 같은 실행에서 실제 A04가 TMAP `ready`로 동기 완료했습니다. 처리 중·실패 등 A05 응답은 모의 시나리오에서 확인했습니다. [11/23 실행 기록](../evidence/first_flow_2026-11-23/result.json) | 정상 귀가는 실제 TMAP. 처리 중·실패 시연은 아래 설정으로 모의 A04에 접수하고 모의 A05를 조회 |
-| A02 → A03 → A04 → A05 DB 통합(P18) | 11/24 집 PC 일회용 DB에서 같은 시험 축제와 모의 공급원 응답으로 접수·처리·저장·조회·만료를 확인했습니다. 화면·워커 연결은 예정입니다. [귀가 경로 구현 계획](../../../backend/Doc/route-providers/IMP-PLAN.md#step4-db-저장) | 화면 연결 검증은 12/8 첫 시연에서 확인 |
+| A02 → A03 → A04 → A05 DB 통합(P18) | 11/24 집 PC 일회용 DB에서 같은 시험 축제와 모의 공급원 응답으로 접수·처리·저장·조회·만료를 확인했습니다. 화면·워커 연결은 예정입니다. [귀가 경로 구현 계획](../evidence/api-db/API_구현_검증기록.md) | 화면 연결 검증은 12/8 첫 시연에서 확인 |
 | A10 혼잡 | 2026-11-23, 학원 노트북의 `ohyun` W89 백엔드(`380d178`에서 기능 도입, 17:20 공유 기준 `3a5d8c6`)를 학원망 맥북 Safari에서 직접 조회했습니다. (11/23 기록, 숭례문 파수의식은 11/24 축제 범위 밖으로 제외) 응답은 숭례문 `status:"ok"`, `source:"seoul_citydata"`, `is_mock:false`, 관측 시각 16:40 KST를 확인했습니다. 서버에서 실행 중이던 정확한 커밋은 응답에 남아 있지 않습니다. `origin/dayoung` 설계서 A-8·A-10(`4cb1932`, `85b3828`)은 직접 API 조회와 Agent의 저장 필드 재생을 기록합니다. Agent가 학원 서버를 직접 부르는 전체 시험은 확인이 필요합니다. | 혼잡을 보여 주는 경우 **서울빛초롱축제의 모의 값**(`is_mock:true`). `eec0ed3` 이후 승인된 서울빛초롱축제 매핑 3건의 서버 적용과 HTTP 전송은 검증 필요 |
-| A07 공지·A09 날씨·A26 대중교통·A29 방문 예측 | 실제 모드를 구현했고 승인 공지 SQL과 공급원 fixture로 확인했습니다. [실호출 절차](../../../backend/Doc/festival-info/IMP-PLAN.md) | 실제 키·자료 확인 전에는 **모의 값** 표시 |
+| A07 공지·A09 날씨·A26 대중교통·A29 방문 예측 | 실제 모드를 구현했고 승인 공지 SQL과 공급원 fixture로 확인했습니다. [실호출 절차](../evidence/api-db/축제정보_실호출_절차.md) | 실제 키·자료 확인 전에는 **모의 값** 표시 |
 | A06 AI 질문 | 현행 연결은 모의입니다. | 화면에 포함하면 **모의 값** 표시 |
 
 [festival-db-evidence]: ../evidence/first_flow_2026-11-23/festival_db_responses.json

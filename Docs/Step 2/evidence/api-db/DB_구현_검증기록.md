@@ -246,7 +246,7 @@
 | 일회용 로컬 Docker | **T44~T48 데이터가 있는 DB에서 009**(`run_tests_009_existing.sh`) | 11/23 | 사용자 3·경로 2(귀가·가는 길)·신고·RAG 시험 행 | 13개 PASS — `results_2026-11-23_009_existing.log` |
 | 일회용 로컬 Docker | 마이그레이션 010 T010a~e | 11/23 | 시험용 공개·비공개 축제(세부 입력 기록 없음) | 구현 계획에 5개 통과 기록(10-A-3) |
 | 일회용 로컬 Docker | 010 전용 T010a~e 및 015 T015a~d(`run_tests.sh`) | 11/24 | 가상 축제·원본 및 친구 신청·관계 | 통과(T010a~e·T015a~d, 위 전체 집계에 포함) |
-| 일회용 로컬 Docker | 001~014 적용 후 루트 `python -m pytest backend/tests -m db -q`(수집·축제 조회, 경로 P18) | 11/24 | 시험 축제·경로 | **16개 통과**. 11/23 밤 9개 통과·3개 실패 뒤 축제 지역 코드와 조회 계정을 수정. [귀가 경로 구현 계획](../../../../backend/Doc/route-providers/IMP-PLAN.md#step4-db-저장) |
+| 일회용 로컬 Docker | 001~014 적용 후 루트 `python -m pytest backend/tests -m db -q`(수집·축제 조회, 경로 P18) | 11/24 | 시험 축제·경로 | **16개 통과**. 11/23 밤 9개 통과·3개 실패 뒤 축제 지역 코드와 조회 계정을 수정. [귀가 경로 구현 계획](API_구현_검증기록.md) |
 | **학원 노트북 개발 DB**(로컬, 노트북 안에서만 열림) | 001~010 적용 + **TourAPI 실제 870건 적재** → 재수집 | 11/23 | 실제 축제(공개 869·검토 1) | 1회차 inserted 870 · 2회차 inserted 0·updated 0·상세 재호출 0, `schema_migrations` 001~010 |
 | **AWS(시험 DB)** | 기본·기존 데이터 시험은 같은 이미지와 실행기로 재실행. 010은 별도 적용·되돌리기 및 권한 시험 절차와 증빙 확인 후 재실행 | **예정 W65(12/07~10, 신유빈)** | 별도 시험 데이터 | 미실행. 환경·입력·기대·실제와 결과 로그 기록 예정 |
 - `ohyun`의 A04·A05는 공통 `backend/shared/db/session.py` 서비스 세션을 사용합니다. 실제 서버 연결 풀·동시 실행·권한 확인은 DB-09 등에서 이어갑니다. `backend/tests/db/test_session.py`의 세션 시험 6개는 위 DB 표시 pytest 16개와 별도입니다.
@@ -266,7 +266,7 @@
 
 ### 10-A-3. 마이그레이션 010 (부록 10)
 
-11/23 일회용 DB의 T010a~e 5개 통과와 학원 노트북 DB의 공개 축제 869건 조인 확인은 수집 구현 계획에 기록돼 있습니다. [수집 구현 계획 3단계](../../../../backend/Doc/festival-ingestion/IMP-PLAN.md#3단계--a02a03-db-조회-i12i13)
+11/23 일회용 DB의 T010a~e 5개 통과와 학원 노트북 DB의 공개 축제 869건 조인 확인은 수집 구현 계획에 기록돼 있습니다. [수집 구현 계획 3단계](DB_구현_검증기록.md)
 
 이번에 추가한 전용 시험 SQL은 `run_tests.sh`에서 009 다음에 010을 적용·되돌리기·재적용해 아래 기대 결과를 확인합니다. [010 전용 시험](../../db/tests_010_festival_sources_public.sql)
 
@@ -277,6 +277,41 @@
 | T010c | `noldaga_app`으로 `raw_checksum` 등 내부 칸 조회 | 권한 거부 | 11/24 통과 |
 | T010d | 010 되돌린 뒤 앱 계정으로 원본 조회 | 권한 거부 | 11/24 통과 |
 | T010e | 010 다시 적용 | 권한·정책 복원 | 11/24 통과 |
+
+### 초기 축제 적재와 단계별 검증
+
+- [x] (Claude) 일회용 DB에서 `-m db` 전부 통과
+- [x] (Claude) 학원 노트북 DB에 실제 저장 2회: 1회차 inserted 870, 2회차 inserted 0·updated 0·상세 호출 0
+- [x] commit `feat(ingestion): festival upsert to DB with change history, ingestion jobs, changed-only detail refetch`
+
+**2-실행 결과(11/23, 로컬 = 학원 노트북 DB, AWS 아님):** 일회용 DB `-m db` 4개 통과(Claude 수정 2곳: 시험 정리 `TRUNCATE`→`DELETE` — 수집 계정에 TRUNCATE 권한 없음이 맞음, DB에서 읽은 시각을 KST로). 1회차는 **오늘 상세 호출 한도(기능별 1,000) 보호**를 위해 1단계 결과 `festivals.jsonl`을 API 재호출 없이 저장 → inserted 870. 2회차 `collect --db` 실제 실행 → 목록 9회·**상세 0회**, inserted 0·updated 0. DB: festivals 870·published 869·pending 1·history 0·jobs 2건 success.
+
+**체크리스트**
+- [x] I12 모의/DB 고르기·응답 칸·공개 축제만·SQL 필터·KST 상태
+- [x] I13 여러 상태
+- [x] 일반 시험 전부 통과(DB 시험 건너뜀)
+- [x] (Claude) 일회용 DB `-m db` 통과(6개, Claude가 X-Mock 헤더 처리 main.py 보완)
+
+**4-실행 결과 (11/23 밤 일회용 DB(로컬, AWS 아님))**
+
+- 001~011 적용 후 `tests/ingestion` DB 시험 8개 통과. I10/I11 저장·변경분 수집 4개, I12 공개 목록·상세 조회 2개, I15~I17 목록 누락·재등장 2개.
+- 수집·시험 데이터 설정에는 `noldaga_service`, 공개 목록·상세 조회에는 `noldaga_app`을 사용했다. 전체 백엔드 DB 시험은 9개 통과, 3개 실패였으며 실패는 귀가 경로 시험에서 발생했다.
+
+- [x] 오프라인 전체 백엔드 시험 414개 및 하위 시험 2개 통과, 20개 건너뜀
+
+### 목록만 재분류한 시험 절차
+
+014 적용을 확인한 뒤 저장소 루트에서 재수집한다.
+
+```bash
+cd backend
+uv run --offline --with-requirements api/requirements.txt python -m api.ingestion.festivals.collect --since 2026-01-01 --no-detail --db --out /tmp/noldaga-tourapi-reclassify
+```
+
+- 수집에는 `DATA_GO_KR_SERVICE_KEY`와 `DB_SERVICE_PASSWORD`를 실행할 셸에 `export`한다. 필요하면 `DB_HOST`(기본 `<호스트>`), `DB_PORT`(5432), `DB_NAME`(`noldaga`), `DB_SERVICE_USERNAME`(`noldaga_service`)을 설정한다.
+- `--no-detail`로 기존 상세를 보존하면서 목록 분류로 재분류한다. 100건마다 목록 1회, 상세 0회이며 11/23의 870건 기준 목록 9회다. 실제 건수 및 일시 오류 재시도에 따라 달라진다. 추후 상세 보강은 `--no-detail`을 빼면 신규·수정 건에 대해 상세 2종을 요청한다.
+- DB를 쓰지 않는 미리보기는 수집 명령의 `--db`를 빼고 별도 `--out` 경로를 사용한다. 이 경우에도 TourAPI 목록을 호출한다. `--limit N`은 결과 처리 건수를 제한하며 목록은 전체를 요청한다.
+- `report.json`에서 `scanned`, `pending`, `issues.not_festival_class`, `db.updated`, `errors`, `calls`를 확인한다. 기존 공개 축제의 공개 중단은 `festival_change_history`의 `source_classification` 이력에서 작업 ID로 확인한다. 범위 밖 또는 목록에 없는 기존 행은 이 실행에서 새 분류를 확인할 수 없다.
 
 ### 10-A-4. 마이그레이션 017
 
@@ -329,8 +364,8 @@
 | 2절 임베딩 모델 | 비교 기록: 11/24 축제 소개글 869건·질문 22개 간이 비교에서 정답 5위 안 비율 3-small 73% / BGE-M3 95%(로컬 GPU). 다른 축제·지난 공지는 모델이 아니라 검색 전 필터(승인·축제 ID·유효기간)로 막으므로 배포 부담이 없는 3-small을 선택. 품질이 부족하면 BGE-M3로 바꾸고 전체 다시 적재 |
 | 7-0 ④ 백업 | T25a·b는 11/24 로컬 복원 DB에서 `route_results` 0행과 공급원·조회 시각·요청 상태·오류 코드 보존을 확인했습니다. 013을 적용한 복원 DB에서 `result_purged_at`을 확인하는 T25c는 11/24 로컬에서 통과했습니다. |
 | 3절 ⑤ 연결 반납 | `RESET ALL`로 세션에 남은 설정을 초기화합니다. `backend/shared/db/connection.py`에 구현됨(`yubeen` 브랜치, `6f767d9`). 한태경의 독립 재검증 DB-09는 **11/23 통과**(PG16 일회용 DB, 시험 14개, 결함 재현 대조군 포함 — 로컬 시험이며 AWS 아님). 남은 것: PG17 재실행, `ohyun` 축제 조회·수집과 연결 |
-| 7절 통합 시험 | **구현 상태 (itest)** — PostgreSQL 001~028으로 인증·공개 축제·관심·친구·채팅·동행·신고·챗봇 통합 시험을 구성했습니다. 앱 역할로 관심·신청·대화·만남 장소·챗봇의 타인 행 차단을, 서비스 역할로 신고 열람 감사 행과 차단 뒤 1:1 방 상태를 확인합니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
-| 7절 통합 시험 | **구현 상태 (itest)** — 026 정기 작업 실행기의 KST 회차를 호출해 만료된 거절 신청·알림의 행 삭제, 최근 행 보존, 성공 회차 저장을 확인하는 시험을 추가했습니다. [itest 실행 방법](../../../../backend/Doc/itest/IMP-PLAN.md) |
+| 7절 통합 시험 | **구현 상태 (itest)** — PostgreSQL 001~028으로 인증·공개 축제·관심·친구·채팅·동행·신고·챗봇 통합 시험을 구성했습니다. 앱 역할로 관심·신청·대화·만남 장소·챗봇의 타인 행 차단을, 서비스 역할로 신고 열람 감사 행과 차단 뒤 1:1 방 상태를 확인합니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
+| 7절 통합 시험 | **구현 상태 (itest)** — 026 정기 작업 실행기의 KST 회차를 호출해 만료된 거절 신청·알림의 행 삭제, 최근 행 보존, 성공 회차 저장을 확인하는 시험을 추가했습니다. [itest 실행 방법](../../../../backend/README.md#통합-시험-db-복제) |
 | 7-1 검증 범위 | **검증 범위(강사 DB 피드백 5):** 기획서 13개는 **11/20 마이그레이션 005(추천 3·친구 3)·007(동행 3·채팅 3·알림 1)로 DDL·RLS·시험 완료**([기록 10](DB_구현_검증기록.md#10-실행-확인-기록-2026-11-23-밤-로컬-기록-포함)절 T29~T41), 신고(`reports`)·관리자 채팅 열람 기록(`chat_admin_access`) 2개를 더했습니다(FR-COM23, 11/20 '채팅 열람 = 참여자·관리자'). **모두 로컬 시험만**이고 실제 API 코드와 함께 하는 기능 시험은 W128(12/17–18). |
 
 ## 22. 2차 교차 검토 때 설계서에서 옮긴 메모 (11/25)

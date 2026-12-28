@@ -42,4 +42,21 @@ DB 없이 `python -m unittest backend.tests.db.test_session`으로 세션 흐름
 
 ## DB 스키마 적용
 
-`DB_MIGRATION_DSN`에 스키마·역할 생성 권한이 있는 **관리자 계정**의 PostgreSQL 접속 문자열을 설정한 뒤, 프로젝트 루트에서 `python -m backend.shared.db.migrate`를 실행합니다. 실행기는 `Docs/Step 2/db/`의 적용 SQL을 번호순으로 읽고 `migration_meta.schema_migrations`에 파일 해시와 적용 시각을 기록합니다. 이미 적용한 파일은 건너뛰며 적용된 파일 내용이 달라지면 중단합니다. 현재 `ohyun`의 파일 목록에는 009가 중복되어 공통 실행기가 중단됩니다. [귀가 경로 SPEC의 마이그레이션 확인 사항](Doc/route-providers/SPEC.md#p21-마이그레이션-파일-선택과-시험)을 참고합니다. 실제 비밀번호와 관리자 접속 문자열은 Git에 올리지 않습니다.
+`DB_MIGRATION_DSN`에 스키마·역할 생성 권한이 있는 **관리자 계정**의 PostgreSQL 접속 문자열을 설정한 뒤, 프로젝트 루트에서 `python -m backend.shared.db.migrate`를 실행합니다. 실행기는 `Docs/Step 2/db/`의 적용 SQL을 번호순으로 읽고 `migration_meta.schema_migrations`에 파일 해시와 적용 시각을 기록합니다. 이미 적용한 파일은 건너뛰며 적용된 파일 내용이 달라지면 중단합니다. 사전 검사·되돌리기·시험 SQL은 [마이그레이션 실행기](shared/db/migrate.py)의 적용 대상에서 제외됩니다. 실제 비밀번호와 관리자 접속 문자열은 Git에 올리지 않습니다.
+
+## WebSocket 서버 실행
+
+저장소 루트에서 실행합니다. WebSocket 프로토콜 라이브러리는 실제 실행용 요구사항에 포함되어 있습니다.
+
+```bash
+uv run --with-requirements backend/api/requirements-realtime.txt uvicorn --app-dir backend api.main:app --ws websockets-sansio --port 8000
+```
+
+## 통합 시험 DB 복제
+
+1. 로컬 PostgreSQL 17과 pgvector에 시험 전용 빈 DB를 준비하고 위의 실행기로 현재 체크아웃의 마이그레이션을 적용합니다.
+2. 공통 시험 절에 따라 세 DB URL을 설정합니다. 모두 같은 클러스터의 같은 시험 DB를 가리켜야 합니다. 복제 전에 원본 DB의 다른 연결을 닫습니다.
+3. 복제 계정에는 원본 DB 소유권과 `CREATEDB`, `postgres` 유지관리 DB 접속 권한 및 `noldaga_app` 역할 전환 권한이 필요합니다. 원본 DB 이름으로 `postgres`, `template0`, `template1`을 사용하지 않습니다.
+4. 저장소 루트에서 `python -m pytest backend/tests/integration -m db -q -rs`를 실행합니다.
+
+시험은 임시 복제본에서 API·워커·정기 작업을 검증하고 종료 후 복제본을 정리합니다. 공급원 응답과 챗봇 답변은 모의 데이터를 사용합니다.

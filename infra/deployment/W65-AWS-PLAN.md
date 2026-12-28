@@ -1,7 +1,7 @@
 # W65 AWS 첫 배포 구성안·체크리스트
 
 - 작성: 2026-11-26, R06 사전 준비
-- 기준: `infra/deployment/compose.yaml`, `backend/Doc/w64/VERIFY-2026-11-25.md`
+- 기준: `infra/deployment/compose.yaml`, `Docs/Step 2/evidence/api-db/W64_Docker_기동_검증_2026-11-25.md`
 - 범위: 첫 AWS 배포의 단일 호스트 구성안. **AWS 기동·HTTPS·백업 복원은 아직 검증하지 않았다.** W65의 완료 판정은 실제 실행 기록으로 한다. 로컬 Redis·A06 워커·시험 DB 축제 조회는 별도 검증 기록에 있다.
 - 실행 절차: [W65-AWS-RUNBOOK.md](W65-AWS-RUNBOOK.md). 첫 배포의 공개 IP HTTP 시험 설정은 `compose.aws.yaml`·`Caddyfile.http`, 추후 도메인 HTTPS 설정은 `compose.aws.https.yaml`·`Caddyfile`에 둔다.
 
