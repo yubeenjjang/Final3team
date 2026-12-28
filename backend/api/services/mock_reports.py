@@ -138,6 +138,7 @@ class MemoryReports:
             report = self._report(report_id)
             room_view = None
             message_view = None
+            post_view = None
             access_id = None
             if report.target_type in ("chat_room", "chat_message"):
                 with mock_chat.mock_rooms.lock:
@@ -156,6 +157,19 @@ class MemoryReports:
                         message_view = schema.ReportMessage.model_validate(
                             dict(message, body=None if expired else message["body"]),
                         )
+            if report.target_type == "companion_post":
+                with companions.memory.lock:
+                    post = companions.memory.posts.get(report.target_id)
+                    if post is not None:
+                        festival = store.festivals.get(post.festival_id)
+                        with store.auth_lock:
+                            author = next((user for user in store.users_by_email.values()
+                                           if str(user.user_id) == str(post.author_id)), None)
+                        post_view = schema.ReportCompanionPost(
+                            post_id=post.post_id, festival_name=festival.name if festival else None,
+                            author_name=author.display_name if author else None, memo=post.memo,
+                            meet_at=post.meet_at, status=post.status, hidden=post.hidden,
+                        )
             if report.status == "received":
                 report.status = "reviewing"
             moderation = None
@@ -165,7 +179,7 @@ class MemoryReports:
                 moderation = schema.ReportModeration(action=decision.action, note=decision.note,
                                                      handled_by=result.handled_by, handled_at=result.handled_at)
             return schema.ReportDetail(report=report.model_copy(), room=room_view,
-                                       message=message_view, access_id=access_id, moderation=moderation)
+                                       message=message_view, access_id=access_id, companion_post=post_view, moderation=moderation)
 
     def decide(self, admin_id: UUID, decision: schema.ReportDecision) -> schema.ReportResult:
         with self._lock:

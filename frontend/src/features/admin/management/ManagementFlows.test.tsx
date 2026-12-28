@@ -38,7 +38,9 @@ describe("admin management workflows", () => {
     apiGet.mockImplementation(async (_path: string, options?: { query?: { report_id?: string } }) => {
       const currentReport = { ...report, status };
       if (options?.query?.report_id === report.report_id) {
-        return { report: currentReport, room: null, message: null, access_id: null };
+        return { report: currentReport, room: null, message: null, access_id: null,
+          companion_post: { post_id: report.target_id, festival_name: "신고 시험 축제", author_name: "시험 작성자",
+            memo: "<script>신고 대상 본문</script>", meet_at: "2026-12-15T00:00:00Z", status: "cancelled", hidden: true } };
       }
       return { items: [currentReport] };
     });
@@ -51,6 +53,11 @@ describe("admin management workflows", () => {
     fireEvent.click(await screen.findByRole("button", { name: "상세 보기" }));
     expect(await screen.findByRole("option", { name: "모집글 숨기기" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "계정 정지" })).not.toBeInTheDocument();
+    expect(await screen.findByText("<script>신고 대상 본문</script>")).toBeInTheDocument();
+    expect(screen.getByText("신고 시험 축제")).toBeInTheDocument();
+    expect(screen.getByText("시험 작성자")).toBeInTheDocument();
+    expect(screen.getByText("모집 취소 · 숨김 처리됨")).toBeInTheDocument();
+    expect(screen.getByText(/신고 당시의 별도 저장본/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("조치"), { target: { value: "hide_post" } });
     fireEvent.change(screen.getByLabelText("처리 사유"), { target: { value: "신고 내용 확인" } });
     fireEvent.click(screen.getByRole("button", { name: "신고 처리" }));
@@ -62,6 +69,21 @@ describe("admin management workflows", () => {
     expect(await screen.findByText("처리 결과")).toBeInTheDocument();
     expect(await screen.findByText(/^조치 완료 ·/)).toBeInTheDocument();
   });
+
+  it.each([null, { post_id: "cpo_Fixture2", festival_name: null, author_name: null,
+    memo: null, meet_at: "2026-12-15T00:00:00Z", status: "ended", hidden: false }])(
+    "handles unavailable reported post content: %j", async post => {
+      const report = { report_id: "rpt_Fixture2", target_type: "companion_post", target_id: "cpo_Fixture2",
+        reason: "spam", status: "reviewing", created_at: "2026-12-15T00:00:00Z" };
+      apiGet.mockImplementation(async (_path: string, options?: { query?: { report_id?: string } }) =>
+        options?.query?.report_id ? { report, room: null, message: null, access_id: null, companion_post: post }
+          : { items: [report] });
+      render(<ReportsManagement />);
+      fireEvent.click(await screen.findByRole("button", { name: "상세 보기" }));
+      expect(await screen.findByText(post ? /작성된 내용이 없거나/ : /모집글이 삭제되었거나/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "신고 처리" })).toBeInTheDocument();
+    },
+  );
 
   it("includes the viewed document checksum and reason in a RAG rejection", async () => {
     const item = {

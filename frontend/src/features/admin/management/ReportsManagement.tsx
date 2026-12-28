@@ -10,6 +10,7 @@ import {
 } from "./ManagementControls";
 
 const statuses = { received: "접수", reviewing: "검토 중", actioned: "조치 완료", dismissed: "기각" };
+const postStatuses = { open: "모집 중", full: "모집 마감", ended: "모집 종료", cancelled: "모집 취소" };
 const targets = {
   companion_post: { title: "동행 모집글", action: "hide_post", label: "모집글 숨기기" },
   chat_message: { title: "채팅 메시지", action: "hide_message", label: "메시지 숨기기" },
@@ -24,6 +25,10 @@ type Report = {
 type ReportDetail = {
   report: Report; room: { room_id: string; name: string | null } | null;
   message: { body: string | null } | null; access_id: number | null;
+  companion_post?: {
+    post_id: string; festival_name: string | null; author_name: string | null;
+    memo: string | null; meet_at: string; status: keyof typeof postStatuses; hidden: boolean;
+  } | null;
   moderation?: {
     action: string | null; note: string | null; handled_by: string | null;
     handler_name: string | null; handled_at: string | null;
@@ -40,12 +45,26 @@ export function ReportsManagement({ initialReportId = null }: { initialReportId?
 
   const expanded = selected && <div key={selected} className={styles.expand}><div>
     <section id="report-details" className={panelClass} aria-label="신고 상세">
-        <ResourceView {...detail}>{({ report, room, message, access_id, moderation }) => {
+        <ResourceView {...detail}>{({ report, room, message, access_id, companion_post: post, moderation }) => {
           const target = targets[report.target_type];
           return (
             <>
               <h2 className="text-lg font-bold">신고 상세</h2>
               <p className="break-all text-sm">{target.title} · {report.target_id} · {REPORT_REASONS[report.reason]}</p>
+              {report.target_type === "companion_post" && <section aria-label="신고된 모집글" className="space-y-3 rounded-lg bg-slate-50 p-4 text-sm">
+                <h3 className="font-bold">신고된 모집글</h3>
+                {post ? <>
+                  <dl className="grid gap-2 sm:grid-cols-2">
+                    <div><dt className="font-semibold">축제</dt><dd>{post.festival_name ?? "확인할 수 없음"}</dd></div>
+                    <div><dt className="font-semibold">작성자</dt><dd>{post.author_name ?? "확인할 수 없음"}</dd></div>
+                    <div><dt className="font-semibold">모임 시각</dt><dd>{displayTime(post.meet_at)}</dd></div>
+                    <div><dt className="font-semibold">모집 상태</dt><dd>{postStatuses[post.status]}{post.hidden ? " · 숨김 처리됨" : ""}</dd></div>
+                  </dl>
+                  <h4 className="font-semibold">모집글 내용</h4>
+                  <blockquote className="whitespace-pre-wrap break-words">{post.memo?.trim() ? post.memo : "작성된 내용이 없거나 보관 기간이 지나 내용을 확인할 수 없어요."}</blockquote>
+                  <p className="text-xs text-slate-600">신고 당시의 별도 저장본이 아닌 현재 저장된 내용입니다. 신고 후 수정된 내용이 표시될 수 있어요.</p>
+                </> : <p>모집글이 삭제되었거나 조회할 수 없어 내용을 표시하지 못했어요.</p>}
+              </section>}
               {room && <p className="text-sm">채팅방 {room.name ?? room.room_id}</p>}
               {message && <blockquote className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm">{message.body ?? "표시할 메시지 내용이 없습니다."}</blockquote>}
               {access_id !== null && <p className="text-xs text-slate-600">열람 기록 {access_id}</p>}

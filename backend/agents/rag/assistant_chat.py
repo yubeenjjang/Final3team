@@ -21,6 +21,7 @@ from agents.rag.edition_info import (
 from agents.rag.embedding import MODEL, embed_texts
 from agents.rag.safety_question import answer_from_safety_retrieval
 from agents.rag.relevance import select_relevant_candidate
+from agents.rag.customer_wording import customer_wording
 from agents.rag.output_guard import excerpt_allowed
 from agents.rag.public_excerpt import _PUBLIC_NOTE, public_excerpt
 from agents.rag.search import search_chat_candidates
@@ -258,7 +259,7 @@ def approved_knowledge(question: str, categories: tuple[str, ...], festival_id: 
             continue
         if answer and source:
             evidence.append(source)
-            answers.append(answer)
+            answers.append(customer_wording(answer))
     return AgentResult(answer="\n\n".join(answers) or _NO_EVIDENCE,
                        evidence=evidence, used_tools=tools)
 

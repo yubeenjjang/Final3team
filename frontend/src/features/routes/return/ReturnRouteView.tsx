@@ -14,7 +14,7 @@ import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
-import { RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
+import { clearAssistantReturn, createRouteRequestId, readAssistantReturn, RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
 const DEFAULT_RETURN_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
 
@@ -110,17 +110,6 @@ async function submitAndResolve(
   }
 }
 
-function createRouteRequestId() {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-
-  // randomUUID is restricted to secure contexts. Keep UUID v4 on HTTP as well.
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
-}
-
 function ReturnRouteHero({ direction }: { direction: RouteDirection }) {
   return (
     <div className="px-4 pb-3 pt-4">
@@ -168,7 +157,14 @@ function FestivalMapPreview({ festival }: { festival: SelectedFestival | null })
   );
 }
 
-export function ReturnRouteView({ festivalId, routeId, initialDirection, lookupFromChat = false }: { festivalId?: string; routeId?: string; initialDirection?: RouteDirection; lookupFromChat?: boolean }) {
+export function ReturnRouteView({
+  festivalId, routeId, initialDirection, assistantRequestId,
+}: {
+  festivalId?: string;
+  routeId?: string;
+  initialDirection?: RouteDirection;
+  assistantRequestId?: string;
+}) {
   const initialFestivalId = festivalId ?? (routeId ? undefined : DEFAULT_RETURN_FESTIVAL_ID);
   const [festival, setFestival] = useState<SelectedFestival | null>(null);
   const [festivalLoading, setFestivalLoading] = useState(Boolean(initialFestivalId));
@@ -177,14 +173,14 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection, lookupF
   const [direction, setDirection] = useState<RouteDirection>(initialDirection ?? (routeId ? "return" : "visit"));
   const [scenario, setScenario] = useState<MockScenario>("");
   const [travelMode, setTravelMode] = useState<"car" | "transit">("transit");
-  const [state, setState] = useState<ViewState>(routeId ? { kind: "pending" } : { kind: "input" });
+  const [state, setState] = useState<ViewState>(routeId || assistantRequestId ? { kind: "pending" } : { kind: "input" });
   const activeRequest = useRef<AbortController | null>(null);
   const festivalRequest = useRef<AbortController | null>(null);
 
   const showMockTools = process.env.NEXT_PUBLIC_SHOW_MOCK_TOOLS === "1";
   const pending = state.kind === "pending";
-  const [lookingUp, setLookingUp] = useState(Boolean(routeId));
-  const canPrefillFromChat = !routeId && !lookupFromChat && initialDirection === "return";
+  const [lookingUp, setLookingUp] = useState(Boolean(routeId || assistantRequestId));
+  const canPrefillFromChat = !routeId && !assistantRequestId && initialDirection === "return";
 
   useEffect(() => {
     if (!initialFestivalId) return;
@@ -227,10 +223,14 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection, lookupF
 
   useEffect(() => {
     const restored = takeBoardingView();
-    if (!lookupFromChat && restored && (!routeId || restored.route.route_request_id === routeId)) {
-      setState({kind:"ready", route:restored.route, fromLink:restored.fromLink, restoredCandidate:restored.candidate});
-      setLookingUp(false);
-      return;
+    if (!assistantRequestId && restored && (!routeId || restored.route.route_request_id === routeId)) {
+      let active = true;
+      queueMicrotask(() => {
+        if (!active) return;
+        setState({kind:"ready", route:restored.route, fromLink:restored.fromLink, restoredCandidate:restored.candidate});
+        setLookingUp(false);
+      });
+      return () => { active = false; };
     }
     const previous = routeAccess.current;
     const access = readRouteAccess(routeId) ?? (previous?.id === routeId ? previous : undefined);
@@ -243,30 +243,40 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection, lookupF
         ? lookupRoute(access, controller.signal, true, "return", 0)
         : Promise.resolve<ViewState>({ kind: "failed", message: "경로를 불러오지 못했어요.", retry: "input" });
       void result.then((next) => { if (!controller.signal.aborted) setState(next); });
-    } else if (lookupFromChat && festivalId) {
-      const { signal } = controller;
-      queueMicrotask(() => {
-        if (signal.aborted) return;
-        const destination = takeChatReturnDestination();
-        if (!destination) return;
-        setInputs((previous) => ({ ...previous, destination, originText: destination }));
-        setState({ kind: "pending" });
-        void submitAndResolve("return", {
-          request_id: createRouteRequestId(),
-          festival_id: festivalId,
-          origin: { type: "festival" },
-          destination: { type: "place", query: destination },
-          route_preference: "fastest",
-          travel_mode: "transit",
-          departure: "now",
-        }, "", signal).then((next) => {
-          if (!signal.aborted) setState(next);
+    } else if (assistantRequestId) {
+      const request = readAssistantReturn(assistantRequestId, festivalId);
+      if (!request) {
+        queueMicrotask(() => {
+          if (controller.signal.aborted) return;
+          setLookingUp(false);
+          setState({ kind: "input" });
         });
-      });
+      } else {
+        const { signal } = controller;
+        queueMicrotask(() => {
+          if (signal.aborted) return;
+          setInputs((previous) => ({ ...previous, destination: request.destination }));
+          void submitAndResolve("return", {
+            request_id: request.id,
+            festival_id: request.festivalId,
+            origin: { type: "festival" },
+            destination: { type: "place", query: request.destination },
+            route_preference: "fastest",
+            travel_mode: "transit",
+            departure: "now",
+          }, "", signal).then((next) => {
+            if (!signal.aborted) {
+              clearAssistantReturn(request.id);
+              setLookingUp(false);
+              setState(next);
+            }
+          });
+        });
+      }
     }
 
     return () => activeRequest.current?.abort();
-  }, [festivalId, lookupFromChat, routeId]);
+  }, [assistantRequestId, festivalId, routeId]);
 
   async function retryLookup(access: RouteAccess) {
     activeRequest.current?.abort();

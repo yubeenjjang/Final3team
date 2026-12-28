@@ -4834,9 +4834,9 @@
           "stage": null,
           "origin": "team_reviewed_expansion",
           "approval_status": "pending",
-          "review_note": "보완 문구와 출처 대조. 운영 A85 승인 대기.",
+          "review_note": "연락처·전화번호의 최소 공유와 타인 연락처 공개 주의 문구 보완. G07 재시험 및 운영 승인 대기.",
           "page_start": 2,
-          "public_text": "동행 글이나 채팅에는 축제명과 만나는 시각, 공개된 장소처럼 만남에 필요한 정보만 공유하세요. 비밀번호, 인증번호, 신분증 사진 등 개인정보는 채팅이나 챗봇에 보내지 마세요.",
+          "public_text": "동행 글이나 채팅에는 축제명과 만나는 시각, 공개된 장소처럼 만남에 필요한 정보만 공유하세요. 연락처나 전화번호는 꼭 필요한 경우에만 상대방과 동의한 뒤 공유하고, 다른 사람의 연락처는 동의 없이 공개하지 마세요. 비밀번호, 인증번호, 신분증 사진은 채팅이나 챗봇에 보내지 마세요.",
           "source_review": {
             "status": "team_implementation_verified",
             "checked_on": "2026-12-23"
@@ -4863,7 +4863,7 @@
           }
         }
       ],
-      "sha256": "c431855989dc336aa703ddb72e1dd5e1b95da441c433a61f8de0cb4280ba8921",
+      "sha256": "4f00bb136b87927d6a89395109de805be530fbd91386db479b9cf098639d3e29",
       "page_count": 3
     },
     {
