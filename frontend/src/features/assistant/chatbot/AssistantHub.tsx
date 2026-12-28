@@ -75,7 +75,7 @@ export function AssistantHub() {
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
   const routeRequestId = useRef<string | undefined>(undefined);
-  const [returnAction, setReturnAction] = useState<{ href: string; destination?: string }>();
+  const [returnAction, setReturnAction] = useState<{ href: string; destination?: string; canLookup?: boolean }>();
   const nextTurnId = useRef(0);
   const composer = useRef<HTMLFormElement | null>(null);
   const pendingReply = useRef<HTMLDivElement | null>(null);
@@ -86,6 +86,11 @@ export function AssistantHub() {
   const needsDestination = quickKind === "route" && !destination.trim();
 
   useEffect(() => () => activeRequest.current?.abort(), []);
+  useEffect(() => {
+    if (quickKind === "route" && (selectedFestival || entryFestivalId)) {
+      destinationInput.current?.focus();
+    }
+  }, [quickKind, selectedFestival, entryFestivalId]);
   useLayoutEffect(() => {
     const target = pendingReply.current ?? conversationEnd.current;
     if (!target) return;
@@ -143,7 +148,7 @@ export function AssistantHub() {
         const params = new URLSearchParams({ direction: "return" });
         const returnFestival = answer.routeFestivalId ?? festivalId;
         if (returnFestival) params.set("festivalId", returnFestival);
-        setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination });
+        setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination, canLookup: Boolean(returnFestival) });
       } else if (changedRoute) {
         setReturnAction(undefined);
       }
@@ -199,7 +204,11 @@ export function AssistantHub() {
 
     const query = destination.trim();
     if (query) {
-      void runQuery(question.trim() || "귀가 경로를 알려주세요.", {
+      const draft = question.trim();
+      const message = quickKind === "route" && draft === festivalQuestion("route", selectedFestival?.name)
+        ? `${selectedFestival?.name ?? "선택한 축제"}에서 ${query}까지 귀가하는 경로를 알려줘.`
+        : draft || "귀가 경로를 알려주세요.";
+      void runQuery(message, {
         destination: { type: "place", query },
       });
       setDestination("");
@@ -306,6 +315,21 @@ export function AssistantHub() {
                   <Route size={20} aria-hidden="true" />
                   귀가 보기
                 </Link>
+                {returnAction?.canLookup && returnAction.destination && (
+                  <Link
+                    href={`${returnAction.href}&lookup=1`}
+                    onNavigate={() => {
+                      if (returnAction.destination) {
+                        rememberChatReturnDestination(`${returnAction.href}&lookup=1`, returnAction.destination);
+                      }
+                    }}
+                    prefetch={false}
+                    className="assistant-action-link col-span-full"
+                  >
+                    <Route size={20} aria-hidden="true" />
+                    귀가 경로 바로 조회
+                  </Link>
+                )}
               </div>
             ) : null}
             <div ref={conversationEnd} aria-hidden="true" />
