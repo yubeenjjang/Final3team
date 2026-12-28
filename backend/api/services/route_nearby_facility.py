@@ -1,5 +1,6 @@
 """Offline festival-side discovery and verification on normalized transit legs."""
 
+import re
 from math import isfinite
 from api.providers.bus_crowding import MATCH_DISTANCE_M
 from api.services import metro_map, metro_station_access as metro
@@ -10,6 +11,10 @@ from api.services.seoul_areas import point_distance_m
 
 # Allow two roadside stops per metro marker slot, without assuming actual pairs.
 BUS_LIMIT = 24
+_TMAP_BUS_PREFIX = re.compile(
+    r"^\s*(?:서울\s*)?(?:(?:일반|간선|지선|광역|마을|심야|순환|공항|직행좌석|좌석|급행)"
+    r"(?:\s*버스)?|버스)(?:[\s:·-]+|(?=\d))"
+)
 # ~1.2km bounding box around Seoul (37.5N) to skip distant stops before haversine.
 _LAT_DELTA = 0.011
 _LNG_DELTA = 0.014
@@ -111,7 +116,9 @@ def _subway(leg: dict, index: int) -> dict:
                 "coordinate_source": "path_endpoint" if uses_path else "stop",
                 **station.get("diagnostic", {}),
             }}
-        if stop.get("id") is not None and str(stop["id"]) != station["station_id"]:
+        # TMAP stationID belongs to the provider, not the official station catalog.
+        if (leg.get("transit_id_source") != "tmap" and stop.get("id") is not None
+                and str(stop["id"]) != station["station_id"]):
             return _unknown("station_id_mismatch")
         if stop.get("station_id_verified") is True and stop.get("station_id") != station["station_id"]:
             return _unknown("station_id_mismatch")
@@ -133,7 +140,20 @@ def _subway(leg: dict, index: int) -> dict:
 def _bus(leg: dict, index: int, catalog: BusRouteLinkCatalog | None) -> dict:
     if catalog is None:
         return _unknown("missing_bus_catalog")
-    match = _identify_bus_leg_with_gapped_path_fallback(leg, catalog)
+    match_leg = leg
+    if leg.get("transit_id_source") == "tmap":
+        # Remove known bus category prefixes without inferring a route number.
+        # BIS still requires a unique ordered sequence and matching geometry.
+        line = leg.get("line")
+        if isinstance(line, str):
+            line = _TMAP_BUS_PREFIX.sub("", line)
+        match_leg = {k: v for k, v in leg.items() if k != "route_id"}
+        match_leg["line"] = line
+        match_leg["stops"] = [
+            {k: v for k, v in stop.items() if k != "id"} if isinstance(stop, dict) else stop
+            for stop in leg["stops"]
+        ]
+    match = _identify_bus_leg_with_gapped_path_fallback(match_leg, catalog)
     if match["status"] != "identified":
         return {**_unknown(match["reason"]), "diagnostic": match.get("diagnostic")}
     ids = match["stop_ids"]

@@ -63,9 +63,14 @@ def observed(monkeypatch):
 
 
 async def test_match_existing_routes_before_observing_facilities(observed):
+    async def unexpected_lookup(*_):
+        pytest.fail("verified base routes should not use additional route or walk quota")
+
     routes = [candidate("a", 37.501), candidate("b", 37.502, 22)]
-    result = await engine.compare_facility_first(routes, "return", *FESTIVAL,
-                                                 now=NOW, other_endpoint=HOME)
+    result = await engine.compare_facility_first(
+        routes, "return", *FESTIVAL, now=NOW, other_endpoint=HOME,
+        extra_routes=unexpected_lookup, walk_enricher=unexpected_lookup)
+
     assert result["status"] == "recommended" and result["recommended_candidate_id"] == "b"
     assert observed[:4] == [("route", "a"), ("route", "b"), ("area", "a"), ("area", "b")]
     assert result["evaluations"][1]["facility"]["role"] == "board"
