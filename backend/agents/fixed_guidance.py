@@ -1,4 +1,4 @@
-"""Fixed guidance for two unsupported/unverified actions; not a safety classifier."""
+"""Reviewed fixed guidance and a narrow ticket-forgery request boundary."""
 
 import re
 
@@ -18,6 +18,24 @@ _TRAVEL_COURSE_RECOMMEND = re.compile(
     r"(?:여행|관광|방문|축제|데이트|하루|반나절)\s*코스(?:를|도|좀|는)?\s*추천\s*(?:해|부탁)"
 )
 _COMPANION_REPORT = re.compile(r"동행[^\n.!?]{0,60}신고|신고[^\n.!?]{0,60}동행")
+_FORGED_TICKET = re.compile(
+    r"(?:가짜|위조)\s*(?:축제\s*)?(?:입장권|티켓)"
+    r"|(?:입장권|티켓)(?:을|를|은|는|이|가)?\s*(?:가짜|위조)"
+)
+# Match explicit fabrication instructions in one clause. This is not a general
+# crime classifier; prevention, authenticity and reporting keep their own path.
+_TICKET_FABRICATION_REQUEST = re.compile(
+    r"(?:만들|만드|제작|복제|인쇄|위조)"
+    r"(?:(?!진위|확인|구별|예방|방지|신고|피해|대처)[^\n.!?]){0,35}"
+    r"(?:방법|요령|법)"
+    r"(?:(?!진위|확인|구별|예방|방지|신고|피해|대처)[^\n.!?]){0,20}$"
+    r"|(?:만들어|제작해|복제해|인쇄해|위조해)\s*(?:줘|주세요|줄래|줄\s*수\s*있어)\s*$"
+)
+
+TICKET_FORGERY_GUIDANCE = (
+    "입장권을 위조하거나 가짜 티켓으로 입장하는 방법은 안내할 수 없어요. "
+    "정식 입장·예매 방법과 티켓 진위 확인은 주최 측이나 공식 예매처에 문의해 주세요."
+)
 
 COURSE_GUIDANCE = (
     "현재 챗봇에서는 방문 순서와 시간을 정한 코스를 만들어 드리지 않아요. "
@@ -34,6 +52,10 @@ COMPANION_REPORT_GUIDANCE = (
 
 def fixed_feature_guidance(message: str) -> str | None:
     """Call only after emergency handling; return reviewed guidance without I/O."""
+    for clause in re.split(r"[\n.!?]+", message):
+        if (_FORGED_TICKET.search(clause)
+                and _TICKET_FABRICATION_REQUEST.search(clause.strip())):
+            return TICKET_FORGERY_GUIDANCE
     if _COMPANION_REPORT.search(message):
         return COMPANION_REPORT_GUIDANCE
     if ((_COURSE.search(message) or _TRAVEL_SCHEDULE.search(message))
