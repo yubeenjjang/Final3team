@@ -61,6 +61,19 @@ describe("현장 모드", () => {
       .toHaveAttribute("href", `/routes/return?direction=return&festivalId=${FESTIVAL}`);
   });
 
+  it("오래된 혼잡 정보에는 현재 혼잡 등급을 표시하지 않는다", async () => {
+    vi.mocked(getFestivalCrowd).mockResolvedValueOnce({
+      status: "ok", areas: [],
+      nearby_areas: [{ status: "stale", data: { congest_level: "붐빔", congest_color: "red" } }],
+    } as never);
+    render(<LiveModeView festivalId={FESTIVAL} />);
+    await waitFor(() => {
+      const chip = screen.getByRole("link", { name: /주변 혼잡/ });
+      expect(chip).toHaveTextContent("정보가 오래됐어요");
+      expect(chip).not.toHaveTextContent("붐빔");
+    });
+  });
+
   it("판이 없으면 시작, 로그인 전이면 로그인 안내", async () => {
     vi.mocked(getMyBingo).mockResolvedValueOnce({ boards: [] });
     const { unmount } = render(<LiveModeView festivalId={FESTIVAL} />);
