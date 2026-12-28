@@ -176,6 +176,7 @@ describe("F7 festival detail", () => {
     const heroImage = screen.getByAltText("테스트 문화 축제");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(heroImage).toHaveClass("festival-card-image");
+    expect(screen.getByText("사진 출처: 한국관광공사")).toBeInTheDocument();
     expect(heroImage.parentElement).toHaveClass("aspect-square");
     expect(screen.getByLabelText("썸네일과 기본 정보")).toHaveClass("grid");
     expect(screen.queryByLabelText("축제 목록으로")).not.toBeInTheDocument();

@@ -274,7 +274,7 @@ describe("F6 festival explore", () => {
     const image = screen.getAllByAltText("첫 번째 축제")[0];
     expect(image).toHaveClass("festival-card-image");
     expect(image.parentElement).toHaveClass("aspect-square");
-    expect(screen.queryByText("출처: 한국관광공사")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/사진 출처:.*한국관광공사/).length).toBeGreaterThan(0);
     const favoriteButton = screen.getAllByRole("button", { name: "찜하기" })[0];
     expect(favoriteButton.className).toContain("bg-transparent");
     expect(favoriteButton.className).not.toContain("rounded-chip");
@@ -369,7 +369,7 @@ describe("F6 festival explore", () => {
 
     const img = screen.getByAltText("이미지 실패 테스트 축제");
     expect(img).toHaveAttribute("src", "https://example.com/original.jpg");
-    expect(screen.queryByText("출처: 한국관광공사")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/사진 출처:.*한국관광공사/).length).toBeGreaterThan(0);
 
     fireEvent.error(img);
     const thumbnail = screen.getByAltText("이미지 실패 테스트 축제");
@@ -377,7 +377,7 @@ describe("F6 festival explore", () => {
     fireEvent.error(thumbnail);
 
     expect(screen.getByText("이미지 준비 중")).toBeInTheDocument();
-    expect(screen.queryByText("출처: 한국관광공사")).not.toBeInTheDocument();
+    expect(screen.queryByText(/사진 출처:/)).not.toBeInTheDocument();
     expect(screen.queryByAltText("이미지 실패 테스트 축제")).not.toBeInTheDocument();
   });
 

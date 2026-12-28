@@ -2998,8 +2998,11 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 | `report` | GET 상세 | object | 예 | `report_id`·`target_type`(`companion_post`·`chat_message`·`chat_room`·`user`)·`target_id`·`reason`·`status`(`received`·`reviewing`·`actioned`·`dismissed`)·`created_at` |
 | `room` | GET 상세 | object 또는 null | 예 | 채팅 신고에는 `room_id`·`room_type`·`name`·`status`. 동행 글·사용자 신고는 `null` |
 | `message` | GET 상세 | object 또는 null | 예 | `chat_message`의 신고된 한 건만 `message_id`·`seq`·`sender_id`·`body`·`created_at`을 반환. 나머지는 `null` |
+| `companion_post` | GET 상세 | object 또는 null | 예 | `companion_post` 신고에 현재 모집글의 `post_id`·`festival_name`·`author_name`·`memo`·`meet_at`·`status`(`open`·`full`·`ended`·`cancelled`)·`hidden`을 반환. 숨김 글도 기존 operator·admin 권한으로 조회하며, 글이 없으면 `null`. 축제명·작성자명·본문은 `null`일 수 있음 |
 | `access_id` | GET 상세 | int (64비트) 또는 null | 예 | 이번 채팅 열람 기록의 ID(`chat_admin_access.access_id`, BIGSERIAL). 동행 글·사용자 신고는 `null` |
 | `report_id`·`status`·`handled_by`·`handled_at` | POST 처리 | object | 예 | 처리 결과. `handled_by`는 관리자 `user_id` |
+
+동행 모집글 상세는 신고 당시의 별도 저장본이 아닌 현재 저장된 내용을 읽기 전용으로 제공합니다. 기존 수정·숨김 및 본문 정리 결과가 반영됩니다. 신고자가 입력한 `detail`을 새로 공개하거나 모집글 수정·삭제 API를 추가하지 않습니다.
 
 **A78 본인 프로필 조회·수정**
 
