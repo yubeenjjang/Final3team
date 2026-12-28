@@ -2072,7 +2072,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `clarification_needed` | 축제나 목적지를 확인해야 한다는 Agent의 구조화된 되묻기 신호 | null | null |
 
 - `run_status:"succeeded"`는 답변이 완성됐다는 뜻이다. 경로가 `pending`이면 답변은 “경로를 찾는 중이에요. 귀가 화면에서 확인하세요.” 수준으로 안내한다. 경로 토큰은 작업 조회권과 경로 유효기간을 확인한 뒤 A06-1의 최상위 `route_access_token`에만 넣는다. `route`·Agent·답변·SSE·로그에는 경로 토큰을 넣지 않는다.
-- A05에서 실패 원인을 확인할 수 있도록 연결 경로가 실패해도 접수 후 10분 이내이고 조회 권한이 있으면 `route_access_token`을 반환한다.
+- A05에서 실패 원인을 확인할 수 있도록 연결 경로가 실패해도 접수 후 10분 이내이고 조회 권한이 있으면 `route_access_token`을 반환한다. 6-7절의 카카오 동기 전달 제한에 따라 `route.code=ROUTE_SECONDARY_SYNC_ONLY`인 경우 `route_access_token`은 `null`로, `route_request_id`와 `route_festival_id`는 기존 값으로 반환한다.
 - `run_status:"failed"`인 작업에도 이미 연결된 귀가 경로가 있으면 `route`와 `route_request_id`를 반환한다.
 - **경로 내용 보존 규칙(6-7절, 04 문서 7-0)과의 관계** — `answer`는 30일 저장하므로 경로 구간·정류장 내용을 포함하지 않는다. 경로 본문은 `route_request_id`로 A05에서 받는다. 에이전트 입출력 기록(`agent_runs.input_ref`·`output_ref`, 30일)과 대화 상태(체크포인트, 7일)에 기록하는 Route 도구 결과는 `route_request_id`·`provider`·`route_status`로 제한한다.
 

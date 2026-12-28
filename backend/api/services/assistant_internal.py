@@ -317,4 +317,6 @@ def return_route_status(
                 and tool.get("completion_kind") == "kakao_sync_valid" for tool in used_tools)):
         return {"status": "ready", "code": None, "retry_after_s": None,
                 "requery_available": False}, None, festival_id
+    if code == "ROUTE_SECONDARY_SYNC_ONLY":
+        token = None
     return {"status": "failed", "code": code, "retry_after_s": None}, token, festival_id

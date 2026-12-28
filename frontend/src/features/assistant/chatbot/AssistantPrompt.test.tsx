@@ -258,40 +258,55 @@ describe("F9 assistant flow", () => {
     expect(fetchApi).toHaveBeenCalledTimes(2);
   });
 
-  it.each(["prefill", "lookup token"])("keeps a %s for the same route and replaces it for an inferred destination", async (mode) => {
-    const { route_request_id } = route;
+  it.each(["kakao", "tmap"])("keeps the %s route link for follow-ups and replaces it for an inferred destination", async (provider) => {
+    const kakao = provider === "kakao";
+    const ready = { status: "ready", code: null, retry_after_s: null };
+    const linkedRoute = {
+      route_request_id: route.route_request_id,
+      route_access_token: kakao ? null : route.route_access_token,
+      route_festival_id: festival.festival_id,
+    };
+    const followupRoute = {
+      ...linkedRoute,
+      route: kakao ? { status: "failed", code: "ROUTE_SECONDARY_SYNC_ONLY", retry_after_s: null } : ready,
+    };
+    const context = { route_request_id: route.route_request_id };
     reply({ ...run, inferred_destination: "서울역" }, 202);
     reply({
-      run_status: "succeeded", answer: "첫 귀가 답변", route_festival_id: festival.festival_id, route_request_id,
-      ...(mode === "lookup token" ? route : {}),
+      run_status: "succeeded", answer: "첫 귀가 답변", ...linkedRoute,
+      route: kakao ? { ...ready, requery_available: false } : ready,
     });
     const assistant = renderNavigableAssistant();
-    submit("서울역으로 귀가하고 싶어요");
+    submit("서울역까지 가는 길 알려줘");
     await advance(1000);
-    const savedHref = mode === "lookup token"
-      ? `/routes/return?id=${route.route_request_id}`
-      : `/routes/return?direction=return&festivalId=${festival.festival_id}`;
+    const savedHref = kakao
+      ? `/routes/return?direction=return&festivalId=${festival.festival_id}`
+      : `/routes/return?id=${route.route_request_id}`;
     expect(returnLink()).toHaveAttribute("href", savedHref);
 
     reply(run, 202);
-    reply({ run_status: "succeeded", answer: "축제는 오후에 시작해요." });
-    submit("축제는 몇 시에 시작해?");
-    await advance(1000);
-    expect(returnLink()).toHaveAttribute("href", savedHref);
-    expect(JSON.parse(String(fetchApi.mock.calls[2][1]?.body)).context).toEqual({ route_request_id });
-
-    reply(run, 202);
-    reply({ run_status: "succeeded", answer: "같은 귀가 경로예요.", route_request_id });
+    reply({
+      run_status: "succeeded",
+      answer: kakao ? "이 경로는 다시 조회할 수 없어요. 새 귀가 경로를 요청하거나 기존 귀가 화면을 확인해 주세요." : "같은 귀가 경로예요.",
+      ...followupRoute,
+    });
     submit("아까 경로 다시 알려줘");
     await advance(1000);
     expect(returnLink()).toHaveAttribute("href", savedHref);
-    expect(JSON.parse(String(fetchApi.mock.calls[4][1]?.body)).context).toEqual({ route_request_id });
+    expect(JSON.parse(String(fetchApi.mock.calls[2][1]?.body)).context).toEqual(context);
+
+    reply(run, 202);
+    reply({ run_status: "succeeded", answer: "입장료는 무료예요.", ...followupRoute });
+    submit("이 축제 입장료 얼마야?");
+    await advance(1000);
+    expect(returnLink()).toHaveAttribute("href", savedHref);
+    expect(JSON.parse(String(fetchApi.mock.calls[4][1]?.body)).context).toEqual(context);
 
     reply({ ...run, inferred_destination: "용산역" }, 202);
     reply({ run_status: "succeeded", answer: "새로 물어본 경로예요.", route_festival_id: festival.festival_id });
     submit("용산역으로 가는 길");
     await advance(1000);
-    expect(JSON.parse(String(fetchApi.mock.calls[6][1]?.body)).context).toEqual({ route_request_id });
+    expect(JSON.parse(String(fetchApi.mock.calls[6][1]?.body)).context).toEqual(context);
     expect(returnLink()).toHaveAttribute("href", `/routes/return?direction=return&festivalId=${festival.festival_id}`);
 
     reply(run, 202);

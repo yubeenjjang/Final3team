@@ -120,8 +120,9 @@ def test_inferred_destination_and_kakao_sync_festival_postgres(client, database,
     monkeypatch.setattr(real_routes, 'get_service', lambda: service)
     monkeypatch.setattr(real_routes, '_PUBLIC_CROWD_PRELOAD_READY', True)
 
-    destination = '가온시청'
-    response = _submit(client, prefix, owner, message=f'{destination}까지 어떻게 가?',
+    destination = '서울역'
+    message = f'{destination}까지 가는 길 알려줘'
+    response = _submit(client, prefix, owner, message=message,
                        context={'festival_id': festival_id})
     assert response.status_code == 202
     accepted = response.json()
@@ -131,15 +132,20 @@ def test_inferred_destination_and_kakao_sync_festival_postgres(client, database,
     claim = queue.claim()
     assert claim.run_id == accepted['run_id']
     job = queue.load(claim)
-    assert job.query.message == '목적지까지 어떻게 가?'
+    assert job.query.message == '목적지까지 가는 길 알려줘'
     assert job.query.context.destination.query == destination
 
     def transport(request, _timeout):
-        assert request.full_url == 'http://testserver' + RETURN_ROUTE
+        assert request.full_url.startswith('http://testserver' + RETURN_ROUTE)
         reply = client.request(request.get_method(), request.full_url, content=request.data,
                                headers=dict(request.header_items()))
-        assert reply.status_code == 200 and reply.json()['provider'] == 'kakao'
-        return reply.status_code, dict(reply.headers), reply.json()
+        payload = reply.json()
+        assert reply.status_code == 200
+        if request.get_method() == 'POST':
+            assert payload['provider'] == 'kakao'
+        else:
+            assert payload['error']['code'] == 'ROUTE_SECONDARY_SYNC_ONLY'
+        return reply.status_code, dict(reply.headers), payload
 
     runner = ScopedSupervisorRunner(None, transport=transport)
     result = runner.run(job, lambda _node: None)
@@ -151,6 +157,8 @@ def test_inferred_destination_and_kakao_sync_festival_postgres(client, database,
     assert completed['route']['status'] == 'ready'
     assert completed['route']['requery_available'] is False
     assert completed['route_access_token'] is None
+    assert completed['route_request_id'] == result.route_request_id
+    assert completed['answer'] == assistant.ROUTE_ANSWER
     assert 'inferred_destination' not in completed
     assert destination not in json.dumps(completed, ensure_ascii=False)
     sse = client.get(accepted['events_url'], headers=owner).text
@@ -158,11 +166,41 @@ def test_inferred_destination_and_kakao_sync_festival_postgres(client, database,
     assert destination not in caplog.text
     forbidden = client.get(accepted['status_url'], headers=other)
     assert forbidden.status_code == 403 and forbidden.json().get('route_festival_id') is None
-    replay = _submit(client, prefix, owner, message=f'{destination}까지 어떻게 가?',
+    replay = _submit(client, prefix, owner, message=message,
                      context={'festival_id': festival_id}).json()
     assert replay['run_id'] == claim.run_id and replay['inferred_destination'] == destination
     assert destination_key(claim.run_id) not in redis.values
+    tokens = []
+    for turn, question in enumerate(('아까 경로 다시 알려줘', '이 축제 입장료 얼마야?'), start=2):
+        followup = _submit(
+            client, f'{prefix}-{turn}', owner, message=question,
+            conversation_id=accepted['conversation_id'],
+            context={'route_request_id': result.route_request_id},
+        )
+        assert followup.status_code == 202
+        next_run = followup.json()
+        next_claim = queue.claim()
+        assert next_claim.run_id == next_run['run_id']
+        if turn == 2:
+            next_result = runner.run(queue.load(next_claim), lambda _node: None)
+        else:
+            next_result = AgentResult(answer='입장료는 무료예요.')
+        queue.finish(next_claim, next_result)
+        response = client.get(next_run['status_url'], headers=owner)
+        assert response.status_code == 200
+        later = response.json()
+        assert later['run_status'] == 'succeeded'
+        assert later['route'] == {'status': 'failed', 'code': 'ROUTE_SECONDARY_SYNC_ONLY', 'retry_after_s': None}
+        assert later['route_request_id'] == result.route_request_id
+        assert later['route_festival_id'] == festival_id
+        if turn == 2:
+            assert '새 귀가 경로' in later['answer']
+        else:
+            assert later['answer'] == next_result.answer
+        tokens.append(later['route_access_token'])
+
     assert len(kakao.queries) == 1
+    assert tokens == [None, None]
     with db.begin() as conn:
         stored = conn.execute(text('''
             SELECT to_jsonb(a), to_jsonb(r), rs.route_request_id

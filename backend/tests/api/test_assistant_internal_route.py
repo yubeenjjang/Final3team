@@ -201,6 +201,7 @@ def test_real_memory_acceptance_replays_after_destination_is_deleted(client, mon
     ("async_unavailable", "failed", "ROUTE_UPSTREAM_ERROR"),
     ("async_timeout", "failed", "ROUTE_TIMEOUT"),
     ("async_no_result", "failed", "ROUTE_NO_RESULT"),
+    ("async_secondary_sync_only", "failed", "ROUTE_SECONDARY_SYNC_ONLY"),
 ])
 def test_a06_route_status_follows_a05_without_advancing_mock_processing(
     client, monkeypatch, scenario, final_status, code,
@@ -229,7 +230,14 @@ def test_a06_route_status_follows_a05_without_advancing_mock_processing(
         assert client.get(registered.json()["status_url"], headers={"X-Route-Access-Token": route_token}).status_code == 200
     completed = client.get(run["status_url"], headers=access).json()
     assert completed["route"] == {"status": final_status, "code": code, "retry_after_s": None}
-    assert completed["answer"] == (assistant.ROUTE_ANSWER if final_status == "ready" else assistant.ROUTE_CHECK_ANSWER)
+    assert completed["route_request_id"] == route_id
+    assert completed["route_festival_id"] == "fst_000001"
+    if code == "ROUTE_SECONDARY_SYNC_ONLY":
+        assert "새 귀가 경로" in completed["answer"]
+        assert completed["route_access_token"] is None
+    else:
+        assert completed["answer"] == (assistant.ROUTE_ANSWER if final_status == "ready" else assistant.ROUTE_CHECK_ANSWER)
+        assert completed["route_access_token"] == route_token
     mock_store.route_requests[route_id].submitted_at -= TOKEN_TTL
     expired = client.get(run["status_url"], headers=access).json()
     assert expired["route"] == {"status": "failed", "code": "ROUTE_ACCESS_EXPIRED", "retry_after_s": None}
