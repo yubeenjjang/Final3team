@@ -52,7 +52,8 @@ test("F7 없는 축제는 안내를 표시하고 목록으로 돌아갈 수 있�
 
   await page.getByRole("link", { name: "목록으로", exact: true }).click();
   await expect(page).toHaveURL("/festivals");
-  await expect(page.getByTestId("festival-card-fst_000001")).toBeVisible();
+  const allFestivals = page.getByRole("region", { name: "전체 축제·행사 카드 목록" });
+  await expect(allFestivals.getByTestId("festival-card-fst_000001")).toBeVisible();
   await capture(page, "f7-04-back-to-list");
 });
 
@@ -109,7 +110,7 @@ test("F10 회원가입과 로그인 후 축제 상세로 복귀한다", async ({
   const password = `E2e${randomBytes(12).toString("hex")}`;
 
   await page.goto(festivalPath);
-  await expect(page.getByRole("button", { name: /찜/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "찜하기", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "로그인" }).click();
   await expect(page).toHaveURL("/auth/login");
   await capture(page, "f10-01-guest-login");
@@ -136,12 +137,15 @@ test("F10 회원가입과 로그인 후 축제 상세로 복귀한다", async ({
 
   await page.getByLabel("비밀번호", { exact: true }).fill(password);
   await loginButton.click();
+  await expect(page).toHaveURL("/onboarding");
+  await page.getByRole("button", { name: /건너뛰기/ }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("link", { name: `내 계정 (${nickname})`, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: `마이페이지 (${nickname})`, exact: true })).toBeVisible();
   await capture(page, "f10-04-signed-in");
 
   await page.goto(festivalPath);
   await expect(page.getByRole("heading", { name: /축제/ }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /찜/ })).toHaveCount(0);
-  await capture(page, "f10-05-festival-without-favorite");
+  await page.getByRole("button", { name: "찜하기", exact: true }).click();
+  await expect(page.getByRole("button", { name: "찜 해제", exact: true })).toBeVisible();
+  await capture(page, "f10-05-festival-favorite");
 });

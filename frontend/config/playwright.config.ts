@@ -12,12 +12,14 @@ export default defineConfig({
   webServer: [
     {
       command: "cd ../backend && uv run --with-requirements api/requirements.txt uvicorn api.main:app --port 8000",
+      cwd: "..",
       url: "http://localhost:8000/api/v1/health",
       reuseExistingServer: true,
       timeout: 120_000,
     },
     {
       command: "npm run dev",
+      cwd: "..",
       url: "http://localhost:3000",
       reuseExistingServer: true,
       timeout: 120_000,
