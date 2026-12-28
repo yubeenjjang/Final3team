@@ -18,6 +18,7 @@ import { KakaoMap } from "@/components/KakaoMap";
 import { LoginPromptSheet } from "@/components/LoginPromptSheet";
 import { handleAuthError, useIsSignedIn } from "@/components/RequireAuth";
 import { ApiError } from "@/lib/api/client";
+import { ReportDialog } from "@/features/community/reports/ReportDialog";
 import { listChatRooms } from "@/features/community/chats/api";
 import {
   applyToCompanionPost,
@@ -62,6 +63,8 @@ export function CompanionDetailView({ postId }: CompanionDetailViewProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
+  const [reportablePostId, setReportablePostId] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [isAuthor, setIsAuthor] = useState(false);
   const [myApplicationId, setMyApplicationId] = useState<string | null>(null);
 
@@ -121,17 +124,20 @@ export function CompanionDetailView({ postId }: CompanionDetailViewProps) {
 
   // Check author ownership & pending application ID when signed in
   useEffect(() => {
+    setReportablePostId(null);
     if (!signedIn || !post) {
       return;
     }
     const controller = new AbortController();
+    const currentPostId = post.post_id;
     async function loadOwnership() {
       const [myPostsRes, myAppsRes] = await Promise.all([
-        listMyCompanionPosts(controller.signal).catch(() => ({ items: [] })),
+        listMyCompanionPosts(controller.signal).catch(() => null),
         listMyCompanionApplications(controller.signal).catch(() => ({ items: [] })),
       ]);
       if (controller.signal.aborted) return;
-      const owns = myPostsRes.items.some((item) => item.post_id === post?.post_id);
+      const owns = myPostsRes?.items.some((item) => item.post_id === currentPostId) ?? false;
+      setReportablePostId(myPostsRes && !owns ? currentPostId : null);
       setIsAuthor(owns);
       const pendingApp = myAppsRes.items.find(
         (item) => item.post_id === post?.post_id && item.status === "pending",
@@ -496,6 +502,10 @@ export function CompanionDetailView({ postId }: CompanionDetailViewProps) {
         </p>
       ) : null}
 
+      {signedIn && !isAuthor && reportablePostId === post.post_id && reportOpen && (
+        <ReportDialog targetType="companion_post" targetId={post.post_id} onClose={() => setReportOpen(false)} />
+      )}
+
       {/* 모집 글 카드 */}
       <section className="space-y-3 rounded-card border border-line-light bg-surface p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2">
@@ -521,6 +531,15 @@ export function CompanionDetailView({ postId }: CompanionDetailViewProps) {
             </span>
           </span>
         </div>
+
+        {signedIn && !isAuthor && reportablePostId === post.post_id && (
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setReportOpen(true)}
+              className="rounded-chip px-2 py-1 text-xs font-semibold text-muted underline underline-offset-2 hover:text-brand">
+              모집글 신고
+            </button>
+          </div>
+        )}
 
         <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
           {post.memo || "함께 축제를 즐길 동행을 모집해요!"}
