@@ -83,7 +83,7 @@
 | 최종 제외 조합 | 반복 B0 seed 4803 | 호스트는 깨어 있었으나 서버 지표 12번째 창에서 중단. 연결 풀과의 인과 미확정 |
 | 재실행 전 무효 시도 | 반복 B1 seed 4802 최초 | 호스트 절전으로 기록 누락. 유효 재실행은 10개에 포함 |
 
-12/17 R04가 보고한 종료 SQL 결함은 R06이 `yubeen 1732048b`에서 수정했다. 본시험 반복 B1 4801의 tick 실패는 29건이었다. `tk 411a0d0c`의 12/18 짧은 별도 재검증(seed 4801, 장애 120초·장애 후 420초)에서 R2 0건, 보류 사건 2건 자연 종료, 사건별 `open→closed` 1건과 `actor=rule_policy`·`occurred_at`, tick 오류 0건을 확인했다. 전체 480초 재시험 실적으로 집계하지 않는다. 근거는 `Docs/Step 4/evidence/w51/b1/README.md` 4절 및 `b1/runs/chk_b1_duplicate_keys_4801.*`, `backend/api/jobs/healing_worker.py`다.
+12/17 R04가 보고한 종료 SQL 결함은 R06이 `yubeen 1732048b`에서 수정했다. 본시험 반복 B1 4801의 tick 실패는 29건이었다. `tk 411a0d0c`의 12/18 짧은 별도 재검증(seed 4801, 장애 120초·장애 후 420초)에서 R2 0건, 보류 사건 2건 자연 종료, 사건별 `open→closed` 1건과 `actor=rule_policy`·`occurred_at`, tick 오류 0건을 확인했다. 전체 480초 재시험 실적으로 집계하지 않는다. 근거는 `Docs/Step 4/evidence/auto-healing/w51/b1/README.md` 4절 및 `b1/runs/chk_b1_duplicate_keys_4801.*`, `backend/api/jobs/healing_worker.py`다.
 
 | 기능 | 백엔드·프론트엔드 및 연결 | 단위·모의·통합 근거와 남은 시험 |
 | --- | --- | --- |
