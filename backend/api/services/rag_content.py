@@ -4,7 +4,7 @@ import html
 import re
 import unicodedata
 
-from agents.rag.output_guard import _DIRECTIVES, _KOREAN_DIRECTIVES, excerpt_allowed
+from agents.rag.output_guard import _DIRECTIVES, _KOREAN_DIRECTIVES, excerpt_allowed, has_risky_solicitation
 from api.errors import ApiError
 from api.schemas.rag_documents import RagBasisSource, RagContentIssue, RagContentReason
 
@@ -34,9 +34,12 @@ def public_excerpt(content: str) -> str:
     return "\n".join(line.strip() for line in _PUBLIC_NOTE.findall(content) if line.strip())
 
 
-def _has_directive(content: str, korean_directives: re.Pattern[str]) -> bool:
+def _normalize(content: str) -> str:
     normalized = unicodedata.normalize("NFKC", html.unescape(content))
-    normalized = "".join(char for char in normalized if unicodedata.category(char) != "Cf")
+    return "".join(char for char in normalized if unicodedata.category(char) != "Cf")
+
+
+def _has_directive(normalized: str, korean_directives: re.Pattern[str]) -> bool:
     compact = re.sub(r"\s+", "", normalized)
     return bool(_DIRECTIVES.search(normalized) or korean_directives.search(compact))
 
@@ -50,7 +53,14 @@ def check_chunk(
     if excerpt and not excerpt_allowed(excerpt, {
         "source_url": source_url, "basis_sources": basis_sources, "chunk_source_urls": chunk_source_urls,
     }):
-        reasons.append("public_directive" if _has_directive(excerpt, _KOREAN_DIRECTIVES) else "link")
-    if _has_directive(content, _CHUNK_KOREAN_DIRECTIVES):
+        # excerpt_allowed와 같이 정규화한 공개 줄에서 사유를 확인한다.
+        normalized = _normalize(excerpt)
+        if _has_directive(normalized, _KOREAN_DIRECTIVES):
+            reasons.append("public_directive")
+        elif has_risky_solicitation(normalized):
+            reasons.append("public_solicitation")
+        else:
+            reasons.append("link")
+    if _has_directive(_normalize(content), _CHUNK_KOREAN_DIRECTIVES):
         reasons.append("directive")
     return {"chunk_index": chunk_index, "reasons": reasons} if reasons else None

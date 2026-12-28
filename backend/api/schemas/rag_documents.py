@@ -107,7 +107,7 @@ class RagDocumentReviewResult(BaseModel):
     superseded_document_ids: list[UUID]
 
 
-RagContentReason = Literal["public_directive", "link", "directive"]
+RagContentReason = Literal["public_directive", "public_solicitation", "link", "directive"]
 
 
 class RagContentIssue(TypedDict):
