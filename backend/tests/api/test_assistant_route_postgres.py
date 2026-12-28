@@ -99,7 +99,10 @@ def _wait_ready(client, route, headers):
         time.sleep(0.01)
 
 
-def test_inferred_destination_and_kakao_sync_festival_postgres(client, database, festival_id, monkeypatch, caplog):
+@pytest.mark.parametrize("bare_reply", [False, True], ids=["route-sentence", "station-reply"])
+def test_inferred_destination_and_kakao_sync_festival_postgres(
+    client, database, festival_id, monkeypatch, caplog, bare_reply,
+):
     db, _, (owner, other), prefix = database
     monkeypatch.setenv('FESTIVAL_DATA', 'db')
     monkeypatch.setenv('ROUTE_PROVIDER', 'real')
@@ -120,21 +123,6 @@ def test_inferred_destination_and_kakao_sync_festival_postgres(client, database,
     monkeypatch.setattr(real_routes, 'get_service', lambda: service)
     monkeypatch.setattr(real_routes, '_PUBLIC_CROWD_PRELOAD_READY', True)
 
-    destination = '서울역'
-    message = f'{destination}까지 가는 길 알려줘'
-    response = _submit(client, prefix, owner, message=message,
-                       context={'festival_id': festival_id})
-    assert response.status_code == 202
-    accepted = response.json()
-    assert accepted['inferred_destination'] == destination
-    assert destination not in accepted['status_url'] + accepted['events_url']
-    queue = PostgresAssistantQueue()
-    claim = queue.claim()
-    assert claim.run_id == accepted['run_id']
-    job = queue.load(claim)
-    assert job.query.message == '목적지까지 가는 길 알려줘'
-    assert job.query.context.destination.query == destination
-
     def transport(request, _timeout):
         assert request.full_url.startswith('http://testserver' + RETURN_ROUTE)
         reply = client.request(request.get_method(), request.full_url, content=request.data,
@@ -148,6 +136,40 @@ def test_inferred_destination_and_kakao_sync_festival_postgres(client, database,
         return reply.status_code, dict(reply.headers), payload
 
     runner = ScopedSupervisorRunner(None, transport=transport)
+    queue = PostgresAssistantQueue()
+    destination = '서울역'
+    if bare_reply:
+        guide = _submit(client, f'{prefix}-guide', owner, context={'festival_id': festival_id})
+        assert guide.status_code == 202
+        guide_run = guide.json()
+        guide_claim = queue.claim()
+        assert guide_claim.run_id == guide_run['run_id']
+        guidance = runner.run(queue.load(guide_claim), lambda _node: None)
+        queue.finish(guide_claim, guidance)
+        assert client.get(guide_run['status_url'], headers=owner).json()['answer'] == (
+            "돌아갈 목적지를 알려주세요. '서울역까지'처럼 적어 주세요."
+        )
+        assert kakao.queries == []
+        message, redacted = destination, '목적지까지'
+        turn_fields = {'conversation_id': guide_run['conversation_id']}
+    else:
+        message, redacted = f'{destination}까지 가는 길 알려줘', '목적지까지 가는 길 알려줘'
+        turn_fields = {'context': {'festival_id': festival_id}}
+
+    response = _submit(client, prefix, owner, message=message, **turn_fields)
+    assert response.status_code == 202
+    accepted = response.json()
+    if bare_reply:
+        assert accepted['conversation_id'] == guide_run['conversation_id']
+    assert accepted['inferred_destination'] == destination
+    assert destination not in accepted['status_url'] + accepted['events_url']
+    claim = queue.claim()
+    assert claim.run_id == accepted['run_id']
+    job = queue.load(claim)
+    assert job.query.message == redacted
+    assert job.query.context.festival_id == festival_id
+    assert job.query.context.destination.query == destination
+
     result = runner.run(job, lambda _node: None)
     assert result.route_request_id is not None
     queue.finish(claim, result)
@@ -166,8 +188,7 @@ def test_inferred_destination_and_kakao_sync_festival_postgres(client, database,
     assert destination not in caplog.text
     forbidden = client.get(accepted['status_url'], headers=other)
     assert forbidden.status_code == 403 and forbidden.json().get('route_festival_id') is None
-    replay = _submit(client, prefix, owner, message=message,
-                     context={'festival_id': festival_id}).json()
+    replay = _submit(client, prefix, owner, message=message, **turn_fields).json()
     assert replay['run_id'] == claim.run_id and replay['inferred_destination'] == destination
     assert destination_key(claim.run_id) not in redis.values
     tokens = []
@@ -210,6 +231,43 @@ def test_inferred_destination_and_kakao_sync_festival_postgres(client, database,
         '''), {'run_id': claim.run_id}).one()
     assert stored[2] is None
     assert destination not in json.dumps(stored[:2], ensure_ascii=False)
+
+
+def test_station_reply_without_festival_asks_for_departure_postgres(client, database, monkeypatch):
+    db, _, (owner, _), prefix = database
+    monkeypatch.setenv(assistant_internal.INTERNAL_TOKEN_ENV, TEST_INTERNAL_TOKEN)
+    monkeypatch.setenv('ASSISTANT_RAG_ENABLED', 'false')
+    monkeypatch.setenv('REDIS_URL', 'redis://localhost:56396/0')
+    redis = FakeRedis()
+    monkeypatch.setattr(Redis, 'from_url', lambda *_args, **_kwargs: redis)
+
+    response = _submit(client, prefix, owner, message='서울역')
+    assert response.status_code == 202
+    accepted = response.json()
+    assert accepted['inferred_destination'] == '서울역'
+    queue = PostgresAssistantQueue()
+    claim = queue.claim()
+    assert claim.run_id == accepted['run_id']
+    job = queue.load(claim)
+    assert job.query.message == '목적지까지'
+    assert job.query.context.festival_id is None
+
+    def unexpected_tool(*args):
+        pytest.fail('출발 축제가 없는 역 단독 입력에서 도구를 호출했습니다.')
+
+    result = ScopedSupervisorRunner(None, transport=unexpected_tool).run(job, lambda _node: None)
+    queue.finish(claim, result)
+    completed = client.get(accepted['status_url'], headers=owner).json()
+    assert completed['run_status'] == 'succeeded'
+    assert completed['answer'] == '어느 축제인지 선택해 주세요.'
+    assert completed['used_tools'] == []
+    assert completed['route_request_id'] is None
+    assert destination_key(claim.run_id) not in redis.values
+    with db.begin() as conn:
+        stored = conn.execute(text('''
+            SELECT to_jsonb(a) FROM public.assistant_runs a WHERE a.run_id = :run_id
+        '''), {'run_id': claim.run_id}).scalar_one()
+    assert '서울역' not in json.dumps(stored, ensure_ascii=False)
 
 
 def test_a06_postgres_route_registration_retry_followup_and_status(

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from functools import lru_cache
 from typing import Protocol
 
 from redis import Redis
@@ -29,6 +30,10 @@ class DestinationRedis(Protocol):
     def get(self, key: str) -> bytes | str | None: ...
     def set(self, key: str, value: str, *, ex: int) -> object: ...
     def delete(self, *keys: str) -> object: ...
+
+
+class BareStationReturnRequest(AssistantRequest):
+    """Internal marker for an inferred station reply without an explicit route phrase."""
 
 
 _AFTER_EVENT = re.compile(
@@ -150,6 +155,49 @@ _LEGACY_STATION_CLAUSE = re.compile(
     r"(?:갈|가고|가려|가야|가요|가려고|가는|이동)"
 )
 _ROAD_NAMES = {"을지로", "충무로", "퇴계로", "소월로"}
+_BARE_STATION_REPLY = re.compile(
+    r"\s*(?P<place>[가-힣0-9][가-힣0-9 \t]*?(?:역|\([가-힣0-9A-Za-z.· \t]+\)(?:[ \t]*역)?))"
+    r"(?P<ending>(?:이요|이에요|입니다|요)?)[ \t]*[.!]?\s*"
+)
+_SIMPLE_STATION_NAME = re.compile(r"[가-힣][가-힣0-9]{1,19}역")
+# These station names share the ending of generic words such as 통제구역.
+_DAEGU_STATION_NAMES = {"대구역", "동대구역", "서대구역"}
+_GENERIC_STATION_END = re.compile(
+    r"(?:지역|구역|영역|권역|내역|교역|번역|방역|무역|통역|병역|면역|용역|검역|"
+    r"(?:철도|지하철|기차|전철|환승|종착|시종착|정차|도착|무슨|어느|아무|어떤|"
+    r"가까운|근처|주변|인근|이번|다음|이전|중간|마지막|우리집|내집|집앞|동네)역)\Z"
+)
+
+
+@lru_cache(maxsize=1)
+def _metro_station_names() -> frozenset[str]:
+    from api.services.metro_station_access import load_stations
+
+    names = set()
+    for row in load_stations():
+        name = "".join(row["name"].split())
+        base, opening, alias = name.partition("(")
+        station = base.removesuffix("역") + "역"
+        names.add(station)
+        if opening:
+            names.update((name, station + opening + alias, name + "역"))
+    return frozenset(names)
+
+
+def _parse_bare_station(message: str) -> tuple[str, int, int] | None:
+    match = _BARE_STATION_REPLY.fullmatch(message)
+    if match is None:
+        return None
+    place = match["place"]
+    query = "".join(place.split())
+    if query not in _metro_station_names() and place not in _DAEGU_STATION_NAMES:
+        # The metro master only covers the capital area. Stations elsewhere
+        # can still be supplied as one unambiguous-looking word ending in 역.
+        if (not _SIMPLE_STATION_NAME.fullmatch(place) or "역" in place[:-1]
+                or _VAGUE_PLACE.fullmatch(place[:-1])
+                or _GENERIC_STATION_END.search(place) or _UNSAFE_PLACE.search(place)):
+            return None
+    return query, match.start("place"), match.end("ending")
 
 
 def _destination_start(message: str) -> int:
@@ -252,6 +300,10 @@ def with_inferred_destination(request: AssistantRequest) -> AssistantRequest:
     if _CONFLICTING_ROUTE.search(message, start):
         return request
     parsed = _parse_destination(message, start)
+    bare_station = _parse_bare_station(message) if parsed is None else None
+    if bare_station:
+        query, start, end = bare_station
+        parsed = query, "까지", end
     if parsed is None:
         # The old station rule also accepted a route clause inside a longer request.
         # Keep that behavior only where the original question already requested a route.
@@ -288,6 +340,8 @@ def with_inferred_destination(request: AssistantRequest) -> AssistantRequest:
     intent = prepare_user_handoff(redacted, ConversationMemory())
     if intent is None or intent.intent != "route":
         return request
+    if bare_station:
+        request = BareStationReturnRequest.model_validate(request, from_attributes=True)
     return request.model_copy(update={
         "message": redacted,
         "context": request.context.model_copy(update={"destination": PlaceEndpoint(query=query), "route_request_id": None}),
