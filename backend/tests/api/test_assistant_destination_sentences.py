@@ -604,9 +604,22 @@ def observe(message):
     assert result is original
     if intent is not None and intent.intent == "route":
         guidance = SupervisorAgent(None, None).run(intent, MEMORY)
-        assert "귀가 목적지" in guidance.answer
+        assert guidance.answer == "돌아갈 목적지를 알려주세요. '서울역까지'처럼 적어 주세요."
         return "안내", None
     return "그대로", None
+
+
+def test_destination_guidance_example_is_inferred_for_selected_festival():
+    request = AssistantRequest(
+        request_id="destination-guidance-example",
+        message="서울역까지",
+        context={"festival_id": MEMORY.festival_id},
+    )
+
+    result = with_inferred_destination(request)
+
+    assert result.context.destination is not None
+    assert result.context.destination.query == "서울역"
 
 
 def matches(case, actual):

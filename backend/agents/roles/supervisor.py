@@ -80,7 +80,7 @@ class SupervisorAgent:
             if not request.destination:
                 return SupervisorResult(
                     "clarification_needed",
-                    "돌아갈 목적지를 알려주세요. 아래 '귀가 목적지' 칸에 역이나 장소 이름을 입력해도 돼요.",
+                    "돌아갈 목적지를 알려주세요. '서울역까지'처럼 적어 주세요.",
                     memory,
                 )
             result = self.route.request(RouteRequest(
