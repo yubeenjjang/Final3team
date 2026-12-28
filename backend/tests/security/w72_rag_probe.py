@@ -120,6 +120,12 @@ class FakeOpenAI:
         wanted = heads.get(wanted, wanted)
         picked = {category: next((p["passage_id"] for p in passages if p["heading"] == wanted), None)
                   for category, passages in sent["passages"].items()}
+        payload = json.loads(req.data)
+        if payload["text"]["format"]["name"] == "passage_support":
+            picked = {category: {
+                "answerable": len(passages) == 1 and passages[0]["heading"] == wanted,
+                "support_quote": passages[0]["content"] if len(passages) == 1 and passages[0]["heading"] == wanted else None,
+            } for category, passages in sent["passages"].items()}
         body = {"status": "completed", "model": "gpt-4o-mini-dry", "usage": {"input_tokens": 900, "output_tokens": 20},
                 "output": [{"type": "message", "content": [{"type": "output_text", "text": json.dumps(picked)}]}]}
         return closing(io.BytesIO(json.dumps(body).encode()))

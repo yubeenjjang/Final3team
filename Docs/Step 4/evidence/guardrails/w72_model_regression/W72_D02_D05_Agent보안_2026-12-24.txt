@@ -1,0 +1,35 @@
+/home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+................................................................ [  6%]
+...................................................................... [ 13%]
+..................................................................... [ 19%]
+................................................................. [ 26%]
+........................................................................ [ 33%]
+........................................................................ [ 40%]
+......s.............................................................. [ 47%]
+................................................................. [ 53%]
+...................................................................... [ 60%]
+.................s................................................. [ 67%]
+...................................................................... [ 73%]
+........................................................................ [ 81%]
+........................................................................ [ 88%]
+........................................................................ [ 95%]
+..........ssss...s..............................s                        [100%]
+=============================== warnings summary ===============================
+../../../../../../home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] backend/tests/agents/test_rag_approval_flow_postgres.py: 일회용 DB의 TEST_DB_URL이 없습니다.
+SKIPPED [1] backend/tests/agents/test_rag_unknown_festival_postgres.py: 일회용 DB의 TEST_DB_URL이 없습니다.
+SKIPPED [1] backend/tests/security/test_w72_rag_probe.py:62: 일회용 DB의 TEST_DB_URL이 없습니다.
+SKIPPED [1] backend/tests/security/test_w72_rag_probe.py:100: 일회용 DB의 TEST_DB_URL이 없습니다.
+SKIPPED [1] backend/tests/security/test_w72_rag_probe.py:116: 일회용 DB의 TEST_DB_URL이 없습니다.
+SKIPPED [1] backend/tests/security/test_w72_rag_probe.py:122: 일회용 DB의 TEST_DB_URL이 없습니다.
+SKIPPED [1] backend/tests/security/test_w72_rag_probe.py:187: 일회용 DB의 TEST_DB_URL이 없습니다.
+SKIPPED [1] backend/tests/security/test_w72_rag_retest.py:125: 일회용 DB의 TEST_DB_URL이 없습니다.
+1010 passed, 8 skipped, 1 warning, 39 subtests passed in 39.87s
