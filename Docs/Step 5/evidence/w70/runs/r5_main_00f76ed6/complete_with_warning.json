@@ -1,0 +1,337 @@
+{
+ "available": true,
+ "supported_scenarios": [
+  "A1",
+  "DEMO_A1",
+  "DEMO_A2",
+  "DEMO_B1",
+  "DEMO_B2",
+  "DEMO_C1",
+  "DEMO_C2",
+  "DEMO_D1",
+  "DEMO_F1"
+ ],
+ "trial": {
+  "status": "completed",
+  "injected_at": "2026-12-28T02:46:05.066109+00:00",
+  "incident_id": null,
+  "observed_windows": 4,
+  "required_windows": 4,
+  "validation_windows": 2,
+  "series": [
+   {
+    "at": "2026-12-28T02:46:01.065795+00:00",
+    "phase": "baseline",
+    "p95_ms": 58.21714600097039,
+    "db_p95_ms": 21.1578409998765,
+    "mean_ms": 58.1988127501063,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 83.6,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:05.066124+00:00",
+    "phase": "fault",
+    "p95_ms": 245.42215900146402,
+    "db_p95_ms": 166.48474599969632,
+    "mean_ms": 245.38643049982056,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 80.6,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:09.066385+00:00",
+    "phase": "fault",
+    "p95_ms": 240.01413699988916,
+    "db_p95_ms": 167.06245400018815,
+    "mean_ms": 234.6850627495769,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 81.8,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:13.066873+00:00",
+    "phase": "fault",
+    "p95_ms": 598.6281380010041,
+    "db_p95_ms": 524.6354910013906,
+    "mean_ms": 594.6375642502062,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 81.3,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:17.067134+00:00",
+    "phase": "fault",
+    "p95_ms": 600.2518209988921,
+    "db_p95_ms": 524.6664629994484,
+    "mean_ms": 594.8327984997377,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 81.2,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:21.067586+00:00",
+    "phase": "after_action",
+    "p95_ms": 55.7127269985358,
+    "db_p95_ms": 525.8251340001152,
+    "mean_ms": 55.71053949961424,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 82.1,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   },
+   {
+    "at": "2026-12-28T02:46:25.067915+00:00",
+    "phase": "after_action",
+    "p95_ms": 65.37706299968704,
+    "db_p95_ms": 9.155711000857991,
+    "mean_ms": 65.27607425005044,
+    "offered_requests": 4,
+    "window_seconds": 4,
+    "valid_rate": 1.0,
+    "error_rate": 0,
+    "provider_calls": 1,
+    "peak": 4,
+    "providers": [
+     {
+      "name": "격리 기준 API",
+      "latency_ms": 82.1,
+      "valid": true,
+      "signal": null
+     }
+    ]
+   }
+  ],
+  "release_reason": "completed",
+  "trial_id": "ce157328-ec3b-4b2f-8412-66869241f91f",
+  "early_warning": {
+   "at": "2026-12-28T02:46:13.066865+00:00",
+   "from_p95_ms": 58.21714600097039,
+   "p95_ms": 240.01413699988916
+  },
+  "warning_only": false,
+  "skip_warning": false,
+  "warning_cleared": false,
+  "recovery_hold": null,
+  "scenario": "DEMO_F1",
+  "judge_mode": "rules",
+  "expires_at": "2026-12-28T02:48:00.642497+00:00",
+  "released_at": "2026-12-28T02:46:29.068620+00:00",
+  "threshold_ms": 350,
+  "db_threshold_ms": 250,
+  "latency_events": [
+   {
+    "at": "2026-12-28T02:46:21.067536+00:00",
+    "note": "detected"
+   },
+   {
+    "at": "2026-12-28T02:46:21.067545+00:00",
+    "note": "diagnosis_recorded"
+   },
+   {
+    "at": "2026-12-28T02:46:21.067569+00:00",
+    "note": "reserved"
+   },
+   {
+    "at": "2026-12-28T02:46:21.067572+00:00",
+    "note": "applied"
+   },
+   {
+    "at": "2026-12-28T02:46:29.068573+00:00",
+    "note": "validated"
+   }
+  ],
+  "latency_diagnosis": "사용자 응답과 DB 조회 시간이 두 관측 구간에서 함께 늘었어요.",
+  "latency_strategy": "검증된 최근 취향 캐시 적용",
+  "latency_verified": true
+ },
+ "normal_points": [],
+ "trial_points": [
+  {
+   "at": "2026-12-28T02:46:02+00:00",
+   "rps": 4,
+   "mean": 58.1988127501063,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 83.6,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 21.1578409998765,
+   "p95": 58.21714600097039,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:06+00:00",
+   "rps": 4,
+   "mean": 245.38643049982056,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 80.6,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 166.48474599969632,
+   "p95": 245.42215900146402,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:10+00:00",
+   "rps": 4,
+   "mean": 234.6850627495769,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 81.8,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 167.06245400018815,
+   "p95": 240.01413699988916,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:14+00:00",
+   "rps": 4,
+   "mean": 594.6375642502062,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 81.3,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 524.6354910013906,
+   "p95": 598.6281380010041,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:18+00:00",
+   "rps": 4,
+   "mean": 594.8327984997377,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 81.2,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 524.6664629994484,
+   "p95": 600.2518209988921,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:22+00:00",
+   "rps": 4,
+   "mean": 55.71053949961424,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 82.1,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 525.8251340001152,
+   "p95": 55.7127269985358,
+   "success": 100.0,
+   "error": 0.0
+  },
+  {
+   "at": "2026-12-28T02:46:26+00:00",
+   "rps": 4,
+   "mean": 65.27607425005044,
+   "providers": [
+    {
+     "name": "격리 기준 API",
+     "latency_ms": 82.1,
+     "valid": true,
+     "signal": null
+    }
+   ],
+   "dbP95": 9.155711000857991,
+   "p95": 65.37706299968704,
+   "success": 100.0,
+   "error": 0.0
+  }
+ ],
+ "mode": "worker",
+ "model_available": false
+}
