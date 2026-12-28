@@ -171,6 +171,8 @@ describe("F7 festival detail", () => {
       ).toBeInTheDocument();
     });
 
+    expect(screen.getByRole("region", { name: "축제 정보 갱신" })).toHaveTextContent("2026.11.22 09:00 (한국 시간)");
+
     const heroImage = screen.getByAltText("테스트 문화 축제");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(heroImage).toHaveClass("festival-card-image");

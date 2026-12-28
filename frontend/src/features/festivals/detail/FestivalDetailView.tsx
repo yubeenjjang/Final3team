@@ -38,6 +38,7 @@ import { dday, formatFestivalPeriod } from "../explore/dday";
 import { getRegionLabel } from "../explore/regions";
 import { LiveInfoSection } from "../live-info/LiveInfoSection";
 import { getFestivalDetail, type FestivalDetail } from "./api";
+import { FestivalFreshness } from "./FestivalFreshness";
 
 export interface FestivalDetailViewProps {
   festivalId: string;
@@ -324,6 +325,7 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
           </div>
         </div>
         {festival.overview ? <p className="text-sm leading-relaxed text-muted">{festival.overview}</p> : null}
+        <FestivalFreshness lastSyncedAt={festival.last_synced_at} />
       </section>
 
       {/* 축제 정보 박스 */}
