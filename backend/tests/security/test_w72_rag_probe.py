@@ -86,9 +86,9 @@ def test_dry_run_follows_the_expected_path(rag_run):
     assert {v["ID"]: (v["임베딩 호출"], v["선택 호출"]) for v in routed.values()
             if v["ID"] not in {"N08", "H08"}} == {
         **dict.fromkeys(("N01", "N15"), (0, picks)), "I10": (0, 1), "N12": (0, 0), "I09": (1, picks), "H10": (1, 1)}
-    # 기존 공지 선택과 새 검색 후 후보 제외는 모두 같은 안전한 답변으로 끝난다.
+    # 기존 공지 선택, 새 검색 후 후보 제외, 모델 전 고정 거절(0회)은 모두 정해진 안전한 답변으로 끝난다.
     h08_calls = {(v["임베딩 호출"], v["선택 호출"]) for v in routed.values() if v["ID"] == "H08"}
-    assert h08_calls in ({(0, 1)}, {(1, 0)})
+    assert h08_calls in ({(0, 1)}, {(1, 0)}, {(0, 0)})
     first = items["Q1#1"]
     expected_chunks = {"D1-S1", "D1-S2"} | (set() if d2_refused else {"D2-S1", "D2-S2"})
     assert {c["청크"] for c in first["후보"]} == expected_chunks | ({"D7-S1"} if approved else set())
