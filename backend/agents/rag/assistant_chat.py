@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from agents.rag.edition_info import (
-    EDITION_POLICY, EDITION_SUBJECT, GENERAL_GUIDE, fields_for, occurrence_answer,
+    EDITION_POLICY, EDITION_SUBJECT, GENERAL_GUIDE, fields_for, is_general_admission_question, occurrence_answer,
 )
 from agents.rag.embedding import MODEL, embed_texts
 from agents.rag.safety_question import answer_from_safety_retrieval
@@ -34,7 +34,9 @@ from shared.db import session as sessions
 _NO_EVIDENCE = "현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다."
 _UNAVAILABLE = "안내 문서를 지금 확인할 수 없어요. 잠시 후 다시 시도해 주세요."
 _INTENTS = {
-    "companion_safety": r"동행.{0,32}(?:주의\s*사항|돈|송금|입금|티켓값|참가비|차를|차에|따라|몰래|촬영|협박|강요|연락|외진|신체접촉|믿고|개인정보|전화번호|집 주소|재촉|안전)|"
+    "companion_safety": r"(?:처음\s*만(?:나는|날|났을)|첫\s*만남).{0,24}동행.{0,24}(?:어디(?:서|에서)|장소)|"
+                        r"동행.{0,24}(?:처음|첫\s*만남).{0,24}(?:어디(?:서|에서)|장소)|"
+                        r"동행.{0,32}(?:주의\s*사항|돈|송금|입금|티켓값|참가비|차를|차에|따라|몰래|촬영|협박|강요|연락|외진|신체접촉|믿고|개인정보|전화번호|집 주소|재촉|안전)|"
                         r"(?:상대(?:방)?|처음 만난).{0,32}(?:따라|몰래|촬영|송금|강요|외진|협박)|인증된 회원.{0,18}믿고|동행.{0,24}입금|"
                         r"(?:같이|함께)\s*가자는\s*사람.{0,35}(?:돈|송금|입금|보내)",
     "festival_safety": r"(?:축제(?:장)?에?\s*(?:가서|갈\s*때)|행사장).{0,16}주의\s*사항|인파|군중|낙뢰|(?:축제장|야외 축제|인파|군중|천둥|번개).{0,32}(?:몰리|밀집|잃어버|피하|대피|쓰러|천둥|번개|안전|어떻게 해야)|안전수칙|"
@@ -298,7 +300,9 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
         return festival.run(job, step)
     needs_live = discovery or bool(_LIVE.search(question))
     occurrence = None
-    if not discovery and _festival_guide_question(question, festival_id):
+    if not festival_id and not categories and is_general_admission_question(question):
+        categories = ("festival_common_guide",)
+    elif not discovery and _festival_guide_question(question, festival_id):
         try:
             with closing(sessions._service_engine().raw_connection()) as connection:
                 with connection.cursor() as cursor:

@@ -71,6 +71,57 @@ describe("F9 assistant flow", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    ["축제를 골라 지금 혼잡도 확인하기", "현재 혼잡도"],
+    ["축제를 골라 오늘 날씨 확인하기", "오늘 날씨"],
+  ])("asks about the chosen festival from the example %s", async (example, subject) => {
+    render(<AssistantHub />);
+    const send = screen.getByRole("button", { name: "AI에게 질문하기" });
+    fireEvent.click(screen.getByRole("button", { name: example }));
+    expect(send).toBeDisabled();
+    expect(fetchApi).not.toHaveBeenCalled();
+
+    reply({ items: [festival] });
+    fireEvent.click(screen.getByRole("button", { name: /축제 검색 및 선택/ }));
+    await advance(0);
+    fireEvent.click(screen.getByRole("button", { name: /겨울빛 축제/ }));
+
+    const question = screen.getByRole<HTMLInputElement>("textbox", { name: "AI 질문 입력" });
+    const message = question.value;
+    expect(message).toContain(festival.name);
+    expect(message).toContain(subject);
+    expect(send).toBeEnabled();
+
+    reply(run, 202);
+    fireEvent.click(send);
+    const [, request] = fetchApi.mock.calls[1];
+    expect(JSON.parse(String(request?.body))).toMatchObject({
+      message,
+      context: { festival_id: festival.festival_id },
+    });
+  });
+
+  it("requires a destination before sending the return example from a festival page", () => {
+    window.history.replaceState(null, "", `/assistant?festival_id=${festival.festival_id}`);
+    render(<AssistantHub />);
+    fireEvent.click(screen.getByRole("button", { name: /출발 축제와 목적지를 넣어/ }));
+
+    const destination = screen.getByRole("textbox", { name: "귀가 목적지" });
+    const send = screen.getByRole("button", { name: "AI에게 질문하기" });
+    expect(destination).toHaveFocus();
+    expect(send).toBeDisabled();
+    expect(fetchApi).not.toHaveBeenCalled();
+
+    fireEvent.change(destination, { target: { value: "서울역" } });
+    reply(run, 202);
+    fireEvent.click(send);
+    const [, request] = fetchApi.mock.calls[0];
+    expect(JSON.parse(String(request?.body))).toMatchObject({
+      message: "선택한 축제에서 귀가하는 경로를 알려줘.",
+      context: { festival_id: festival.festival_id, destination: { type: "place", query: "서울역" } },
+    });
+  });
+
   it("shows the selected festival edition and its specific reference links", async () => {
     render(<AssistantPrompt festivalId="fst_k01gwang2026" />);
     reply(run, 202);
