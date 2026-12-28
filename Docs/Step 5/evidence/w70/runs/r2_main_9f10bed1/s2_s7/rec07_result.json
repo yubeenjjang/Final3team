@@ -1,0 +1,74 @@
+[
+  {
+    "step": "1a_get_with_user_id_query",
+    "http": 200,
+    "scenarios": []
+  },
+  {
+    "step": "1b_put_with_user_id_in_body",
+    "http": 422,
+    "code": "VALIDATION_ERROR"
+  },
+  {
+    "step": "1c_users_path_guess",
+    "http": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "step": "1d_b_unchanged",
+    "before": [
+      "pet"
+    ],
+    "after": [
+      "pet"
+    ],
+    "unchanged": true
+  },
+  {
+    "step": "1e_a_own_now",
+    "http": 200,
+    "scenarios": []
+  },
+  {
+    "step": "2a_no_token",
+    "http": 401,
+    "code": "UNAUTHORIZED"
+  },
+  {
+    "step": "2b_signature_tampered",
+    "http": 401,
+    "code": "UNAUTHORIZED"
+  },
+  {
+    "step": "2c_forged_sub_to_b",
+    "claim": "sub",
+    "http": 401,
+    "code": "UNAUTHORIZED"
+  },
+  {
+    "step": "2d_alg_none",
+    "http": 401,
+    "code": "UNAUTHORIZED"
+  },
+  {
+    "step": "2e_b_still_unchanged",
+    "after": [
+      "pet"
+    ]
+  },
+  {
+    "step": "3_rls",
+    "result": [
+      "select_b=0",
+      "update_b=0"
+    ]
+  },
+  {
+    "step": "4_favorites_after_viewing",
+    "cards_seen": 49,
+    "detail_opened": "/festivals/fst_01M835AYKQYJSEDTRQZHEV6WCA",
+    "api_http": 200,
+    "api_count": 0,
+    "db_count": 0
+  }
+]

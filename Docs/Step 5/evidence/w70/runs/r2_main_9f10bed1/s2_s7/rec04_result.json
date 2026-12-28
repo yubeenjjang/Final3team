@@ -1,0 +1,87 @@
+[
+  {
+    "step": "1_recommended",
+    "total": 44,
+    "regions": {
+      "SEOUL": 17,
+      "GYEONGGI": 5,
+      "GANGWON": 5,
+      "BUSAN": 5,
+      "DAEJEON": 1,
+      "CHUNGNAM": 1,
+      "GWANGJU": 1,
+      "DAEGU": 1,
+      "JEONNAM": 2,
+      "ULSAN": 3,
+      "INCHEON": 1,
+      "GYEONGBUK": 1,
+      "JEONBUK": 1
+    },
+    "statuses": [
+      "ongoing",
+      "upcoming"
+    ]
+  },
+  {
+    "step": "2_api_filters_vs_A02",
+    "region": "17/17 일치=true",
+    "date": "2026-12-24~2026-12-31 37/37 일치=true",
+    "both": "16/16 일치=true",
+    "reversed_period": 422,
+    "bad_region": 422,
+    "ongoing_expected": 34
+  },
+  {
+    "step": "3_personal_all",
+    "cards": 20,
+    "region_select": 1,
+    "date_filter_controls": 3
+  },
+  {
+    "step": "4_region_filter",
+    "region": "SEOUL",
+    "cards": 17,
+    "expected": 17,
+    "match": true,
+    "unchanged_from_unfiltered": false
+  },
+  {
+    "step": "5_controls",
+    "status_button": 0,
+    "date_form": 1
+  },
+  {
+    "step": "6_date_filter",
+    "cards": 20,
+    "expected_total": 37,
+    "request": "/festivals/recommended?region=ALL&page=1&page_size=20&date_from=2026-12-24&date_to=2026-12-31",
+    "api_total": 37,
+    "screen_subset_of_expected": true,
+    "first_page_full": true
+  },
+  {
+    "step": "7_region_and_date",
+    "cards": 16,
+    "expected": 16,
+    "request": "/festivals/recommended?region=SEOUL&page=1&page_size=20&date_from=2026-12-24&date_to=2026-12-31",
+    "match": true
+  },
+  {
+    "step": "8_reversed",
+    "alerts": [
+      "시작일은 종료일 이하여야 하며, 최대 366일까지 선택할 수 있어요.",
+      ""
+    ],
+    "cards": 20
+  },
+  {
+    "step": "9_reset",
+    "cards": 20,
+    "request": "/festivals/recommended?region=ALL&page=1&page_size=20",
+    "back_to_base": true
+  },
+  {
+    "step": "10_recommend_filter_button",
+    "count": 0
+  }
+]

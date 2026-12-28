@@ -1,0 +1,29 @@
+/ 200 text/html; charset=utf-8 0.14s 
+/api/v1/health 200 application/json 0.04s {"is_mock":false,"status":"ok","db":"ok","redis":"ok","version":"0.1.0-mock"}
+/docs 404 text/html; charset=utf-8 0.04s 
+/redoc 404 text/html; charset=utf-8 0.05s 
+/openapi.json 404 text/html; charset=utf-8 0.04s 
+/metrics 404 text/html; charset=utf-8 0.04s 
+/admin/login 200 text/html; charset=utf-8 0.17s 
+헤더 {'strict-transport-security': None, 'content-security-policy': None, 'x-frame-options': 'SAMEORIGIN', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'server': None, 'x-powered-by': 'Next.js', 'via': None}
+CORS 다른 주소 None
+관리자 로그인 200 시연 표시 [] 채워진 칸 []
+API 문서 공개 False
+관리자 API 33 경로 66 요청, 예상 밖 []
+회원 API /me 405 METHOD_NOT_ALLOWED
+회원 API /me/profile 401 UNAUTHORIZED
+회원 API /me/festival-preferences 401 UNAUTHORIZED
+회원 API /me/chat-rooms 401 UNAUTHORIZED
+회원 API /me/friends 401 UNAUTHORIZED
+회원 API /me/friend-requests 401 UNAUTHORIZED
+회원 API /users/search?q=a 401 UNAUTHORIZED
+회원 API /me/onsite-festivals 401 UNAUTHORIZED
+없는 것 routes 401 UNAUTHORIZED 
+없는 것 assistant 401 UNAUTHORIZED 
+없는 것 festivals 404 FESTIVAL_NOT_FOUND 
+없는 것 missing 404 NOT_FOUND 
+축제 9 쪽 total 889 받음 889 고유 889 {'ongoing': 45, 'ended': 819, 'upcoming': 25} is_mock False 0.6s
+/festivals/popular 200 None 건수 20 is_mock False
+/festivals/recent 200 None 건수 20 is_mock False
+/festivals/discover 200 None 건수 20 is_mock False
+/companion-posts 200 None 건수 2 is_mock None
