@@ -73,7 +73,7 @@ npm run typecheck    # TypeScript 타입 검사 (tsc --noEmit)
 npm run lint         # ESLint 검사 (config/eslint.config.mjs)
 npm test             # 단위 시험 (vitest run --config config/vitest.config.ts)
 npm run build        # 프로덕션 빌드
-npm run e2e          # 흐름 시험 (Playwright, config/playwright.config.ts)
+npm run e2e          # 흐름 시험 (Playwright, config/playwright.config.ts). F9 챗봇은 백엔드에 REDIS_URL 필요
 ```
 
 공통 확인 한 줄 명령:
