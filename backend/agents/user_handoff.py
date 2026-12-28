@@ -18,11 +18,31 @@ from agents.safety_gate import emergency_notice
 
 
 _ROUTE = re.compile(
-    r"귀가|돌아가|집에|길찾기|경로|가는\s*길"
-    r"|집(?:까지|으로)\s*어떻게\s*가"
+    r"귀가|돌아가|돌아갈\s*(?:길|래|게|거|건데)|길찾기|경로|가는\s*길"
+    r"|(?<![가-힣0-9])(?:(?:우리|저희|내|제)\s*)?집에"
+    r"|(?<![가-힣0-9])(?:우리\s*)?집(?:쪽|\s*근처\s*역)?(?:까지(?:만)?|으로|에는)?\s*"
+    r"(?:어떻게|어떡해|어케|오또케|가(?:고\s*싶|려|야|자|는\s*(?:길|방법|법|막차))|갈(?:래|게|거|건데)|데려다|안내)"
     r"|(?<![가-힣0-9])목적지(?:까지|(?:으)?로|에)?"
-    r"\s+(?:[가-힣]{1,8}로\s+)?(?:어떻게\s*가|가려면|가고\s*싶|갈\s*거|갈래|가려고|가야|가는\s*방법)"
-    r"|(?<![가-힣0-9])목적지(?:까지|(?:으)?로)\s*(?:[.?!]+\s*)?$"
+    r"\s+(?:(?:(?:[가-힣]{1,8}로|[가-힣]{1,8}루|[가-힣]{1,8}\s*타고|걸어서|"
+    r"곧장|바로|이제|지금|얼른|먼저|그냥|혼자|같이|좀|"
+    r"(?:(?:제일|가장|최대한)\s*)?(?:빨리|빠르게)|(?:덜\s*붐비는|빠른)\s*길로)\s*){0,2})"
+    r"(?:어떻게|어떡해|어떡게|어케|오또케|어떠케|어디로\s*가|가려|가고\s*싶|갈|가야|갑시다|가자|"
+    r"데려다|대려다|안내|(?:길|방법|법|경로)(?:을|를)?\s*(?:좀\s*)?(?:알려|안내|찾아(?:\s*봐)?|보여|부탁)|"
+    r"(?:택시|전철|버스|지하철)\s*탈래|"
+    r"(?:뭐|무슨\s*(?:버스|지하철|전철|노선|차)|어떤\s*(?:버스|지하철|전철|노선|차)|몇\s*번(?:\s*버스)?|몇\s*호선)\s*타|"
+    r"(?:가는\s*)?(?:(?:버스|전철|지하철|기차)\s*)?막차|(?:가는\s*)?마지막\s*(?:버스|전철|지하철)|"
+    r"(?:가는|이동하는)\s*(?:방법|법|경로)|"
+    r"가는\s*(?:버스|지하철|전철)(?:을|를)?(?:\s*좀요?)?\s*(?:알려|안내|찾아(?:\s*봐)?|보여|부탁)|"
+    r"(?:얼마\s*안\s*걸리는|(?:제일|가장)\s*빠른|빠른|최단|덜\s*붐비는|안\s*막히는)\s*(?:길|경로|방법|법))"
+    r"|(?<![가-힣0-9])목적지(?:까지|(?:으)?로)(?:요)?\s*(?:[.?!…]+\s*)?$"
+)
+_OUTBOUND_ACTIVITY = re.compile(
+    r"(?:먹으러|놀러|여행|쇼핑|관광).{0,16}가는\s*길"
+    r"|(?:축제|페스티벌|행사|공연|불꽃놀이)(?:를|을|도)?\s*(?:보러|구경하러|즐기러)"
+)
+_ON_THE_WAY_NON_ROUTE = re.compile(
+    r"(?:(?:가는|돌아가는|귀가하는)\s*길|귀가\s*길)에.{0,24}"
+    r"(?:축제|행사|페스티벌|공연|불꽃놀이|맛집|식당|카페|(?:볼|가\s*볼|들를|먹을)\s*만한|볼거리|볼\s*거|뭐\s*(?:있|먹|볼|할))"
 )
 _STATUS = re.compile(r"상태|결과|완료|진행|어떻게\s*됐|다시\s*확인")
 _CROWD = re.compile(r"혼잡|붐비|사람\s*많")
@@ -32,6 +52,18 @@ _DETAIL = re.compile(r"상세|정보|장소|언제|일정")
 _SEARCH = re.compile(r"축제|행사|페스티벌|찾아|추천")
 _OTHER_INTENT = re.compile(r"날씨|동행|신고|예약|결제|안전")
 _LEGACY_FESTIVAL = re.compile(r"날씨|기온|강수|비\s*오|시설|화장실|주차|수유실")
+
+
+def has_other_intent(message: str) -> bool:
+    return bool(_OTHER_INTENT.search(message))
+
+
+def _is_route_question(message: str) -> bool:
+    return bool(
+        _ROUTE.search(message)
+        and not _OUTBOUND_ACTIVITY.search(message)
+        and not _ON_THE_WAY_NON_ROUTE.search(message)
+    )
 
 
 def departure_festival_name(message: str) -> str | None:
@@ -49,15 +81,15 @@ def classify_a06_message(message: str, *, route_request_id: str | None = None) -
     if emergency_notice(message) is not None:
         return "emergency"
     legacy = bool(_LEGACY_FESTIVAL.search(message))
-    route = bool(_ROUTE.search(message)) or bool(route_request_id and _STATUS.search(message))
+    route = _is_route_question(message) or bool(route_request_id and _STATUS.search(message))
     if legacy and (route or _CROWD.search(message) or _NOTICES.search(message)):
         return "clarify"
     if legacy:
         return "festival"
     if route:
-        return "clarify" if _OTHER_INTENT.search(message) else "supervisor"
+        return "clarify" if has_other_intent(message) else "supervisor"
     if _CROWD.search(message) or _NOTICES.search(message) or _SEARCH.search(message):
-        return "festival" if _OTHER_INTENT.search(message) else "supervisor"
+        return "festival" if has_other_intent(message) else "supervisor"
     # The handoff is not a relevance/security classifier. Unstructured text,
     # including follow-ups without keywords, belongs to the bounded Festival
     # runner with its existing prompt, tool allow-list and selection checks.
@@ -71,10 +103,10 @@ def prepare_user_handoff(
     festival_query: str | None = None,
 ) -> SupervisorRequest | None:
     """Return one unambiguous request, or None for an unsupported/mixed intent."""
-    if not isinstance(message, str) or not message.strip() or _OTHER_INTENT.search(message):
+    if not isinstance(message, str) or not message.strip() or has_other_intent(message):
         return None
     less_crowded = bool(_LESS_CROWDED_ROUTE.search(message))
-    route = (bool(_ROUTE.search(message)) or bool(route_request_id and _STATUS.search(message))
+    route = (_is_route_question(message) or bool(route_request_id and _STATUS.search(message))
              or bool(less_crowded and re.search(r"길|경로", message)))
     crowd = bool(_CROWD.search(message)) or less_crowded
     notices = bool(_NOTICES.search(message))
