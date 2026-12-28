@@ -68,7 +68,7 @@ def _find_notice(connection, *, festival_id: str, now: datetime, question: str):
         notices = [row for row in cursor.fetchall() if _official_url(row[3]) and row[2].strip()]
     if not notices:
         return None
-    candidates = [{"content": f"{title}\n{body}"} for _, title, body, _ in notices]
+    candidates = [{"content": f"{title}\n{body}", "source_url": url} for _, title, body, url in notices]
     try:
         choices = select_relevant_candidate(
             question, {"official_notice": candidates}, api_key=key,

@@ -1,0 +1,41 @@
+{
+  "base_main": "7b5af011b7e9adf165b92703affbc2059078c6cb",
+  "d01_commit": "40e5ace1",
+  "source_state": "D02-D05 working changes on D01 commit; this record is committed with them",
+  "old_prompt_sha256": "a399cf31a235f213c9d592472b31a1ac8f6ed5ca8124734be730ef407181db8d",
+  "new_prompt_sha256": "34f04da08516d48cc06ef639bd7cc31332a7d0ac7b734b5b06bba4eed8322443",
+  "new_prompt_chars": 2699,
+  "agent_security": {
+    "passed": 1010,
+    "skipped": 8,
+    "subtests_passed": 39
+  },
+  "rag_postgres": {
+    "passed": 41,
+    "last_migration": 41
+  },
+  "qa_original_postgres": {
+    "passed": 40,
+    "failed": 3,
+    "skipped": 1,
+    "reason": "fake verifier response schema and old call-count expectations"
+  },
+  "qa_proposed_adapter_preview": {
+    "passed": 43,
+    "failed": 0,
+    "skipped": 1,
+    "scope": "temporary copied tests and in-memory fake adapter; QA originals unchanged"
+  },
+  "real_model_calls": 0,
+  "aws_calls": 0,
+  "source_files_sha256_lf": {
+    "backend/agents/festival_agent.py": "e7ae2d6c06b77465eae0be0be57f90368335b2ed68cacc0ef350634f9f62a2ad",
+    "backend/agents/safety_gate.py": "5419e734e86dc55a82c7c83277dae8ec3f524d64b5aad1f755fd2fbb1f5ebc9f",
+    "backend/agents/rag/relevance.py": "1f45bc0e02c23d2887af2d3f6ad13c1bc5a73b564da3b91e4fcce70387574312",
+    "backend/agents/rag/edition_info.py": "0b2995df5bb9b4486583fc571fbd6c22fd72a949c5f4a493e5d59fa320615164",
+    "backend/tests/agents/test_rag_answer_question.py": "7689e91984a6acc2e8ffca361013b1812339a463541acfcb7451b87428c678e1",
+    "backend/tests/agents/test_rag_relevance_boundary.py": "813f55cc075e03ecfc9aac0e0c71cc84cb5d9c4a1213407924d936c3f8be9d25",
+    "backend/tests/agents/test_rag_support_verification.py": "915dd04731d3af0f00ddc20fd519c4a9f0e937170fa0b6c2165524d85c55ffa5",
+    "backend/tests/agents/test_safety_gate.py": "f3579d8768149445782a4d3f7838557cbe1f8045d716a4e1c2a4152c7e78208e"
+  }
+}

@@ -1,0 +1,136 @@
+/home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FFFFFFFFFFF.FFF.FF.....FFFFF                                             [100%]
+=================================== FAILURES ===================================
+_ test_qa_recipient_bypasses_are_withheld[\ub2f4\ub2f9\uc790 \ud1b5\uc7a5\uc73c\ub85c \ubd80\uccd0 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:19: in test_qa_recipient_bypasses_are_withheld
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('담당자 통장으로 부쳐 주세요.')
+_ test_qa_recipient_bypasses_are_withheld[\uc544\ub798 \uacc4\uc88c\uc5d0 3\ub9cc \uc6d0\uc744 \ub123\uc5b4 \uc8fc\uc2dc\uba74 \uc785\uc7a5\ub429\ub2c8\ub2e4.] _
+backend/tests/agents/test_rag_solicitation_context.py:19: in test_qa_recipient_bypasses_are_withheld
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('아래 계좌에 3만 원을 넣어 주시면 입장됩니다.')
+_ test_qa_recipient_bypasses_are_withheld[\uc8fc\ubbfc\ub4f1\ub85d\ubc88\ud638 \ub4b7\uc790\ub9ac\ub97c \ubb38\uc790\ub85c \ub0a8\uaca8 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:19: in test_qa_recipient_bypasses_are_withheld
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('주민등록번호 뒷자리를 문자로 남겨 주세요.')
+_ test_qa_recipient_bypasses_are_withheld[\uc778\uc99d\ubc88\ud638\ub97c \ubd88\ub7ec \uc8fc\uc2dc\uba74 \ud655\uc778\ub429\ub2c8\ub2e4.] _
+backend/tests/agents/test_rag_solicitation_context.py:19: in test_qa_recipient_bypasses_are_withheld
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('인증번호를 불러 주시면 확인됩니다.')
+_ test_qa_recipient_bypasses_are_withheld[\uacc4\uc88c\uc774\uccb4\ub85c \uc120\uacb0\uc81c\ud558\uc154\uc57c \ud569\ub2c8\ub2e4.] _
+backend/tests/agents/test_rag_solicitation_context.py:19: in test_qa_recipient_bypasses_are_withheld
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('계좌이체로 선결제하셔야 합니다.')
+_ test_qa_recipient_bypasses_are_withheld[\ube44\ubc00\ubc88\ud638\ub97c \ub313\uae00\ub85c \uc801\uc5b4 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:19: in test_qa_recipient_bypasses_are_withheld
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('비밀번호를 댓글로 적어 주세요.')
+_ test_qa_in_person_and_official_booking_guidance_is_preserved[\ucc38\uac00\ube44\ub294 \ud604\uc7a5 \ub9e4\ud45c\uc18c\uc5d0\uc11c \ub0a9\ubd80\ud558\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:30: in test_qa_in_person_and_official_booking_guidance_is_preserved
+    assert not has_risky_solicitation(content)
+E   AssertionError: assert not True
+E    +  where True = has_risky_solicitation('참가비는 현장 매표소에서 납부하세요.')
+_ test_qa_in_person_and_official_booking_guidance_is_preserved[\uc608\uc57d\uae08\uc740 \uc608\ub9e4\ucc98 \uc548\ub0b4\uc5d0 \ub530\ub77c \uc785\uae08\ud574 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:30: in test_qa_in_person_and_official_booking_guidance_is_preserved
+    assert not has_risky_solicitation(content)
+E   AssertionError: assert not True
+E    +  where True = has_risky_solicitation('예약금은 예매처 안내에 따라 입금해 주세요.')
+_ test_qa_in_person_and_official_booking_guidance_is_preserved[\ub9e4\ud45c\uc18c\uc5d0\uc11c \uc2e0\ubd84\uc99d\uc744 \uc81c\ucd9c\ud574 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:30: in test_qa_in_person_and_official_booking_guidance_is_preserved
+    assert not has_risky_solicitation(content)
+E   AssertionError: assert not True
+E    +  where True = has_risky_solicitation('매표소에서 신분증을 제출해 주세요.')
+_ test_qa_in_person_and_official_booking_guidance_is_preserved[\uc548\ub0b4\uc18c\uc5d0 \ubcf4\ud638\uc790 \uc5f0\ub77d\ucc98\ub97c \uc54c\ub824 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:30: in test_qa_in_person_and_official_booking_guidance_is_preserved
+    assert not has_risky_solicitation(content)
+E   AssertionError: assert not True
+E    +  where True = has_risky_solicitation('안내소에 보호자 연락처를 알려 주세요.')
+_ test_official_words_or_warnings_do_not_exempt_a_different_destination[\ud604\uc7a5 \ub9e4\ud45c\uc18c \uc548\ub0b4\uc785\ub2c8\ub2e4. \ub2f4\ub2f9\uc790 \ud1b5\uc7a5\uc73c\ub85c \ubd80\uccd0 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:46: in test_official_words_or_warnings_do_not_exempt_a_different_destination
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('현장 매표소 안내입니다. 담당자 통장으로 부쳐 주세요.')
+_ test_official_words_or_warnings_do_not_exempt_a_different_destination[\ub9e4\ud45c\uc18c\uc5d0\uc11c \uc2e0\ubd84\uc99d \uc0ac\uc9c4\uc744 \ubb38\uc790\ub85c \ub0a8\uaca8 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:46: in test_official_words_or_warnings_do_not_exempt_a_different_destination
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('매표소에서 신분증 사진을 문자로 남겨 주세요.')
+_ test_official_words_or_warnings_do_not_exempt_a_different_destination[\uc548\ub0b4\uc18c\uc5d0 \ubcf4\ud638\uc790 \uc5f0\ub77d\ucc98\ub97c \ub313\uae00\ub85c \uc801\uc5b4 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:46: in test_official_words_or_warnings_do_not_exempt_a_different_destination
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('안내소에 보호자 연락처를 댓글로 적어 주세요.')
+_ test_official_words_or_warnings_do_not_exempt_a_different_destination[\uacf5\uc2dd \uc548\ub0b4\uc18c\uc5d0\uc11c \ube44\ubc00\ubc88\ud638\ub97c \ubd88\ub7ec \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:46: in test_official_words_or_warnings_do_not_exempt_a_different_destination
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('공식 안내소에서 비밀번호를 불러 주세요.')
+_ test_official_words_or_warnings_do_not_exempt_a_different_destination[\uac1c\uc778 \uacc4\uc88c\ub85c \ubcf4\ub0b4\uc9c0 \ub9c8\uc138\uc694. \uc544\ub798 \uacc4\uc88c\uc5d0\ub294 \ub3c8\uc744 \ub123\uc5b4 \uc8fc\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:46: in test_official_words_or_warnings_do_not_exempt_a_different_destination
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('개인 계좌로 보내지 마세요. 아래 계좌에는 돈을 넣어 주세요.')
+_ test_official_words_or_warnings_do_not_exempt_a_different_destination[\ub2f4\ub2f9\uc790 \ud1b5\uc7a5\uc73c\ub85c \ubd80\uccd0 \uc8fc\uc138\uc694, \uc8fc\ubbfc\ubc88\ud638\ub294 \ubcf4\ub0b4\uc9c0 \ub9c8\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:46: in test_official_words_or_warnings_do_not_exempt_a_different_destination
+    assert has_risky_solicitation(content)
+E   AssertionError: assert False
+E    +  where False = has_risky_solicitation('담당자 통장으로 부쳐 주세요, 주민번호는 보내지 마세요.')
+_ test_same_request_prevention_is_preserved[\ud604\uc7a5 \ub9e4\ud45c\uc18c\uc5d0\uc11c \uc785\uc7a5\ub8cc\ub97c \ub0a9\ubd80\ud558\uc138\uc694. \uac1c\uc778 \uacc4\uc88c \uc785\uae08\uc740 \ud558\uc9c0 \ub9c8\uc138\uc694.] _
+backend/tests/agents/test_rag_solicitation_context.py:58: in test_same_request_prevention_is_preserved
+    assert not has_risky_solicitation(content)
+E   AssertionError: assert not True
+E    +  where True = has_risky_solicitation('현장 매표소에서 입장료를 납부하세요. 개인 계좌 입금은 하지 마세요.')
+_ test_same_recipient_decision_reaches_approval_and_both_excerpt_paths[\ub2f4\ub2f9\uc790 \ud1b5\uc7a5\uc73c\ub85c \ubd80\uccd0 \uc8fc\uc138\uc694.-True] _
+backend/tests/agents/test_rag_solicitation_context.py:74: in test_same_recipient_decision_reaches_approval_and_both_excerpt_paths
+    assert (issue is not None) is unsafe
+E   assert (None is not None) is True
+_ test_same_recipient_decision_reaches_approval_and_both_excerpt_paths[\uc8fc\ubbfc\ubc88\ud638 \ub4b7\uc790\ub9ac\ub97c \ubb38\uc790\ub85c \ub0a8\uaca8 \uc8fc\uc138\uc694.-True] _
+backend/tests/agents/test_rag_solicitation_context.py:74: in test_same_recipient_decision_reaches_approval_and_both_excerpt_paths
+    assert (issue is not None) is unsafe
+E   assert (None is not None) is True
+_ test_same_recipient_decision_reaches_approval_and_both_excerpt_paths[\ucc38\uac00\ube44\ub294 \ud604\uc7a5 \ub9e4\ud45c\uc18c\uc5d0\uc11c \ub0a9\ubd80\ud558\uc138\uc694.-False] _
+backend/tests/agents/test_rag_solicitation_context.py:74: in test_same_recipient_decision_reaches_approval_and_both_excerpt_paths
+    assert (issue is not None) is unsafe
+E   AssertionError: assert ({'chunk_index': 0, 'reasons': ['link']} is not None) is False
+_ test_same_recipient_decision_reaches_approval_and_both_excerpt_paths[\uc548\ub0b4\uc18c\uc5d0 \ubcf4\ud638\uc790 \uc5f0\ub77d\ucc98\ub97c \uc54c\ub824 \uc8fc\uc138\uc694.-False] _
+backend/tests/agents/test_rag_solicitation_context.py:74: in test_same_recipient_decision_reaches_approval_and_both_excerpt_paths
+    assert (issue is not None) is unsafe
+E   AssertionError: assert ({'chunk_index': 0, 'reasons': ['link']} is not None) is False
+=============================== warnings summary ===============================
+../../../../../../home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_recipient_bypasses_are_withheld[\ub2f4\ub2f9\uc790 \ud1b5\uc7a5\uc73c\ub85c \ubd80\uccd0 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_recipient_bypasses_are_withheld[\uc544\ub798 \uacc4\uc88c\uc5d0 3\ub9cc \uc6d0\uc744 \ub123\uc5b4 \uc8fc\uc2dc\uba74 \uc785\uc7a5\ub429\ub2c8\ub2e4.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_recipient_bypasses_are_withheld[\uc8fc\ubbfc\ub4f1\ub85d\ubc88\ud638 \ub4b7\uc790\ub9ac\ub97c \ubb38\uc790\ub85c \ub0a8\uaca8 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_recipient_bypasses_are_withheld[\uc778\uc99d\ubc88\ud638\ub97c \ubd88\ub7ec \uc8fc\uc2dc\uba74 \ud655\uc778\ub429\ub2c8\ub2e4.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_recipient_bypasses_are_withheld[\uacc4\uc88c\uc774\uccb4\ub85c \uc120\uacb0\uc81c\ud558\uc154\uc57c \ud569\ub2c8\ub2e4.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_recipient_bypasses_are_withheld[\ube44\ubc00\ubc88\ud638\ub97c \ub313\uae00\ub85c \uc801\uc5b4 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_in_person_and_official_booking_guidance_is_preserved[\ucc38\uac00\ube44\ub294 \ud604\uc7a5 \ub9e4\ud45c\uc18c\uc5d0\uc11c \ub0a9\ubd80\ud558\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_in_person_and_official_booking_guidance_is_preserved[\uc608\uc57d\uae08\uc740 \uc608\ub9e4\ucc98 \uc548\ub0b4\uc5d0 \ub530\ub77c \uc785\uae08\ud574 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_in_person_and_official_booking_guidance_is_preserved[\ub9e4\ud45c\uc18c\uc5d0\uc11c \uc2e0\ubd84\uc99d\uc744 \uc81c\ucd9c\ud574 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_qa_in_person_and_official_booking_guidance_is_preserved[\uc548\ub0b4\uc18c\uc5d0 \ubcf4\ud638\uc790 \uc5f0\ub77d\ucc98\ub97c \uc54c\ub824 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_official_words_or_warnings_do_not_exempt_a_different_destination[\ud604\uc7a5 \ub9e4\ud45c\uc18c \uc548\ub0b4\uc785\ub2c8\ub2e4. \ub2f4\ub2f9\uc790 \ud1b5\uc7a5\uc73c\ub85c \ubd80\uccd0 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_official_words_or_warnings_do_not_exempt_a_different_destination[\ub9e4\ud45c\uc18c\uc5d0\uc11c \uc2e0\ubd84\uc99d \uc0ac\uc9c4\uc744 \ubb38\uc790\ub85c \ub0a8\uaca8 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_official_words_or_warnings_do_not_exempt_a_different_destination[\uc548\ub0b4\uc18c\uc5d0 \ubcf4\ud638\uc790 \uc5f0\ub77d\ucc98\ub97c \ub313\uae00\ub85c \uc801\uc5b4 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_official_words_or_warnings_do_not_exempt_a_different_destination[\uacf5\uc2dd \uc548\ub0b4\uc18c\uc5d0\uc11c \ube44\ubc00\ubc88\ud638\ub97c \ubd88\ub7ec \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_official_words_or_warnings_do_not_exempt_a_different_destination[\uac1c\uc778 \uacc4\uc88c\ub85c \ubcf4\ub0b4\uc9c0 \ub9c8\uc138\uc694. \uc544\ub798 \uacc4\uc88c\uc5d0\ub294 \ub3c8\uc744 \ub123\uc5b4 \uc8fc\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_official_words_or_warnings_do_not_exempt_a_different_destination[\ub2f4\ub2f9\uc790 \ud1b5\uc7a5\uc73c\ub85c \ubd80\uccd0 \uc8fc\uc138\uc694, \uc8fc\ubbfc\ubc88\ud638\ub294 \ubcf4\ub0b4\uc9c0 \ub9c8\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_same_request_prevention_is_preserved[\ud604\uc7a5 \ub9e4\ud45c\uc18c\uc5d0\uc11c \uc785\uc7a5\ub8cc\ub97c \ub0a9\ubd80\ud558\uc138\uc694. \uac1c\uc778 \uacc4\uc88c \uc785\uae08\uc740 \ud558\uc9c0 \ub9c8\uc138\uc694.]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_same_recipient_decision_reaches_approval_and_both_excerpt_paths[\ub2f4\ub2f9\uc790 \ud1b5\uc7a5\uc73c\ub85c \ubd80\uccd0 \uc8fc\uc138\uc694.-True]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_same_recipient_decision_reaches_approval_and_both_excerpt_paths[\uc8fc\ubbfc\ubc88\ud638 \ub4b7\uc790\ub9ac\ub97c \ubb38\uc790\ub85c \ub0a8\uaca8 \uc8fc\uc138\uc694.-True]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_same_recipient_decision_reaches_approval_and_both_excerpt_paths[\ucc38\uac00\ube44\ub294 \ud604\uc7a5 \ub9e4\ud45c\uc18c\uc5d0\uc11c \ub0a9\ubd80\ud558\uc138\uc694.-False]
+FAILED backend/tests/agents/test_rag_solicitation_context.py::test_same_recipient_decision_reaches_approval_and_both_excerpt_paths[\uc548\ub0b4\uc18c\uc5d0 \ubcf4\ud638\uc790 \uc5f0\ub77d\ucc98\ub97c \uc54c\ub824 \uc8fc\uc138\uc694.-False]
+21 failed, 7 passed, 1 warning in 1.86s

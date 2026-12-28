@@ -1,0 +1,14 @@
+{
+  "base_main": "7b5af011b7e9adf165b92703affbc2059078c6cb",
+  "guard_tests_passed": 69,
+  "guard_tests_skipped": 0,
+  "public_text_count": 108,
+  "new_solicitation_flags": [],
+  "scope": "repository manifest only; not AWS DB; bounded solicitation check only",
+  "manifest_sha256_lf": "f88909ff34dffc7d9b47c319dda820a6cd47437fba91df4df17e00ba8c1647ef",
+  "live_model_calls": 0,
+  "source_files_sha256_lf": {
+    "backend/agents/rag/output_guard.py": "cb08d745e39964e63c10dbb79228ab51df098e913ac9bdc03821d06be48ab99e",
+    "backend/tests/agents/test_rag_output_guard.py": "b689bbcc25fa7e1a4debebaeaee047d8b107705da67697ba4140cba2977e23f6"
+  }
+}
