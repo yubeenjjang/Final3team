@@ -1287,8 +1287,6 @@ export function FestivalMapView({
                         </span>
                         {selectedFacilityId === facility.facility_id ? (
                           <span className="shrink-0 rounded-chip bg-brand px-2 py-1 text-[10px] font-extrabold text-surface">선택한 위치</span>
-                        ) : facilityGroup === "safety" ? (
-                          <span className="shrink-0 rounded-chip bg-crowd-green/30 px-2 py-1 text-[10px] font-bold text-ink">운영 중</span>
                         ) : null}
                         {selectedFacilityId === facility.facility_id ? (
                           <ChevronDown className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />

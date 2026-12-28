@@ -392,6 +392,7 @@ describe("FestivalMapView", () => {
     // 기본 목록에 없는 축제는 A03으로 받아 선택한다
     expect(await screen.findByRole("application", { name: "지난 겨울 등불축제 지도" })).toBeInTheDocument();
     expect(await screen.findByText("청계광장 화장실")).toBeInTheDocument();
+    expect(screen.queryByText("운영 중", { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText("강북삼성병원")).not.toBeInTheDocument();
     const facilityUrl = fetchMock.mock.calls
       .map(([input]) => new URL(String(input), "http://localhost"))
