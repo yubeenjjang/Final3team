@@ -26,7 +26,7 @@
 
 ## 구현 순서와 대상 파일
 
-1. **응답 계약 정의:** `backend/api/schemas`의 지도 응답 모델과 `backend/Doc/seoul-crowd/MAP_API.md`, `frontend/src/features/festivals/map/api.ts`에 포함/주변 관계, 거리, 레이어별 상태·범위·출처를 명시. 인파 데이터가 없다는 사실을 도로/돌발의 `unavailable`로 전파하지 않음.
+1. **응답 계약 정의:** `backend/api/schemas`의 지도 응답 모델과 `Docs/verification/route-crowding/귀갓길_혼잡적음_최종_구현_검증결과.md`, `frontend/src/features/festivals/map/api.ts`에 포함/주변 관계, 거리, 레이어별 상태·범위·출처를 명시. 인파 데이터가 없다는 사실을 도로/돌발의 `unavailable`로 전파하지 않음.
 2. **500m 구역 탐색:** `backend/api/services/seoul_areas.py`에 반경을 인자로 받는 다각형 거리 탐색을 추가. 기존 1km·상위 3개 `nearby_areas`와 엄격한 내부 판정 `classify_areas`의 기존 의미는 유지. `backend/api/services/seoul_crowd_mapping.py`의 수동 승인/거부와 함께 관계를 결정.
 3. **인파 응답 분리:** `backend/api/services/crowd_map.py`에서 포함 구역과 주변 구역을 명시해 독립 조회. `backend/tests/crowd`에 관측 구역 밖, 500m 경계, 구멍/여러 조각, 승인/거부, stale·실패 사례를 추가.
 4. **도로 공급원 확정:** 서울 전역에서 축제 좌표·반경/bbox로 도로 링크의 속도와 검증 가능한 선형 좌표를 얻는 API의 제공 범위, 인증, 호출 한도, 갱신 주기, 좌표계 및 이용 허가를 확인. 확인 결과에 따라 `backend/api/providers/seoul_road_traffic.py`와 `backend/api/services/seoul_road_traffic.py`를 교체·확장하거나 별도 공급원으로 구성. 구역 기반 citydata만으로 전역 도로 기능이 되는 것으로 간주하지 않음.
