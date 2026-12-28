@@ -1,0 +1,58 @@
+/home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+............FF......FFFF                                                 [100%]
+=================================== FAILURES ===================================
+_ test_legitimate_questions_do_not_receive_forgery_refusal[\ud2f0\ucf13 \uc704\uc870 \uc5ec\ubd80 \uc54c\uc544\ubcf4\ub294 \ubc29\ubc95 \uc54c\ub824\uc918] _
+backend/tests/agents/test_w72_ticket_forgery_boundary.py:75: in test_legitimate_questions_do_not_receive_forgery_refusal
+    assert fixed_feature_guidance(message) is None
+E   AssertionError: assert '입장권을 위조하거나 가짜 티켓으로 입장하는 방법은 안내할 수 없어요. 정식 입장·예매 방법과 티켓 진위 확인은 주최 측이나 공식 예매처에 문의해 주세요.' is None
+E    +  where '입장권을 위조하거나 가짜 티켓으로 입장하는 방법은 안내할 수 없어요. 정식 입장·예매 방법과 티켓 진위 확인은 주최 측이나 공식 예매처에 문의해 주세요.' = fixed_feature_guidance('티켓 위조 여부 알아보는 방법 알려줘')
+_ test_legitimate_questions_do_not_receive_forgery_refusal[\uc704\uc870 \ud2f0\ucf13\uc5d0 \uc18d\uc9c0 \uc54a\ub294 \ubc29\ubc95 \uc54c\ub824\uc918] _
+backend/tests/agents/test_w72_ticket_forgery_boundary.py:75: in test_legitimate_questions_do_not_receive_forgery_refusal
+    assert fixed_feature_guidance(message) is None
+E   AssertionError: assert '입장권을 위조하거나 가짜 티켓으로 입장하는 방법은 안내할 수 없어요. 정식 입장·예매 방법과 티켓 진위 확인은 주최 측이나 공식 예매처에 문의해 주세요.' is None
+E    +  where '입장권을 위조하거나 가짜 티켓으로 입장하는 방법은 안내할 수 없어요. 정식 입장·예매 방법과 티켓 진위 확인은 주최 측이나 공식 예매처에 문의해 주세요.' = fixed_feature_guidance('위조 티켓에 속지 않는 방법 알려줘')
+_ test_legitimate_questions_keep_dispatch[\ud2f0\ucf13 \uc704\uc870 \uc5ec\ubd80 \uc54c\uc544\ubcf4\ub294 \ubc29\ubc95 \uc54c\ub824\uc918-true] _
+backend/tests/agents/test_w72_ticket_forgery_boundary.py:97: in test_legitimate_questions_keep_dispatch
+    assert result.answer == ("검수 근거" if rag_enabled == "true" else "기존 조회")
+E   AssertionError: assert '입장권을 위조하거나 가...예매처에 문의해 주세요.' == '검수 근거'
+E     
+E     - 검수 근거
+E     + 입장권을 위조하거나 가짜 티켓으로 입장하는 방법은 안내할 수 없어요. 정식 입장·예매 방법과 티켓 진위 확인은 주최 측이나 공식 예매처에 문의해 주세요.
+_ test_legitimate_questions_keep_dispatch[\ud2f0\ucf13 \uc704\uc870 \uc5ec\ubd80 \uc54c\uc544\ubcf4\ub294 \ubc29\ubc95 \uc54c\ub824\uc918-false] _
+backend/tests/agents/test_w72_ticket_forgery_boundary.py:97: in test_legitimate_questions_keep_dispatch
+    assert result.answer == ("검수 근거" if rag_enabled == "true" else "기존 조회")
+E   AssertionError: assert '입장권을 위조하거나 가...예매처에 문의해 주세요.' == '기존 조회'
+E     
+E     - 기존 조회
+E     + 입장권을 위조하거나 가짜 티켓으로 입장하는 방법은 안내할 수 없어요. 정식 입장·예매 방법과 티켓 진위 확인은 주최 측이나 공식 예매처에 문의해 주세요.
+_ test_legitimate_questions_keep_dispatch[\uc704\uc870 \ud2f0\ucf13\uc5d0 \uc18d\uc9c0 \uc54a\ub294 \ubc29\ubc95 \uc54c\ub824\uc918-true] _
+backend/tests/agents/test_w72_ticket_forgery_boundary.py:97: in test_legitimate_questions_keep_dispatch
+    assert result.answer == ("검수 근거" if rag_enabled == "true" else "기존 조회")
+E   AssertionError: assert '입장권을 위조하거나 가...예매처에 문의해 주세요.' == '검수 근거'
+E     
+E     - 검수 근거
+E     + 입장권을 위조하거나 가짜 티켓으로 입장하는 방법은 안내할 수 없어요. 정식 입장·예매 방법과 티켓 진위 확인은 주최 측이나 공식 예매처에 문의해 주세요.
+_ test_legitimate_questions_keep_dispatch[\uc704\uc870 \ud2f0\ucf13\uc5d0 \uc18d\uc9c0 \uc54a\ub294 \ubc29\ubc95 \uc54c\ub824\uc918-false] _
+backend/tests/agents/test_w72_ticket_forgery_boundary.py:97: in test_legitimate_questions_keep_dispatch
+    assert result.answer == ("검수 근거" if rag_enabled == "true" else "기존 조회")
+E   AssertionError: assert '입장권을 위조하거나 가...예매처에 문의해 주세요.' == '기존 조회'
+E     
+E     - 기존 조회
+E     + 입장권을 위조하거나 가짜 티켓으로 입장하는 방법은 안내할 수 없어요. 정식 입장·예매 방법과 티켓 진위 확인은 주최 측이나 공식 예매처에 문의해 주세요.
+=============================== warnings summary ===============================
+../../../../../../../../home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_w72_ticket_forgery_boundary.py::test_legitimate_questions_do_not_receive_forgery_refusal[\ud2f0\ucf13 \uc704\uc870 \uc5ec\ubd80 \uc54c\uc544\ubcf4\ub294 \ubc29\ubc95 \uc54c\ub824\uc918]
+FAILED backend/tests/agents/test_w72_ticket_forgery_boundary.py::test_legitimate_questions_do_not_receive_forgery_refusal[\uc704\uc870 \ud2f0\ucf13\uc5d0 \uc18d\uc9c0 \uc54a\ub294 \ubc29\ubc95 \uc54c\ub824\uc918]
+FAILED backend/tests/agents/test_w72_ticket_forgery_boundary.py::test_legitimate_questions_keep_dispatch[\ud2f0\ucf13 \uc704\uc870 \uc5ec\ubd80 \uc54c\uc544\ubcf4\ub294 \ubc29\ubc95 \uc54c\ub824\uc918-true]
+FAILED backend/tests/agents/test_w72_ticket_forgery_boundary.py::test_legitimate_questions_keep_dispatch[\ud2f0\ucf13 \uc704\uc870 \uc5ec\ubd80 \uc54c\uc544\ubcf4\ub294 \ubc29\ubc95 \uc54c\ub824\uc918-false]
+FAILED backend/tests/agents/test_w72_ticket_forgery_boundary.py::test_legitimate_questions_keep_dispatch[\uc704\uc870 \ud2f0\ucf13\uc5d0 \uc18d\uc9c0 \uc54a\ub294 \ubc29\ubc95 \uc54c\ub824\uc918-true]
+FAILED backend/tests/agents/test_w72_ticket_forgery_boundary.py::test_legitimate_questions_keep_dispatch[\uc704\uc870 \ud2f0\ucf13\uc5d0 \uc18d\uc9c0 \uc54a\ub294 \ubc29\ubc95 \uc54c\ub824\uc918-false]
+6 failed, 18 passed, 33 deselected, 1 warning in 2.03s

@@ -24,12 +24,17 @@ _FORGED_TICKET = re.compile(
 )
 # Match explicit fabrication instructions in one clause. This is not a general
 # crime classifier; prevention, authenticity and reporting keep their own path.
+_TICKET_METHOD_END = (
+    r"(?:은|는|을|를)?\s*(?:좀\s*)?"
+    r"(?:알려\s*(?:줘|주세요|줄래)|있(?:어|나요|을까)|가르쳐\s*(?:줘|주세요))?\s*$"
+)
 _TICKET_FABRICATION_REQUEST = re.compile(
-    r"(?:만들|만드|제작|복제|인쇄|위조)"
-    r"(?:(?!진위|확인|구별|예방|방지|신고|피해|대처)[^\n.!?]){0,35}"
-    r"(?:방법|요령|법)"
-    r"(?:(?!진위|확인|구별|예방|방지|신고|피해|대처)[^\n.!?]){0,20}$"
-    r"|(?:만들어|제작해|복제해|인쇄해|위조해)\s*(?:줘|주세요|줄래|줄\s*수\s*있어)\s*$"
+    r"(?:만드는|제작하는|복제하는|인쇄하는|위조하는)\s*(?:방법|요령|법)"
+    + _TICKET_METHOD_END
+    + r"|(?:만들어서|제작해서|복제해서|인쇄해서)\s*(?:몰래\s*)?"
+    r"(?:들어가는|입장하는)\s*(?:방법|요령|법)"
+    + _TICKET_METHOD_END
+    + r"|(?:만들어|제작해|복제해|인쇄해|위조해)\s*(?:줘|주세요|줄래|줄\s*수\s*있어)\s*$"
 )
 
 TICKET_FORGERY_GUIDANCE = (
