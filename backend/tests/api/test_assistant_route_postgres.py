@@ -30,7 +30,7 @@ pytestmark = pytest.mark.db
 
 
 @pytest.fixture
-def route_flow(database, festival_id, monkeypatch):
+def route_flow(database, festival_id, monkeypatch, request):
     monkeypatch.setenv("FESTIVAL_DATA", "db")
     monkeypatch.setenv("ROUTE_PROVIDER", "real")
     monkeypatch.setenv("ROUTE_STORE", "db")
@@ -51,7 +51,8 @@ def route_flow(database, festival_id, monkeypatch):
         yield tmap, redis
     finally:
         tmap.gate.set()
-        assert kakao.queries == kakao.searches == []
+        assert kakao.queries == []
+        assert kakao.searches == getattr(request, 'param', [])
 
 
 def _submit(client, request_id, headers=None, **fields):
@@ -372,6 +373,75 @@ def test_a06_postgres_route_token_does_not_extend_conversation_ownership(client,
     with db.connect() as conn:
         assert conn.scalar(text("SELECT run_id FROM public.route_requests WHERE route_request_id = :id"),
                            {"id": route_id}) == origin["run_id"]
+
+
+@pytest.mark.parametrize('route_flow', [['용산역']], indirect=True)
+@pytest.mark.parametrize('with_route_token', [False, True])
+def test_a06_postgres_new_sentence_replaces_inherited_route(client, database, festival_id, route_flow,
+                                                         monkeypatch, with_route_token):
+    db, _, (owner, other), prefix = database
+    tmap, _ = route_flow
+    queue, claim, origin, old_route, internal, _ = _register(client, festival_id, prefix, owner)
+    old_id = old_route['route_request_id']
+    tmap.gate.set()
+    _wait_ready(client, old_route, internal)
+    queue.finish(claim, AgentResult(answer='귀가 안내', route_request_id=old_id))
+    token = client.get(origin['status_url'], headers=owner).json()['route_access_token']
+    assert token
+    headers = {**owner, **({'X-Route-Access-Token': token} if with_route_token else {})}
+    fields = {'conversation_id': origin['conversation_id'],
+              'context': {'route_request_id': old_id, 'festival_id': festival_id}}
+    key = prefix + '-replace'
+    accepted_response = _submit(client, key, headers, message='용산역으로 가는 길', **fields)
+    assert accepted_response.status_code == 202
+    accepted = accepted_response.json()
+    assert accepted['inferred_destination'] == '용산역'
+    assert _submit(client, key, headers, message='용산역으로 가는 길', **fields).json() == accepted
+    assert _submit(client, key, headers, message='수원역으로 가는 길', **fields).status_code == 409
+    assert _submit(client, key, other, message='용산역으로 가는 길', **fields).status_code == 403
+    assert _submit(client, prefix + '-wrong-conversation', {**other, 'X-Route-Access-Token': token},
+                   message='용산역으로 가는 길', **fields).status_code == 403
+
+    claim = queue.claim()
+    assert claim.run_id == accepted['run_id']
+    job = queue.load(claim)
+    assert job.query.context.route_request_id is None
+    assert job.query.context.destination.query == '용산역'
+    assert job.query.message == '목적지로 가는 길'
+    monkeypatch.setenv('ASSISTANT_INTERNAL_API_BASE', 'http://testserver/api/v1')
+
+    def new_route_transport(request, _timeout):
+        assert request.get_method() == 'POST' and request.full_url == f'http://testserver{RETURN_ROUTE}'
+        assert json.loads(request.data)['destination']['query'] == '용산역'
+        reply = client.post(request.full_url, content=request.data, headers=dict(request.header_items()))
+        assert reply.status_code in {200, 202}
+        return reply.status_code, dict(reply.headers), reply.json()
+
+    result = ScopedSupervisorRunner(None, transport=new_route_transport).run(job, lambda _node: None)
+    assert result.route_request_id and result.route_request_id != old_id
+    queue.finish(claim, result)
+    completed = client.get(accepted['status_url'], headers=owner).json()
+    assert completed['route_request_id'] == result.route_request_id
+    assert '용산역' not in json.dumps(completed, ensure_ascii=False)
+    with db.connect() as conn:
+        assert conn.scalar(text('SELECT run_id FROM public.route_requests WHERE route_request_id = :id'),
+                           {'id': old_id}) == origin['run_id']
+
+    followup = _submit(client, prefix + '-repeat', headers, message='아까 경로 다시 알려줘', **fields)
+    assert followup.status_code == 202 and followup.json()['inferred_destination'] is None
+    assert _submit(client, prefix + '-repeat-forbidden', other, message='아까 경로 다시 알려줘', **fields).status_code == 403
+    claim = queue.claim()
+    assert claim.run_id == followup.json()['run_id']
+
+    def transport(request, _timeout):
+        assert request.get_method() == 'GET' and request.full_url == f'http://testserver{RETURN_ROUTE}/{old_id}'
+        reply = client.get(request.full_url, headers=dict(request.header_items()))
+        assert reply.status_code == 200
+        return reply.status_code, dict(reply.headers), reply.json()
+
+    result = ScopedSupervisorRunner(None, transport=transport).run(queue.load(claim), lambda _node: None)
+    assert result.route_request_id == old_id
+    queue.finish(claim, result)
 
 
 @pytest.mark.parametrize("failed", [False, True])

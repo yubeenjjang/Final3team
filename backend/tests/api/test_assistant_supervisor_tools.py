@@ -56,11 +56,12 @@ def test_default_runner_and_explicit_supervisor_factory(monkeypatch):
 
 @pytest.mark.parametrize('rag_enabled', ['true', 'false'])
 @pytest.mark.parametrize('supervisor_enabled', ['true', 'false'])
-def test_worker_missing_destination_guidance(monkeypatch, rag_enabled, supervisor_enabled):
+@pytest.mark.parametrize('message', ['귀가 경로 알려줘', '우리 집까지 어떻게 가?', '집으로 어떻게 가?', '서울로 가는 길'])
+def test_worker_missing_destination_guidance(monkeypatch, rag_enabled, supervisor_enabled, message):
     monkeypatch.setenv('ASSISTANT_RAG_ENABLED', rag_enabled)
     monkeypatch.setenv('ASSISTANT_SUPERVISOR_ENABLED', supervisor_enabled)
     job = RunInput('run_123456', AssistantRequest(
-        request_id='missing-destination', conversation_id='cv_123456', message='귀가 경로 알려줘',
+        request_id='missing-destination', conversation_id='cv_123456', message=message,
         context={'festival_id': 'fst_000001'},
     ))
     queue = SimpleNamespace(load=lambda _claim: job, step=Mock())

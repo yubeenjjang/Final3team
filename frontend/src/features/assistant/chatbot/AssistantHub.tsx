@@ -49,10 +49,6 @@ const CAPABILITIES = [
   "축제 일정·장소·유의사항 요약",
 ] as const;
 
-// A06 only identifies return intent through route data when it has a destination or result.
-const RETURN_QUESTION = /귀가|귀갓길|돌아가|집에|집으로|길\s*찾기|경로|가는\s*길/;
-const ROUTE_STATUS_QUESTION = /상태|결과|완료|진행|어떻게\s*됐|다시\s*확인/;
-
 export function AssistantHub() {
   const router = useRouter();
   const [question, setQuestion] = useState("");
@@ -80,18 +76,15 @@ export function AssistantHub() {
 
   async function runQuery(
     rawQuestion: string,
-    routeContext?: AssistantRouteContext | null,
+    routeContext: AssistantRouteContext | null = routeRequestId.current
+      ? { route_request_id: routeRequestId.current }
+      : null,
     retryTurnId?: number,
   ) {
     const message = rawQuestion.trim();
     if (!message || activeRequest.current) return;
 
-    const newReturnQuestion = Boolean(routeContext?.destination)
-      || (RETURN_QUESTION.test(message) && !ROUTE_STATUS_QUESTION.test(message));
-    const requestContext = routeContext === undefined && !newReturnQuestion && routeRequestId.current
-      ? { route_request_id: routeRequestId.current }
-      : routeContext ?? undefined;
-    if (newReturnQuestion) {
+    if (routeContext?.destination) {
       routeRequestId.current = undefined;
       setReturnAction(undefined);
     }
@@ -113,13 +106,14 @@ export function AssistantHub() {
         festivalId,
         controller.signal,
         conversationAccess.current,
-        requestContext,
+        routeContext ?? undefined,
       );
       if (controller.signal.aborted) return;
       conversationAccess.current = answer.conversation;
       const nextRouteId = answer.routeRequestId ?? answer.route?.id;
-      const returnDestination = requestContext?.destination?.query ?? answer.inferredDestination;
-      if (returnDestination || nextRouteId || answer.routeFestivalId) {
+      const returnDestination = routeContext?.destination?.query ?? answer.inferredDestination;
+      const changedRoute = nextRouteId && nextRouteId !== routeRequestId.current;
+      if (returnDestination || nextRouteId) {
         routeRequestId.current = nextRouteId;
       }
       if (answer.route) {
@@ -130,7 +124,7 @@ export function AssistantHub() {
         const returnFestival = answer.routeFestivalId ?? festivalId;
         if (returnFestival) params.set("festivalId", returnFestival);
         setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination });
-      } else if (nextRouteId || answer.routeFestivalId) {
+      } else if (changedRoute) {
         setReturnAction(undefined);
       }
       const { text, sources } = answer;
@@ -143,7 +137,7 @@ export function AssistantHub() {
         ? {
             id: turnId,
             status: "failed",
-            routeContext: requestContext ?? null,
+            routeContext,
             question: message,
             message: error instanceof Error ? error.message : "질문을 처리하지 못했어요.",
           }
