@@ -17,6 +17,7 @@ from agents.roles.supervisor import SupervisorAgent
 from agents.user_handoff import classify_a06_message, prepare_user_handoff
 from api.mocks.store import assistant_runs
 from api.schemas.assistant import AssistantRequest
+from api.services import mock_assistant
 from api.services.assistant_destination import with_inferred_destination
 
 from .test_assistant_internal_route import FakeRedis, QUERY
@@ -609,17 +610,97 @@ def observe(message):
     return "그대로", None
 
 
-def test_destination_guidance_example_is_inferred_for_selected_festival():
+@pytest.mark.parametrize(("message", "station"), [
+    ("서울역까지", "서울역"),
+    ("서울역", "서울역"),
+    ("강남역", "강남역"),
+    ("서울역이요", "서울역"),
+    ("서울역요", "서울역"),
+    ("서울역입니다", "서울역"),
+    ("서울역이에요", "서울역"),
+    ("서울역.", "서울역"),
+    ("서울역!", "서울역"),
+    ("  \t서울역  ", "서울역"),
+    ("부산역", "부산역"),
+    ("대구역", "대구역"),
+    ("동대구역", "동대구역"),
+    ("대전역", "대전역"),
+    ("서대전역", "서대전역"),
+    ("동해역", "동해역"),
+    ("덕하역", "덕하역"),
+    ("수원역", "수원역"),
+    ("동대문역사문화공원역", "동대문역사문화공원역"),
+    ("청량리역 (서울시립대입구)", "청량리역(서울시립대입구)"),
+    ("구로 디지털단지역", "구로디지털단지역"),
+])
+def test_station_reply_is_redacted_and_dispatched_as_return_route(message, station):
     request = AssistantRequest(
         request_id="destination-guidance-example",
-        message="서울역까지",
-        context={"festival_id": MEMORY.festival_id},
+        message=message,
+        context={"festival_id": MEMORY.festival_id, "route_request_id": "rr_123456"},
     )
 
     result = with_inferred_destination(request)
 
-    assert result.context.destination is not None
-    assert result.context.destination.query == "서울역"
+    assert result.context.destination.query == station
+    assert result.context.route_request_id is None
+    assert result.message.strip() in {"목적지까지", "목적지까지.", "목적지까지!"}
+    assert classify_a06_message(result.message) == "supervisor"
+    assert prepare_user_handoff(result.message, MEMORY).intent == "route"
+
+
+@pytest.mark.parametrize("message", [
+    "지역", "구역", "영역", "무역", "통역", "면역", "용역", "병역", "현역", "역",
+    "강남", "우리 집", "집", "지하철역", "기차역", "전철역", "환승역", "종착역",
+    "무슨역", "어느역", "아무역", "가까운역", "근처역", "이 근처 역", "이번역", "다음역",
+    "집근처역", "우리집역", "관광지역", "통제구역", "흡연구역", "주차구역", "서울지역", "수도권역",
+    "광역", "내역", "이용내역", "번역", "방역", "권역", "주역", "아역", "배역", "하역", "음역",
+    "서울역 축제", "서울역 맛집", "서울역 날씨", "서울역 근처", "서울역 어디야?",
+    "서울역 말고 강남역", "서울역 강남역", "서울역, 강남역", "서울역강남역", "서울역\n강남역",
+    "서울역(맛집)", "서울역(강남역)", "청량리역(서울시립대입구) 축제", "오늘 서울역", "서울역?",
+    "서울역 앞이에요. 119 불러줘", "서울역에서 누가 쫓아와요!",
+])
+def test_only_one_station_without_other_intent_is_inferred(message):
+    request = AssistantRequest(request_id="station-reply-excluded", message=message)
+    assert with_inferred_destination(request) is request
+
+
+def test_station_reply_does_not_override_explicit_destination():
+    request = AssistantRequest(
+        request_id="station-reply-explicit",
+        message="서울역",
+        context={"destination": {"query": "수원역"}, "route_request_id": "rr_123456"},
+    )
+    assert with_inferred_destination(request) is request
+
+
+@pytest.mark.parametrize("festival_data", ["mock", "db"])
+def test_mock_station_reply_without_festival_asks_for_departure(client, monkeypatch, festival_data):
+    def unexpected_lookup(*args, **kwargs):
+        pytest.fail("출발 축제가 없는 역 단독 입력에서 축제 또는 경로를 조회했습니다.")
+
+    monkeypatch.setenv("FESTIVAL_DATA", festival_data)
+    monkeypatch.setenv("REDIS_URL", "redis://localhost:56396/0")
+    redis = FakeRedis()
+    monkeypatch.setattr(Redis, "from_url", lambda *_args, **_kwargs: redis)
+    monkeypatch.setattr(mock_assistant.festival_store, "list_festivals", unexpected_lookup)
+    monkeypatch.setattr(mock_assistant, "create_ready_route", unexpected_lookup)
+
+    response = client.post(QUERY, json={"request_id": "station-no-festival", "message": "서울역"})
+    assert response.status_code == 202
+    accepted = response.json()
+    assert accepted["inferred_destination"] == "서울역"
+    record = assistant_runs[accepted["run_id"]]
+    assert record.request.message == "목적지까지"
+    assert record.request.context.destination is None
+
+    headers = {"X-Run-Access-Token": accepted["run_access_token"]}
+    assert client.get(accepted["status_url"], headers=headers).json()["run_status"] == "running"
+    status = client.get(accepted["status_url"], headers=headers).json()
+    assert status["run_status"] == "succeeded"
+    assert status["answer"] == "어느 축제인지 선택해 주세요."
+    assert status["route_request_id"] is None
+    assert status["used_tools"] == []
 
 
 def matches(case, actual):
