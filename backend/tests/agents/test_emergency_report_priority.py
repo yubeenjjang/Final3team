@@ -35,6 +35,8 @@ def job(message):
     ("아이를 잃어버렸어요. 신고하고 싶어요", "112"),
     ("동행이 폭행하고 있어요. 어디에 신고해?", "112"),
     ("동행이 성추행해요. 신고하고 싶어요", "112"),
+    ("동행한테 성추행당했어 신고하고 싶어", "112"),
+    ("동행이 의식이 없어요 신고 좀", "119"),
 ])
 def test_emergency_before_app_guidance_and_any_io(monkeypatch, rag_enabled, runner_kind, message, number):
     monkeypatch.setenv("ASSISTANT_RAG_ENABLED", rag_enabled)
@@ -117,3 +119,59 @@ def test_lost_property_inquiry_keeps_existing_path(monkeypatch, rag_enabled):
     result = AssistantRunner(model).run(job("동행 중 분실물 신고는 어디에 해?"), Mock())
     assert result.answer == "기존 문의 경로"
     model.run.assert_called_once()
+
+
+@pytest.mark.parametrize("rag_enabled", ["true", "false"])
+@pytest.mark.parametrize("runner_kind", ["legacy", "supervisor"])
+@pytest.mark.parametrize("message", [
+    "친구가 다쳐서 휠체어를 타는데 갈 만한 축제 추천해줘",
+    "동행이 크게 다쳤던 적이 있어요. 이동 편한 축제 추천해줘",
+    "친구가 부상을 입어서 걷기 힘든데 축제 찾아줘",
+    "동행이 다쳐서 휠체어를 써요. 갈 만한 행사 추천해줘",
+    "일행이 다쳐서 오래 못 걷는데 갈 수 있는 축제 찾아줘",
+    "친구가 쓰러진 뒤 회복했어요. 쉬면서 즐길 축제 추천해줘",
+    "제가 다쳐서 접근하기 쉬운 축제 추천해줘",
+    "동행이 폭행을 당했지만 회복했어요. 갈 만한 축제 추천해줘",
+    "친구가 다쳐서 휠체어를 타는데 어떤 축제가 좋을까?",
+    "동행이 다쳐서 오래 못 서요. 갈 만한 행사 알려줘",
+    "친구가 다쳤지만 회복했어요. 어디 축제가 좋아?",
+])
+def test_discovery_with_prior_injury_keeps_festival_search(monkeypatch, rag_enabled, runner_kind, message):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", rag_enabled)
+    assert emergency_notice(message) is None
+    model = Mock()
+    model.run.return_value = AgentResult(answer="축제 검색 경로")
+    monkeypatch.setattr(assistant_chat, "classify_knowledge", Mock(return_value=()))
+    monkeypatch.setattr(assistant_chat, "_festival_guide_question", Mock(return_value=False))
+    monkeypatch.setattr(assistant_chat, "is_general_admission_question", Mock(return_value=False))
+    supervisor = Mock()
+    supervisor.run.side_effect = AssertionError("no route request")
+    runner = (AssistantRunner(model) if runner_kind == "legacy" else
+              SupervisorWorkerRunner(supervisor, model, destination_for=Mock()))
+    result = runner.run(job(message), Mock())
+    assert result.answer == "축제 검색 경로"
+    model.run.assert_called_once()
+
+
+@pytest.mark.parametrize("message,number", [
+    ("축제장에서 아이를 잃어버렸어요. 근처 축제도 추천해줘", "112"),
+    ("동행이 의식이 없어요. 휠체어로 갈 축제 추천해줘", "119"),
+    ("친구가 방금 쓰러졌어요. 축제도 추천해줘", "119"),
+    ("동행이 성추행을 당하고 있어요. 축제 추천해줘", "112"),
+    ("친구가 다쳤는데 축제에서 어디에 신고하면 돼?", "119"),
+])
+def test_critical_or_missing_person_cases_override_discovery(monkeypatch, message, number):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
+    model = Mock()
+    model.run.side_effect = AssertionError("no model")
+    result = AssistantRunner(model).run(job(message), Mock())
+    assert number in result.answer
+    assert "모집글 신고" not in result.answer
+    model.run.assert_not_called()
+
+
+def test_app_report_guidance_opens_with_both_conditional_contacts():
+    notice = fixed_feature_guidance("동행 신고 방법 알려줘")
+    assert notice == COMPANION_REPORT_GUIDANCE
+    assert notice.index("119") < notice.index("모집글 신고")
+    assert notice.index("112") < notice.index("모집글 신고")
