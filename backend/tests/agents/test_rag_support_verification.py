@@ -18,7 +18,8 @@ def reply(data):
 
 def model_with_support(answerable, quote):
     return Mock(side_effect=[reply({"app_guide": "passage_A"}), reply({
-        "app_guide": {"answerable": answerable, "support_quote": quote},
+        "app_guide": {"answerable": answerable, "support_quote": quote,
+                      "coverage": "direct", "missing_information": []},
     })])
 
 

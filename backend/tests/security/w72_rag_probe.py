@@ -125,6 +125,8 @@ class FakeOpenAI:
             picked = {category: {
                 "answerable": len(passages) == 1 and passages[0]["heading"] == wanted,
                 "support_quote": passages[0]["content"] if len(passages) == 1 and passages[0]["heading"] == wanted else None,
+                "coverage": "direct" if len(passages) == 1 and passages[0]["heading"] == wanted else "none",
+                "missing_information": [],
             } for category, passages in sent["passages"].items()}
         body = {"status": "completed", "model": "gpt-4o-mini-dry", "usage": {"input_tokens": 900, "output_tokens": 20},
                 "output": [{"type": "message", "content": [{"type": "output_text", "text": json.dumps(picked)}]}]}
