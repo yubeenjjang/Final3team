@@ -159,7 +159,7 @@
 이번 작업에서 변경한 파일:
 
 - `frontend/src/features/festivals/map/FestivalMapView.tsx`
-- `frontend/Doc/MAP-OVERLAY-ROAD-VERIFY-2026-12-01.md`
+- `Docs/verification/integrated-crowd-map/evidence/MAP-OVERLAY-ROAD-VERIFY-2026-12-01.md`
 
 작업 전부터 존재한 별도 변경 및 로컬 산출물은 수정하지 않았다.
 
