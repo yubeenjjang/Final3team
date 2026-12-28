@@ -35,13 +35,13 @@
 
 ## 4. 변경 파일
 
-- [`backend/api/healing/metrics.py`](../../../backend/api/healing/metrics.py)
-- [`backend/api/healing/r2_runtime.py`](../../../backend/api/healing/r2_runtime.py)
-- [`backend/api/healing/r2_execution.py`](../../../backend/api/healing/r2_execution.py)
-- [`backend/api/healing/validation.py`](../../../backend/api/healing/validation.py)
-- [`backend/tests/healing/test_w49_w50_step2_execution.py`](../../../backend/tests/healing/test_w49_w50_step2_execution.py)
-- [`backend/tests/healing/test_w49_w50_step5_6_r2_evaluation.py`](../../../backend/tests/healing/test_w49_w50_step5_6_r2_evaluation.py)
-- [`backend/tests/healing/test_w49_w50_step5_7_incident_dedup.py`](../../../backend/tests/healing/test_w49_w50_step5_7_incident_dedup.py) (신규)
+- [`backend/api/healing/metrics.py`](../../../../backend/api/healing/metrics.py)
+- [`backend/api/healing/r2_runtime.py`](../../../../backend/api/healing/r2_runtime.py)
+- [`backend/api/healing/r2_execution.py`](../../../../backend/api/healing/r2_execution.py)
+- [`backend/api/healing/validation.py`](../../../../backend/api/healing/validation.py)
+- [`backend/tests/healing/test_w49_w50_step2_execution.py`](../../../../backend/tests/healing/test_w49_w50_step2_execution.py)
+- [`backend/tests/healing/test_w49_w50_step5_6_r2_evaluation.py`](../../../../backend/tests/healing/test_w49_w50_step5_6_r2_evaluation.py)
+- [`backend/tests/healing/test_w49_w50_step5_7_incident_dedup.py`](../../../../backend/tests/healing/test_w49_w50_step5_7_incident_dedup.py) (신규)
 
 ## 5. 검증 결과 및 미검증 항목
 

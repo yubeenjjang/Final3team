@@ -168,7 +168,7 @@
 
 | 범위 | 결과 |
 |---|---|
-| 백엔드 · 수집, 관리자 연동 현황, 공지, 날씨, 혼잡, 장애 격리, 길찾기·버스 혼잡 | 403건 통과·1건 실패. `test_R11_sync_ready_payload_is_complete`에서 실제 응답에 `recommended_candidate_id: null`이 추가돼 기대값과 다릅니다. 동일 시험이 [이전 main 기록](../../../Step%204/evidence/b14_rag_excerpt/main_e4868333_failed.txt)에도 실패로 남아 있습니다. |
+| 백엔드 · 수집, 관리자 연동 현황, 공지, 날씨, 혼잡, 장애 격리, 길찾기·버스 혼잡 | 403건 통과·1건 실패. `test_R11_sync_ready_payload_is_complete`에서 실제 응답에 `recommended_candidate_id: null`이 추가돼 기대값과 다릅니다. 동일 시험이 [이전 main 기록](../../../Step%204/evidence/rag/b14_rag_excerpt/main_e4868333_failed.txt)에도 실패로 남아 있습니다. |
 | 프런트 · 축제 상세의 현장 정보, 현장 모드, 지도 | 8개 시험 파일에서 38건 통과. 작업 트리의 프런트 소스가 기준 main과 일치하는 것을 확인하고 실행했습니다. |
 | TC-04 · 재수집 뒤 참조 유지 | 같은 값과 변경된 값으로 재수집한 뒤에도 기존 축제 ID·관심·후기 참조가 유지됐습니다. |
 | DEMO-TC-10 · 혼잡 본문 오류 | 응답 10건에서 성공 오판 0건. `INFO-100`과 `INFO-200`이 중첩·평면 응답 모두 같은 오류로 처리되어 W69-D16이 재현됐습니다. |

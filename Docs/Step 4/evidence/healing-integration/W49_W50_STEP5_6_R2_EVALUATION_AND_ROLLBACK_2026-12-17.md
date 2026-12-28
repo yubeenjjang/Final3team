@@ -33,22 +33,22 @@
 
 ## 4. 변경 파일 및 구현 내용
 
-- [`backend/api/healing/r2_runtime.py`](../../../backend/api/healing/r2_runtime.py)
+- [`backend/api/healing/r2_runtime.py`](../../../../backend/api/healing/r2_runtime.py)
   - `R2DistributedGate.guard_return_route` 및 `_LocalFallbackLimiter.guard`에서 `R2QueueTimeoutError` 발생 직전 `observation.emit("result", status="rejected", reason="r2_queue_timeout", valid=False, ms=...)` 기록.
   - 대기열 포화(`OVERLOADED`) 차단에도 `reason="r2_queue_full"` 명시.
-- [`backend/api/healing/metrics.py`](../../../backend/api/healing/metrics.py)
+- [`backend/api/healing/metrics.py`](../../../../backend/api/healing/metrics.py)
   - `RequestObservation`에 `r2_shed_reason` 추적 추가 및 `response` 이벤트에 전달.
   - `aggregate()`에서 `status >= 400` 처리 시 `status == 429 or response.get("rejected") is True or shed_reason is not None`을 `status in {408, 504}`보다 먼저 판정하여 R2 대기 초과 차단(HTTP 504)을 `rejections`로 분리하고 `timeouts`에는 실제 처리 시간 초과만 남김.
   - `Window`에 `r2_shed_count`, `r2_queue_timeouts`, `r2_overloaded` 진단 카운터 추가(기존 `RouteMetricInput`·DB 스키마 무변경).
-- [`backend/api/healing/validation.py`](../../../backend/api/healing/validation.py)
+- [`backend/api/healing/validation.py`](../../../../backend/api/healing/validation.py)
   - `AssessmentState`(`protection_effective`, `service_degraded`, `insufficient_evidence`, `normal_recovered`) 도입 및 `ValidationOutcome.assessment_state`·`after_metrics["assessment_state"]` 기록.
   - `_summarize_windows()`에 `valid_completed_per_s`, `actual_error_rate`, `actual_failure_rate`, `r2_shed_rate` 추가(기존 키 100% 보존).
   - `_classify_worse_against_fault()` 도입:
     - 실제 처리 시간 초과율 급증(`+5%p`), 실제 오류율 급증(`+5%p`), 유효 완료 0건, 과도 차단(`valid_route_rate < 0.50`)은 **즉시 원복(`is_severe=True`)**.
     - p95 악화(`> max(threshold_ms, fault_p95 * 1.15)`) 및 보호 효과 없는 유효 완료율 하락은 **연속 2개 30초 코호트** 확인 후 원복.
     - R2 의도적 차단율 증가와 함께 p95가 개선되고 유효 완료율이 `>= 0.50`이며 실제 시간 초과/오류율이 악화되지 않은 경우 `protection_effective` (`decision="pending"`) 유지.
-- [`backend/tests/healing/test_w49_w50_step5_6_r2_evaluation.py`](../../../backend/tests/healing/test_w49_w50_step5_6_r2_evaluation.py): STEP 5-6 격리 검증 시험 9건 신규 작성.
-- [`backend/tests/healing/test_w49_w50_step2_execution.py`](../../../backend/tests/healing/test_w49_w50_step2_execution.py): 기존 STEP 2의 25% 거절 즉시 원복 단언을 STEP 5-6 정책(25% 의도적 차단 + p95 개선 → `protection_effective`, 60% 과도 차단 → 즉시 `worse` 원복)으로 정합화.
+- [`backend/tests/healing/test_w49_w50_step5_6_r2_evaluation.py`](../../../../backend/tests/healing/test_w49_w50_step5_6_r2_evaluation.py): STEP 5-6 격리 검증 시험 9건 신규 작성.
+- [`backend/tests/healing/test_w49_w50_step2_execution.py`](../../../../backend/tests/healing/test_w49_w50_step2_execution.py): 기존 STEP 2의 25% 거절 즉시 원복 단언을 STEP 5-6 정책(25% 의도적 차단 + p95 개선 → `protection_effective`, 60% 과도 차단 → 즉시 `worse` 원복)으로 정합화.
 
 ## 5. 기존·개선 복구 평가 기준 및 지표 정의 비교
 

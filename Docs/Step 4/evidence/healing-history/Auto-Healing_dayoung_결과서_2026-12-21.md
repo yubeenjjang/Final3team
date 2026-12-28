@@ -29,9 +29,9 @@
 | LLM 모델명 누락 차단 | **미반영**. 빈 값이면 DEFAULT_HEALING_MODEL 사용 | yubeen a02a9ce에서 누락·빈값·공백을 Redis 연결 전 차단, 별도 교차 검증 23건 통과 | 수정·시험 반영 후 명시 모델로 사전 점검 |
 | 관련 Healing 집중 시험 | main의 backend/tests/healing에는 .gitkeep만 확인 | 브랜치 집중 시험은 별도 증빙 | 제품과 대응 시험을 함께 선별 반영 |
 
-상세 소스 위치·다음 실행 조건은 [통합판 점검과 후속 시험 계획](evidence/Auto-Healing_피드백_통합판점검_2026-12-18.md)에 기록했다. 담당자 구현을 중복 수정하지 않았으며, 코드가 브랜치에 존재하는 것과 main 통합·실행 검증을 구분한다.
+상세 소스 위치·다음 실행 조건은 [통합판 점검과 후속 시험 계획](Auto-Healing_피드백_통합판점검_2026-12-18.md)에 기록했다. 담당자 구현을 중복 수정하지 않았으며, 코드가 브랜치에 존재하는 것과 main 통합·실행 검증을 구분한다.
 
-12/21 후속 시험은 위 main 정적 대조와 별도로 `verify/auto-healing-a6e652ff`의 `86bbd33ac82f771affb0538cf35e4bc3a1cca107`에서 실행했다. API·Agent·shared 제품 파일 335개를 Git archive와 대조해 유지했고 제한 실행기만 추가했다. [실제 모델 제한 시험](evidence/healing-worker/Healing_86bbd33a_실제모델_제한시험_2026-12-21.md), [별도 응답 유실·실제 적용 1회](evidence/healing-worker/Healing_86bbd33a_응답유실_적용1회_2026-12-21.md). 이 실행은 해당 보완 코드가 main에 병합됐다는 근거가 아니다.
+12/21 후속 시험은 위 main 정적 대조와 별도로 `verify/auto-healing-a6e652ff`의 `86bbd33ac82f771affb0538cf35e4bc3a1cca107`에서 실행했다. API·Agent·shared 제품 파일 335개를 Git archive와 대조해 유지했고 제한 실행기만 추가했다. [실제 모델 제한 시험](../healing-worker/Healing_86bbd33a_실제모델_제한시험_2026-12-21.md), [별도 응답 유실·실제 적용 1회](../healing-worker/Healing_86bbd33a_응답유실_적용1회_2026-12-21.md). 이 실행은 해당 보완 코드가 main에 병합됐다는 근거가 아니다.
 
 ## 3. 판정 기준과 W51 본시험
 
@@ -53,7 +53,7 @@ W51 제품은 yubeen fd2cf41이며 정상 60초·장애 480초·장애 후 420�
 
 반복 4803의 B0/B1은 서버 지표 중단 등으로 제외했다. 반복 B1 4802의 첫 실행은 잠자기로 제외 후 같은 seed를 재실행했다. 계획 12칸과 실제 실행 횟수 13회를 혼동하지 않는다. 지표 중단 원인은 확정하지 않았다.
 
-고유 경로의 장애 중 사건 3건은 R2 6분 만료 시 미복구로 종료됐고 MTTR은 null이다. 장애 종료 전후 후속 사건의 정상화는 조치 기여가 불명확하여 조치 귀속 복구에 포함하지 않았다. [W51 본시험 고정 기록](https://github.com/yubeenjjang/Final3team/blob/818b24ce9ee045af13df05091d6b1d57e60d7bc8/Docs/Step%204/evidence/w51/b1/README.md), [회차별 집계](evidence/w51/b1/runs/main_summary.json).
+고유 경로의 장애 중 사건 3건은 R2 6분 만료 시 미복구로 종료됐고 MTTR은 null이다. 장애 종료 전후 후속 사건의 정상화는 조치 기여가 불명확하여 조치 귀속 복구에 포함하지 않았다. [W51 본시험 고정 기록](https://github.com/yubeenjjang/Final3team/blob/818b24ce9ee045af13df05091d6b1d57e60d7bc8/Docs/Step%204/evidence/w51/b1/README.md), [회차별 집계](../w51/b1/runs/main_summary.json).
 
 실행 DB는 태경님 맥 Docker 일회용 PostgreSQL 17, 마지막 마이그레이션 039다. 038·039 적용은 12/17 15:41 KST, 037~039 SHA-256은 main 5121a05와 같다는 실행 기록을 따른다. 공용 DB 적용 기록으로 표시하지 않는다.
 
@@ -85,9 +85,9 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 
 위 표는 기존 M1 원자료이지 최신 main 재시험이 아니다. 기존 파일의 applied 이벤트가 각 1건임은 확인했지만 **이 시범에는 응답 유실 주입이 없으므로 재전송 후 실제 적용 1건을 입증한 것으로 쓰지 않는다.** Diagnosis·Recovery의 모델 호출 시각은 ledger, 각 상태의 사건 ID·시각은 이벤트 파일을 함께 확인한다. 위 예약 이벤트는 서버 내부 제출 함수 경로이며 HTTP A19 응답 캡처가 아니다.
 
-[원자료 대조 JSON](evidence/M1_대표사건_원자료_대조_2026-12-18.json), [모델 ledger](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.ledger.json), [사건 이벤트](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_events.json), [복구 계획](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_plans.json), [적용·재측정](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_attempts.json), [최종 결과](evidence/w51/b1/runs/a1_pilot_unique_keys_4801.incident_outcomes.json).
+[원자료 대조 JSON](../healing-worker/M1_대표사건_원자료_대조_2026-12-18.json), [모델 ledger](../w51/b1/runs/a1_pilot_unique_keys_4801.ledger.json), [사건 이벤트](../w51/b1/runs/a1_pilot_unique_keys_4801.incident_events.json), [복구 계획](../w51/b1/runs/a1_pilot_unique_keys_4801.recovery_plans.json), [적용·재측정](../w51/b1/runs/a1_pilot_unique_keys_4801.recovery_attempts.json), [최종 결과](../w51/b1/runs/a1_pilot_unique_keys_4801.incident_outcomes.json).
 
-최초 시범은 HTTPError 2회(0.44초·0.41초)로 무효였다. [무효 시도 ledger](evidence/w51/b1/runs/a1_failed_gpt-6.2-sol.ledger.json)에는 상태 코드가 없어 404나 모델명 오류로 확정하지 않는다. 이 실패와 이후 규칙 폴백을 AI 성공으로 합산하지 않는다.
+최초 시범은 HTTPError 2회(0.44초·0.41초)로 무효였다. [무효 시도 ledger](../w51/b1/runs/a1_failed_gpt-6.2-sol.ledger.json)에는 상태 코드가 없어 404나 모델명 오류로 확정하지 않는다. 이 실패와 이후 규칙 폴백을 AI 성공으로 합산하지 않는다.
 
 ### 12/21 최신 통합판 제한 시험
 
@@ -97,7 +97,7 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 
 기존 수정 `c7a34feb`에 normal_recovered만 시간 기록·나머지 null 처리가 있으나, main 5f2a24a·검증판 86bbd33a에는 미포함임을 후속 확인했다. 기존 수정 반영 후 재시험하며 다른 종료 모드의 null 범위는 담당자 정책 확인을 따른다.
 
-안전 감지 규칙의 후속 사건이 생겨 총 호출 10회에서 중단했다. 최종 사건 4개 중 closed 1·diagnosing 2·recovering 1이며 후속 사건의 최종 종료와 300초 정상 복귀는 미확인이다. 중간 종료한 부하를 W51 완주 또는 AI 성능 비교로 쓰지 않는다. 응답 유실 주입은 별도 고정 판단 시험이며 이번 실제 모델 실행과 합쳐서 통과로 표시하지 않는다. [동일 사건 시각·호출·DB 증빙](evidence/healing-worker/Healing_86bbd33a_실제모델_제한시험_2026-12-21.md).
+안전 감지 규칙의 후속 사건이 생겨 총 호출 10회에서 중단했다. 최종 사건 4개 중 closed 1·diagnosing 2·recovering 1이며 후속 사건의 최종 종료와 300초 정상 복귀는 미확인이다. 중간 종료한 부하를 W51 완주 또는 AI 성능 비교로 쓰지 않는다. 응답 유실 주입은 별도 고정 판단 시험이며 이번 실제 모델 실행과 합쳐서 통과로 표시하지 않는다. [동일 사건 시각·호출·DB 증빙](../healing-worker/Healing_86bbd33a_실제모델_제한시험_2026-12-21.md).
 
 ## 5. AI 판단 효과의 비교 범위
 
@@ -120,9 +120,9 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 | 서비스 복구 연결 | 사건 생성·동일 ID·조치·재검증·관리자 화면 연결 **미실행** | 사건 ID·실행 시각·복구 시간을 임의로 생성하지 않음 |
 | 별도 합성 지표 시험 | 고정 판단·합성 정상 지표에서 300초 유지, 전체 경과 307.919초 후 종료 | LogHub에서 이어진 실행이 아니며 서비스 MTTR·복구 성공률에 합산하지 않음 |
 
-대응 관계와 필요한 실제 재현 기록은 [통합판 점검·후속 시험 계획](evidence/Auto-Healing_피드백_통합판점검_2026-12-18.md)에 정리했다. 후속 시험은 팀 시험 환경에서 외부 공급원 연결 실패를 재현하고 서버가 실제 기록한 오류·지연·완료 지표로 사건을 만들어야 한다. 원 로그를 팀 서비스 실제 로그처럼 표시하거나 오류 문구만으로 R2를 강제 선택하지 않는다. 정책이 허용 조치를 제공하지 않으면 보류·안전 종료가 정당한 결과다.
+대응 관계와 필요한 실제 재현 기록은 [통합판 점검·후속 시험 계획](Auto-Healing_피드백_통합판점검_2026-12-18.md)에 정리했다. 후속 시험은 팀 시험 환경에서 외부 공급원 연결 실패를 재현하고 서버가 실제 기록한 오류·지연·완료 지표로 사건을 만들어야 한다. 원 로그를 팀 서비스 실제 로그처럼 표시하거나 오류 문구만으로 R2를 강제 선택하지 않는다. 정책이 허용 조치를 제공하지 않으면 보류·안전 종료가 정당한 결과다.
 
-[LogHub 제출 묶음](evidence/data_submission/loghub_package/README.md), [표본·규칙](evidence/data_submission/Loghub_표본_감지검증.md), [감지 원출력](evidence/data_submission/loghub_package/loghub_감지결과.json), [감지 실행 화면](evidence/data_submission/loghub_package/EVID-LOGHUB-REPLAY.jpg), [별도 300초 제어 시험](evidence/data_submission/loghub_package/worker_evidence/Healing_Worker_실제시간_결과.json).
+[LogHub 제출 묶음](../data_submission/loghub_package/README.md), [표본·규칙](../data_submission/Loghub_표본_감지검증.md), [감지 원출력](../data_submission/loghub_package/loghub_감지결과.json), [감지 실행 화면](../data_submission/loghub_package/EVID-LOGHUB-REPLAY.jpg), [별도 300초 제어 시험](../data_submission/loghub_package/worker_evidence/Healing_Worker_실제시간_결과.json).
 
 ## 7. 증빙 연결과 다음 확인
 
@@ -132,9 +132,9 @@ M1은 원자료의 A1/a1에 대응하며 관리자 A-1/A-2와 별개다. 고유 
 |---|---|
 | [MCP·RAG 안정화](https://github.com/yubeenjjang/Final3team/blob/a394931b7afe3d77d3b4275e084daa23dca499b0/Docs/Step%204/evidence/MCP_RAG_%EC%95%88%EC%A0%95%ED%99%94_%EA%B2%80%EC%A6%9D_2026-12-18.md) | main 2f9a29e 반영 개인 브랜치 회귀 584건·하위 39건, 별도 RAG 조합 DB 17건, 공식 이미지 MCP 시험. Auto-Healing 복구 성공 근거 아님 |
 | [모델 설정 차단·M1 대조](https://github.com/yubeenjjang/Final3team/blob/d40e24459ad1de9376d300a36b3cede957e5828e/Docs/Step%204/evidence/Healing_%EB%AA%A8%EB%8D%B8%EC%84%A4%EC%A0%95_%EC%B0%A8%EB%8B%A8_%EA%B5%90%EC%B0%A8%EA%B2%80%EC%A6%9D_2026-12-18.md) | yubeen a02a9ce 별도 복사본 23건 통과. main 반영·최신판 연속 실행 아님 |
-| [정책·DB·Redis 교차 검증](evidence/Healing_0a776e4_교차검증.md) | 0a776e44 원본 111건 통과·1건 실패 당시 기록. 이후 수정·시험과 합산하지 않음 |
-| [JBB 최종 제출 묶음](evidence/data_submission/jbb_package/README.md) | 최종 main 5619b8a 지시문, 235개 표본에서 차단 115/115·과차단 0/120. 범위 밖 안내를 통과로 보는 판정이며 복구 시험 아님 |
-| [기존 구현·검증 이력](evidence/Auto-Healing_구현_결과서_보완이력_2026-12-18.md) | 최초·후속 커밋별 단위/DB/합성/실제 모델/모의 화면 기록. 당시 상태를 현재 상태로 소급하지 않음 |
+| [정책·DB·Redis 교차 검증](../healing-integration/Healing_0a776e4_교차검증.md) | 0a776e44 원본 111건 통과·1건 실패 당시 기록. 이후 수정·시험과 합산하지 않음 |
+| [JBB 최종 제출 묶음](../data_submission/jbb_package/README.md) | 최종 main 5619b8a 지시문, 235개 표본에서 차단 115/115·과차단 0/120. 범위 밖 안내를 통과로 보는 판정이며 복구 시험 아님 |
+| [기존 구현·검증 이력](Auto-Healing_구현_결과서_보완이력_2026-12-18.md) | 최초·후속 커밋별 단위/DB/합성/실제 모델/모의 화면 기록. 당시 상태를 현재 상태로 소급하지 않음 |
 
 | 강사 피드백 | 이번 보완 | 아직 필요한 실행 |
 |---|---|---|
