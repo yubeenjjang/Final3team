@@ -118,7 +118,7 @@ uv run --with-requirements backend/api/requirements.txt \
   --with-requirements backend/requirements-dev.txt python -m pytest backend/tests -q
 
 # 화면 시험
-cd frontend && npx tsc --noEmit && npx vitest run
+cd frontend && npm run typecheck && npm test
 ```
 - 시험에서 **실제 LLM·TMAP을 부르지 않습니다**(고정값·모의 사용).
 - Swagger: `http://localhost:8000/docs`

@@ -4,6 +4,7 @@
 
 | 폴더 | 역할 |
 | --- | --- |
+| `config/` | ESLint·Vitest·Playwright 설정 및 OpenAPI 스키마 사본(`openapi.json`) |
 | `public/` | 로고, 이미지, 아이콘 등 정적 파일 |
 | `src/app/` | 화면 주소와 각 화면의 진입점 |
 | `src/features/festivals/` | 축제 지도·검색·상세·현장 정보·추천 |
@@ -67,12 +68,12 @@ npm run demo
 ### 3. API 타입 생성·확인·빌드 명령
 
 ```sh
-npm run gen:api      # Doc/openapi.json → src/lib/api/schema.d.ts 생성
+npm run gen:api      # config/openapi.json → src/lib/api/schema.d.ts 생성
 npm run typecheck    # TypeScript 타입 검사 (tsc --noEmit)
-npm run lint         # ESLint 검사
-npm test             # 단위 시험 (vitest run)
+npm run lint         # ESLint 검사 (config/eslint.config.mjs)
+npm test             # 단위 시험 (vitest run --config config/vitest.config.ts)
 npm run build        # 프로덕션 빌드
-npm run e2e          # 흐름 시험 (Playwright)
+npm run e2e          # 흐름 시험 (Playwright, config/playwright.config.ts)
 ```
 
 공통 확인 한 줄 명령:

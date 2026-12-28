@@ -36,7 +36,7 @@ Docs/
 
 - 작성 당시(2026-11-25) 기준 문서(`Docs/Step 2/handoff/frontend/`): `FRONTEND-PLAN.md`, `UI-DESIGN-SYSTEM.md`, `FRONTEND-IMP-PLAN.md`, `API-INTEGRATION.md` (11/22 1차 코드 리뷰 및 E2E 8/8 재시험 증빙: `REVIEW_1122_codex.md`)
 - 작성 당시(2026-11-25) 핵심 확정 사항: 브랜드 기본색 `#F74F85`, 축제 포스터·썸네일 `1:1.414`, 지도 주변 시설 가로형 썸네일, 축제 찜·좋아요 제공, 알림·소셜 로그인 제외, Next.js App Router + TypeScript + Tailwind CSS.
-- OpenAPI 스키마 사본(`frontend/Doc/openapi.json`)은 `frontend`의 `npm run gen:api` 실행 의존성 보존을 위해 기존 위치를 유지합니다.
+- OpenAPI 스키마 사본은 `frontend/config/openapi.json`으로 이동했으며(`frontend/Doc/` 삭제), `frontend`의 `npm run gen:api`에서 참조합니다.
 
 ## 문서 관리 기준
 
