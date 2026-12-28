@@ -1,0 +1,7 @@
+Local recovery trial failed: ValueError
+backend/api/healing/local_recovery_trial.py:340: RuntimeWarning: coroutine 'deactivate_f1_trial_cache' was never awaited
+  with self._lock:
+RuntimeWarning: Enable tracemalloc to get the object allocation traceback
+시험 21초 status=failed release=manual 이유=None 오류=None
+incident_logs {'status': 'closed', 'injected_test': True}
+recovery_attempts {'action': 'valid_cache_serve', 'validation_result': 'improved', 'stop_reason': 'improved'}

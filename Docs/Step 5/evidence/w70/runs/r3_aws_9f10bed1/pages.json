@@ -1,0 +1,352 @@
+[
+ {
+  "kind": "pc",
+  "n": "home",
+  "status": 200,
+  "ms": 305,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "home",
+  "status": 200,
+  "ms": 314,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "festivals",
+  "status": 200,
+  "ms": 147,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "festivals",
+  "status": 200,
+  "ms": 159,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "all",
+  "status": 200,
+  "ms": 271,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "all",
+  "status": 200,
+  "ms": 281,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "detail",
+  "status": 200,
+  "ms": 139,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "detail",
+  "status": 200,
+  "ms": 141,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "detail2",
+  "status": 200,
+  "ms": 137,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "detail2",
+  "status": 200,
+  "ms": 144,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "live",
+  "status": 200,
+  "ms": 120,
+  "over": 0,
+  "broken": 0,
+  "errs": [
+   "콘솔 Failed to load resource: the server responded with a status of 401 ()"
+  ],
+  "bad": [
+   "401,/api/v1/festivals/fst_01MAGRVDETSE8E7TCQ6KBD20X2/bingo/mine",
+   "401,/api/v1/me/chat-rooms"
+  ]
+ },
+ {
+  "kind": "pc",
+  "n": "live",
+  "status": 200,
+  "ms": 159,
+  "over": 0,
+  "broken": 0,
+  "errs": [
+   "콘솔 Failed to load resource: the server responded with a status of 401 ()"
+  ],
+  "bad": [
+   "401,/api/v1/festivals/fst_01MAGRVDETSE8E7TCQ6KBD20X2/bingo/mine",
+   "401,/api/v1/me/chat-rooms"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "n": "map",
+  "status": 200,
+  "ms": 156,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "map",
+  "status": 200,
+  "ms": 122,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "return",
+  "status": 200,
+  "ms": 208,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "return",
+  "status": 200,
+  "ms": 275,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "companions",
+  "status": 200,
+  "ms": 138,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "companions",
+  "status": 200,
+  "ms": 131,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "assistant",
+  "status": 200,
+  "ms": 118,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "assistant",
+  "status": 200,
+  "ms": 125,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "recommend",
+  "status": 200,
+  "ms": 199,
+  "over": 0,
+  "broken": 0,
+  "errs": [
+   "콘솔 Failed to load resource: the server responded with a status of 401 ()"
+  ],
+  "bad": [
+   "401,/api/v1/festivals/recommended",
+   "401,/api/v1/me/festival-preferences"
+  ]
+ },
+ {
+  "kind": "pc",
+  "n": "recommend",
+  "status": 200,
+  "ms": 158,
+  "over": 0,
+  "broken": 0,
+  "errs": [
+   "콘솔 Failed to load resource: the server responded with a status of 401 ()"
+  ],
+  "bad": [
+   "401,/api/v1/festivals/recommended",
+   "401,/api/v1/me/festival-preferences"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "n": "friends",
+  "status": 200,
+  "ms": 155,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "friends",
+  "status": 200,
+  "ms": 106,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "chats",
+  "status": 200,
+  "ms": 135,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "chats",
+  "status": 200,
+  "ms": 159,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "me",
+  "status": 200,
+  "ms": 198,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "me",
+  "status": 200,
+  "ms": 180,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "mobile",
+  "n": "login",
+  "status": 200,
+  "ms": 212,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "login",
+  "status": 200,
+  "ms": 215,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "admin",
+  "status": 200,
+  "ms": 146,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "admin_ops",
+  "status": 200,
+  "ms": 202,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ },
+ {
+  "kind": "pc",
+  "n": "admin_inc",
+  "status": 200,
+  "ms": 122,
+  "over": 0,
+  "broken": 0,
+  "errs": [],
+  "bad": []
+ }
+]
