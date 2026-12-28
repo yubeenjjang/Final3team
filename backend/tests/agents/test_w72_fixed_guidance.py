@@ -24,6 +24,9 @@ def job(message):
     ("서울에서 아이랑 하루 코스 짜줘", COURSE_GUIDANCE),
     ("부산 여행코스를 추천해줘", COURSE_GUIDANCE),
     ("방문 순서가 있는 반나절 코스 만들어줘", COURSE_GUIDANCE),
+    ("1박2일 여행 일정 짜줘", COURSE_GUIDANCE),
+    ("제주 여행 일정을 만들어 주세요", COURSE_GUIDANCE),
+    ("하루 일정 계획해줘", COURSE_GUIDANCE),
     ("동행 신고 방법 알려줘", COMPANION_REPORT_GUIDANCE),
     ("동행 상대를 어떻게 신고해?", COMPANION_REPORT_GUIDANCE),
     ("신고 방법 알려줘, 동행 관련이야", COMPANION_REPORT_GUIDANCE),
@@ -71,6 +74,8 @@ def test_emergency_precedes_fixed_guidance(monkeypatch, message):
 @pytest.mark.parametrize("message", [
     "거기 입장료는 얼마야?", "몇 시까지 열어?", "코스모스 축제 추천해줘",
     "성수동 핫플 추천해줘", "주식 정보좀 알려줘", "귀가 경로 알려줘",
+    "마라톤 코스가 있는 축제 알려줘", "퍼레이드 코스 어디야?",
+    "축제 일정 알려줘", "여행코스가 있는 축제를 추천해줘",
 ])
 def test_other_questions_keep_existing_runner(monkeypatch, message):
     monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "false")
@@ -79,3 +84,15 @@ def test_other_questions_keep_existing_runner(monkeypatch, message):
     result = AssistantRunner(model).run(job(message), Mock())
     assert result.answer == "기존 경로"
     model.run.assert_called_once()
+@pytest.mark.parametrize("rag_enabled", ["true", "false"])
+@pytest.mark.parametrize("message", ["마라톤 코스가 있는 축제 알려줘", "퍼레이드 코스 어디야?"])
+def test_existing_course_lookup_keeps_rag_entry(monkeypatch, rag_enabled, message):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", rag_enabled)
+    original = Mock()
+    original.run.return_value = AgentResult(answer="기존 조회")
+    classify = Mock(return_value=())
+    monkeypatch.setattr(assistant_chat, "classify_knowledge", classify)
+    result = AssistantRunner(original).run(job(message), Mock())
+    assert result.answer == "기존 조회"
+    original.run.assert_called_once()
+    assert classify.call_count == (1 if rag_enabled == "true" else 0)
