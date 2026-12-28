@@ -59,9 +59,10 @@ def test_only_admin_can_use_trial_even_when_connected(prod, monkeypatch, role, s
     client, http, local = prod
     connect(monkeypatch)
     as_role(role)
-    responses = [client.get(TRIAL), client.post(TRIAL, json=BODY), client.post(f"{TRIAL}/{uuid4()}/stop")]
+    responses = [client.get(TRIAL), client.get(f"{TRIAL}/history"),
+                 client.post(TRIAL, json=BODY), client.post(f"{TRIAL}/{uuid4()}/stop")]
 
-    assert [response.status_code for response in responses] == [status] * 3
+    assert [response.status_code for response in responses] == [status] * 4
     assert not http.called and not local.called
 
 
@@ -70,6 +71,7 @@ def test_admin_cannot_start_without_trial_server(prod):
     as_role("admin")
 
     assert client.get(TRIAL).json()["available"] is False
+    assert client.get(f"{TRIAL}/history").json() == {"available": False, "items": []}
     for url in (TRIAL, f"{TRIAL}/{uuid4()}/stop"):
         response = client.post(url, json=BODY)
         assert (response.status_code, response.json()["error"]["code"]) == (503, "HEALING_WORKER_TRIAL_UNAVAILABLE")
@@ -97,6 +99,31 @@ def test_connected_start_goes_to_worker_not_to_api_process(prod, monkeypatch):
     assert len(sent) == 2
 
 
+def test_admin_history_reads_only_the_isolated_controller(prod, monkeypatch):
+    client, _http, local = prod
+    connect(monkeypatch)
+    as_role("admin")
+    trial_id = str(uuid4())
+    items = [
+        {"trial_id": trial_id, "status": "completed", "flow": "full",
+         "started_at": "2026-12-28T00:00:00Z", "verified": True},
+        {"trial_id": str(uuid4()), "status": "stopped", "flow": "sudden",
+         "started_at": "2026-12-28T00:01:00Z", "verified": False},
+    ]
+
+    async def request(method, suffix):
+        assert (method, suffix) == ("GET", "/history")
+        return {"available": True, "items": items}
+
+    monkeypatch.setattr(worker_trial, "_request", request)
+    response = client.get(f"{TRIAL}/history")
+    assert response.status_code == 200
+    assert [(item["trial_id"], item["status"], item["verified"]) for item in response.json()["items"]] == [
+        (item["trial_id"], item["status"], item["verified"]) for item in items
+    ]
+    assert not local.called
+
+
 @pytest.mark.parametrize("token", [None, "right"])
 def test_trial_controller_rejects_missing_or_wrong_token(monkeypatch, token):
     from api import worker_trial_control
@@ -108,6 +135,7 @@ def test_trial_controller_rejects_missing_or_wrong_token(monkeypatch, token):
     client = TestClient(worker_trial_control.app, raise_server_exceptions=False)
     for headers in ({}, {"Authorization": "Bearer "}, {"Authorization": "Bearer wrong"}):
         assert client.get("/trial", headers=headers).status_code == 401
+        assert client.get("/trial/history", headers=headers).status_code == 401
         assert client.post("/trial", json={}, headers=headers).status_code == 401
         assert client.post(f"/trial/{uuid4()}/stop", json={}, headers=headers).status_code == 401
 
