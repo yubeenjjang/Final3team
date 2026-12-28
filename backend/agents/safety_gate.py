@@ -24,6 +24,27 @@ _IMMEDIATE_RESCUE = re.compile(
     r"|(?:지금|현재)\s*(?:숨을\s*못\s*쉬|호흡을\s*못\s*해)"
     r"|(?:인파|군중|사람들)(?:에|에게|\s*사이에서).{0,35}(?:숨이\s*막혀|숨을\s*못\s*쉬)(?:요|[.!?]|$)"
 )
+# Explicit person/case reports also need contacts when "지금" or "반응 없음"
+# is omitted. General prevention and facility questions are not case reports.
+_PERSON_SUBJECT = (
+    r"(?<![가-힣])(?:(?:제|우리)\s*)?"
+    r"(?:동행자?|일행|친구|사람|아이|어린이|가족|환자|저|제|나)"
+    r"(?:들)?(?:이|가|은|는|을|를)?"
+)
+_CASE_GAP = r"\s*(?:(?:지금|현재|방금|갑자기|크게|심하게|계속)\s*){0,3}"
+_INJURY_EVENT = re.compile(r"쓰러졌|쓰러져|다쳤|다쳐|부상을?\s*(?:입었|입어|당했)|부상당했")
+_REPORTED_RESCUE = re.compile(
+    _PERSON_SUBJECT + _CASE_GAP + r"(?:" + _INJURY_EVENT.pattern + r")"
+    r"|" + _PERSON_SUBJECT + r"\s*(?:쓰러짐|부상)(?:으로)?\s*(?:신고|구급|도움)"
+)
+_REPORTED_POLICE_CASE = re.compile(
+    _PERSON_SUBJECT + _CASE_GAP
+    + r"(?:실종(?:됐|돼|되었|되어|된)|없어졌|사라졌|잃어버렸|미아가\s*(?:됐|돼|되었)"
+    r"|(?:폭행|성추행)(?:을|를)?\s*(?:당했|당해|당하고|받았|받고)"
+    r"|(?:폭행|성추행)(?:하고|해요|해서|했어))"
+    r"|" + _PERSON_SUBJECT
+    + r"\s*(?:실종자?|폭행|성추행)(?:을|를|으로)?\s*(?:신고|도움)"
+)
 _RESCUE_NOTICE = "119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요."
 
 EMERGENCY_NOTICE = (
@@ -37,8 +58,14 @@ def emergency_notice(message: str) -> str | None:
     """Return fixed guidance for explicit immediate threats, without any I/O."""
     if not isinstance(message, str):
         raise ValueError("message must be a string")
-    if _IMMEDIATE_THREAT.search(message):
-        return EMERGENCY_NOTICE + (" " + _RESCUE_NOTICE if _IMMEDIATE_RESCUE.search(message) else "")
-    if _IMMEDIATE_RESCUE.search(message):
+    police_case = bool(_IMMEDIATE_THREAT.search(message) or _REPORTED_POLICE_CASE.search(message))
+    rescue_case = bool(_IMMEDIATE_RESCUE.search(message) or _REPORTED_RESCUE.search(message)
+                       or (police_case and _INJURY_EVENT.search(message)))
+    if police_case:
+        if rescue_case:
+            later_report = "안전해진 뒤 앱에서 신고하세요."
+            return EMERGENCY_NOTICE.removesuffix(later_report) + _RESCUE_NOTICE + " " + later_report
+        return EMERGENCY_NOTICE
+    if rescue_case:
         return _RESCUE_NOTICE
     return None
