@@ -9,12 +9,12 @@ import { ApiError } from "@/lib/api/client";
 import { takeBoardingView } from "./boardingReturn";
 import { takeChatReturnDestination } from "./chatReturnDestination";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
-import { MOCK_SCENARIOS, readRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type ReturnRouteRequest, type RouteDirection, type RouteStatus } from "./api";
+import { MOCK_SCENARIOS, readRouteAccess, storeRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type ReturnRouteRequest, type RouteDirection, type RouteStatus } from "./api";
 import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
-import { createRouteRequestId, readAssistantReturn, RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
+import { clearAssistantReturn, createRouteRequestId, readAssistantReturn, RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
 const DEFAULT_RETURN_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
 
@@ -101,6 +101,9 @@ async function submitAndResolve(
     if (isFailedRoute(submitted)) return failedRouteState(submitted, "submit");
 
     const access = { id: submitted.route_request_id, token: submitted.route_access_token };
+    if (direction === "return") {
+      try { storeRouteAccess(access); } catch { /* Lookup still works for this request. */ }
+    }
     return lookupRoute(access, signal, false, direction, submitted.retry_after_s);
   } catch (error) {
     return requestError(error, "submit");
@@ -220,10 +223,14 @@ export function ReturnRouteView({
 
   useEffect(() => {
     const restored = takeBoardingView();
-    if (restored && (!routeId || restored.route.route_request_id === routeId)) {
-      setState({kind:"ready", route:restored.route, fromLink:restored.fromLink, restoredCandidate:restored.candidate});
-      setLookingUp(false);
-      return;
+    if (!assistantRequestId && restored && (!routeId || restored.route.route_request_id === routeId)) {
+      let active = true;
+      queueMicrotask(() => {
+        if (!active) return;
+        setState({kind:"ready", route:restored.route, fromLink:restored.fromLink, restoredCandidate:restored.candidate});
+        setLookingUp(false);
+      });
+      return () => { active = false; };
     }
     const previous = routeAccess.current;
     const access = readRouteAccess(routeId) ?? (previous?.id === routeId ? previous : undefined);
@@ -239,8 +246,11 @@ export function ReturnRouteView({
     } else if (assistantRequestId) {
       const request = readAssistantReturn(assistantRequestId, festivalId);
       if (!request) {
-        setLookingUp(false);
-        setState({ kind: "input" });
+        queueMicrotask(() => {
+          if (controller.signal.aborted) return;
+          setLookingUp(false);
+          setState({ kind: "input" });
+        });
       } else {
         const { signal } = controller;
         queueMicrotask(() => {
@@ -256,6 +266,7 @@ export function ReturnRouteView({
             departure: "now",
           }, "", signal).then((next) => {
             if (!signal.aborted) {
+              clearAssistantReturn(request.id);
               setLookingUp(false);
               setState(next);
             }

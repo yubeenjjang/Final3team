@@ -1,5 +1,4 @@
-const ASSISTANT_RETURN_KEY = "noldaga.assistant-return";
-const ASSISTANT_RETURN_TTL_MS = 5 * 60_000;
+const ASSISTANT_RETURN_TTL_MS = 60_000;
 
 interface AssistantReturnRequest {
   id: string;
@@ -7,23 +6,30 @@ interface AssistantReturnRequest {
   destination: string;
 }
 
+let pending: (AssistantReturnRequest & { expiresAt: number }) | undefined;
+let expiryTimer: number | undefined;
+
+export function clearAssistantReturn(id?: string): void {
+  if (id && pending?.id !== id) return;
+  pending = undefined;
+  window.clearTimeout(expiryTimer);
+  window.removeEventListener("pagehide", clearOnPageHide);
+}
+
+function clearOnPageHide() {
+  clearAssistantReturn();
+}
+
 export function rememberAssistantReturn(request: AssistantReturnRequest): void {
-  window.sessionStorage.setItem(ASSISTANT_RETURN_KEY, JSON.stringify({
-    ...request,
-    expiresAt: Date.now() + ASSISTANT_RETURN_TTL_MS,
-  }));
+  clearAssistantReturn();
+  pending = { ...request, expiresAt: Date.now() + ASSISTANT_RETURN_TTL_MS };
+  expiryTimer = window.setTimeout(clearOnPageHide, ASSISTANT_RETURN_TTL_MS);
+  window.addEventListener("pagehide", clearOnPageHide);
 }
 
 export function readAssistantReturn(id: string, festivalId?: string): AssistantReturnRequest | undefined {
-  try {
-    const raw = window.sessionStorage.getItem(ASSISTANT_RETURN_KEY);
-    if (!raw) return undefined;
-    const request = JSON.parse(raw) as AssistantReturnRequest & { expiresAt: number };
-    if (request.id === id && request.festivalId === festivalId && request.expiresAt > Date.now()) {
-      return request;
-    }
-  } catch {
-    return undefined;
+  if (pending?.id === id && pending.festivalId === festivalId && pending.expiresAt > Date.now()) {
+    return { id: pending.id, festivalId: pending.festivalId, destination: pending.destination };
   }
 }
 

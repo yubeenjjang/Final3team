@@ -171,3 +171,21 @@ def test_kakao_line_one_trip_can_alight_on_the_gyeongbu_section():
 
     assert result["status"] == "identified"
     assert result["direction"] == ("0151", "1004")
+
+
+@pytest.mark.parametrize("factory,official_id", [(leg, "a"), (subway, "0150")])
+def test_tmap_provider_ids_require_independent_official_match(factory, official_id):
+    target = factory()
+    target["transit_id_source"] = "tmap"
+    for index, stop in enumerate(target["stops"]):
+        stop["id"] = f"tmap-stop-{index}"
+    if target["mode"] == "bus":
+        target["route_id"] = "tmap-route"
+        target["line"] = "서울 지선버스: 3412"
+    candidate = {"legs": [target]}
+    center = target["path"][0]
+    original = deepcopy(candidate)
+    assert identify_facility(candidate, "return", *center, BUS)["facility_id"] == official_id
+    assert candidate == original
+    target["path"].reverse()
+    assert identify_facility(candidate, "return", *center, BUS)["status"] == "facility_unverified"

@@ -125,7 +125,6 @@ export function AssistantHub() {
         ? { id: turnId, status: "running", question: message }
         : turn));
 
-    const festivalId = selectedFestival?.festival_id ?? festivalIdFromPage();
     try {
       const festivalId = selectedFestival?.festival_id ?? festivalIdFromPage();
       const answer = await askAssistant(

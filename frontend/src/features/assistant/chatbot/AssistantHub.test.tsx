@@ -1,3 +1,4 @@
+import { readAssistantReturn } from "@/features/routes/return/returnRouteNavigation";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssistantHub } from "./AssistantHub";
@@ -93,7 +94,8 @@ describe("AssistantHub conversation", () => {
     const url = new URL(push.mock.calls[0][0], window.location.origin);
     expect(url.searchParams.get("festivalId")).toBe("fst_test01");
     expect(url.searchParams.get("assistantRequest")).toBeTruthy();
-    const request = JSON.parse(window.sessionStorage.getItem("noldaga.assistant-return")!);
+    const request = readAssistantReturn(url.searchParams.get("assistantRequest")!, "fst_test01");
+    expect(window.sessionStorage.getItem("noldaga.assistant-return")).toBeNull();
     expect(request).toMatchObject({
       id: url.searchParams.get("assistantRequest"),
       festivalId: "fst_test01",

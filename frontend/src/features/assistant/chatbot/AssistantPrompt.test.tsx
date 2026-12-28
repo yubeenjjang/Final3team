@@ -300,6 +300,36 @@ describe("F9 assistant flow", () => {
     });
   });
 
+  it("looks up the handed-off destination once when the direct route action is selected", async () => {
+    window.history.replaceState(null, "", `/assistant?festival_id=${festival.festival_id}`);
+    reply({ ...run, inferred_destination: "서울역" }, 202);
+    reply({ run_status: "succeeded", answer: "귀가 경로를 확인해 주세요.", route_festival_id: festival.festival_id });
+    const assistant = renderNavigableAssistant();
+    submit("서울역까지 귀가 경로 알려줘");
+    await advance(1000);
+
+    fireEvent.click(returnLink());
+    expect(new URLSearchParams(window.location.search).get("assistantRequest")).toBeTruthy();
+    expect(window.location.search).not.toContain(encodeURIComponent("서울역"));
+    expect(JSON.stringify(window.sessionStorage)).not.toContain("서울역");
+    assistant.unmount();
+
+    reply(festival);
+    reply({ route_status: "unavailable", error: { message: "경로를 찾지 못했어요." } });
+    await openReturnPage();
+    expect(returnRequests()).toHaveLength(1);
+    expect(JSON.parse(String(returnRequests()[0][1]?.body))).toMatchObject({
+      festival_id: festival.festival_id,
+      origin: { type: "festival" },
+      destination: { type: "place", query: "서울역" },
+    });
+
+    cleanup();
+    reply(festival);
+    await openReturnPage();
+    expect(returnRequests()).toHaveLength(1);
+  });
+
   it("prefers the typed destination and the chat festival when the answer finds no route", async () => {
     window.history.replaceState(null, "", `/assistant?festival_id=${festival.festival_id}`);
     reply({ ...run, inferred_destination: "다른 장소" }, 202);
