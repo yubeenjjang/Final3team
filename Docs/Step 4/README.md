@@ -14,6 +14,17 @@
 | --- | --- |
 | W51 실측 | [시험 개요](evidence/w51/README.md) · [B0/B1/A1 비교 기록과 원자료](evidence/w51/b1/README.md) |
 | Healing Worker | [격리 환경 재현](evidence/healing-worker/Healing_Worker_dd6a666_재현.md) · [실제 경과 시간 제어 시험](evidence/healing-worker/Healing_Worker_실제시간_검증.md) |
-| 제출 패키지 | [JBB](evidence/data_submission/jbb_package/README.md) · [Loghub](evidence/data_submission/loghub_package/README.md) · [Auto-Healing 1차 제출 안내](evidence/Auto-Healing_1차제출_전달안내.md) |
+| 제출 패키지 | [JBB](evidence/data_submission/jbb_package/README.md) · [Loghub](evidence/data_submission/loghub_package/README.md) · [Auto-Healing 1차 제출 안내](evidence/healing-history/Auto-Healing_1차제출_전달안내.md) |
 
 [Step 4 증빙 전체 목차](evidence/README.md) · [전체 문서 안내](../README.md)
+
+## 검증 주제별 경로
+
+- [Agent·Festival 통합·화면·회귀](evidence/agent-integration/)
+- [W49·W50과 Healing 단계별 통합](evidence/healing-integration/)
+- [Healing 워커·모델 설정](evidence/healing-worker/)
+- [Auto-Healing 보완·제출 이력](evidence/healing-history/)
+- [W51 자연 종료](evidence/w51/)
+- [MCP](evidence/mcp/)
+- [RAG](evidence/rag/)
+- [JBB](evidence/jbb/)

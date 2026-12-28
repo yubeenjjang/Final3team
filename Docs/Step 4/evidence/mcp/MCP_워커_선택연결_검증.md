@@ -16,7 +16,7 @@
 ASSISTANT_FESTIVAL_RUNNER=agents.mcp_tools.runner:run
 ```
 
-기본 `agents.festival_agent:run`으로 두면 기존 방식이다. Agent requirements가 설치된 환경에서 사용해야 한다. 현재 배포된 워커 설정을 이 값으로 변경하거나 재기동하지 않았다. 자세한 실행 계약은 [모듈 안내](../../../backend/agents/mcp_tools/README.md)에 있다.
+기본 `agents.festival_agent:run`으로 두면 기존 방식이다. Agent requirements가 설치된 환경에서 사용해야 한다. 현재 배포된 워커 설정을 이 값으로 변경하거나 재기동하지 않았다. 자세한 실행 계약은 [모듈 안내](../../../../backend/agents/mcp_tools/README.md)에 있다.
 
 ## 검증 결과
 

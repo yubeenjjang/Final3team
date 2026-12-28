@@ -24,4 +24,4 @@ PYTHONPATH=backend python -m pytest backend/tests/agents -q --tb=short
 
 ## 판정 범위
 
-5ace75da 원형의 Agent 회귀는 전체 통과했다. [0e5950db의 DB·워커 129건](Healing_0e5950d_교차검증.md)은 이전 커밋에서 수행한 별도 실행이다. 이번에 DB 묶음을 재실행한 것처럼 표시하지 않는다. main 병합·운영 배포, 실제 모델·실부하 복구 효과, 최종 JBB 실제 모델 재시험 완료를 뜻하지 않는다.
+5ace75da 원형의 Agent 회귀는 전체 통과했다. [0e5950db의 DB·워커 129건](../healing-integration/Healing_0e5950d_교차검증.md)은 이전 커밋에서 수행한 별도 실행이다. 이번에 DB 묶음을 재실행한 것처럼 표시하지 않는다. main 병합·운영 배포, 실제 모델·실부하 복구 효과, 최종 JBB 실제 모델 재시험 완료를 뜻하지 않는다.

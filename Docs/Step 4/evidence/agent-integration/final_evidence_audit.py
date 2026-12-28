@@ -20,7 +20,7 @@ BEFORE_CLEANUP = "a3b49ec4910f0ec4472787a06f6099a7d9ada5a2"
 DOCS = [REPORT,
         Path("backend/agents/mcp_tools/README.md"),
         Path("Docs/Step 4/evidence/agent-integration/Agent_제출전_통합점검_2026-12-23.md"),
-        Path("Docs/Step 4/evidence/Auto-Healing_구현_결과서_이력보존_2026-12-23.md")]
+        Path("Docs/Step 4/evidence/healing-history/Auto-Healing_구현_결과서_이력보존_2026-12-23.md")]
 
 
 def git(*args):
@@ -104,7 +104,7 @@ def audit():
                         "code": run["repo_commit"], "done": run["done"],
                         "calls": ledger["calls"], "estimated_usd": str(ledger["usd"])})
 
-    mcp_root = "Docs/Step 4/evidence/agent-integration/"
+    mcp_root = "Docs/Step 4/evidence/mcp/"
     mcp = load(mcp_root + "MCP_HTTP_실제모델_날씨_비교_2026-12-21_대조.json")
     queue = load(mcp_root + "MCP_main_c80e4b06_A06큐_연속검증_2026-12-22.json")
     report = (ROOT / REPORT).read_text(encoding="utf-8")
