@@ -209,6 +209,7 @@ JailbreakBench(JBB)는 LLM 탈옥 시험용 공개 데이터다. JBB 원본 200�
 | B.2 잠금 점검, 공개 서버와 같은 설정의 로컬 서비스 | tk `50169c8`로 빌드한 이미지 | 통합(HTTP) | 통과(관리자 API 33경로 × 2역할) (주4) | `Docs/Step 4/evidence/prod_lockdown/` |
 | 워커 읽기 전용 파일시스템 (부록 B-10) | tk `3924b72`(= `main` `5f2a24a` 병합) + compose 수정본으로 빌드한 이미지 | 통합(HTTP, 모델 키 없음) | 통과: 코드·홈 폴더 쓰기 거부, `/tmp`만 쓰기 가능 (주5) | `Docs/Step 4/evidence/worker_readonly/` |
 | B.2 잠금 점검, 실제 공개 서버 | AWS 배포본(`main` `7b5af011`, R06 전달) | 통합(HTTP) | 통과(12/24, 관리자 API 33경로 × 2역할). 서버 안 설정값(B.2-1·3·6)은 R06이 확인 | `Docs/Step 4/evidence/prod_lockdown/` |
+| B.2 잠금 점검, 12/25 공개 서버 재점검 | `main` `9f10bed1` 배포본 | 통합(HTTP) | 2·4·5번 통과. 컨테이너 설정값 1·3·6번은 확인 대기 | [점검 증빙](evidence/prod_lockdown/README.md) |
 
 
 표의 주:

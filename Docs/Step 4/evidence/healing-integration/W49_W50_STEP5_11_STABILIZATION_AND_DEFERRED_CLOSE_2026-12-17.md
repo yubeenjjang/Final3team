@@ -22,9 +22,9 @@
 
 ## 3. 변경 파일 (STEP 5-11 선별 커밋 대상)
 
-- [`backend/api/healing/validation.py`](../../../backend/api/healing/validation.py)
-- [`backend/api/jobs/healing_worker.py`](../../../backend/api/jobs/healing_worker.py)
-- [`backend/tests/healing/test_w49_w50_step5_11_stabilization_and_deferred_close.py`](../../../backend/tests/healing/test_w49_w50_step5_11_stabilization_and_deferred_close.py) (신규)
+- [`backend/api/healing/validation.py`](../../../../backend/api/healing/validation.py)
+- [`backend/api/jobs/healing_worker.py`](../../../../backend/api/jobs/healing_worker.py)
+- [`backend/tests/healing/test_w49_w50_step5_11_stabilization_and_deferred_close.py`](../../../../backend/tests/healing/test_w49_w50_step5_11_stabilization_and_deferred_close.py) (신규)
 - [`Docs/Step 4/evidence/W49_W50_STEP5_11_STABILIZATION_AND_DEFERRED_CLOSE_2026-12-17.md`](W49_W50_STEP5_11_STABILIZATION_AND_DEFERRED_CLOSE_2026-12-17.md) (본 문서)
 - *(STEP 5-10 미커밋 `w106_route_fault_probe.py` 병합 후보는 커밋에서 제외하고 워킹 트리에 보존)*
 
