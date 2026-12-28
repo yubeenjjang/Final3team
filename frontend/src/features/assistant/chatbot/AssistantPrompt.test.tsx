@@ -117,7 +117,7 @@ describe("F9 assistant flow", () => {
     fireEvent.click(send);
     const [, request] = fetchApi.mock.calls[0];
     expect(JSON.parse(String(request?.body))).toMatchObject({
-      message: "선택한 축제에서 귀가하는 경로를 알려줘.",
+      message: "선택한 축제에서 서울역까지 귀가하는 경로를 알려줘.",
       context: { festival_id: festival.festival_id, destination: { type: "place", query: "서울역" } },
     });
   });
@@ -270,6 +270,36 @@ describe("F9 assistant flow", () => {
     cleanup();
     await openReturnPage();
     expect(screen.getByLabelText("도착지")).toHaveValue("");
+    expect(returnRequests()).toHaveLength(1);
+  });
+
+  it("looks up the handed-off destination once when the direct route action is selected", async () => {
+    window.history.replaceState(null, "", `/assistant?festival_id=${festival.festival_id}`);
+    reply({ ...run, inferred_destination: "서울역" }, 202);
+    reply({ run_status: "succeeded", answer: "귀가 경로를 확인해 주세요.", route_festival_id: festival.festival_id });
+    const assistant = renderNavigableAssistant();
+    submit("서울역까지 귀가 경로 알려줘");
+    await advance(1000);
+
+    fireEvent.click(screen.getByRole("link", { name: "귀가 경로 바로 조회" }));
+    expect(new URLSearchParams(window.location.search).get("lookup")).toBe("1");
+    expect(window.location.search).not.toContain(encodeURIComponent("서울역"));
+    expect(JSON.stringify(window.sessionStorage)).not.toContain("서울역");
+    assistant.unmount();
+
+    reply(festival);
+    reply({ route_status: "unavailable", error: { message: "경로를 찾지 못했어요." } });
+    await openReturnPage();
+    expect(returnRequests()).toHaveLength(1);
+    expect(JSON.parse(String(returnRequests()[0][1]?.body))).toMatchObject({
+      festival_id: festival.festival_id,
+      origin: { type: "festival" },
+      destination: { type: "place", query: "서울역" },
+    });
+
+    cleanup();
+    reply(festival);
+    await openReturnPage();
     expect(returnRequests()).toHaveLength(1);
   });
 
