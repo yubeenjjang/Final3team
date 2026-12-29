@@ -1,6 +1,7 @@
 """일회용 PostgreSQL과 모의 A-2. 외부 공급원이나 모델을 호출하지 않습니다."""
 
 import asyncio
+import json
 import os
 import time
 import re
@@ -23,7 +24,7 @@ from api.auth.tokens import issue_access_token
 from api.errors import ApiError
 from api.healing import executor
 from api.main import app
-from api.schemas.healing import DetectionInput, RouteMetricInput
+from api.schemas.healing import CrowdDetectionInput, DetectionInput, RouteMetricInput
 from api.services import healing
 from shared.db import session as sessions
 
@@ -183,6 +184,95 @@ def detect_live(start, refs):
     detection = detection_window(start)
     return healing.record_detection(detection=detection, metric_ids=refs, detected_at=detection.to_at,
                                     detection_rule="p95_ms > 3000 for 30s")
+
+
+@pytest.mark.parametrize("scenario", [None, "DEMO_F1", "DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2"])
+def test_incident_detail_route_recovery_comparison(client, healing_db, make_simulation, scenario):
+    engine, headers, actors = healing_db
+    evidence_path = (
+        Path(__file__).resolve().parents[3]
+        / "Docs/Step 5/evidence/w72/runs/local_71067913/ma04.json"
+    )
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    case = evidence.get(scenario)
+    seed = case or evidence["DEMO_C1"]
+    start = datetime.now(timezone.utc).replace(second=0, microsecond=0) - timedelta(minutes=15)
+    window_size = timedelta(seconds=10)
+    sid, _ = make_simulation(start=start)
+    foreign_sid, _ = make_simulation(start=start)
+    windows = []
+    for index, point in enumerate(seed["windows"]):
+        offered = point["offered_requests"]
+        completed = round(offered * point["valid_rate"])
+        windows.append(RouteMetricInput(
+            window_at=start + index * window_size, phase=point["phase"],
+            p95_ms=point["p95_ms"], offered_requests=offered, accepted_count=offered,
+            valid_completed_count=completed, rejections=offered - completed, timeouts=0, errors=0,
+            unique_route_keys=offered, backend_execution_count=offered, shared_request_count=0,
+            cache_hits=0, is_mock=True,
+        ))
+    fault = [row for row in windows if row.phase == "fault"]
+    recovered = [row for row in windows if row.phase == "after_action"]
+    detection = CrowdDetectionInput(
+        from_at=start, to_at=fault[-1].window_at + window_size,
+        p95_ms=seed["incident_metrics_before"]["p95_ms"], sample_count=3, failures={"connect": 3},
+    )
+    with engine.begin() as db:
+        db.execute(text("UPDATE public.load_simulations SET code_version = 'festival-provider-demo' "
+                        "WHERE simulation_id = :sid"), dict(sid=sid))
+    before = seed["incident_metrics_before"]
+    iid = healing.record_detection(
+        detection=detection, detection_rule="isolated demo fixture", detected_at=detection.to_at,
+        failure_domain="route_upstream" if scenario in {"DEMO_B1", "DEMO_C1"} else "crowd_upstream",
+        simulation_id=sid, test_mode=True, metrics=fault,
+        metrics_baseline={"festival_demo": scenario} if scenario else None, metrics_before=before,
+    )
+    foreign_iid = healing.record_detection(
+        detection=detection, detection_rule="different incident", detected_at=detection.to_at,
+        failure_domain="crowd_upstream", simulation_id=foreign_sid, test_mode=True, metrics=fault,
+    )
+    plan_id, attempt_id = f"rp_{uuid4().hex[:24]}", f"ra_{uuid4().hex[:24]}"
+    validated_at = recovered[-1].window_at + window_size
+    with engine.begin() as db:
+        refs = [f"rqm_{healing.store.add_metric(db, row, sid, iid)}" for row in recovered]
+        foreign = recovered[0].model_copy(update={"p95_ms": 999})
+        foreign_ref = f"rqm_{healing.store.add_metric(db, foreign, foreign_sid, foreign_iid)}"
+        healing.store.add_plan(db, dict(
+            plan_id=plan_id, incident_id=iid, agent_run_id=None, key=plan_id,
+            decided_by="rule_policy", decision="select", action="fallback_provider_switch",
+            rejected_actions="[]", reasons='["test"]', evidence_refs=refs_for(iid),
+            stop_condition="{}", body_hash="a" * 64, submitted_by=actors["operator"],
+            request_id=plan_id, policy_version="test",
+        ))
+        healing.store.add_attempt(db, dict(
+            attempt_id=attempt_id, plan_id=plan_id, incident_id=iid, action="fallback_provider_switch",
+        ), recovered[0].window_at)
+        after = {**seed["incident_metrics_after"], "evidence_refs": [*refs, foreign_ref]}
+        healing.store.add_validation(db, attempt_id, "improved", "improved", after, validated_at, None, None)
+
+    response = client.get(urls(iid)[0], headers=headers())
+    assert response.status_code == 200, response.text
+    detail = response.json()
+    assert detail["detection"]["p95_ms"] == detection.p95_ms
+    assert detail["metrics_before"] == before
+    assert detail["metrics_after"] == after
+
+    comparison = detail["route_recovery_comparison"]
+    if case is None:
+        assert comparison is None
+        return
+    assert comparison["window_seconds"] == 10
+    assert comparison["after_observation_limited"] is True
+    for phase, key in (("fault", "before"), ("after_action", "after")):
+        expected = [row for row in windows if row.phase == phase]
+        assert len(comparison[key]) == len(expected)
+        for actual, original in zip(comparison[key], expected, strict=True):
+            assert datetime.fromisoformat(actual["window_at"]) == original.window_at
+            assert actual["p95_ms"] == original.p95_ms
+            assert actual["valid_route_rate"] == original.valid_completed_count / original.offered_requests
+            assert actual["offered_requests"] == original.offered_requests
+            assert actual["valid_completed_count"] == original.valid_completed_count
+            assert actual["has_latency_samples"] == (original.p95_ms is not None)
 
 
 def test_record_route_metric_is_retry_safe_and_visible_to_a16(client, healing_db, monkeypatch):
