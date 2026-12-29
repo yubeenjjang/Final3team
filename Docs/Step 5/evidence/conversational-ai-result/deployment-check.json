@@ -1,0 +1,14 @@
+{
+  "checked_on": "2026-12-29",
+  "source": "GitHub Actions workflow_dispatch run collection (read only)",
+  "last_successful_cd": {
+    "run_id": 52453446984,
+    "head_sha": "46a775aaf19c02c88aa346357662378de6c1b02d",
+    "created_at": "2026-12-29T05:03:33Z",
+    "conclusion": "success",
+    "url": "https://github.com/yubeenjjang/Final3team/actions/runs/52453446984"
+  },
+  "qa_reported_deployed_at": "2026-12-29 14:07 KST",
+  "code_review_main": "26509538",
+  "live_server_sha_independently_observed": false
+}
