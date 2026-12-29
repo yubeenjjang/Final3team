@@ -1,3 +1,4 @@
+import { rememberRouteQueryTime } from "./routeQueryTime";
 import { apiGet, apiPost } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -462,6 +463,7 @@ export async function submitRoute(
   scenario: MockScenario,
   signal: AbortSignal,
 ): Promise<RouteSubmission> {
+  const requestedAt = new Date().toISOString();
   let responseToken: string | null = null;
   const route = await apiPost<RouteSubmission>(`/routes/${direction}`, body, {
     headers: scenario ? { "X-Mock-Scenario": scenario } : undefined,
@@ -470,6 +472,7 @@ export async function submitRoute(
     signal,
     timeoutMs: 10_000,
   });
+  rememberRouteQueryTime(route.route_request_id, requestedAt);
   if (direction === "return" && route.route_status === "ready" && responseToken) {
     try { storeRouteAccess({ id: route.route_request_id, token: responseToken }); } catch { /* Storage is optional. */ }
   }
