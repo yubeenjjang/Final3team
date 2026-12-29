@@ -71,3 +71,22 @@ it("does not reuse a verified link after the same named festival changes edition
   expect(screen.queryByRole("link")).toBeNull();
   await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2));
 });
+
+it.each([
+  { name: "two festivals", text: weather + "\n\n서울빛초롱축제 날씨\n- 현재 기온: 2도\n- 12시: 3도, 강수 없음" },
+  { name: "two ISO dates", text: weather + "\n2026-12-30 예보\n- 13시: 3도, 강수 없음" },
+  { name: "two Korean dates", text: weather + "\n12월 30일 예보\n- 13시: 3도, 강수 없음" },
+  { name: "two slash dates", text: weather.replace("2026년 12월 29일", "12/29") + "\n12/30 예보\n- 13시: 3도, 강수 없음" },
+  { name: "today and tomorrow", text: weather + "\n오늘과 내일 예보\n- 13시: 3도, 강수 없음" },
+  { name: "unlabelled repeated hour", text: weather + "\n다른 장소 날씨\n- 12시: 3도, 강수 없음" },
+])("keeps ambiguous weather in original order: $name", ({ text }) => {
+  const { container } = render(<AssistantAnswerContent text={text} />);
+  expect(container.textContent).toBe(cleanAnswer(text));
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(container.querySelector("details")).toBeNull();
+  expect(apiGet).not.toHaveBeenCalled();
+});
+it("does not reject the same date repeated in ISO and Korean formats", () => {
+  render(<AssistantAnswerContent text={weather + "\n관측일: 2026-12-29"} />);
+  expect(screen.getByText("시간별 예보 보기")).toBeInTheDocument();
+});

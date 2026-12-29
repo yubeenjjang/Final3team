@@ -33,6 +33,26 @@ function FestivalLink({ name, period }: { name: string; period: string }) {
     aria-label={`${name} 축제 상세 보기`}>축제 상세 보기 →</Link> : null;
 }
 
+// Unstructured answers cannot safely combine multiple places or forecast dates.
+function hasMultipleWeatherDates(text: string): boolean {
+  const dates = new Set<string>();
+  const years = new Set<string>();
+  for (const pattern of [/(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/g,
+    /(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일/g,
+    /()\b(\d{1,2})\/(\d{1,2})\b/g]) {
+    for (const match of text.matchAll(pattern)) {
+      const month = Number(match[2]), day = Number(match[3]);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        dates.add(`${month}-${day}`);
+        if (match[1]) years.add(match[1]);
+      }
+    }
+  }
+  const relativeDays = new Set(text.match(/오늘|내일|모레/g));
+  const dayLabels = new Set([...text.matchAll(/(?<!\d)(\d{1,2})일/g)].map(match => Number(match[1])));
+  return dates.size > 1 || years.size > 1 || relativeDays.size > 1 || dayLabels.size > 1;
+}
+
 export function AssistantAnswerContent({ text }: { text: string }) {
   const cleaned = cleanAnswer(text);
   const lines = cleaned.split("\n");
@@ -40,6 +60,13 @@ export function AssistantAnswerContent({ text }: { text: string }) {
     .filter(item => item.match && Number(item.match[1]) <= 23);
   const current = lines.findIndex(line => /^현재\s*기온\s*[:：]/.test(unbullet(line)));
   const rain = lines.findIndex(line => /^강수량\s*[:：]/.test(unbullet(line)));
+  const currentCount = lines.reduce((count, line) => count + (unbullet(line).match(/현재\s*기온/g)?.length ?? 0), 0);
+  const hours = forecast.map(item => Number(item.match![1]));
+  const ambiguousWeather = currentCount > 1 || hasMultipleWeatherDates(cleaned)
+    || new Set(hours).size !== hours.length;
+  if (/날씨/.test(cleaned) && ambiguousWeather) {
+    return <p className="whitespace-pre-wrap break-words leading-relaxed">{cleaned}</p>;
+  }
   if (/날씨/.test(cleaned) && current >= 0 && forecast.length) {
     const hidden = new Set([current, rain, ...forecast.map(item => item.index)]);
     return <section aria-label="날씨 안내" className="space-y-3">
