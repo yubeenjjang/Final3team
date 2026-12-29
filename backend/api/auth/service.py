@@ -1,3 +1,4 @@
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
@@ -9,7 +10,6 @@ from ulid import ULID
 
 from api.auth.state import (
     AuthStateUnavailable,
-    auth_check_unavailable,
     get_auth_state,
     refresh_in_progress,
     refresh_lock,
@@ -28,6 +28,7 @@ from api.schemas.auth import LoginRequest, SignupRequest
 from shared.db.session import service_db_session
 
 _KST = timezone(timedelta(hours=9))
+_logger = logging.getLogger(__name__)
 
 
 def _email_taken() -> ApiError:
@@ -191,10 +192,10 @@ def logout(claims: AccessClaims, refresh_token: str) -> None:
         if updated.scalar_one_or_none() is None:
             raise _refresh_invalid()
 
-    # Refresh를 먼저 커밋합니다. 상태 저장소 장애 뒤 같은 요청을 재시도할 수 있습니다.
+    # Refresh를 먼저 커밋합니다. Access 폐기 기록은 Redis에 쓰기 전에 메모리에 남습니다.
     ttl = claims.expires_at - int(datetime.now(timezone.utc).timestamp())
     if ttl > 0:
         try:
             get_auth_state().revoke(claims.jti, ttl)
         except AuthStateUnavailable:
-            raise auth_check_unavailable() from None
+            _logger.warning("Logged out while the token revocation store was unavailable.")
