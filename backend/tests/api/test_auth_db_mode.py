@@ -10,6 +10,8 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+from redis import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
@@ -228,7 +230,8 @@ def use_user_dependency(monkeypatch, user_id, role="user"):
     monkeypatch.setattr(service, "account_is_active", lambda caller: caller == user_id)
 
 
-def test_db_logout_revokes_owned_refresh_and_access(client, db_mode, monkeypatch):
+@pytest.mark.parametrize("redis_failure", [None, "write", "read_and_write"])
+def test_db_logout_revokes_owned_refresh_and_access(client, db_mode, monkeypatch, caplog, redis_failure):
     user_id = uuid4()
     now = datetime.now(timezone.utc)
     header = {"Authorization": f"Bearer {tokens.issue_access_token(user_id, 'user', now, 1800)}"}
@@ -239,22 +242,57 @@ def test_db_logout_revokes_owned_refresh_and_access(client, db_mode, monkeypatch
         db.scalar.return_value = "active"
     missing.execute.return_value.scalar_one_or_none.return_value = None
     write.execute.return_value.scalar_one_or_none.return_value = "rt_0123456789"
-    committed = use_db_calls(monkeypatch, missing, write, write)
+    committed = use_db_calls(monkeypatch, missing, write)
+    auth_state = db_mode
+    if redis_failure:
+        redis = Mock(spec=Redis)
+        if redis_failure == "read_and_write":
+            redis.exists.side_effect = RedisConnectionError("Redis read failed")
+        else:
+            redis.exists.return_value = 0
+
+        def fail_write(*args, **kwargs):
+            assert committed == [write]
+            raise RedisConnectionError("Redis write failed")
+
+        redis.set.side_effect = fail_write
+        monkeypatch.setattr(Redis, "from_url", Mock(return_value=redis))
+        auth_state = state.RedisAuthState("redis://localhost/0")
+        monkeypatch.setattr(state, "_auth_state", auth_state)
 
     unknown = client.post(f"{AUTH}/logout", headers=header, json={"refresh_token": "other"})
-    assert unknown.status_code == 401 and not db_mode.is_revoked(claims.jti)
-    with monkeypatch.context() as failure:
-        failure.setattr(db_mode, "revoke", Mock(side_effect=state.AuthStateUnavailable()))
-        unavailable = client.post(f"{AUTH}/logout", headers=header, json={"refresh_token": "owned"})
-        assert unavailable.status_code == 503 and unavailable.json()["error"]["code"] == "AUTH_CHECK_UNAVAILABLE"
-        assert committed == [write]
+    assert unknown.status_code == 401 and unknown.json()["error"]["code"] == "REFRESH_INVALID"
+    assert committed == []
+    if redis_failure:
+        redis.set.assert_not_called()
+
     response = client.post(f"{AUTH}/logout", headers=header, json={"refresh_token": "owned"})
     assert response.status_code == 204 and not response.content and "X-Mock" not in response.headers
-    assert committed == [write, write]
+    assert committed == [write]
     assert write.execute.call_args.args[1]["user_id"] == user_id
     assert write.execute.call_args.args[1]["digest"] == tokens.refresh_hash("owned")
-    assert db_mode.is_revoked(claims.jti)
+    assert auth_state.is_revoked(claims.jti)
     assert client.post(f"{AUTH}/logout", headers=header, json={"refresh_token": "owned"}).status_code == 401
+    warnings = [record.getMessage() for record in caplog.records if record.name == service.__name__]
+    assert warnings == (["Logged out while the token revocation store was unavailable."] if redis_failure else [])
+
+
+def test_db_logout_during_outage_still_requires_valid_access(client, db_mode, monkeypatch):
+    now = datetime.now(timezone.utc)
+    user_id = uuid4()
+    valid = tokens.issue_access_token(user_id, "user", now, 1800)
+    expired = tokens.issue_access_token(user_id, "user", now - timedelta(hours=1), 1800)
+    monkeypatch.setattr(db_mode, "is_revoked", Mock(side_effect=state.AuthStateUnavailable()))
+    monkeypatch.setattr(service, "account_is_active", Mock(return_value=False))
+    logout = Mock()
+    monkeypatch.setattr(service, "logout", logout)
+
+    for access in (valid[:-6] + "broken", expired, valid):
+        response = client.post(f"{AUTH}/logout", headers={"Authorization": f"Bearer {access}"},
+                               json={"refresh_token": "owned"})
+        assert response.status_code == 401
+    service.account_is_active.assert_called_once_with(user_id)
+    logout.assert_not_called()
 
 
 def test_login_limit_is_per_ip_and_resets_each_minute(client, db_mode, monkeypatch):
@@ -281,7 +319,7 @@ def test_login_limit_is_per_ip_and_resets_each_minute(client, db_mode, monkeypat
     assert client.post(f"{AUTH}/login", json=LOGIN).status_code == 401
 
 
-def test_state_outage_allows_only_protected_reads_and_uses_database_role(db_mode, monkeypatch, client):
+def test_state_outage_blocks_other_writes_and_admin_and_uses_database_role(db_mode, monkeypatch, client):
     user_id = uuid4()
     use_user_dependency(monkeypatch, user_id, role="operator")
     header = {"Authorization": f"Bearer {tokens.issue_access_token(user_id, 'admin', datetime.now(timezone.utc), 1800)}"}
@@ -295,6 +333,10 @@ def test_state_outage_allows_only_protected_reads_and_uses_database_role(db_mode
         return user.role if user else None
 
     @test_app.post("/write")
+    @test_app.post(f"{AUTH}/logout-copy")
+    @test_app.post(f"{AUTH}/logout/details")
+    @test_app.post(f"{AUTH}/logout/")
+    @test_app.delete(f"{AUTH}/logout")
     async def write(db: Annotated[AsyncSession, Depends(deps.get_user_db)]):
         return True
 
@@ -305,8 +347,10 @@ def test_state_outage_allows_only_protected_reads_and_uses_database_role(db_mode
     with TestClient(test_app) as test_client:
         assert test_client.get("/read", headers=header).json() == "operator"
         assert test_client.get("/read").json() is None
-        for response in (test_client.post("/write", headers=header),
-                         test_client.get("/api/v1/admin/read", headers=header)):
+        for method, path in (("POST", "/write"), ("POST", f"{AUTH}/logout-copy"),
+                             ("POST", f"{AUTH}/logout/details"), ("POST", f"{AUTH}/logout/"),
+                             ("DELETE", f"{AUTH}/logout"), ("GET", "/api/v1/admin/read")):
+            response = test_client.request(method, path, headers=header)
             assert response.status_code == 503 and response.json()["code"] == "AUTH_CHECK_UNAVAILABLE"
         monkeypatch.setattr(db_mode, "is_revoked", Mock(return_value=False))
         assert test_client.get("/api/v1/admin/read", headers=header).status_code == 403

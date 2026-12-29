@@ -30,6 +30,7 @@
 
 AI 보안 가드레일과 운영 제한 검증 증빙입니다.
 
+- [design-history](guardrails/design-history/) — 최종 정리 전 가드레일 설계서 v0.7.30 전문(시험 경과·변경 이력)
 - [jbb](guardrails/jbb/) — JBB 시험과 지시문 검증
 - [prod_lockdown](guardrails/prod_lockdown/) — 운영 환경 제한 설정과 검증 결과
 - [w72_model_regression](guardrails/w72_model_regression/) — W72 실제 모델 회귀 시험
