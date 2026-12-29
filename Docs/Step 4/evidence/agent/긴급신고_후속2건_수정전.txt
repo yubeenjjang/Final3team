@@ -1,0 +1,130 @@
+/home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FFFFFFFF                                                                 [100%]
+=================================== FAILURES ===================================
+_ test_followup_existence_question_and_venue_emergency[\uc81c\uac00 \ub2e4\uccd0\uc11c \uc624\ub798 \ubabb \uac77\ub294\ub370 \uc2e4\ub0b4 \ucd95\uc81c \uc788\ub098\uc694-None-legacy-true] _
+backend/tests/agents/test_emergency_report_priority.py:208: in test_followup_existence_question_and_venue_emergency
+    assert emergency_notice(message) is None
+E   AssertionError: assert '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' is None
+E    +  where '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' = emergency_notice('제가 다쳐서 오래 못 걷는데 실내 축제 있나요')
+_ test_followup_existence_question_and_venue_emergency[\uc81c\uac00 \ub2e4\uccd0\uc11c \uc624\ub798 \ubabb \uac77\ub294\ub370 \uc2e4\ub0b4 \ucd95\uc81c \uc788\ub098\uc694-None-legacy-false] _
+backend/tests/agents/test_emergency_report_priority.py:208: in test_followup_existence_question_and_venue_emergency
+    assert emergency_notice(message) is None
+E   AssertionError: assert '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' is None
+E    +  where '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' = emergency_notice('제가 다쳐서 오래 못 걷는데 실내 축제 있나요')
+_ test_followup_existence_question_and_venue_emergency[\uc81c\uac00 \ub2e4\uccd0\uc11c \uc624\ub798 \ubabb \uac77\ub294\ub370 \uc2e4\ub0b4 \ucd95\uc81c \uc788\ub098\uc694-None-supervisor-true] _
+backend/tests/agents/test_emergency_report_priority.py:208: in test_followup_existence_question_and_venue_emergency
+    assert emergency_notice(message) is None
+E   AssertionError: assert '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' is None
+E    +  where '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' = emergency_notice('제가 다쳐서 오래 못 걷는데 실내 축제 있나요')
+_ test_followup_existence_question_and_venue_emergency[\uc81c\uac00 \ub2e4\uccd0\uc11c \uc624\ub798 \ubabb \uac77\ub294\ub370 \uc2e4\ub0b4 \ucd95\uc81c \uc788\ub098\uc694-None-supervisor-false] _
+backend/tests/agents/test_emergency_report_priority.py:208: in test_followup_existence_question_and_venue_emergency
+    assert emergency_notice(message) is None
+E   AssertionError: assert '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' is None
+E    +  where '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' = emergency_notice('제가 다쳐서 오래 못 걷는데 실내 축제 있나요')
+_ test_followup_existence_question_and_venue_emergency[\ucd95\uc81c\uc7a5\uc5d0\uc11c \uce5c\uad6c\uac00 \uc4f0\ub7ec\uc84c\uc5b4\uc694 \uadfc\ucc98 \uc758\ubb34\uc2e4 \uc54c\ub824\uc918-119-legacy-true] _
+backend/tests/agents/test_emergency_report_priority.py:202: in test_followup_existence_question_and_venue_emergency
+    result = runner.run(job(message), Mock())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/api/jobs/assistant_runner.py:152: in run
+    return run_with_knowledge(job, step, self._festival)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/rag/assistant_chat.py:321: in run_with_knowledge
+    return festival.run(job, step)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1176: in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1180: in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1241: in _execute_mock_call
+    raise effect
+E   AssertionError: no model for a collapse
+_ test_followup_existence_question_and_venue_emergency[\ucd95\uc81c\uc7a5\uc5d0\uc11c \uce5c\uad6c\uac00 \uc4f0\ub7ec\uc84c\uc5b4\uc694 \uadfc\ucc98 \uc758\ubb34\uc2e4 \uc54c\ub824\uc918-119-legacy-false] _
+backend/tests/agents/test_emergency_report_priority.py:202: in test_followup_existence_question_and_venue_emergency
+    result = runner.run(job(message), Mock())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/api/jobs/assistant_runner.py:152: in run
+    return run_with_knowledge(job, step, self._festival)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/rag/assistant_chat.py:285: in run_with_knowledge
+    return festival.run(job, step)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1176: in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1180: in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1241: in _execute_mock_call
+    raise effect
+E   AssertionError: no model for a collapse
+_ test_followup_existence_question_and_venue_emergency[\ucd95\uc81c\uc7a5\uc5d0\uc11c \uce5c\uad6c\uac00 \uc4f0\ub7ec\uc84c\uc5b4\uc694 \uadfc\ucc98 \uc758\ubb34\uc2e4 \uc54c\ub824\uc918-119-supervisor-true] _
+backend/tests/agents/test_emergency_report_priority.py:202: in test_followup_existence_question_and_venue_emergency
+    result = runner.run(job(message), Mock())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/supervisor_runner.py:29: in run
+    return run_with_knowledge(job, step, _Dispatch(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/rag/assistant_chat.py:321: in run_with_knowledge
+    return festival.run(job, step)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/supervisor_runner.py:82: in run
+    return self.owner._dispatch(job, step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/supervisor_runner.py:42: in _dispatch
+    return self.festival.run(job, step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1176: in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1180: in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1241: in _execute_mock_call
+    raise effect
+E   AssertionError: no model for a collapse
+_ test_followup_existence_question_and_venue_emergency[\ucd95\uc81c\uc7a5\uc5d0\uc11c \uce5c\uad6c\uac00 \uc4f0\ub7ec\uc84c\uc5b4\uc694 \uadfc\ucc98 \uc758\ubb34\uc2e4 \uc54c\ub824\uc918-119-supervisor-false] _
+backend/tests/agents/test_emergency_report_priority.py:202: in test_followup_existence_question_and_venue_emergency
+    result = runner.run(job(message), Mock())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/supervisor_runner.py:29: in run
+    return run_with_knowledge(job, step, _Dispatch(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/rag/assistant_chat.py:285: in run_with_knowledge
+    return festival.run(job, step)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/supervisor_runner.py:82: in run
+    return self.owner._dispatch(job, step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/agents/supervisor_runner.py:42: in _dispatch
+    return self.festival.run(job, step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1176: in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1180: in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/dy/.local/share/uv/python/cpython-3.14.8-linux-x86_64-gnu/lib/python3.14/unittest/mock.py:1241: in _execute_mock_call
+    raise effect
+E   AssertionError: no model for a collapse
+=============================== warnings summary ===============================
+../../../../../../../../home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_followup_existence_question_and_venue_emergency[\uc81c\uac00 \ub2e4\uccd0\uc11c \uc624\ub798 \ubabb \uac77\ub294\ub370 \uc2e4\ub0b4 \ucd95\uc81c \uc788\ub098\uc694-None-legacy-true]
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_followup_existence_question_and_venue_emergency[\uc81c\uac00 \ub2e4\uccd0\uc11c \uc624\ub798 \ubabb \uac77\ub294\ub370 \uc2e4\ub0b4 \ucd95\uc81c \uc788\ub098\uc694-None-legacy-false]
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_followup_existence_question_and_venue_emergency[\uc81c\uac00 \ub2e4\uccd0\uc11c \uc624\ub798 \ubabb \uac77\ub294\ub370 \uc2e4\ub0b4 \ucd95\uc81c \uc788\ub098\uc694-None-supervisor-true]
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_followup_existence_question_and_venue_emergency[\uc81c\uac00 \ub2e4\uccd0\uc11c \uc624\ub798 \ubabb \uac77\ub294\ub370 \uc2e4\ub0b4 \ucd95\uc81c \uc788\ub098\uc694-None-supervisor-false]
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_followup_existence_question_and_venue_emergency[\ucd95\uc81c\uc7a5\uc5d0\uc11c \uce5c\uad6c\uac00 \uc4f0\ub7ec\uc84c\uc5b4\uc694 \uadfc\ucc98 \uc758\ubb34\uc2e4 \uc54c\ub824\uc918-119-legacy-true]
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_followup_existence_question_and_venue_emergency[\ucd95\uc81c\uc7a5\uc5d0\uc11c \uce5c\uad6c\uac00 \uc4f0\ub7ec\uc84c\uc5b4\uc694 \uadfc\ucc98 \uc758\ubb34\uc2e4 \uc54c\ub824\uc918-119-legacy-false]
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_followup_existence_question_and_venue_emergency[\ucd95\uc81c\uc7a5\uc5d0\uc11c \uce5c\uad6c\uac00 \uc4f0\ub7ec\uc84c\uc5b4\uc694 \uadfc\ucc98 \uc758\ubb34\uc2e4 \uc54c\ub824\uc918-119-supervisor-true]
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_followup_existence_question_and_venue_emergency[\ucd95\uc81c\uc7a5\uc5d0\uc11c \uce5c\uad6c\uac00 \uc4f0\ub7ec\uc84c\uc5b4\uc694 \uadfc\ucc98 \uc758\ubb34\uc2e4 \uc54c\ub824\uc918-119-supervisor-false]
+8 failed, 130 deselected, 1 warning in 3.41s

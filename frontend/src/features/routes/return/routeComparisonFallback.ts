@@ -8,6 +8,13 @@ const INSUFFICIENT: Record<RoutePreference, string> = {
   accessible: "이동 편의 정보를 확인할 수 없어 추천을 보류했어요.",
 };
 
+const NEARBY_HOLD_REASON = new Map([
+  ["conflicting_auxiliary_evidence", "주변 인파와 지하철 혼잡 정보가 서로 달라 추천하기 어려워요."],
+  ["all_congested", "혼잡도를 확인한 비교 경로가 모두 혼잡해요."],
+  ["insufficient_observed_facilities", "혼잡도를 비교할 수 있는 서로 다른 승하차 시설이 부족해요."],
+  ["same_area", "확인된 승하차 시설의 관측 구역이 겹쳐 혼잡도를 비교하기 어려워요."],
+]);
+
 export function crowdUnavailableReason(reason?: string | null): string {
   switch (reason) {
     case "missing_access_walk":
@@ -166,12 +173,8 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
       );
       const withholdReason =
         server?.reason ||
-        (nearby.reason === "conflicting_auxiliary_evidence"
-          ? "주변 인파와 지하철 혼잡 정보가 서로 달라 추천하기 어려워요."
-          : null) ||
-        (nearby.reason === "all_congested"
-          ? "주변이 대부분 혼잡해요."
-          : nearby.status === "tied" || nearby.reason === "same_level_shorter_route" || nearby.reason === "same_level_same_duration"
+        NEARBY_HOLD_REASON.get(nearby.reason ?? "") ||
+        (nearby.status === "tied" || nearby.reason === "same_level_shorter_route" || nearby.reason === "same_level_same_duration"
             ? "혼잡도 차이가 크지 않아요."
             : nearby.reason === "insufficient_connected_facilities"
               ? hasQuieterDetour
@@ -180,12 +183,14 @@ export function recommendationForRoute(route: ReadyRoute, preference: RoutePrefe
                   ? "우회 시간 조건(15분·30% 이내)을 충족하는 비교 경로가 없어요."
                   : "실제로 도보·대중교통이 연결된 비교 경로가 부족해요."
               : nearby.reason && [
-                  "insufficient_areas", "insufficient_observed_facilities", "same_area",
+                  "insufficient_areas",
                   "no_nearby_facilities", "unsupported_region", "real_provider_unavailable",
                   "nearby_timeout", "nearby_lookup_failed", "insufficient_sync_time", "decision_expired",
                 ].includes(nearby.reason)
                 ? "주변 실시간 혼잡 관측 정보가 부족해 비교하기 어려워요."
-                : "혼잡 정보를 확인하기 어려워요.");
+                : !nearby.reason && nearby.mostly_congested === true
+                  ? "주변이 대부분 혼잡해요."
+                  : "혼잡 정보를 확인하기 어려워요.");
       return { status: "insufficient", candidate_id: null,
         reason: !server?.reason && nearby.historical_notice
           ? `${withholdReason} ${nearby.historical_notice}` : withholdReason };
