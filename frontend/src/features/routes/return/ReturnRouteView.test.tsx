@@ -1,3 +1,4 @@
+import { clearAssistantRouteLabels, rememberAssistantRouteLabels } from "./assistantRouteLabels";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetMockDataDetected } from "@/lib/api/client";
@@ -64,6 +65,7 @@ describe("crowd followup polling", () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", fetchApi);
     vi.stubEnv("NEXT_PUBLIC_API_BASE", "http://localhost:8000/api/v1");
+    clearAssistantRouteLabels();
     window.sessionStorage.clear();
     fetchApi.mockReset();
     storeRouteAccess(ACCESS);
@@ -132,6 +134,7 @@ async function openAccessibleRecommendation(candidate: RouteCandidate) {
 describe("F8 return route flow", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/");
+    clearAssistantRouteLabels();
     window.sessionStorage.clear();
     vi.useFakeTimers();
     vi.stubGlobal("fetch", fetchApi);
@@ -160,6 +163,7 @@ describe("F8 return route flow", () => {
     expect(time).toHaveAttribute("datetime", "2026-12-29T01:20:00.000Z");
     expect(time).toHaveTextContent("한국 시간");
     view.unmount();
+    clearAssistantRouteLabels();
     window.sessionStorage.clear();
     storeRouteAccess(ACCESS);
     vi.advanceTimersByTime(300_000);
@@ -177,6 +181,17 @@ describe("F8 return route flow", () => {
     await flush();
     expect(within(screen.getByRole("region", { name: "경로 조회 시각" })).getByText(/10:20:00/))
       .toHaveAttribute("datetime", ROUTE.queried_at);
+  });
+
+  it.each([false, true])("displays assistant labels only for missing server names (server names=%s)", async (serverNames) => {
+    rememberAssistantRouteLabels({ routeId: ACCESS.id, originName: "선택 축제명", destinationName: "입력 목적지" });
+    storeRouteAccess(ACCESS);
+    reply({ ...ROUTE, origin: serverNames ? { name: "서버 출발명" } : {}, destination: serverNames ? { label: "서버 도착명" } : {} });
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+    expect(screen.getAllByText(serverNames ? "서버 출발명" : "선택 축제명").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(serverNames ? "서버 도착명" : "입력 목적지").length).toBeGreaterThan(0);
+    if (serverNames) { expect(screen.queryByText("선택 축제명")).toBeNull(); expect(screen.queryByText("입력 목적지")).toBeNull(); }
   });
 
   it("prefills the festival and renders the 38-minute result after polling", async () => {
@@ -1002,6 +1017,7 @@ describe("F8 return route flow", () => {
 describe("Kakao selected bus reference", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/");
+    clearAssistantRouteLabels();
     window.sessionStorage.clear();
     vi.useFakeTimers();
     vi.stubGlobal("fetch", fetchApi);

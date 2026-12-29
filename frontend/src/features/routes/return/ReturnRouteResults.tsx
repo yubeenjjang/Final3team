@@ -1,3 +1,4 @@
+import { readAssistantRouteLabels, withAssistantRouteLabels } from "./assistantRouteLabels";
 import { RouteQueryTime } from "./RouteQueryTime";
 import { SubwayProfile } from "./SubwayProfile";
 import { useEffect, useState } from "react";
@@ -542,7 +543,8 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
   fromLink: boolean;
 }) {
   const [crowdFollowup, setCrowdFollowup] = useState<Partial<ReadyRoute>>({});
-  const route = { ...initialRoute, ...crowdFollowup };
+  const [assistantLabels] = useState(() => readAssistantRouteLabels(initialRoute.route_request_id));
+  const route = withAssistantRouteLabels({ ...initialRoute, ...crowdFollowup }, assistantLabels);
   useEffect(() => {
     setCrowdFollowup({});
     if (initialRoute.crowd_status !== "pending" || initialRoute.is_mock) return;

@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberAssistantRouteLabels, type AssistantRouteLabels } from "@/features/routes/return/assistantRouteLabels";
 import { AssistantAnswerContent } from "./AssistantAnswerContent";
 
 import Link from "next/link";
@@ -78,7 +79,7 @@ export function AssistantHub() {
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
   const routeRequestId = useRef<string | undefined>(undefined);
-  const [returnAction, setReturnAction] = useState<{ href: string; destination?: string; autoRequest?: { id: string; festivalId: string; destination: string } }>();
+  const [returnAction, setReturnAction] = useState<{ href: string; destination?: string; routeLabels?: AssistantRouteLabels; autoRequest?: { id: string; festivalId: string; destination: string; originName?: string } }>();
   const nextTurnId = useRef(0);
   const composer = useRef<HTMLFormElement | null>(null);
   const pendingReply = useRef<HTMLDivElement | null>(null);
@@ -140,6 +141,7 @@ export function AssistantHub() {
       conversationAccess.current = answer.conversation;
       const nextRouteId = answer.routeRequestId ?? answer.route?.id;
       const returnDestination = routeContext?.destination?.query ?? answer.inferredDestination;
+      const originName = selectedFestival?.festival_id === (answer.routeFestivalId ?? festivalId) ? selectedFestival?.name : undefined;
       const changedRoute = nextRouteId && nextRouteId !== routeRequestId.current;
       if (returnDestination || nextRouteId) {
         routeRequestId.current = nextRouteId;
@@ -147,7 +149,14 @@ export function AssistantHub() {
       if (answer.route) {
         try {
           storeRouteAccess(answer.route);
-          setReturnAction({ href: `/routes/return?${new URLSearchParams({ id: answer.route.id })}` });
+          const routeId = answer.route.id;
+          setReturnAction(previous => {
+            const saved = previous?.routeLabels?.routeId === routeId ? previous.routeLabels : undefined;
+            return { href: `/routes/return?${new URLSearchParams({ id: routeId })}`, routeLabels: {
+              routeId, originName: originName ?? saved?.originName,
+              destinationName: returnDestination ?? saved?.destinationName,
+            } };
+          });
         } catch {
           setReturnAction(undefined);
         }
@@ -156,7 +165,7 @@ export function AssistantHub() {
         const returnFestival = answer.routeFestivalId ?? festivalId;
         if (returnFestival) params.set("festivalId", returnFestival);
         const autoRequest = returnFestival
-          ? { id: createRouteRequestId(), festivalId: returnFestival, destination: returnDestination }
+          ? { id: createRouteRequestId(), festivalId: returnFestival, destination: returnDestination, originName }
           : undefined;
         setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination, autoRequest });
       } else if (changedRoute) {
@@ -315,9 +324,10 @@ export function AssistantHub() {
                 <Link
                   href={returnAction?.href ?? "/routes/return"}
                   onClick={(event) => {
+                    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    if (returnAction?.routeLabels) rememberAssistantRouteLabels(returnAction.routeLabels);
                     const request = returnAction?.autoRequest;
-                    if (!request || !returnAction || event.defaultPrevented ||
-                        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    if (!request || !returnAction) return;
                     try {
                       rememberAssistantReturn(request);
                     } catch {

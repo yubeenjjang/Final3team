@@ -1,3 +1,4 @@
+import { clearAssistantRouteLabels, readAssistantRouteLabels } from "@/features/routes/return/assistantRouteLabels";
 import { readAssistantReturn } from "@/features/routes/return/returnRouteNavigation";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +22,7 @@ function submit(message: string) {
 describe("AssistantHub conversation", () => {
   afterEach(() => {
     cleanup();
+    clearAssistantRouteLabels();
     ask.mockReset();
     push.mockReset();
     window.sessionStorage.clear();
@@ -104,4 +106,25 @@ describe("AssistantHub conversation", () => {
     expect(url.href).not.toContain(encodeURIComponent("서울역"));
   });
 
+});
+
+vi.mock("@/features/routes/return/FestivalPicker", () => ({
+  FestivalPicker: ({ onChange }: { onChange: (festival: { festival_id: string; name: string; venue_name: string; lat: number; lng: number }) => void }) =>
+    <button onClick={() => onChange({ festival_id: "fst_test01", name: "선택 축제명", venue_name: "축제 광장", lat: 37, lng: 127 })}>선택용 축제</button>,
+}));
+it("hands off the selected festival and typed destination only for the returned route", async () => {
+  ask.mockResolvedValueOnce({ text: "귀가 경로입니다.", conversation: { id: "cv_test01", accessToken: "fixture" },
+    route: { id: "rr_test01", token: "fixture" }, routeFestivalId: "fst_test01" });
+  render(<AssistantHub />);
+  fireEvent.click(screen.getByRole("button", { name: /출발 축제와 목적지를 넣어/ }));
+  fireEvent.click(screen.getByRole("button", { name: "선택용 축제" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "귀가 목적지" }), { target: { value: "강남역" } });
+  submit("귀가 경로 알려줘");
+  await screen.findByText("귀가 경로입니다.");
+  const link = screen.getByRole("link", { name: "귀가 보기" });
+  expect(link).toHaveAttribute("href", "/routes/return?id=rr_test01");
+  fireEvent.click(link);
+  expect(readAssistantRouteLabels("rr_test01")).toEqual({ routeId: "rr_test01", originName: "선택 축제명", destinationName: "강남역" });
+  expect(readAssistantRouteLabels("rr_other")).toBeUndefined();
+  cleanup(); clearAssistantRouteLabels(); ask.mockReset();
 });
