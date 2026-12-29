@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { CalendarDays, MapPin } from "lucide-react";
-import { FestivalImageCredit } from "@/components/FestivalImageCredit";
 import { FestivalImagePlaceholder } from "@/components/FestivalImagePlaceholder";
 import { FavoriteButton } from "@/features/favorites/FavoriteButton";
 import type { FestivalListItem } from "./api";
@@ -68,7 +67,6 @@ export function FestivalCard({
             <h2 className="truncate text-[12px] font-black leading-tight">{item.name}</h2>
           </div>
         </div>
-        {imageSrc && <FestivalImageCredit credit={item.image_credit} />}
         <div className="space-y-1 px-2.5 py-2 text-ink">
           <div className="flex items-center gap-1 text-[9px] font-semibold">
             <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />

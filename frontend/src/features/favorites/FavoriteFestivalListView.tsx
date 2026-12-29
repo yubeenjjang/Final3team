@@ -93,7 +93,7 @@ export function FavoriteFestivalListView() {
                         alt={item.name}
                         fill
                         unoptimized
-                        className="object-contain"
+                        className="festival-card-image"
                       />
                     ) : (
                       <FestivalImagePlaceholder />
