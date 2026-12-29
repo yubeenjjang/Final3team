@@ -47,7 +47,8 @@ async def _authenticated_session(
     except state.AuthStateUnavailable:
         path = getattr(request.scope.get("route"), "path", request.url.path)
         is_admin = path == "/api/v1/admin" or path.startswith("/api/v1/admin/")
-        if request.method not in {"GET", "HEAD", "OPTIONS"} or is_admin:
+        is_logout = request.method == "POST" and request.url.path == "/api/v1/auth/logout"
+        if is_admin or (request.method not in {"GET", "HEAD", "OPTIONS"} and not is_logout):
             raise state.auth_check_unavailable() from None
         revocation_checked = False
     else:

@@ -148,7 +148,7 @@
 | **A32** `POST /auth/signup` | `{email, password, display_name, birth_year, gender}` **모두 필수**(시나리오 S03) — 이메일 형식·254자 이하, 비밀번호 8–64자(영문·숫자 포함), **닉네임(`display_name`) 2–12자·대소문자 무시 중복 불가**, 출생연도 1900–올해, 성별 `male`·`female`, 닉네임은 제어문자를 거부하고 앞뒤 공백 제거 후 길이를 검사 | **201** `{user_id, display_name}` (로그인은 따로 A33) | 이메일은 소문자로 바꿔 비교. 비밀번호는 argon2id로 해시만 저장. **한 트랜잭션**에서 `users`(status `active`) + `profiles`(role `user`, 닉네임·출생연도·성별) 생성. 나이·성별은 **동행 신청 때 그 모집 글 작성자에게만** 보임(A61, DB `app_applicant_profile`) | 422 형식 / 409 `EMAIL_ALREADY_EXISTS`·`NICKNAME_TAKEN` / 429 | DB에 계정·프로필을 한 트랜잭션으로 저장 |
 | **A33** `POST /auth/login` | `{email, password}` | **200** `{access_token, token_type:"bearer", expires_in:1800, refresh_token, refresh_expires_at, user:{user_id, display_name, role}}` | 계정 `status='active'`만. 실패 이유를 구분하지 않음(이메일 존재 여부 노출 금지). 성공 시 `users.last_login_at`, `refresh_tokens`에 **해시만** 저장(14일) | 401 `INVALID_CREDENTIALS` / 403 `ACCOUNT_DISABLED` / 429 `RATE_LIMITED` / 503 `AUTH_CHECK_UNAVAILABLE` | DB에 로그인 시각·Refresh 해시 저장, IP별 로그인 제한 |
 | **A34** `POST /auth/refresh` | `{refresh_token}` | **200** A33과 같은 토큰 묶음(새 Access + **새 Refresh**) | **교체 방식**: `refresh:lock:{token_id}`(5초)로 동시 교체 방지 → 기존 행 `revoked_at` 기록 → 새 행 추가(한 트랜잭션). **이미 폐기된 Refresh가 다시 오면 재사용으로 보고 그 사용자의 Refresh 전부 폐기** | 401 `REFRESH_INVALID`(없음·만료) / 401 `REFRESH_REUSED`(재사용 — 다시 로그인) / 409 `REFRESH_IN_PROGRESS`(잠금 중) / 503 `AUTH_CHECK_UNAVAILABLE` | DB 트랜잭션으로 교체·재사용 폐기 |
-| **A35** `POST /auth/logout` | 헤더 Access JWT + 본문 `{refresh_token}` | **204** | 그 Refresh 행 `revoked_at` + Access의 `jti`를 `revoked:{jti}`(남은 수명만큼)에 넣음 → 이 기기만 로그아웃. 그 계정의 Refresh를 모두 폐기하는 경우는 탈퇴(A80, 남은 Access도 계정 상태 검사로 거부)·비밀번호 변경(A82)·Refresh 재사용 감지뿐 | 401 / 503 `AUTH_CHECK_UNAVAILABLE` | 본인 Refresh 폐기, Access jti 만료까지 차단 |
+| **A35** `POST /auth/logout` | 헤더 Access JWT + 본문 `{refresh_token}` | **204** | 본인 Refresh의 `revoked_at`을 DB에 커밋한 뒤 Access의 `jti`를 남은 수명만큼 메모리와 Redis에 폐기 기록. Redis 쓰기에 실패하면 메모리 기록을 유지하고 서버 경고를 남긴 뒤 204를 반환. 계정의 모든 Refresh는 탈퇴(A80)·비밀번호 변경(A82)·Refresh 재사용 감지 시 폐기 | 401 (유효하지 않거나 폐기된 Access, 본인 소유가 아닌 Refresh 등) | 본인 Refresh를 DB에서 폐기하고 현재 Access를 차단 |
 
 **A32 회원 가입 (201)**
 
@@ -187,7 +187,8 @@
 | `user.role` | 응답 | string | 예 | 모의 모드는 `user`, DB 모드는 `profiles.role` |
 | `is_mock` | 응답 | boolean | 예 | 모의 모드는 `true`, DB 모드는 `false` |
 
-- **보호 API의 인증 순서:** 서명·만료·발급자 검증 → 메모리와 Redis의 `revoked:{jti}` 확인 → 역할 확인. Access 폐기는 남은 수명만큼 메모리와 Redis에 기록하고, `REDIS_URL`이 비어 있으면 메모리만 쓴다. 메모리에 폐기 기록이 있으면 즉시 401이다. Redis 오류로 폐기 여부를 확인할 수 없으면 읽기 API는 처리하고 쓰기·관리자 API는 503 `AUTH_CHECK_UNAVAILABLE`을 반환한다. 로그인 한도와 갱신 잠금은 API 프로세스 메모리에 둔다.
+- **보호 API의 인증 순서:** 서명·만료·발급자 검증 → 메모리와 Redis의 `revoked:{jti}` 확인 → 계정 상태와 역할 확인. Access 폐기는 남은 수명만큼 메모리와 Redis에 기록하고, `REDIS_URL`이 비어 있으면 메모리만 쓴다. 메모리에 폐기 기록이 있으면 즉시 401이다. Redis 오류가 나면 일반 조회와 정확히 `POST /api/v1/auth/logout`인 요청은 인증을 계속하고, 그 외 쓰기·관리자 API는 503 `AUTH_CHECK_UNAVAILABLE`을 반환한다. 로그인 한도와 갱신 잠금은 API 프로세스 메모리에 둔다.
+- **Redis 장애 중 로그아웃의 한계.** Access 폐기 기록은 요청을 처리한 API의 메모리에만 남는다. API가 재시작되거나 다른 API 서버로 요청이 가면 Access가 최대 30분 동안 통할 수 있다. DB에서 폐기한 Refresh는 계속 거절된다.
 - **한계** — API와 영속화가 꺼진 Redis가 모두 재시작되어 메모리와 Redis 기록이 사라지면, 폐기한 Access가 남은 수명(최대 30분) 동안 다시 통한다. `docker/restart.sh`로 전체를 재시작할 때가 여기에 해당한다. 배포(`docker/deploy.sh`)는 Redis를 재시작하지 않는다.
 - **탈퇴·정지 계정:** Access JWT가 남아 있어도 보호 API마다 `users.status='active'`를 확인한다(탈퇴 직후 30분 동안 쓰는 것 방지).
 
@@ -341,7 +342,7 @@ Content-Type: application/json
 | `UNAUTHORIZED` / `FORBIDDEN` | 401 / 403 | 인증 없음·만료 / 권한 부족·타인 자원 |
 | `RATE_LIMITED` | 429 | 요청 수 제한 초과 |
 | `DB_POOL_TIMEOUT` | 503 | DB 연결 풀 대기 시간 초과(DB-14). `retryable=true`, `Retry-After: 1`(초) |
-| `AUTH_CHECK_UNAVAILABLE` | 503 | 쓰기·관리자 인증 상태, 로그인 한도, 갱신 잠금 또는 로그아웃 차단을 확인할 수 없음. `retryable=true` |
+| `AUTH_CHECK_UNAVAILABLE` | 503 | 쓰기·관리자 요청의 Access 폐기 여부(A35 제외), 로그인 한도 또는 갱신 잠금을 확인할 수 없음. `retryable=true` |
 | `FESTIVAL_NOT_FOUND` | 404 | 없는 축제 ID |
 | `FESTIVAL_LOCATION_UNKNOWN` | 400 | 출발 또는 도착이 축제 장소인데 축제 좌표가 없음 |
 | `PASSWORD_MISMATCH` | 403 | 본인 확인용 비밀번호가 틀림(A80 탈퇴·A82 비밀번호 변경). 로그인 실패(A33 `INVALID_CREDENTIALS` 401)와 구분 |
