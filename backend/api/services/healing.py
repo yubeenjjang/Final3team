@@ -19,7 +19,8 @@ from api.healing.policy import POLICY_VERSION, W48RecoveryPolicy
 from api.repositories import healing as store
 from api.schemas.healing import (
     ActiveAction, AllowedAction, AllowedActions, CrowdDetectionInput, DetectionInput, IncidentDetail, IncidentPage, IncidentQuery, MetricPoint,
-    MetricsQuery, MetricsResult, RecoveryPlanInput, RouteMetricInput, StopCondition, Window,
+    MetricsQuery, MetricsResult, RecoveryPlanInput, RouteMetricInput, RouteRecoveryComparison,
+    RouteRecoveryWindow, StopCondition, Window,
 )
 
 _WINDOW_SECONDS = {"10s": 10, "1m": 60, "5m": 300, "15m": 900}
@@ -250,6 +251,48 @@ def list_incidents(query: IncidentQuery) -> IncidentPage:
     return IncidentPage(items=items, total=total["count"], page=query.page, page_size=query.page_size)
 
 
+def _demo_route_comparison(
+    db: Session, incident: dict, simulation: dict | None, latest_validation: dict | None,
+) -> RouteRecoveryComparison | None:
+    snapshot = incident["before_metrics"]
+    baseline = snapshot.get("metrics_baseline") or {}
+    if not incident["injected_test"] or baseline.get("festival_demo") not in {
+        "DEMO_B1", "DEMO_B2", "DEMO_C1", "DEMO_C2",
+    } or simulation is None or simulation["code_version"] != "festival-provider-demo":
+        return None
+
+    detection = snapshot.get("detection") or {}
+    after_metrics = latest_validation["after_metrics"] if latest_validation else {}
+    before_refs = set(detection.get("evidence_refs") or [])
+    after_refs = set(after_metrics.get("evidence_refs") or [])
+    rows = store.metrics(
+        db, simulation["started_at"],
+        (latest_validation["validated_at"] if latest_validation else None) or incident["detected_at"],
+        incident_id=incident["incident_id"], simulation_id=incident["simulation_id"],
+    )
+    comparison = RouteRecoveryComparison(before=[], after=[])
+    for row in rows:
+        ref = _metric_id(row)
+        if not row["is_mock"]:
+            continue
+        if row["phase"] == "fault" and ref in before_refs:
+            windows = comparison.before
+        elif row["phase"] == "after_action" and ref in after_refs:
+            windows = comparison.after
+        else:
+            continue
+        offered = row["offered_requests"]
+        completed = row["valid_completed_count"]
+        p95 = row["p95_ms"] if completed else None
+        windows.append(RouteRecoveryWindow(
+            window_at=row["window_at"], p95_ms=p95,
+            valid_route_rate=completed / offered if offered else None,
+            offered_requests=offered, valid_completed_count=completed,
+            has_latency_samples=completed > 0 and p95 is not None,
+        ))
+    return comparison
+
+
 def incident_detail(incident_id: str) -> IncidentDetail:
     with store.transaction(read_only=True) as db:
         incident = _require_incident(db, incident_id)
@@ -273,8 +316,9 @@ def incident_detail(incident_id: str) -> IncidentDetail:
             SELECT agent_run_id, agent_name, model, prompt_version, status, started_at, ended_at
             FROM public.agent_runs WHERE incident_id = :iid ORDER BY started_at, agent_run_id
         """, iid=incident_id)
-        after = next((attempt["after_metrics"] for attempt in reversed(attempts)
-                      if attempt["after_metrics"] is not None), None)
+        latest_validation = next((attempt for attempt in reversed(attempts)
+                                  if attempt["after_metrics"] is not None), None)
+        after = latest_validation["after_metrics"] if latest_validation else None
         arm = simulation["comparison_arm"] if simulation else None
         return IncidentDetail(
             **incident, comparison_arm=arm,
@@ -286,6 +330,7 @@ def incident_detail(incident_id: str) -> IncidentDetail:
             } if simulation else None,
             detection=snapshot.get("detection"), metrics_baseline=snapshot.get("metrics_baseline"),
             metrics_before=snapshot.get("metrics_before", snapshot), metrics_after=after,
+            route_recovery_comparison=_demo_route_comparison(db, incident, simulation, latest_validation),
             diagnosis=diagnosis, recovery_plans=plans, recovery_attempts=attempts, status_history=history,
             final_mode=outcome["final_mode"] if outcome else None, agent_runs=runs,
         )

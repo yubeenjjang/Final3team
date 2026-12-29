@@ -261,6 +261,23 @@ class AllowedActions(BaseModel):
     limits: ActionLimits
 
 
+class RouteRecoveryWindow(BaseModel):
+    window_at: datetime
+    p95_ms: float | None
+    valid_route_rate: float | None
+    offered_requests: int
+    valid_completed_count: int
+    has_latency_samples: bool
+
+
+class RouteRecoveryComparison(BaseModel):
+    window_seconds: Literal[10] = 10
+    before: list[RouteRecoveryWindow]
+    after: list[RouteRecoveryWindow]
+    # This is a short post-action verification, not sustained recovery.
+    after_observation_limited: bool = True
+
+
 class IncidentDetail(BaseModel):
     incident_id: str
     failure_domain: str
@@ -277,6 +294,7 @@ class IncidentDetail(BaseModel):
     metrics_baseline: Observation | None
     metrics_before: Observation
     metrics_after: Observation | None
+    route_recovery_comparison: RouteRecoveryComparison | None = None
     diagnosis: Observation | None
     recovery_plans: list[Observation]
     recovery_attempts: list[Observation]
