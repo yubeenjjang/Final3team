@@ -188,7 +188,7 @@
 | `is_mock` | 응답 | boolean | 예 | 모의 모드는 `true`, DB 모드는 `false` |
 
 - **보호 API의 인증 순서:** 서명·만료·발급자 검증 → 메모리와 Redis의 `revoked:{jti}` 확인 → 역할 확인. Access 폐기는 남은 수명만큼 메모리와 Redis에 기록하고, `REDIS_URL`이 비어 있으면 메모리만 쓴다. 메모리에 폐기 기록이 있으면 즉시 401이다. Redis 오류로 폐기 여부를 확인할 수 없으면 읽기 API는 처리하고 쓰기·관리자 API는 503 `AUTH_CHECK_UNAVAILABLE`을 반환한다. 로그인 한도와 갱신 잠금은 API 프로세스 메모리에 둔다.
-- **한계** — API와 영속화가 꺼진 Redis가 모두 재시작되어 메모리와 Redis 기록이 사라지면, 폐기한 Access가 남은 수명(최대 30분) 동안 다시 통한다.
+- **한계** — API와 영속화가 꺼진 Redis가 모두 재시작되어 메모리와 Redis 기록이 사라지면, 폐기한 Access가 남은 수명(최대 30분) 동안 다시 통한다. `docker/restart.sh`로 전체를 재시작할 때가 여기에 해당한다. 배포(`docker/deploy.sh`)는 Redis를 재시작하지 않는다.
 - **탈퇴·정지 계정:** Access JWT가 남아 있어도 보호 API마다 `users.status='active'`를 확인한다(탈퇴 직후 30분 동안 쓰는 것 방지).
 
 ---
