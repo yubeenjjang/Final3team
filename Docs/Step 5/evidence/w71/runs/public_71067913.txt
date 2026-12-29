@@ -1,0 +1,86 @@
+공개 서버 권한 확인 원자료 (2026-12-29, main 71067913). 상태 코드와 건수만 남기고 주소·계정·토큰은 뺐다.
+
+[비로그인]
+/ 200 text/html; charset=utf-8 0.08s
+/api/v1/health 200 application/json 0.05s {"is_mock":false,"status":"ok","db":"ok","redis":"ok","version":"0.1.0-mock"}
+/docs 404 text/html; charset=utf-8 0.05s
+/redoc 404 text/html; charset=utf-8 0.05s
+/openapi.json 404 text/html; charset=utf-8 0.06s
+/metrics 404 text/html; charset=utf-8 0.05s
+/admin/login 200 text/html; charset=utf-8 0.17s
+헤더 {'strict-transport-security': 'max-age=31536000', 'content-security-policy': None, 'x-frame-options': 'SAMEORIGIN', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'server': None, 'x-powered-by': 'Next.js', 'via': None}
+CORS 다른 주소 None
+관리자 로그인 200 시연 표시 [] 채워진 칸 []
+API 문서 공개 False
+관리자 API 34 경로 68 요청, 예상 밖 []
+회원 API /me 405 METHOD_NOT_ALLOWED
+회원 API /me/profile 401 UNAUTHORIZED
+회원 API /me/festival-preferences 401 UNAUTHORIZED
+회원 API /me/chat-rooms 401 UNAUTHORIZED
+회원 API /me/friends 401 UNAUTHORIZED
+회원 API /me/friend-requests 401 UNAUTHORIZED
+회원 API /users/search?q=a 401 UNAUTHORIZED
+회원 API /me/onsite-festivals 401 UNAUTHORIZED
+없는 것 routes 401 UNAUTHORIZED
+없는 것 assistant 401 UNAUTHORIZED
+없는 것 festivals 404 FESTIVAL_NOT_FOUND
+없는 것 missing 404 NOT_FOUND
+축제 9 쪽 total 886 받음 886 고유 886 {'ongoing': 31, 'ended': 832, 'upcoming': 23} is_mock False 0.7s
+/festivals/popular 200 None 건수 20 is_mock False
+/festivals/recent 200 None 건수 20 is_mock False
+/festivals/discover 200 None 건수 20 is_mock False
+/companion-posts 200 None 건수 3 is_mock None
+
+[일반 회원, 시험 계정 2개]
+통과 본인 읽기 /me/profile → 200
+통과 본인 읽기 /me/festival-preferences → 200
+통과 본인 읽기 /me/companion-activity?type=posts → 200
+통과 본인 읽기 /me/companion-activity?type=applications → 200
+통과 본인 읽기 /me/chat-rooms → 200
+통과 본인 읽기 /me/friends → 200
+통과 본인 읽기 /me/friend-requests → 200
+통과 본인 읽기 /me/notifications → 200
+통과 본인 읽기 /me/favorites → 200
+통과 본인 읽기 /me/onsite-festivals → 200
+통과 A 프로필은 A 것 → True
+관리자 API 34 개
+통과 일반 회원으로 관리자 API: 403 아닌 것 → []
+통과 토큰에 이메일·이름 없음 → False
+통과 role=admin으로 고친 토큰 → 401
+통과 role=admin으로 고친 토큰 → 관리자 → 401
+통과 남의 ID로 고친 토큰 → 401
+통과 남의 ID로 고친 토큰 → 관리자 → 401
+통과 갱신 토큰을 접근 토큰으로 → 401
+통과 갱신 토큰을 접근 토큰으로 → 관리자 → 401
+A 글 신청자 목록(작성자) (200, None)
+통과 B가 A 글 신청자 목록 → 403
+통과 B가 A 글 취소 → 403
+통과 비로그인 1:1 방 메시지 → 401
+통과 비로그인 1:1 방 만남 장소 → 401
+통과 비로그인 동행방 메시지 → 401
+통과 비로그인 동행방 만남 장소 → 401
+통과 회원 A 자기 1:1 방 메시지 → 200
+통과 로그아웃 → 204
+통과 로그아웃한 토큰 조회 → 401
+통과 로그아웃한 토큰 쓰기 → 401
+통과 로그아웃한 갱신 토큰 → 401
+통과 같은 회원 다른 로그인 유지 → 200
+합계 다름 0
+
+[관리자 조회]
+통과 /api/v1/admin/operations/api-status 200
+확인 /api/v1/admin/operations/runs 403 HEALING_LAB_DISABLED
+통과 /api/v1/admin/operations/local-recovery-trial 200
+확인 /api/v1/admin/operations/local-recovery-trial/history 403 HEALING_LAB_DISABLED
+통과 /api/v1/admin/festivals/review-queue 200
+통과 /api/v1/admin/reports 200
+통과 /api/v1/admin/rag-documents 200
+통과 /api/v1/admin/incidents 200
+통과 /api/v1/admin/route-metrics 200
+통과 /api/v1/admin/members 200
+통과 /api/v1/admin/companions 200
+통과 /api/v1/admin/audit-logs 200
+통과 /api/v1/admin/providers 200
+
+[처음 접속할 때 위치 요청 횟수]
+위치 요청 [["/",0],["/festivals",0],["/festivals/all",0],["/map",0],["/companions",0],["/recommendations",0],["/routes/return",0],["/assistant",0],["/auth/login",0],["/festivals/<축제>",0]]
