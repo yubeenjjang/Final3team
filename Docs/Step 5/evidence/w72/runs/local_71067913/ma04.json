@@ -1,0 +1,550 @@
+{
+ "DEMO_B1": {
+  "incident_id": "inc_01MAZSE5Y1Q7YVDJ8RXG9DDH3Q",
+  "status": "completed",
+  "final_mode": "alternate_source",
+  "windows": [
+   {
+    "at": "2026-12-29T02:17:30+00:00",
+    "phase": "fault",
+    "p95_ms": null,
+    "valid_rate": 0.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:17:40+00:00",
+    "phase": "fault",
+    "p95_ms": null,
+    "valid_rate": 0.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:17:50+00:00",
+    "phase": "fault",
+    "p95_ms": null,
+    "valid_rate": 0.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:18:10+00:00",
+    "phase": "after_action",
+    "p95_ms": 294.1,
+    "valid_rate": 1.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:18:20+00:00",
+    "phase": "after_action",
+    "p95_ms": 267.3,
+    "valid_rate": 1.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:18:30+00:00",
+    "phase": "after_action",
+    "p95_ms": 263.8,
+    "valid_rate": 1.0,
+    "offered_requests": 10
+   }
+  ],
+  "incident_metrics_before": {
+   "p95_ms": 0.2,
+   "early_warning": null
+  },
+  "incident_metrics_after": {
+   "evidence_refs": [
+    "rqm_201",
+    "rqm_202",
+    "rqm_203"
+   ],
+   "valid_route_rate": 1.0,
+   "supplier_validation_windows": 3
+  },
+  "status_history": [
+   {
+    "from": null,
+    "to": "open",
+    "at": "2026-12-29T02:18:00.001021Z",
+    "actor": "detector",
+    "ref_id": null,
+    "note": "detected"
+   },
+   {
+    "from": "open",
+    "to": "diagnosing",
+    "at": "2026-12-29T02:18:00.042497Z",
+    "actor": "service",
+    "ref_id": "diag_01MAZSE5Z8BKSK0YJ1WQA2C72V",
+    "note": "diagnosis_recorded"
+   },
+   {
+    "from": "diagnosing",
+    "to": "recovering",
+    "at": "2026-12-29T02:18:00.060581Z",
+    "actor": "recovery_agent",
+    "ref_id": "ra_01MAZSE5ZV85JS0W00M4A4WVZK",
+    "note": "reserved"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:18:00.066368Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSE5ZV85JS0W00M4A4WVZK",
+    "note": "claimed"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:18:00.068628Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSE5ZV85JS0W00M4A4WVZK",
+    "note": "applied"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:18:40.000224Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSE5ZV85JS0W00M4A4WVZK",
+    "note": "disabled"
+   },
+   {
+    "from": "recovering",
+    "to": "validating",
+    "at": "2026-12-29T02:18:40.000224Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSE5ZV85JS0W00M4A4WVZK",
+    "note": "validated"
+   },
+   {
+    "from": "validating",
+    "to": "closed",
+    "at": "2026-12-29T02:18:40.000224Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSE5ZV85JS0W00M4A4WVZK",
+    "note": "closed"
+   },
+   {
+    "from": "closed",
+    "to": "closed",
+    "at": "2026-12-29T02:18:40.010915Z",
+    "actor": "service",
+    "ref_id": null,
+    "note": "injection_released_completed"
+   }
+  ],
+  "attempts": [
+   {
+    "action": "fallback_provider_switch",
+    "action_enabled_at": "2026-12-29T02:18:00.068628Z",
+    "action_disabled_at": "2026-12-29T02:18:40.000224Z",
+    "validation_result": "improved",
+    "rollback_reason": "격리 시험 복구 조치 해제"
+   }
+  ]
+ },
+ "DEMO_B2": {
+  "incident_id": "inc_01MAZSGM20DE76S91EYQ5N9MPH",
+  "status": "completed",
+  "final_mode": "degraded",
+  "windows": [
+   {
+    "at": "2026-12-29T02:18:50+00:00",
+    "phase": "fault",
+    "p95_ms": 266.4,
+    "valid_rate": 1.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:19:00+00:00",
+    "phase": "fault",
+    "p95_ms": 268.1,
+    "valid_rate": 1.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:19:10+00:00",
+    "phase": "fault",
+    "p95_ms": 268.4,
+    "valid_rate": 1.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:19:30+00:00",
+    "phase": "after_action",
+    "p95_ms": 269.6,
+    "valid_rate": 1.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:19:40+00:00",
+    "phase": "after_action",
+    "p95_ms": 264.6,
+    "valid_rate": 1.0,
+    "offered_requests": 10
+   },
+   {
+    "at": "2026-12-29T02:19:50+00:00",
+    "phase": "after_action",
+    "p95_ms": 265.9,
+    "valid_rate": 1.0,
+    "offered_requests": 10
+   }
+  ],
+  "incident_metrics_before": {
+   "p95_ms": 81.5,
+   "early_warning": null
+  },
+  "incident_metrics_after": {
+   "evidence_refs": [
+    "rqm_207",
+    "rqm_208",
+    "rqm_209"
+   ],
+   "valid_route_rate": 1.0,
+   "supplier_validation_windows": 3
+  },
+  "status_history": [
+   {
+    "from": null,
+    "to": "open",
+    "at": "2026-12-29T02:19:20.000450Z",
+    "actor": "detector",
+    "ref_id": null,
+    "note": "detected"
+   },
+   {
+    "from": "open",
+    "to": "diagnosing",
+    "at": "2026-12-29T02:19:20.023184Z",
+    "actor": "service",
+    "ref_id": "diag_01MAZSGM2PQK5V010MCC7SMGC6",
+    "note": "diagnosis_recorded"
+   },
+   {
+    "from": "diagnosing",
+    "to": "recovering",
+    "at": "2026-12-29T02:19:20.040787Z",
+    "actor": "recovery_agent",
+    "ref_id": "ra_01MAZSGM383F8AWNMGADPZGBFN",
+    "note": "reserved"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:19:20.046679Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSGM383F8AWNMGADPZGBFN",
+    "note": "claimed"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:19:20.048551Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSGM383F8AWNMGADPZGBFN",
+    "note": "applied"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:20:00.000277Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSGM383F8AWNMGADPZGBFN",
+    "note": "disabled"
+   },
+   {
+    "from": "recovering",
+    "to": "validating",
+    "at": "2026-12-29T02:20:00.000277Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSGM383F8AWNMGADPZGBFN",
+    "note": "validated"
+   },
+   {
+    "from": "validating",
+    "to": "closed",
+    "at": "2026-12-29T02:20:00.000277Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSGM383F8AWNMGADPZGBFN",
+    "note": "closed"
+   },
+   {
+    "from": "closed",
+    "to": "closed",
+    "at": "2026-12-29T02:20:00.027915Z",
+    "actor": "service",
+    "ref_id": null,
+    "note": "injection_released_completed"
+   }
+  ],
+  "attempts": [
+   {
+    "action": "safe_degrade",
+    "action_enabled_at": "2026-12-29T02:19:20.048551Z",
+    "action_disabled_at": "2026-12-29T02:20:00.000277Z",
+    "validation_result": "improved",
+    "rollback_reason": "격리 시험 복구 조치 해제"
+   }
+  ]
+ },
+ "DEMO_C1": {
+  "incident_id": "inc_01MAZSK260158VB3QZ2BJYY35Z",
+  "status": "completed",
+  "final_mode": "alternate_source",
+  "windows": [
+   {
+    "at": "2026-12-29T02:20:10+00:00",
+    "phase": "fault",
+    "p95_ms": 4314.5,
+    "valid_rate": 0.75,
+    "offered_requests": 24
+   },
+   {
+    "at": "2026-12-29T02:20:20+00:00",
+    "phase": "fault",
+    "p95_ms": 4291.7,
+    "valid_rate": 0.75,
+    "offered_requests": 24
+   },
+   {
+    "at": "2026-12-29T02:20:30+00:00",
+    "phase": "fault",
+    "p95_ms": 4303.0,
+    "valid_rate": 0.75,
+    "offered_requests": 24
+   },
+   {
+    "at": "2026-12-29T02:20:50+00:00",
+    "phase": "after_action",
+    "p95_ms": 1655.6,
+    "valid_rate": 1.0,
+    "offered_requests": 24
+   }
+  ],
+  "incident_metrics_before": {
+   "p95_ms": 0.4,
+   "early_warning": null
+  },
+  "incident_metrics_after": {
+   "evidence_refs": [
+    "rqm_213"
+   ],
+   "valid_route_rate": 1.0,
+   "supplier_validation_windows": 1
+  },
+  "status_history": [
+   {
+    "from": null,
+    "to": "open",
+    "at": "2026-12-29T02:20:40.000189Z",
+    "actor": "detector",
+    "ref_id": null,
+    "note": "detected"
+   },
+   {
+    "from": "open",
+    "to": "diagnosing",
+    "at": "2026-12-29T02:20:40.011880Z",
+    "actor": "service",
+    "ref_id": "diag_01MAZSK26B0AYD6BHDWMXGF5XN",
+    "note": "diagnosis_recorded"
+   },
+   {
+    "from": "diagnosing",
+    "to": "recovering",
+    "at": "2026-12-29T02:20:40.019061Z",
+    "actor": "recovery_agent",
+    "ref_id": "ra_01MAZSK26JFRHVBFMV5DWRGF9V",
+    "note": "reserved"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:20:40.022152Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSK26JFRHVBFMV5DWRGF9V",
+    "note": "claimed"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:20:40.024474Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSK26JFRHVBFMV5DWRGF9V",
+    "note": "applied"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:21:00.000452Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSK26JFRHVBFMV5DWRGF9V",
+    "note": "disabled"
+   },
+   {
+    "from": "recovering",
+    "to": "validating",
+    "at": "2026-12-29T02:21:00.000452Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSK26JFRHVBFMV5DWRGF9V",
+    "note": "validated"
+   },
+   {
+    "from": "validating",
+    "to": "closed",
+    "at": "2026-12-29T02:21:00.000452Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSK26JFRHVBFMV5DWRGF9V",
+    "note": "closed"
+   },
+   {
+    "from": "closed",
+    "to": "closed",
+    "at": "2026-12-29T02:21:00.016450Z",
+    "actor": "service",
+    "ref_id": null,
+    "note": "injection_released_completed"
+   }
+  ],
+  "attempts": [
+   {
+    "action": "fallback_provider_switch",
+    "action_enabled_at": "2026-12-29T02:20:40.024474Z",
+    "action_disabled_at": "2026-12-29T02:21:00.000452Z",
+    "validation_result": "improved",
+    "rollback_reason": "격리 시험 복구 조치 해제"
+   }
+  ]
+ },
+ "DEMO_C2": {
+  "incident_id": "inc_01MAZSMWS06ASGCXH16R3XJKW1",
+  "status": "completed",
+  "final_mode": "degraded",
+  "windows": [
+   {
+    "at": "2026-12-29T02:21:10+00:00",
+    "phase": "fault",
+    "p95_ms": 4311.2,
+    "valid_rate": 0.9166666666666666,
+    "offered_requests": 24
+   },
+   {
+    "at": "2026-12-29T02:21:20+00:00",
+    "phase": "fault",
+    "p95_ms": 4292.3,
+    "valid_rate": 0.9166666666666666,
+    "offered_requests": 24
+   },
+   {
+    "at": "2026-12-29T02:21:30+00:00",
+    "phase": "fault",
+    "p95_ms": 4297.7,
+    "valid_rate": 0.9166666666666666,
+    "offered_requests": 24
+   },
+   {
+    "at": "2026-12-29T02:21:50+00:00",
+    "phase": "after_action",
+    "p95_ms": 1630.5,
+    "valid_rate": 1.0,
+    "offered_requests": 24
+   }
+  ],
+  "incident_metrics_before": {
+   "p95_ms": 82.6,
+   "early_warning": null
+  },
+  "incident_metrics_after": {
+   "evidence_refs": [
+    "rqm_217"
+   ],
+   "valid_route_rate": 1.0,
+   "supplier_validation_windows": 1
+  },
+  "status_history": [
+   {
+    "from": null,
+    "to": "open",
+    "at": "2026-12-29T02:21:40.000287Z",
+    "actor": "detector",
+    "ref_id": null,
+    "note": "detected"
+   },
+   {
+    "from": "open",
+    "to": "diagnosing",
+    "at": "2026-12-29T02:21:40.017494Z",
+    "actor": "service",
+    "ref_id": "diag_01MAZSMWSH0EDMCSDM4J2FNJT9",
+    "note": "diagnosis_recorded"
+   },
+   {
+    "from": "diagnosing",
+    "to": "recovering",
+    "at": "2026-12-29T02:21:40.030237Z",
+    "actor": "recovery_agent",
+    "ref_id": "ra_01MAZSMWSX4560ZKQ7WZ0Q7VDM",
+    "note": "reserved"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:21:40.033146Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSMWSX4560ZKQ7WZ0Q7VDM",
+    "note": "claimed"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:21:40.034350Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSMWSX4560ZKQ7WZ0Q7VDM",
+    "note": "applied"
+   },
+   {
+    "from": "recovering",
+    "to": "recovering",
+    "at": "2026-12-29T02:22:00.000288Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSMWSX4560ZKQ7WZ0Q7VDM",
+    "note": "disabled"
+   },
+   {
+    "from": "recovering",
+    "to": "validating",
+    "at": "2026-12-29T02:22:00.000288Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSMWSX4560ZKQ7WZ0Q7VDM",
+    "note": "validated"
+   },
+   {
+    "from": "validating",
+    "to": "closed",
+    "at": "2026-12-29T02:22:00.000288Z",
+    "actor": "service",
+    "ref_id": "ra_01MAZSMWSX4560ZKQ7WZ0Q7VDM",
+    "note": "closed"
+   },
+   {
+    "from": "closed",
+    "to": "closed",
+    "at": "2026-12-29T02:22:00.031262Z",
+    "actor": "service",
+    "ref_id": null,
+    "note": "injection_released_completed"
+   }
+  ],
+  "attempts": [
+   {
+    "action": "safe_degrade",
+    "action_enabled_at": "2026-12-29T02:21:40.034350Z",
+    "action_disabled_at": "2026-12-29T02:22:00.000288Z",
+    "validation_result": "improved",
+    "rollback_reason": "격리 시험 복구 조치 해제"
+   }
+  ]
+ }
+}
