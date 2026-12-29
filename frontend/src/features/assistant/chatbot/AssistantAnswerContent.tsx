@@ -14,7 +14,7 @@ function unbullet(line: string) {
 function exactName(value: string) { return value.normalize("NFC").replace(/\s+/g, " ").trim(); }
 
 function FestivalLink({ name, period }: { name: string; period: string }) {
-  const [match, setMatch] = useState<{ name: string; id: string }>();
+  const [match, setMatch] = useState<{ name: string; period: string; id: string }>();
   useEffect(() => {
     const dates = period.match(/\d{4}-\d{2}-\d{2}/g);
     if (!dates?.length) return;
@@ -25,11 +25,11 @@ function FestivalLink({ name, period }: { name: string; period: string }) {
       const matches = result.items.filter(item => exactName(item.name) === exactName(name)
         && item.start_date === dates[0] && (!dates[1] || item.end_date === dates[1])
         && /^fst_[0-9A-Za-z]{6,26}$/.test(item.festival_id));
-      if (!controller.signal.aborted && matches.length === 1) setMatch({ name, id: matches[0].festival_id });
+      if (!controller.signal.aborted && matches.length === 1) setMatch({ name, period, id: matches[0].festival_id });
     }).catch(() => { /* The answer stays readable if no unique festival can be verified. */ });
     return () => controller.abort();
   }, [name, period]);
-  return match?.name === name ? <Link href={`/festivals/${match.id}`} className="mt-3 inline-block font-semibold text-brand underline underline-offset-4"
+  return match?.name === name && match.period === period ? <Link href={`/festivals/${match.id}`} className="mt-3 inline-block font-semibold text-brand underline underline-offset-4"
     aria-label={`${name} 축제 상세 보기`}>축제 상세 보기 →</Link> : null;
 }
 
@@ -49,8 +49,8 @@ export function AssistantAnswerContent({ text }: { text: string }) {
         <p className="text-lg font-bold">{unbullet(lines[current])}</p>
         {rain >= 0 && <p className="mt-1 text-sm">{unbullet(lines[rain])}</p>}
       </div>
-      <details className="rounded-xl border border-line-light bg-white p-3">
-        <summary className="cursor-pointer font-semibold text-brand">시간별 예보 보기</summary>
+      <details className="group rounded-xl border border-line-light bg-white p-3">
+        <summary className="cursor-pointer font-semibold text-brand"><span className="group-open:hidden">시간별 예보 보기</span><span className="hidden group-open:inline">시간별 예보 접기</span></summary>
         <table className="mt-3 w-full text-left text-sm">
           <caption className="sr-only">답변에 제공된 시간별 예보</caption>
           <thead><tr className="border-b border-line-light"><th scope="col" className="py-2">시간</th><th scope="col">기온</th><th scope="col">강수</th></tr></thead>

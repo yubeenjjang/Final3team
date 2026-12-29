@@ -17,7 +17,7 @@ it("shows a compact weather summary with a collapsed native forecast table", () 
   expect(table.getByText("-1.0℃")).toBeVisible();
   expect(table.getAllByRole("row")).toHaveLength(3);
   expect(screen.getByText("따뜻하게 입고 가세요.")).toBeVisible();
-  fireEvent.click(screen.getByText("시간별 예보 보기"));
+  fireEvent.click(screen.getByText("시간별 예보 접기"));
   expect(details.open).toBe(false);
 });
 it("keeps nonmatching weather text and source timestamps without inventing forecasts", () => {
@@ -60,4 +60,14 @@ it("preserves ordinary RAG and safety answers as text without generating links",
   render(<AssistantAnswerContent text={text} />);
   expect(screen.getByText(text, { normalizer: value => value })).toBeInTheDocument();
   expect(apiGet).not.toHaveBeenCalled();
+});
+
+it("does not reuse a verified link after the same named festival changes edition", async () => {
+  vi.mocked(apiGet).mockResolvedValueOnce({ items: [{ name: "전시 - 빛", festival_id: "fst_123456", start_date: "2026-11-07", end_date: "2027-02-28" }] })
+    .mockResolvedValueOnce({ items: [] });
+  const view = render(<AssistantAnswerContent text={festivals} />);
+  await screen.findByRole("link");
+  view.rerender(<AssistantAnswerContent text={festivals.replace("2026-11-07", "2025-11-07")} />);
+  expect(screen.queryByRole("link")).toBeNull();
+  await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2));
 });
