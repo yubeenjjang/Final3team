@@ -66,14 +66,23 @@ jobs:
           HEALING_TRIAL_DB_USER_PASSWORD: ci-placeholder
           HEALING_TRIAL_DB_SERVICE_PASSWORD: ci-placeholder
         run: |
+          cat <<'EOF' > /tmp/compose.aws.ci.yaml
+          services:
+            db:
+              ports: !reset []
+            api:
+              ports: !reset []
+            web:
+              ports: !reset []
+          EOF
           docker compose \
             -f docker/compose/compose.yaml \
-            -f infra/deployment/compose.aws.yaml \
+            -f /tmp/compose.aws.ci.yaml \
             -f docker/compose/compose.worker-trial.yaml \
             config --quiet
           docker compose \
             -f docker/compose/compose.yaml \
-            -f infra/deployment/compose.aws.yaml \
+            -f /tmp/compose.aws.ci.yaml \
             -f docker/compose/compose.worker-trial.yaml \
             config | grep -q "HEALING_WORKER_TRIAL_URL"
       - name: Validate deploy scripts syntax and mock tests
