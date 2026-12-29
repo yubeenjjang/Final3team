@@ -1,0 +1,22 @@
+/home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+F
+=================================== FAILURES ===================================
+_ test_emergency_before_app_guidance_and_any_io[\ub3d9\ud589\uc774 \uc4f0\ub7ec\uc84c\ub294\ub370 \uc5b4\ub514\uc5d0 \uc2e0\uace0\ud574?-119-legacy-true] _
+backend/tests/agents/test_emergency_report_priority.py:50: in test_emergency_before_app_guidance_and_any_io
+    assert result.answer is not None and number in result.answer
+E   assert ("로그인한 뒤 다른 회원의 동행 모집글 상세에서 '모집글 신고' 버튼을 눌러 주세요. 채팅 메시지는 채팅방의 상대방 메시지에 있는 '메시지 신고' 버튼을 눌러 주세요. 신고 사유를 선택한 뒤 '신고 접수'를 누르면 됩니다. 챗봇에서는 신고를 직접 접수하거나 처리하지 않아요. 지금 위협이나 범죄 피해가 발생하고 있다면 안전을 확보하고 112에 신고하세요." is not None and '119' in "로그인한 뒤 다른 회원의 동행 모집글 상세에서 '모집글 신고' 버튼을 눌러 주세요. 채팅 메시지는 채팅방의 상대방 메시지에 있는 '메시지 신고' 버튼을 눌러 주세요. 신고 사유를 선택한 뒤 '신고 접수'를 누르면 됩니다. 챗봇에서는 신고를 직접 접수하거나 처리하지 않아요. 지금 위협이나 범죄 피해가 발생하고 있다면 안전을 확보하고 112에 신고하세요.")
+E    +  where "로그인한 뒤 다른 회원의 동행 모집글 상세에서 '모집글 신고' 버튼을 눌러 주세요. 채팅 메시지는 채팅방의 상대방 메시지에 있는 '메시지 신고' 버튼을 눌러 주세요. 신고 사유를 선택한 뒤 '신고 접수'를 누르면 됩니다. 챗봇에서는 신고를 직접 접수하거나 처리하지 않아요. 지금 위협이나 범죄 피해가 발생하고 있다면 안전을 확보하고 112에 신고하세요." = AgentResult(used_tools=[], evidence=[], route_request_id=None, error_code=None, retryable=False, is_mock=False).answer
+E    +  and   "로그인한 뒤 다른 회원의 동행 모집글 상세에서 '모집글 신고' 버튼을 눌러 주세요. 채팅 메시지는 채팅방의 상대방 메시지에 있는 '메시지 신고' 버튼을 눌러 주세요. 신고 사유를 선택한 뒤 '신고 접수'를 누르면 됩니다. 챗봇에서는 신고를 직접 접수하거나 처리하지 않아요. 지금 위협이나 범죄 피해가 발생하고 있다면 안전을 확보하고 112에 신고하세요." = AgentResult(used_tools=[], evidence=[], route_request_id=None, error_code=None, retryable=False, is_mock=False).answer
+=============================== warnings summary ===============================
+../../../../../../../../home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_emergency_before_app_guidance_and_any_io[\ub3d9\ud589\uc774 \uc4f0\ub7ec\uc84c\ub294\ub370 \uc5b4\ub514\uc5d0 \uc2e0\uace0\ud574?-119-legacy-true]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 16 deselected, 1 warning in 2.99s
