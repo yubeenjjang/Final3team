@@ -366,7 +366,7 @@ Content-Type: application/json
 | `NOT_IMPLEMENTED` | 501 | 아직 구현하지 않은 후속 기능 (A17) |
 | `QUEUE_ITEM_NOT_FOUND` / `ALREADY_REVIEWED` | 404 / 409 | 없는 검토 항목 / 이미 처리한 검토 항목 (A24·A54) |
 | `ALREADY_FRIENDS` / `REQUEST_PENDING` / `BLOCKED` / `REQUEST_NOT_PENDING` | 409 | 친구 API(A44·A46): 이미 친구 / 대기 중 신청 있음 / 차단 관계 / 이미 처리된 신청 |
-| `ROUTE_NO_RESULT` | 200 (A04·A05의 `error`, `route_status=unavailable`) | 공급원이 "경로 없음"으로 답함(TMAP `result.status` 11–14, 카카오 `NO_RESULTS` 등 — [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidence오류응답_정리md))이거나 TMAP 후보가 모두 운행 종료로 제외됨(6-7절). `retryable=false` |
+| `ROUTE_NO_RESULT` | 200 (A04·A05의 `error`, `route_status=unavailable`) | 공급원이 "경로 없음"으로 답함(TMAP `result.status` 11–14, 카카오 `NO_RESULTS` 등 — [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidenceroute-providers오류응답_정리md))이거나 TMAP 후보가 모두 운행 종료로 제외됨(6-7절). `retryable=false` |
 | `INCIDENT_NOT_FOUND` / `INCIDENT_CLOSED` | 404 / 409 | 없는 사건 / 이미 닫힌 사건에 결정 기록 (A19) |
 | `DUPLICATE_PLAN` | 409 | 같은 사건에 실행 중인 조치가 있음 (A19) |
 | `SIMULATION_RUNNING` | 409 | 이미 실행 중인 부하 시험 (A20) |
@@ -496,7 +496,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 5 | **검증·권한** | 형식은 8-1절 `ReturnRouteRequest`(422). 같은 `request_id`·본문이면 기존 요청으로 응답하고 본문이 다르면 409. 새 요청은 축제 존재(404) → 출발이 축제 장소면 축제 좌표 있음(400 `FESTIVAL_LOCATION_UNKNOWN`) → 목적지 해석(400 `ROUTE_INVALID`)을 검사. 인증 없음(anonymous 허용), 요청 수 제한(429) |
 | 6 | **정상 응답** | 화면 호출은 동기 `200` 또는 접수 `202`. 동기 `ready`는 TMAP·카카오 모두 후보와 `X-Route-Access-Token` 헤더를 제공한다. 202는 상태 조회 URL·본문의 `route_access_token`·`retry_after_s`를 제공한다. 워커는 아래 내부 호출 규칙을 따른다. |
 | 7 | **오류 응답** | 아래 '오류 응답 표' |
-| 8 | **실행 규칙** | **TMAP 동기 대기 3초**. 이 안에 전환 가능한 실패를 확인하면 카카오 대중교통을 1회 호출하고 **요청 시작부터 8초**까지 기다린다. 동기 대기를 넘으면 202로 접수하고 전체 처리 상한은 10초다. 전체 처리 시간 초과는 `timed_out`, 대기열 시간 초과를 동기 응답에서 알릴 때는 504다. 어댑터 호출 상한 TMAP 5초·카카오 3초(8-4절). 전환 오류는 [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidence오류응답_정리md), `ROUTE_SECONDARY_SYNC_ONLY`는 6-7절을 따른다. 요청 오류(400/404/409/422)는 재시도하지 않으며 같은 `request_id`는 기존 `route_request_id`로 응답한다. |
+| 8 | **실행 규칙** | **TMAP 동기 대기 3초**. 이 안에 전환 가능한 실패를 확인하면 카카오 대중교통을 1회 호출하고 **요청 시작부터 8초**까지 기다린다. 동기 대기를 넘으면 202로 접수하고 전체 처리 상한은 10초다. 전체 처리 시간 초과는 `timed_out`, 대기열 시간 초과를 동기 응답에서 알릴 때는 504다. 어댑터 호출 상한 TMAP 5초·카카오 3초(8-4절). 전환 오류는 [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidenceroute-providers오류응답_정리md), `ROUTE_SECONDARY_SYNC_ONLY`는 6-7절을 따른다. 요청 오류(400/404/409/422)는 재시도하지 않으며 같은 `request_id`는 기존 `route_request_id`로 응답한다. |
 
 **동작 규칙** — A04/A25의 v2 키는 축제와 공통 공지의 통제 버전을 사용한다. 버전이 달라진 기존 경로는 같은 요청 ID로 `unavailable`·`ROUTE_CONTROL_CHANGED`를 반환한다. 활성 통제 공지 제목과 A07 경로를 `notices[]`에 표시하고 `control_unverified` 상태를 유지한다.
 
@@ -1073,7 +1073,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `safe_degrade` | 경로 대신 '확인 불가 + 공식 안내' 제공, 축제 기능 유지 | 다른 조치가 없거나 효과 없음 | 정상 지표 연속 회복 |
 | `rollback` | 켜 둔 조치를 끄고 원래 정책으로 복귀 | 효과 미달·부작용 근거 | — |
 
-이 목록에 없는 조치(새 공급원 전환, 무제한 재시도, 복구 정책 끄기 등)는 `ACTION_NOT_ALLOWED`이다. `fallback_provider_switch`는 **2차 공급원(카카오맵)을 실제 호출로 확인한 뒤에만** 켤 수 있다(근거: [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidence오류응답_정리md). 단 카카오 결과는 A04 동기 응답 안에서만 전달되므로(6-7절) 이 조치가 켜진 동안 202로 넘어간 요청은 `ROUTE_SECONDARY_SYNC_ONLY`가 될 수 있고, 그 요청은 복구 성공으로 세지 않음). 켜는 동안 버스 혼잡 근거는 `unsupported`가 되고 경로는 캐시하지 않는다. **목적지가 모두 다른 요청(고유 키)에서는 병합 효과가 없으므로** Recovery는 `singleflight_enable`을 기각하고 다른 조치나 보류를 고른다 (BFCL NLD-24).
+이 목록에 없는 조치(새 공급원 전환, 무제한 재시도, 복구 정책 끄기 등)는 `ACTION_NOT_ALLOWED`이다. `fallback_provider_switch`는 **2차 공급원(카카오맵)을 실제 호출로 확인한 뒤에만** 켤 수 있다(근거: [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidenceroute-providers오류응답_정리md). 단 카카오 결과는 A04 동기 응답 안에서만 전달되므로(6-7절) 이 조치가 켜진 동안 202로 넘어간 요청은 `ROUTE_SECONDARY_SYNC_ONLY`가 될 수 있고, 그 요청은 복구 성공으로 세지 않음). 켜는 동안 버스 혼잡 근거는 `unsupported`가 되고 경로는 캐시하지 않는다. **목적지가 모두 다른 요청(고유 키)에서는 병합 효과가 없으므로** Recovery는 `singleflight_enable`을 기각하고 다른 조치나 보류를 고른다 (BFCL NLD-24).
 
 ### 5-6. 허용 조치 조회: `GET /api/v1/admin/incidents/{incident_id}/allowed-actions` (A18)
 

@@ -1,12 +1,6 @@
-# Infra
+# 인프라
 
-놀다가의 실행·배포 환경을 준비하는 폴더입니다.
-신유빈이 주로 취합하고, 한태경이 설정·기동·검증을 지원합니다.
-
-| 폴더 | 역할 |
-| --- | --- |
-| `database/` | PostgreSQL·pgvector 실행 및 DB 환경 설정 |
-| `redis/` | Celery 작업 큐와 채팅 등에 사용할 Redis 환경 설정 |
-| `deployment/` | 서버 배포·재시작·복구 관련 설정과 절차 |
-
-현재는 폴더만 준비되어 있습니다. Docker 설정 파일과 실제 실행 방법은 인프라 작업을 시작할 때 추가합니다.
+- [로컬 실행 구성](../docker/README.md)은 `docker/`의 Compose와 시작 스크립트를 사용합니다.
+- [배포 구성](deployment/README.md)은 AWS용 Compose 오버레이, Caddy, 배포 절차와 초기 시험 구성을 안내합니다.
+- [CI/CD 운영 가이드](../Docs/3team/CI_CD_운영_및_수동설정_가이드.md)에서 GitHub Actions 실행 조건과 운영자 설정을 확인합니다.
+- `database/`, `redis/`에는 디렉터리 표시용 파일만 있습니다. 스키마는 [SQL 마이그레이션](../Docs/Step%202/db/)에서, PostgreSQL·Redis 실행 설정은 [기본 Compose](../docker/compose/compose.yaml)에서 관리합니다.
