@@ -40,7 +40,7 @@
 | 4 | 남은 결정을 API·도구·시험 반영 기록으로 닫기 | 🟡 일부 | **19절** | 작성자·검토자·날짜 칸. **완료(11/24)** — `yubeen`의 D1 공통 DB 연결(`service_db_session`·`RESET ALL`)을 `ohyun`에 병합하고 A04·A05를 연결, 일회용 DB 시험 60개와 한태경 실DB 연결·권한 시험 17개(tk `649d50b`) 통과. A42 점수는 신유빈 11/24 B안(두 출처 합산)을 따르고, 네이버는 데이터랩 검색어 트렌드를 사용합니다. 약관상 네이버 검색 결과는 A81 표시에만 사용합니다([설계서 7-1](../../API_설계문서.md#7-1-외부-정보관리-api-상세-명세), 권오현 확정). **남은 것** — 확정 정책의 구현·시험. 11/24 팀 결정 14건은 19절에 기록 |
 | 5 | 최신 정본 링크·제출 상태, 개인 PC 경로 제거 | 🟡 일부 | 문서 정보(11/24 SQL·DB 시험 기준 `ohyun` `719484d`)·전체 | v0.7 제출본(API·DB 설계서)을 팀 문서함에 올리고 팀장에게 병합 요청을 전달함. **남은 것** — `main` 병합 뒤 제출 기준 커밋 고정·대시보드 링크 확인, `origin/main` 기획서의 이전 설계서 경로·v0.3 인용을 담당자와 갱신 |
 
-A32~A35는 `AUTH_PROVIDER=db`에서 실제 PostgreSQL에 연결합니다. 가입·로그인·갱신·로그아웃과 인증 원문 로그 차단 시험은 2-4절·17-3절에 연결했습니다. Redis 연결 전에는 폐기·요청 제한 상태를 API 프로세스 메모리에 보관합니다.
+A32~A35는 `AUTH_PROVIDER=db`에서 PostgreSQL에 연결합니다. 로그인 한도와 갱신 잠금은 API 프로세스 메모리에 둡니다. Access 폐기 기록은 메모리에도 남기고, `REDIS_URL`을 설정하면 `revoked:{jti}`를 Access의 남은 수명만큼 Redis에 저장합니다. D-003 재시작·장애 시험은 17-3절에 기록합니다.
 
 ### 0-A-1. 강사 11/23 일지 피드백 중 백엔드 반영 (2026-11-24)
 
@@ -641,7 +641,7 @@ TMAP 정리는 013까지 적용한 DB에 연결해 `backend/`에서 `python -m a
 | 규칙(6-7절·[설계서 8-3](../../API_설계문서.md#8-3-실행-규칙-장애-격리호출-제한-타임아웃재시도중복-실행-방지)절) | 현재 동작(코드 기준, 11/24) | 시험 함수 | 구현 예정(언제·누가) |
 |---|---|---|---|
 | A32~A35 계정·Refresh 및 보호 API 권한 | `api/routers/accounts/auth.py`가 모드를 선택합니다. `api/auth/service.py`가 DB에 Argon2id·Refresh 해시와 폐기 시각을 저장하고 `api/auth/tokens.py`가 Access JWT를 발급·검증합니다. `api/deps.py`가 계정 상태와 RLS로 본인 역할을 확인합니다. | `test_auth_db_mode.py`, `test_auth_postgres.py`(`db`) | — |
-| A33 로그인 한도, A34 교체 잠금, A35 jti 차단 및 인증 로그 | `api/auth/state.py`가 키·TTL·장애 처리를 정의하고 메모리에서 구현합니다. A34의 PostgreSQL 트랜잭션 잠금은 프로세스 간 동시 교체도 막습니다. `api/request_logs.py`는 인증 요청의 로그에서 쿼리와 헤더를 제거합니다. | `test_auth_db_mode.py`, `test_a3_db_auth_keeps_ids_and_status_without_raw_credentials` | 공통 Redis 연결 후 인증 상태 어댑터 교체 |
+| A33 로그인 한도, A34 교체 잠금, A35 jti 차단 및 인증 로그 | 로그인 한도와 교체 잠금은 메모리에 둡니다. A34의 PostgreSQL 트랜잭션 잠금은 프로세스 간 동시 교체도 막습니다. A35 폐기는 메모리에 먼저 쓰고 Redis에 같은 TTL로 기록합니다. 확인할 때는 메모리를 먼저 봅니다. Redis 실패는 `AuthStateUnavailable`로 처리하며 인증 로그에는 원문을 남기지 않습니다. | `test_auth_db_mode.py`, `test_auth_redis_state.py`, `test_a3_db_auth_keeps_ids_and_status_without_raw_credentials` | — |
 | TMAP 결과 캐시, 만료 뒤 A05는 `ROUTE_RESULT_EXPIRED` | `memory`는 60초 캐시 만료 뒤 **`retryable=true`**, “경로가 만료됐어요. 다시 조회해 주세요.” `db`는 후보 요약을 저장하며, 유효 토큰으로 24시간이 지난 결과를 조회하거나 주기 정리(기본 23시간 기준)된 결과를 조회하면 **`retryable=false`**, “경로 보관 시간이 지났어요. 새 경로를 다시 요청해 주세요.” | `test_P11_expiry_removes_shared_tmap_body_for_all_ids`, P18 및 `test_purge_route_results.py` | 신유빈이 W64·W65에서 시간당 실행·실패 감시 구성 |
 | **SK 회신 없이 적용하는 확정 기준([설계서 4-4](../../API_설계문서.md#4-4-귀가-상태-조회-get-apiv1routesreturnroute_request_id-a05))** | TMAP의 소요 시간·요금·환승 수·경로 요약 등 후보 전체, 근거·공급원 참조·검증 상세와 후보에서 계산한 `route_hash`를 24시간 이내에 비웁니다. 기존 정리 행의 잔여 값도 제거하며 최초 삭제 시각을 유지합니다. 요청·조회·완료·삭제 시각, 처리 시간(완료−접수), 상태·오류 코드·공급원을 보존합니다. 현재 API는 TMAP 후보나 후보 해시를 요청 행·로그·지표에 복제하지 않습니다. | P25, P18 | 시간당 정리 및 실패 감시(W64·W65, 신유빈) |
 | 7일 백업(SK 회신 없이 적용하는 확정 기준) | 012가 결과의 `provider`·`queried_at`을, 013이 `purged_at`을 요청 행에 이관합니다. [백업 실행기](../../db/backup_long_term.sh)는 `route_results` 데이터 전체를 제외하고 요청 행의 공급원·조회 시각·삭제 시각·상태·오류 코드를 보존합니다. 미정리 결과의 삭제 시각은 NULL입니다. 복원 뒤 `ready` 요청의 결과 행이 없으면 유효 토큰으로 조회한 A05는 `ROUTE_RESULT_EXPIRED`(`retryable=false`)와 새 경로 요청 안내를 반환합니다. | [T25a·b](../../db/tests_012_route_backup_evidence.sql) 로컬 통과. [T25c](../../db/tests_013_route_purge_evidence.sql) 삭제 시각 복원 검사 11/24 로컬 통과. A05 회귀 시험 `test_a05_db_ready_request_without_result`, `test_P18_db_ready_request_without_restored_result` | AWS 백업 작업에 적용·검증(W65, 신유빈) |
@@ -655,6 +655,43 @@ TMAP 정리는 013까지 적용한 DB에 연결해 `backend/`에서 `python -m a
 | A04 동일 요청 재전송(멱등) | DB 모드에서 조회 토큰 만료 후에도 기존 `route_request_id`를 유지하고 `200 unavailable`·`ROUTE_ACCESS_EXPIRED` 반환 | P17 단위 시험, P18 로컬 DB 통과 | — |
 | 막차: 운행 종료 후보 제외, 카카오 `service_running:null` | TMAP은 종료 후보를 제외하고 남은 후보만 `ready`. 모두 종료면 HTTP 200 · `unavailable` · `ROUTE_NO_RESULT` · `retryable=false`. 카카오는 동기 응답에서 `null` + '막차 확인 불가' | `test_P13_tmap_all_candidates_running`, `test_P13_tmap_excludes_ended_candidates`, `test_P14_tmap_service_ended_after_202`, `test_P14_kakao_last_service_unknown_in_sync_response` (합성 고정 파일) | 대체 노선 목록·노선명 원본 필드 확인(P13) |
 | 2차로 답해도 '자동 복구'로 세지 않음 | `provider_tier=secondary` 표시만 | — | 복구 판정은 [설계서 5-8](../../API_설계문서.md#5-8-조치-뒤-재검증종료-기준)절(구현 전) |
+
+### D-003 로그아웃 후 API 재시작 검증 (12/29)
+
+기준 `98defba0`은 `git archive`로 풀었고, 수정본과 각각 실제 uvicorn 프로세스로 실행했습니다. 일회용 PostgreSQL 17(pgvector)은 마이그레이션 041까지 적용했고 Redis는 API를 재시작하는 동안 실행 상태로 뒀습니다.
+
+| 같은 Access로 확인한 API | 수정 전 (재시작 전 → 후) | 수정 후 (재시작 전 → 후) |
+|---|---|---|
+| 로그아웃한 회원의 프로필 | 401 → 200 | 401 → 401 |
+| 로그아웃한 관리자의 관리자 API | 401 → 200 | 401 → 401 |
+| 로그아웃하지 않은 회원의 프로필 | 200 | 200 |
+
+로그아웃은 모두 204였고, 폐기된 Refresh는 API 재시작 뒤에도 401이었습니다. Redis TTL은 회원 1,799.954초, 관리자 1,798.950초였고 Access 잔여 시간과의 차이는 1초 이내였습니다.
+
+| Redis를 정지한 동안의 요청 | HTTP | 소요 시간 |
+|---|---:|---:|
+| 로그인 | 200 | 42.6ms |
+| 토큰 갱신 | 200 | 53.9ms |
+| 프로필 조회 | 200 | 56.0ms |
+| 프로필 수정 | 503 | 48.3ms |
+| 관리자 조회 | 503 | 59.1ms |
+
+Redis가 연결을 유지한 채 응답하지 않을 때는 조회 200(217.1ms), 쓰기 503(247.4ms), 관리자 조회 503(259.8ms)이었습니다. 폐기 확인에는 연결·응답 각각 200ms 제한을 두고 재시도 횟수를 0으로 설정했습니다. HTTP 인증과 채팅·작업 이벤트 재확인은 스레드풀에서 폐기 여부를 확인합니다. 채팅은 1초 주기로 재확인하며 무응답 시험에서 열린 연결이 약 1.20초 뒤 4403으로 닫혔습니다. Redis 재시작 후 조회·쓰기·관리자 조회가 200을 반환했고 새 채팅 연결이 열렸습니다.
+
+Redis가 `SET`만 거절하면 로그아웃은 503을 반환하고 같은 프로세스에서 해당 Access로 조회하면 401입니다. 비밀번호 변경과 탈퇴는 204입니다. Redis를 정지했을 때도 메모리에 폐기 기록이 있는 Access는 401을 받고, Redis에만 있던 폐기 기록을 확인할 수 없으면 일반 조회는 200을 받습니다.
+
+저장소에서 `FLUSHDB`·`FLUSHALL`을 호출하는 곳은 일회용 Redis를 대상으로 하는 시험과 W51 시험 스크립트입니다. 다른 용도로 `revoked:`를 쓰는 코드는 발견되지 않았습니다.
+
+| 병렬 시험 묶음 | 통과 | 건너뜀 | 건너뛴 사유 |
+|---|---:|---:|---|
+| API | 1,691 | 1 | W26 챗봇 대화 시험 전용 Redis 미설정 |
+| 보안 | 271 | 1 | W72 RAG 대조 시험의 D2 승인 조건 미충족 |
+| 통합 | 30 | 0 | — |
+| 경로 | 787 | 22 | BIS 원본·S-DoT 묶음·교통 과거 자료·감사 스크립트·선택 프로브·Step 45 데이터 미제공 |
+
+묶음마다 다른 일회용 DB를 사용했습니다. 첫 API 묶음은 시험 DB의 서비스 계정 인증 설정 때문에 수정 전·후 모두 1건 실패했습니다. 시험 DB 설정을 맞춘 최종 실행은 실패 0건입니다.
+
+**한계** — API와 영속화가 꺼진 Redis가 모두 재시작되면 폐기 기록이 사라져 Access가 남은 수명(최대 30분) 동안 다시 통합니다. 시험에서도 이 토큰의 프로필 조회가 200으로 돌아왔습니다.
 
 ### 초기 경로 공급원과 DB 재검증
 
