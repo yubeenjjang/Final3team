@@ -249,6 +249,8 @@ def test_incident_detail_route_recovery_comparison(client, healing_db, make_simu
         ), recovered[0].window_at)
         after = {**seed["incident_metrics_after"], "evidence_refs": [*refs, foreign_ref]}
         healing.store.add_validation(db, attempt_id, "improved", "improved", after, validated_at, None, None)
+        healing.store.set_status(db, iid, "closed", validated_at)
+        healing.store.set_status(db, foreign_iid, "closed", validated_at)
 
     response = client.get(urls(iid)[0], headers=headers())
     assert response.status_code == 200, response.text
