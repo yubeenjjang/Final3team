@@ -674,7 +674,7 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
 
   return (
     <>
-      <RouteQueryTime key={initialRoute.route_request_id} routeId={initialRoute.route_request_id} />
+      <RouteQueryTime queriedAt={initialRoute.queried_at} />
       {!crowdDecision && route.crowd_status === "pending" && (
         <section className="rounded-card border border-line-light bg-surface p-3 text-sm" aria-label="혼잡 비교 확인 중">
           <strong>혼잡 비교를 확인하고 있어요</strong>

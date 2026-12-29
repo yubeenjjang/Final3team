@@ -25,6 +25,7 @@ const NOTICE = "공식 교통통제 반영 여부를 확인하지 못했어요."
 const ROUTE = {
   route_request_id: ACCESS.id,
   route_status: "ready",
+  queried_at: "2026-12-29T01:20:00.000Z",
   completed_valid_route: true,
   route_preference: "fastest",
   travel_mode: "transit",
@@ -148,8 +149,8 @@ describe("F8 return route flow", () => {
     vi.unstubAllEnvs();
   });
 
-  it("keeps the original request time after polling and reopening the result", async () => {
-    vi.setSystemTime(new Date("2026-12-29T01:20:00.000Z"));
+  it("uses the API query time after polling and reopening on another browser", async () => {
+    vi.setSystemTime(new Date("2026-12-29T02:30:00.000Z"));
     const view = await openWithFestival();
     reply(QUEUED, 202);
     reply(ROUTE);
@@ -159,12 +160,23 @@ describe("F8 return route flow", () => {
     expect(time).toHaveAttribute("datetime", "2026-12-29T01:20:00.000Z");
     expect(time).toHaveTextContent("한국 시간");
     view.unmount();
+    window.sessionStorage.clear();
+    storeRouteAccess(ACCESS);
     vi.advanceTimersByTime(300_000);
     reply(ROUTE);
     render(<ReturnRouteView routeId={ACCESS.id} />);
     await flush();
     expect(within(screen.getByRole("region", { name: "경로 조회 시각" })).getByText(/10:20:00/))
       .toHaveAttribute("datetime", "2026-12-29T01:20:00.000Z");
+  });
+
+  it("shows API query time for a chatbot-created result without local query history", async () => {
+    storeRouteAccess(ACCESS);
+    reply(ROUTE);
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+    expect(within(screen.getByRole("region", { name: "경로 조회 시각" })).getByText(/10:20:00/))
+      .toHaveAttribute("datetime", ROUTE.queried_at);
   });
 
   it("prefills the festival and renders the 38-minute result after polling", async () => {
@@ -345,7 +357,7 @@ describe("F8 return route flow", () => {
     expect(new Headers(fetchApi.mock.calls[1][1]?.headers).get("X-Mock-Scenario")).toBe(scenario);
     expect(screen.getByRole("heading", { name: "귀가 경로 확인 불가" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "공식 교통 안내" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /전국 대중교통 안내/ })).toHaveAttribute("href", "https://tago.go.kr/v5/main.jsp");
+    expect(screen.getByRole("link", { name: /전국 대중교통 안내/ })).toHaveAttribute("href", "https://tago.go.kr/");
     expect(screen.getByRole("link", { name: /전국 도로 교통정보/ })).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByRole("button", { name: "입력 수정" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(message);
@@ -377,7 +389,7 @@ describe("F8 return route flow", () => {
       expect(fetchApi.mock.calls[1][1]?.method).toBe("POST");
       expect(screen.getByRole("heading", { name: "귀가 경로 확인 불가" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "공식 교통 안내" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /전국 대중교통 안내/ })).toHaveAttribute("href", "https://tago.go.kr/v5/main.jsp");
+    expect(screen.getByRole("link", { name: /전국 대중교통 안내/ })).toHaveAttribute("href", "https://tago.go.kr/");
     expect(screen.getByRole("link", { name: /전국 도로 교통정보/ })).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByRole("button", { name: "입력 수정" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(message);

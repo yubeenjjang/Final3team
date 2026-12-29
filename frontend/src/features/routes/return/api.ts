@@ -1,4 +1,3 @@
-import { rememberRouteQueryTime } from "./routeQueryTime";
 import { apiGet, apiPost } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -263,6 +262,8 @@ interface RouteResponse {
 
 export interface ReadyRoute extends RouteResponse {
   route_status: "ready";
+  /** Provider query timestamp from the completed API response; absent in legacy results. */
+  queried_at?: string | null;
   route_access_token?: string;
   completed_valid_route: boolean;
   route_preference: RoutePreference;
@@ -463,7 +464,6 @@ export async function submitRoute(
   scenario: MockScenario,
   signal: AbortSignal,
 ): Promise<RouteSubmission> {
-  const requestedAt = new Date().toISOString();
   let responseToken: string | null = null;
   const route = await apiPost<RouteSubmission>(`/routes/${direction}`, body, {
     headers: scenario ? { "X-Mock-Scenario": scenario } : undefined,
@@ -472,7 +472,6 @@ export async function submitRoute(
     signal,
     timeoutMs: 10_000,
   });
-  rememberRouteQueryTime(route.route_request_id, requestedAt);
   if (direction === "return" && route.route_status === "ready" && responseToken) {
     try { storeRouteAccess({ id: route.route_request_id, token: responseToken }); } catch { /* Storage is optional. */ }
   }
