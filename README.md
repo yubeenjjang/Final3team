@@ -36,23 +36,23 @@
 
 ## 주요 기능
 
-### 1. 축제 탐색과 맞춤 추천
+### 1. 축제 탐색·상세 / 2. 맞춤 추천
 
-한국관광공사 TourAPI 기반으로 전국 축제를 검색하고 일정·위치를 확인합니다. 취향을 다섯 유형으로 나눠 맞춤 축제를 추천합니다.
+전국 축제를 검색하고 상세 화면에서 일정·위치·현장 정보를 확인합니다. 축제 목록은 한국관광공사 TourAPI를 기반으로 구성합니다. 관심과 취향에 따라 다섯 유형의 맞춤 축제를 추천합니다.
 
 | 축제 탐색 | 맞춤형 추천 |
 | :---: | :---: |
 | <img src="Docs/assets/main-page.webp" alt="놀다가 홈과 인기 축제 목록" width="300"> | <img src="Docs/assets/ai-recommendation.webp" alt="취향에 맞는 축제 추천 화면" width="300"> |
 
-### 2. 동행 모집과 채팅
+#### 동행 모집과 채팅
 
 함께 갈 사람을 모집하고, 친구와 실시간 채팅으로 방문을 계획합니다.
 
-### 3. AI 챗봇
+#### AI 챗봇
 
 축제 정보와 현장 안내를 대화로 확인하고, 귀가 요청에 필요한 정보를 챗봇과 함께 확인합니다.
 
-### 4. 통합 혼잡 지도 · 5. AI 안심 귀가
+### 3. 통합 혼잡 지도 / 4. AI 안심 귀가
 
 | 통합 혼잡 지도 | AI 안심 귀가 |
 | :---: | :---: |
@@ -63,12 +63,16 @@
 - **추천 보류**는 연결이나 관측 근거가 부족하거나, 겹치는 관측 구역·동률·근거 충돌 등을 다른 유효한 근거로 해소할 수 없을 때 적용합니다. 최단 경로 대비 15분 또는 30%를 초과하는 우회는 혼잡 추천 후보에서 제외합니다. 보류 시 기본 경로를 볼 수 있습니다.
 - **경로 공급원**은 공개 배포 시험에서 TMAP 대중교통을 확인했습니다. 실제 경로 모드는 조건에 따라 카카오 대중교통으로 전환하며 차량 경로·접근 도보 보강은 수단과 설정에 따라 사용합니다. [혼잡 추천 운영 가이드](Docs/3team/귀갓길_혼잡_추천_배포_및_운영_가이드.md)
 
+### 5. 멀티 에이전트 Auto-Healing
+
+장애를 감지하면 진단·복구 에이전트가 조치를 제안하고, 워커가 정책이 허용한 조치를 실행한 뒤 회복 여부를 재검증합니다. [복구 흐름과 격리 시연](#멀티-에이전트-아키텍처)
+
 ## 개발 결과와 검증
 
 | 검증 항목 | 확인한 결과 |
 | --- | --- |
 | 시설 우선 귀가 추천 | 카카오 대중교통·도보와 서울 도시데이터를 사용한 표본에서 혼잡 우위 귀가 추천 1건과 방문 추천 보류 1건을 확인했습니다. [실측 원본](Docs/verification/route-crowding/evidence/v2/NEARBY_CROWD_STEP07_B_RESULT.md) |
-| F-1 Auto-Healing | AWS 격리 환경의 DB 지연 주입 시험에서 완주 1회와 강제 중단 1회를 검증했습니다. 복구 재검증과 중단 시 지연 해제를 확인했습니다. 운영 장애 복구율과 평균 복구 시간은 미산출입니다. [F-1 결과서](Docs/Step%204/Auto-Healing_구현_결과서.md) |
+| F-1 Auto-Healing | AWS 격리 환경에서 시험 API에 DB 응답 지연을 주입하고 AI·TMAP 호출 없이 복구 재검증까지 **21초에 완주(1회)**했습니다. 별도 강제 중단 시험에서 지연 해제를 확인했습니다. 운영 MTTR은 산출하지 않았습니다. [F-1 결과서](Docs/Step%204/Auto-Healing_구현_결과서.md) |
 | 통합 검증 | 공개 서버에서 귀가·동행·채팅을 점검했습니다. 후속 격리 환경에서 챗봇의 대화·권한·중복 처리 자동 시험 53건이 통과했습니다. [공개 서버 기능 점검](Docs/Step%205/evidence/w70/README.md) · [격리 검증과 남은 결함](Docs/Step%205/evidence/w72/README.md) |
 
 [AWS 공개 배포 점검 기록](Docs/Step%205/evidence/w71/README.md)
@@ -106,12 +110,12 @@ AWS에서 Caddy가 HTTPS 요청을 받아 Next.js와 FastAPI에 전달합니다.
 
 | 분류 | 기술 |
 | --- | --- |
-| Frontend | ![Next.js](https://img.shields.io/badge/Next.js-334155?style=for-the-badge&logo=nextdotjs&logoColor=white) ![React](https://img.shields.io/badge/React-334155?style=for-the-badge&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-334155?style=for-the-badge&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-334155?style=for-the-badge&logo=tailwindcss&logoColor=white) ![Leaflet](https://img.shields.io/badge/Leaflet-334155?style=for-the-badge&logo=leaflet&logoColor=white) |
-| Backend | ![Python](https://img.shields.io/badge/Python-334155?style=for-the-badge&logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-334155?style=for-the-badge&logo=fastapi&logoColor=white) |
-| AI · Agent | ![LangGraph](https://img.shields.io/badge/LangGraph-334155?style=for-the-badge&logo=langgraph&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI-334155?style=for-the-badge) |
-| Database | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-334155?style=for-the-badge&logo=postgresql&logoColor=white) ![pgvector](https://img.shields.io/badge/pgvector-334155?style=for-the-badge) ![Redis](https://img.shields.io/badge/Redis-334155?style=for-the-badge&logo=redis&logoColor=white) |
-| Infrastructure | ![AWS EC2](https://img.shields.io/badge/AWS%20EC2-334155?style=for-the-badge) ![AWS SSM](https://img.shields.io/badge/AWS%20SSM-334155?style=for-the-badge) ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-334155?style=for-the-badge&logo=docker&logoColor=white) ![Caddy](https://img.shields.io/badge/Caddy-334155?style=for-the-badge&logo=caddy&logoColor=white) |
-| CI/CD | ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-334155?style=for-the-badge&logo=githubactions&logoColor=white) |
+| Frontend | ![Next.js](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white) ![React](https://img.shields.io/badge/React-61DAFB?style=for-the-badge&logo=react&logoColor=000000) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=0F172A) ![Leaflet](https://img.shields.io/badge/Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white) |
+| Backend | ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white) |
+| AI · Agent | ![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?style=for-the-badge&logo=langgraph&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI-000000?style=for-the-badge) |
+| Database | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white) ![pgvector](https://img.shields.io/badge/pgvector-336791?style=for-the-badge) ![Redis](https://img.shields.io/badge/Redis-FF4438?style=for-the-badge&logo=redis&logoColor=230000) |
+| Infrastructure | ![AWS EC2](https://img.shields.io/badge/AWS%20EC2-FF9900?style=for-the-badge) ![AWS SSM](https://img.shields.io/badge/AWS%20SSM-232F3E?style=for-the-badge) ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-2496ED?style=for-the-badge&logo=docker&logoColor=0B1521) ![Caddy](https://img.shields.io/badge/Caddy-1F88C0?style=for-the-badge&logo=caddy&logoColor=white) |
+| CI/CD | ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=0B1521) |
 
 ## 팀원
 
@@ -127,12 +131,18 @@ AWS에서 Caddy가 HTTPS 요청을 받아 Next.js와 FastAPI에 전달합니다.
 
 Ubuntu 또는 WSL2 Ubuntu에서 Docker Compose를 준비하고 저장소 루트에서 실행합니다.
 
-```bash
-cp .env.example .env
-./docker/start.sh
-```
+1. 루트 환경설정 파일을 복사합니다.
 
-저장소 루트의 `.env`에 개발 환경 값을 설정합니다. 브라우저에서 `http://localhost:3000`을 열어 확인합니다. 공급원 설정과 초기 실행 절차는 [로컬 실행 가이드](Docs/RUN-LOCAL.md)를 참고하세요.
+   ```bash
+   cp .env.example .env
+   ```
+
+2. 저장소 루트의 `.env`에 개발용 값을 설정합니다. 공급원·필수 변수는 [로컬 실행 가이드](Docs/RUN-LOCAL.md)에서 확인할 수 있습니다.
+3. Docker 서비스를 실행하고 브라우저에서 `http://localhost:3000`을 엽니다.
+
+   ```bash
+   ./docker/start.sh
+   ```
 
 ## 프로젝트 문서
 
