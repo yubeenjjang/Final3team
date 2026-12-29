@@ -116,10 +116,14 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
             )
             reason_code = decision.get("reason")
             message = (
-                "주변이 대부분 혼잡해요."
-                if decision.get("mostly_congested") is True or reason_code == "all_congested"
-                else "주변 인파와 지하철 혼잡 정보가 서로 달라 추천하기 어려워요."
+                "주변 인파와 지하철 혼잡 정보가 서로 달라 추천하기 어려워요."
                 if reason_code == "conflicting_auxiliary_evidence"
+                else "혼잡도를 확인한 비교 경로가 모두 혼잡해요."
+                if reason_code == "all_congested"
+                else "혼잡도를 비교할 수 있는 서로 다른 승하차 시설이 부족해요."
+                if reason_code == "insufficient_observed_facilities"
+                else "확인된 승하차 시설의 관측 구역이 겹쳐 혼잡도를 비교하기 어려워요."
+                if reason_code == "same_area"
                 else "혼잡도 차이가 크지 않아요."
                 if decision.get("status") == "tied" or reason_code in ("same_level_shorter_route", "same_level_same_duration")
                 else "혼잡도가 낮은 경로가 있지만 이동 시간이 길어 추천하기 어려워요."
@@ -130,10 +134,12 @@ async def attach_recommendations(body: dict[str, Any]) -> dict[str, Any]:
                 if reason_code == "insufficient_connected_facilities"
                 else "주변 실시간 혼잡 관측 정보가 부족해 비교하기 어려워요."
                 if reason_code in (
-                    "insufficient_areas", "insufficient_observed_facilities", "same_area",
+                    "insufficient_areas",
                     "no_nearby_facilities", "unsupported_region", "real_provider_unavailable",
                     "nearby_timeout", "nearby_lookup_failed", "insufficient_sync_time", "decision_expired",
                 )
+                else "주변이 대부분 혼잡해요."
+                if not reason_code and decision.get("mostly_congested") is True
                 else "혼잡 정보를 확인하기 어려워요."
             )
             recommendations["less_crowded"] = {

@@ -752,6 +752,46 @@ describe("F8 return route flow", () => {
     expect(recommendationForRoute(mismatch, "less_crowded")).toMatchObject({ status: "insufficient", candidate_id: null });
   });
 
+  it.each([
+    ["insufficient_observed_facilities", "혼잡도를 비교할 수 있는 서로 다른 승하차 시설이 부족해요."],
+    ["same_area", "확인된 승하차 시설의 관측 구역이 겹쳐 혼잡도를 비교하기 어려워요."],
+    ["all_congested", "혼잡도를 확인한 비교 경로가 모두 혼잡해요."],
+    ["insufficient_connected_facilities", "실제로 도보·대중교통이 연결된 비교 경로가 부족해요."],
+    ["decision_expired", "주변 실시간 혼잡 관측 정보가 부족해 비교하기 어려워요."],
+    ["same_level_same_duration", "혼잡도 차이가 크지 않아요."],
+    ["conflicting_auxiliary_evidence", "주변 인파와 지하철 혼잡 정보가 서로 달라 추천하기 어려워요."],
+    ["insufficient_evidence", "혼잡 정보를 확인하기 어려워요."],
+    [null, "주변이 대부분 혼잡해요."],
+  ])("keeps the nearby hold reason %s in the fallback", (reason, message) => {
+    const route: ReadyRoute = {
+      ...ROUTE,
+      is_mock: false,
+      route_recommendations: undefined,
+      nearby_crowd_decision: { status: "insufficient", reason, mostly_congested: true, evaluations: [] },
+    };
+    expect(recommendationForRoute(route, "less_crowded")).toEqual({
+      status: "insufficient", candidate_id: null, reason: message,
+    });
+  });
+
+  it.each([
+    ["여유", "혼잡도가 낮은 경로가 있지만 이동 시간이 길어 추천하기 어려워요."],
+    [null, "우회 시간 조건(15분·30% 이내)을 충족하는 비교 경로가 없어요."],
+  ])("keeps the detour explanation when the rejected observation level is %s", (level, message) => {
+    const route: ReadyRoute = {
+      ...ROUTE,
+      is_mock: false,
+      route_recommendations: undefined,
+      nearby_crowd_decision: {
+        status: "insufficient",
+        reason: "insufficient_connected_facilities",
+        mostly_congested: true,
+        evaluations: [{ candidate_id: "c1", reason: "detour_exceeded", level }],
+      },
+    };
+    expect(recommendationForRoute(route, "less_crowded").reason).toBe(message);
+  });
+
   it("shows observed partial evidence after a coverage gap without inventing a recommendation", async () => {
     await openWithFestival();
     const first = { ...ROUTE.route_candidates[0], crowd_evidence_v2: {

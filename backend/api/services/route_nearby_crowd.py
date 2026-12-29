@@ -887,13 +887,9 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
     if auxiliary_choice is not None:
         return finish(auxiliary_choice)
 
-    # 4. Withhold when evidence is insufficient or all connected are congested
-    if len(connected) < 2:
+    # 4. Count facilities and independent observations, not route variants.
+    if not connected:
         return finish(_decision(rows, fastest, "insufficient_connected_facilities"))
-    if all(row["level"] in CONGESTED_LEVELS for row in connected) and all(
-        row.get("level") in CONGESTED_LEVELS for row in rows if row.get("reason") not in
-        ("detour_exceeded", "invalid_duration", "facility_unverified", "festival_walk_unverified")):
-        return finish(_decision(rows, fastest, "all_congested"))
     if len(distinct_facilities) < 2:
         return finish(_decision(rows, fastest, "insufficient_observed_facilities"))
     return finish(_decision(rows, fastest, "same_area"))
