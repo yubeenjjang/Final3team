@@ -345,6 +345,7 @@ export interface ReadyRoute extends RouteResponse {
     selection_basis?: string | null;
     source?: string | null;
     evidence_scope?: string | null;
+    mostly_congested?: boolean;
     evidence_kind?: "live_area" | "historical_estimate" | "partial" | "unavailable";
     historical_notice?: string | null;
     historical_scopes?: { scope: string; candidate_id: string }[];
