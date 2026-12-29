@@ -49,7 +49,7 @@
 
 아래 그림은 질문이 답변으로 돌아오기까지 각 부분이 맡는 일을 보여줍니다. **워커**는 서버에 등록된 질문 작업을 가져와 처리하는 프로그램입니다. 화면은 답변이 준비됐는지 서버에 물어보고, 준비된 답변과 참고 출처를 받아 보여줍니다.
 
-![챗봇 화면, API 서버, 작업 DB, 워커와 RAG DB·AI 모델·정보 서비스를 연결한 전체 시스템 구성도](evidence/conversational-ai-design/system-overview.png)
+![챗봇 화면, API 서버, 작업 DB, 워커와 RAG DB·AI 모델·정보 서비스를 연결한 전체 시스템 구성도](../Step%202/evidence/conversational-ai-design/system-overview.png)
 
 **그림. 놀다가 AI 챗봇 전체 시스템 구성**
 
@@ -197,15 +197,15 @@ flowchart LR
 
 챗봇은 교통약자 이용 안내를 검색해 계단이나 턱 없는 이동 경로, 경사로의 폭과 바닥 상태, 장애인 화장실 위치를 확인하도록 안내합니다. 답변은 존댓말로 제공하고, 특정 행사장의 이동 가능 여부를 보장하지 않으며 운영팀에 전체 이동 경로를 문의하도록 안내합니다. 답변 아래에는 참고 문서 제목, 작성 주체, 공식 참고 링크와 확인일을 표시합니다.
 
-[휠체어 질문의 로컬 RAG 실행 및 문체 검증 기록](evidence/conversational-ai-design/01-rag-wheelchair-verification.md)
+[휠체어 질문의 로컬 RAG 실행 및 문체 검증 기록](../Step%202/evidence/conversational-ai-design/01-rag-wheelchair-verification.md)
 
-![휠체어 이용 질문에 대한 존댓말 답변과 열린관광 참고 출처 2개가 함께 표시된 로컬 RAG 화면](evidence/conversational-ai-design/01-rag-source.png)
+![휠체어 이용 질문에 대한 존댓말 답변과 열린관광 참고 출처 2개가 함께 표시된 로컬 RAG 화면](../Step%202/evidence/conversational-ai-design/01-rag-source.png)
 
 ### 9.2 동행 모집글 화면으로 이동 — 모의 응답 확인
 
 **질문** 동행 모집에 참여하려면 어떻게 해요? → **기대 결과** 이용 안내 뒤 ‘동행 찾기’를 누르면 모집글 목록이 열린다. → **확인 결과** 버튼을 눌러 `/companions`로 이동했고, 예시 모집 카드가 표시됐다.
 
-![동행 찾기에서 이동한 모집글 목록과 예시 모집 카드](evidence/conversational-ai-design/02-companion-list.png)
+![동행 찾기에서 이동한 모집글 목록과 예시 모집 카드](../Step%202/evidence/conversational-ai-design/02-companion-list.png)
 
 ### 9.3 귀가 경로 이어 보기 — 기존 화면 예시
 
@@ -217,7 +217,7 @@ flowchart LR
 
 상단 지도에서 출발·도착 위치와 이동 구간을 확인하고, 아래에서 가장 빠른 길·도보 최소·환승 최소·혼잡도 안내·이동 편한 길을 비교합니다. 표시할 관측 정보가 부족하면 그 한계도 함께 안내합니다. 그림은 기존 배포 화면 캡처를 합친 전체 이미지이며, 이번 문서의 귀가 이용 흐름을 설명하기 위해 활용했습니다.
 
-![청계천의 빛 축제에서 강남역까지 귀가하는 이용 흐름을 설명하는 지도 포함 경로 결과 화면 예시](evidence/conversational-ai-design/03-return-result.png)
+![청계천의 빛 축제에서 강남역까지 귀가하는 이용 흐름을 설명하는 지도 포함 경로 결과 화면 예시](../Step%202/evidence/conversational-ai-design/03-return-result.png)
 
 ### 9.4 예외 화면 확인
 
@@ -251,4 +251,4 @@ flowchart LR
 - [귀가 화면의 결과 열기와 자동 조회](../../frontend/src/features/routes/return/ReturnRouteView.tsx)
 - [귀가 자동 조회 정보 전달](../../frontend/src/features/routes/return/returnRouteNavigation.ts)
 - [축제 회차별 공식 정보 조회](../../backend/agents/rag/edition_info.py)
-- [API 설계서](API_설계문서.md)
+- [API 설계서](../Step%202/API_설계문서.md)
