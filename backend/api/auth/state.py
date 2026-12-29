@@ -7,10 +7,17 @@ from threading import Lock
 from time import monotonic
 from typing import Protocol
 
+from redis import Redis
+from redis.backoff import NoBackoff
+from redis.exceptions import RedisError
+from redis.retry import Retry
+
 from api.auth.tokens import login_ip_hash, positive_setting
 from api.errors import ApiError
+from shared.redis import configured_url
 
 _RATE_WINDOW_S = 60
+_REDIS_TIMEOUT_S = 0.2
 
 
 class AuthStateUnavailable(RuntimeError):
@@ -32,7 +39,7 @@ class _Entry:
 
 
 class MemoryAuthState:
-    """Redis가 연결되기 전까지 한 API 프로세스가 공유하는 TTL 저장소."""
+    """한 API 프로세스가 공유하는 TTL 저장소."""
 
     def __init__(self) -> None:
         self._entries: dict[str, _Entry] = {}
@@ -92,7 +99,51 @@ class MemoryAuthState:
                 del self._entries[key]
 
 
-_auth_state = MemoryAuthState()
+class RedisAuthState(MemoryAuthState):
+    """Access 폐기 기록만 Redis에 함께 저장한다."""
+
+    def __init__(self, redis_url: str) -> None:
+        super().__init__()
+        self._redis_url = redis_url
+        self._redis_client: Redis | None = None
+
+    def _redis(self) -> Redis:
+        with self._lock:
+            if self._redis_client is None:
+                self._redis_client = Redis.from_url(
+                    self._redis_url,
+                    socket_connect_timeout=_REDIS_TIMEOUT_S,
+                    socket_timeout=_REDIS_TIMEOUT_S,
+                    retry=Retry(NoBackoff(), 0),
+                )
+            return self._redis_client
+
+    def is_revoked(self, jti: str) -> bool:
+        if super().is_revoked(jti):
+            return True
+        try:
+            revoked = bool(self._redis().exists(f"revoked:{jti}"))
+        except (RedisError, ValueError):
+            raise AuthStateUnavailable() from None
+        # Redis 확인 중 같은 프로세스에서 폐기했을 수도 있다.
+        return revoked or super().is_revoked(jti)
+
+    def revoke(self, jti: str, ttl_s: int) -> None:
+        if ttl_s <= 0:
+            return
+        super().revoke(jti, ttl_s)
+        try:
+            self._redis().set(f"revoked:{jti}", 1, ex=ttl_s)
+        except (RedisError, ValueError):
+            raise AuthStateUnavailable() from None
+
+
+def _configured_auth_state() -> AuthState:
+    url = configured_url()
+    return RedisAuthState(url) if url else MemoryAuthState()
+
+
+_auth_state = _configured_auth_state()
 
 
 def get_auth_state() -> AuthState:
