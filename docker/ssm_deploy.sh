@@ -27,15 +27,20 @@ fi
 
 SCRIPT_B64="$(base64 < "${SCRIPT_PATH}" | tr -d '\n')"
 PARAMS_JSON="$(python3 -c '
-import json, shlex, sys
+import json, os, shlex, sys
 b64, deploy_dir, full_sha, services, skip_backup = sys.argv[1:6]
+env_prefix = ""
+if "NOL_COMPOSE_EXTRA_FILES" in os.environ:
+    env_prefix += f"NOL_COMPOSE_EXTRA_FILES={shlex.quote(os.environ[\"NOL_COMPOSE_EXTRA_FILES\"])} "
+if "NOL_COMPOSE_EXTRA_FILE" in os.environ:
+    env_prefix += f"NOL_COMPOSE_EXTRA_FILE={shlex.quote(os.environ[\"NOL_COMPOSE_EXTRA_FILE\"])} "
 cmd = (
     "set -euo pipefail; "
     "TMP_SCRIPT=$(mktemp /tmp/nol-deploy.XXXXXX.sh); "
     "trap \"rm -f \\\"$TMP_SCRIPT\\\"\" EXIT; "
     f"printf %s {shlex.quote(b64)} | base64 -d > \"$TMP_SCRIPT\"; "
     "chmod 700 \"$TMP_SCRIPT\"; "
-    f"bash \"$TMP_SCRIPT\" {shlex.quote(deploy_dir)} {shlex.quote(full_sha)} {shlex.quote(services)} {shlex.quote(skip_backup)}"
+    f"{env_prefix}bash \"$TMP_SCRIPT\" {shlex.quote(deploy_dir)} {shlex.quote(full_sha)} {shlex.quote(services)} {shlex.quote(skip_backup)}"
 )
 print(json.dumps({"commands": [cmd]}))
 ' "${SCRIPT_B64}" "${DEPLOY_DIR}" "${FULL_SHA}" "${SERVICES}" "${SKIP_DB_BACKUP}")"

@@ -32,7 +32,16 @@ DOCKER_BIN="${NOL_DOCKER_BIN:-docker}"
 LOCK_FILE="${NOL_DEPLOY_LOCK_FILE:-/tmp/nol-prod-deploy.lock}"
 HEALTH_RETRIES="${NOL_HEALTH_RETRIES:-15}"
 HEALTH_INTERVAL="${NOL_HEALTH_INTERVAL:-2}"
-COMPOSE_EXTRA_FILE="${NOL_COMPOSE_EXTRA_FILE:-docker/compose/compose.aws.yaml}"
+# 복수 오버레이 지원 (콜론·쉼표·공백 구분). 기존 단일 NOL_COMPOSE_EXTRA_FILE도 호환 유지.
+DEFAULT_COMPOSE_EXTRA_FILES="docker/compose/compose.aws.yaml:docker/compose/compose.worker-trial.yaml"
+if [[ -n "${NOL_COMPOSE_EXTRA_FILES+x}" ]]; then
+  COMPOSE_EXTRA_FILES="${NOL_COMPOSE_EXTRA_FILES}"
+elif [[ -n "${NOL_COMPOSE_EXTRA_FILE+x}" ]]; then
+  COMPOSE_EXTRA_FILES="${NOL_COMPOSE_EXTRA_FILE}"
+else
+  COMPOSE_EXTRA_FILES="${DEFAULT_COMPOSE_EXTRA_FILES}"
+fi
+COMPOSE_FILE_ARGS=()
 
 run_priv() {
   if [[ -n "${SUDO_BIN}" ]]; then
@@ -42,13 +51,27 @@ run_priv() {
   fi
 }
 
-compose_cmd() {
-  local extra_args=()
-  if [[ -n "${COMPOSE_EXTRA_FILE}" && -f "${COMPOSE_EXTRA_FILE}" ]]; then
-    extra_args=(-f "${COMPOSE_EXTRA_FILE}")
+resolve_compose_files() {
+  COMPOSE_FILE_ARGS=(-f docker/compose/compose.yaml)
+  if [[ ! -f "docker/compose/compose.yaml" ]]; then
+    echo "::error::Required base Compose file not found: docker/compose/compose.yaml" >&2
+    exit 1
   fi
+  local raw="${COMPOSE_EXTRA_FILES//,/ }"
+  raw="${raw//:/ }"
+  local file
+  for file in ${raw}; do
+    if [[ ! -f "${file}" ]]; then
+      echo "::error::Required Compose overlay not found: ${file}" >&2
+      exit 1
+    fi
+    COMPOSE_FILE_ARGS+=(-f "${file}")
+  done
+}
+
+compose_cmd() {
   run_priv env NOL_RESTORE=0 "${DOCKER_BIN}" compose -p nol --env-file .env \
-    -f docker/compose/compose.yaml "${extra_args[@]}" "$@"
+    "${COMPOSE_FILE_ARGS[@]}" "$@"
 }
 
 # 0. 호스트 레벨 배포 중복 방지
@@ -120,6 +143,8 @@ trap 'rollback_on_failure' ERR
 
 git checkout --detach "${FULL_SHA}"
 CHECKED_OUT=1
+resolve_compose_files
+echo "Resolved Compose files: ${COMPOSE_FILE_ARGS[*]}"
 
 # 3. DB 마이그레이션 변경 시 강제 사전 백업 및 유효성 검증 (DB·Redis·RAG 볼륨 보존, down -v 금지)
 if [[ -n "${DB_CHANGED}" || "${SKIP_DB_BACKUP}" != "true" ]]; then
@@ -152,11 +177,7 @@ fi
 update_services() {
   local svc_scope="$1"
   local extra_env=("${@:2}")
-  local extra_args=()
-  if [[ -n "${COMPOSE_EXTRA_FILE}" && -f "${COMPOSE_EXTRA_FILE}" ]]; then
-    extra_args=(-f "${COMPOSE_EXTRA_FILE}")
-  fi
-  local base=(run_priv env NOL_RESTORE=0 "${extra_env[@]}" "${DOCKER_BIN}" compose -p nol --env-file .env -f docker/compose/compose.yaml "${extra_args[@]}")
+  local base=(run_priv env NOL_RESTORE=0 "${extra_env[@]}" "${DOCKER_BIN}" compose -p nol --env-file .env "${COMPOSE_FILE_ARGS[@]}")
 
   case "${svc_scope}" in
     all)
