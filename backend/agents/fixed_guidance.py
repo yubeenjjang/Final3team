@@ -18,7 +18,7 @@ _TRAVEL_COURSE_RECOMMEND = re.compile(
     r"(?:여행|관광|방문|축제|데이트|하루|반나절)\s*코스(?:를|도|좀|는)?\s*추천\s*(?:해|부탁)"
 )
 _COMPANION_REPORT = re.compile(r"동행[^\n.!?]{0,60}신고|신고[^\n.!?]{0,60}동행")
-_NON_APP_REPORT = re.compile(r"(?:미아|실종자?)\s*신고|분실물|유실물")
+_NON_APP_REPORT = re.compile(r"(?:미아|실종자?)\s*신고|분실\s*신고|분실물|유실물")
 _FORGED_TICKET = re.compile(
     r"(?:가짜|위조)\s*(?:축제\s*)?(?:입장권|티켓)"
     r"|(?:입장권|티켓)(?:을|를|은|는|이|가)?\s*(?:가짜|위조)"
