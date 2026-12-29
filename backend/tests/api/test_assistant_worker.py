@@ -1,18 +1,22 @@
 import asyncio
+import json
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import timedelta
 from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
-from api.jobs import assistant_runner, assistant_worker
+from api.jobs import assistant_queue, assistant_runner, assistant_worker
 from api.jobs.assistant_queue import Claim
 from api.jobs.assistant_runner import AgentResult, RunInput, get_runner, is_transient
 from api.mocks import store as mock_store
 from api.realtime import job_events
+from api.repositories import assistant as assistant_repository
 from api.schemas.assistant import AssistantRequest
 from api.services import assistant
 
@@ -159,6 +163,108 @@ def test_worker_child_selects_runner(monkeypatch, flag, expected):
 ])
 def test_mask_resident_registration_numbers(value, expected):
     assert assistant.mask_private_text(value) == expected
+
+
+@pytest.mark.parametrize("value", [
+    "곧바로 119에 신고하세요", "바로 119", "곧바로 112", "즉시로 119", "전화로 1330",
+    "전화로 1339", "바로 110", "곧바로 120", "역에서 도보로 10분", "버스로 30분",
+    "거리 500m", "우리 2명", "이동 10분", "활동 3가지", "앞으로 3일", "새로 2곳",
+    "그대로 2번 출구로", "종로3가역", "종로 3가역", "을지로 4가역", "종로5가역",
+    "어려우면 곧바로 119에 신고하세요", "문자로 112에 신고하세요", "번호로 120에 문의하세요",
+    "급하면 도보로 10분 이내", "공공누리 1유형 확인", "중구 종로3가역에서 내리세요",
+    "가려면 그대로 2번 출구로 나가세요",
+    "핸드폰으로 119에", "휴대전화로 119에", "앱으로 112에", "별도로 119에",
+    "그대로 119에", "우선적으로 119에", "도보로 10~15분", "앞으로 2주", "버스로 3정거장",
+    "최대로 100%", "거리 1.2km", "별도로 2천원", "활동 5종", "자리 200석",
+    "차례로 1, 2, 3번", "위로 3층", "실내로 2층", "종로3가 역", "전화로 02-120",
+    "마을버스로 4정거장", "먹거리 5종", "즐길거리 3종", "운동 2종",
+    "혹시 핸드폰으로 119에 전화할 수 있나요?",
+    "의식을 잃었다면 곧바로 119에 신고하세요", "다시 전화로 112에 신고하세요",
+    "잠실로 6시에 가요", "주말로 2일간", "참고로 1월 1일은 휴무", "현재로 12명",
+    "올해로 25회", "올해로 10주년", "순서로 2번째", "공항철도로 50분", "출구로 100m쯤",
+    "산책길 2km", "둘레길 3코스", "차례대로 1번부터",
+    "영상통화로 119에 연결", "안전신문고로 110에 문의",
+    "아이가 쓰러지면 곧바로 119에 신고하세요", "증상이 계속되면 바로 119",
+    "불이 나면 곧바로 119", "보이면 즉시로 119", "혼자서도 바로 119",
+    "동시에 전화로 119", "잠시 뒤 휴대전화로 119", "도착하면 이동 10분", "다시 활동 5종",
+    "수원시 앞으로 12", "무안읍 새로 12",
+    "명동 2번 출구", "을지로 4번 출구", "혜화동 1번 출구", "명동 1박 2일",
+    "종로 119안전센터", "안내데스크로 1330", "관광통역안내로 1330", "소방서로 119", "경찰서로 112",
+])
+def test_address_mask_preserves_significant_text(value):
+    assert assistant.mask_private_text(value) == value
+
+
+@pytest.mark.parametrize("unit", [
+    "분", "시간", "시", "일", "월", "년", "명", "인", "곳", "개", "번", "번째", "회", "대",
+    "원", "만원", "m", "km", "미터", "가지", "살", "세", "점", "등", "호선", "번 출구",
+])
+def test_address_mask_preserves_numbers_with_units(unit):
+    value = f"앞으로 3{unit}"
+    assert assistant.mask_private_text(value) == value
+
+
+@pytest.mark.parametrize(("value", "expected"), [
+    ("서울특별시 중구 세종대로 110", "[주소]"),
+    ("세종대로 110에서 출발", "[주소]에서 출발"),
+    ("퇴계로34길 28", "[주소]"),
+    ("무안군 무안읍 무안로 123", "[주소]"),
+    ("종로 119에 살아요", "[주소]에 살아요"),
+    ("종로 119", "[주소]"),
+    ("테헤란로 112", "[주소]"),
+    ("역삼동 823-1번지 101동 1203호", "[주소]"),
+    ("가락동 12-3", "[주소]"),
+    ("신흥리 45", "[주소]"),
+    ("올림픽로 300 5층", "[주소]"),
+    ("세종대로 110 10층", "[주소]"),
+    ("강남대로 10길 5", "[주소]"),
+    ("종로3가 12-5", "[주소]"),
+    ("남대문로 5가 541", "[주소]"),
+    ("중구 남대문로 5가 541", "[주소]"),
+    ("강남구 활동 5번지", "[주소]"),
+    ("이동 12-3", "[주소]"),
+    ("제주시 이동 5-1", "[주소]"),
+    ("젊음의거리 120", "[주소]"),
+    ("강남구 역삼로 10번지", "[주소]"),
+    ("강원도 평창군 대관령면 송천길 5", "[주소]"),
+    ("화천군 화천읍 산천어길 137", "[주소]"),
+    ("중구 퇴계로 100번길 5", "[주소]"),
+    ("중구 퇴계로 10번", "[주소]번"),
+    ("세종로 1시청", "[주소]시청"),
+    ("중구 세종로 1시", "[주소]시"),
+    ("테헤란로 10번", "[주소]번"),
+])
+def test_address_mask_still_hides_address(value, expected):
+    assert assistant.mask_private_text(value) == expected
+
+
+def test_station_name_survives_question_storage_and_queue_load(monkeypatch):
+    command = AssistantRequest(request_id="station-test", message="종로3가역으로 가고 싶어요")
+    db = Mock()
+    db.execute.return_value.mappings.return_value.one_or_none.return_value = None
+    db.execute.return_value.scalar_one_or_none.return_value = "inserted"
+    monkeypatch.setattr(assistant_repository, "transaction", lambda: nullcontext(db))
+    monkeypatch.setenv("ASSISTANT_TOKEN_SECRET", "isolated-assistant-station-test-token")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+
+    run = assistant_repository.register(command, command.model_dump(), assistant.RunAccess(None))
+    saved = db.execute.call_args.args[1]
+    assert saved["message"] == command.message
+
+    db.execute.return_value.mappings.return_value.one_or_none.return_value = {
+        "request_id": command.request_id,
+        "conversation_id": run["conversation_id"],
+        "message": saved["message"],
+        "execution_context": json.loads(saved["context"]),
+    }
+    db.execute.return_value.mappings.return_value.all.return_value = [
+        {"message": saved["message"], "answer": "종로 3가역에서 내리세요"},
+    ]
+    monkeypatch.setattr(assistant_queue, "transaction", lambda: nullcontext(db))
+    job = assistant_queue.PostgresAssistantQueue().load(Claim(run["run_id"], 1, 30))
+
+    assert job.query.message == command.message
+    assert job.history == ((command.message, "종로 3가역에서 내리세요"),)
 
 
 def test_a06_masks_stored_question_and_returned_answer(client, monkeypatch):

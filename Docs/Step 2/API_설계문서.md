@@ -247,8 +247,8 @@
 | **A98–A103** | GET / GET·PATCH / GET / GET / GET / GET | `/api/v1/admin/members`(+`/{user_id}`), `/api/v1/admin/companions`(+`/{post_id}/reports`), `/api/v1/admin/audit-logs`, `/api/v1/admin/providers` | admin | **관리자 회원·동행·감사 기록·공급원 현황**: 회원 역할·상태 변경과 이력 (7-7) | — | 최종 |
 | **A104–A108** | GET / GET·POST / GET / GET·POST / POST | `/api/v1/admin/operations/api-status`, `/runs`(+`/{run_id}`), `/local-recovery-trial`(+`/{trial_id}/stop`) | admin. A105·A106은 로컬 전용, A107·A108은 환경별 시험 제어 | **관리자 운영**: 외부 API 연동 상태, Auto-Healing 시험 실행·조회·중단 (7-7) | FR-O03 | 최종(A105–A108은 시연용) |
 | **A112** | POST | `/api/v1/bingo/{board_id}/reopen` | user | **축제 빙고 마무리 취소**: 만든 사람이 만든 날까지만 다시 열기 (7-5) | — | 최종 |
-| **A42** | GET | `/api/v1/festivals/trending` | 없음 | **지금 핫한 축제**. 네이버 데이터랩과 대한민국 구석구석 점수를 60:40으로 합산해 정렬(7-1) | FR-REC17 | 최종 |
-| **A81** | GET | `/api/v1/festivals/{festival_id}/posts` | 없음 | **요즘 올라온 글**. 축제 상세에서 네이버 블로그·뉴스·카페의 최신 글 링크와 출처 표시(7-1) | FR-REC18 | 최종 |
+| **A42** | GET | `/api/v1/festivals/trending` | 없음 | **지금 핫한 축제**. 네이버 데이터랩과 대한민국 구석구석 점수를 60:40으로 합산해 정렬(7-1) | FR-REC17 | 이번 제출 제외(D-001, 미구현) |
+| **A81** | GET | `/api/v1/festivals/{festival_id}/posts` | 없음 | **요즘 올라온 글**. 축제 상세에서 네이버 블로그·뉴스·카페의 최신 글 링크와 출처 표시(7-1) | FR-REC18 | 이번 제출 제외(D-001, 미구현) |
 | **A40** | GET | `/api/v1/festivals/discover` | 없음 | 고정 시드 기반 전체 축제 둘러보기 | 〃 | 최종 |
 | **A41** | GET | `/api/v1/festivals/recent` | 없음 | 최초 공개일 기준 최신 등록 | 〃 | 최종 |
 | A22 | POST | `/api/v1/admin/simulations/crowd` | operator (시험 환경만) | 혼잡 API 500·stale·본문 오류 모의 (v2.5 보존) | FR-H20 | 보조 |
