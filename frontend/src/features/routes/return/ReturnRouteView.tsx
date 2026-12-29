@@ -13,6 +13,7 @@ import { MOCK_SCENARIOS, readRouteAccess, storeRouteAccess, submitRoute, type Fa
 import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
+import { OfficialRouteGuidance } from "./OfficialRouteGuidance";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
 import { clearAssistantReturn, createRouteRequestId, readAssistantReturn, RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
@@ -391,7 +392,9 @@ export function ReturnRouteView({
           ) : null}
           {state.kind === "failed" ? (
             <div className="space-y-2 rounded-card border border-brand/35 bg-surface-soft px-4 py-3.5 shadow-sm">
-              <p role="alert" className="text-sm font-bold text-ink">{state.message}</p>
+              <h2 className="text-sm font-bold text-ink">{direction === "return" ? "귀가 경로 확인 불가" : "방문 경로 확인 불가"}</h2>
+              <p role="alert" className="text-sm text-ink">{state.message}</p>
+              <OfficialRouteGuidance />
               <RouteNotices notices={state.notices?.filter((notice) => notice.trim() !== state.message.trim())} />
               {state.retry ? (
                 <button
@@ -407,6 +410,10 @@ export function ReturnRouteView({
                   {state.retry === "input" ? "새 경로 찾기" : "다시 시도"}
                 </button>
               ) : null}
+              <button type="button" onClick={showInput}
+                className="ml-2 rounded-chip border border-brand/30 bg-surface px-3.5 py-1.5 text-xs font-bold text-brand">
+                입력 수정
+              </button>
             </div>
           ) : null}
           {!lookingUp ? <FestivalMapPreview festival={festival} /> : null}

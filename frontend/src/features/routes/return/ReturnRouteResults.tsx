@@ -1,3 +1,4 @@
+import { RouteQueryTime } from "./RouteQueryTime";
 import { SubwayProfile } from "./SubwayProfile";
 import { useEffect, useState } from "react";
 import { Accessibility, ArrowLeftRight, BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, MapPinned, Route, Sparkles, TrainFront, UsersRound, Zap } from "lucide-react";
@@ -673,6 +674,7 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
 
   return (
     <>
+      <RouteQueryTime queriedAt={initialRoute.queried_at} />
       {!crowdDecision && route.crowd_status === "pending" && (
         <section className="rounded-card border border-line-light bg-surface p-3 text-sm" aria-label="혼잡 비교 확인 중">
           <strong>혼잡 비교를 확인하고 있어요</strong>

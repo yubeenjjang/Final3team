@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Activity, BarChart3, Check, ClipboardList, Clock3, Layers, Play, RotateCcw, Settings2, Target, Zap } from "lucide-react";
 import { apiPost } from "@/lib/api/client";
+import { RouteRecoveryComparison, type RouteRecoveryComparisonData } from "./RouteRecoveryComparison";
 import { ServiceMonitoringCharts, type MonitoringEvent, type MonitoringPoint, type TrafficBucket, type TrafficCount } from "./ServiceMonitoringCharts";
 import {
   Pagination, ResourceView, buttonClass, displayTime, errorMessage, inputClass, panelClass, secondaryButton, useAdminResource,
@@ -52,7 +53,8 @@ type IncidentDetails = Omit<Incident, "mttr_s"> & {
   metrics_baseline?: { festival_demo?: string | null } | null;
   metrics_before: Metrics["summary"] & { early_warning?: EarlyWarning };
   metrics_after: (Metrics["summary"] & { action_counts?: ActionCounts }) | null;
-  detection: { sample_count?: number; threshold_exceeded_for_s?: number; evidence_refs?: string[];
+  route_recovery_comparison?: RouteRecoveryComparisonData | null;
+  detection: { p95_ms?: number | null; sample_count?: number; threshold_exceeded_for_s?: number; evidence_refs?: string[];
     failures?: Record<string, number>; route_p95_ms?: number | null } | null;
   diagnosis: { agent_run_id?: string | null; hypotheses?: unknown[]; evidence_refs?: string[] } | null;
   recovery_plans: {
@@ -884,7 +886,9 @@ function RecoveryTrace({ incident }: { incident?: IncidentDetails }) {
       case "applied": return [{ event, text: action ? strategy(action) + " 적용" : "복구 조치 적용", result: "완료", detail: undefined }];
       case "validated": return [{ event, text: action ? strategy(action) + " 재검증" : "복구 결과 재검증",
         result: attempt?.validation_result === "no_effect" ? "기준 미달" : label(attempt?.validation_result, validations),
-        detail: attempt?.after_metrics ? `p95 ${formatLatency(attempt.after_metrics.p95_ms)} · 유효 응답률 ${formatRate(attempt.after_metrics.valid_route_rate)}` : undefined }];
+        detail: attempt?.after_metrics ? (incident?.route_recovery_comparison
+          ? `공급원 재검증 p95 ${attempt.after_metrics.p95_ms == null ? "산출 불가" : formatLatency(attempt.after_metrics.p95_ms)} · 귀가 경로 지표는 관측 창별 비교 참고`
+          : `p95 ${formatLatency(attempt.after_metrics.p95_ms)} · 유효 응답률 ${formatRate(attempt.after_metrics.valid_route_rate)}`) : undefined }];
       case "closed": return [{ event, text: "시험 사건 종료", result: label(incident?.final_mode, outcomes), detail: undefined }];
       default: return [];
     }
@@ -1005,13 +1009,8 @@ function IncidentDetail({ incident }: { incident: IncidentDetails }) {
   const scenarioName = Object.entries(demoTypes).find(([id]) => id === recordedScenario)?.[1];
   const failureCounts = Object.entries(incident.detection?.failures ?? {});
   const hypotheses = (incident.diagnosis?.hypotheses ?? []).filter((item): item is string => typeof item === "string");
-  return (
-    <section aria-label="사건 상세" className="space-y-3">
-      <h3 className="font-bold">{label(incident.failure_domain, domains)} · {label(incident.status, states)}{incident.test_mode && " · 시험 사건"}</h3>
-      {scenarioName && <p className="text-sm">{scenarioName}</p>}
-      <p className="break-all text-sm">사건 ID {incident.incident_id}</p>
-      {incident.final_mode && <p className="text-sm font-semibold">최종 결과 {label(incident.final_mode, outcomes)}</p>}
-      <h4 className="text-sm font-bold">감지 근거</h4>
+  const comparison = incident.route_recovery_comparison;
+  const detectionEvidence = <>
       {incident.metrics_before.early_warning?.lead_seconds != null && (
         <p className="text-sm font-semibold text-amber-800">
           장애 감지 {incident.metrics_before.early_warning.lead_seconds}초 전 조짐 발견
@@ -1021,16 +1020,32 @@ function IncidentDetail({ incident }: { incident: IncidentDetails }) {
       <p className="text-sm">{incident.detection_rule}</p>
       {failureCounts.length > 0 ? (
         <p className="text-sm">{failureCounts.map(([kind, count]) => label(kind, providerSignals) + " " + count + "건").join(" · ")}
-          {incident.detection?.route_p95_ms != null && " · 귀가 경로 p95 " + formatLatency(incident.detection.route_p95_ms)}</p>
+          {!comparison && incident.detection?.route_p95_ms != null && " · 귀가 경로 p95 " + formatLatency(incident.detection.route_p95_ms)}</p>
       ) : incident.detection && (
         <p className="text-sm">완료 표본 {incident.detection.sample_count ?? "—"}건 · 기준 초과 {incident.detection.threshold_exceeded_for_s ?? "—"}초 · 근거 지표 {incident.detection.evidence_refs?.length ?? 0}개</p>
       )}
+  </>;
+  return (
+    <section aria-label="사건 상세" className="space-y-3">
+      <h3 className="font-bold">{label(incident.failure_domain, domains)} · {label(incident.status, states)}{incident.test_mode && " · 시험 사건"}</h3>
+      {scenarioName && <p className="text-sm">{scenarioName}</p>}
+      <p className="break-all text-sm">사건 ID {incident.incident_id}</p>
+      {incident.final_mode && <p className="text-sm font-semibold">최종 결과 {label(incident.final_mode, outcomes)}</p>}
+      {comparison ? <section aria-label="공급원 감지 근거" className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+        <h4 className="text-sm font-bold">공급원 감지 근거</h4>
+        <p className="text-xs text-slate-600">측정 대상: 장애를 감지한 외부 공급원</p>
+        {detectionEvidence}
+        <p className="text-sm">공급원 감지 p95 {incident.detection?.p95_ms == null ? "산출 불가" : formatLatency(incident.detection.p95_ms)}</p>
+      </section> : <><h4 className="text-sm font-bold">감지 근거</h4>{detectionEvidence}</>}
       <div className="grid gap-2 text-sm sm:grid-cols-2">
         <p>감지 {displayTime(incident.detected_at)}</p>
         <p>종료 {displayTime(incident.closed_at)}</p>
-        <p>복구 전 p95 {incident.metrics_before.p95_ms == null ? "—" : `${incident.metrics_before.p95_ms} ms`}</p>
-        <p>복구 후 p95 {incident.metrics_after?.p95_ms == null ? "—" : `${incident.metrics_after.p95_ms} ms`}</p>
+        {!comparison && <>
+          <p>복구 전 p95 {incident.metrics_before.p95_ms == null ? "—" : `${incident.metrics_before.p95_ms} ms`}</p>
+          <p>복구 후 p95 {incident.metrics_after?.p95_ms == null ? "—" : `${incident.metrics_after.p95_ms} ms`}</p>
+        </>}
       </div>
+      {comparison && <RouteRecoveryComparison comparison={comparison} />}
       <h4 className="text-sm font-bold">Diagnosis · 진단 결과</h4>
       {incident.diagnosis ? (
         <div className="space-y-1 text-sm">

@@ -262,6 +262,8 @@ interface RouteResponse {
 
 export interface ReadyRoute extends RouteResponse {
   route_status: "ready";
+  /** Provider query timestamp from the completed API response; absent in legacy results. */
+  queried_at?: string | null;
   route_access_token?: string;
   completed_valid_route: boolean;
   route_preference: RoutePreference;
