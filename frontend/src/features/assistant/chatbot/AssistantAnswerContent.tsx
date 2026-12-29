@@ -63,8 +63,9 @@ export function AssistantAnswerContent({ text }: { text: string }) {
   const currentCount = lines.reduce((count, line) => count + (unbullet(line).match(/현재\s*기온/g)?.length ?? 0), 0);
   const hours = forecast.map(item => Number(item.match![1]));
   const ambiguousWeather = currentCount > 1 || hasMultipleWeatherDates(cleaned)
-    || new Set(hours).size !== hours.length;
-  if (/날씨/.test(cleaned) && ambiguousWeather) {
+    || forecast.some((item, i) => i > 0 && (hours[i] <= hours[i - 1]
+      || lines.slice(forecast[i - 1].index + 1, item.index).some(line => line.trim())));
+  if (/날씨/.test(cleaned) && forecast.length > 0 && ambiguousWeather) {
     return <p className="whitespace-pre-wrap break-words leading-relaxed">{cleaned}</p>;
   }
   if (/날씨/.test(cleaned) && current >= 0 && forecast.length) {

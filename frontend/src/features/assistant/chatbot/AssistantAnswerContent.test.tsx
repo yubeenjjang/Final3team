@@ -90,3 +90,24 @@ it("does not reject the same date repeated in ISO and Korean formats", () => {
   render(<AssistantAnswerContent text={weather + "\n관측일: 2026-12-29"} />);
   expect(screen.getByText("시간별 예보 보기")).toBeInTheDocument();
 });
+
+it.each([
+  { name: "tomorrow heading", middle: "내일 예보:", first: 12, second: 13 },
+  { name: "weekday heading", middle: "수요일 예보:", first: 12, second: 13 },
+  { name: "midnight rollover", middle: "", first: 21, second: 0 },
+  { name: "descending hours", middle: "", first: 18, second: 12 },
+  { name: "repeated hour", middle: "", first: 12, second: 12 },
+  { name: "intervening note", middle: "다른 관측 구간입니다.", first: 12, second: 13 },
+])("does not merge discontinuous forecast rows: $name", ({ middle, first, second }) => {
+  const text = `축제 날씨\n현재 기온: 1도\n예보:\n- ${first}시: 1도, 강수 없음\n${middle}\n- ${second}시: 2도, 강수 없음`;
+  const { container } = render(<AssistantAnswerContent text={text} />);
+  expect(container.textContent).toBe(text);
+  expect(container.querySelector("details, table")).toBeNull();
+});
+it("keeps festival cards mentioning weather even with several festival dates", async () => {
+  vi.mocked(apiGet).mockResolvedValue({ items: [] });
+  render(<AssistantAnswerContent text={festivals + "날씨는 방문 전에 확인해 주세요."} />);
+  expect(screen.getByRole("region", { name: "추천 축제 목록" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "전시 - 빛" })).toBeInTheDocument();
+  await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(1));
+});
