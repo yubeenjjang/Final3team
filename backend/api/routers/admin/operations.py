@@ -156,6 +156,15 @@ async def local_trial_status(_: TrialAdmin):
             }
 
 
+@router.get("/local-recovery-trial/history")
+async def worker_trial_history(_: TrialAdmin) -> worker_recovery_trial.WorkerTrialHistory:
+    if _use_worker_trial():
+        history = await worker_recovery_trial.history()
+        if history.available:
+            return history
+    raise ApiError(403, "HEALING_LAB_DISABLED", "격리 워커 시험 기록이 비활성 상태입니다.")
+
+
 @router.post("/local-recovery-trial", status_code=202)
 async def start_local_trial(admin: TrialAdmin, body: LocalTrialRequest):
     global _latest_trial, _local_trial_task

@@ -1,0 +1,97 @@
+{
+ "label": "iso-before",
+ "festivals_total": 878,
+ "rps_each": 5.0,
+ "window_s": 30,
+ "seed": 7,
+ "started_at": "2026-12-28T17:46:14+0900",
+ "results": {
+  "map": {
+   "n": 450,
+   "errors": 0,
+   "error_rate": 0.0,
+   "p95_ms": 17.7,
+   "windows": [
+    {
+     "window": 0,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 13.0,
+     "p95_ms": 18.9
+    },
+    {
+     "window": 1,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 10.1,
+     "p95_ms": 14.3
+    },
+    {
+     "window": 2,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 9.9,
+     "p95_ms": 14.7
+    }
+   ]
+  },
+  "search": {
+   "n": 450,
+   "errors": 0,
+   "error_rate": 0.0,
+   "p95_ms": 14.1,
+   "windows": [
+    {
+     "window": 0,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 10.6,
+     "p95_ms": 16.0
+    },
+    {
+     "window": 1,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 8.1,
+     "p95_ms": 11.3
+    },
+    {
+     "window": 2,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 7.6,
+     "p95_ms": 11.2
+    }
+   ]
+  },
+  "detail": {
+   "n": 450,
+   "errors": 0,
+   "error_rate": 0.0,
+   "p95_ms": 10.7,
+   "windows": [
+    {
+     "window": 0,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 8.0,
+     "p95_ms": 12.0
+    },
+    {
+     "window": 1,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 5.5,
+     "p95_ms": 8.0
+    },
+    {
+     "window": 2,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 5.4,
+     "p95_ms": 7.9
+    }
+   ]
+  }
+ }
+}

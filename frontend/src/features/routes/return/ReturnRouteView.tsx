@@ -9,12 +9,12 @@ import { ApiError } from "@/lib/api/client";
 import { takeBoardingView } from "./boardingReturn";
 import { takeChatReturnDestination } from "./chatReturnDestination";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
-import { MOCK_SCENARIOS, readRouteAccess, storeRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type RouteDirection, type RouteStatus } from "./api";
+import { MOCK_SCENARIOS, readRouteAccess, storeRouteAccess, submitRoute, type FailedRoute, type MockScenario, type ReadyRoute, type RouteAccess, type ReturnRouteRequest, type RouteDirection, type RouteStatus } from "./api";
 import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
-import { RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
+import { clearAssistantReturn, createRouteRequestId, readAssistantReturn, RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
 const DEFAULT_RETURN_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
 
@@ -88,15 +88,26 @@ async function lookupRoute(access: RouteAccess, signal: AbortSignal, fromLink: b
   }
 }
 
-function createRouteRequestId() {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+async function submitAndResolve(
+  direction: RouteDirection,
+  body: ReturnRouteRequest,
+  scenario: MockScenario,
+  signal: AbortSignal,
+): Promise<ViewState> {
+  try {
+    const submitted = await submitRoute(direction, body, scenario, signal);
+    signal.throwIfAborted();
+    if (submitted.route_status === "ready") return { kind: "ready", route: submitted, fromLink: false };
+    if (isFailedRoute(submitted)) return failedRouteState(submitted, "submit");
 
-  // randomUUID is restricted to secure contexts. Keep UUID v4 on HTTP as well.
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+    const access = { id: submitted.route_request_id, token: submitted.route_access_token };
+    if (direction === "return") {
+      try { storeRouteAccess(access); } catch { /* Lookup still works for this request. */ }
+    }
+    return lookupRoute(access, signal, false, direction, submitted.retry_after_s);
+  } catch (error) {
+    return requestError(error, "submit");
+  }
 }
 
 function ReturnRouteHero({ direction }: { direction: RouteDirection }) {
@@ -146,7 +157,14 @@ function FestivalMapPreview({ festival }: { festival: SelectedFestival | null })
   );
 }
 
-export function ReturnRouteView({ festivalId, routeId, initialDirection }: { festivalId?: string; routeId?: string; initialDirection?: RouteDirection }) {
+export function ReturnRouteView({
+  festivalId, routeId, initialDirection, assistantRequestId,
+}: {
+  festivalId?: string;
+  routeId?: string;
+  initialDirection?: RouteDirection;
+  assistantRequestId?: string;
+}) {
   const initialFestivalId = festivalId ?? (routeId ? undefined : DEFAULT_RETURN_FESTIVAL_ID);
   const [festival, setFestival] = useState<SelectedFestival | null>(null);
   const [festivalLoading, setFestivalLoading] = useState(Boolean(initialFestivalId));
@@ -155,14 +173,14 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
   const [direction, setDirection] = useState<RouteDirection>(initialDirection ?? (routeId ? "return" : "visit"));
   const [scenario, setScenario] = useState<MockScenario>("");
   const [travelMode, setTravelMode] = useState<"car" | "transit">("transit");
-  const [state, setState] = useState<ViewState>(routeId ? { kind: "pending" } : { kind: "input" });
+  const [state, setState] = useState<ViewState>(routeId || assistantRequestId ? { kind: "pending" } : { kind: "input" });
   const activeRequest = useRef<AbortController | null>(null);
   const festivalRequest = useRef<AbortController | null>(null);
 
   const showMockTools = process.env.NEXT_PUBLIC_SHOW_MOCK_TOOLS === "1";
   const pending = state.kind === "pending";
-  const [lookingUp, setLookingUp] = useState(Boolean(routeId));
-  const canPrefillFromChat = !routeId && initialDirection === "return";
+  const [lookingUp, setLookingUp] = useState(Boolean(routeId || assistantRequestId));
+  const canPrefillFromChat = !routeId && !assistantRequestId && initialDirection === "return";
 
   useEffect(() => {
     if (!initialFestivalId) return;
@@ -205,10 +223,14 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
 
   useEffect(() => {
     const restored = takeBoardingView();
-    if (restored && (!routeId || restored.route.route_request_id === routeId)) {
-      setState({kind:"ready", route:restored.route, fromLink:restored.fromLink, restoredCandidate:restored.candidate});
-      setLookingUp(false);
-      return;
+    if (!assistantRequestId && restored && (!routeId || restored.route.route_request_id === routeId)) {
+      let active = true;
+      queueMicrotask(() => {
+        if (!active) return;
+        setState({kind:"ready", route:restored.route, fromLink:restored.fromLink, restoredCandidate:restored.candidate});
+        setLookingUp(false);
+      });
+      return () => { active = false; };
     }
     const previous = routeAccess.current;
     const access = readRouteAccess(routeId) ?? (previous?.id === routeId ? previous : undefined);
@@ -221,10 +243,40 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
         ? lookupRoute(access, controller.signal, true, "return", 0)
         : Promise.resolve<ViewState>({ kind: "failed", message: "경로를 불러오지 못했어요.", retry: "input" });
       void result.then((next) => { if (!controller.signal.aborted) setState(next); });
+    } else if (assistantRequestId) {
+      const request = readAssistantReturn(assistantRequestId, festivalId);
+      if (!request) {
+        queueMicrotask(() => {
+          if (controller.signal.aborted) return;
+          setLookingUp(false);
+          setState({ kind: "input" });
+        });
+      } else {
+        const { signal } = controller;
+        queueMicrotask(() => {
+          if (signal.aborted) return;
+          setInputs((previous) => ({ ...previous, destination: request.destination }));
+          void submitAndResolve("return", {
+            request_id: request.id,
+            festival_id: request.festivalId,
+            origin: { type: "festival" },
+            destination: { type: "place", query: request.destination },
+            route_preference: "fastest",
+            travel_mode: "transit",
+            departure: "now",
+          }, "", signal).then((next) => {
+            if (!signal.aborted) {
+              clearAssistantReturn(request.id);
+              setLookingUp(false);
+              setState(next);
+            }
+          });
+        });
+      }
     }
 
     return () => activeRequest.current?.abort();
-  }, [routeId]);
+  }, [assistantRequestId, festivalId, routeId]);
 
   async function retryLookup(access: RouteAccess) {
     activeRequest.current?.abort();
@@ -274,37 +326,16 @@ export function ReturnRouteView({ festivalId, routeId, initialDirection }: { fes
     const { signal } = controller;
     setState({ kind: "pending" });
 
-    try {
-      const submitted = await submitRoute(direction, {
-        request_id: createRouteRequestId(),
-        festival_id: festival.festival_id,
-        origin: direction === "visit" ? { type: "place", query: origin } : inputs.originType === "place" ? { type: "place", query: returnOrigin } : { type: "festival" },
-        destination: direction === "visit" ? { type: "festival" } : { type: "place", query: destination },
-        route_preference: "fastest",
-        travel_mode: travelMode,
-        departure: "now",
-      }, showMockTools ? scenario : "", signal);
-
-      if (signal.aborted) return;
-      if (submitted.route_status === "ready") {
-        setState({ kind: "ready", route: submitted, fromLink: false });
-        return;
-      }
-
-      if (isFailedRoute(submitted)) {
-        setState(failedRouteState(submitted, "submit"));
-        return;
-      }
-
-      const access = { id: submitted.route_request_id, token: submitted.route_access_token };
-      if (direction === "return") {
-        try { storeRouteAccess(access); } catch { /* Route lookup still works for this request. */ }
-      }
-      const next = await lookupRoute(access, signal, false, direction, submitted.retry_after_s);
-      if (!signal.aborted) setState(next);
-    } catch (error) {
-      if (!signal.aborted) setState(requestError(error, "submit"));
-    }
+    const next = await submitAndResolve(direction, {
+      request_id: createRouteRequestId(),
+      festival_id: festival.festival_id,
+      origin: direction === "visit" ? { type: "place", query: origin } : inputs.originType === "place" ? { type: "place", query: returnOrigin } : { type: "festival" },
+      destination: direction === "visit" ? { type: "festival" } : { type: "place", query: destination },
+      route_preference: "fastest",
+      travel_mode: travelMode,
+      departure: "now",
+    }, showMockTools ? scenario : "", signal);
+    if (!signal.aborted) setState(next);
   }
 
   return (

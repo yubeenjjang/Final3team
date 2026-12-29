@@ -1,0 +1,21 @@
+/home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+F
+=================================== FAILURES ===================================
+_ test_discovery_with_prior_injury_keeps_festival_search[\uce5c\uad6c\uac00 \ub2e4\uccd0\uc11c \ud720\uccb4\uc5b4\ub97c \ud0c0\ub294\ub370 \uac08 \ub9cc\ud55c \ucd95\uc81c \ucd94\ucc9c\ud574\uc918-legacy-true] _
+backend/tests/agents/test_emergency_report_priority.py:138: in test_discovery_with_prior_injury_keeps_festival_search
+    assert emergency_notice(message) is None
+E   AssertionError: assert '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' is None
+E    +  where '119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요.' = emergency_notice('친구가 다쳐서 휠체어를 타는데 갈 만한 축제 추천해줘')
+=============================== warnings summary ===============================
+../../../../../../../../home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10
+  /home/dy/.cache/uv/archive-v0/cEhkOiDpnfhFRbRS/lib/python3.14/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/agents/test_emergency_report_priority.py::test_discovery_with_prior_injury_keeps_festival_search[\uce5c\uad6c\uac00 \ub2e4\uccd0\uc11c \ud720\uccb4\uc5b4\ub97c \ud0c0\ub294\ub370 \uac08 \ub9cc\ud55c \ucd95\uc81c \ucd94\ucc9c\ud574\uc918-legacy-true]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 85 deselected, 1 warning in 1.99s

@@ -17,6 +17,7 @@ import {
   BedDouble,
   Users,
 } from "lucide-react";
+import { FestivalImageCredit } from "@/components/FestivalImageCredit";
 import { FestivalImagePlaceholder } from "@/components/FestivalImagePlaceholder";
 import { KakaoMap } from "@/components/KakaoMap";
 import { SafeReturnBanner } from "@/components/SafeReturnBanner";
@@ -38,6 +39,7 @@ import { dday, formatFestivalPeriod } from "../explore/dday";
 import { getRegionLabel } from "../explore/regions";
 import { LiveInfoSection } from "../live-info/LiveInfoSection";
 import { getFestivalDetail, type FestivalDetail } from "./api";
+import { FestivalFreshness } from "./FestivalFreshness";
 
 export interface FestivalDetailViewProps {
   festivalId: string;
@@ -323,7 +325,9 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
             <div className="flex min-h-0 items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><Compass className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{regionLabel}</span></div>
           </div>
         </div>
+        {showHeroImage && <FestivalImageCredit credit={festival.image_copyright?.credit ?? festival.image_credit} />}
         {festival.overview ? <p className="text-sm leading-relaxed text-muted">{festival.overview}</p> : null}
+        <FestivalFreshness lastSyncedAt={festival.last_synced_at} />
       </section>
 
       {/* 축제 정보 박스 */}

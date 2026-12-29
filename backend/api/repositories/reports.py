@@ -14,6 +14,19 @@ _SUMMARY_FIELDS = "report_id, target_type, target_id, reason, status, created_at
 _CHAT_TYPES = ("chat_message", "chat_room")
 
 
+def _companion_detail(db: Session, post_id: str) -> schema.ReportCompanionPost | None:
+    # Authorized report review also needs hidden posts; missing/purged text stays absent.
+    row = db.execute(text("""
+        SELECT p.post_id, f.title AS festival_name, a.display_name AS author_name,
+               p.memo, p.meet_at, p.status, (p.hidden_at IS NOT NULL) AS hidden
+        FROM public.companion_posts p
+        LEFT JOIN public.festivals f ON f.festival_id = p.festival_id
+        LEFT JOIN public.profiles a ON a.user_id = p.author_id
+        WHERE p.post_id = :id
+    """), {"id": post_id}).mappings().one_or_none()
+    return schema.ReportCompanionPost.model_validate(row) if row is not None else None
+
+
 async def visible_target_room(db: AsyncSession, kind: schema.TargetType, target: str) -> str | None:
     if kind == "chat_message":
         room = await db.scalar(text("""
@@ -197,6 +210,8 @@ class PostgresReports:
             _start_review(db, report)
             detail = (_chat_detail(db, admin_id, report) if report.target_type in _CHAT_TYPES
                       else schema.ReportDetail(report=report, room=None, message=None, access_id=None))
+            if report.target_type == "companion_post":
+                detail.companion_post = _companion_detail(db, report.target_id)
             if report.status in {"actioned", "dismissed"}:
                 moderation = db.execute(text("""
                     SELECT m.action, m.note, r.handled_by, r.handled_at, p.display_name AS handler_name

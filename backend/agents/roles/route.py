@@ -157,7 +157,7 @@ class RouteAgent:
         if not isinstance(request.destination, dict) or not request.destination:
             return RouteResult(
                 "clarification_needed",
-                "돌아갈 목적지를 알려주세요. 아래 '귀가 목적지' 칸에 역이나 장소 이름을 입력해도 돼요.",
+                "돌아갈 목적지를 알려주세요. '서울역까지'처럼 적어 주세요.",
             )
         try:
             response = self.call_tool("request_return_route", {

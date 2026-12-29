@@ -714,7 +714,20 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         pending.append((candidate, row, key))
     pending.sort(key=lambda item: (LEVELS.index(observed[item[2]][1]["level"]),
                                    item[1]["duration_min"]))
-    walk_priority, walk_reuse = _walk_enrichment_targets(pending, observed, trip)
+    # Use complete base routes before spending any of the walk request budget.
+    verified_keys = {
+        key for candidate, row, key in pending
+        if has_verified_festival_walk(candidate, trip, lat, lng, row["facility"], other_endpoint)
+    }
+    verified_rows = [observed[key][1] for key in verified_keys]
+    enough_base_routes = len(verified_keys) >= 2 and _has_distinct_observations(verified_rows)
+    best_verified = min((LEVELS.index(row["level"]) for row in verified_rows), default=len(LEVELS))
+    need_walk = not enough_base_routes or any(
+        key not in verified_keys and LEVELS.index(observed[key][1]["level"]) < best_verified
+        for _, _, key in pending
+    )
+    walk_pending = [item for item in pending if item[2] not in verified_keys] if need_walk else []
+    walk_priority, walk_reuse = _walk_enrichment_targets(walk_pending, observed, trip)
     progress["walk_targets"] = [
         {"candidate_id": item[0]["candidate_id"], "mode": item[2][0],
          "facility_id": item[2][1], "area_code": observed[item[2]][0].code}
@@ -745,7 +758,7 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
         if "area_codes" in evidence:
             row["area_codes"] = evidence["area_codes"]
     unobserved_pending = [row for row in rows if row.get("unmapped_candidate") is not None]
-    if walk_enricher is not None and unobserved_pending and len(walk_priority) < 2:
+    if need_walk and walk_enricher is not None and unobserved_pending and len(walk_priority) < 2:
         await walk_enricher([row["unmapped_candidate"] for row in unobserved_pending[:2 - len(walk_priority)]])
     for row in unobserved_pending:
         candidate = row["unmapped_candidate"]
@@ -874,13 +887,9 @@ async def compare_facility_first(candidates: list[dict], trip: str, lat: float, 
     if auxiliary_choice is not None:
         return finish(auxiliary_choice)
 
-    # 4. Withhold when evidence is insufficient or all connected are congested
-    if len(connected) < 2:
+    # 4. Count facilities and independent observations, not route variants.
+    if not connected:
         return finish(_decision(rows, fastest, "insufficient_connected_facilities"))
-    if all(row["level"] in CONGESTED_LEVELS for row in connected) and all(
-        row.get("level") in CONGESTED_LEVELS for row in rows if row.get("reason") not in
-        ("detour_exceeded", "invalid_duration", "facility_unverified", "festival_walk_unverified")):
-        return finish(_decision(rows, fastest, "all_congested"))
     if len(distinct_facilities) < 2:
         return finish(_decision(rows, fastest, "insufficient_observed_facilities"))
     return finish(_decision(rows, fastest, "same_area"))

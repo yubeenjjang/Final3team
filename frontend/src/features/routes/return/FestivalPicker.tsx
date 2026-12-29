@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, Search, Ticket } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
-import { listFestivals, type FestivalListItem } from "@/features/festivals/explore/api";
+import { type FestivalListItem } from "@/features/festivals/explore/api";
+
+import { listPickerFestivals, festivalPickerState } from "@/features/festivals/explore/festivalPickerOrder";
+import { formatFestivalPeriod } from "@/features/festivals/explore/dday";
 
 export type SelectedFestival = Pick<FestivalListItem, "festival_id" | "name" | "venue_name" | "lat" | "lng">;
 
@@ -25,9 +28,9 @@ function FestivalSearch({ onSelect }: { onSelect: (festival: SelectedFestival) =
     const { signal } = controller;
     const timer = setTimeout(async () => {
       try {
-        const page = await listFestivals({ q: query, sort: "name", page_size: 20 }, signal);
+        const items = await listPickerFestivals({ q: query }, signal);
         if (!signal.aborted) {
-          setResult({ query, items: page.items });
+          setResult({ query, items });
         }
       } catch (error) {
         if (!signal.aborted) {
@@ -68,6 +71,7 @@ function FestivalSearch({ onSelect }: { onSelect: (festival: SelectedFestival) =
       {visible && !visible.error && !visible.items.length ? (
         <p role="status" className="px-2 text-xs text-muted">검색 결과가 없어요.</p>
       ) : null}
+      <p className="px-2 text-xs text-muted">진행 중인 축제 → 개최 예정 → 장기 행사 순 · 장기는 180일 이상</p>
       {visible?.items.length ? (
         <ul aria-label="축제 검색 결과" className="max-h-44 divide-y divide-line-light overflow-y-auto rounded-card border border-line-light">
           {visible.items.map((festival) => (
@@ -77,7 +81,11 @@ function FestivalSearch({ onSelect }: { onSelect: (festival: SelectedFestival) =
                 onClick={() => onSelect(festival)}
                 className="block w-full px-3 py-2 text-left text-sm font-bold text-ink hover:bg-surface-soft focus-visible:bg-surface-soft"
               >
-                {festival.name}
+                <span className="flex items-center justify-between gap-2">
+                  <span>{festival.name}</span>
+                  <span className="shrink-0 text-xs font-medium text-brand">{festivalPickerState(festival).label}</span>
+                </span>
+                <span className="block text-xs font-normal text-muted">{formatFestivalPeriod(festival.start_date, festival.end_date)}</span>
                 {festival.venue_name ? (
                   <span className="block text-xs font-medium text-muted">{festival.venue_name}</span>
                 ) : null}

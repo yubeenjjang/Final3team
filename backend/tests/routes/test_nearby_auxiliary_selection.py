@@ -97,7 +97,7 @@ async def test_mostly_congested_boundary_dedup_and_6_state_messages():
     assert rec_body["route_recommendations"]["less_crowded"]["candidate_id"] == "c2"
     assert "혼잡 적음" in crowd_decision_notice(rec_body)
 
-    # 2. Withheld + mostly_congested=True (70%+ deduplicated areas) -> "주변이 대부분 혼잡해요."
+    # 2. A specific hold reason takes precedence over the area-wide summary.
     mc_body = await attach_recommendations({
         **base,
         "nearby_crowd_decision": {
@@ -106,7 +106,9 @@ async def test_mostly_congested_boundary_dedup_and_6_state_messages():
             "observed_area_count": 10, "congested_area_ratio": 0.70, "evaluations": [],
         },
     })
-    assert mc_body["route_recommendations"]["less_crowded"]["reason"] == "주변이 대부분 혼잡해요."
+    assert mc_body["route_recommendations"]["less_crowded"]["reason"] == (
+        "실제로 도보·대중교통이 연결된 비교 경로가 부족해요."
+    )
     assert crowd_decision_notice(mc_body) == "주변이 대부분 혼잡해요."
 
     # 3. Withheld + <70% or <2 areas -> differentiated message
@@ -311,3 +313,96 @@ async def test_all_official_congested_with_no_auxiliary_withholds(unmapped, monk
         other_endpoint=HOME, departure_at=NOW)
     assert result["status"] == "insufficient"
     assert result["reason"] == "all_congested"
+
+
+@pytest.mark.parametrize(
+    ("scenario", "expected_reason"),
+    [("tmap", "insufficient_observed_facilities"), ("kakao", "all_congested"),
+     ("shared_area", "same_area"), ("single", "insufficient_observed_facilities")],
+)
+async def test_live_crowd_hold_counts_independent_facilities(unmapped, monkeypatch, scenario, expected_reason):
+    # Recreate the anonymized 12/29 outcomes at the facility/observation boundary.
+    area_cases = {
+        "a": NS(code="POI003", name="명동"),
+        "b": NS(code="POI009", name="광화문"),
+        "nested": NS(code="POI088", name="광화문광장"),
+    }
+    monkeypatch.setattr(engine.metro_map, "load_catalog", lambda: NS(areas=()))
+
+    def map_facilities(points):
+        return [
+            ((area_cases["a"],), 0, None)
+            if point["lat"] == 37.501 and scenario != "shared_area"
+            else ((area_cases["b"], area_cases["nested"]), 0, "competing_areas")
+            for point in points
+        ]
+
+    monkeypatch.setattr(engine, "_map_facilities", map_facilities)
+    monkeypatch.setattr(engine, "_nested_overlap_codes", lambda *_: ("POI009", "POI088"))
+    monkeypatch.setattr(engine.seoul_crowd, "uses_real_crowd", lambda: True)
+
+    async def get_area(area):
+        return NS(
+            area_code=area.code, status="ok",
+            data=NS(observed_at=NOW, congest_level="약간 붐빔", population_min=1, population_max=2),
+        )
+
+    monkeypatch.setattr(engine.seoul_crowd, "get_service", lambda: NS(get_area=get_area))
+
+    def identify(item, *_):
+        key = item["candidate_id"]
+        if key.startswith("unmatched"):
+            return {"status": "facility_unverified", "reason": "stop_sequence_unmatched"}
+        return unmapped["a" if key == "a" else "b"]
+
+    monkeypatch.setattr(engine, "identify_facility", identify)
+    if scenario in ("tmap", "single"):
+        routes = [{**route("c7", 37.502), "duration_min": 43}]
+        if scenario == "tmap":
+            routes.append({**route("c8", 37.502), "duration_min": 46})
+        routes.extend({**route(f"unmatched{i}", 37.502), "duration_min": minutes}
+                      for i, minutes in enumerate((50, 49, 48, 47, 50, 50)))
+    else:
+        routes = [
+            {**route("a", 37.501), "duration_min": 40},
+            {**route("b", 37.502), "duration_min": 39},
+            {**route("walk_missing", 37.502, connected=False), "duration_min": 42},
+            {**route("unmatched1", 37.502), "duration_min": 37},
+            {**route("detour", 37.502), "duration_min": 49},
+        ]
+
+    result = await engine.compare_facility_first(routes, "return", *FESTIVAL, now=NOW, other_endpoint=HOME)
+
+    assert result["reason"] == expected_reason
+    assert result["status"] == "insufficient"
+    assert result["recommended_candidate_id"] is None
+    assert result["crowd_advantage"] is False
+    verified = [row for row in result["evaluations"] if row.get("festival_walk_verified")]
+    assert len(verified) == (1 if scenario == "single" else 2)
+    assert len({row["facility"]["facility_id"] for row in verified}) == (1 if scenario in ("tmap", "single") else 2)
+
+
+@pytest.mark.parametrize(("reason", "message"), [
+    ("insufficient_observed_facilities", "혼잡도를 비교할 수 있는 서로 다른 승하차 시설이 부족해요."),
+    ("same_area", "확인된 승하차 시설의 관측 구역이 겹쳐 혼잡도를 비교하기 어려워요."),
+    ("all_congested", "혼잡도를 확인한 비교 경로가 모두 혼잡해요."),
+    ("insufficient_connected_facilities", "실제로 도보·대중교통이 연결된 비교 경로가 부족해요."),
+    ("decision_expired", "주변 실시간 혼잡 관측 정보가 부족해 비교하기 어려워요."),
+    ("same_level_same_duration", "혼잡도 차이가 크지 않아요."),
+    ("conflicting_auxiliary_evidence", "주변 인파와 지하철 혼잡 정보가 서로 달라 추천하기 어려워요."),
+    ("insufficient_evidence", "혼잡 정보를 확인하기 어려워요."),
+    (None, "주변이 대부분 혼잡해요."),
+])
+async def test_specific_hold_message_takes_precedence_over_mostly_congested(reason, message):
+    from api.services.route_comparison import attach_recommendations
+
+    response = await attach_recommendations({
+        "route_status": "ready",
+        "route_candidates": [{"candidate_id": "c1", "duration_min": 43}],
+        "nearby_crowd_decision": {
+            "status": "insufficient", "reason": reason, "mostly_congested": True, "evaluations": [],
+        },
+    })
+    assert response["route_recommendations"]["less_crowded"] == {
+        "status": "insufficient", "candidate_id": None, "reason": message,
+    }

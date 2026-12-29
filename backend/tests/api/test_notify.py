@@ -139,7 +139,7 @@ def test_chat_report_scope_audit_and_moderation(client, mock_chat_state, review)
     assert room_view.json()["message"] is None
     assert room_view.json()["report"]["status"] == "reviewing"
     message_view = client.get(ADMIN, headers=review, params={"report_id": message_report}).json()
-    assert set(message_view) == {"report", "room", "message", "access_id", "moderation"}
+    assert set(message_view) == {"report", "room", "message", "access_id", "companion_post", "moderation"}
     assert message_view["moderation"] is None
     assert set(message_view["message"]) == {"message_id", "seq", "sender_id", "body", "created_at"}
     assert message_view["message"]["sender_id"] == alice
@@ -209,3 +209,41 @@ def test_report_moderation_rejects_staff_before_updating_account(role):
         _apply_action(db, str(uuid4()), "block_user", uuid4())
     assert (denied.value.status, denied.value.code) == (403, "FORBIDDEN")
     db.execute.assert_not_called()
+
+
+def test_report_post_content_survives_hiding_and_missing_body(client, review, clock):
+    from api.routers.community import companions
+
+    (_, author), (_, reporter) = (signup(client, i) for i in range(2))
+    post = client.post(POSTS, headers=author, json=post_body(memo="신고 대상 본문")).json()["post_id"]
+    report = submit(client, reporter, "companion_post", post).json()["report_id"]
+    params = {"report_id": report}
+    assert client.get(ADMIN, headers=reporter, params=params).status_code == 403
+    content = client.get(ADMIN, headers=review, params=params).json()["companion_post"]
+    assert content["memo"] == "신고 대상 본문"
+    assert content["festival_name"] and content["author_name"]
+    assert content["hidden"] is False
+    assert decide(client, review, report, "hide_post").status_code == 200
+    content = client.get(ADMIN, headers=review, params=params).json()["companion_post"]
+    assert content["hidden"] is True
+    assert content["memo"] == "신고 대상 본문"
+    companions.memory.posts[post].memo = None
+    assert client.get(ADMIN, headers=review, params=params).json()["companion_post"]["memo"] is None
+    del companions.memory.posts[post]
+    response = client.get(ADMIN, headers=review, params=params)
+    assert response.status_code == 200
+    assert response.json()["companion_post"] is None
+
+
+def test_report_post_repository_missing_content():
+    from unittest.mock import Mock
+    from api.repositories.reports import _companion_detail
+
+    db = Mock()
+    row = dict(post_id="cpo_Fixture1", festival_name=None, author_name=None,
+               memo=None, meet_at=datetime.now(timezone.utc), status="cancelled", hidden=True)
+    db.execute.return_value.mappings.return_value.one_or_none.return_value = row
+    assert _companion_detail(db, row["post_id"]).hidden is True
+    assert db.execute.call_args.args[1] == {"id": row["post_id"]}
+    db.execute.return_value.mappings.return_value.one_or_none.return_value = None
+    assert _companion_detail(db, row["post_id"]) is None

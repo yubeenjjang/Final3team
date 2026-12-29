@@ -11,7 +11,7 @@
 | `src/features/routes/` | 축제 가는 길, 귀가 경로, 조회 상태 |
 | `src/features/accounts/` | 회원가입·로그인, 프로필, 관심 축제 |
 | `src/features/community/` | 동행, 친구, 사용자 간 채팅, 앱 내 알림 |
-| `src/features/assistant/` | AI 챗봇과 방문 코스 화면 |
+| `src/features/assistant/` | AI 챗봇과 참고 출처 표시 |
 | `src/features/admin/` | 축제 데이터 관리와 장애·복구 시연 화면 |
 | `src/components/` | 여러 기능에서 함께 쓰는 화면 요소 |
 | `src/lib/` | 공통 API 요청과 실시간 연결 등 공통 도구 |
@@ -28,7 +28,7 @@
 설정은 **저장소 맨 위 `.env` 하나**에 둡니다(팀 결정 12/2, 이름 목록은 맨 위 `.env.example`의 "화면" 절). 화면 개발 서버는 그 값을 넘겨 실행합니다: `set -a; source ../.env; set +a; npm run dev`
 
 - `NEXT_PUBLIC_API_BASE`: 보통 비움 → 같은 주소의 `/api/v1` 프록시 사용(`API_PROXY_TARGET`, 기본 `http://127.0.0.1:8000`)
-- `NEXT_PUBLIC_KAKAO_JS_KEY`: 카카오 지도 JavaScript 키(비워 두면 지도 자리에 안내 문구 표시)
+- `NEXT_PUBLIC_KAKAO_JS_KEY`: 카카오 지도 JavaScript 키(비워 두면 OpenStreetMap 지도 표시)
 - `NEXT_PUBLIC_SHOW_MOCK_TOOLS`: `1`이면 개발용 모의 시나리오 도구 표시
 - `NEXT_PUBLIC_USE_MOCK_FESTIVALS`: `1`이면 개발 서버에서 디자인 확인용 로컬 축제 데이터 사용
 
@@ -73,11 +73,14 @@ npm run typecheck    # TypeScript 타입 검사 (tsc --noEmit)
 npm run lint         # ESLint 검사 (config/eslint.config.mjs)
 npm test             # 단위 시험 (vitest run --config config/vitest.config.ts)
 npm run build        # 프로덕션 빌드
-npm run e2e          # 흐름 시험 (Playwright, config/playwright.config.ts)
+npm run e2e          # 흐름 시험 (Playwright, config/playwright.config.ts). F9 챗봇은 백엔드에 REDIS_URL 필요
 ```
 
-공통 확인 한 줄 명령:
+타입 검사, 단위 시험, 빌드는 아래 명령으로 한 번에 확인합니다.
 
 ```sh
-npm run typecheck && npm run lint && npm test && npm run build
+npm run typecheck && npm test && npm run build
 ```
+
+`npm run lint`는 별도로 실행합니다. 현재 일부 화면 코드에 기존 ESLint 오류가 있어
+이 명령은 실패할 수 있습니다. 출력에 표시된 파일과 규칙을 확인하세요.

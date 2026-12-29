@@ -71,11 +71,22 @@ class ReportModeration(BaseModel):
     handled_at: datetime | None = None
 
 
+class ReportCompanionPost(BaseModel):
+    post_id: str
+    festival_name: str | None
+    author_name: str | None
+    memo: str | None
+    meet_at: datetime
+    status: Literal["open", "full", "ended", "cancelled"]
+    hidden: bool
+
+
 class ReportDetail(BaseModel):
     report: ReportSummary
     room: ReportRoom | None
     message: ReportMessage | None
     access_id: int | None
+    companion_post: ReportCompanionPost | None = None
     moderation: ReportModeration | None = None
 
 

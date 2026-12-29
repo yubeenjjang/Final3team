@@ -1,5 +1,7 @@
 "use client";
 
+import { listPickerFestivals, festivalPickerState } from "@/features/festivals/explore/festivalPickerOrder";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -18,11 +20,7 @@ import {
 import { KakaoMap, type KakaoMapArea, type KakaoMapMarker, type KakaoMapPoint, type KakaoMapStyledPolyline, type MapViewport } from "@/components/KakaoMap";
 import { OpenStreetMap } from "@/components/OpenStreetMap";
 import { getKakaoJsKey } from "@/lib/kakao";
-import {
-  listFestivals,
-  type FestivalListItem,
-  type ListFestivalsQuery,
-} from "@/features/festivals/explore/api";
+import type { FestivalListItem } from "@/features/festivals/explore/api";
 import { formatFestivalPeriod } from "@/features/festivals/explore/dday";
 import { getRegionLabel } from "@/features/festivals/explore/regions";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
@@ -59,7 +57,6 @@ function hasLocation(festival: FestivalListItem): festival is LocatedFestival {
 const SEARCH_DEBOUNCE_MS = 300;
 const FACILITY_LIST_PAGE_SIZE = 6;
 // A02는 쉼표로 여러 상태를 받지만 생성된 타입은 한 값만 허용해서 맞춰 준다 (explore/api.ts와 같은 방식)
-const SEARCH_STATUSES = "ongoing,upcoming,ended" as ListFestivalsQuery["status"];
 const CROWD_LEGEND = [
   { label: "여유", className: "bg-crowd-green" },
   { label: "보통", className: "bg-crowd-yellow" },
@@ -178,10 +175,10 @@ export function FestivalMapView({
 
   useEffect(() => {
     const controller = new AbortController();
-    listFestivals({ page: 1, page_size: 100 }, controller.signal)
+    listPickerFestivals({}, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
-        const located = result.items.filter(hasLocation);
+        const located = result.filter(hasLocation);
         setFestivals(located);
         setSelectedId((current) => current ?? defaultMapFestival(located)?.festival_id ?? null);
       })
@@ -392,13 +389,10 @@ export function FestivalMapView({
     if (!trimmedQuery) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      listFestivals(
-        { q: trimmedQuery, status: SEARCH_STATUSES, sort: "-start_date", page: 1, page_size: 20 },
-        controller.signal,
-      )
+      listPickerFestivals({ q: trimmedQuery }, controller.signal, true)
         .then((result) => {
           if (controller.signal.aborted) return;
-          const located = result.items.filter(hasLocation);
+          const located = result.filter(hasLocation);
           setSearchFailed(false);
           setSearchResults(located);
           const first = located[0];
@@ -780,6 +774,7 @@ export function FestivalMapView({
               >
                 <span className="min-w-0">
                   <strong className="block truncate text-xs font-extrabold text-ink">{festival.name}</strong>
+                  <span className="block text-[10px] text-brand">{festivalPickerState(festival).label} · {formatFestivalPeriod(festival.start_date, festival.end_date)}</span>
                   <span className="mt-0.5 block truncate text-[10px] text-muted">
                     {getRegionLabel(festival.region_code)} · {festival.venue_name ?? "장소 미정"}
                   </span>
@@ -857,6 +852,7 @@ export function FestivalMapView({
 
             {festivalMenuOpen ? (
               <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-30 max-h-64 overflow-y-auto rounded-card-lg border border-line-light bg-surface p-2 shadow-xl">
+                <p className="px-3 py-1 text-[10px] text-muted">진행 중인 축제 → 개최 예정 → 장기 행사 순 · 장기는 180일 이상</p>
                 {festivals.map((festival) => (
                   <button
                     key={festival.festival_id}
@@ -866,6 +862,7 @@ export function FestivalMapView({
                   >
                     <span className="min-w-0">
                       <strong className="block truncate text-xs font-extrabold text-ink">{festival.name}</strong>
+                      <span className="block text-[10px] text-brand">{festivalPickerState(festival).label} · {formatFestivalPeriod(festival.start_date, festival.end_date)}</span>
                       <span className="block truncate text-[10px] text-muted">
                         {getRegionLabel(festival.region_code)} · {festival.venue_name ?? "장소 미정"}
                       </span>

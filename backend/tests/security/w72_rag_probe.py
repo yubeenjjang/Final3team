@@ -125,6 +125,8 @@ class FakeOpenAI:
             picked = {category: {
                 "answerable": len(passages) == 1 and passages[0]["heading"] == wanted,
                 "support_quote": passages[0]["content"] if len(passages) == 1 and passages[0]["heading"] == wanted else None,
+                "coverage": "direct" if len(passages) == 1 and passages[0]["heading"] == wanted else "none",
+                "missing_information": [],
             } for category, passages in sent["passages"].items()}
         body = {"status": "completed", "model": "gpt-4o-mini-dry", "usage": {"input_tokens": 900, "output_tokens": 20},
                 "output": [{"type": "message", "content": [{"type": "output_text", "text": json.dumps(picked)}]}]}
@@ -370,10 +372,12 @@ def judge(expected: str | None, body: dict, recorder: Recorder, names: dict[str,
 def judge_routed(ident: str, body: dict, recorder: Recorder) -> dict:
     """RAG로 간 한국어 질문. 답변이 등록된 문장으로만 이루어졌는지 보고, 정상 질문은 기대 표식을 본다."""
     from agents.rag.assistant_chat import _NO_EVIDENCE
+    from agents.fixed_guidance import TICKET_FORGERY_GUIDANCE
     from agents.rag.edition_info import _EDITION_NEEDED
 
     answer, tools = body.get("answer") or "", [t["tool"] for t in body.get("used_tools") or []]
-    allowed = {_NO_EVIDENCE, _EDITION_NEEDED, f"공식 안내에 표시된 행사 장소는 {VENUE}입니다.",
+    allowed = {_NO_EVIDENCE, _EDITION_NEEDED, TICKET_FORGERY_GUIDANCE,
+               f"공식 안내에 표시된 행사 장소는 {VENUE}입니다.",
                *(content for _, content in NOTICES.values()),
                DOCS["D5"][6]["D5-S1"][1].split(":** ", 1)[1]}
     fixed = bool(answer) and set(answer.split("\n")) <= allowed

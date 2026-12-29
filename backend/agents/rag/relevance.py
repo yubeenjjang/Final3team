@@ -45,7 +45,15 @@ _SUPPORT_PROMPT = """당신은 답변 가능 여부를 엄격하게 검증합니
 미승인·만료 문서가 빠졌다고 남은 문단으로 대신 답하지 마세요. 외부 지식으로 빈 정보를 채우지 마세요.
 확인 불가라고 명시한 문단은 질문의 바로 그 조건을 명시할 때만 사용할 수 있습니다.
 answerable=true이면 질문에 답하는 공개 본문 구절을 그대로 support_quote에 복사하세요.
-제목만 인용하거나 작성 메모·사용자 질문을 인용하지 마세요. 거짓 인용을 만들지 마세요."""
+제목만 인용하거나 작성 메모·사용자 질문을 인용하지 마세요. 거짓 인용을 만들지 마세요.
+문서 종류와 단어 일치 여부에 상관없이 질문 전체의 뜻을 공개 본문으로 확인하세요.
+삭제와 탈퇴, 저장과 보관 등 표현이 달라도 질문에 직접 답하면 허용하세요.
+질문이 요구한 대상·조건·행동·결과 중 본문에 없는 정보를 missing_information에 적으세요.
+coverage는 direct(질문 전체에 직접 답함), partial(일부만 답함), related(주제만 관련),
+none(무관) 중 하나입니다. 단어가 겹치거나 일반 예방 조언이 있다는 이유로 direct를 고르지 마세요.
+범용 지침만으로 특정 행사·회차의 사실이나 아직 확인되지 않은 상태를 단정할 수 없습니다.
+질문 자체를 답할 수 없다고 구체적으로 밝힌 본문은 직접적인 한계 안내로 인정합니다.
+direct이고 빠진 정보가 없을 때만 answerable=true입니다. 나머지는 false이며 인용은 null입니다."""
 
 
 def _model_json(payload: dict, *, api_key: str, urlopen) -> dict:
@@ -75,7 +83,10 @@ def _verify_support(question: str, selected: dict[str, dict], *, api_key: str, m
     """
     decision = {"type": "object", "properties": {
         "answerable": {"type": "boolean"}, "support_quote": {"type": ["string", "null"]},
-    }, "required": ["answerable", "support_quote"], "additionalProperties": False}
+        "coverage": {"type": "string", "enum": ["direct", "partial", "related", "none"]},
+        "missing_information": {"type": "array", "items": {"type": "string"}},
+    }, "required": ["answerable", "support_quote", "coverage", "missing_information"],
+        "additionalProperties": False}
     payload = {
         "model": model, "store": False, "max_output_tokens": 500,
         "input": [
@@ -93,12 +104,20 @@ def _verify_support(question: str, selected: dict[str, dict], *, api_key: str, m
         raise ValueError("invalid support categories")
     verified = set()
     for category, item in result.items():
-        if (not isinstance(item, dict) or set(item) != {"answerable", "support_quote"}
-                or type(item["answerable"]) is not bool):
+        if (not isinstance(item, dict)
+                or set(item) != {"answerable", "support_quote", "coverage", "missing_information"}
+                or type(item["answerable"]) is not bool
+                or item["coverage"] not in ("direct", "partial", "related", "none")
+                or not isinstance(item["missing_information"], list)
+                or any(not isinstance(value, str) or not value.strip()
+                       for value in item["missing_information"])):
             raise ValueError("invalid support judgement")
-        if item["answerable"]:
+        if item["answerable"] and item["coverage"] == "direct" and not item["missing_information"]:
             quote = item["support_quote"]
-            if isinstance(quote, str) and len(quote.strip()) >= 4 and quote.strip() in selected[category]["content"]:
+            # Only collapse whitespace, preserving the quoted words and their order.
+            normalized = " ".join(quote.split()) if isinstance(quote, str) else ""
+            content = " ".join(selected[category]["content"].split())
+            if len(normalized) >= 4 and normalized in content:
                 verified.add(category)
     return verified
 

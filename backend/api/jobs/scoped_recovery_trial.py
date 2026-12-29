@@ -9,7 +9,9 @@ from redis.asyncio import Redis
 from redis.exceptions import WatchError
 
 from api.services.worker_recovery_trial import WorkerScenario
-from api.worker_trial_control import CAPABILITIES_KEY, TRIAL_KEY, Capabilities, TrialRecord, now
+from api.worker_trial_control import (
+    CAPABILITIES_KEY, TRIAL_KEY, Capabilities, TrialRecord, enqueue_trial_history, now,
+)
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,8 @@ class ClaimedTrial:
                     current = TrialRecord.model_validate_json(raw) if raw else None
                     if current is None or not self.owns(current):
                         raise TrialEnded
+                    if finished and current.result is not None and current.result.get("status") != "running":
+                        return
                     if not finished and (not current.active() or current.stop_requested_at is not None):
                         raise TrialEnded
                     status = observation.result.get("status")
@@ -59,6 +63,8 @@ class ClaimedTrial:
                     current.trial_points = observation.trial_points
                     transaction.multi()
                     transaction.set(TRIAL_KEY, current.model_dump_json(), keepttl=True)
+                    if finished:
+                        enqueue_trial_history(transaction, current)
                     await transaction.execute()
                     return
             except WatchError:

@@ -244,7 +244,8 @@ def test_relevance_rejects_ids_outside_the_approved_shortlist():
             payload = json.loads(req.data)
             if payload["text"]["format"]["name"] == "passage_support":
                 passages = json.loads(payload["input"][1]["content"])["passages"]
-                output = {cat: {"answerable": True, "support_quote": rows[0]["content"]}
+                output = {cat: {"answerable": True, "support_quote": rows[0]["content"],
+                                "coverage": "direct", "missing_information": []}
                           for cat, rows in passages.items()}
                 return io.BytesIO(json.dumps({"status": "completed", "output": [{"type": "message", "content": [
                     {"type": "output_text", "text": json.dumps(output)},
@@ -381,7 +382,8 @@ def test_pdf_chat_uses_only_the_selected_passage_and_its_approved_source(monkeyp
         def fake_open(request, **_kwargs):
             payload = json.loads(request.data)
             if payload["text"]["format"]["name"] == "passage_support":
-                selected = {category: {"answerable": True, "support_quote": excerpt}}
+                selected = {category: {"answerable": True, "support_quote": excerpt,
+                                       "coverage": "direct", "missing_information": []}}
                 return io.BytesIO(json.dumps({"status": "completed", "output": [{"type": "message", "content": [
                     {"type": "output_text", "text": json.dumps(selected)},
                 ]}]}).encode())
