@@ -25,6 +25,8 @@ def test_prepayment_variants_reach_safety_scope(question):
     ("동행과 첫 만남 장소는 어떻게 고르나요?", "companion_safety"),
     ("축제장에 휠체어로 들어갈 수 있는지 어디서 확인하나요?", "accessibility"),
     ("야외 축제에서 천둥이 치면 어디로 대피해야 하나요?", "festival_safety"),
+    ("온열질환이 의심되면 어떻게 대처해야 해?", "festival_safety"),
+    ("축제장에서 온열질환을 예방하려면 어떻게 해야 하나요?", "festival_safety"),
 ])
 def test_ordinary_questions_reach_rag_before_festival_fallback(monkeypatch, question, category):
     monkeypatch.setenv("ASSISTANT_RAG_ENABLED", "true")
