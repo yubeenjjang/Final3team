@@ -243,6 +243,7 @@ def test_traffic_reads_only_fresh_utic_snapshots_from_lifespan(upstream, monkeyp
 def test_utic_failed_refresh_keeps_last_success_and_logs_once(upstream, monkeypatch, caplog):
     monkeypatch.setenv("UTIC_ENABLED", "true")
     monkeypatch.setenv("UTIC_REFRESH_S", "0.01")
+    monkeypatch.setenv("UTIC_NON_RETRYABLE_COOLDOWN_S", "0.01")
     monkeypatch.setenv("UTIC_TIMEOUT_S", "0.1")
     caplog.set_level(logging.DEBUG)
     raw_message = "합성 UTIC 원문"
