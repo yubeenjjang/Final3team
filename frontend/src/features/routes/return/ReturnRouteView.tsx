@@ -14,6 +14,7 @@ import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
 import { OfficialRouteGuidance } from "./OfficialRouteGuidance";
+import { rememberAssistantRouteLabels } from "./assistantRouteLabels";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
 import { clearAssistantReturn, createRouteRequestId, readAssistantReturn, RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
@@ -267,6 +268,9 @@ export function ReturnRouteView({
             departure: "now",
           }, "", signal).then((next) => {
             if (!signal.aborted) {
+              if (next.kind === "ready") rememberAssistantRouteLabels({
+                routeId: next.route.route_request_id, originName: request.originName, destinationName: request.destination,
+              });
               clearAssistantReturn(request.id);
               setLookingUp(false);
               setState(next);
