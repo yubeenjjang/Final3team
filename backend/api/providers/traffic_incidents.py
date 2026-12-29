@@ -148,12 +148,6 @@ async def refresh_utic_once(
                 state.cooldown_until = clock() + state.cooldown_s
                 cooldown_until_at = now_dt + timedelta(seconds=state.cooldown_s)
                 state.cooldown_until_at = cooldown_until_at
-            elif isinstance(exc, FestivalSourceError) and not exc.retryable:
-                error_code = "non_retryable_error"
-                error_summary = "UTIC 비재시도 오류"
-                state.cooldown_until = clock() + state.cooldown_s
-                cooldown_until_at = now_dt + timedelta(seconds=state.cooldown_s)
-                state.cooldown_until_at = cooldown_until_at
             state.error_code = error_code
             state.error_summary = error_summary
             await record_result(

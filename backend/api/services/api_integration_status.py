@@ -207,7 +207,17 @@ def list_integrations() -> list[IntegrationStatus]:
     }
     if tracked:
         try:
-            recent = api_call_status.read_detailed_results()
+            if api_call_status.read_results is api_call_status._DEFAULT_READ_RESULTS:
+                recent = api_call_status.read_detailed_results()
+            else:
+                recent = {
+                    provider: {
+                        "status": status,
+                        "checked_at": checked_at,
+                        "last_success_at": checked_at if status == "success" else None,
+                    }
+                    for provider, (status, checked_at) in api_call_status.read_results().items()
+                }
         except (RedisError, OSError, ValueError):
             for item in tracked.values():
                 item.observation = "unavailable"

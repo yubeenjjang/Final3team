@@ -190,3 +190,6 @@ def read_results() -> dict[str, tuple[CallResult, datetime]]:
         provider: (entry["status"], entry["checked_at"])
         for provider, entry in read_detailed_results().items()
     }
+
+
+_DEFAULT_READ_RESULTS = read_results
