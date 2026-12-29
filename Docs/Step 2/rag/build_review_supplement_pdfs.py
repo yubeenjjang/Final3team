@@ -46,7 +46,7 @@ def build_pdf(doc_spec: dict, font_name: str) -> tuple[Path, str]:
         story.append(Paragraph(f"{sec['id']} {sec['title']}", sec_style))
         story.append(Paragraph(f"- 안내: {sec['public_text']}", body_style))
         if "license_attribution" in sec:
-            story.append(Paragraph(f"- 출처 귀속: {sec['license_attribution']['notice']}", body_style))
+            story.append(Paragraph(f"- 출처 귀속: {sec['license_attribution']['adaptation_notice']}", body_style))
         src_tags = " ".join(f"[{sid}]" for sid in sec["source_ids"])
         story.append(Paragraph(f"근거: {src_tags} | 승인 대기", footer_style))
 
