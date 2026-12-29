@@ -291,7 +291,7 @@ function FestivalPhotoPreview({ title, url }: { title: string; url: string }) {
     <figure className="w-full max-w-56 space-y-1">
       <div className="relative aspect-video overflow-hidden rounded-lg bg-slate-200">
         {failed ? <p className="grid h-full place-items-center text-sm">사진을 불러오지 못했어요.</p>
-          : <Image src={url} alt={title} fill unoptimized className="object-contain"
+          : <Image src={url} alt={title} fill unoptimized className="festival-card-image"
             onLoad={event => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
             onError={() => setFailed(true)} />}
       </div>
