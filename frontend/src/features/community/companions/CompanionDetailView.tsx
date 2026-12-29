@@ -526,7 +526,7 @@ export function CompanionDetailView({ postId }: CompanionDetailViewProps) {
           <span className="inline-flex items-center gap-1 text-sm font-extrabold text-brand">
             <Users className="h-4 w-4" aria-hidden="true" />
             <span>
-              {post.approved_count} / {post.capacity}명
+              동행 {post.approved_count}/{post.capacity}명 · 작성자 제외
             </span>
           </span>
         </div>

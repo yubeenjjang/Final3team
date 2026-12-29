@@ -930,7 +930,7 @@ export function CompanionsView({
                                 }`}
                               >
                                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>{post.approved_count} / {post.capacity}명</span>
+                                <span>동행 {post.approved_count}/{post.capacity}명 · 작성자 제외</span>
                               </span>
                               <span className="rounded-chip bg-surface-soft px-2 py-0.5 text-[10px] font-semibold text-ink">
                                 {getAgePrefLabel(post.age_pref)} · {getGenderPrefLabel(post.gender_pref)}
@@ -1042,7 +1042,7 @@ export function CompanionsView({
                           {statusMeta.label}
                         </span>
                         <span className="text-xs font-extrabold text-brand">
-                          {post.approved_count} / {post.capacity}명
+                          동행 {post.approved_count}/{post.capacity}명 · 작성자 제외
                         </span>
                       </div>
                       <Link

@@ -563,7 +563,7 @@ describe("Companions screens", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "승인" }));
     await waitFor(() => {
-      expect(screen.getByText("3 / 4명")).toBeInTheDocument();
+      expect(screen.getByText("동행 3/4명 · 작성자 제외")).toBeInTheDocument();
     });
   });
 });
