@@ -32,24 +32,18 @@
 - `NEXT_PUBLIC_SHOW_MOCK_TOOLS`: `1`이면 개발용 모의 시나리오 도구 표시
 - `NEXT_PUBLIC_USE_MOCK_FESTIVALS`: `1`이면 개발 서버에서 디자인 확인용 로컬 축제 데이터 사용
 
-### 2. 모의 API 서버와 개발 서버 함께 띄우기
+### 2. API와 개발 서버 실행
 
-터미널 1 — 모의 API 서버(`backend/` 폴더):
+API와 DB가 필요한 흐름은 [로컬 실행 가이드](../Docs/RUN-LOCAL.md)를 따릅니다. API만 직접 실행할 때는 [백엔드 실행 명령](../backend/README.md)을 사용합니다. Docker의 웹 컨테이너가 포트 3000을 쓰고 있으면 개발 서버에 다른 포트를 지정합니다.
 
-```sh
-cd backend
-uv run --with-requirements api/requirements.txt uvicorn api.main:app --port 8000
-```
-
-터미널 2 — 프론트 개발 서버(`frontend/` 폴더):
-
-```sh
+```bash
 cd frontend
-npm install
+npm ci
+set -a; source ../.env; set +a
 npm run dev
 ```
 
-브라우저에서 `http://localhost:3000`으로 접속합니다.
+기본 개발 주소는 `http://localhost:3000`입니다.
 
 ### 시연용 프로덕션 서버
 
@@ -82,5 +76,4 @@ npm run e2e          # 흐름 시험 (Playwright, config/playwright.config.ts). 
 npm run typecheck && npm test && npm run build
 ```
 
-`npm run lint`는 별도로 실행합니다. 현재 일부 화면 코드에 기존 ESLint 오류가 있어
-이 명령은 실패할 수 있습니다. 출력에 표시된 파일과 규칙을 확인하세요.
+`npm run lint`는 별도로 실행합니다. CI의 프론트엔드 검사 항목은 [CI 워크플로](../.github/workflows/ci.yml)에서 확인합니다.

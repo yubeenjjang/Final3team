@@ -102,12 +102,13 @@ NOL_RESTORE=0 ./docker/start.sh                                         # 비어
 | 컨테이너 | 이미지 | 하는 일 | 바깥 포트 |
 |---|---|---|---|
 | `nol-db` | pgvector/pgvector:pg17 | PostgreSQL + pgvector, 데이터는 볼륨 `nol-db` | `127.0.0.1:5432` |
-| `nol-redis` | redis:7-alpine | 큐·진행 이벤트·캐시 | 없음 |
+| `nol-redis` | redis:7-alpine | 진행 이벤트·캐시 | 없음 |
 | `nol-migrate` | nol-backend | 켤 때 새 SQL만 적용하고 종료 | 없음 |
 | `nol-role-passwords` | nol-backend | 앱·서비스 DB 계정 비밀번호 설정하고 종료 | 없음 |
 | `nol-api` | nol-backend | FastAPI, 채팅 WebSocket | `127.0.0.1:8000` |
 | `nol-web` | nol-frontend | 화면. `/api/v1/*`를 `http://api:8000`으로 넘김 | `127.0.0.1:3000` |
-| `nol-agent-worker` | nol-agents | 챗봇 작업 실행(지금 PostgreSQL 큐 워커, `ASSISTANT_PROVIDER=db`일 때 일함) | 없음 |
+| `nol-agent-worker` | nol-agents | PostgreSQL 챗봇 작업 처리. API에서 DB 큐를 사용하도록 설정하면 작업이 접수됩니다. | 없음 |
+| `nol-healing-worker` | nol-agents | Auto-Healing 작업 처리, `healing` 프로필 | 없음 |
 | `nol-scheduler` | nol-backend | 매시 정기 작업(수집·정리) | 없음 |
 
 - 켜지는 순서: `db`·`redis` → `migrate` → `role-passwords` → `api`(healthy) → `web`·`agent-worker`, `scheduler`
@@ -115,10 +116,11 @@ NOL_RESTORE=0 ./docker/start.sh                                         # 비어
 - 사용량·탈퇴 기록은 볼륨 `nol-state`(`/var/lib/noldaga/route_quota.json`·`crowd_quota.json`·`info_quota.json`·`withdrawals.jsonl`).
 - 기존 DB를 이어 쓰려면 `.env`에 `NOL_DB_VOLUME=<기존 볼륨 이름>` (새 빈 DB로 시작하지 않게). 같은 볼륨을 다른 DB 컨테이너가 쓰는 중이면 먼저 그 컨테이너를 멈춥니다.
 
-## 에이전트 워커를 바꿀 때
+## 에이전트 워커와 정기 작업
 
-- Celery가 구현되면(`backend/agents/celery_app.py`·`tasks.py`) `compose.yaml`의 `agent-worker` `command`만 `celery -A agents.celery_app worker`로 바꾸고, `celery` 패키지를 `backend/agents/requirements.txt`에 추가합니다.
-- 에이전트를 여러 워커로 나누면 `agent-worker` 서비스를 복사해 `agent-<이름>` / `container_name: nol-agent-<이름>`으로 더합니다(이미지는 같은 `nol-agents`).
+`agent-worker`는 `python -m api.jobs.assistant_worker`로 PostgreSQL 작업 큐를 처리합니다. `scheduler`는 `api.jobs.scheduler`를 1시간 간격으로 실행합니다. RAG는 기본값이 꺼져 있고 MCP는 Festival 실행기 선택 설정으로 사용합니다. [백엔드 README](../backend/README.md)에서 실행 경로를 확인할 수 있습니다.
+
+기동 확인은 [로컬 실행 가이드](../Docs/RUN-LOCAL.md), Compose 검사 조건은 [CI 워크플로](../.github/workflows/ci.yml), AWS 배포 절차는 [배포 가이드](../infra/deployment/README.md)를 참고하세요.
 
 ## 지키는 원칙
 
@@ -127,7 +129,7 @@ NOL_RESTORE=0 ./docker/start.sh                                         # 비어
 - 포트는 `127.0.0.1`에만. 컨테이너는 root가 아닌 계정(uid 10001 / node).
 - `docker compose down -v`·`docker volume rm nol-db` 금지 — DB가 지워집니다.
 
-> 기존 `infra/deployment/`(Compose 초안·AWS 계획)는 그대로 둡니다. `nol-backend`는 `infra/deployment/set_role_passwords.py`를 이미지에 넣어 씁니다.
+AWS 오버레이와 계정 설정 스크립트는 [배포 구성](../infra/deployment/README.md)에 정리되어 있습니다.
 
 ## AWS 관리자 Auto-Healing 시험 구성
 
@@ -153,7 +155,7 @@ Auto-Healing 탭에서 시험을 시작할 수 있습니다. 운영 작업의 �
   ```bash
   docker compose -p nol --env-file .env \
     -f docker/compose/compose.yaml \
-    -f docker/compose/compose.aws.yaml \
+    -f infra/deployment/compose.aws.yaml \
     -f docker/compose/compose.worker-trial.yaml \
     up -d --no-deps --force-recreate api worker-trial-control worker-trial
   ```

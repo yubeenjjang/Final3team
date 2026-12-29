@@ -116,7 +116,7 @@
 | W09~W18·W21·W82·W86~W88·W95~W102 | [API](../Step%202/API_설계문서.md) · [DB](../Step%202/DB_스키마_설계서.md) · [API/DB 증빙](../Step%202/evidence/README.md). 수집·귀가·인증·권한은 각각 해당 시험 범위로 판단하고 BFCL 전체 실험 증빙 미확인 상태 유지 |
 | W22~W30·W59·W83 | [Step 3 증빙](../Step%203/evidence/) · [Step 4 증빙 색인](../Step%204/evidence/README.md) · `backend/agents`. 단독 Festival·자기 성찰 실적과 통합 챗봇·RAG 재개 판정 구분 |
 | W31~W43·W85·W89~W93·W97·W104~W105 | [W69 시험·결함](../Step%205/evidence/w69/README.md) · [W70 S1/S2/S8](../Step%205/evidence/w70/README.md) · `frontend/src/features` 및 `backend/api/providers`. 서울 실자료, 비지원, 통제 안내와 실제 경로 차단(TC-21)을 각각 추적 |
-| W44~W55·W84·W106 | [Auto-Healing 결과서](../Step%204/Auto-Healing_구현_결과서.md) · [W51](../Step%204/evidence/auto-healing/w51/README.md) · [W70 F-1](../Step%205/evidence/w70/README.md#97-공개-서버-f-1-시연-권한복구격리). `backend/api/healing` 및 `backend/api/jobs/worker_trial_main.py`로 실행 범위 대조 |
+| W44~W55·W84·W106 | [Auto-Healing 결과서](../Step%204/Auto-Healing_구현_결과서.md) · [W51](../Step%204/evidence/auto-healing/w51/README.md) · [W70 F-1](../Step%205/evidence/w70/README.md#97-공개-서버-f-1-시연-권한복구격리-1228). `backend/api/healing` 및 `backend/api/jobs/worker_trial_main.py`로 실행 범위 대조 |
 | W56~W58·W60~W67·W75~W81·W103 | [실행 절차](../RUN-LOCAL.md) · [배포 운영](../3team/CI_CD_운영_및_수동설정_가이드.md) · [시스템 아키텍처](../3team/시스템_아키텍처.md) · `.github/workflows`와 `docker/`. 중간 제출·AWS 점검·최종 발표 실적 구분 |
 | W68~W74·W94·W112~W128 | [수용 설계서](../Step%205/놀다가_수용_테스트_설계서.md) · [W128](../Step%205/evidence/w128/README.md) · [W72 실모델 재시험](../Step%204/evidence/guardrails/w72_model_regression/retest_5013c48a.md). `backend/api/routers/community`, `backend/api/routers/festivals`, `frontend/src/features/community`의 구현과 실행 증빙을 구분 |
 
