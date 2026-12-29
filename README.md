@@ -149,4 +149,4 @@ Ubuntu 또는 WSL2 Ubuntu에서 Docker Compose를 준비하고 저장소 루트�
 ## 프로젝트 문서
 
 - **기획·설계** [전체 문서 목차](Docs/README.md) · [기획서](Docs/Step%201/놀다가_기획서.md) · [API 설계](Docs/Step%202/API_설계문서.md) · [DB 설계](Docs/Step%202/DB_스키마_설계서.md)
-- **검증·배포** [API·DB 검증 목차](Docs/Step%202/evidence/README.md) · [수용 테스트 설계](Docs/Step%205/놀다가_수용_테스트_설계서.md) · [Docker 배포 구성](Docs/3team/Docker_배포_구성.md)
+- **검증·배포** [API·DB 검증 목차](Docs/Step%202/evidence/README.md) · [수용 테스트 설계](Docs/Step%205/evidence/놀다가_수용_테스트_설계서.md) · [Docker 배포 구성](Docs/3team/Docker_배포_구성.md)
