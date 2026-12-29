@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getFestivalDetail } from "../../detail/api";
 import { listFestivals, listRecommendedFestivals } from "../../explore/api";
 import { closeBingo, getBingo, getBingoCard, reopenBingo, setBingoCell, type BingoBoard, type BingoCard } from "./api";
 import { bestCellTitle, loadBestCell, saveBestCell } from "./bestCell";
@@ -73,6 +74,33 @@ describe("빙고 첫 줄 축하", () => {
     click("따뜻한 음료 한 잔");
     await screen.findByText("2줄");
     expect(screen.queryByText("첫 줄 완성!")).not.toBeInTheDocument();
+  });
+});
+
+describe("숨은 네컷", () => {
+  const FRAME_LINK = `/festivals/fst_000001/frame?board=${BOARD}`;
+
+  it("8칸에서는 선물만 예고하고, 9칸을 채우면 원본 포스터·출처와 함께 네컷을 연다", async () => {
+    vi.mocked(getFestivalDetail).mockResolvedValueOnce({
+      name: "겨울 빛 축제", event_status: "ongoing", image_url: "https://example.com/p.jpg", image_credit: "한국관광공사",
+    } as never);
+    vi.mocked(getBingo).mockResolvedValue(boardWith(ALL.slice(0, 8)));
+    open();
+    expect(await screen.findByText("1칸만 더 채우면 열려요")).toBeInTheDocument();
+    expect(screen.queryByText(/네컷/)).toBeNull();
+
+    vi.mocked(setBingoCell).mockResolvedValueOnce(boardWith(ALL));
+    click("거리 공연 한 곡 끝까지 듣기");
+    expect(await screen.findByRole("link", { name: "네컷 찍으러 가기" })).toHaveAttribute("href", FRAME_LINK);
+    expect(screen.getByRole("img", { name: "겨울 빛 축제 대표 이미지" })).toHaveAttribute("src", "https://example.com/p.jpg");
+    expect(screen.getByText("출처: 한국관광공사")).toBeInTheDocument();
+  });
+
+  it("완주 카드에서도 네컷으로 갈 수 있다", async () => {
+    saveBestCell(BOARD, 8);
+    vi.mocked(getBingo).mockResolvedValue(boardWith(ALL, { status: "closed" }));
+    open();
+    expect(await screen.findByRole("link", { name: "숨은 네컷 찍기" })).toHaveAttribute("href", FRAME_LINK);
   });
 });
 
