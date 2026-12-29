@@ -90,6 +90,7 @@ GitHub는 PR 작성자의 자기 승인을 금지한다. 클래식 Branch Protec
 ## 4. DB·Redis·RAG 보존 및 마이그레이션·롤백 안전성
 
 - `docker/deploy.sh`는 `docker compose down -v` 및 볼륨 삭제 명령을 절대 실행하지 않는다.
+- **운영 Compose 3종 오버레이 고정 (`NOL_COMPOSE_EXTRA_FILES`)**: `cd.yml` → `docker/ssm_deploy.sh` → `docker/deploy.sh`는 기본값으로 `docker/compose/compose.yaml` + `docker/compose/compose.aws.yaml` + `docker/compose/compose.worker-trial.yaml` 3종 오버레이를 명시적으로 유지한다(기존 단일 `NOL_COMPOSE_EXTRA_FILE` 호환). 정상 배포·부분 배포·마이그레이션·자동 롤백 모두 동일한 오버레이 배열(`COMPOSE_FILE_ARGS`)을 사용하며, 필수 오버레이 파일이 누락된 경우 즉시 배포를 중단한다.
 - `nol-db`(PostgreSQL + pgvector RAG 임베딩), `nol-redis`, `nol-state`는 갱신 대상에서 제외(`--no-deps`)되어 데이터와 캐시가 유지된다.
 - `Docs/Step 2/db/` 변경이 감지되면 `skip_db_backup=true`여도 강제로 `pg_dumpall` 사전 백업(`docker/backup/pre-deploy-*.sql`, `umask 077`)을 생성한다.
 - DB 마이그레이션(`migrate`)과 역할 비밀번호 설정(`role-passwords`)은 `compose run --rm --no-deps`로 동기 실행되어 실패 시 즉시 배포를 중단한다.
@@ -142,3 +143,13 @@ GitHub는 PR 작성자의 자기 승인을 금지한다. 클래식 Branch Protec
       up -d --no-deps --force-recreate api
     sudo docker exec nol-api printenv ROUTE_TMAP_DAILY_LIMIT   # 기대값: 0
     ```
+
+### 5.5 PR #96 배포 결과 및 UTIC·외부 API 운영 한계 (2026-12-29)
+- **PR #96 (`ec14a149`) AWS 배포 반영**:
+  - UTIC 비재시도 오류(`resultCode=03` 허용 IP 미등록, `02` 인증키 오류) 발생 시 **600초 쿨다운**(`UTIC_NON_RETRYABLE_COOLDOWN_S=600`) 및 `asyncio.Lock` 동시성 제어 적용.
+  - 관리자 API 연동 상태(`/admin/operations/api-status`)에 `config_state`·`call_availability`·`error_summary`·`cooldown_until` 구분을 추가해 쿼터 소진·쿨다운·의도적 비활성화·배포 범위 제외(`visit_forecast`, `seoul_culture`)를 명확히 구분.
+- **UTIC AWS 운영 상태 및 한계**:
+  - AWS 환경은 허용 IP 미등록(`resultCode=03`) 제약으로 **`UTIC_ENABLED=false` 비활성화 상태를 유지**한다.
+  - 쿨다운 및 스냅샷은 프로세스 메모리에 보관되므로 컨테이너 재시작 시 초기화되며, 다중 워커 구성 시 워커별 독립 보관·호출 배수 증가 한계가 있다.
+- **별도 개선 과제 (서울시 버스 fan-out)**:
+  - `real_festival_info.py`의 `_seoul_bus()`는 정류장당 `getStationByUid` 1회 후 매칭된 모든 노선($N$개)에 `getArrInfoByRouteAll`을 병렬 fan-out 호출한다(화면 기본 `limit=3` 기준 최대 `3×(1+N)`회, API 기본 `limit=10` 기준 최대 `10×(1+N)`회, 일일 한도 각 1,000회). 추후 별도 개선 과제로 처리한다.

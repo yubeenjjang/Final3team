@@ -190,6 +190,7 @@ def test_mask_resident_registration_numbers(value, expected):
     "수원시 앞으로 12", "무안읍 새로 12",
     "명동 2번 출구", "을지로 4번 출구", "혜화동 1번 출구", "명동 1박 2일",
     "종로 119안전센터", "안내데스크로 1330", "관광통역안내로 1330", "소방서로 119", "경찰서로 112",
+    "다음 경로 3번을 고르세요", "경로 1을 추천해요", "자동차 경로 2", "경로 3번 상태 다시 확인해줘",
 ])
 def test_address_mask_preserves_significant_text(value):
     assert assistant.mask_private_text(value) == value
@@ -233,6 +234,10 @@ def test_address_mask_preserves_numbers_with_units(unit):
     ("세종로 1시청", "[주소]시청"),
     ("중구 세종로 1시", "[주소]시"),
     ("테헤란로 10번", "[주소]번"),
+    # 경로로 끝나는 실제 도로명은 계속 가린다.
+    ("동대문구 휘경로 71", "[주소]"),
+    ("서경로 94-1", "[주소]"),
+    ("환경로 42", "[주소]"),
 ])
 def test_address_mask_still_hides_address(value, expected):
     assert assistant.mask_private_text(value) == expected
