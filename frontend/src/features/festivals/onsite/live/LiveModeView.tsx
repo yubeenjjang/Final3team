@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Camera, ChevronLeft, ChevronRight, Megaphone, MessageCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, Megaphone, MessageCircle } from "lucide-react";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
 import { SafeReturnBanner } from "@/components/SafeReturnBanner";
@@ -125,10 +125,7 @@ export function LiveModeView({ festivalId }: { festivalId: string }) {
     <Shell base={base} subtitle={festival.name} live>
       <BingoCard base={base} state={bingo} />
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <FeatureCard href={`${base}/board`} icon={Megaphone} title="전광판" sub="문구를 크게 띄우기" />
-        <FeatureCard href={`${base}/frame`} icon={Camera} title="축제 네컷" sub="하루를 한 장으로" />
-      </div>
+      <FeatureCard href={`${base}/board`} icon={Megaphone} title="전광판" sub="문구를 크게 띄우기" />
 
       {room ? (
         <Link href={`/chats/${encodeURIComponent(room.room_id)}`} className={`${card} flex min-h-12 items-center justify-between gap-3 px-3.5`}>
@@ -237,7 +234,7 @@ function FeatureCard({ href, icon: Icon, title, sub }: {
   href: string; icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>; title: string; sub: string;
 }) {
   return (
-    <Link href={href} className={`${card} flex min-h-24 flex-col justify-between gap-3 p-3`}>
+    <Link href={href} className={`${card} flex min-h-16 items-center gap-3 p-3.5`}>
       <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-surface-soft">
         <Icon className="h-5 w-5 text-brand" aria-hidden={true} />
       </span>

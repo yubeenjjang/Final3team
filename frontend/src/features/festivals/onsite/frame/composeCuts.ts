@@ -1,35 +1,26 @@
-import { drawBrandLogo } from "../shared/brandLogo";
-import { canvasToBlob, readableTextColor } from "../shared/canvasExport";
-
-export type CutShape = "strip" | "square";
+import { drawBrandLogo, loadBrandLogo } from "../shared/brandLogo";
+import { canvasToBlob } from "../shared/canvasExport";
+import { FRAME, type FrameTheme } from "./frameThemes";
 
 export interface CutsText {
-  paper: string; // 종이 색
-  shape: CutShape;
+  theme: FrameTheme;
   title: string; // 축제 이름
   date: string;
 }
 
+/** 프레임 그림(뒤·앞)과 앱 로고 */
+export interface FrameArt {
+  back: CanvasImageSource;
+  front: CanvasImageSource;
+  logo: HTMLImageElement | null;
+}
+
 type Drawable = CanvasImageSource & { width: number; height: number };
 
-const PAD = 60;
-const GAP = 40;
-const FOOTER = 220;
+/** 저장 이미지는 프레임 좌표의 3배(1320×1980)로 그린다. */
+const SCALE = 3;
 /** 사진 저장 크기(긴 변). 완성 이미지의 한 칸보다 크고, 기기 저장 공간은 적게 쓴다. */
 const MAX_CUT_SIDE = 1280;
-
-/** 세로 띠는 가로 사진 4장을 한 줄로, 네모는 세로 사진을 2×2로 놓는다. */
-export function cutsLayout(shape: CutShape) {
-  const [cols, w, h] = shape === "strip" ? [1, 840, 588] : [2, 660, 880];
-  const rows = 4 / cols;
-  return {
-    width: PAD * 2 + cols * w + (cols - 1) * GAP,
-    height: PAD + rows * h + (rows - 1) * GAP + FOOTER,
-    cells: Array.from({ length: 4 }, (_, i) => ({
-      x: PAD + (i % cols) * (w + GAP), y: PAD + Math.floor(i / cols) * (h + GAP), w, h,
-    })),
-  };
-}
 
 /** 사진을 가로·세로 비율을 지키며 칸을 꽉 채우도록(cover) 그릴 위치를 계산한다. */
 export function coverRect(srcW: number, srcH: number, boxW: number, boxH: number) {
@@ -72,29 +63,37 @@ export function shrinkPhoto(photo: Drawable): Promise<Blob> {
   return canvasToBlob(canvas);
 }
 
-/** 네 장을 종이 한 장에 놓고 아래에 축제 이름·날짜·앱 로고를 넣는다. */
-export function composeCuts(
-  photos: readonly Drawable[], text: CutsText, fontFamily: string, logo: HTMLImageElement | null = null,
-): HTMLCanvasElement {
-  const { width, height, cells } = cutsLayout(text.shape);
+export async function loadFrameArt(theme: FrameTheme): Promise<FrameArt> {
+  const load = async (src: string) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return image;
+  };
+  const [back, front, logo] = await Promise.all([load(theme.back), load(theme.front), loadBrandLogo(theme.footer)]);
+  return { back, front, logo };
+}
+
+/** 뒤 그림 → 사진 네 장 → 앞 그림 → 축제 이름·날짜·로고 순서로 그린다. */
+export function composeCuts(photos: readonly Drawable[], text: CutsText, fontFamily: string, art: FrameArt): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = FRAME.width * SCALE;
+  canvas.height = FRAME.height * SCALE;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("이 브라우저는 사진 합성을 지원하지 않아요.");
-  ctx.fillStyle = text.paper;
-  ctx.fillRect(0, 0, width, height);
-  cells.forEach((cell, i) => drawCover(ctx, photos[i], cell.x, cell.y, cell.w, cell.h));
+  ctx.scale(SCALE, SCALE);
+  ctx.drawImage(art.back, 0, 0, FRAME.width, FRAME.height);
+  FRAME.cells.forEach((cell, i) => drawCover(ctx, photos[i], cell.x, cell.y, cell.w, cell.h));
+  ctx.drawImage(art.front, 0, 0, FRAME.width, FRAME.height);
 
-  const top = height - FOOTER + 36;
-  const ink = readableTextColor(text.paper);
+  const { ink } = text.theme;
   ctx.fillStyle = ink;
   ctx.textBaseline = "top";
-  ctx.font = `900 60px ${fontFamily}`;
-  ctx.fillText(fitText(ctx, text.title, width - PAD * 2), PAD, top);
-  ctx.font = `700 38px ${fontFamily}`;
-  ctx.fillText(text.date, PAD, top + 88);
-  drawBrandLogo(ctx, logo, { right: width - PAD, centerY: top + 108, height: 64, color: ink, fontFamily });
+  ctx.font = `900 ${FRAME.title.size}px ${fontFamily}`;
+  ctx.fillText(fitText(ctx, text.title, FRAME.width - FRAME.pad * 2), FRAME.pad, FRAME.title.top);
+  ctx.font = `800 ${FRAME.date.size}px ${fontFamily}`;
+  ctx.fillText(text.date, FRAME.pad, FRAME.date.top);
+  drawBrandLogo(ctx, art.logo, { right: FRAME.width - FRAME.pad, ...FRAME.logo, color: ink, fontFamily });
   return canvas;
 }
 
