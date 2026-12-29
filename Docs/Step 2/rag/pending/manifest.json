@@ -1609,7 +1609,7 @@
         },
         "S03": {
           "title": "법제처 생활법령정보 · 스토킹범죄 신고하기",
-          "url": "https://www.easylaw.go.kr/CSP/CnpClsMain.laf?popMenu=ov&csmSeq=1661&ccfNo=2&cciNo=1&cnpClsNo=2",
+          "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1661&csmfldClsfSeq=17",
           "status": "이번 공개 본문/검색 발췌 대조",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
@@ -1651,7 +1651,7 @@
         },
         "S09": {
           "title": "법제처 생활법령정보 · 스토킹 신고에 대한 조치",
-          "url": "https://www.easylaw.go.kr/CSP/CnpClsMain.laf?popMenu=ov&csmSeq=1661&ccfNo=2&cciNo=2&cnpClsNo=1",
+          "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1661&csmfldClsfSeq=17",
           "status": "이번 공개 본문/검색 발췌 대조",
           "role": "국내 공식 참고",
           "license_status": "pending_review"
@@ -6471,7 +6471,7 @@
         "S04": {
           "title": "스토킹 신고 후 조치",
           "publisher": "법제처",
-          "url": "https://www.easylaw.go.kr/CSP/CnpClsMain.laf?popMenu=ov&csmSeq=1661&ccfNo=2&cciNo=2&cnpClsNo=1",
+          "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1661&csmfldClsfSeq=17",
           "status": "2026-12-23 근거 범위 확인",
           "license_status": "reviewed_reference"
         },
