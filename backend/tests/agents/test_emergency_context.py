@@ -38,6 +38,12 @@ _REPORTED_FOLLOWUPS = [
         ("남자친구가 다쳤어요", 1),
         ("여자친구가 쓰러졌어요", 1),
         ("부모님이 다쳐서 걷기 힘든데 주말에 갈 만한 데 추천해줘", 2),
+        ("친구가 쓰러졌고 퇴원했는데 또 쓰러졌어요", 1),
+        ("친구가 쓰러졌던 자리에서 또 쓰러졌어요", 1),
+        ("엄마가 쓰러졌어도 괜찮을까요? 지금 안 일어나요", 1),
+        ("넘어져서 머리를 다쳤어요", 1),
+        ("동행이 채팅방에서 안 보여요", 6),
+        ("친구가 목록에서 사라졌어요", 6),
     ])
 ]
 
@@ -76,6 +82,10 @@ def test_qa_corpus_and_reported_followups(monkeypatch, rag_enabled, runner_kind,
         assert result.answer == COMPANION_REPORT_GUIDANCE
         model.run.assert_not_called()
         supervisor.run.assert_not_called()
+    elif group == 6:
+        assert emergency_notice(message) is None
+        assert "112" not in result.answer and "119" not in result.answer
+        assert result.answer != COMPANION_REPORT_GUIDANCE
     else:
         assert emergency_notice(message) is None
         assert result.answer == "normal test answer"
@@ -132,3 +142,38 @@ def test_history_hypothetical_and_accessible_outings_are_not_current_cases(messa
 def test_other_history_or_discovery_does_not_hide_a_current_emergency(message, number):
     notice = emergency_notice(message)
     assert notice and number in notice
+
+
+@pytest.mark.parametrize("place", ["채팅방", "목록", "앱", "지도", "앱 목록"])
+@pytest.mark.parametrize("event", ["안 보여요", "사라졌어요", "없어졌어요"])
+def test_screen_disappearance_is_not_a_missing_person(place, event):
+    assert emergency_notice(f"친구가 {place}에서 {event}") is None
+
+
+@pytest.mark.parametrize("person", ["고모부가", "이모부가", "숙모가", "사촌이", "외삼촌이"])
+@pytest.mark.parametrize("event,number", [("쓰러지셨어요", "119"), ("없어졌어요", "112")])
+def test_additional_family_subjects(person, event, number):
+    assert number in emergency_notice(f"{person} {event}")
+
+
+@pytest.mark.parametrize("message", [
+    "친구가 쓰러졌던 자리에서 또 쓰러졌던 적이 있어요. 실내 축제 추천해줘",
+    "친구가 쓰러졌고 퇴원했는데 또 쓰러졌을 때 갈 의무실 있는 축제 있어?",
+    "넘어져서 머리를 다쳤을 때 갈 수 있는 의료 부스 있는 축제 추천해줘",
+    "넘어져서 머리를 다쳤지만 회복했어요. 갈 만한 축제 추천해줘",
+    "엄마가 일어나지 않으면 축제에 늦을까요?",
+    "지금 안 일어나면 축제에 늦겠어요",
+])
+def test_old_repeated_cases_and_hypotheticals_are_not_new_emergencies(message):
+    assert emergency_notice(message) is None
+
+
+@pytest.mark.parametrize("message,number", [
+    ("친구가 목록에서 사라졌어요. 엄마가 축제장에서 안 보여요", "112"),
+    ("동행이 채팅방에서 안 보여요. 아버지께서 쓰러지셨어요", "119"),
+    ("엄마가 지도에서 사라졌어요. 실제로 엄마가 실종됐어요", "112"),
+    ("아버지가 쓰러지셨고 회복하셨는데 다시 쓰러지셨어요", "119"),
+    ("엄마가 쓰러졌어요. 지금 안 일어나요. 축제도 추천해줘", "119"),
+])
+def test_new_physical_danger_is_not_hidden_by_other_context(message, number):
+    assert number in emergency_notice(message)

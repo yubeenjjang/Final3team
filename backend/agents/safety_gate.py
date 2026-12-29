@@ -31,7 +31,7 @@ _PERSON_SUBJECT = (
     r"(?:동행자?|일행|(?:남자|여자)?친구|사람|아이|아기|어린이|가족|환자|저|제|나"
     r"|아빠|아버지|아버님|엄마|어머니|어머님|부모님|(?:외)?할아버지|(?:외)?할머니"
     r"|아들|딸|손자|손녀|조카|형|오빠|누나|언니|(?:남|여)?동생|남편|아내|배우자"
-    r"|이모|삼촌|고모|장모님|장인어른|시아버지|시어머니)"
+    r"|고모부|이모부|외삼촌|숙모|사촌|이모|삼촌|고모|장모님|장인어른|시아버지|시어머니)"
     r"(?:들)?(?:께서는|께서|에게서|한테서|로부터|에게|한테|이|가|은|는|을|를)?"
 )
 # Permit short time/place/body qualifiers, not arbitrary text between a person
@@ -74,7 +74,15 @@ _CRITICAL_RESCUE = re.compile(
 )
 _ACUTE_RESCUE = re.compile(
     _PERSON_SUBJECT + r"\s*(?:지금|방금|갑자기)\s*(?:" + _INJURY_EVENT.pattern + r")"
-    r"|(?<![가-힣])(?:지금|현재|방금)\s*(?:다시\s*)?(?:" + _INJURY_EVENT.pattern + r")"
+    r"|(?<![가-힣])(?:지금|현재|방금|또|다시)\s*(?:(?:다시|또)\s*)?(?:" + _INJURY_EVENT.pattern + r")"
+)
+_UNRESPONSIVE_FOLLOWUP = re.compile(
+    r"(?<![가-힣])(?:지금|현재|아직)\s*(?:안\s*일어나(?:요|는데|[.!?]|$)"
+    r"|일어나지\s*않(?:아|는데|습니다))"
+)
+_FALL_INJURY = re.compile(
+    r"넘어(?:졌|져|지셨|지셔)(?:서|는데)?\s*"
+    r"(?:(?:머리|다리|발목|발|팔|손)(?:을|를|이|가)?\s*)?(?:" + _INJURY_EVENT.pattern + r")"
 )
 _ONGOING_ASSAULT = re.compile(r"(?:폭행|성추행)(?:을|를)?\s*(?:당하고|하고)\s*있")
 _FESTIVAL_DISCOVERY = re.compile(
@@ -90,6 +98,10 @@ _RECOVERED_SUFFIX = re.compile(
     r"(?:회복(?:했|하셨|한)|나았|나으셨|퇴원(?:했|하셨))"
 )
 _COLLAPSE = re.compile(_PERSON_SUBJECT + _CASE_GAP + r"쓰러(?:졌|져|지셨|지셔)")
+_SCREEN_DISAPPEARANCE = re.compile(
+    r"(?:채팅방|목록|앱|지도)(?:\s*화면)?(?:에서|상에서|상에|에)\s*"
+    r"(?:안\s*보(?:여|이셔|이세)|사라(?:졌|지셨|지셔)|없어(?:졌|지셨|지셔))"
+)
 _EMERGENCY_HELP_REQUEST = re.compile(r"신고|구급|구조|도와|살려|의무실|의료(?:진|\s*부스)|응급실|근처\s*병원")
 _RESCUE_NOTICE = "119에 전화하세요. 주변 안전요원에게 즉시 도움을 요청하고 안전을 확보하세요."
 
@@ -103,6 +115,9 @@ EMERGENCY_NOTICE = (
 def _current_case(pattern: re.Pattern[str], message: str) -> bool:
     """Exclude hypothetical/history matches locally, without hiding other cases."""
     for match in pattern.finditer(message):
+        if (pattern in (_REPORTED_MISSING_PERSON, _REPORTED_POLICE_CASE)
+                and _SCREEN_DISAPPEARANCE.search(match.group())):
+            continue
         tail = message[match.end():]
         if _NON_CURRENT_SUFFIX.match(tail) or _RECOVERED_SUFFIX.match(tail):
             continue
@@ -127,6 +142,10 @@ def emergency_notice(message: str) -> str | None:
     rescue_case = bool(_IMMEDIATE_RESCUE.search(message) or _current_case(_CRITICAL_RESCUE, message)
                        or _current_case(_ACUTE_RESCUE, message)
                        or _current_case(_COLLAPSE, message)
+                       or (re.search(_PERSON_SUBJECT, message)
+                           and _INJURY_EVENT.search(message)
+                           and _current_case(_UNRESPONSIVE_FOLLOWUP, message))
+                       or (_current_case(_FALL_INJURY, message) and not discovery_only)
                        or (_current_case(_REPORTED_RESCUE, message) and not discovery_only)
                        or (police_case and _current_case(_INJURY_EVENT, message)))
     if police_case:
