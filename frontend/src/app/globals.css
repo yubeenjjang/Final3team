@@ -207,12 +207,12 @@ select {
   transition: filter 150ms ease, transform 150ms ease;
 }
 
-/* 축제 포스터·사진은 출처가 포함된 원본 전체를 잘리지 않게 표시합니다. */
+/* 축제 이미지는 원본 비율을 유지하면서 영역을 채웁니다. */
 .festival-card-image {
   width: 100% !important;
   height: 100% !important;
-  object-fit: contain !important;
-  object-position: center !important;
+  object-fit: cover !important;
+  object-position: 50% 8% !important;
 }
 
 .leaflet-container .festival-map-area:focus {

@@ -46,7 +46,7 @@ export function FavoriteListSection() {
                       alt=""
                       fill
                       unoptimized
-                      className="object-contain"
+                      className="festival-card-image"
                       onError={() => setFailedImageUrls((urls) => urls.includes(imageUrl) ? urls : [...urls, imageUrl])}
                     />
                   ) : <FestivalImagePlaceholder compact />}
