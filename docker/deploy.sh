@@ -55,7 +55,7 @@ resolve_compose_files() {
   COMPOSE_FILE_ARGS=(-f docker/compose/compose.yaml)
   if [[ ! -f "docker/compose/compose.yaml" ]]; then
     echo "::error::Required base Compose file not found: docker/compose/compose.yaml" >&2
-    exit 1
+    return 1
   fi
   local raw="${COMPOSE_EXTRA_FILES//,/ }"
   raw="${raw//:/ }"
@@ -63,7 +63,7 @@ resolve_compose_files() {
   for file in ${raw}; do
     if [[ ! -f "${file}" ]]; then
       echo "::error::Required Compose overlay not found: ${file}" >&2
-      exit 1
+      return 1
     fi
     COMPOSE_FILE_ARGS+=(-f "${file}")
   done

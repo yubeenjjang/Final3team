@@ -29,11 +29,12 @@ SCRIPT_B64="$(base64 < "${SCRIPT_PATH}" | tr -d '\n')"
 PARAMS_JSON="$(python3 -c '
 import json, os, shlex, sys
 b64, deploy_dir, full_sha, services, skip_backup = sys.argv[1:6]
-env_prefix = ""
+env_parts = []
 if "NOL_COMPOSE_EXTRA_FILES" in os.environ:
-    env_prefix += f"NOL_COMPOSE_EXTRA_FILES={shlex.quote(os.environ[\"NOL_COMPOSE_EXTRA_FILES\"])} "
+    env_parts.append("NOL_COMPOSE_EXTRA_FILES=" + shlex.quote(os.environ["NOL_COMPOSE_EXTRA_FILES"]))
 if "NOL_COMPOSE_EXTRA_FILE" in os.environ:
-    env_prefix += f"NOL_COMPOSE_EXTRA_FILE={shlex.quote(os.environ[\"NOL_COMPOSE_EXTRA_FILE\"])} "
+    env_parts.append("NOL_COMPOSE_EXTRA_FILE=" + shlex.quote(os.environ["NOL_COMPOSE_EXTRA_FILE"]))
+env_prefix = (" ".join(env_parts) + " ") if env_parts else ""
 cmd = (
     "set -euo pipefail; "
     "TMP_SCRIPT=$(mktemp /tmp/nol-deploy.XXXXXX.sh); "
