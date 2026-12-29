@@ -1278,4 +1278,13 @@ describe("STEP 57 crowd-d-v1 crowd_decision integration", () => {
     expect(screen.queryByText("구형 추천")).toBeNull();
     expect(screen.queryByText(/2번 경로는 과거/)).toBeNull();
   });
+
+  it("shows the crowd criteria toggle with 1~8호선 notice for transit and hides it for car", () => {
+    const { rerender } = render(<ReturnRouteResults route={{ ...ROUTE, travel_mode: "transit" }} onEdit={() => {}} fromLink={false} />);
+    expect(screen.getByText("혼잡도는 어떻게 판단하나요?")).toBeInTheDocument();
+    expect(screen.getByText(/지하철 1~8호선 차내 혼잡도/)).toBeInTheDocument();
+
+    rerender(<ReturnRouteResults route={{ ...ROUTE, travel_mode: "car" }} onEdit={() => {}} fromLink={false} />);
+    expect(screen.queryByText("혼잡도는 어떻게 판단하나요?")).toBeNull();
+  });
 });
