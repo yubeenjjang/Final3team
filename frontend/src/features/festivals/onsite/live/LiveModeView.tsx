@@ -12,6 +12,7 @@ import { getFestivalDetail, type FestivalDetail } from "../../detail/api";
 import { getFestivalCrowd, getFestivalWeather, type CrowdArea } from "../../live-info/api";
 import { getPrecipitationLabel } from "../../live-info/liveInfoUtils";
 import { getMyBingo, type BingoBoard } from "../bingo/api";
+import { fourCutHref } from "../bingo/bingoLines";
 
 /** 빙고 칸: 불러오는 중 · 로그인 필요 · 판 없음 · 판 있음 */
 type BingoState = { kind: "loading" } | { kind: "login" } | { kind: "none" } | { kind: "board"; board: BingoBoard };
@@ -123,23 +124,7 @@ export function LiveModeView({ festivalId }: { festivalId: string }) {
 
   return (
     <Shell base={base} subtitle={festival.name} live>
-      <BingoCard base={base} state={bingo} />
-
-      <FeatureCard href={`${base}/board`} icon={Megaphone} title="전광판" sub="문구를 크게 띄우기" />
-
-      {room ? (
-        <Link href={`/chats/${encodeURIComponent(room.room_id)}`} className={`${card} flex min-h-12 items-center justify-between gap-3 px-3.5`}>
-          <span className="flex items-center gap-2 text-sm font-black text-ink">
-            <MessageCircle className="h-[18px] w-[18px] text-brand" aria-hidden="true" />
-            동행 채팅방
-          </span>
-          {room.unread_count > 0 ? (
-            <span className="rounded-chip bg-brand-soft px-2.5 py-0.5 text-[11px] font-black text-ink">새 메시지 {room.unread_count}</span>
-          ) : (
-            <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
-          )}
-        </Link>
-      ) : null}
+      <BingoCard base={base} festivalId={festivalId} state={bingo} />
 
       <section aria-labelledby="live-now-heading" className="space-y-2">
         <h2 id="live-now-heading" className="flex items-center gap-2 text-[15px] font-black text-ink">
@@ -156,18 +141,43 @@ export function LiveModeView({ festivalId }: { festivalId: string }) {
             ) : "확인하기"}
           </InfoChip>
           <InfoChip href={`${base}#live-info`} label="날씨">{summary.weather ?? "확인하기"}</InfoChip>
-          <InfoChip href={`${base}#nearby`} label="화장실·편의">주변 지도</InfoChip>
+          <InfoChip href={`${base}#nearby`} label="화장실·편의">화장실 찾기</InfoChip>
         </div>
       </section>
 
+      {/* 작은 휴대폰에서 챗봇 버튼에 가리지 않게 귀가 버튼을 위쪽에 둔다. */}
       <SafeReturnBanner festivalId={festivalId} />
+
+      {/* 9칸을 채우면 위 카드가 네컷으로 바뀌므로 판으로 가는 길을 따로 남긴다. */}
+      {bingo.kind === "board" && bingo.board.done >= 9 ? (
+        <Link href={`${base}/bingo?board=${encodeURIComponent(bingo.board.board_id)}`} className={`${card} flex min-h-12 items-center justify-between gap-3 px-3.5 text-sm font-black text-ink`}>
+          {bingo.board.status === "active" ? "빙고판 보기" : "오늘의 카드 보기"}
+          <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
+        </Link>
+      ) : null}
+
+      {room ? (
+        <Link href={`/chats/${encodeURIComponent(room.room_id)}`} className={`${card} flex min-h-12 items-center justify-between gap-3 px-3.5`}>
+          <span className="flex items-center gap-2 text-sm font-black text-ink">
+            <MessageCircle className="h-[18px] w-[18px] text-brand" aria-hidden="true" />
+            동행 채팅방
+          </span>
+          {room.unread_count > 0 ? (
+            <span className="rounded-chip bg-brand-soft px-2.5 py-0.5 text-[11px] font-black text-ink">새 메시지 {room.unread_count}</span>
+          ) : (
+            <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
+          )}
+        </Link>
+      ) : null}
+
+      <FeatureCard href={`${base}/board`} icon={Megaphone} title="전광판" sub="문구를 크게 띄우기" />
     </Shell>
   );
 }
 
 function Shell({ base, subtitle, live, children }: { base: string; subtitle?: string; live?: boolean; children: ReactNode }) {
   return (
-    <div className="mx-auto max-w-md space-y-3 px-4 py-3 pb-6">
+    <div className="mx-auto max-w-md space-y-3 px-4 pb-24 pt-3">
       <Link href={base} className="-ml-1 inline-flex min-h-11 items-center gap-0.5 text-xs font-bold text-muted hover:text-brand">
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         축제 상세
@@ -192,16 +202,18 @@ function Shell({ base, subtitle, live, children }: { base: string; subtitle?: st
   );
 }
 
-function BingoCard({ base, state }: { base: string; state: BingoState }) {
+function BingoCard({ base, festivalId, state }: { base: string; festivalId: string; state: BingoState }) {
   const board = state.kind === "board" ? state.board : null;
-  const href = board ? `${base}/bingo?board=${encodeURIComponent(board.board_id)}` : `${base}/bingo`;
-  const title = !board ? "축제 빙고 시작" : board.status === "active" ? "축제 빙고 이어하기" : "오늘의 카드 보기";
+  const complete = board !== null && board.done >= 9;
+  const href = complete ? fourCutHref(festivalId, board.board_id)
+    : board ? `${base}/bingo?board=${encodeURIComponent(board.board_id)}` : `${base}/bingo`;
+  const title = complete ? "숨은 네컷이 열렸어요" : !board ? "축제 빙고 시작" : board.status === "active" ? "축제 빙고 이어하기" : "오늘의 카드 보기";
   const sub =
     state.kind === "loading" ? "불러오는 중…"
     : state.kind === "login" ? "로그인하면 미션 9칸을 채울 수 있어요"
     : !board ? "먹거리·공연·포토 미션 9칸"
     : `${board.lines}줄 완성 · ${board.done}/9칸 · ${board.room_id ? "동행과 같은 판" : "혼자 하는 판"}`;
-  const cta = state.kind === "login" ? "로그인" : !board ? "시작" : board.status === "active" ? "이어하기" : "카드";
+  const cta = complete ? "네컷 찍기" : state.kind === "login" ? "로그인" : !board ? "시작" : board.status === "active" ? "이어하기" : "카드";
   const marked = new Set(board?.cells.filter((c) => c.marked).map((c) => c.no) ?? []);
 
   return (
