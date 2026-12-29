@@ -159,8 +159,13 @@ export function ApiIntegrationStatus() {
                         row.observation === "success" ? row.last_collection_success_at : null
                       );
                       const lastSuccessAt = row.last_success_at ?? row.last_collection_success_at;
-                      const modeLabel = row.config_state && row.config_state !== "enabled"
-                        ? `${modes[row.mode]} · ${configStateLabels[row.config_state]}`
+                      const configStateLabel = row.config_state
+                        ? (row.id === "visit_forecast" && row.config_state === "excluded_from_scope"
+                          ? "사용자 기능 미제공 · 배포 범위 제외"
+                          : configStateLabels[row.config_state])
+                        : null;
+                      const modeLabel = configStateLabel && row.config_state !== "enabled"
+                        ? `${modes[row.mode]} · ${configStateLabel}`
                         : modes[row.mode];
                       const availabilityBadge = row.call_availability && row.call_availability !== "callable" && row.call_availability !== "disabled"
                         ? availabilityLabels[row.call_availability]

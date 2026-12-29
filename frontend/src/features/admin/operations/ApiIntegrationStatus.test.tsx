@@ -77,6 +77,17 @@ describe("ApiIntegrationStatus", () => {
             config_state: "excluded_from_scope",
             call_availability: "disabled",
           },
+          {
+            id: "visit_forecast",
+            provider: "한국관광공사",
+            feature: "방문 예측",
+            mode: "mock",
+            observation: "unknown",
+            last_checked_at: null,
+            last_collection_success_at: null,
+            config_state: "excluded_from_scope",
+            call_availability: "disabled",
+          },
           // Legacy response without any new optional fields
           {
             id: "kma",
@@ -97,7 +108,33 @@ describe("ApiIntegrationStatus", () => {
     expect(screen.getByText("오류 쿨다운 중")).toBeInTheDocument();
     expect(screen.getByText("사유 · 허용 IP 미등록 (ip_not_allowed)")).toBeInTheDocument();
     expect(screen.getByText(/의도적 비활성화/)).toBeInTheDocument();
-    expect(screen.getByText(/배포 범위 제외/)).toBeInTheDocument();
+    expect(screen.getByText("실제 API 사용 · 배포 범위 제외")).toBeInTheDocument();
+    expect(screen.getByText("모의 사용 · 사용자 기능 미제공 · 배포 범위 제외")).toBeInTheDocument();
     expect(screen.getByText("기상청")).toBeInTheDocument();
+  });
+
+  it("distinguishes live mode from excluded_from_scope label for visit_forecast", () => {
+    mockUseAdminResource.mockReturnValue({
+      reload: vi.fn(),
+      result: {
+        data: [
+          {
+            id: "visit_forecast",
+            provider: "한국관광공사",
+            feature: "방문 예측",
+            mode: "live",
+            observation: "unknown",
+            last_checked_at: null,
+            last_collection_success_at: null,
+            config_state: "excluded_from_scope",
+            call_availability: "callable",
+          },
+        ],
+      },
+    });
+
+    render(<ApiIntegrationStatus />);
+
+    expect(screen.getByText("실제 API 사용 · 사용자 기능 미제공 · 배포 범위 제외")).toBeInTheDocument();
   });
 });
