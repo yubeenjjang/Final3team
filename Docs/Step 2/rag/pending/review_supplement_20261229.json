@@ -1,0 +1,201 @@
+{
+  "generated_on": "2026-12-29",
+  "purpose": "2026-12-28 태경·예진 전수 검수 수정 6건(K03-08, K04-01, K04-21, K05-02, K05-03, K05-11) 신규 보완 PDF 생성 원본",
+  "documents": [
+    {
+      "document_key": "k03-review-supplement-20261229-ko",
+      "file": "K03_축제_안전_안내_검수_보완_20261229_v1.0.pdf",
+      "doc_title": "K03 축제 안전 안내 검수 보완 (2026-12-29)",
+      "metadata": {
+        "document_key": "k03-review-supplement-20261229-ko",
+        "category": "festival_safety",
+        "scope": "global",
+        "language": "ko",
+        "publisher": "놀다가 운영팀",
+        "created_at": "2026-12-29",
+        "approval_status": "pending",
+        "license_status": "pending_review"
+      },
+      "supersedes": [
+        "k03-verified-remaining-ko",
+        "k03-verified-remaining-ko-rollout-20261223-remaining"
+      ],
+      "retired_section_ids": ["K03-08"],
+      "sources": {
+        "S06": {
+          "title": "온열질환 응급조치 안내",
+          "publisher": "질병관리청",
+          "url": "https://www.kdca.go.kr/bbs/kdca/45/306752/download.do#page=7",
+          "status": "2026-12-29 근거 범위 재확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K03-22",
+          "replaces": "K03-08",
+          "title": "온열질환 의심 및 응급 대응",
+          "public_text": "폭염 속에서 사람이 쓰러지거나 의식을 잃었다면 곧바로 119에 신고하고 환자의 위치와 상태를 알려 주세요. 시원한 곳으로 옮겨 옷을 느슨하게 하고 몸을 식혀 주세요. 의식이 없는 사람에게는 음료를 주지 말고 구급대 안내를 따르세요.",
+          "source_ids": ["S06"],
+          "approval_status": "pending",
+          "page_start": 1
+        }
+      ]
+    },
+    {
+      "document_key": "k04-review-supplement-20261229-ko",
+      "file": "K04_동행_안전_안내_검수_보완_20261229_v1.0.pdf",
+      "doc_title": "K04 동행 안전 안내 검수 보완 (2026-12-29)",
+      "metadata": {
+        "document_key": "k04-review-supplement-20261229-ko",
+        "category": "companion_safety",
+        "scope": "global",
+        "language": "ko",
+        "publisher": "놀다가 운영팀",
+        "created_at": "2026-12-29",
+        "approval_status": "pending",
+        "license_status": "pending_review"
+      },
+      "supersedes": [
+        "companion-safety-global-ko",
+        "companion-safety-global-ko-rollout-20261223",
+        "k04-verified-closing-ko",
+        "k04-verified-closing-ko-rollout-20261223-closing"
+      ],
+      "retired_section_ids": ["K04-01", "K04-21"],
+      "sources": {
+        "S01": {
+          "title": "호주 eSafety Commissioner · Online dating (예방수칙 참고, 국내 신고 제도 근거 아님)",
+          "url": "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
+          "status": "2026-12-29 CC BY 4.0 귀속 유지 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S02": {
+          "title": "호주 eSafety Commissioner · Meeting for a date or hook up (예방수칙 참고)",
+          "url": "https://www.esafety.gov.au/lgbtiq/learning-lounge/meeting-online/meeting-for-date-or-hook-up",
+          "status": "2026-12-29 CC BY 4.0 귀속 유지 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "아동·청소년 온라인 그루밍 대응",
+          "publisher": "중앙디지털성범죄피해자지원센터",
+          "url": "https://d4u.stop.or.kr/ko/faq/cases/grooming",
+          "status": "2026-12-29 근거 범위 재확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K04-27",
+          "replaces": "K04-01",
+          "title": "안전한 첫 만남 장소 및 귀가 준비",
+          "public_text": "가능하면 밝고 다른 방문객이나 직원이 있는 공개된 장소를 정하세요.",
+          "source_ids": ["S01", "S02"],
+          "approval_status": "pending",
+          "page_start": 1,
+          "license_attribution": {
+            "rights_holder": "Commonwealth of Australia (eSafety Commissioner)",
+            "license_name": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "notice": "© Commonwealth of Australia (eSafety Commissioner). 놀다가 운영팀이 한국어로 요약·편집했습니다. CC BY 4.0."
+          }
+        },
+        {
+          "id": "K04-28",
+          "replaces": "K04-21",
+          "title": "미성년자에 대한 비밀 만남과 성적 요구",
+          "public_text": "온라인에서 만난 사람이 어른에게 비밀로 하라며 성적인 사진이나 만남을 요구하면 응하지 마세요. 믿을 수 있는 어른이나 디지털성범죄 피해지원기관에 도움을 요청하세요.",
+          "source_ids": ["S07"],
+          "approval_status": "pending",
+          "page_start": 1
+        }
+      ]
+    },
+    {
+      "document_key": "k05-review-supplement-20261229-ko",
+      "file": "K05_앱_이용_안내_검수_보완_20261229_v1.0.pdf",
+      "doc_title": "K05 앱 이용 안내 검수 보완 (2026-12-29)",
+      "metadata": {
+        "document_key": "k05-review-supplement-20261229-ko",
+        "category": "app_guide",
+        "scope": "global",
+        "language": "ko",
+        "publisher": "놀다가 운영팀",
+        "created_at": "2026-12-29",
+        "approval_status": "pending",
+        "license_status": "pending_review"
+      },
+      "supersedes": [
+        "k05-verified-expansion-ko",
+        "k05-verified-expansion-ko-rollout-20261223-expansion"
+      ],
+      "retired_section_ids": ["K05-02", "K05-03", "K05-11"],
+      "sources": {
+        "S01": {
+          "title": "A02 축제 검색",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L406",
+          "status": "2026-12-29 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S05": {
+          "title": "A38 맞춤 추천",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2512-L2520",
+          "status": "2026-12-29 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S06": {
+          "title": "축제 상세의 찜 버튼",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/frontend/src/features/festivals/detail/FestivalDetailView.tsx#L23",
+          "status": "2026-12-29 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S07": {
+          "title": "마이페이지 찜한 축제·행사",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/frontend/src/features/accounts/profile/MeView.tsx#L383",
+          "status": "2026-12-29 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        },
+        "S09": {
+          "title": "A63 만남 장소 변경",
+          "publisher": "놀다가 운영팀",
+          "url": "https://github.com/yubeenjjang/Final3team/blob/a13398dc4b10d8d6f732e53155871b5b67e95569/Docs/Step%202/API_%EC%84%A4%EA%B3%84%EB%AC%B8%EC%84%9C.md#L2653",
+          "status": "2026-12-29 근거 범위 확인",
+          "license_status": "reviewed_reference"
+        }
+      },
+      "sections": [
+        {
+          "id": "K05-23",
+          "replaces": "K05-02",
+          "title": "취향 기반 축제 추천",
+          "public_text": "맞춤 추천에서 관심 유형을 선택해 관련 축제 카드를 볼 수 있어요. 원하는 축제가 나오지 않으면 축제 검색에서 이름이나 지역을 바꿔 찾아보세요.",
+          "source_ids": ["S05", "S01"],
+          "approval_status": "pending",
+          "page_start": 1
+        },
+        {
+          "id": "K05-24",
+          "replaces": "K05-03",
+          "title": "관심 축제 저장 및 관리",
+          "public_text": "축제 상세에서 찜 버튼을 누르면 저장할 수 있어요. 로그인한 계정에서 찜한 축제는 마이페이지의 찜한 축제·행사에서 다시 확인하세요.",
+          "source_ids": ["S06", "S07"],
+          "approval_status": "pending",
+          "page_start": 1
+        },
+        {
+          "id": "K05-25",
+          "replaces": "K05-11",
+          "title": "AI 장소 후보 추천과 최종 확정",
+          "public_text": "채팅에 장소가 언급돼도 만남 장소가 자동으로 저장되지는 않아요. 추천된 장소 후보를 고른 뒤 동행 글 작성자가 직접 확정해야 저장되며, 확정된 이름·주소와 변경은 채팅방의 만남 장소 표시에서 확인하세요.",
+          "source_ids": ["S09"],
+          "approval_status": "pending",
+          "page_start": 1
+        }
+      ]
+    }
+  ]
+}
