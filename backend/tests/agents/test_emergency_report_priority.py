@@ -175,3 +175,37 @@ def test_app_report_guidance_opens_with_both_conditional_contacts():
     assert notice == COMPANION_REPORT_GUIDANCE
     assert notice.index("119") < notice.index("모집글 신고")
     assert notice.index("112") < notice.index("모집글 신고")
+
+
+@pytest.mark.parametrize("rag_enabled", ["true", "false"])
+@pytest.mark.parametrize("runner_kind", ["legacy", "supervisor"])
+@pytest.mark.parametrize("message,number", [
+    ("제가 다쳐서 오래 못 걷는데 실내 축제 있나요", None),
+    ("축제장에서 친구가 쓰러졌어요 근처 의무실 알려줘", "119"),
+])
+def test_followup_existence_question_and_venue_emergency(monkeypatch, rag_enabled, runner_kind, message, number):
+    monkeypatch.setenv("ASSISTANT_RAG_ENABLED", rag_enabled)
+    model = Mock()
+    if number:
+        model.run.side_effect = AssertionError("no model for a collapse")
+    else:
+        model.run.return_value = AgentResult(answer="축제 검색 경로")
+    db = Mock(side_effect=AssertionError("no DB in this dispatch test"))
+    monkeypatch.setattr(assistant_chat.sessions, "_service_engine", db)
+    monkeypatch.setattr(assistant_chat, "classify_knowledge", Mock(return_value=()))
+    monkeypatch.setattr(assistant_chat, "_festival_guide_question", Mock(return_value=False))
+    monkeypatch.setattr(assistant_chat, "is_general_admission_question", Mock(return_value=False))
+    supervisor = Mock()
+    supervisor.run.side_effect = AssertionError("no route request")
+    runner = (AssistantRunner(model) if runner_kind == "legacy" else
+              SupervisorWorkerRunner(supervisor, model, destination_for=Mock()))
+    result = runner.run(job(message), Mock())
+    if number:
+        assert number in result.answer and "모집글 신고" not in result.answer
+        assert result.used_tools == [] and result.evidence == []
+        model.run.assert_not_called()
+    else:
+        assert emergency_notice(message) is None
+        assert result.answer == "축제 검색 경로"
+        model.run.assert_called_once()
+    db.assert_not_called()
