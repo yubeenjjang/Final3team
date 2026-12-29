@@ -127,12 +127,13 @@ def run_probe(*, count: int = 8, concurrency: int = 4, delay_s: float = 0.05,
         os.environ.update(ROUTE_PROVIDER="real", ROUTE_STORE="memory", ROUTE_RATE_LIMIT_PER_MIN="10000",
                           FESTIVAL_DATA="mock")
         route_rate_limit.state = route_rate_limit.MemoryAuthState()
+        fixed_now = datetime(2026, 12, 29, 12, 0, 0, tzinfo=KST)
         for pattern in ("repeat", "unique"):
             for pacing in ("burst", "sustained"):
                 provider = LocalProvider("tmap", delay_s)
                 secondary = LocalProvider("kakao", delay_s)
                 service = real_routes.RealRouteService(tmap=lambda: provider, kakao=lambda: secondary,
-                                                       quota=LocalQuota())
+                                                       quota=LocalQuota(), now=lambda: fixed_now)
                 real_routes.get_service = lambda: service
                 with TestClient(app) as client:
                     for cache_state in ("cold", "warm"):

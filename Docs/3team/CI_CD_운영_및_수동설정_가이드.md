@@ -90,6 +90,7 @@ GitHub는 PR 작성자의 자기 승인을 금지한다. 클래식 Branch Protec
 ## 4. DB·Redis·RAG 보존 및 마이그레이션·롤백 안전성
 
 - `docker/deploy.sh`는 `docker compose down -v` 및 볼륨 삭제 명령을 절대 실행하지 않는다.
+- **운영 Compose 3종 오버레이 고정 (`NOL_COMPOSE_EXTRA_FILES`)**: `cd.yml` → `docker/ssm_deploy.sh` → `docker/deploy.sh`는 기본값으로 `docker/compose/compose.yaml` + `docker/compose/compose.aws.yaml` + `docker/compose/compose.worker-trial.yaml` 3종 오버레이를 명시적으로 유지한다(기존 단일 `NOL_COMPOSE_EXTRA_FILE` 호환). 정상 배포·부분 배포·마이그레이션·자동 롤백 모두 동일한 오버레이 배열(`COMPOSE_FILE_ARGS`)을 사용하며, 필수 오버레이 파일이 누락된 경우 즉시 배포를 중단한다.
 - `nol-db`(PostgreSQL + pgvector RAG 임베딩), `nol-redis`, `nol-state`는 갱신 대상에서 제외(`--no-deps`)되어 데이터와 캐시가 유지된다.
 - `Docs/Step 2/db/` 변경이 감지되면 `skip_db_backup=true`여도 강제로 `pg_dumpall` 사전 백업(`docker/backup/pre-deploy-*.sql`, `umask 077`)을 생성한다.
 - DB 마이그레이션(`migrate`)과 역할 비밀번호 설정(`role-passwords`)은 `compose run --rm --no-deps`로 동기 실행되어 실패 시 즉시 배포를 중단한다.
