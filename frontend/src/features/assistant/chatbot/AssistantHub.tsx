@@ -1,5 +1,7 @@
 "use client";
 
+import { AssistantAnswerContent } from "./AssistantAnswerContent";
+
 import Link from "next/link";
 import { BoardingAnswer } from "./BoardingAnswer";
 import { useRouter } from "next/navigation";
@@ -280,7 +282,7 @@ export function AssistantHub() {
                       <p role="status" className="font-semibold text-ink/70">답변을 준비하고 있어요…</p>
                     ) : turn.status === "succeeded" ? (
                       <>
-                        <p className="whitespace-pre-wrap">{turn.answer.text}</p>
+                        <AssistantAnswerContent text={turn.answer.text} />
                         <AssistantSources sources={turn.answer.sources} />
                       </>
                     ) : (
