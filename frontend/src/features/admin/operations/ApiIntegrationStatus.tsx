@@ -65,6 +65,26 @@ type Integration = {
   observation: Exclude<keyof typeof observations, "disabled">;
   last_checked_at: string | null;
   last_collection_success_at: string | null;
+  config_state?: "enabled" | "disabled_by_config" | "missing_config" | "excluded_from_scope";
+  call_availability?: "callable" | "quota_exhausted" | "cooldown" | "disabled";
+  last_success_at?: string | null;
+  error_code?: string | null;
+  error_summary?: string | null;
+  cooldown_until?: string | null;
+};
+
+const configStateLabels: Record<NonNullable<Integration["config_state"]>, string> = {
+  enabled: "사용 중",
+  disabled_by_config: "의도적 비활성화",
+  missing_config: "필수 설정 누락",
+  excluded_from_scope: "배포 범위 제외",
+};
+
+const availabilityLabels: Record<NonNullable<Integration["call_availability"]>, string> = {
+  callable: "호출 가능",
+  quota_exhausted: "쿼터 소진 · 호출 차단",
+  cooldown: "오류 쿨다운 중",
+  disabled: "호출 비활성",
 };
 
 export function ApiIntegrationStatus() {
@@ -138,6 +158,13 @@ export function ApiIntegrationStatus() {
                       const checkedAt = row.last_checked_at ?? (
                         row.observation === "success" ? row.last_collection_success_at : null
                       );
+                      const lastSuccessAt = row.last_success_at ?? row.last_collection_success_at;
+                      const modeLabel = row.config_state && row.config_state !== "enabled"
+                        ? `${modes[row.mode]} · ${configStateLabels[row.config_state]}`
+                        : modes[row.mode];
+                      const availabilityBadge = row.call_availability && row.call_availability !== "callable" && row.call_availability !== "disabled"
+                        ? availabilityLabels[row.call_availability]
+                        : null;
                       return (
                         <tr key={row.id}>
                           <th scope="row" className="px-3 py-3 font-medium text-slate-900">{row.provider}</th>
@@ -148,20 +175,30 @@ export function ApiIntegrationStatus() {
                               <span className="mt-0.5 block text-xs font-medium text-slate-600">{timing.cadence}</span>
                             ) : null}
                           </td>
-                          <td className="px-3 py-3 text-slate-700">{modes[row.mode]}</td>
+                          <td className="px-3 py-3 text-slate-700">{modeLabel}</td>
                           <td className="px-3 py-3 text-slate-700">
                             <span className="inline-flex items-center gap-2">
                               <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${status.color}`} />
                               {label}
                             </span>
+                            {availabilityBadge ? (
+                              <span className="block pl-[18px] text-xs font-medium text-amber-700">
+                                {availabilityBadge}
+                              </span>
+                            ) : null}
+                            {row.error_summary ? (
+                              <span className="block pl-[18px] text-xs text-red-700">
+                                사유 · {row.error_summary}{row.error_code ? ` (${row.error_code})` : ""}
+                              </span>
+                            ) : null}
                             {enabled && checkedAt ? (
                               <span className="block pl-[18px] text-xs text-slate-500">
                                 {displayTime(checkedAt)}
                               </span>
                             ) : null}
-                            {enabled && row.observation === "failed" && row.last_collection_success_at ? (
+                            {enabled && lastSuccessAt && (row.observation === "failed" || row.call_availability === "quota_exhausted") ? (
                               <span className="block pl-[18px] text-xs text-slate-500">
-                                마지막 성공 · {displayTime(row.last_collection_success_at)}
+                                마지막 성공 · {displayTime(lastSuccessAt)}
                               </span>
                             ) : null}
                           </td>

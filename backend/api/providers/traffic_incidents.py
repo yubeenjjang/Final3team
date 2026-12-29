@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from math import cos, degrees, isfinite, radians, sin, sqrt, tan
@@ -73,6 +74,25 @@ class MemoryUticSnapshotStore:
         self._reading = reading
 
 
+class _UticNonRetryableError(FestivalSourceError):
+    def __init__(self, message: str = "외부 교통 돌발 정보를 불러오지 못했어요.", *, error_code: str, error_summary: str) -> None:
+        super().__init__(message, retryable=False)
+        self.error_code = error_code
+        self.error_summary = error_summary
+
+
+class UticRefreshState:
+    def __init__(self, cooldown_s: float | None = None) -> None:
+        self.cooldown_s = cooldown_s if cooldown_s is not None else _utic_seconds("UTIC_NON_RETRYABLE_COOLDOWN_S", 600.0)
+        self.lock = asyncio.Lock()
+        self.failing = False
+        self.last_success_at: datetime | None = None
+        self.cooldown_until: float | None = None
+        self.cooldown_until_at: datetime | None = None
+        self.error_code: str | None = None
+        self.error_summary: str | None = None
+
+
 def utic_enabled() -> bool:
     return os.environ.get("UTIC_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
@@ -85,14 +105,24 @@ def _utic_seconds(name: str, default: float) -> float:
     return value if isfinite(value) and value > 0 else default
 
 
-async def refresh_utic(client: FestivalSource, store: UticSnapshotStore) -> None:
-    refresh_s = _utic_seconds("UTIC_REFRESH_S", 60)
-    timeout_s = _utic_seconds("UTIC_TIMEOUT_S", 20)
-    loop = asyncio.get_running_loop()
-    failing = False
-    last_success_at: datetime | None = None
-    while True:
-        started = loop.time()
+async def refresh_utic_once(
+    client: FestivalSource,
+    store: UticSnapshotStore,
+    state: UticRefreshState,
+    *,
+    timeout_s: float = 20.0,
+    now_monotonic: Callable[[], float] | None = None,
+) -> bool:
+    """Run at most one UTIC fetch; skip external call/quota/status update during non-retryable cooldown."""
+    clock = now_monotonic or asyncio.get_running_loop().time
+    async with state.lock:
+        now_m = clock()
+        if state.cooldown_until is not None and now_m < state.cooldown_until:
+            return False
+        if state.cooldown_until is not None and now_m >= state.cooldown_until:
+            state.cooldown_until = None
+            state.cooldown_until_at = None
+
         try:
             rows = await client.request(
                 "police_utic", _UTIC, key_env="UTIC_API_KEY", key_param="key", parse_xml=_utic_records,
@@ -101,18 +131,59 @@ async def refresh_utic(client: FestivalSource, store: UticSnapshotStore) -> None
             items = [item for row in rows if (item := _police_incident(row)) is not None]
             observed_at = as_kst(client.now())
             await store.save(IncidentReading("police_incident", observed_at, items))
-        except Exception:
-            if not failing:
+        except Exception as exc:
+            if not state.failing:
                 _logger.warning("UTIC 갱신에 실패했습니다. 다음 주기에 다시 시도합니다.")
-            failing = True
-            has_fallback = last_success_at is not None and (
-                as_kst(client.now()) - last_success_at <= timedelta(seconds=2 * INCIDENT_TTL_S)
+            state.failing = True
+            now_dt = as_kst(client.now())
+            has_fallback = state.last_success_at is not None and (
+                now_dt - state.last_success_at <= timedelta(seconds=2 * INCIDENT_TTL_S)
             )
-            await record_result("utic", "partial" if has_fallback else "failed")
+            error_code: str | None = None
+            error_summary: str | None = None
+            cooldown_until_at: datetime | None = None
+            if isinstance(exc, _UticNonRetryableError):
+                error_code = exc.error_code
+                error_summary = exc.error_summary
+                state.cooldown_until = clock() + state.cooldown_s
+                cooldown_until_at = now_dt + timedelta(seconds=state.cooldown_s)
+                state.cooldown_until_at = cooldown_until_at
+            elif isinstance(exc, FestivalSourceError) and not exc.retryable:
+                error_code = "non_retryable_error"
+                error_summary = "UTIC 비재시도 오류"
+                state.cooldown_until = clock() + state.cooldown_s
+                cooldown_until_at = now_dt + timedelta(seconds=state.cooldown_s)
+                state.cooldown_until_at = cooldown_until_at
+            state.error_code = error_code
+            state.error_summary = error_summary
+            await record_result(
+                "utic",
+                "partial" if has_fallback else "failed",
+                checked_at=now_dt,
+                error_code=error_code,
+                error_summary=error_summary,
+                cooldown_until=cooldown_until_at,
+            )
+            return True
         else:
-            failing = False
-            last_success_at = observed_at
+            state.failing = False
+            state.last_success_at = observed_at
+            state.cooldown_until = None
+            state.cooldown_until_at = None
+            state.error_code = None
+            state.error_summary = None
             await record_result("utic", "success", checked_at=observed_at)
+            return True
+
+
+async def refresh_utic(client: FestivalSource, store: UticSnapshotStore) -> None:
+    refresh_s = _utic_seconds("UTIC_REFRESH_S", 60)
+    timeout_s = _utic_seconds("UTIC_TIMEOUT_S", 20)
+    loop = asyncio.get_running_loop()
+    state = UticRefreshState()
+    while True:
+        started = loop.time()
+        await refresh_utic_once(client, store, state, timeout_s=timeout_s, now_monotonic=loop.time)
         await asyncio.sleep(max(0, refresh_s - (loop.time() - started)))
 
 
@@ -137,9 +208,14 @@ def _utic_records(root: Element) -> list[dict[str, str]]:
     if root.tag != "result":
         raise ValueError
     for code in root.findall(".//resultCode"):
-        if (code.text or "").strip() not in {"0", "00", "0000"}:
-            # UTIC 02는 키 오류입니다. 공공데이터포털 공통 코드를 적용하지 않습니다.
-            raise FestivalSourceError(retryable=False)
+        code_val = (code.text or "").strip()
+        if code_val not in {"0", "00", "0000"}:
+            # UTIC 02는 키 오류, 03은 허용 IP 미등록입니다.
+            if code_val == "03":
+                raise _UticNonRetryableError(error_code="ip_not_allowed", error_summary="허용 IP 미등록")
+            if code_val == "02":
+                raise _UticNonRetryableError(error_code="auth_error", error_summary="인증키 오류")
+            raise _UticNonRetryableError(error_code=f"utic_{code_val}", error_summary="UTIC 응답 오류")
     if any(child.tag not in {"record", "resultCode", "resultMsg"} for child in root):
         raise ValueError
     records = [_fields(node) for node in root.findall("record")]
