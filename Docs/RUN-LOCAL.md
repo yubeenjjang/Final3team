@@ -153,18 +153,23 @@ nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
 ### 선택 구성 별도 실행 (Auto-Healing · F-1 격리 시험 · 호스트 리소스 모니터링)
 
 기본 `./docker/start.sh`에는 아래 선택 구성이 포함되지 않으므로 필요할 때 별도로 기동합니다.
+(로컬 기본 실행에서는 `APP_ENV=local`이므로 `nol-scheduler`의 외부 수집 작업 4종이 자동 비활성화됩니다. `SCHEDULER_EXTERNAL_JOBS_ENABLED=true`로 명시한 경우에만 외부 수집이 실행됩니다.)
 
 ```bash
 # 1) Auto-Healing 워커 (healing 프로필)
 docker compose -p nol --env-file .env -f docker/compose/compose.yaml \
   --profile healing up -d healing-worker
 
-# 2) F-1 격리 시험 환경 (.env에 HEALING_WORKER_TRIAL_TOKEN, HEALING_TRIAL_DB_* 설정 필요)
+# 2) 로컬 모의 복구 시험 조건:
+#    - DB041 시험 계정은 모두 일반 사용자(user)이므로 별도 관리자(admin/operator) 계정이 필요합니다.
+#    - .env에 APP_ENV=local, HEALING_LAB_ENABLED=true, ROUTE_PROVIDER=mock (Compose 내부 DB_HOST=db) 설정 필요.
+
+# 3) 운영 격리 F-1 제어 스택 (APP_ENV=prod + HEALING_WORKER_TRIAL_TOKEN, HEALING_TRIAL_DB_* 설정 시 활성화)
 docker compose -p nol --env-file .env \
   -f docker/compose/compose.yaml -f docker/compose/compose.worker-trial.yaml \
   up -d
 
-# 3) 호스트 리소스 모니터링 (Prometheus + Node Exporter, 자세한 내용은 docker/README.md)
+# 4) 호스트 리소스 모니터링 (Prometheus + Node Exporter, 자세한 내용은 docker/README.md)
 HOST_METRICS_SOURCE=wsl docker compose -p nol --env-file .env \
   -f docker/compose/compose.yaml -f docker/compose/compose.host-metrics.yaml \
   up -d --no-deps node-exporter prometheus api web
@@ -194,7 +199,7 @@ npm run dev
 | 화면 | 브라우저 http://localhost:3000 | 홈·축제 목록이 보임 |
 | API 상태 | `curl -s http://127.0.0.1:8000/api/v1/health` | `"status":"ok","db":"ok","redis":"ok"` |
 | API 문서 | http://localhost:8000/docs | Swagger 화면 |
-| 축제 데이터 | `curl -s "http://127.0.0.1:8000/api/v1/festivals?page_size=1"` | `"total": 878` 근처, `"is_mock": false` (백업을 넣은 경우) |
+| 축제 데이터 | `curl -s "http://127.0.0.1:8000/api/v1/festivals?page_size=1"` | `"total": 884` (DB041 시험용 백업 기준), `"is_mock": false` |
 
 ## 6. 평소 사용
 
