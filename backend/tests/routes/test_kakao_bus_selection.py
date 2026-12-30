@@ -306,7 +306,11 @@ def test_non_bus_and_chat_do_not_wait_for_bis(routes, monkeypatch):
                 assert resp.json()["subway_onboard_reference"]["status"] == "partial"
                 assert resp.json()["road_traffic_observation"]["reason"] == "no_bus_leg"
             assert not entry.identification_task.done()
-        async def no_wait(tasks, timeout):
+        real_wait = asyncio.wait
+
+        async def no_wait(tasks, timeout=None, **kwargs):
+            if timeout is None:  # anyio 4.17+ worker threads also use asyncio.wait
+                return await real_wait(tasks, **kwargs)
             assert timeout == 8
             return set(), set(tasks)
 
