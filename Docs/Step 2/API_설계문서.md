@@ -480,7 +480,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 |---|---|
 | 공급원 | TourAPI `searchFestival2`(목록)·`detailCommon2`(상세)의 `firstimage`(원본)·`firstimage2`(작은 크기)·`cpyrhtDivCd`(저작권 유형). 주소는 `https://tong.visitkorea.or.kr/cms/resource/…` |
 | 저장 | 이미지 **파일은 복사하지 않고 주소만** `festivals.image_url`·`thumbnail_url`에 저장(DB 마이그레이션 003). 화면은 한국관광공사 서버에서 바로 불러옴 |
-| 출처 표시 | 이미지가 보이는 모든 화면(목록 카드·상세·지도 팝업)에 `image_credit`("한국관광공사") 표시 |
+| 출처 표시 | 이미지가 보이는 모든 화면(목록 카드·상세·지도 팝업)에 출처를 표시한다. 원본이나 썸네일이 있으면 `image_credit`에 관리자 등록 축제는 "관리자 등록", 그 밖의 축제는 "한국관광공사"를 담는다. 두 이미지가 모두 없으면 null |
 | 변경 금지(Type3) | `Type3`(출처 표시 + 변경 금지)은 **자르기·필터·글자 얹기를 하지 않음**. 카드 비율이 달라도 잘리지 않게 전체를 보이게(`object-fit: contain`) 표시. **목록 카드는 `firstimage2`(작은 크기), 상세는 `firstimage`를 주소 그대로 쓰고 크기는 CSS로만 조절**(파일을 줄이거나 다시 저장하지 않음). `Type1`만 잘라 쓰기 허용(`modify_allowed: true`). 화면 표기는 **"출처: 한국관광공사"**. 관광공사 문의는 하지 않기로 하고 이 처리안으로 확정 |
 | 없을 때 | `image_url`·`thumbnail_url`이 비면 null로 주고 화면이 **기본 이미지**를 보여 줌(다른 축제·다른 출처 이미지로 채우지 않음) |
 | 추가 사진 | 사진 여러 장(`detailImage2`)은 1차에서 쓰지 않음 |
@@ -2287,6 +2287,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `start_date`·`end_date` | string(date) 또는 null | `festivals` |
 | `image_url` | string 또는 null | `festivals.image_url` 원본 이미지 |
 | `thumbnail_url` | string 또는 null | `festivals.thumbnail_url` |
+| `image_credit` | string 또는 null | 축제 목록과 같은 사진 출처(4-2절). 원본과 썸네일이 모두 없으면 null |
 | `saved_at` | string | `favorites.created_at` |
 
 **A11 쿼리 필드 (FavoritesQuery)**
@@ -2731,7 +2732,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | **A64** `GET /api/v1/companion-posts/{post_id}/meeting-place` | — | `{name, address, lat, lng, guide, updated_at}` 없으면 `{status:"undecided"}` | **작성자·승인 참여자만**(RLS, T37a·f) | 401 / 403 |
 | **A65** `POST /api/v1/companion-posts/{post_id}/{action}` | `action`: `close`(모집 마감)·`end`(종료)·`cancel`(만남 전 취소) | 200 `{post_id, status}` | 작성자만. 수동 마감은 `full`로 표시. 만남 시각 + 12시간(초기값 `COMPANION_AUTO_END_H`)이 지나면 자동 `end`. 종료·취소 → 동행방 **읽기 전용**(`read_only_at`) → '지난 동행'(FR-COM18·19) → 3일 뒤 내용 정리(04 문서 7-0) | 401 / 403 / 404 / 409 `POST_CLOSED` |
 
-전체 동행 목록 `GET /api/v1/companion-posts`의 각 항목에는 축제 원본 이미지 `festival_image_url`과 썸네일 `festival_thumbnail_url`이 포함된다. 각각 문자열 또는 null이다.
+전체 동행 목록 `GET /api/v1/companion-posts`의 각 항목에는 축제 원본 이미지 `festival_image_url`, 썸네일 `festival_thumbnail_url`, 사진 출처 `festival_image_credit`이 포함된다. 각각 문자열 또는 null이다. 사진 출처는 축제 목록과 같은 규칙(4-2절)을 따르고, 원본과 썸네일이 모두 없으면 null이다.
 
 **A57 목록·A58 등록·A59 상세 요청**
 

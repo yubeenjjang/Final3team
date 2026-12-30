@@ -13,8 +13,11 @@ from api.services.companion_rules import KST, now_utc
 from shared.db import session as sessions
 
 from .test_companions import APPLICATIONS, POSTS, assert_error, post_body
-from .test_my_account import register_and_login
+from .test_my_account import ME, register_and_login
 from .test_my_account_postgres import postgres_account  # noqa: F401
+from .test_step5_favorites import (
+    FAVORITES, IMAGE_CREDIT_CASES, IMAGE_CREDIT_LISTS, assert_image_credit_pages,
+)
 
 pytestmark = pytest.mark.db
 
@@ -54,6 +57,75 @@ def companion_sample(client, postgres_account):
             db.execute(text("DELETE FROM public.companion_posts WHERE festival_id = :festival_id"), params)
             for table in ("chat_messages", "chat_members", "chat_rooms"):
                 db.execute(text(f"DELETE FROM public.{table} WHERE room_id = ANY(CAST(:rooms AS text[]))"), params)
+
+
+@pytest.mark.parametrize(("path", "field"), IMAGE_CREDIT_LISTS)
+def test_db_list_image_credit(client, postgres_account, path, field):
+    engine, key, uids = postgres_account
+    headers, user_id, _ = register_and_login(client, "i" + key)
+    uids.append(UUID(user_id))
+    tourapi_source = f"tourapi_{key}"
+    expected = []
+    try:
+        with engine.begin() as db:
+            db.execute(text("""
+                INSERT INTO public.data_sources (source_id, name, scope, is_realtime)
+                VALUES (:source, 'TourAPI 시험', 'national', false)
+            """), {"source": tourapi_source})
+            for index, (name, sources, image, thumbnail, credit) in enumerate(IMAGE_CREDIT_CASES):
+                festival_id = f"fst_{key}{index}"
+                params = {
+                    "festival_id": festival_id, "title": name, "image": image, "thumbnail": thumbnail,
+                    "copyright": "Type1" if image or thumbnail else None,
+                    "user": UUID(user_id), "room": f"crm_{key}{index}",
+                    "post": f"cpo_{key}{index}", "position": index,
+                }
+                db.execute(text("""
+                    INSERT INTO public.festivals (festival_id, title, category, region_code, source_class_level2,
+                        review_status, published_at, start_date, end_date, image_url, thumbnail_url,
+                        image_copyright_type)
+                    VALUES (:festival_id, :title, 'festival', 'SEOUL', 'EV01',
+                        'approved', now(), current_date, current_date + 2, :image, :thumbnail, :copyright)
+                """), params)
+                for source in sources:
+                    db.execute(text("""
+                        INSERT INTO public.festival_sources
+                            (festival_id, source_id, source_item_id, fetched_at, raw_checksum)
+                        VALUES (:festival_id, :source, :festival_id, now(), 'test')
+                    """), {**params, "source": "admin_manual" if source == "admin" else tourapi_source})
+                if path == FAVORITES:
+                    db.execute(text("""
+                        INSERT INTO public.favorites (user_id, festival_id, created_at)
+                        VALUES (:user, :festival_id, now() + :position * interval '1 second')
+                    """), params)
+                else:
+                    db.execute(text("""
+                        INSERT INTO public.chat_rooms (room_id, room_type, owner_id)
+                        VALUES (:room, 'companion', :user)
+                    """), params)
+                    db.execute(text("""
+                        INSERT INTO public.companion_posts
+                            (post_id, festival_id, author_id, room_id, meet_at, capacity, created_at)
+                        VALUES (:post, :festival_id, :user, :room, now() + interval '1 day', 1,
+                            now() + :position * interval '1 second')
+                    """), params)
+                expected.append((festival_id, credit))
+
+        assert_image_credit_pages(client, path, field, headers if path == FAVORITES else None, expected[::-1])
+        if path == POSTS:
+            festival_posts = client.get(f"/api/v1/festivals/fst_{key}0/companion-posts")
+            detail = client.get(f"{POSTS}/cpo_{key}0")
+            activity = client.get(f"{ME}/companion-activity", headers=headers, params={"type": "posts"})
+            assert festival_posts.status_code == detail.status_code == activity.status_code == 200
+            festival_post, = festival_posts.json()["items"]
+            my_post = activity.json()["items"][0]
+            assert all(field not in item for item in (festival_post, detail.json(), my_post))
+    finally:
+        with engine.begin() as db:
+            db.execute(text("""
+                DELETE FROM public.festival_sources WHERE festival_id = ANY(CAST(:ids AS text[]))
+            """), {"ids": [festival_id for festival_id, _ in expected]})
+            db.execute(text("DELETE FROM public.data_sources WHERE source_id = :source"), {"source": tourapi_source})
 
 
 def test_db_companions_rls_and_competing_approvals(client, companion_sample):
