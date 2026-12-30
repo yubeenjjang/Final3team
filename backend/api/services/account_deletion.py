@@ -24,6 +24,9 @@ def delete_account(claims: AccessClaims, password: str) -> None:
     # These tables deliberately have no application-role write grants for cross-user changes.
     owner = {"uid": claims.user_id}
     with service_db_session() as db:
+        # The maintenance jobs take the exclusive lock (api.jobs.locks.COMPANIONS).
+        # Take the shared lock before row locks so withdrawals can still run concurrently.
+        db.execute(text("SELECT pg_advisory_xact_lock_shared(190072)"))
         account = db.execute(text("""
             SELECT status, password_hash FROM public.users WHERE user_id = :uid FOR NO KEY UPDATE
         """), owner).one_or_none()
@@ -71,19 +74,22 @@ def purge_account(db: Session, user_id: UUID) -> list[str]:
 def _cancel_companion_activity(db: Session, owner: dict[str, UUID]) -> list[str]:
     db.execute(text("""
         SELECT p.post_id FROM public.companion_posts p
-        WHERE p.status IN ('open', 'full') AND (
-            p.author_id = :uid OR EXISTS (
+        WHERE (p.author_id = :uid AND (p.memo IS NOT NULL OR p.status IN ('open', 'full')))
+           OR (p.status IN ('open', 'full') AND EXISTS (
                 SELECT 1 FROM public.companion_applications a
                 WHERE a.post_id = p.post_id AND a.applicant_id = :uid
                   AND a.status IN ('pending', 'approved')
-            )
-        ) ORDER BY p.post_id FOR UPDATE OF p
+           )) ORDER BY p.post_id FOR UPDATE OF p
     """), owner)
     cancelled = db.execute(text("""
         UPDATE public.companion_posts SET status = 'cancelled', ended_at = now()
         WHERE author_id = :uid AND status IN ('open', 'full')
         RETURNING post_id, room_id
     """), owner).all()
+    db.execute(text("""
+        UPDATE public.companion_posts SET memo = NULL
+        WHERE author_id = :uid AND memo IS NOT NULL
+    """), owner)
     # Other authors can fill the seat vacated by an approved applicant.
     db.execute(text("""
         UPDATE public.companion_posts p SET approved_count = GREATEST(0, p.approved_count - 1), status = 'open'
