@@ -287,6 +287,8 @@ services:
       disable: true
     environment:
       <<: *db-app
+      APP_ENV: ${APP_ENV:-local}
+      SCHEDULER_EXTERNAL_JOBS_ENABLED: ${SCHEDULER_EXTERNAL_JOBS_ENABLED:-}
       DATA_GO_KR_SERVICE_KEY: ${DATA_GO_KR_SERVICE_KEY:-}
       SEOUL_CULTURE_ENABLED: ${SEOUL_CULTURE_ENABLED:-false}
       SEOUL_OPEN_API_KEY: ${SEOUL_OPEN_API_KEY:-}

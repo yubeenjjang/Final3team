@@ -1,6 +1,7 @@
 """한국 시간 기준으로 실행할 시각이 지난 운영 작업을 한 번 실행한다."""
 
 import argparse
+import os
 import sys
 from collections.abc import Callable
 from contextlib import nullcontext
@@ -75,14 +76,28 @@ def _prune_withdrawal_log(db: Session, now: datetime) -> dict[str, int]:
     return {"deleted": withdrawal_log.prune(now)}
 
 
+def external_jobs_enabled() -> bool:
+    """외부 HTTP/LLM 호출 정기 작업 허용 여부. prod만 기본 허용, local·미설정은 기본 차단."""
+    raw = os.environ.get("SCHEDULER_EXTERNAL_JOBS_ENABLED", "").strip().lower()
+    if raw in {"1", "true", "yes", "on"}:
+        return True
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    return os.environ.get("APP_ENV", "").strip().lower() == "prod"
+
+
+def _seoul_culture_enabled() -> bool:
+    return external_jobs_enabled() and seoul_culture.enabled()
+
+
 JOBS = (
     Job("purge_route_results", locks.ROUTE_RESULTS, _purge_routes),
     Job("maintain_companions", locks.COMPANIONS, maintain_companions),
     Job("retention", locks.RETENTION, _sweep, daily=True),
     Job("prune_withdrawal_log", locks.WITHDRAWAL_LOG, _prune_withdrawal_log, daily=True),
-    Job("collect_festivals", locks.FESTIVALS, _collect_festivals, daily=True),
-    Job("collect_festival_likes", locks.FESTIVAL_LIKES, _collect_festival_likes, daily=True),
-    Job("collect_seoul_culture", locks.FESTIVALS, _collect_seoul_culture, daily=True, enabled=seoul_culture.enabled),
+    Job("collect_festivals", locks.FESTIVALS, _collect_festivals, daily=True, enabled=external_jobs_enabled),
+    Job("collect_festival_likes", locks.FESTIVAL_LIKES, _collect_festival_likes, daily=True, enabled=external_jobs_enabled),
+    Job("collect_seoul_culture", locks.FESTIVALS, _collect_seoul_culture, daily=True, enabled=_seoul_culture_enabled),
     Job("classify_nol_types", locks.FIVE_TYPES, _classify_nol_types, daily=True),
 )
 

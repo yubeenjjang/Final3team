@@ -191,6 +191,7 @@ def test_collect_rejects_conflicting_items_with_same_source_id(monkeypatch, sour
 
 
 def test_scheduler_is_opt_in_at_six_and_runs_after_tourapi(monkeypatch):
+    monkeypatch.setenv("SCHEDULER_EXTERNAL_JOBS_ENABLED", "true")
     monkeypatch.delenv("SEOUL_CULTURE_ENABLED", raising=False)
     run = Mock(return_value={})
     monkeypatch.setattr(scheduler, "_run_once", run)
