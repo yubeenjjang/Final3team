@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAuthStateForTest, setAuthSession } from "@/lib/api/auth";
 import { CompanionDetailView } from "./CompanionDetailView";
@@ -410,14 +410,42 @@ describe("Companions screens", () => {
     expect(recruiting.compareDocumentPosition(closed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("does not refetch the feed after a delayed festival list arrives", async () => {
+    let finishFestivals!: (response: Response) => void;
+    const festivals = new Promise<Response>((resolve) => { finishFestivals = resolve; });
+    const feed = vi.fn(() => Response.json({
+      items: [{
+        ...sampleFeedPost, festival_image_url: "/companion-original.jpg",
+        festival_image_credit: "한국관광공사",
+      }],
+      total: 1, page: 1, page_size: 50,
+    }));
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/festivals")) return festivals;
+      if (path.endsWith("/companion-posts")) return feed();
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+
+    render(<CompanionsView />);
+    await waitFor(() => expect(feed).toHaveBeenCalledOnce());
+    await act(async () => {
+      finishFestivals(Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 }));
+    });
+
+    expect(await screen.findByLabelText("축제·행사 선택")).toBeInTheDocument();
+    expect(await screen.findByText("사진 출처: 한국관광공사")).toBeInTheDocument();
+    expect(feed).toHaveBeenCalledOnce();
+  });
+
   it("falls back to festival post lists when the global feed endpoint is unavailable", async () => {
+    let finishFestivals!: (response: Response) => void;
+    const festivals = new Promise<Response>((resolve) => { finishFestivals = resolve; });
+    const legacyFeed = vi.fn();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
-        return Response.json({
-          items: [{ ...sampleFestival, thumbnail_url: "/legacy-credit.jpg", image_credit: "관리자 등록" }],
-          total: 1, page: 1, page_size: 100,
-        });
+        return festivals;
       }
       if (url.pathname.endsWith("/api/v1/companion-posts")) {
         return Response.json(
@@ -426,6 +454,7 @@ describe("Companions screens", () => {
         );
       }
       if (url.pathname.endsWith("/festivals/fst_000001/companion-posts")) {
+        legacyFeed();
         return Response.json({ items: [samplePost] });
       }
       return Response.json({ items: [] });
@@ -433,7 +462,17 @@ describe("Companions screens", () => {
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     render(<CompanionsView />);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) =>
+      String(input).includes("/api/v1/companion-posts"),
+    )).toBe(true));
+    expect(legacyFeed).not.toHaveBeenCalled();
 
+    await act(async () => {
+      finishFestivals(Response.json({
+        items: [{ ...sampleFestival, thumbnail_url: "/legacy-credit.jpg", image_credit: "관리자 등록" }],
+        total: 1, page: 1, page_size: 100,
+      }));
+    });
     await waitFor(() => {
       expect(screen.getByText("불꽃놀이 같이 보고 사진 찍어요!")).toBeInTheDocument();
     });
