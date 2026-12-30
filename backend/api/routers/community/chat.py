@@ -16,7 +16,7 @@ from api.repositories import chat as repository
 from api.routers.community import companions
 from api.schemas.chat import (
     MAX_BIGINT, ROOM_ID_PATTERN, Action, EmptyBody, Invitations, MeetingPlaceCandidates, MeetingPlaceSearch,
-    ReadRoom, RenameRoom, RoomCreate, RoomFilter,
+    ReadRoom, RenameRoom, RoomCreate, RoomFilter, RoomMembers,
 )
 from api.schemas.companions import MeetingPlace, MeetingPlaceDetail, MeetingPlaceUndecided
 from api.services import mock_chat
@@ -174,6 +174,15 @@ async def meeting_place_candidates(
 
     assert query is not None
     return await _map_candidates(query)
+
+
+@router.get("/chat-rooms/{room_id}/members")
+async def members(room_id: RoomPath, user: ChatUser, auth: AuthenticatedSession) -> RoomMembers:
+    if auth:
+        items = await repository.list_members(auth[1], user.user_id, room_id)
+    else:
+        items = await run_in_threadpool(mock_chat.mock_rooms.list_members, user.user_id, room_id)
+    return RoomMembers(items=items)
 
 
 # Keep the action route after the literal POST routes.
