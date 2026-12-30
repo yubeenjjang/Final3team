@@ -448,11 +448,17 @@ export function FestivalMapView({
   const facilityStatuses = (facilityCategory === "all" ? FACILITY_GROUPS[facilityGroup] : [facilityCategory])
     .map((category) => getFacilityStatus(facilitiesResult, category));
   const facilitiesUnavailable = facilityStatuses.includes("unavailable");
+  const facilitiesUnsupported = facilityStatuses.every((status) => status === "unsupported");
   const facilitiesUnverified = facilityStatuses.some(
     (status) => status === "unverified" || status === "unsupported",
   );
+  const failedCategories = Object.values(facilitiesResult?.categories_status ?? {})
+    .filter((status) => status === "unavailable").length;
+  const facilityError = facilityCategory === "all" || failedCategories <= 1
+    ? facilitiesResult?.error?.message
+    : undefined;
   const facilityNotice = facilitiesUnavailable
-    ? "지금은 일부 주변 시설 정보를 불러올 수 없어요."
+    ? facilityError || "지금은 일부 주변 시설 정보를 불러올 수 없어요."
     : facilitiesUnverified ? "아직 일부 주변 시설 정보를 확인하지 못했어요." : null;
   const remainingFacilityCount = Math.max(
     0,
@@ -1261,8 +1267,9 @@ export function FestivalMapView({
               </div>
             ) : visibleFacilities.length === 0 ? (
               <p role="status" className="py-10 text-center text-xs font-semibold text-muted">
-                {facilitiesUnavailable ? "지금은 주변 시설 정보를 불러올 수 없어요."
-                  : facilitiesUnverified ? "아직 주변 시설 정보를 확인하지 못했어요."
+                {facilitiesUnavailable ? facilityError || "지금은 주변 시설 정보를 불러올 수 없어요."
+                  : facilitiesUnsupported ? "선택한 종류의 주변 시설은 지원하지 않아요."
+                    : facilitiesUnverified ? "아직 주변 시설 정보를 확인하지 못했어요."
                     : "선택한 종류의 주변 시설 정보가 없어요."}
               </p>
             ) : (
