@@ -56,7 +56,7 @@ jobs:
           DB_USER_PASSWORD: ci-placeholder
           DB_SERVICE_PASSWORD: ci-placeholder
         run: docker compose -f docker/compose/compose.yaml config --quiet
-      - name: Validate base + aws + worker-trial 3-overlay Compose configuration
+      - name: Validate base + aws + worker-trial + host-metrics 4-overlay Compose configuration
         env:
           POSTGRES_PASSWORD: ci-placeholder
           DB_USER_PASSWORD: ci-placeholder
@@ -65,6 +65,7 @@ jobs:
           HEALING_TRIAL_DB_ADMIN_PASSWORD: ci-placeholder
           HEALING_TRIAL_DB_USER_PASSWORD: ci-placeholder
           HEALING_TRIAL_DB_SERVICE_PASSWORD: ci-placeholder
+          HOST_METRICS_SOURCE: aws
         run: |
           cat <<'EOF' > /tmp/compose.aws.ci.yaml
           services:
@@ -75,16 +76,15 @@ jobs:
             web:
               ports: !reset []
           EOF
-          docker compose \
+          MERGED="$(docker compose \
             -f docker/compose/compose.yaml \
             -f /tmp/compose.aws.ci.yaml \
             -f docker/compose/compose.worker-trial.yaml \
-            config --quiet
-          docker compose \
-            -f docker/compose/compose.yaml \
-            -f /tmp/compose.aws.ci.yaml \
-            -f docker/compose/compose.worker-trial.yaml \
-            config | grep -q "HEALING_WORKER_TRIAL_URL"
+            -f docker/compose/compose.host-metrics.yaml \
+            config)"
+          printf '%s\n' "${MERGED}" | grep -q "HEALING_WORKER_TRIAL_URL"
+          printf '%s\n' "${MERGED}" | grep -q "HOST_METRICS_PROMETHEUS_URL: http://prometheus:9090"
+          printf '%s\n' "${MERGED}" | grep -q "host-metrics:"
       - name: Validate deploy scripts syntax and mock tests
         run: |
           bash -n docker/deploy.sh docker/ssm_deploy.sh
@@ -111,7 +111,7 @@ jobs:
               env.update({
                   "NOL_AWS_BIN": str(mock_aws),
                   "NOL_SSM_POLL_INTERVAL": "0",
-                  "NOL_COMPOSE_EXTRA_FILES": "docker/compose/compose.aws.yaml:docker/compose/compose.worker-trial.yaml",
+                  "NOL_COMPOSE_EXTRA_FILES": "docker/compose/compose.aws.yaml:docker/compose/compose.worker-trial.yaml:docker/compose/compose.host-metrics.yaml",
               })
               sha = "a" * 40
               res = subprocess.run(
@@ -121,7 +121,19 @@ jobs:
               sent_args = json.loads(captured.read_text())
               params_idx = sent_args.index("--parameters") + 1
               cmd_str = json.loads(sent_args[params_idx])["commands"][0]
-              assert "NOL_COMPOSE_EXTRA_FILES=docker/compose/compose.aws.yaml:docker/compose/compose.worker-trial.yaml" in cmd_str, cmd_str
+              assert "NOL_COMPOSE_EXTRA_FILES=docker/compose/compose.aws.yaml:docker/compose/compose.worker-trial.yaml:docker/compose/compose.host-metrics.yaml" in cmd_str, cmd_str
+
+              # 1b. Regression check: default overlays in cd.yml and deploy.sh must include aws, worker-trial, and host-metrics
+              required_overlays = [
+                  "docker/compose/compose.aws.yaml",
+                  "docker/compose/compose.worker-trial.yaml",
+                  "docker/compose/compose.host-metrics.yaml",
+              ]
+              cd_text = (repo / ".github/workflows/cd.yml").read_text()
+              deploy_text = (repo / "docker/deploy.sh").read_text()
+              for ov in required_overlays:
+                  assert ov in cd_text, f"Missing overlay {ov} in cd.yml"
+                  assert ov in deploy_text, f"Missing overlay {ov} in deploy.sh"
 
               # 2. Mock test for docker/deploy.sh (missing overlay fail-fast + PREV_SHA preservation on rollback)
               origin_dir = tmp_path / "origin.git"

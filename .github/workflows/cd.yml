@@ -140,7 +140,7 @@ jobs:
           FULL_SHA: ${{ needs.gate.outputs.full_sha }}
           SERVICES: ${{ inputs.services }}
           SKIP_DB_BACKUP: ${{ inputs.skip_db_backup }}
-          NOL_COMPOSE_EXTRA_FILES: ${{ vars.NOL_COMPOSE_EXTRA_FILES || 'docker/compose/compose.aws.yaml:docker/compose/compose.worker-trial.yaml' }}
+          NOL_COMPOSE_EXTRA_FILES: ${{ vars.NOL_COMPOSE_EXTRA_FILES || 'docker/compose/compose.aws.yaml:docker/compose/compose.worker-trial.yaml:docker/compose/compose.host-metrics.yaml' }}
         run: |
           bash docker/ssm_deploy.sh \
             "${AWS_EC2_INSTANCE_ID}" \

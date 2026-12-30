@@ -33,7 +33,7 @@ LOCK_FILE="${NOL_DEPLOY_LOCK_FILE:-/tmp/nol-prod-deploy.lock}"
 HEALTH_RETRIES="${NOL_HEALTH_RETRIES:-15}"
 HEALTH_INTERVAL="${NOL_HEALTH_INTERVAL:-2}"
 # 복수 오버레이 지원 (콜론·쉼표·공백 구분). 기존 단일 NOL_COMPOSE_EXTRA_FILE도 호환 유지.
-DEFAULT_COMPOSE_EXTRA_FILES="docker/compose/compose.aws.yaml:docker/compose/compose.worker-trial.yaml"
+DEFAULT_COMPOSE_EXTRA_FILES="docker/compose/compose.aws.yaml:docker/compose/compose.worker-trial.yaml:docker/compose/compose.host-metrics.yaml"
 if [[ -n "${NOL_COMPOSE_EXTRA_FILES+x}" ]]; then
   COMPOSE_EXTRA_FILES="${NOL_COMPOSE_EXTRA_FILES}"
 elif [[ -n "${NOL_COMPOSE_EXTRA_FILE+x}" ]]; then
