@@ -86,16 +86,18 @@ test("F8 async_timeout 시나리오에서 시간 초과와 다시 시도가 보�
   await capture(page, "f8-04-timeout-result");
 });
 
-test("F9 홈 AI 답변에서 귀가 경로 카드로 이동한다", async ({ page }) => {
+test("F9 홈에서 AI에게 물으면 챗봇 답변을 거쳐 귀가 경로 카드로 이동한다", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /오늘,\s*여기서 놀다가!/ })).toBeVisible();
   await capture(page, "f9-01-home");
 
   await page.getByRole("textbox", { name: "AI 질문 입력" }).fill("서울역으로 귀가하는 길 알려줘");
   await page.getByRole("button", { name: "AI에게 질문하기" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "경로를 찾았어요." })).toBeVisible();
-  const routeLink = page.locator('a[href^="/routes/return?id="]').filter({ hasText: "귀가 경로 보기" });
-  await expect(routeLink).toBeVisible();
+  await expect(page).toHaveURL("/assistant?from=home");
+  await expect(page.getByText("경로를 찾았어요.")).toBeVisible();
+  // "귀가 보기"는 경로가 없어도 나오므로 링크에 경로 번호가 있는지도 본다.
+  const routeLink = page.getByRole("link", { name: "귀가 보기", exact: true });
+  await expect(routeLink).toHaveAttribute("href", /^\/routes\/return\?id=[^&]+$/);
   await capture(page, "f9-02-assistant-answer");
 
   await routeLink.click();
