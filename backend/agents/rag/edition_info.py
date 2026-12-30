@@ -45,6 +45,7 @@ EDITION_SUBJECT = re.compile(r"(?:축제|행사|마켓|박람회|페스티벌)|(
 CURRENT_SUBJECT = re.compile(r"^(?:이|그|해당)\s*(?:축제|행사|마켓)|^여기(?:는|서|에|의)?\s")
 _NO_EVIDENCE = "현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다."
 _EDITION_NEEDED = "어느 축제 회차인지 확인하기 어려워요. 축제 이름과 개최 연도를 알려 주세요."
+_TOURAPI_PUBLIC_GUIDE = "https://www.data.go.kr/data/15101578/openapi.do"
 
 
 def is_general_admission_question(question: str) -> bool:
@@ -87,7 +88,7 @@ def _registered_dates(connection, *, chosen, title, starts, ends, now, edition):
                        ) latest
                        WHERE latest.actor <> 'ingestion' OR latest.source_id IS DISTINCT FROM s.source_id
                           OR latest.changed_at > s.fetched_at
-                   ) AS uncertain
+                   ) AS uncertain, s.source_item_id
             FROM public.festivals f
             JOIN public.festival_sources s ON s.festival_id = f.festival_id
             JOIN public.data_sources d ON d.source_id = s.source_id
@@ -97,17 +98,34 @@ def _registered_dates(connection, *, chosen, title, starts, ends, now, edition):
         sources = cursor.fetchall()
     # Multiple collection records have no per-source date values here, so do
     # not assume agreement or arbitrarily attribute dates to the first source.
-    if len(sources) != 1 or len(sources[0]) != 8:
+    if len(sources) != 1 or len(sources[0]) != 9:
         return None
-    ident, name, publisher, url, fetched, updated, status, uncertain = sources[0]
+    ident, name, publisher, url, fetched, updated, status, uncertain, item_id = sources[0]
     hosts = {"tourapi": {"apis.data.go.kr", "www.data.go.kr", "data.go.kr"},
              "seoul_culture": {"culture.seoul.go.kr", "data.seoul.go.kr"}}
-    if ident not in hosts or not _official_url(url) or status != "verified" or uncertain is not False:
+    if ident not in hosts or status != "verified" or uncertain is not False:
         return None
-    parsed = urlsplit(url)
-    if parsed.hostname not in hosts[ident] or parsed.netloc != parsed.hostname or parsed.fragment or any(
-        re.search(r"key|token|secret|auth|password", key, re.I) for key, _ in parse_qsl(parsed.query)
-    ):
+    # TourAPI's regular importer stores source_id/content ID/checksum/time but
+    # leaves source_url NULL. Provenance is that stored record, not a made-up
+    # event homepage. Display the public dataset guide instead of a keyed API.
+    if not isinstance(item_id, str) or not item_id.strip():
+        return None
+    if url is not None and not isinstance(url, str):
+        return None
+    url = (url or "").strip()
+    if url:
+        if not _official_url(url):
+            return None
+        parsed = urlsplit(url)
+        if parsed.hostname not in hosts[ident] or parsed.netloc != parsed.hostname or parsed.fragment or any(
+            re.search(r"key|token|secret|auth|password", key, re.I) for key, _ in parse_qsl(parsed.query)
+        ):
+            return None
+    if ident == "tourapi":
+        if not re.fullmatch(r"[1-9][0-9]{0,19}", item_id):
+            return None
+        url = _TOURAPI_PUBLIC_GUIDE
+    elif not url:
         return None
     if not name or not publisher or not isinstance(fetched, datetime) or fetched.utcoffset() is None or fetched > now:
         return None
@@ -119,7 +137,12 @@ def _registered_dates(connection, *, chosen, title, starts, ends, now, edition):
         return None
     stamp = fetched.astimezone(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds")
     text = f"등록 정보 기준 개최 기간은 {starts}부터 {ends}까지입니다." if ends else f"등록 정보 기준 개최 시작일은 {starts}입니다. 종료일은 확인하기 어렵습니다."
-    text += f"\n수집 출처: {publisher} · {name}\n출처 링크: {url}\n수집 확인 시각: {stamp}"
+    text += f"\n수집 출처: {publisher} · {name}"
+    if ident == "tourapi":
+        text += f"\n원본 콘텐츠 번호: {item_id}\n출처 안내 페이지(개별 행사 원문 아님): {url}"
+    else:
+        text += f"\n출처 링크: {url}"
+    text += f"\n수집 확인 시각: {stamp}"
     if updated is not None:
         text += f"\n원본 갱신 시각: {updated.astimezone(ZoneInfo('Asia/Seoul')).isoformat(timespec='seconds')}"
     text += "\n일정은 변경될 수 있으므로 방문 전 주최 측의 최신 안내를 확인해 주세요."
