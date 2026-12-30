@@ -384,6 +384,7 @@ Content-Type: application/json
 | `AI_AGENT_FAILED` | 200/503 | 에이전트 실패. 기본 귀가 조회·축제 기능은 계속 제공 |
 | `REGION_UNSUPPORTED` | 200 | 그 지역에 해당 데이터가 없음(`status=unsupported`) |
 | `SOURCE_HTTP_ERROR` / `SOURCE_RESULT_ERROR` / `SOURCE_STALE` | 200 (응답 본문의 `error.code`) | 외부 정보 조회: 공급원 HTTP 오류 / 공급원 본문 결과 오류 / 관측 시각이 오래됨. 본문 `status`도 함께 확인(7-1-0절) |
+| `SOURCE_RETRY_DELAYED` / `SOURCE_NOT_CONFIGURED` | 200 (응답 본문의 `error.code`) | 공급원 호출 제한·재조회 대기 / 공급원 미설정. 본문 `status`와 `error.retryable`도 함께 확인(7-1-0절) |
 | `ACTION_NOT_ALLOWED` / `EVIDENCE_REQUIRED` / `POLICY_LIMIT_EXCEEDED` | 403 / 400 / 409 | 복구 결정이 정책을 통과하지 못함 |
 | `SIMULATION_DISABLED` | 403 | 운영 환경에서 부하·장애 주입 시도 (현재 미제공, 5-10–5-13절) |
 
@@ -718,7 +719,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 200 | `ROUTE_UPSTREAM_ERROR` (`error.code`) | 공급원 오류, `route_status=unavailable` | 예 |
 | 200 | `ROUTE_QUOTA_EXCEEDED` (`error.code`) | 공급원 일일 한도 소진, `route_status=unavailable` → '확인 불가 + 공식 안내' | 아니요(당일) |
 | 503 | `DB_POOL_TIMEOUT` | DB 연결 풀 대기 시간 초과(DB-14) | `Retry-After: 1` 뒤 |
-| 503 | `ROUTE_OVERLOADED` | 과부하 보호로 거절(`route_status=rejected`, **경로 제공 성공 아님**) | 예(잠시 뒤) |
+| 503 | `ROUTE_OVERLOADED` | 과부하 보호로 거절(`route_status=rejected`, **경로 제공 성공 아님**) | 예(잠시 뒤 새 `request_id`) |
 | 200 | `ROUTE_TIMEOUT` (`error.code`) | 전체 처리 제한 시간 초과, `route_status=timed_out` | 예(새 `request_id`) |
 | 504 | `ROUTE_QUEUE_TIMEOUT` | 동기 대기 중 내부 대기열 제한 시간 초과 | 예 |
 
@@ -1081,7 +1082,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 ### 5-6. 허용 조치 조회: `GET /api/v1/admin/incidents/{incident_id}/allowed-actions` (A18)
 
-운영자·관리자 인증이 필요하다. 사건 ID는 A15와 같고 쿼리·본문은 없다. A18과 A19는 같은 정책으로 평가하며 A19 제출과 실행기의 예약 선점 때 다시 판정한다. 초기 정책은 A-2 모의 사건에 R2(`bounded_queue_adjust`)를 허용한다. 활성 조치는 실제 적용했고 해제 확인이 남은 조치다. 예약으로 점유한 시도는 `attempts_used`에 포함한다. 선점 전 정책 검사에서 취소된 예약은 예산을 반환한다.
+운영자·관리자 인증이 필요하다. 사건 ID는 A15와 같고 쿼리·본문은 없다. A18과 A19는 같은 정책으로 평가하며 A19 제출과 실행기의 예약 선점 때 다시 판정한다. 아래 A-2 모의 사건 예시에서는 R2(`bounded_queue_adjust`)를 허용한다. 격리 시험 환경에서 조건을 충족한 혼잡 장애 모의에는 5-5절의 `bounded_retry` 또는 `circuit_breaker`를 최대 1분 허용한다. 활성 조치는 실제 적용했고 해제 확인이 남은 조치다. 예약으로 점유한 시도는 `attempts_used`에 포함한다. 선점 전 정책 검사에서 취소된 예약은 예산을 반환한다.
 
 ```json
 {
@@ -1092,6 +1093,8 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
     "limits": {"max_minutes": 5}, "rollback_if": "거절이나 시간 초과가 늘거나 유효 완료율이 떨어짐"
   }],
   "not_allowed": [
+    {"action": "bounded_retry", "reason": "반복된 서버 오류 관측이 필요합니다."},
+    {"action": "circuit_breaker", "reason": "반복된 호출 제한 관측과 유효한 관측값이 필요합니다."},
     {"action": "singleflight_enable", "reason": "독립 토글 준비 전"},
     {"action": "safe_degrade", "reason": "현재 유효 경로 제공을 유지할 수 있음"},
     {"action": "valid_cache_serve", "reason": "이번 사건의 허용 범위 밖"},
@@ -1412,11 +1415,11 @@ HTTP 202
 | `get_facilities` | Festival | `GET /api/v1/festivals/{id}/facilities` | 공개 | 최종 |
 | `get_crowd` | Festival·Route | `GET /api/v1/festivals/{id}/crowd` | 공개 | 보조(서울만) |
 | `save_favorite` | Supervisor | `PUT /api/v1/me/favorites/{festival_id}` | user (사용자 세션 토큰으로만) | 최종 |
-| `get_incident` | Diagnosis·Recovery | `GET /api/v1/admin/incidents/{id}` | service(운영자 요청 맥락) | **필수** |
-| `get_route_metrics` | Diagnosis | `GET /api/v1/admin/route-metrics` | service | **필수** |
-| `predict_route_delay_risk` | Diagnosis | `GET /api/v1/admin/route-metrics/risk` | service | 후속(FR-H19) — BFCL에서 호출하지 않음 |
-| `list_allowed_actions` | Recovery | `GET /api/v1/admin/incidents/{id}/allowed-actions` | service | **필수** |
-| `propose_recovery_action` | Recovery | `POST /api/v1/admin/incidents/{id}/recovery-plans` | service | **필수** |
+| `get_incident` | Diagnosis·Recovery | `GET /api/v1/admin/incidents/{id}` | 내부 서비스 호출(운영자 요청 맥락) | **필수** |
+| `get_route_metrics` | Diagnosis | `GET /api/v1/admin/route-metrics` | 내부 서비스 호출 | **필수** |
+| `predict_route_delay_risk` | Diagnosis | `GET /api/v1/admin/route-metrics/risk` | 내부 서비스 호출 | 후속(FR-H19) — BFCL에서 호출하지 않음 |
+| `list_allowed_actions` | Recovery | `GET /api/v1/admin/incidents/{id}/allowed-actions` | 내부 서비스 호출 | **필수** |
+| `propose_recovery_action` | Recovery | `POST /api/v1/admin/incidents/{id}/recovery-plans` | 내부 서비스 호출 | **필수** |
 
 ### 6-2. 추가 후보 도구 (BFCL 30문항 밖)
 
@@ -1427,7 +1430,6 @@ HTTP 202
 | `request_visit_route` | Route | `POST /api/v1/routes/visit` | 축제 가는 길 |
 | `get_weather` | Festival·Route | `GET /api/v1/festivals/{id}/weather` | 날씨 안내 |
 | `get_transit_arrivals` | Route | `GET /api/v1/festivals/{id}/transit` | 주변 지하철·버스 도착 |
-
 | `get_traffic_incidents` | Route | `GET /api/v1/festivals/{id}/traffic-incidents` | 교통 돌발 |
 
 **도구로 만들지 않는 것 (에이전트가 절대 부를 수 없음)**
@@ -1480,7 +1482,7 @@ HTTP 202
 | `EVIDENCE_REQUIRED` | false | Diagnosis 단계로 되돌려 근거를 다시 모음 |
 | `REGION_UNSUPPORTED` | false | 실패가 아님 — '이 지역은 미지원'으로 그대로 안내 |
 | `FESTIVAL_LOCATION_UNKNOWN` | false | 재시도 없이 '축제 위치를 확인할 수 없어 경로를 찾을 수 없음'으로 안내하고 출발지·도착지를 직접 고르게 함 |
-| `ROUTE_OVERLOADED` | true | `Retry-After` 뒤 **같은 `request_id`로 1회**. 그래도 실패면 '지금은 경로 조회가 많아 확인할 수 없음 + 잠시 후 다시'로 종료 |
+| `ROUTE_OVERLOADED` | true | `Retry-After` 뒤 **새 `request_id`로 1회**(DB 모드에서 같은 ID로 보내면 저장된 거절을 다시 받음). 그래도 실패면 '지금은 경로 조회가 많아 확인할 수 없음 + 잠시 후 다시'로 종료 |
 | `INCIDENT_CLOSED` | false | 재시도 없이 멈추고 '이미 닫힌 사건'으로 안내. 새 조치를 제안하지 않음 |
 | `POLICY_LIMIT_EXCEEDED` | false | 재시도 없이 멈추고 상한(동시에 켠 조치 수 등)을 안내. 이미 켠 조치가 끝난 뒤 사람이 다시 요청 |
 | `SIMULATION_NOT_FOUND` | false | 재시도 없이 `simulation_id`를 확인해 달라고 안내(사건 ID만 있으면 그 ID로 다시 조회) |
@@ -1758,16 +1760,17 @@ HTTP 202
 
 ```json
 { "ok": true, "request_id": "req_01JDA6…", "is_mock": true,
-  "data": { "incident_id": "inc_01JD8Q3K2X", "failure_domain": "internal_route", "policy_version": "policy-0.3",
-            "evaluated_at": "2026-11-20T14:03:00+09:00",
+  "data": { "incident_id": "inc_01JD8Q3K2X", "failure_domain": "internal_route", "policy_version": "w48-v1",
+            "evaluated_at": "2026-12-11T09:00:35+09:00",
             "active_actions": [],
-            "allowed": [ { "action": "singleflight_enable", "preconditions": { "duplicate_ratio_min": 0.5 }, "limits": { "max_minutes": 5 },
-                           "rollback_if": "같은 부하에서 유효 경로 제공률이 오르지 않거나 거절·시간 초과 증가" },
-                         { "action": "bounded_queue_adjust", "preconditions": { "upstream_p95_normal": true }, "limits": { "max_minutes": 5, "queue_max": 50 },
-                           "rollback_if": "거절률 증가" },
-                         { "action": "safe_degrade", "preconditions": {}, "limits": { "max_minutes": 10 }, "rollback_if": "정상 지표 연속 회복" } ],
-            "not_allowed": [ { "action": "fallback_provider_switch", "reason": "failure_domain이 route_upstream이 아님" },
-                             { "action": "valid_cache_serve", "reason": "유효 캐시 없음" },
+            "allowed": [ { "action": "singleflight_enable", "preconditions": { "upstream_p95_normal": true }, "limits": { "max_minutes": 5 },
+                           "rollback_if": "거절이나 시간 초과가 늘거나 유효 완료율이 떨어짐" } ],
+            "not_allowed": [ { "action": "bounded_retry", "reason": "반복된 서버 오류 관측이 필요합니다." },
+                             { "action": "circuit_breaker", "reason": "반복된 호출 제한 관측과 유효한 관측값이 필요합니다." },
+                             { "action": "bounded_queue_adjust", "reason": "A-2 모의 사건의 감지·공급원 정상 조건을 충족하지 않음" },
+                             { "action": "safe_degrade", "reason": "이번 사건의 허용 범위 밖" },
+                             { "action": "valid_cache_serve", "reason": "이번 사건의 허용 범위 밖" },
+                             { "action": "fallback_provider_switch", "reason": "외부 공급원 장애 근거 없음" },
                              { "action": "rollback", "reason": "켜진 조치 없음" } ],
             "limits": { "max_active_actions": 1, "max_attempts_per_incident": 3, "attempts_used": 0 } } }
 { "ok": false, "request_id": "req_01JDA6…", "error": { "code": "INCIDENT_CLOSED", "message": "이미 닫힌 사건이에요.", "retryable": false } }
@@ -2200,7 +2203,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | 항목 | 명세 |
 |---|---|
 | 쿼리 | `categories`: 선택, 쉼표 구분, 기본 1차 10종 전부(`toilet,parking,hospital,emergency,subway_station,bus_stop,bike_zone,taxi_stand,accommodation,attraction`). `locker`·`pharmacy`는 `unsupported`, 그 밖의 미등록 분류(`food` 등)는 422 `INVALID_CATEGORIES` / `radius_m`: 100–3000, 기본 1000 / `limit_per_category`: 1–50, 기본 20 |
-| 규칙 | 축제 좌표 필요. 거리순으로 정렬하고 분류별 상태를 `categories_status`로 반환한다. 시설 DB 조회 실패 시 HTTP 200, `status:"unavailable"`·`SOURCE_RESULT_ERROR`로 즉시 응답한다. 카카오 조회 실패 시 해당 분류와 전체 상태를 `unavailable`로 표시하며 이미 얻은 항목은 응답에 포함한다. 카카오 결과는 DB에 저장하지 않고 프로세스 메모리에서 최대 10분 재사용한다([기록 11](evidence/api-db/API_구현_검증기록.md#11-미확인-항목확인-계획)절) |
+| 규칙 | 축제 좌표 필요. DB 시설과 카카오 보충 시설은 분류별로 거리순으로 정렬한다. 카카오 숙소·관광지는 두 분류를 합쳐 거리순으로 정렬한다. 분류별 상태는 `categories_status`로 반환한다. 시설 DB 조회 실패 시 HTTP 200, `status:"unavailable"`·`SOURCE_RESULT_ERROR`로 즉시 응답한다. 카카오 조회 실패 시 해당 분류와 전체 상태를 `unavailable`로 표시하며 이미 얻은 항목은 응답에 포함한다. 카카오 결과는 DB에 저장하지 않고 프로세스 메모리에서 최대 10분 재사용한다([기록 11](evidence/api-db/API_구현_검증기록.md#11-미확인-항목확인-계획)절) |
 
 **A08 쿼리 필드**
 
@@ -2768,6 +2771,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `age_pref` | body | string | A58 선택 | `any`·`20s`·`30s`·`40s`·`50s_plus` |
 | `gender_pref` | body | string | A58 선택 | `any`(DB 기본값)·`female`·`male` |
 | `memo` | body | string | A58 선택 | 모집 안내, 500자 이하 |
+| `submission_id` | body | string | A58 선택 | `^req_[0-9A-Za-z]{26}$`, 같은 등록을 다시 보낼 때 같은 값을 쓰면 처음 만든 글을 돌려줌 |
 | `post_id` | path | string | A59 예 | `^cpo_[0-9A-Za-z]{6,26}$`, 조회할 모집 글 ID |
 
 **A57 목록·A58 등록·A59 상세 응답**
@@ -3100,7 +3104,7 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 
 ### 7-3. AI 방문 코스·공지 관리·축제 관리
 
-#### A51. AI 방문 코스 만들기 `POST /api/v1/assistant/visit-course` (FR-P01·P03, Must 최종)
+#### A51. AI 방문 코스 만들기 `POST /api/v1/assistant/visit-course` (FR-P01·P03)
 
 **이번 제출 제외(W70-D07, 미구현)** — 아래 접수와 A06-1의 `run_kind: visit_course`·`result`는 후속 계약이다.
 
