@@ -146,7 +146,7 @@ export function CompanionsView({
 }: CompanionsViewProps) {
   const router = useRouter();
   const routerRef = useRef(router);
-  const feedApiSupportedRef = useRef<boolean | null>(null);
+  const [useLegacyFeed, setUseLegacyFeed] = useState(false);
   useEffect(() => {
     routerRef.current = router;
   }, [router]);
@@ -279,81 +279,61 @@ export function CompanionsView({
     };
   }, [festivals, festivalsLoading, initialFestivalId, initialWriteOpen, signedIn]);
 
+  const legacyFestivals = useLegacyFeed ? festivals : null;
+  const waitingForLegacyFestivals = useLegacyFeed && festivalsLoading;
+
   useEffect(() => {
-    if (tab !== "browse") {
-      return;
-    }
+    if (tab !== "browse" || waitingForLegacyFestivals) return;
+
     const controller = new AbortController();
+    const { signal } = controller;
+
     async function load() {
       setPostsLoading(true);
       setPostsError(null);
+      const query = browseFestivalSearch.trim();
       try {
         let items: CompanionFeedPostItem[];
         let total: number;
-        if (feedApiSupportedRef.current !== false) {
-          try {
-            const res = await listCompanionFeed(
-              {
-                festival_id: selectedFestivalId || undefined,
-                q: browseFestivalSearch.trim() || undefined,
-                status: statusFilter === "all" ? undefined : statusFilter,
-                page: 1,
-                page_size: 50,
-              },
-              controller.signal,
-            );
-            feedApiSupportedRef.current = true;
-            items = res.items;
-            total = res.total;
-          } catch (error) {
-            if (!(error instanceof ApiError) || ![404, 405].includes(error.status)) {
-              throw error;
-            }
-            feedApiSupportedRef.current = false;
-            const query = browseFestivalSearch.trim().toLocaleLowerCase("ko-KR");
-            const candidates = festivals.filter((festival) => {
-              if (selectedFestivalId && festival.festival_id !== selectedFestivalId) return false;
-              if (!query) return true;
-              return [festival.name, festival.venue_name]
-                .filter(Boolean)
-                .some((value) => value!.toLocaleLowerCase("ko-KR").includes(query));
-            });
-            items = await listLegacyCompanionFeed(candidates, statusFilter, controller.signal);
-            total = items.length;
-          }
+        if (legacyFestivals === null) {
+          ({ items, total } = await listCompanionFeed({
+            festival_id: selectedFestivalId || undefined,
+            q: query || undefined,
+            status: statusFilter === "all" ? undefined : statusFilter,
+            page: 1,
+            page_size: 50,
+          }, signal));
         } else {
-          const query = browseFestivalSearch.trim().toLocaleLowerCase("ko-KR");
-          const candidates = festivals.filter((festival) => {
+          const keyword = query.toLocaleLowerCase("ko-KR");
+          const candidates = legacyFestivals.filter((festival) => {
             if (selectedFestivalId && festival.festival_id !== selectedFestivalId) return false;
-            if (!query) return true;
-            return [festival.name, festival.venue_name]
-              .filter(Boolean)
-              .some((value) => value!.toLocaleLowerCase("ko-KR").includes(query));
+            return !keyword || [festival.name, festival.venue_name].some(
+              (value) => value?.toLocaleLowerCase("ko-KR").includes(keyword),
+            );
           });
-          items = await listLegacyCompanionFeed(candidates, statusFilter, controller.signal);
+          items = await listLegacyCompanionFeed(candidates, statusFilter, signal);
           total = items.length;
         }
-        if (!controller.signal.aborted) {
-          setPosts(items);
-          setPostsTotal(total);
-        }
+
+        if (signal.aborted) return;
+        setPosts(items);
+        setPostsTotal(total);
       } catch (error) {
-        if (controller.signal.aborted) return;
-        setPosts([]);
-        setPostsError(
-          error instanceof ApiError
-            ? error.message
-            : "동행 모집 글을 불러오지 못했어요.",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setPostsLoading(false);
+        if (signal.aborted) return;
+        if (legacyFestivals === null && error instanceof ApiError && [404, 405].includes(error.status)) {
+          setUseLegacyFeed(true);
+          return;
         }
+        setPosts([]);
+        setPostsError(error instanceof ApiError ? error.message : "동행 모집 글을 불러오지 못했어요.");
+      } finally {
+        if (!signal.aborted) setPostsLoading(false);
       }
     }
+
     void load();
     return () => controller.abort();
-  }, [tab, selectedFestivalId, browseFestivalSearch, statusFilter, postsTick, festivals]);
+  }, [tab, selectedFestivalId, browseFestivalSearch, statusFilter, postsTick, legacyFestivals, waitingForLegacyFestivals]);
 
   useEffect(() => {
     if (tab !== "mine" || !signedIn) {
@@ -837,7 +817,7 @@ export function CompanionsView({
                 ) : null}
               </div>
 
-              {postsLoading ? (
+              {postsLoading || waitingForLegacyFestivals ? (
                 <div aria-label="동행 모집 글 불러오는 중" className="space-y-2.5">
                   {[0, 1, 2].map((idx) => (
                     <div
