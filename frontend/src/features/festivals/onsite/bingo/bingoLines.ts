@@ -24,3 +24,8 @@ export function completedLines(marked: ReadonlySet<number>): number {
 export function returnRouteHref(festivalId: string): string {
   return `/routes/return?festivalId=${encodeURIComponent(festivalId)}&direction=return`;
 }
+
+/** 9칸을 채운 판으로 여는 숨은 네컷. */
+export function fourCutHref(festivalId: string, boardId: string): string {
+  return `/festivals/${encodeURIComponent(festivalId)}/frame?board=${encodeURIComponent(boardId)}`;
+}

@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { LOGO_ON_DARK, loadBrandLogo } from "../shared/brandLogo";
-import { canShareFiles, canvasToBlob, downloadBlob, shareBlob } from "../shared/canvasExport";
+import { canShareFiles, canvasToBlob, downloadBlob, fontsReady, shareBlob } from "../shared/canvasExport";
 import type { BingoCard, BingoCell } from "./api";
 import { bestCellTitle } from "./bestCell";
-import { returnRouteHref } from "./bingoLines";
+import { fourCutHref, returnRouteHref } from "./bingoLines";
 import { CARD_BG, drawCardImage } from "./cardImage";
 import { NextFestivals } from "./NextFestivals";
 
@@ -31,7 +31,7 @@ export function FestivalDayCard({
   const filename = `noldaga-card-${card.board_id}.png`;
 
   const makeImage = async () => {
-    await document.fonts?.ready;
+    await fontsReady();
     const logo = await loadBrandLogo(CARD_BG);
     return canvasToBlob(drawCardImage(card, getComputedStyle(document.body).fontFamily, best, logo), "image/png");
   };
@@ -146,6 +146,14 @@ export function FestivalDayCard({
           </button>
         ) : null}
       </div>
+      {complete && edit !== "expired" ? (
+        <Link
+          href={fourCutHref(card.festival_id, card.board_id)}
+          className="flex min-h-12 items-center justify-center rounded-chip bg-ink px-4 text-sm font-extrabold text-surface"
+        >
+          숨은 네컷 찍기
+        </Link>
+      ) : null}
       {!complete && (edit === "playing" || edit === "reopen") ? (
         <p className="break-keep text-center text-xs leading-5 text-muted">
           {edit === "reopen" ? "오늘 안에는 다시 열어 고칠 수 있어요." : "아직 빙고가 진행 중이에요."}<br />
