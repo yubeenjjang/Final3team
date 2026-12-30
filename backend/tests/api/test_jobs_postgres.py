@@ -63,6 +63,7 @@ def test_postgres_competing_runners_share_lock_and_success_slot(jobs_engine, mon
 
 
 def test_w100_daily_sources_run_in_order_and_retry_failed_source(jobs_engine, monkeypatch):
+    monkeypatch.setenv("SCHEDULER_EXTERNAL_JOBS_ENABLED", "true")
     @contextmanager
     def service_session():
         with Session(jobs_engine) as db, db.begin():
@@ -115,6 +116,7 @@ def test_w100_daily_sources_run_in_order_and_retry_failed_source(jobs_engine, mo
 
 
 def test_nol_types_daily_job_saves_only_changed_festival_sources(jobs_engine, monkeypatch, capsys):
+    monkeypatch.setenv("SCHEDULER_EXTERNAL_JOBS_ENABLED", "true")
     tourapi = Mock(return_value={"scanned": 0})
     seoul = Mock(return_value={"scanned": 0})
     jobs = {job.name: job for job in scheduler.JOBS}

@@ -344,6 +344,7 @@ def test_assistant_submission_worker_once_and_private_result(browser, register, 
 
 
 def test_scheduler_once_removes_expired_rows_and_keeps_recent(browser, register, service_db, monkeypatch):
+    monkeypatch.setenv("SCHEDULER_EXTERNAL_JOBS_ENABLED", "true")
     request = browser.request
     sender, old_recipient, recent_recipient = register(), register(), register()
     old = friend_request(request, sender, old_recipient)

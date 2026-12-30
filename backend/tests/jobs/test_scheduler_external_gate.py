@@ -6,13 +6,13 @@ EXTERNAL_JOBS = {
     "collect_festivals",
     "collect_festival_likes",
     "collect_seoul_culture",
-    "classify_nol_types",
 }
 INTERNAL_JOBS = {
     "purge_route_results",
     "maintain_companions",
     "retention",
     "prune_withdrawal_log",
+    "classify_nol_types",
 }
 
 

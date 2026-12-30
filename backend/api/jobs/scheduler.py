@@ -98,7 +98,7 @@ JOBS = (
     Job("collect_festivals", locks.FESTIVALS, _collect_festivals, daily=True, enabled=external_jobs_enabled),
     Job("collect_festival_likes", locks.FESTIVAL_LIKES, _collect_festival_likes, daily=True, enabled=external_jobs_enabled),
     Job("collect_seoul_culture", locks.FESTIVALS, _collect_seoul_culture, daily=True, enabled=_seoul_culture_enabled),
-    Job("classify_nol_types", locks.FIVE_TYPES, _classify_nol_types, daily=True, enabled=external_jobs_enabled),
+    Job("classify_nol_types", locks.FIVE_TYPES, _classify_nol_types, daily=True),
 )
 
 
