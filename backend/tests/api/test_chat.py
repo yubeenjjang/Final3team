@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -23,6 +24,7 @@ def mock(client, monkeypatch):
     monkeypatch.delenv("AUTH_PROVIDER", raising=False)
     store = mock_chat.MockChatRooms()
     monkeypatch.setattr(mock_chat, "mock_rooms", store)
+    monkeypatch.setattr(mock_friends, "store", mock_friends.MockFriends())
     monkeypatch.setattr(chat_socket, "tickets", chat_socket.MemoryTickets())
     monkeypatch.setattr(chat_socket, "bus", chat_socket.MemoryChatBus())
     monkeypatch.setattr(chat_socket, "limits", chat_socket.MessageLimits(clock=lambda: 2.0))
@@ -68,6 +70,116 @@ def befriend(client, sender, recipient, recipient_id):
     request = send_friend_request(client, sender, str(recipient_id))
     assert request.status_code == 201
     assert act(client, recipient, request.json()["request_id"], "accept").json()["status"] == "accepted"
+
+
+def assert_members_forbidden(client, path, headers):
+    history = client.get(f"{ROOMS}/crm_MISSING000/messages", headers=headers)
+    assert history.status_code == 403
+    expected = history.json()["error"]
+    expected.pop("request_id")
+    for endpoint in ("messages", "members"):
+        response = client.get(f"{path}/{endpoint}", headers=headers)
+        error = response.json()["error"]
+        assert error.pop("request_id") == response.headers["X-Request-ID"]
+        assert (response.status_code, error) == (403, expected)
+
+
+def member_items(client, path, headers):
+    response = client.get(f"{path}/members", headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"items"}
+    assert all(set(item) == {"user_id", "display_name", "is_owner", "friendship_status"} for item in body["items"])
+    return body["items"]
+
+
+def exercise_group_members(client, users):
+    (owner, a), (bob, b), (carol, c), (_, outsider) = users
+    room = client.post(ROOMS, headers=a, json={
+        "type": "friend_group", "name": "참여자", "invitee_ids": [str(bob), str(carol)],
+    })
+    assert room.status_code == 201
+    path = f"{ROOMS}/{room.json()['room_id']}"
+    assert_members_forbidden(client, f"{ROOMS}/crm_MISSING000", a)
+    assert_members_forbidden(client, path, outsider)
+    assert_members_forbidden(client, path, b)
+    assert [item["user_id"] for item in member_items(client, path, a)] == [str(owner)]
+    assert client.post(f"{path}/members", headers=a).status_code == 404
+    assert client.post(f"{path}/accept", headers=b).status_code == 200
+    assert client.post(f"{path}/decline", headers=c).status_code == 200
+    assert_members_forbidden(client, path, c)
+    assert [item["user_id"] for item in member_items(client, path, b)] == [str(owner), str(bob)]
+    assert client.post(f"{path}/invitations", headers=a, json={"invitee_ids": [str(carol)]}).status_code == 200
+    assert client.post(f"{path}/accept", headers=c).status_code == 200
+    assert client.post(f"{path}/leave", headers=a).status_code == 200
+    assert_members_forbidden(client, path, a)
+    assert client.patch(path, headers=b, json={"name": "새 방장"}).status_code == 200
+    assert [(item["user_id"], item["is_owner"]) for item in member_items(client, path, c)] == [
+        (str(bob), True), (str(carol), False),
+    ]
+
+
+def exercise_companion_member_statuses(client, path, users, tied_ids):
+    owner_row, friend_row, outgoing_row, incoming_row, blocker_row, withdrawn_row = users
+    owner, a, owner_name = owner_row
+    friend, _, friend_name = friend_row
+    outgoing, _, outgoing_name = outgoing_row
+    incoming, d, incoming_name = incoming_row
+    blocker, e, blocker_name = blocker_row
+    withdrawn, _, _ = withdrawn_row
+    assert send_friend_request(client, a, str(outgoing)).status_code == 201
+    assert send_friend_request(client, d, str(owner)).status_code == 201
+    expected = [
+        {"user_id": str(uid), "display_name": name, "is_owner": uid == owner, "friendship_status": status}
+        for uid, name, status in (
+            (owner, owner_name, None), (friend, friend_name, "friends"),
+            (outgoing, outgoing_name, "pending_sent"), (incoming, incoming_name, "pending_received"),
+        )
+    ]
+    last_rows = {
+        blocker: {"user_id": str(blocker), "display_name": blocker_name, "is_owner": False, "friendship_status": "none"},
+        withdrawn: {"user_id": str(withdrawn), "display_name": None, "is_owner": False, "friendship_status": "none"},
+    }
+    expected.extend(last_rows[uid] for uid in tied_ids)
+    assert member_items(client, path, a) == expected
+    assert client.put(f"{BLOCKS}/{owner}", headers=e).status_code == 200
+    assert member_items(client, path, a) == expected
+    blocked_request = send_friend_request(client, a, str(blocker))
+    assert blocked_request.status_code == 409 and blocked_request.json()["error"]["code"] == "BLOCKED"
+    return expected
+
+
+def test_mock_group_members_permissions_and_owner_transfer(client, mock):
+    users = [signup(client, i) for i in range(4)]
+    for invitee, headers in users[1:3]:
+        befriend(client, users[0][1], headers, invitee)
+    exercise_group_members(client, users)
+
+
+def test_mock_companion_members_friendship_block_and_withdrawal(client, mock):
+    users = []
+    for i in range(6):
+        uid, headers = signup(client, i)
+        users.append((UUID(uid), headers, f"채팅사용자{i}"))
+    owner, a, _ = users[0]
+    friend, b, _ = users[1]
+    befriend(client, a, b, friend)
+    room = mock.create_companion_room(f"cpo_{uuid4().hex[:20]}", owner)
+    tied_ids = sorted(uid for uid, _, _ in users[4:])
+    for uid in [*(uid for uid, _, _ in users[1:4]), *reversed(tied_ids)]:
+        mock.add_member(room, uid)
+    joined_at = mock_chat.now()
+    for uid in tied_ids:
+        mock.rooms[room].members[uid].joined_at = joined_at
+    mock.rooms[room].members[owner].joined_at = joined_at + timedelta(seconds=1)
+    path = f"{ROOMS}/{room}"
+    assert client.request("DELETE", f"{BASE}/me", headers=users[5][1],
+                          json={"password": "MockChatPassword123"}).status_code == 204
+    expected = exercise_companion_member_statuses(client, path, users, tied_ids)
+    mock.finish_companion_room(room, mock_chat.now())
+    assert mock.rooms[room].status == "read_only"
+    assert client.get(f"{path}/messages", headers=a).status_code == 200
+    assert member_items(client, path, a) == expected
 
 
 def exercise_direct_room_after_friend_delete(client, alice, a, bob, b):
@@ -199,10 +311,15 @@ def test_mock_direct_room_block_and_reopen(client, mock):
     (alice, a), (bob, b) = (signup(client, i) for i in range(2))
     params = {"type": "direct", "friend_id": bob}
     assert client.post(ROOMS, headers=a, json=params).json()["error"]["code"] == "NOT_FRIENDS"
-    mock.friendships.add(frozenset((UUID(alice), UUID(bob))))
+    befriend(client, a, b, bob)
     r = client.post(ROOMS, headers=a, json=params)
     assert r.status_code == 201
     room = r.json()["room_id"]
+    path = f"{ROOMS}/{room}"
+    assert member_items(client, path, a) == [
+        {"user_id": alice, "display_name": "채팅사용자0", "is_owner": False, "friendship_status": None},
+        {"user_id": bob, "display_name": "채팅사용자1", "is_owner": False, "friendship_status": "friends"},
+    ]
     reverse = client.post(ROOMS, headers=b, json={"type": "direct", "friend_id": alice})
     assert reverse.status_code == 200 and reverse.json()["room_id"] == room
     for headers, peer in ((a, "채팅사용자1"), (b, "채팅사용자0")):
@@ -223,7 +340,7 @@ def test_mock_direct_room_block_and_reopen(client, mock):
         mock.blocks.clear()
         assert ws.receive_json() == {"type": "room_status", "room_id": room, "status": "closed"}
         assert ws.receive_json() == {"type": "unsubscribed", "room_id": room, "reason": "blocked"}
-    assert client.get(f"{ROOMS}/{room}/messages", headers=b).status_code == 403
+    assert_members_forbidden(client, path, b)
     new = client.post(ROOMS, headers=a, json=params)
     assert new.status_code == 201 and new.json()["room_id"] != room
 
@@ -290,6 +407,7 @@ def test_ws_limits_validation_and_storage_error(client, mock, monkeypatch):
 def test_room_and_ticket_require_authentication(client, mock):
     assert client.post(f"{BASE}/ws-tickets", json={}).status_code == 401
     assert client.get(LIST).status_code == 401
+    assert client.get(f"{ROOMS}/crm_FIXTURE/members").status_code == 401
     assert client.get(INBOX).status_code == 401
     with client.websocket_connect(f"{BASE}/ws/chat") as ws, pytest.raises(WebSocketDisconnect) as exc:
         ws.receive_json()

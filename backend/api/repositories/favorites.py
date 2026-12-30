@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.errors import ApiError
 from api.festival_visibility import PUBLIC_FESTIVAL_SQL
 from api.schemas.favorites import FavoritesPage, FavoritesQuery, FavoriteSave
+from api.services.festival_store import IS_ADMIN_FESTIVAL_SOURCE_SQL, festival_image_credit
 
 
 async def list_favorites(db: AsyncSession, query: FavoritesQuery) -> FavoritesPage:
@@ -21,12 +22,16 @@ async def list_favorites(db: AsyncSession, query: FavoritesQuery) -> FavoritesPa
         SELECT page.*, totals.total
         FROM (SELECT count(*) AS total FROM visible) totals
         LEFT JOIN LATERAL (
-            SELECT * FROM visible ORDER BY {order} LIMIT :limit OFFSET :offset
+            SELECT f.*, {IS_ADMIN_FESTIVAL_SOURCE_SQL} AS is_admin_source
+            FROM visible f ORDER BY {order} LIMIT :limit OFFSET :offset
         ) page ON true
         ORDER BY {order}
     """), {"limit": query.page_size, "offset": min((query.page - 1) * query.page_size, 2**63 - 1)})).mappings().all()
     return FavoritesPage(
-        items=[dict(row) for row in rows if row["festival_id"] is not None],
+        items=[
+            {**row, "image_credit": festival_image_credit(row.image_url, row.thumbnail_url, row.is_admin_source)}
+            for row in rows if row.festival_id is not None
+        ],
         total=rows[0]["total"], page=query.page, page_size=query.page_size, is_mock=False,
     )
 

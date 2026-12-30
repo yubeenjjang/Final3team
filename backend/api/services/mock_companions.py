@@ -158,6 +158,7 @@ class MockCompanions:
                 festival_name=festival.name,
                 festival_image_url=festival.image_url,
                 festival_thumbnail_url=festival.thumbnail_url,
+                festival_image_credit=festival.image_credit,
                 festival_venue_name=festival.venue_name,
                 festival_region_code=festival.region_code,
             )

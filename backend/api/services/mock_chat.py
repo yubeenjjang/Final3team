@@ -12,7 +12,7 @@ from api.mocks.store import auth_lock, users_by_email
 from api.repositories.chat import (
     blocked, companion_room_id, forbidden, invalid_state, invitees, not_friends, read_only,
 )
-from api.schemas.chat import Action, DirectRoom, GroupRoom, PAGE_SIZE, RoomFilter
+from api.schemas.chat import Action, DirectRoom, GroupRoom, PAGE_SIZE, RoomFilter, RoomMember
 from api.schemas.companions import MeetingPlace, MeetingPlaceDetail, MeetingPlaceUndecided
 
 
@@ -222,6 +222,29 @@ class MockChatRooms:
     def room_access(self, user_id: UUID, room_id: str) -> tuple[str, str | None]:
         with self.lock:
             return self._access(room_id, user_id)
+
+    def list_members(self, user_id: UUID, room_id: str) -> list[RoomMember]:
+        from api.services import mock_friends
+
+        # Friend writes take auth_lock before the room lock as well.
+        with auth_lock, self.lock:
+            if self._access(room_id, user_id)[1]:
+                raise forbidden()
+            room = self.rooms[room_id]
+            members = sorted(
+                ((uid, member.joined_at) for uid, member in room.members.items() if member.status == "joined"),
+                key=lambda item: (item[0] != room.owner, item[1] is None, item[1], item[0]),
+            )
+            names = {UUID(user.user_id): user.display_name for user in users_by_email.values() if not user.disabled}
+            return [
+                RoomMember(
+                    user_id=uid,
+                    display_name=names.get(uid),
+                    is_owner=uid == room.owner,
+                    friendship_status=None if uid == user_id else mock_friends.store.friendship_status(user_id, uid),
+                )
+                for uid, _ in members
+            ]
 
     def read(self, user_id: UUID, room_id: str, seq: int) -> None:
         with self.lock:

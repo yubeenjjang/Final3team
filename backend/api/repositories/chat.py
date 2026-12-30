@@ -12,7 +12,7 @@ from ulid import ULID
 from api.auth.tokens import unauthorized
 from api.errors import ApiError
 from api.repositories.notifications import add as add_notifications
-from api.schemas.chat import Action, DirectRoom, GroupRoom, PAGE_SIZE, ROOM_ID_PATTERN, RoomFilter
+from api.schemas.chat import Action, DirectRoom, GroupRoom, PAGE_SIZE, ROOM_ID_PATTERN, RoomFilter, RoomMember
 from api.schemas.companions import MeetingPlace, MeetingPlaceDetail, MeetingPlaceUndecided
 from api.services.companion_chat import append_system_message
 from shared.db.session import service_db_session
@@ -426,6 +426,37 @@ async def room_access(db: AsyncSession, user_id: UUID, room_id: str) -> tuple[st
     if row.member_status != "joined":
         return row.status or "closed", "left" if row.member_status == "left" else "removed"
     return row.status, None if row.allowed else "blocked"
+
+
+async def list_members(db: AsyncSession, user_id: UUID, room_id: str) -> list[RoomMember]:
+    _, denied = await room_access(db, user_id, room_id)
+    if denied:
+        raise forbidden()
+
+    # Recheck access in the listing statement in case membership changed after room_access.
+    rows = (await db.execute(text("""
+        SELECT m.user_id, public.app_public_display_name(m.user_id) AS display_name,
+               COALESCE(r.owner_id = m.user_id, false) AS is_owner,
+               CASE
+                   WHEN m.user_id = me.id THEN NULL
+                   WHEN f.user_a IS NOT NULL THEN 'friends'
+                   WHEN q.from_user = me.id THEN 'pending_sent'
+                   WHEN q.to_user = me.id THEN 'pending_received'
+                   ELSE 'none'
+               END AS friendship_status
+        FROM public.chat_rooms r JOIN public.chat_members m USING (room_id)
+        CROSS JOIN (SELECT public.app_current_user() AS id) me
+        LEFT JOIN public.friendships f ON f.user_a = least(me.id, m.user_id)
+                                       AND f.user_b = greatest(me.id, m.user_id)
+        LEFT JOIN public.friend_requests q ON q.status = 'pending'
+             AND least(q.from_user, q.to_user) = least(me.id, m.user_id)
+             AND greatest(q.from_user, q.to_user) = greatest(me.id, m.user_id)
+        WHERE r.room_id = :room AND m.status = 'joined' AND public.app_chat_can_read(r.room_id)
+        ORDER BY is_owner DESC, m.joined_at NULLS LAST, m.user_id
+    """), {"room": room_id})).mappings().all()
+    if not rows:
+        raise forbidden()
+    return [RoomMember.model_validate(row) for row in rows]
 
 
 async def messages(
