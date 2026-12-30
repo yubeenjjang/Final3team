@@ -117,11 +117,12 @@ cp .env.example .env
 
 | 들어 있는 것 | 내용 |
 |---|---|
-| 스키마·마이그레이션 | DB032 시점 스냅샷(`db-backup-261203-1004-test.sql`). `./docker/start.sh` 실행 시 `nol-migrate`가 **`033`~`041` 마이그레이션을 자동 적용**함(격리 환경 검증 완료) |
-| 공공 데이터 | 축제 879건(화면 878건), 주변 시설 20,313건, 기존 `festival_tags` 305건, 축제 원문·출처·변경 기록 |
+| 스키마·마이그레이션 | **DB041 완료 스냅샷**(`db-backup-261230-1625-test.sql.gz`, 약 2.8 MB). `./docker/start.sh`가 파일명 시각이 가장 늦은 백업을 자동 선택해 복원함 |
+| 공공 데이터·추천 | 축제 897건, 주변 시설 20,313건, 최신 5유형·추천 태그(`festival_tags`) 4,790건, 축제 원문·출처·변경 기록 |
+| 팀 자체 RAG 데이터 | 팀 자체 작성 승인 RAG 문서 5건·청크 85건(임베딩 85/85 포함, `approved_by=NULL`) |
 | 시험 계정 3개 | `test1@example.com`·`test2@example.com`·`test3@example.com` / 비밀번호 `Noldaga2026!` / 닉네임 시험사용자1~3 |
-| 시험 활동 | 친구(1↔2, 1↔3), 1:1 채팅(1↔2), 서울빛초롱축제 동행 글(1이 작성, 3이 참여)과 단체 채팅, 찜 2개 |
-| 빠진 것 | 실제 회원·프로필·채팅·동행·친구·알림·신고·귀가 요청·TMAP 응답, **RAG 문서·임베딩(`rag_documents`·`rag_chunks` 0건), 트렌드(`festival_trends` 0건), DB037/041 이후 신규 5유형 분류 데이터** |
+| 시험 활동 | 친구(1↔2, 1↔3), 1:1 채팅(1↔2), 시험용 동행 모집글(1 작성·3 참여)과 단체 채팅, 찜 2개 |
+| 빠진 것 | 실제 회원·관리자·프로필·채팅·동행·친구·알림·신고·귀가 요청·TMAP 응답·운영 로그, `festival_trends`(0건), 재배포 제한 외부 RAG 문서 |
 
 - 실제 회원 데이터가 든 백업(`db-backup-YYMMDD-hhmm.sql`, `-test` 없음)은 **Git에 올리지 않습니다**. 꼭 필요하면 오현에게 비공개로 받아 `docker/backup/`에 넣고 `RESTORE_FILE=docker/backup/<파일> ./docker/start.sh`로 지정합니다. 이 파일은 다른 곳에 올리거나 공유하지 마세요.
 - 자동 복원은 파일 이름의 시각이 가장 늦은 백업을 고릅니다. 시험용 백업이 더 새것이면 시험용으로 복원됩니다.
@@ -256,6 +257,43 @@ docker volume rm nol-db           # DB 데이터 삭제 (되돌릴 수 없음)
 실시간 지역 혼잡 모드에는 CityData 공급원 설정과 `SEOUL_OPEN_API_KEY`가 필요합니다. CityData가 지연되면 API 쪽 3초 제한으로 관측을 얻지 못할 수 있습니다. `nol-api` 로그의 `nearby_diag`에서 `nearby_reason`을 확인하세요. 유효 관측 부족, 동일 관측 구역, 연결 검증 실패 등은 추천 보류 사유입니다. 위 과거 자료를 배치해도 실시간 관측을 대체하지 않습니다.
 
 시연 프로필은 `ROUTE_PROVIDER=real`, `CROWD_PROVIDER=real`, `KAKAO_ACCESS_WALK_ENABLED=true`와 팀에서 발급한 카카오·서울시 키가 필요합니다. TMAP 없이 검증하려면 `ROUTE_TMAP_DAILY_LIMIT=0`으로 설정하세요. `ROUTE_KAKAO_DAILY_LIMIT`, `ROUTE_KAKAO_LOCAL_DAILY_LIMIT`, `ROUTE_KAKAO_WALK_DAILY_LIMIT`, `CROWD_SEOUL_DAILY_LIMIT`은 로컬 상한이며 공급사 계정 잔여량은 별도로 확인합니다. `NOL_STATE_VOLUME`을 유지하면 로컬 사용 기록을 이어 쓸 수 있습니다.
+
+### GitHub Release로 혼잡 원본 데이터 받기 (공개 재배포 허용분)
+
+- **웹 다운로드**: [data-v2026.12.30 릴리스](https://github.com/yubeenjjang/Final3team/releases/tag/data-v2026.12.30)에서 `noldaga-data.tar.gz` 다운로드
+- **주의**: 이미 `~/work/noldaga-data` 폴더가 있다면 덮어쓰지 말고 먼저 백업하거나 다른 경로에 풀어 확인하세요.
+
+```bash
+# 1) 다운로드 (gh CLI 또는 curl 중 하나 선택)
+gh release download data-v2026.12.30 -R yubeenjjang/Final3team -p noldaga-data.tar.gz -D /tmp
+# 또는:
+# curl -fSL https://github.com/yubeenjjang/Final3team/releases/download/data-v2026.12.30/noldaga-data.tar.gz -o /tmp/noldaga-data.tar.gz
+
+# 2) 아카이브 SHA-256 검증
+echo "285ded38674b170828df552e2fdeab6a6507dec6fb1687cae8eb82abbc448fc9  /tmp/noldaga-data.tar.gz" | sha256sum -c -
+
+# 3) 기존 폴더가 없을 때만 압축 해제 및 내부 체크섬 확인
+test ! -e ~/work/noldaga-data && mkdir -p ~/work && tar -xzf /tmp/noldaga-data.tar.gz -C ~/work
+cd ~/work/noldaga-data && sha256sum -c SHA256SUMS
+```
+
+저장소 루트 `.env`에 아래 경로를 추가합니다(`<사용자>`를 본인 WSL 계정명으로 변경):
+
+```env
+NOL_SDOT_CSV_DIR=/home/<사용자>/work/noldaga-data/open_data/step45
+NOL_SDOT_LOCATION_DIR=/home/<사용자>/work/noldaga-data/sdot_source
+NOL_ROAD_SOURCE_DIR=/home/<사용자>/work/noldaga-data/road_source
+ROUTE_ROAD_SOURCE_DIR=/app/noldaga-data/road_source
+ROUTE_TOPIS_ROAD_DATA_DIR=/app/noldaga-data/road_source
+```
+
+- **이 패키지만으로 가능한 기능**: S-DoT 과거 유동인구 비교·보행 보조 근거, 9호선 2026 혼잡도 우선 참조, BIS 버스 노선·승하차 시설 검증, TOPIS 도로 링크 참고.
+- **재배포 제한 자료(`250_ORGN_CT_*.zip`, `OA-22850`) 제외로 제한되는 기능**: 행정동·대도시권 거주지 기준 기점 수요(`ORGN_CT`) 보조 참고(기본 귀갓길 혼잡 적음 판정에는 필수가 아니며, 필요 시 팀 비공개 경로로 별도 인수인계).
+
+### 컴퓨터 초기화 전 별도 보관 자료
+
+- 개인/팀 외부 API 키 7종(`OPENAI_API_KEY`, `TMAP_APP_KEY`, `KAKAO_REST_API_KEY`, `NEXT_PUBLIC_KAKAO_JS_KEY`, `SEOUL_OPEN_API_KEY`, `SEOUL_SUBWAY_API_KEY`, `DATA_GO_KR_SERVICE_KEY`) 및 실제 운영 `.env`
+- 공개 재배포 제한 자료: `250_ORGN_CT_20261205~09.zip` (`OA-22850`), 외부 저작권 제한 RAG 원본 문서
 
 ### 기존 DB041에서 귀갓길 혼잡 기능 실행
 
