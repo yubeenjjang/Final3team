@@ -1,0 +1,168 @@
+{
+  "scope": "Preserved evidence only; no new execution or inferred missing timestamps/IDs",
+  "hash_normalization": "UTF-8 with LF newlines",
+  "source_sha256": {
+    "Docs/Step 5/evidence/w70/runs/r6_aws_34b0b313/f1_cross.json": "77c4ed6317867ea708a1f3cbf02c989cc20bc3a32dbf2f5a674ff498e7df5bfc",
+    "Docs/Step 4/evidence/auto-healing/w51/b1/runs/a1_pilot_unique_keys_4801.incident_events.json": "3bfc3d613ec93b7369888b7ea0f374703c9026a3f345966c5c47aabe11a9ca48",
+    "Docs/Step 4/evidence/auto-healing/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_plans.json": "261391dcbd139ae538eda1c723992fe5e7ccf6df1a707c60aa56074d9f86537a",
+    "Docs/Step 4/evidence/auto-healing/w51/b1/runs/a1_pilot_unique_keys_4801.recovery_attempts.json": "a5366ea0633b5abf2be853e7142d5fdc75d03da10c979c0fc9e663434e28acab",
+    "Docs/Step 4/evidence/auto-healing/w51/b1/runs/a1_pilot_unique_keys_4801.incident_outcomes.json": "1a374c49d3bc55369707a6d8505e11293f93b775e102a37160857e44cda099e2"
+  },
+  "f1": {
+    "record_key": "Docs/Step 5/evidence/w70/runs/r6_aws_34b0b313/f1_cross.json#/완주",
+    "reported_completion_seconds": 21,
+    "trial_id": null,
+    "absolute_trial_start": null,
+    "client_observed_end": null,
+    "missing_metadata_status": "QA confirmed not preserved: exact start/end and trial_id",
+    "measurement_basis": {
+      "source": "QA handoff after inspecting f1_cross.py; not independently re-run",
+      "clock": "QA computer",
+      "start": "Immediately after trial start request returned HTTP 202",
+      "end": "Completed first observed by status polling",
+      "poll_interval_seconds": 1,
+      "rounding": "Rounded to whole seconds",
+      "includes": [
+        "Preparation before fault injection",
+        "Polling interval"
+      ]
+    },
+    "qa_file_start": "2026-12-28T16:35:44+09:00",
+    "injected_at": "2026-12-28T07:36:00.466299+00:00",
+    "events": {
+      "detected": "2026-12-28T07:36:08.466779+00:00",
+      "diagnosis_recorded": "2026-12-28T07:36:08.466784+00:00",
+      "reserved": "2026-12-28T07:36:08.466792+00:00",
+      "applied": "2026-12-28T07:36:08.466794+00:00",
+      "validated": "2026-12-28T07:36:16.467334+00:00"
+    },
+    "released_at": "2026-12-28T07:36:16.467359+00:00",
+    "detection_to_validation_seconds": 8.000555,
+    "injection_to_release_seconds": 16.00106,
+    "first_sample_to_release_seconds": 20.0013,
+    "series": [
+      {
+        "at": "2026-12-28T07:35:56.466059+00:00",
+        "phase": "baseline",
+        "p95_ms": 65.2421279810369,
+        "db_p95_ms": 9.546339977532625
+      },
+      {
+        "at": "2026-12-28T07:36:00.466323+00:00",
+        "phase": "fault",
+        "p95_ms": 676.4853380154818,
+        "db_p95_ms": 534.5151220681146
+      },
+      {
+        "at": "2026-12-28T07:36:04.466548+00:00",
+        "phase": "fault",
+        "p95_ms": 616.663808003068,
+        "db_p95_ms": 529.3445290299132
+      },
+      {
+        "at": "2026-12-28T07:36:08.466800+00:00",
+        "phase": "after_action",
+        "p95_ms": 55.315250996500254,
+        "db_p95_ms": 529.0789200225845
+      },
+      {
+        "at": "2026-12-28T07:36:12.467073+00:00",
+        "phase": "after_action",
+        "p95_ms": 64.63941594120115,
+        "db_p95_ms": 8.48005001898855
+      }
+    ]
+  },
+  "m1_first_incident": {
+    "incident_id": "inc_01MA3FHPZ293PNFK2JXYEE1J0N",
+    "plan_id": "rp_01MA3FHVJP22WN8Z56214A47QY",
+    "attempt_id": "ra_01MA3FHVJP22WN8Z56214A47QZ",
+    "agent_run_id": "ar_01MA3FHVJAKHETW6P7XVEBSCK1",
+    "policy_verdict": "allowed",
+    "policy_version": "w48-v1",
+    "plan_created_at": "2026-12-18T02:26:30.611854+00:00",
+    "events": [
+      {
+        "occurred_at": "2026-12-18T02:26:25.890304+00:00",
+        "note": "detected",
+        "ref_id": null,
+        "to_status": "open"
+      },
+      {
+        "occurred_at": "2026-12-18T02:26:30.608529+00:00",
+        "note": "diagnosis_recorded",
+        "ref_id": "diag_01MA3FHVJFW8WVFAYYPGR93XDB",
+        "to_status": "diagnosing"
+      },
+      {
+        "occurred_at": "2026-12-18T02:26:30.615258+00:00",
+        "note": "reserved",
+        "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ",
+        "to_status": "recovering"
+      },
+      {
+        "occurred_at": "2026-12-18T02:26:30.624721+00:00",
+        "note": "claimed",
+        "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ",
+        "to_status": "recovering"
+      },
+      {
+        "occurred_at": "2026-12-18T02:26:30.62724+00:00",
+        "note": "applied",
+        "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ",
+        "to_status": "recovering"
+      },
+      {
+        "occurred_at": "2026-12-18T02:32:32.619259+00:00",
+        "note": "disabled",
+        "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ",
+        "to_status": "recovering"
+      },
+      {
+        "occurred_at": "2026-12-18T02:32:32.619259+00:00",
+        "note": "validated",
+        "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ",
+        "to_status": "validating"
+      },
+      {
+        "occurred_at": "2026-12-18T02:32:32.619259+00:00",
+        "note": "closed",
+        "ref_id": "ra_01MA3FHVJP22WN8Z56214A47QZ",
+        "to_status": "closed"
+      }
+    ],
+    "after_metrics": {
+      "errors": 0,
+      "p50_ms": 2569.508,
+      "p95_ms": 2585.185,
+      "timeouts": 0,
+      "error_rate": 0.200138,
+      "rejections": 581,
+      "r2_shed_rate": 0.200138,
+      "timeout_rate": 0.0,
+      "window_count": 33,
+      "evidence_refs": [],
+      "r2_shed_count": 581,
+      "r2_shed_known": true,
+      "accepted_count": 2322,
+      "rejection_rate": 0.200138,
+      "queue_depth_max": 19,
+      "assessment_state": "protection_effective",
+      "offered_requests": 2903,
+      "reference_source": "baseline",
+      "valid_route_rate": 0.799862,
+      "actual_error_rate": 0.0,
+      "non_r2_rejections": 0,
+      "validation_detail": "valid_route_rate_degraded",
+      "actual_failure_rate": 0.0,
+      "sustained_healthy_s": 0,
+      "non_r2_rejection_rate": 0.0,
+      "valid_completed_count": 2322,
+      "valid_completed_per_s": 7.036364
+    },
+    "validation_result": "no_effect",
+    "stop_reason": "time_limit",
+    "final_mode": "unresolved",
+    "mttr_s": null
+  }
+}
