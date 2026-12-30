@@ -1,0 +1,9 @@
+# 공개 서버(AWS) 컨테이너 설정값, 2026-12-30 저녁, 배포본 6fddfb9d(17:28 배포)
+# R06이 운영 서버에서 확인해 알려 준 값을 옮겨 적음. R04가 직접 출력한 원본이 아님.
+api APP_ENV=prod
+web APP_ENV=prod
+AUTH_PROVIDER=db
+ROUTE_DEMO_SCENARIOS=false
+ONSITE_DEMO_FESTIVAL_IDS=(빈 값)
+DB 마지막 적용 번호: 041
+RAG, Supervisor: 켜짐

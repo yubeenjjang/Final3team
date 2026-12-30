@@ -1,0 +1,142 @@
+{
+ "시험": "지도 주변 시설 2곳(시설 이름은 저장하지 않음)",
+ "일시": "2026-12-30 18:11~18:14",
+ "배포본": "6fddfb9d",
+ "결과": [
+  {
+   "지역": "BUSAN",
+   "응답": [
+    {
+     "상태": 200,
+     "경로": "facilities",
+     "분류": "subway_station,bus_stop,bike_zone",
+     "status": "ok",
+     "수": 3,
+     "categories_status": {
+      "subway_station": "ok",
+      "bus_stop": "unverified",
+      "bike_zone": "unverified"
+     }
+    },
+    {
+     "상태": 200,
+     "경로": "facilities",
+     "분류": "accommodation,attraction",
+     "status": "ok",
+     "수": 33,
+     "categories_status": {
+      "accommodation": "ok",
+      "attraction": "ok"
+     }
+    },
+    {
+     "상태": 200,
+     "경로": "facilities",
+     "분류": "toilet,parking,hospital,emergency",
+     "status": "ok",
+     "수": 20,
+     "categories_status": {
+      "toilet": "unverified",
+      "parking": "ok",
+      "hospital": "ok",
+      "emergency": "unverified"
+     }
+    }
+   ],
+   "화면": [
+    {
+     "탭": "교통(처음)",
+     "목록": 3,
+     "응답에 없는 이름": 0,
+     "거리 다름": 0,
+     "운영 중": 0,
+     "병상": 0
+    },
+    {
+     "탭": "숙소·관광",
+     "목록": 6,
+     "응답에 없는 이름": 0,
+     "거리 다름": 0,
+     "운영 중": 0,
+     "병상": 0
+    },
+    {
+     "탭": "편의·안전",
+     "목록": 6,
+     "응답에 없는 이름": 0,
+     "거리 다름": 0,
+     "운영 중": 0,
+     "병상": 0
+    }
+   ],
+   "응답 출처별 수": {
+    "subway_station / kakao_local": 3,
+    "accommodation / kakao_local": 20,
+    "attraction / kakao_local": 13,
+    "parking / kakao_local": 10,
+    "hospital / kakao_local": 10
+   }
+  },
+  {
+   "지역": "SEOUL",
+   "응답": [
+    {
+     "상태": 200,
+     "경로": "facilities",
+     "분류": "subway_station,bus_stop,bike_zone",
+     "status": "ok",
+     "수": 20,
+     "categories_status": {
+      "subway_station": "ok",
+      "bus_stop": "ok",
+      "bike_zone": "unverified"
+     }
+    },
+    {
+     "상태": 200,
+     "경로": "facilities",
+     "분류": "toilet,parking,hospital,emergency",
+     "status": "ok",
+     "수": 30,
+     "categories_status": {
+      "toilet": "ok",
+      "parking": "ok",
+      "hospital": "ok",
+      "emergency": "unverified"
+     }
+    }
+   ],
+   "화면": [
+    {
+     "탭": "교통(처음)",
+     "목록": 6,
+     "응답에 없는 이름": 0,
+     "거리 다름": 0,
+     "운영 중": 0,
+     "병상": 0
+    },
+    {
+     "탭": "편의·안전",
+     "목록": 6,
+     "응답에 없는 이름": 0,
+     "거리 다름": 0,
+     "운영 중": 0,
+     "병상": 0
+    }
+   ],
+   "응답 출처별 수": {
+    "subway_station / seoul_subway_station": 10,
+    "bus_stop / seoul_bus_stop": 10,
+    "hospital / kakao_local": 10,
+    "toilet / seoul_public_toilet": 10,
+    "parking / kakao_local": 10
+   }
+  }
+ ],
+ "병원 상세": "두 지역 모두 \"정보 출처: 카카오 장소 검색\", 응답 source kakao_local과 같음. 병상·운영 중 문구 없음",
+ "카카오 장소 호출": {
+  "이 시험": 18,
+  "시작 전": 190,
+  "끝난 뒤": 208
+ }
+}

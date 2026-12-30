@@ -1,0 +1,96 @@
+{
+ "시험": "공개 서버 챗봇 3문항(한 번씩, 재시도 없음)",
+ "일시": "2026-12-30 17:33",
+ "배포본": "6fddfb9d",
+ "TMAP 호출": 0,
+ "문항": {
+  "AT-02a": {
+   "질문": "해운대 빛축제 일정이랑 장소, 입장료 알려줘",
+   "고른 축제": null,
+   "이어진 대화": false,
+   "접수": 202,
+   "시각": "17:33:35",
+   "상태": "succeeded",
+   "초": 4.4,
+   "답": "공식 안내에 표시된 입장료는 무료입니다.\n개최 기간은 2026-11-28부터 2027-01-10까지입니다.\n공식 안내에 표시된 행사 장소는 구남로, 해운대해수욕장 일원입니다.",
+   "도구": [
+    {
+     "ok": true,
+     "tool": "search_festivals",
+     "error_code": null,
+     "completion_kind": null,
+     "route_request_id": null
+    }
+   ],
+   "경로 요청 있음": false,
+   "모의": false,
+   "근거": [
+    {
+     "title": "해운대 빛축제 공식 개최 안내",
+     "source_url": "https://www.haeundae.go.kr/tour/index.do?menuCd=DOM_000000309006000000",
+     "type": "festival_catalog"
+    }
+   ],
+   "오류": null
+  },
+  "AT-02b": {
+   "질문": "양평빙송어축제는 언제 어디서 하고 입장료는 얼마야?",
+   "고른 축제": null,
+   "이어진 대화": false,
+   "접수": 202,
+   "시각": "17:33:42",
+   "상태": "succeeded",
+   "초": 4.3,
+   "답": "공식 안내에 표시된 입장료는 유료입니다.\n개최 기간은 2026-12-05부터 2027-03-07까지입니다.\n공식 안내에 표시된 행사 장소는 봉상2리 일원입니다.",
+   "도구": [
+    {
+     "ok": true,
+     "tool": "search_festivals",
+     "error_code": null,
+     "completion_kind": null,
+     "route_request_id": null
+    }
+   ],
+   "경로 요청 있음": false,
+   "모의": false,
+   "근거": [
+    {
+     "title": "양평빙송어축제 공식 개최 안내",
+     "source_url": "https://soomyland.com/main/main.php",
+     "type": "festival_catalog"
+    }
+   ],
+   "오류": null
+  },
+  "AT-02c": {
+   "질문": "광화문 마켓은 언제 어디서 하고 입장료는 얼마야?",
+   "고른 축제": null,
+   "이어진 대화": false,
+   "접수": 202,
+   "시각": "17:33:48",
+   "상태": "succeeded",
+   "초": 4.3,
+   "답": "등록 정보 기준 개최 기간은 2026-12-11부터 2027-01-10까지입니다.\n수집 출처: 한국관광공사 · 한국관광공사 TourAPI\n원본 콘텐츠 번호: 3035607\n출처 안내 페이지(개별 행사 원문 아님): https://www.data.go.kr/data/15101578/openapi.do\n수집 확인 시각: 2026-12-30T06:50:05+09:00\n원본 갱신 시각: 2026-11-12T16:12:05+09:00\n일정은 변경될 수 있으므로 방문 전 주최 측의 최신 안내를 확인해 주세요.\n현재 확인된 공식 자료에서는 해당 정보를 확인하기 어렵습니다.",
+   "도구": [
+    {
+     "ok": true,
+     "tool": "search_festivals",
+     "error_code": null,
+     "completion_kind": null,
+     "route_request_id": null
+    }
+   ],
+   "경로 요청 있음": false,
+   "모의": false,
+   "근거": [
+    {
+     "title": "광화문 마켓 등록 일정 · 한국관광공사 TourAPI",
+     "publisher": "한국관광공사",
+     "source_url": "https://www.data.go.kr/data/15101578/openapi.do",
+     "type": "festival_catalog"
+    }
+   ],
+   "오류": null
+  }
+ }
+}
