@@ -37,6 +37,7 @@ export type NoticeResponse = components["schemas"]["NoticeResponse"];
 export interface TransitArrival {
   line: string;
   direction?: string | null;
+  heading?: string | null;
   eta_s?: number | null;
   message?: string | null;
   remaining_stops?: number | null;

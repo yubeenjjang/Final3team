@@ -96,6 +96,7 @@ async function listLegacyCompanionFeed(
           festival_name: task.festival.name,
           festival_image_url: task.festival.image_url,
           festival_thumbnail_url: task.festival.thumbnail_url,
+          festival_image_credit: task.festival.image_credit,
           festival_venue_name: task.festival.venue_name,
           festival_region_code: task.festival.region_code,
         });

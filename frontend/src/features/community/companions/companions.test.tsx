@@ -284,7 +284,7 @@ describe("Companions screens", () => {
           );
         }
         return Response.json({
-          items: [{ ...sampleFeedPost, festival_image_url: "/companion-original.jpg", festival_thumbnail_url: "/companion-thumb.jpg" }],
+          items: [{ ...sampleFeedPost, festival_image_url: "/companion-original.jpg", festival_thumbnail_url: "/companion-thumb.jpg", festival_image_credit: " 한국관광공사 " }],
           total: 1, page: 1, page_size: 50,
         });
       }
@@ -302,13 +302,16 @@ describe("Companions screens", () => {
     });
     expect(screen.getByRole("button", { name: "전체" })).toBeInTheDocument();
 
+    expect(screen.getByText("사진 출처: 한국관광공사")).toBeInTheDocument();
     const original = screen.getByAltText(sampleFestival.name);
     expect(new URL(original.getAttribute("src")!, window.location.href).pathname).toBe("/companion-original.jpg");
     fireEvent.error(original);
     const thumbnail = screen.getByAltText(sampleFestival.name);
     expect(new URL(thumbnail.getAttribute("src")!, window.location.href).pathname).toBe("/companion-thumb.jpg");
+    expect(screen.getByText("사진 출처: 한국관광공사")).toBeInTheDocument();
     fireEvent.error(thumbnail);
     expect(screen.getByText("이미지 준비 중")).toBeInTheDocument();
+    expect(screen.queryByText("사진 출처: 한국관광공사")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "정원 마감" }));
     await waitFor(() => {
@@ -371,7 +374,10 @@ describe("Companions screens", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
-        return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 });
+        return Response.json({
+          items: [{ ...sampleFestival, thumbnail_url: "/legacy-credit.jpg", image_credit: "관리자 등록" }],
+          total: 1, page: 1, page_size: 100,
+        });
       }
       if (url.pathname.endsWith("/api/v1/companion-posts")) {
         return Response.json(
@@ -391,6 +397,8 @@ describe("Companions screens", () => {
     await waitFor(() => {
       expect(screen.getByText("불꽃놀이 같이 보고 사진 찍어요!")).toBeInTheDocument();
     });
+    expect(screen.getByAltText(sampleFestival.name)).toBeInTheDocument();
+    expect(screen.getByText("사진 출처: 관리자 등록")).toBeInTheDocument();
     expect(screen.queryByText("지원하지 않는 요청 방식입니다.")).not.toBeInTheDocument();
     expect(screen.getByLabelText("지역")).toBeInTheDocument();
     expect(screen.getByLabelText("기간")).toBeInTheDocument();

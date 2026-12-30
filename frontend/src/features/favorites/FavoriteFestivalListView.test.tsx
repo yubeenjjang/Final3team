@@ -21,6 +21,7 @@ const saved = {
   festival_id: "fst_saved",
   name: "찜한 빛축제",
   thumbnail_url: "/saved-thumb.png",
+  image_credit: "한국관광공사",
   saved_at: "2026-12-01T00:00:00Z",
 };
 const detail = {
@@ -74,13 +75,17 @@ describe("FavoriteFestivalListView", () => {
     expect(card).toHaveTextContent("서울 · 청계천");
     const image = within(card).getByRole("img", { name: saved.name });
     expect(new URL(image.getAttribute("src")!, "http://localhost").pathname).toBe("/saved-original.png");
+    expect(within(card).getByText("사진 출처: 한국관광공사")).toBeInTheDocument();
     const button = await screen.findByRole("button", { name: "찜 해제" });
     fireEvent.click(button);
     await waitFor(() => expect(removeFavorite).toHaveBeenCalledWith(saved.festival_id));
   });
 
   it("keeps saved festivals accessible when one detail request fails", async () => {
-    const unavailable = { ...saved, festival_id: "fst_unavailable", name: "상세 조회 실패 축제" };
+    const unavailable = {
+      ...saved, festival_id: "fst_unavailable", name: "상세 조회 실패 축제",
+      image_url: "/fallback-original.png", thumbnail_url: null, image_credit: "관리자 등록",
+    };
     vi.mocked(listFavorites).mockResolvedValue({ items: [saved, unavailable], total: 2, page: 1, page_size: 100 });
     vi.mocked(getFestivalDetail).mockImplementation(async (id) => {
       if (id === unavailable.festival_id) throw new Error("mock detail failure");
@@ -90,7 +95,13 @@ describe("FavoriteFestivalListView", () => {
     expect(await screen.findByTestId("festival-card-fst_saved")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /상세 조회 실패 축제/ })).toHaveAttribute("href", "/festivals/fst_unavailable");
     expect(screen.getByText("상세 정보를 불러오지 못했어요. 상세 화면에서 확인해 주세요.")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: unavailable.name })).toHaveClass("festival-card-image");
+    const fallback = screen.getByRole("link", { name: /상세 조회 실패 축제/ });
+    const image = within(fallback).getByRole("img", { name: unavailable.name });
+    expect(new URL(image.getAttribute("src")!, "http://localhost").pathname).toBe("/fallback-original.png");
+    expect(within(fallback).getByText("사진 출처: 관리자 등록")).toBeInTheDocument();
+    fireEvent.error(image);
+    expect(within(fallback).getByText("이미지 준비 중")).toBeInTheDocument();
+    expect(within(fallback).queryByText("사진 출처: 관리자 등록")).not.toBeInTheDocument();
   });
 
   it("offers retry when the favorites request fails and then restores the list", async () => {
