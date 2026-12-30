@@ -13,9 +13,11 @@ from api.jobs.assistant_runner import AgentResult, Evidence, FestivalEditionEvid
 # Only structured fields with a defined meaning can answer factual questions here.
 EDITION_FIELDS = {
     "fee": r"입장\s*(?:료|비|요금)|관람\s*(?:료|비|요금)|무료|유료|돈\s*(?:내|들)",
-    "dates": r"개최\s*(?:기간|일정)|언제.{0,10}(?:열|시작|끝|개최)|(?:시작|종료|마감)\s*(?:일자|날짜)",
+    "dates": (r"개최\s*기간|일정|언제.{0,10}(?:열|시작|끝|개최)|"
+              r"언제\s*(?:어디(?:에서|서)\s*)?(?:하(?:고|는지|나요|죠|니|지)|해(?:요)?(?=$|[\s,.!?]))|"
+              r"(?:시작|종료|마감)\s*(?:일자|날짜)"),
     "round": r"개최\s*회차|몇\s*회",
-    "venue": (r"어디서\s*(?:열|해|개최)|장소|주소|"
+    "venue": (r"어디(?:에서|서)\s*(?:열|해|하(?:고|는지|나요|죠|니|지)|개최)|장소|주소|"
               r"(?:축제|행사)장(?:은|는|이|가)?\s*어디(?:야|예요|에요|인가요|에\s*있(?:어|어요|나요))"),
 }
 EDITION_POLICY = re.compile(
