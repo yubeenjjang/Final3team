@@ -109,7 +109,7 @@ NOL_RESTORE=0 ./docker/start.sh                                         # 비어
 - 복원할 때 백업 안의 관리자 계정(`postgres`) 줄은 뺍니다 → 관리자 비밀번호는 `.env`의 `POSTGRES_PASSWORD` 그대로. 앱·서비스 계정 비밀번호는 이어서 `nol-role-passwords`가 `.env` 값으로 맞춥니다.
 - 백업 안의 DB 이름이 `.env`의 `DB_NAME`(기본 `noldaga`)과 같아야 합니다.
 - 실제 데이터 백업에는 회원·채팅과 계정 비밀번호 해시가 들어 있습니다. **Git에 올리지 않고**(`docker/.gitignore`), 팀원에게는 비공개 경로로만 전달합니다.
-- Git에 올리는 것은 **시험용 백업 `db-backup-YYMMDD-hhmm-test.sql`**(이름 끝 `-test`)뿐입니다. 현재 포함된 `db-backup-261203-1004-test.sql`은 DB032 시점이며 `./docker/start.sh` 시 `033`~`041` 마이그레이션이 자동 적용됩니다(RAG 문서·임베딩, 트렌드, DB037/041 신규 5유형 데이터는 미포함). 만드는 법: 실제 백업을 따로 띄운 DB에 복원 → 회원 관련 표(users·profiles·chat_*·companion_*·friend*·favorites·notifications·reports·route_requests·route_results 등)를 비움 → API로 시험 계정(`test1~3@example.com`)과 친구·채팅·동행을 만듦 → `refresh_tokens` 삭제 → `pg_dumpall`에서 `ALTER ROLE ... PASSWORD` 값 제거 → 원래 이메일·닉네임·채팅 문장이 남지 않았는지 검사 → 새 DB에 복원해 로그인 확인.
+- Git에 올리는 것은 **시험용 백업 `db-backup-YYMMDD-hhmm-test.sql(.gz)`**(이름 끝 `-test`)뿐입니다. 최신 시험용 백업 `db-backup-261230-1625-test.sql.gz`(약 2.8 MB)는 DB041 완료 스냅샷으로 축제 897건·시설 20,313건·5유형 태그 4,790건·팀 자체 승인 RAG 5문서/85청크·시험 계정 3개 및 최소 시험 활동(친구·1:1/단체 채팅·동행·찜)을 포함하며 `./docker/start.sh`가 자동으로 최신 파일을 선택해 복원합니다. 혼잡 원본 데이터 패키지는 GitHub Release `data-v2026.12.30`을 참고하세요(`Docs/RUN-LOCAL.md` 8절). 만드는 법: 실제 백업을 따로 띄운 DB에 복원 → 회원 관련 표(users·profiles·chat_*·companion_*·friend*·favorites·notifications·reports·route_requests·route_results 등)를 비움 → API로 시험 계정(`test1~3@example.com`)과 친구·채팅·동행을 만듦 → `refresh_tokens` 삭제 → `pg_dumpall`에서 `ALTER ROLE ... PASSWORD` 값 제거 → 원래 이메일·닉네임·채팅 문장이 남지 않았는지 검사 → 새 DB에 복원해 로그인 확인.
 - 이미 데이터가 있는 DB를 백업으로 되돌리려면 자동 복원이 아니라 직접 해야 합니다(되돌릴 수 없는 작업이라 스크립트가 하지 않음).
 
 ## 컨테이너
