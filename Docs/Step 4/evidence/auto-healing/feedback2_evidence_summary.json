@@ -14,6 +14,19 @@
     "trial_id": null,
     "absolute_trial_start": null,
     "client_observed_end": null,
+    "missing_metadata_status": "QA confirmed not preserved: exact start/end and trial_id",
+    "measurement_basis": {
+      "source": "QA handoff after inspecting f1_cross.py; not independently re-run",
+      "clock": "QA computer",
+      "start": "Immediately after trial start request returned HTTP 202",
+      "end": "Completed first observed by status polling",
+      "poll_interval_seconds": 1,
+      "rounding": "Rounded to whole seconds",
+      "includes": [
+        "Preparation before fault injection",
+        "Polling interval"
+      ]
+    },
     "qa_file_start": "2026-12-28T16:35:44+09:00",
     "injected_at": "2026-12-28T07:36:00.466299+00:00",
     "events": {
