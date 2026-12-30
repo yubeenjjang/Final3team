@@ -38,6 +38,7 @@ import {
 import { dday, formatFestivalPeriod } from "../explore/dday";
 import { getRegionLabel } from "../explore/regions";
 import { LiveInfoSection } from "../live-info/LiveInfoSection";
+import { scrollToHash } from "../onsite/shared/hashScroll";
 import { getFestivalDetail, type FestivalDetail } from "./api";
 import { FestivalFreshness } from "./FestivalFreshness";
 
@@ -101,6 +102,8 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
           return;
         }
         setFestival(detail);
+        // 현장 모드의 "화장실 찾기"로 왔으면 화장실을 바로 보여 준다.
+        if (window.location.hash === "#nearby") setNearbyItemId("restroom");
       } catch (error) {
         if (!active || (error instanceof Error && error.name === "AbortError")) {
           return;
@@ -128,6 +131,12 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
       controller.abort();
     };
   }, [festivalId, reloadTick]);
+
+  // 현장 모드에서 #live-info·#live-weather·#nearby로 오면 그 칸까지 내려간다.
+  useEffect(() => {
+    if (loading || !festival) return;
+    return scrollToHash(window.location.hash);
+  }, [loading, festival]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -326,6 +335,18 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
           </div>
         </div>
         {showHeroImage && <FestivalImageCredit credit={festival.image_copyright?.credit ?? festival.image_credit} />}
+        {festival.event_status === "ongoing" ? (
+          <Link
+            href={`/festivals/${encodeURIComponent(festival.festival_id)}/live`}
+            className="flex min-h-14 items-center justify-between gap-3 rounded-card-lg border border-brand/40 bg-brand-soft px-4 py-3 text-ink"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-black">현장 모드 열기</span>
+              <span className="mt-0.5 block text-[11px] font-medium text-muted">빙고, 전광판, 화장실, 귀가 경로를 한곳에서</span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+          </Link>
+        ) : null}
         {festival.overview ? <p className="text-sm leading-relaxed text-muted">{festival.overview}</p> : null}
         <FestivalFreshness lastSyncedAt={festival.last_synced_at} />
       </section>
