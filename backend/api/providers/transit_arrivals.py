@@ -117,6 +117,7 @@ def _subway_train(row: dict[str, Any]) -> SubwayTrain:
     return SubwayTrain(
         arrival=TransitArrival(
             line=str(row["subwayId"]), direction=_string(row["updnLine"]),
+            heading=heading or None,
             eta_s=_integer(row["barvlDt"]), message=_message(row["arvlMsg2"]),
             is_last=last_service_flag(row.get("lstcarAt")),
         ),

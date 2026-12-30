@@ -54,7 +54,7 @@ def postgres_account(client, monkeypatch):
                     db.execute(text(f"DELETE FROM public.{table} WHERE {column} = ANY(CAST(:uids AS uuid[]))"),
                                fixture)
                 for table, column in (
-                    ("assistant_runs", "run_id"), ("chat_members", "room_id"),
+                    ("reports", "report_id"), ("assistant_runs", "run_id"), ("chat_members", "room_id"),
                     ("companion_applications", "application_id"), ("companion_posts", "post_id"),
                     ("chat_rooms", "room_id"), ("friend_requests", "request_id"),
                     ("festivals", "festival_id"),
@@ -357,3 +357,100 @@ def test_account_routes_and_withdrawal_with_postgres_rls(client, postgres_accoun
             SELECT message, answer, result, purged_at IS NOT NULL FROM public.assistant_runs WHERE run_id = :run
         """), ids).one() == (None, None, None, True)
         assert db.scalar(text("SELECT message FROM public.assistant_runs WHERE run_id = :other_run"), ids) == "다른 질문"
+
+
+def test_withdrawal_clears_all_authored_post_memos(client, postgres_account, monkeypatch):
+    engine, key, uids = postgres_account
+    mine, author, _ = register_and_login(client, "a" + key)
+    _, other, _ = register_and_login(client, "b" + key)
+    admin, moderator, _ = register_and_login(client, "c" + key)
+    uids.extend(map(UUID, (author, other, moderator)))
+    festival = f"fst_{key}"
+    report_id = f"rpt_{key}"
+    post_ids = {name: f"cpo_{key}{name}" for name in ("open", "full", "ended", "cancelled", "hidden", "other")}
+    with engine.begin() as db:
+        db.execute(text("""
+            INSERT INTO public.festivals
+                (festival_id, title, region_code, category, source_class_level2, review_status, published_at)
+            VALUES (:festival, '축제', 'SEOUL', 'festival', 'EV01', 'approved', now())
+        """), {"festival": festival})
+        db.execute(text("UPDATE public.profiles SET role = 'admin' WHERE user_id = :admin"), {"admin": moderator})
+        for name, post_id in post_ids.items():
+            status = {"hidden": "ended", "other": "open"}.get(name, name)
+            params = {
+                "post": post_id, "room": f"crm_{key}{name}", "festival": festival, "status": status,
+                "author": other if name == "other" else author, "admin": moderator, "hidden": name == "hidden",
+                "finished": status in {"ended", "cancelled"}, "capacity": 1 if name == "full" else 2,
+                "count": 0 if status == "open" else 1, "memo": f"메모 {name}",
+            }
+            db.execute(text("""
+                INSERT INTO public.chat_rooms (room_id, room_type, owner_id, status, read_only_at)
+                VALUES (:room, 'companion', :author, CASE WHEN :finished THEN 'read_only' ELSE 'active' END,
+                        CASE WHEN :finished THEN now() - interval '1 hour' END)
+            """), params)
+            db.execute(text("""
+                INSERT INTO public.companion_posts
+                    (post_id, festival_id, author_id, room_id, meet_at, status, capacity, approved_count, memo,
+                     ended_at, hidden_at, hidden_by)
+                VALUES (:post, :festival, :author, :room, now() + interval '1 hour', :status, :capacity, :count, :memo,
+                        CASE WHEN :finished THEN now() - interval '1 hour' END,
+                        CASE WHEN :hidden THEN now() END, CASE WHEN :hidden THEN CAST(:admin AS uuid) END)
+            """), params)
+        db.execute(text("""
+            INSERT INTO public.reports (report_id, reporter_id, target_type, target_id, reason)
+            VALUES (:report, :reporter, 'companion_post', :post, 'privacy')
+        """), {"report": report_id, "reporter": other, "post": post_ids["hidden"]})
+
+    def snapshot():
+        with engine.connect() as db:
+            rows = db.execute(text("""
+                SELECT post_id, to_jsonb(p) AS data FROM public.companion_posts p WHERE festival_id = :festival
+            """), {"festival": festival})
+            return {row.post_id: row.data for row in rows}
+
+    def public_posts(status):
+        response = client.get(f"/api/v1/festivals/{festival}/companion-posts", params={"status": status})
+        assert response.status_code == 200
+        return {row["post_id"]: row["memo"] for row in response.json()["items"]}
+
+    before = snapshot()
+    assert public_posts("ended") == {post_ids["ended"]: "메모 ended"}
+    assert public_posts("cancelled") == {post_ids["cancelled"]: "메모 cancelled"}
+
+    def fail_purge(*_):
+        raise RuntimeError("Synthetic transaction failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(account_deletion, "_purge_assistant_content", fail_purge)
+        assert client.request("DELETE", ME, headers=mine, json={"password": PASSWORD}).status_code == 500
+    assert snapshot() == before
+
+    assert client.request("DELETE", ME, headers=mine, json={"password": PASSWORD}).status_code == 204
+    assert public_posts("ended") == {post_ids["ended"]: None}
+    assert public_posts("cancelled") == {post_ids[name]: None for name in ("open", "full", "cancelled")}
+    assert public_posts("open") == {post_ids["other"]: "메모 other"}
+
+    after = snapshot()
+    assert set(after) == set(before)
+    for name, post_id in post_ids.items():
+        expected = before[post_id].copy()
+        if name != "other":
+            expected["memo"] = None
+        if name in {"open", "full"}:
+            assert after[post_id]["ended_at"] is not None
+            expected.update(status="cancelled", ended_at=after[post_id]["ended_at"])
+        assert after[post_id] == expected
+
+    detail = client.get("/api/v1/admin/reports", headers=admin, params={"report_id": report_id})
+    assert detail.status_code == 200
+    post = detail.json()["companion_post"]
+    assert post["post_id"] == post_ids["hidden"] and post["hidden"] and post["memo"] is None
+    management = client.get("/api/v1/admin/companions", headers=admin, params={"q": post_ids["hidden"]})
+    assert management.status_code == 200
+    item, = management.json()["items"]
+    assert item["post_id"] == post_ids["hidden"] and item["memo"] is None
+
+    # DELETE already called purge_account once. Re-running after commit must be idempotent.
+    with sessions.service_db_session() as db:
+        account_deletion.purge_account(db, UUID(author))
+    assert snapshot() == after
