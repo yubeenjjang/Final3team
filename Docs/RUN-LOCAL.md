@@ -153,7 +153,7 @@ nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
 ### 선택 구성 별도 실행 (Auto-Healing · F-1 격리 시험 · 호스트 리소스 모니터링)
 
 기본 `./docker/start.sh`에는 아래 선택 구성이 포함되지 않으므로 필요할 때 별도로 기동합니다.
-(로컬 기본 실행에서는 `APP_ENV=local`이므로 `nol-scheduler`의 외부 수집 작업 4종이 자동 비활성화됩니다. `SCHEDULER_EXTERNAL_JOBS_ENABLED=true`로 명시한 경우에만 외부 수집이 실행됩니다.)
+(로컬 기본 실행에서는 `APP_ENV=local`이므로 `nol-scheduler`의 외부 수집 작업 3종이 자동 비활성화됩니다. `SCHEDULER_EXTERNAL_JOBS_ENABLED=true`로 명시한 경우에만 외부 수집이 실행됩니다.)
 
 ```bash
 # 1) Auto-Healing 워커 (healing 프로필)
@@ -161,7 +161,7 @@ docker compose -p nol --env-file .env -f docker/compose/compose.yaml \
   --profile healing up -d healing-worker
 
 # 2) 로컬 모의 복구 시험 조건:
-#    - DB041 시험 계정은 모두 일반 사용자(user)이므로 별도 관리자(admin/operator) 계정이 필요합니다.
+#    - DB041 시험 계정은 모두 일반 사용자(user)이므로 별도 관리자(admin) 계정이 필요합니다.
 #    - .env에 APP_ENV=local, HEALING_LAB_ENABLED=true, ROUTE_PROVIDER=mock (Compose 내부 DB_HOST=db) 설정 필요.
 
 # 3) 운영 격리 F-1 제어 스택 (APP_ENV=prod + HEALING_WORKER_TRIAL_TOKEN, HEALING_TRIAL_DB_* 설정 시 활성화)
@@ -288,9 +288,9 @@ cd ~/work/noldaga-data && sha256sum -c SHA256SUMS
 NOL_SDOT_CSV_DIR=/home/<사용자>/work/noldaga-data/open_data/step45
 ```
 
-- **이 패키지만으로 가능한 기능**: S-DoT 과거 유동인구 비교·보행 보조 근거, 9호선 2026 혼잡도 우선 참조.
+- **이 패키지만으로 가능한 기능**: 9호선 2026 혼잡도 우선 참조, S-DoT 주간 유동인구 원본 적재. (단, **S-DoT CSV 5개만으로는 보행 보조 근거를 재현할 수 없으며, 센서 위치 XLSX(`seoul_sdot_sensor_locations_2025-11-13.xlsx`)가 추가로 필요**합니다.)
 - **제외된 자료 및 제한되는 기능**:
-  - S-DoT 센서 위치 XLSX([OA-22832](https://data.seoul.go.kr/dataList/OA-22832/S/1/datasetView.do)), BIS 4종([서울시 버스운행정보](https://data.seoul.go.kr/dataList/19/literacyView.do)), TOPIS 도로 링크 3종([OA-15060](https://data.seoul.go.kr/dataList/OA-15060/F/1/datasetView.do), [OA-15061](https://data.seoul.go.kr/dataList/OA-15061/S/1/datasetView.do)): 개별 배포본·변환 이력 미입증으로 공개 패키지에서 제외(필요 시 공식 페이지에서 직접 다운로드 후 `NOL_SDOT_LOCATION_DIR`·`NOL_ROAD_SOURCE_DIR`·`ROUTE_ROAD_SOURCE_DIR` 설정).
+  - S-DoT 센서 위치 XLSX([OA-22832](https://data.seoul.go.kr/dataList/OA-22832/S/1/datasetView.do)), BIS 4종([서울시 버스운행정보](https://data.seoul.go.kr/dataList/19/literacyView.do)), TOPIS 도로 링크 3종([OA-15060](https://data.seoul.go.kr/dataList/OA-15060/F/1/datasetView.do), [OA-15061](https://data.seoul.go.kr/dataList/OA-15061/S/1/datasetView.do)): 개별 배포본·변환 이력 미입증으로 공개 패키지에서 제외했습니다. 공식 원본 확보 및 이용 권한 확인 후 `NOL_SDOT_LOCATION_DIR`·`NOL_ROAD_SOURCE_DIR`·`ROUTE_ROAD_SOURCE_DIR`에 별도 배치하세요.
   - `250_ORGN_CT_*.zip`(`OA-22850`): 서울특별시·KT 공동 권리·재배포 제한으로 제외(행정동 기점 수요 보조 참고 제한).
 
 ### 컴퓨터 초기화 전 별도 보관 자료

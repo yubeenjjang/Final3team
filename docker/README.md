@@ -69,7 +69,7 @@ API 키(TMAP·카카오·서울시·공공데이터·OpenAI 등)가 비어 있�
 docker compose -p nol --env-file .env -f docker/compose/compose.yaml \
   --profile healing up -d healing-worker
 
-# F-1 격리 시험 환경 기동 (.env에 HEALING_WORKER_TRIAL_TOKEN, HEALING_TRIAL_DB_* 필요)
+# F-1 격리 시험 환경 기동 (APP_ENV=prod + 제어 URL·토큰 HEALING_WORKER_TRIAL_URL/TOKEN, HEALING_TRIAL_DB_* 필요)
 docker compose -p nol --env-file .env \
   -f docker/compose/compose.yaml -f docker/compose/compose.worker-trial.yaml \
   up -d
