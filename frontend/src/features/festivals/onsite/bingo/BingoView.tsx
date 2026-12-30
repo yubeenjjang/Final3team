@@ -16,6 +16,7 @@ import { BestCellPicker } from "./BestCellPicker";
 import { clearBestCell, loadBestCell, saveBestCell } from "./bestCell";
 import { CENTER_CELL, cellsInCompletedLines, fourCutHref } from "./bingoLines";
 import { FestivalDayCard } from "./FestivalDayCard";
+import { UncheckSheet } from "./UncheckSheet";
 
 const ROOM_POLL_MS = 4000;
 /** 마감된 동행 판: 만든 사람이 다시 열었는지만 가끔 확인한다. */
@@ -39,6 +40,8 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
   const [firstLine, setFirstLine] = useState(false);
   const [reopened, setReopened] = useState(false);
   const [picking, setPicking] = useState(false);
+  /** 체크를 풀지 묻는 중인 칸 번호 */
+  const [unchecking, setUnchecking] = useState<number | null>(null);
   /** 최고의 한 칸. undefined는 아직 안 고름, null은 고르지 않기로 함 */
   const [best, setBest] = useState<number | null | undefined>(undefined);
   const [rooms, setRooms] = useState<ChatRoomItem[]>([]);
@@ -199,6 +202,8 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
   const showPicker = complete && picking;
   const bestCell = board?.cells.find((cell) => cell.no === best) ?? null;
 
+  const uncheckCell = board?.cells.find((cell) => cell.no === unchecking && cell.marked) ?? null;
+
   const closes = Boolean(board?.is_owner && board.status === "active");
   const closeNote = !closes ? undefined
     : board?.can_reopen ? "카드를 받은 뒤에도 오늘 안에는 고칠 수 있어요."
@@ -316,7 +321,7 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
                   aria-pressed={cell.marked}
                   aria-label={`${cell.label}${cell.marked ? " 완료" : ""}`}
                   disabled={center || busy || board.status !== "active"}
-                  onClick={() => void toggle(cell.no, cell.marked)}
+                  onClick={() => (cell.marked ? setUnchecking(cell.no) : void toggle(cell.no, false))}
                   className={`flex min-h-[104px] flex-col justify-between rounded-card p-3 text-left transition ${
                     cell.marked
                       ? `${inLine ? "bg-brand" : "bg-ink"} text-surface`
@@ -332,6 +337,16 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
               );
             })}
           </div>
+          {uncheckCell ? (
+            <UncheckSheet
+              label={uncheckCell.label}
+              onKeep={() => setUnchecking(null)}
+              onUncheck={() => {
+                setUnchecking(null);
+                void toggle(uncheckCell.no, true);
+              }}
+            />
+          ) : null}
           {board.room_id ? (
             <p className="text-xs text-muted">칸을 채우면 동행 채팅방에 알림이 올라가요.</p>
           ) : null}

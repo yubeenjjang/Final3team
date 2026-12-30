@@ -379,8 +379,9 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
 
         {/* 날씨 카드 (A09) */}
         <article
+          id="live-weather"
           data-testid="live-info-weather"
-          className="rounded-card border border-line-light bg-surface p-3.5 shadow-sm"
+          className="scroll-mt-20 rounded-card border border-line-light bg-surface p-3.5 shadow-sm"
         >
           <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-ink">
             <CloudSun className="h-4 w-4 text-brand" aria-hidden="true" />

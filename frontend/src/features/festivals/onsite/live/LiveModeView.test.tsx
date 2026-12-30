@@ -56,6 +56,8 @@ describe("현장 모드", () => {
     expect(screen.getByRole("link", { name: /동행 채팅방/ })).toHaveTextContent("새 메시지 3");
     await waitFor(() => expect(screen.getByRole("link", { name: /주변 혼잡/ })).toHaveTextContent("보통"));
     expect(screen.getByRole("link", { name: /날씨/ })).toHaveTextContent("3°");
+    expect(screen.getByRole("link", { name: /주변 혼잡/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}#live-info`);
+    expect(screen.getByRole("link", { name: /날씨/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}#live-weather`);
     expect(screen.getByRole("link", { name: /화장실/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}#nearby`);
     expect(screen.getByRole("link", { name: /귀가 경로 보기/ }))
       .toHaveAttribute("href", `/routes/return?direction=return&festivalId=${FESTIVAL}`);
@@ -84,6 +86,17 @@ describe("현장 모드", () => {
       new ApiError({ status: 401, code: "UNAUTHORIZED", message: "로그인", requestId: "req_test", retryable: false }));
     render(<LiveModeView festivalId={FESTIVAL} />);
     expect(await screen.findByText("로그인하면 미션 9칸을 채울 수 있어요")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["active", "빙고판 보기"],
+    ["closed", "오늘의 카드 보기"],
+  ] as const)("9칸을 채우면 숨은 네컷으로 잇고 판으로 가는 길도 남긴다 (%s)", async (status, label) => {
+    vi.mocked(getMyBingo).mockResolvedValueOnce({ boards: [board({ status, cells: marked([0, 1, 2, 3, 4, 5, 6, 7, 8]), done: 9, lines: 8 })] });
+    render(<LiveModeView festivalId={FESTIVAL} />);
+    expect(await screen.findByRole("link", { name: /숨은 네컷이 열렸어요/ }))
+      .toHaveAttribute("href", `/festivals/${FESTIVAL}/frame?board=bgb_000000000001`);
+    expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", `/festivals/${FESTIVAL}/bingo?board=bgb_000000000001`);
   });
 
   it("이 축제의 동행 방이 없으면 채팅방 타일을 숨긴다", async () => {

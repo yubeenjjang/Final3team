@@ -58,6 +58,25 @@ beforeEach(() => {
   vi.mocked(listFestivals).mockResolvedValue({ items: [festival("fst_000003", "등불 축제")] } as never);
 });
 
+describe("채운 칸 다시 누르기", () => {
+  it("바로 풀지 않고 물어보고, 그대로 두면 서버를 부르지 않는다", async () => {
+    vi.mocked(getBingo).mockResolvedValue(boardWith([0, 4]));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "대표 먹거리 먹기 완료" }));
+    expect(screen.getByRole("dialog", { name: "이 칸의 체크를 풀까요?" })).toHaveTextContent("대표 먹거리 먹기");
+    expect(screen.getByRole("button", { name: "그대로 두기" })).toHaveFocus();
+    click("그대로 두기");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(setBingoCell).not.toHaveBeenCalled();
+
+    vi.mocked(setBingoCell).mockResolvedValueOnce(boardWith([4]));
+    click("대표 먹거리 먹기 완료");
+    click("체크 풀기");
+    expect(await screen.findByRole("button", { name: "대표 먹거리 먹기" })).toHaveAttribute("aria-pressed", "false");
+    expect(setBingoCell).toHaveBeenCalledExactlyOnceWith(BOARD, 0, false);
+  });
+});
+
 describe("빙고 첫 줄 축하", () => {
   it("첫 줄이 생길 때만 축하하고, 둘째 줄에는 띄우지 않는다", async () => {
     vi.mocked(getBingo).mockResolvedValue(boardWith([0, 1, 4]));
@@ -190,6 +209,7 @@ describe("마무리 취소", () => {
     expect(reopenBingo).toHaveBeenCalledWith(BOARD);
 
     click("포토존에서 사진 완료");
+    click("체크 풀기");
     await screen.findByText("0줄");
     click("다시 마무리하고 카드 받기");
     expect(await screen.findByText("3/9")).toBeInTheDocument();
@@ -217,6 +237,7 @@ describe("마무리 취소", () => {
 
     vi.mocked(setBingoCell).mockResolvedValueOnce(boardWith(ALL.slice(0, 8))).mockResolvedValueOnce(boardWith(ALL));
     click("거리 공연 한 곡 끝까지 듣기 완료");
+    click("체크 풀기");
     await screen.findByRole("button", { name: "다시 마무리하고 카드 받기" });
     expect(loadBestCell(BOARD)).toBeUndefined();
     click("거리 공연 한 곡 끝까지 듣기");

@@ -82,6 +82,36 @@ describe("F7 festival detail", () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
+  it("진행 중일 때만 현장 모드 입구를 보여 주고, #nearby로 오면 화장실까지 내려간다", async () => {
+    let status = "ongoing";
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).endsWith("/festivals/fst_000001")
+        ? Response.json(buildDetailResponse({ event_status: status }))
+        : Response.json({ items: [], areas: [] })) as typeof fetch;
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scroll(this: Element) { scrolled.push(this.id); };
+    window.history.replaceState(null, "", "#nearby");
+    try {
+      const { unmount } = render(<FestivalDetailView festivalId="fst_000001" />);
+      expect(await screen.findByRole("link", { name: /현장 모드/ })).toHaveAttribute("href", "/festivals/fst_000001/live");
+      expect(screen.getByRole("button", { name: "주변 화장실 정보 보기" })).toHaveAttribute("aria-pressed", "true");
+      expect(scrolled).toContain("nearby");
+      unmount();
+
+      window.history.replaceState(null, "", window.location.pathname);
+      scrolled.length = 0;
+      status = "upcoming";
+      render(<FestivalDetailView festivalId="fst_000001" />);
+      expect(await screen.findByRole("button", { name: "주변 화장실 정보 보기" })).toHaveAttribute("aria-pressed", "false");
+      expect(screen.queryByRole("link", { name: /현장 모드/ })).toBeNull();
+      expect(scrolled).toEqual([]);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  });
+
   it("F7 renders a landscape detail image, chips, nearby icons, map fallback, and return route banner", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
