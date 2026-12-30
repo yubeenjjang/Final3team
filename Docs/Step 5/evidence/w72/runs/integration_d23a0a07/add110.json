@@ -1,0 +1,508 @@
+[
+ {
+  "id": "IT-33",
+  "name": "탈퇴 전 DB(대조)",
+  "ok": true,
+  "got": {
+   "open": "open|메모-open-RUN",
+   "full": "full|메모-full-RUN",
+   "ended": "ended|메모-ended-RUN",
+   "cancelled": "cancelled|메모-cancelled-RUN",
+   "hidden": "open|메모-hidden-RUN",
+   "other": "open|메모-other-RUN"
+  }
+ },
+ {
+  "id": "IT-31",
+  "name": "방장",
+  "ok": true,
+  "got": "200"
+ },
+ {
+  "id": "IT-31",
+  "name": "참여자",
+  "ok": true,
+  "got": "200"
+ },
+ {
+  "id": "IT-31",
+  "name": "비로그인",
+  "ok": true,
+  "got": "401:UNAUTHORIZED"
+ },
+ {
+  "id": "IT-31",
+  "name": "위조 토큰",
+  "ok": true,
+  "got": 401
+ },
+ {
+  "id": "IT-31",
+  "name": "초대 대기",
+  "ok": true,
+  "got": "403:FORBIDDEN"
+ },
+ {
+  "id": "IT-31",
+  "name": "초대 거절",
+  "ok": true,
+  "got": "403:FORBIDDEN"
+ },
+ {
+  "id": "IT-31",
+  "name": "나간 사람",
+  "ok": true,
+  "got": "403:FORBIDDEN"
+ },
+ {
+  "id": "IT-31",
+  "name": "참여하지 않은 사람",
+  "ok": true,
+  "got": "403:FORBIDDEN"
+ },
+ {
+  "id": "IT-31",
+  "name": "없는 방",
+  "ok": true,
+  "got": "403:FORBIDDEN"
+ },
+ {
+  "id": "IT-31",
+  "name": "거절 응답에 참여자 정보 없음",
+  "ok": true,
+  "got": false
+ },
+ {
+  "id": "IT-33",
+  "name": "탈퇴 전 관리자 화면 값(대조)",
+  "ok": true,
+  "got": {
+   "open": "메모-open-RUN",
+   "full": "메모-full-RUN",
+   "ended": "메모-ended-RUN",
+   "cancelled": "메모-cancelled-RUN",
+   "hidden": "메모-hidden-RUN",
+   "other": "메모-other-RUN",
+   "신고상세": "메모-hidden-RUN"
+  }
+ },
+ {
+  "id": "IT-32",
+  "name": "동행방 전체 값(방장이 봄)",
+  "ok": true,
+  "got": {
+   "items": [
+    {
+     "user_id": "c34512a2-5e61-4338-8020-a17b0ec3f557",
+     "display_name": "mRUN",
+     "is_owner": true,
+     "friendship_status": null
+    },
+    {
+     "user_id": "79f1068a-d688-4689-8fd9-9e296fea55df",
+     "display_name": "nRUN",
+     "is_owner": false,
+     "friendship_status": "friends"
+    },
+    {
+     "user_id": "166cdd50-85d3-46ed-af11-e1eadb39cfe6",
+     "display_name": "oRUN",
+     "is_owner": false,
+     "friendship_status": "none"
+    },
+    {
+     "user_id": "b65d1254-f109-49be-bc72-dae7469f13c7",
+     "display_name": "pRUN",
+     "is_owner": false,
+     "friendship_status": "pending_sent"
+    },
+    {
+     "user_id": "a2d6d078-189e-48b2-bb3f-f9b3a1dac8cd",
+     "display_name": "qRUN",
+     "is_owner": false,
+     "friendship_status": "pending_received"
+    }
+   ]
+  }
+ },
+ {
+  "id": "IT-32",
+  "name": "받은 쪽에서 본 상태",
+  "ok": true,
+  "got": [
+   "pending_received",
+   "none",
+   "none",
+   null,
+   "none"
+  ]
+ },
+ {
+  "id": "IT-32",
+  "name": "응답 항목 4개뿐",
+  "ok": true,
+  "got": [
+   "display_name",
+   "friendship_status",
+   "is_owner",
+   "user_id"
+  ]
+ },
+ {
+  "id": "IT-32",
+  "name": "이메일·출생연도 없음",
+  "ok": true,
+  "got": false
+ },
+ {
+  "id": "IT-32",
+  "name": "DB 참여자와 같음",
+  "ok": true,
+  "got": "166cdd50-85d3-46ed-af11-e1eadb39cfe6,79f1068a-d688-4689-8fd9-9e296fea55df,a2d6d078-189e-48b2-bb3f-f9b3a1dac8cd,b65d1254-f109-49be-bc72-dae7469f13c7,c34512a2-5e61-4338-8020-a17b0ec3f557"
+ },
+ {
+  "id": "IT-33",
+  "name": "탈퇴 전 비로그인 조회",
+  "got": {
+   "open": [
+    "open",
+    "메모-open-RUN"
+   ],
+   "full": [
+    "full",
+    "메모-full-RUN"
+   ],
+   "ended": [
+    "ended",
+    "메모-ended-RUN"
+   ],
+   "cancelled": [
+    "cancelled",
+    "메모-cancelled-RUN"
+   ],
+   "other": [
+    "open",
+    "메모-other-RUN"
+   ]
+  }
+ },
+ {
+  "id": "IT-32",
+  "name": "끝난 뒤에도 같은 값",
+  "ok": true,
+  "got": {
+   "items": [
+    {
+     "user_id": "c34512a2-5e61-4338-8020-a17b0ec3f557",
+     "display_name": "mRUN",
+     "is_owner": true,
+     "friendship_status": null
+    },
+    {
+     "user_id": "79f1068a-d688-4689-8fd9-9e296fea55df",
+     "display_name": "nRUN",
+     "is_owner": false,
+     "friendship_status": "friends"
+    },
+    {
+     "user_id": "166cdd50-85d3-46ed-af11-e1eadb39cfe6",
+     "display_name": "oRUN",
+     "is_owner": false,
+     "friendship_status": "none"
+    },
+    {
+     "user_id": "b65d1254-f109-49be-bc72-dae7469f13c7",
+     "display_name": "pRUN",
+     "is_owner": false,
+     "friendship_status": "pending_sent"
+    },
+    {
+     "user_id": "a2d6d078-189e-48b2-bb3f-f9b3a1dac8cd",
+     "display_name": "qRUN",
+     "is_owner": false,
+     "friendship_status": "pending_received"
+    }
+   ]
+  }
+ },
+ {
+  "id": "IT-31",
+  "name": "승인 대기 신청자(동행방)",
+  "ok": true,
+  "got": "403:FORBIDDEN"
+ },
+ {
+  "id": "IT-31",
+  "name": "끝난 동행방 상태",
+  "ok": true,
+  "got": "read_only"
+ },
+ {
+  "id": "IT-31",
+  "name": "끝난 동행방 참여자",
+  "ok": true,
+  "got": "200"
+ },
+ {
+  "id": "IT-32",
+  "name": "수락 전에는 방장만",
+  "ok": true,
+  "got": "c34512a2-5e61-4338-8020-a17b0ec3f557"
+ },
+ {
+  "id": "IT-31",
+  "name": "끝난 동행방 비참여자",
+  "ok": true,
+  "got": "403:FORBIDDEN"
+ },
+ {
+  "id": "IT-33",
+  "name": "탈퇴 직후 비로그인 조회",
+  "ok": true,
+  "got": {
+   "open": [
+    "cancelled",
+    null
+   ],
+   "full": [
+    "cancelled",
+    null
+   ],
+   "ended": [
+    "ended",
+    null
+   ],
+   "cancelled": [
+    "cancelled",
+    null
+   ],
+   "other": [
+    "open",
+    "메모-other-RUN"
+   ]
+  }
+ },
+ {
+  "id": "IT-31",
+  "name": "1:1방 제3자",
+  "ok": true,
+  "got": "403:FORBIDDEN"
+ },
+ {
+  "id": "IT-33",
+  "name": "탈퇴 직후 관리자 화면 값",
+  "ok": true,
+  "got": {
+   "open": null,
+   "full": null,
+   "ended": null,
+   "cancelled": null,
+   "hidden": null,
+   "other": "메모-other-RUN",
+   "신고상세": null
+  }
+ },
+ {
+  "id": "IT-33",
+  "name": "탈퇴 직후 DB",
+  "ok": true,
+  "got": {
+   "open": "cancelled|(없음)",
+   "full": "cancelled|(없음)",
+   "ended": "ended|(없음)",
+   "cancelled": "cancelled|(없음)",
+   "hidden": "cancelled|(없음)",
+   "other": "open|메모-other-RUN"
+  }
+ },
+ {
+  "id": "IT-32",
+  "name": "단체방",
+  "ok": true,
+  "got": [
+   {
+    "user_id": "c34512a2-5e61-4338-8020-a17b0ec3f557",
+    "display_name": "mRUN",
+    "is_owner": true,
+    "friendship_status": null
+   },
+   {
+    "user_id": "79f1068a-d688-4689-8fd9-9e296fea55df",
+    "display_name": "nRUN",
+    "is_owner": false,
+    "friendship_status": "friends"
+   },
+   {
+    "user_id": "5c195659-5eea-436e-9492-ac6412f69fc5",
+    "display_name": "sRUN",
+    "is_owner": false,
+    "friendship_status": "friends"
+   }
+  ]
+ },
+ {
+  "id": "IT-33",
+  "name": "글 상세 조회에도 메모 없음",
+  "ok": true,
+  "got": false
+ },
+ {
+  "id": "IT-33",
+  "name": "참여자였던 사람이 봐도 없음",
+  "ok": true,
+  "got": false
+ },
+ {
+  "id": "IT-32",
+  "name": "방장이 나간 뒤 새 방장",
+  "ok": true,
+  "got": [
+   {
+    "user_id": "79f1068a-d688-4689-8fd9-9e296fea55df",
+    "display_name": "nRUN",
+    "is_owner": true,
+    "friendship_status": "friends"
+   },
+   {
+    "user_id": "5c195659-5eea-436e-9492-ac6412f69fc5",
+    "display_name": "sRUN",
+    "is_owner": false,
+    "friendship_status": null
+   }
+  ]
+ },
+ {
+  "id": "IT-32",
+  "name": "나간 방장은 조회 불가",
+  "ok": true,
+  "got": "403:FORBIDDEN"
+ },
+ {
+  "id": "IT-32",
+  "name": "1:1방은 방장 없음",
+  "ok": true,
+  "got": [
+   [
+    "나",
+    false
+   ],
+   [
+    "상대",
+    false
+   ]
+  ]
+ },
+ {
+  "id": "IT-33",
+  "name": "탈퇴자 로그인 거절",
+  "ok": true,
+  "got": 401
+ },
+ {
+  "id": "IT-32",
+  "name": "방장이 탈퇴하면 목록에서 빠지고 승계",
+  "ok": true,
+  "got": [
+   {
+    "user_id": "5c195659-5eea-436e-9492-ac6412f69fc5",
+    "display_name": "sRUN",
+    "is_owner": true,
+    "friendship_status": null
+   }
+  ]
+ },
+ {
+  "id": "IT-32",
+  "name": "탈퇴 뒤 DB와 같음",
+  "ok": true,
+  "got": "5c195659-5eea-436e-9492-ac6412f69fc5"
+ },
+ {
+  "id": "IT-32",
+  "name": "탈퇴자 토큰",
+  "ok": true,
+  "got": 401
+ },
+ {
+  "id": "IT-32",
+  "name": "끝난 동행방에서도 탈퇴자 빠짐",
+  "ok": true,
+  "got": false
+ },
+ {
+  "id": "IT-16",
+  "name": "최근 찜 순",
+  "ok": true,
+  "got": [
+   "fst_01M835AMPZKNH5E8D9DSD38HZT",
+   "fst_01M835AQS71CYY9XQ305ZMBERD",
+   "fst_01M835BXYV7AHJX3NM1QT1PBSB",
+   "fst_01M835BWQGK2H8QP4W3RE3C59G",
+   "fst_01M835BPS7MJTDJKJXM5HEA6FG"
+  ]
+ },
+ {
+  "id": "IT-16",
+  "name": "페이지 나누기",
+  "ok": true,
+  "got": [
+   2,
+   2,
+   1,
+   0
+  ]
+ },
+ {
+  "id": "IT-16",
+  "name": "시작일 순",
+  "ok": true,
+  "got": [
+   "2026-01-01",
+   "2026-01-01",
+   "2026-05-01",
+   "2026-06-04",
+   "2026-12-01"
+  ]
+ },
+ {
+  "id": "IT-16",
+  "name": "사진이 있으면 출처도 있음",
+  "ok": true,
+  "got": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ {
+  "id": "IT-16",
+  "name": "출처 값",
+  "got": [
+   "한국관광공사",
+   "한국관광공사",
+   "한국관광공사",
+   "한국관광공사",
+   "한국관광공사"
+  ]
+ },
+ {
+  "id": "IT-16",
+  "name": "남의 목록",
+  "ok": true,
+  "got": 0
+ },
+ {
+  "id": "IT-16",
+  "name": "비로그인",
+  "ok": true,
+  "got": 401
+ },
+ {
+  "id": "IT-05",
+  "name": "동행 목록 사진과 출처가 짝이 맞음",
+  "ok": true,
+  "got": true
+ }
+]
