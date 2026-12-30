@@ -29,7 +29,7 @@
 
 **스키마 기준:** 마이그레이션 001–041. 마지막 적용 번호는 [041](db/041_nol_types_rule.sql)이다.
 
-**저장 환경:** AWS 위 Docker PostgreSQL 17 + pgvector(이미지 `pgvector/pgvector:pg17`)를 사용한다. 캐시·임시 상태에는 Docker Redis를 사용한다. 채팅 티켓과 채팅·알림의 실시간 전달 신호는 API 프로세스 메모리에 둔다. 인증은 FastAPI 자체 JWT를 사용한다.
+**저장 환경:** AWS 위 Docker PostgreSQL 17 + pgvector(이미지 `pgvector/pgvector:pg17`)를 사용한다. 경로·실시간 공급원 조회의 기본 캐시는 API 프로세스 메모리다. Redis는 설정에 따라 요청 중복 방지 등 일부 임시 상태에 사용한다. 채팅 티켓과 채팅·알림의 실시간 전달 신호는 API 프로세스 메모리에 둔다. 인증은 FastAPI 자체 JWT를 사용한다.
 
 > 테이블은 **설계안**이며 실제 AWS 서버에는 아직 적용하지 않았다. 외부 공급원 필드(TourAPI·TMAP·카카오맵 등)는 실호출 뒤 확정한다([기록 8](evidence/api-db/DB_구현_검증기록.md#8-실제-데이터-근거미확인-항목)절).
 > 표시: **[1차]** = 1차 시연(귀가 조회 부하·복구)에 꼭 필요 · [최종] = 최종 MVP · [보조] = 혼잡 보조 시험 · [Should] = 있으면 좋은 기능 · 실행 기준은 부록의 마이그레이션 SQL(표와 다르면 SQL이 기준이고 표를 고침) · [제안] = 기획서 5.4에 없어 이 문서에서 새로 제안
@@ -54,7 +54,7 @@
 | | 3. 결과 본문 정리 | `route_results.purged_at`·`route_requests.result_purged_at`(TMAP 본문 최대 24시간) | 정기 정리 작업 · A05 |
 | (3) 지표 → 사건 → 복구 | 1. 10초 시간창 조회 지표 | `route_query_metrics`(`phase`·p50/p95·거절·시간초과), 부하 시험이면 `load_simulations` | A16 지표 · A17 위험 예측(후속) · A105–A108 시험 실행·조회·중단. A20·A21·A22·A31은 현재 미제공(미구현) |
 | | 2. 장애 감지·상태 변경 | `incident_logs`(사건·`before_metrics`·`status`), `incident_events`(상태가 바뀔 때마다 한 줄) | A14 목록 · A15 상세 |
-| | 3. 진단·복구 결정 | `incident_diagnostics`(사실·가설·확인 불가), `recovery_plans`(`decided_by`·`policy_verdict`), `agent_runs`(에이전트 실행 1회). Redis `policy:route:active`는 설계(4절) | A18 허용 조치 · A19 복구 계획 |
+| | 3. 진단·복구 결정 | `incident_diagnostics`(사실·가설·확인 불가), `recovery_plans`(`decided_by`·`policy_verdict`), `agent_runs`(에이전트 실행 1회). Redis `policy:route:active`(4절) | A18 허용 조치 · A19 복구 계획 |
 | | 4. 조치 실행·재측정·종료 | `recovery_attempts`(`after_metrics`·`validation_result`), `incident_outcomes`(사건당 1행, `final_mode`·`mttr_s`) | A15 상세 |
 
 **DB 관점에서 200과 202의 차이** — 둘 다 접수 순간 `route_requests` 한 행을 만들고 같은 행의 `status`·`started_at`·`completed_at`을 갱신한다. TMAP 결과는 200 동기 완료와 202 뒤 완료 모두 `route_results`에 저장한다. 카카오는 경로를 동기 200에서 전달하고 DB에는 요청 상태와 오류 코드만 기록한다. 같은 A04 요청의 후보 선택 요약은 서버 메모리에만 60초 두고 만료 즉시 삭제한다. [API 설계서 4-4절](API_설계문서.md#4-4-귀가-상태-조회-get-apiv1routesreturnroute_request_id-a05)
@@ -654,7 +654,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `ingestion_jobs`, `festival_change_history` | service·admin(service 경유) | service | service | service 권한 있음. 서비스에서 삭제하지 않음 |
 | `festival_review_queue` | operator·admin(service 경유) | service | operator·admin 승인·거절·숨김(service 경유) | service 권한 있음. 서비스에서 삭제하지 않음 |
 | `profiles` | **본인만** | service(가입 시) | 본인(**`display_name` 컬럼만**), admin의 역할 변경은 service 경유 | service |
-| `favorites` | **본인만** | 본인(`user_id = app_current_user()`) | 금지 | 본인 |
+| `favorites` | **본인만** | 본인(`user_id = app_current_user()`) | `noldaga_app` 권한 없음, service 권한 있음 | 본인 |
 | `festival_reviews` [Should] | `noldaga_app`: `status='visible'` 이거나 본인 것 / service: 전체 | 본인, service | 본인(**`body`·`rating`·`updated_at` 컬럼만**), service(관리자 상태 변경 포함) | 본인, service |
 | `route_requests`, `route_results` | operator 이상(service 경유). 사용자는 A05의 요청 토큰으로만 본인 요청 조회 | service | service | service(보존 기간 정리) |
 | `route_cache_entries`, `route_query_metrics` | operator 이상(service 경유) | service | service | service |
@@ -667,7 +667,7 @@ Supabase를 쓰지 않으므로 권한을 이렇게 나눈다. **1차 검사는 
 | `official_notices` | 공개: `approval_status='approved'`이며 공개 축제에 연결됐거나 공통 공지인 행(023) | service | service(공지 관리) | service 권한 있음. 서비스에서 삭제하지 않음 |
 | `facilities`, `data_sources`, `population_areas`, `festival_population_links` | 공개 | service | service | service |
 | `realtime_snapshots` | service(최신 유효값만 API로) | service | service 권한 있음. 서비스는 관측을 새 행으로 적재 | service(보존 기간 정리) |
-| `rag_document_events` (029) | service(A84 이력) | service(A85) | **금지(트리거)** | **금지(트리거)** |
+| `rag_document_events` (029) | service(A84 이력) | service(A85) | 금지(권한 없음·추가 전용 트리거) | 금지(권한 없음·추가 전용 트리거) |
 | `festival_source_texts` (030) | service(5유형 판정 입력) | service(수집) | service | service |
 | `bingo_boards`, `bingo_marks` (034) | `noldaga_app`: 판을 만든 사람 또는 그 동행 방 참여자(정책 `bingo_boards_party`·`bingo_marks_party`) / service | service(A86·A88) | service(A89 마무리) | service(A88 칸 해제) |
 | `member_management_events` (039) | service(관리자 회원 관리 화면) | service(역할·상태 변경 때) | 권한 없음 | 권한 없음 |
@@ -740,7 +740,7 @@ CREATE POLICY incident_logs_select_operator ON incident_logs FOR SELECT TO nolda
 
 ## 4. JWT·Redis 세션 수명주기
 
-아래 Redis 키는 연결 예정이다. 실제 경로의 **기본 메모리 모드**는 TMAP 결과 본문과 요청 원문을 캐시 만료(60초) 때 정리한다(`ROUTE_RESULT_EXPIRED`, `retryable=true`). 카카오·실패 요청의 원문은 처리 끝에 정리한다. 카카오 후보 선택 요약만 같은 A04 요청에 한해 서버 메모리에 60초 두고 만료 즉시 삭제한다. **011 DB 모드**는 일반 상태 조회 토큰에 접수 후 10분, TMAP 요약에 최대 24시간을 적용한다. 유효 토큰으로 조회한 정리된 TMAP 결과는 `ROUTE_RESULT_EXPIRED`(`retryable=false`)를 반환한다.
+아래 표에서 `revoked:{jti}`와 `policy:route:active`는 Redis에 연결되어 있다. `refresh:lock:{token_id}`는 API 프로세스 메모리에 두고, 나머지 키의 상태는 표의 용도 칸과 각 API 절을 따른다. 실제 경로의 **기본 메모리 모드**는 TMAP 결과 본문과 요청 원문을 캐시 만료(60초) 때 정리한다(`ROUTE_RESULT_EXPIRED`, `retryable=true`). 카카오·실패 요청의 원문은 처리 끝에 정리한다. 카카오 후보 선택 요약만 같은 A04 요청에 한해 서버 메모리에 60초 두고 만료 즉시 삭제한다. **011 DB 모드**는 일반 상태 조회 토큰에 접수 후 10분, TMAP 요약에 최대 24시간을 적용한다. 유효 토큰으로 조회한 정리된 TMAP 결과는 `ROUTE_RESULT_EXPIRED`(`retryable=false`)를 반환한다.
 
 공통 Redis 연결은 `backend/shared/redis.py`에서 한다.
 
@@ -748,7 +748,7 @@ CREATE POLICY incident_logs_select_operator ON incident_logs FOR SELECT TO nolda
 (1) `POST /api/v1/auth/login`(이메일·비밀번호, `users.password_hash`는 argon2id) → **Access JWT**(수명 30분, `sub`=user_id, `role`, `jti` 포함) + **Refresh Token**(수명 14일, 원문은 사용자에게만, DB `refresh_tokens`에는 해시만) → (2) FastAPI가 요청마다 서명·만료·발급자 검증 → (3) `profiles.role`로 역할 확인(JWT 클레임과 다르면 DB 값 우선) → (4) Access 만료 시 `POST /api/v1/auth/refresh` — **Refresh는 쓸 때마다 새로 발급하고 이전 것은 `revoked_at` 기록(교체 방식)**, 폐기된 Refresh가 다시 오면 그 사용자의 Refresh 전부 폐기 → (5) `POST /api/v1/auth/logout` 시 Refresh 폐기 + Redis `revoked:{jti}` 등록(남은 Access 수명만큼 TTL).
 - Redis TTL은 모두 **고정**(조회할 때 늘리지 않음). 세션 연장은 Refresh 교체로만 한다.
 
-**Redis 키 설계 (모두 초안)** — TTL 숫자의 **기준은 [03 문서 8-4](API_설계문서.md#8-4-제한값-기준표-단일-기준)절 제한값 기준표**이다(설정 키·확정 시험·담당). 아래 숫자는 사본이고 다르면 [03 문서 8-4](API_설계문서.md#8-4-제한값-기준표-단일-기준)가 맞다.
+**Redis 키 설계** — TTL 숫자의 **기준은 [03 문서 8-4](API_설계문서.md#8-4-제한값-기준표-단일-기준)절 제한값 기준표**이다(설정 키·확정 시험·담당). 아래 숫자는 사본이고 다르면 [03 문서 8-4](API_설계문서.md#8-4-제한값-기준표-단일-기준)가 맞다.
 
 | 키 | 값 | TTL | 용도 |
 |---|---|---|---|
@@ -1091,7 +1091,7 @@ API 목록의 GET부터 보고, **필터 컬럼 먼저 · 정렬 컬럼 다음**
 | | festival_id | TEXT / FK festivals, NULL(지역 공통 공지) | |
 | | type | TEXT / CHECK IN ('operation','traffic_control','no_stop','bus_detour','road_closure') | 운영 공지와 교통 통제 4종 |
 | | **title** / content | TEXT / title NOT NULL | 공지 제목·내용(A07 응답) |
-| | source_id | TEXT / FK data_sources, NOT NULL | 출처(TOPIS 등) |
+| | source_id | TEXT / FK data_sources, NOT NULL | 운영자가 직접 등록한 공지의 출처(`admin_manual`) |
 | | source_url / published_at / effective_from / effective_to | TEXT / TIMESTAMPTZ / NULL | 원문 URL·서비스 승인 시각·효력 기간 |
 | | geometry | JSONB / NULL | W93 공지 대상·원문 게시 시각. 아래 `notice_targets_v1` 형식 |
 | | control_version | TEXT / NULL | 승인 또는 수동 종료 당시의 통제 버전 |
