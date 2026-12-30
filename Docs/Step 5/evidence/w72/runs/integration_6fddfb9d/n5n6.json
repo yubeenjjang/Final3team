@@ -1,0 +1,106 @@
+{
+ "N5": {
+  "답변": "AI에게 물어보세요! 축제 추천부터 동행 찾기, 귀가 방법까지 놀다가 AI가 한 번에 도와드려요. 선택한 축제에서 서울역까지 귀가하는 경로를 알려줘. 귀가 화면에서 경로를 확인해 주세요. 축제 보기 동행 찾기 귀가 보기",
+  "클릭전_접수": 0,
+  "접수": 1,
+  "요청": {
+   "request_id": "a6eef2bb-75df-497d-8adf-26c9cbd3860f",
+   "festival": "fst_01M835B57450M888RBNEFVRWWA",
+   "dest": "서울역"
+  },
+  "화면": {
+   "form": false,
+   "dest": [],
+   "card": true
+  },
+  "url": "/routes/return?direction=return&festivalId=fst_01M835B57450M888RBNEFVRWWA&assistantRequest=a6eef2bb-75df-497d-8adf-26c9cbd3860f",
+  "새로고침": {
+   "접수": 1,
+   "form": true,
+   "dest": [
+    ""
+   ],
+   "card": false
+  },
+  "뒤로": {
+   "접수": 1,
+   "url": "/assistant?festival_id=fst_01M835B57450M888RBNEFVRWWA"
+  },
+  "앞으로": {
+   "접수": 1,
+   "form": true,
+   "dest": [
+    ""
+   ],
+   "card": false
+  },
+  "주소에_목적지": [],
+  "주소": [
+   "/assistant?festival_id=fst_01M835B57450M888RBNEFVRWWA",
+   "/assistant?festival_id=fst_01M835B57450M888RBNEFVRWWA",
+   "/routes/return?direction=return&festivalId=fst_01M835B57450M888RBNEFVRWWA&assistantRequest=a6eef2bb-75df-497d-8adf-26c9cbd3860f",
+   "/routes/return?direction=return&festivalId=fst_01M835B57450M888RBNEFVRWWA&assistantRequest=a6eef2bb-75df-497d-8adf-26c9cbd3860f",
+   "/routes/return?direction=return&festivalId=fst_01M835B57450M888RBNEFVRWWA&assistantRequest=a6eef2bb-75df-497d-8adf-26c9cbd3860f",
+   "/assistant?festival_id=fst_01M835B57450M888RBNEFVRWWA",
+   "/assistant?festival_id=fst_01M835B57450M888RBNEFVRWWA",
+   "/routes/return?direction=return&festivalId=fst_01M835B57450M888RBNEFVRWWA&assistantRequest=a6eef2bb-75df-497d-8adf-26c9cbd3860f",
+   "/routes/return?direction=return&festivalId=fst_01M835B57450M888RBNEFVRWWA&assistantRequest=a6eef2bb-75df-497d-8adf-26c9cbd3860f"
+  ],
+  "화면오류": [],
+  "외부": [
+   "cdn.jsdelivr.net",
+   "b.tile.openstreetmap.org",
+   "c.tile.openstreetmap.org",
+   "a.tile.openstreetmap.org"
+  ]
+ },
+ "N5_새로고침없이": {
+  "결과후": 1,
+  "뒤로": 1,
+  "앞으로": 1,
+  "form": true,
+  "dest": [
+   ""
+  ],
+  "card": false,
+  "request_id_종류": 1,
+  "경로번호": [
+   [
+    202,
+    "rr_01MB365TXNVGK2S3DJHENCAA58"
+   ]
+  ]
+ },
+ "N5_응답전_이탈": {
+  "접수_전송": 2,
+  "request_id_종류": 1,
+  "경로번호": [
+   [
+    202,
+    "rr_01MB366NB9TYVFR16V6RN54EBX"
+   ]
+  ],
+  "form": false,
+  "dest": [],
+  "card": true
+ },
+ "N6_정보없음": {
+  "접수": 0,
+  "form": true,
+  "dest": [
+   ""
+  ],
+  "card": false,
+  "글": "집으로 가는 길! 축제의 마지막 귀갓길까지 함께해요. 이동 수단 자동차 · 카카오 길찾기 대중교통 축제 서울빛초롱축제 출발지 축제 장소 직접 입력 청계천(청계광장 ~ 삼일교) 도착지 지금 출발 집으로 가는 길 찾기 📍 + − Leaflet | © OpenStreetMap contributors 크게 보기 홈 축제 동행 길찾기 지도"
+ },
+ "N6_시간지남_63초": {
+  "이탈전_접수": 1,
+  "다시_들어온뒤_접수": 1,
+  "form": true,
+  "dest": [
+   ""
+  ],
+  "card": false,
+  "주소에_목적지": []
+ }
+}

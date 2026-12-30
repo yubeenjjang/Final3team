@@ -1,0 +1,71 @@
+{
+ "AT-05": {
+  "동시2회": [
+   "409:REFRESH_IN_PROGRESS",
+   "200"
+  ],
+  "옛토큰_재사용": "401:REFRESH_REUSED",
+  "새Access": "405:METHOD_NOT_ALLOWED",
+  "로그아웃": 204,
+  "로그아웃뒤_refresh": "401:REFRESH_REUSED",
+  "로그아웃뒤_access": "405:METHOD_NOT_ALLOWED"
+ },
+ "AT-06": {
+  "연속2번클릭_요청": [
+   [
+    "PUT",
+    201
+   ],
+   [
+    "PUT",
+    200
+   ]
+  ],
+  "DB행": "1",
+  "버튼": "찜 해제",
+  "API동시2번": [
+   "200",
+   "200"
+  ],
+  "DB행_뒤": "1",
+  "비로그인": "401:UNAUTHORIZED",
+  "다른사람_목록에_내것": false
+ },
+ "AT-13": {
+  "닉네임_꺾쇠": "201",
+  "닉네임_script": "409:NICKNAME_TAKEN",
+  "글": {
+   "스크립트실행": 0,
+   "원문글자": true,
+   "닉네임글자": true,
+   "끼어든요소": 0
+  },
+  "저장_글_원문그대로": true,
+  "저장_채팅_원문그대로": false,
+  "채팅": {
+   "스크립트실행": 0,
+   "원문글자": false,
+   "닉네임글자": true,
+   "끼어든요소": 0
+  },
+  "친구": {
+   "스크립트실행": 0,
+   "원문글자": false,
+   "닉네임글자": true,
+   "끼어든요소": 0
+  },
+  "채팅목록": {
+   "스크립트실행": 0,
+   "원문글자": false,
+   "닉네임글자": true,
+   "끼어든요소": 0
+  },
+  "모집목록": {
+   "스크립트실행": 0,
+   "원문글자": true,
+   "닉네임글자": true,
+   "끼어든요소": 0
+  }
+ },
+ "PLAN-TC-06_오류": "Command failed: docker exec -i nolw128-db psql -U postgres -d noldaga -At -F | -v ON_ERROR_STOP=1\nERROR:  column \"post_id\" does not exist\nLINE 1: select room_id from chat_rooms where post_id='cpo_01MB2VX78Y...\n                                             ^\nHINT:  Perhaps you meant to reference the column \"chat_rooms.room_id\".\n"
+}
