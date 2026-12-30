@@ -146,9 +146,9 @@ export function RecommendationsView() {
               <div className="flex flex-1 flex-col p-5">
                 <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-chip bg-brand px-3 py-1.5 text-xs font-extrabold"><UsersRound className="h-4 w-4" aria-hidden="true" /> 취향 맞춤 추천</span>
                 <h2 className="text-2xl font-black leading-tight">{item.name}</h2>
-                {(item.image_url || item.thumbnail_url) && item.image_credit?.trim() && <p className="mt-2 text-xs text-surface/80">사진 출처: {item.image_credit}</p>}
                 <p className="mt-3 flex items-center gap-2 text-sm"><CalendarDays className="h-5 w-5" aria-hidden="true" /> {formatFestivalPeriod(item.start_date, item.end_date)}</p>
                 <p className="mt-1 flex items-center gap-2 text-sm"><MapPin className="h-5 w-5" aria-hidden="true" /> {getRegionLabel(item.region_code)}</p>
+                {(item.image_url || item.thumbnail_url) && item.image_credit?.trim() && <p className="mt-1 text-xs text-surface/80">사진 출처: {item.image_credit.trim()}</p>}
                 <Link href={`/festivals/${item.festival_id}`} className="mt-5 flex min-h-14 items-center justify-center rounded-card-lg bg-brand text-lg font-extrabold">축제 상세보기 →</Link>
               </div>
             </article>

@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { RequireAuth } from "@/components/RequireAuth";
 import { FestivalImagePlaceholder } from "@/components/FestivalImagePlaceholder";
 import { FestivalCard } from "@/features/festivals/explore/FestivalCard";
+import { formatFestivalPeriod } from "@/features/festivals/explore/dday";
+import { getRegionLabel } from "@/features/festivals/explore/regions";
 import type { FestivalListItem } from "@/features/festivals/explore/api";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
 import { FavoriteButton } from "./FavoriteButton";
@@ -102,7 +104,16 @@ export function FavoriteFestivalListView() {
                       <h2 className="truncate text-[12px] font-black leading-tight">{item.name}</h2>
                     </div>
                   </div>
-                  <p className="px-2.5 py-2 text-xs text-muted">일정·장소 정보를 불러오지 못했어요. 상세에서 확인해 주세요.</p>
+                  <div className="space-y-1 px-2.5 py-2 text-xs text-muted">
+                    {item.start_date || item.end_date ? (
+                      <p>{formatFestivalPeriod(item.start_date ?? null, item.end_date ?? null)}</p>
+                    ) : null}
+                    {item.region_code ? <p>{getRegionLabel(item.region_code)}</p> : null}
+                    <p>상세 정보를 불러오지 못했어요. 상세 화면에서 확인해 주세요.</p>
+                  </div>
+                  {(item.image_url || item.thumbnail_url) && item.image_credit?.trim() ? (
+                    <p className="px-2.5 pb-2 text-[10px] leading-snug text-muted">사진 출처: {item.image_credit.trim()}</p>
+                  ) : null}
                 </Link>
                 <FavoriteButton festivalId={item.festival_id} appearance="icon" className="absolute right-0 top-0 z-10" />
               </div>

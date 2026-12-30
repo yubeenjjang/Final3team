@@ -1,6 +1,7 @@
 import json
 import re
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
 import httpx2
 import pytest
@@ -99,6 +100,78 @@ def test_weekend_dates_are_calculated_by_code_not_the_model():
         "status": "ongoing,upcoming",
         "page_size": 5,
     }
+
+
+@pytest.mark.parametrize(("question", "region", "status"), [
+    ("이번 주 서울 축제 알려줘", "SEOUL", "ongoing,upcoming"),
+    ("서울에서 이번주에 하는 축제 뭐 있어?", "SEOUL", "ongoing,upcoming"),
+    ("이번 주 서울 진행 중인 축제", "SEOUL", "ongoing"),
+    ("이번 주 축제 추천해줘", "ALL", "ongoing,upcoming"),
+])
+def test_weekly_search_uses_remaining_days_in_korean_calendar_week(question, region, status):
+    args = festival_agent._weekly_search_args(question, "2026-12-29")
+    assert args == {
+        "region": region, "status": status, "date_from": "2026-12-29", "date_to": "2027-01-03",
+        "sort": "name", "page_size": 100,
+    }
+    assert FestivalQuery.model_validate(args).sort == "name"
+
+
+@pytest.mark.parametrize("question", [
+    "이번 주말 서울 축제 알려줘",
+    "이번 주 서울 축제 추천해주고 날씨도 알려줘",
+    "이번 주 청계천의 빛 축제 알려줘",
+])
+def test_weekly_list_preserves_existing_routing_for_other_questions(question):
+    assert festival_agent._weekly_search_args(question, "2026-12-29") is None
+
+
+def test_weekly_festival_answer_shows_soon_ending_festivals_from_sorted_api_page(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-secret-key")
+    fake_client = FakeClient([])
+    monkeypatch.setattr(festival_agent.httpx2, "Client", lambda **_: fake_client)
+    long_exhibits = [
+        {"festival_id": f"fst_exhibit_{index}", "name": f"장기 전시 {index}", "start_date": "2026-09-01",
+         "end_date": "2026-12-31", "event_status": "ongoing"}
+        for index in range(12)
+    ]
+    short_festivals = [
+        {"festival_id": "fst_ddp", "name": "서울라이트 DDP 겨울", "start_date": "2026-12-19",
+         "end_date": "2026-12-31", "event_status": "ongoing"},
+        {"festival_id": "fst_cheonggye", "name": "청계천의 빛", "start_date": "2026-12-11",
+         "end_date": "2026-12-31", "event_status": "ongoing"},
+    ]
+    calls = []
+
+    def transport(request, _):
+        query = parse_qs(urlsplit(request.full_url).query)
+        calls.append(query)
+        festivals = long_exhibits + short_festivals
+        sort_field = "end_date" if query.get("sort") == ["name"] else "start_date"
+        items = sorted(festivals, key=lambda item: item[sort_field])[:int(query["page_size"][0])]
+        return 200, {}, {"items": items, "total": len(festivals), "is_mock": False}
+
+    job = SimpleNamespace(query=AssistantRequest(
+        request_id="assistant-weekly-seoul",
+        message="이번 주 서울 축제 알려줘",
+        reference_date="2026-12-29",
+    ))
+    result = festival_agent.run(
+        job, lambda _: None,
+        tool_executor_factory=lambda *args: festival_agent.ToolExecutor(*args, transport=transport),
+    )
+
+    assert calls == [{
+        "region": ["SEOUL"], "status": ["ongoing,upcoming"], "sort": ["name"], "page_size": ["100"],
+        "date_from": ["2026-12-29"], "date_to": ["2027-01-03"],
+    }]
+    lines = result["answer"].splitlines()
+    assert "서울라이트 DDP 겨울" in lines[1]
+    assert "청계천의 빛" in lines[2]
+    assert "장기 전시" in lines[3]
+    assert len(lines) == 6
+    assert result["used_tools"] == [{"tool": "search_festivals", "ok": True, "error_code": None}]
+    assert fake_client.calls == []
 
 
 @pytest.mark.parametrize(("region", "code"), [

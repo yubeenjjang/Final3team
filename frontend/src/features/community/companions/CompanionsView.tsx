@@ -924,6 +924,11 @@ export function CompanionsView({
                                 </span>
                               </span>
                             </div>
+                            {imageUrl && post.festival_image_credit?.trim() ? (
+                              <p className="mt-1 text-[10px] leading-snug text-muted">
+                                사진 출처: {post.festival_image_credit.trim()}
+                              </p>
+                            ) : null}
 
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                               <span
