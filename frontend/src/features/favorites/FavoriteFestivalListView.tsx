@@ -100,10 +100,8 @@ export function FavoriteFestivalListView() {
                     ) : (
                       <FestivalImagePlaceholder />
                     )}
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/70 via-ink/25 to-transparent px-2.5 pb-2 pt-5 text-surface">
-                      <h2 className="truncate text-[12px] font-black leading-tight">{item.name}</h2>
-                    </div>
                   </div>
+                  <h2 className="truncate px-2.5 pt-2 text-[12px] font-black leading-tight text-ink">{item.name}</h2>
                   <div className="space-y-1 px-2.5 py-2 text-xs text-muted">
                     {item.start_date || item.end_date ? (
                       <p>{formatFestivalPeriod(item.start_date ?? null, item.end_date ?? null)}</p>

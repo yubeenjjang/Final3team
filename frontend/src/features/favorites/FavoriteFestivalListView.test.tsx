@@ -89,7 +89,7 @@ describe("FavoriteFestivalListView", () => {
     render(<FavoriteFestivalListView />);
     expect(await screen.findByTestId("festival-card-fst_saved")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /상세 조회 실패 축제/ })).toHaveAttribute("href", "/festivals/fst_unavailable");
-    expect(screen.getByText(/일정·장소 정보를 불러오지 못했어요/)).toBeInTheDocument();
+    expect(screen.getByText("상세 정보를 불러오지 못했어요. 상세 화면에서 확인해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: unavailable.name })).toHaveClass("festival-card-image");
   });
 
