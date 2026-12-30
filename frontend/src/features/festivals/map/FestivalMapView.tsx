@@ -33,7 +33,8 @@ import {
   getCrowdMap,
   getMapTrafficIncidents,
   getMapCrowd,
-  listMapFacilities,
+  getMapFacilities,
+  type MapFacilitiesResult,
   type FacilityGroup,
   type FacilityCategory,
   type AvailableMapCrowd,
@@ -144,6 +145,7 @@ export function FestivalMapView({
   const [facilityGroup, setFacilityGroup] = useState<FacilityGroup>(initialGroup);
   const [facilityCategory, setFacilityCategory] = useState<FacilityCategory | "all">(initialCategory);
   const [facilities, setFacilities] = useState<MapFacility[]>([]);
+  const [facilitiesResult, setFacilitiesResult] = useState<MapFacilitiesResult | null>(null);
   const [facilitiesLoading, setFacilitiesLoading] = useState(true);
   const [crowd, setCrowd] = useState<MapCrowd | null>(null);
   const [crowdLoading, setCrowdLoading] = useState(true);
@@ -247,18 +249,22 @@ export function FestivalMapView({
   useEffect(() => {
     if (!selected) return;
     const controller = new AbortController();
-    listMapFacilities({
+    getMapFacilities({
       festivalId: selected.festival_id,
       lat: selected.lat,
       lng: selected.lng,
       group: facilityGroup,
       signal: controller.signal,
     })
-      .then((items) => {
-        if (!controller.signal.aborted) setFacilities(items);
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setFacilities(result.items);
+        setFacilitiesResult(result);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFacilities([]);
+        if (controller.signal.aborted) return;
+        setFacilities([]);
+        setFacilitiesResult({ items: [], status: "unavailable" });
       })
       .finally(() => {
         if (!controller.signal.aborted) setFacilitiesLoading(false);
@@ -351,6 +357,7 @@ export function FestivalMapView({
     setPicked(festival);
     setSelectedId(festival.festival_id);
     setFacilities([]);
+    setFacilitiesResult(null);
     setFacilitiesLoading(true);
     setCrowd(null);
     setCrowdLoading(true);
@@ -373,6 +380,7 @@ export function FestivalMapView({
     setFacilityGroup(group);
     setFacilityCategory("all");
     setFacilities([]);
+    setFacilitiesResult(null);
     setFacilitiesLoading(true);
     setSelectedFacilityId(null);
     setSelectedClusterId(null);
@@ -432,6 +440,21 @@ export function FestivalMapView({
         : facilities.filter((facility) => facility.category === facilityCategory),
     [facilities, facilityCategory],
   );
+  const facilityStatus = facilityCategory === "all"
+    ? facilitiesResult?.status
+    : facilitiesResult?.categories_status?.[facilityCategory] ?? facilitiesResult?.status;
+  const failedCategories = Object.values(facilitiesResult?.categories_status ?? {})
+    .filter((status) => status === "unavailable").length;
+  const facilityProblem = facilityStatus === "unavailable"
+    ? (facilityCategory === "all" || failedCategories <= 1 ? facilitiesResult?.error?.message : null)
+      || "지금은 주변 시설을 조회할 수 없어요."
+    : null;
+  const emptyFacilityMessage = facilityProblem
+    ?? (facilityStatus === "unsupported"
+      ? "선택한 종류의 주변 시설은 지원하지 않아요."
+      : facilityStatus === "unverified"
+        ? "선택한 종류의 주변 시설을 확인하지 못했어요."
+        : "선택한 종류의 주변 시설 정보가 없어요.");
   const orderedVisibleFacilities = useMemo(
     () => [...visibleFacilities].sort((left, right) => left.distance_m - right.distance_m),
     [visibleFacilities],
@@ -1243,9 +1266,10 @@ export function FestivalMapView({
                 ))}
               </div>
             ) : visibleFacilities.length === 0 ? (
-              <p className="py-10 text-center text-xs font-semibold text-muted">선택한 종류의 주변 시설 정보가 없어요.</p>
+              <p role="status" className="py-10 text-center text-xs font-semibold text-muted">{emptyFacilityMessage}</p>
             ) : (
               <>
+                {facilityProblem ? <p role="status" className="mt-3 text-xs text-muted">{facilityProblem}</p> : null}
                 <ul className="mt-3 space-y-2">
                   {listedFacilities.map((facility) => (
                     <li

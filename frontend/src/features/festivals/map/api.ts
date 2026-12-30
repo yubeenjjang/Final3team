@@ -103,8 +103,11 @@ export function getMetroStations(festivalId: string, signal?: AbortSignal): Prom
   return apiGet<MetroStationsResponse>(`/festivals/${encodeURIComponent(festivalId)}/metro-stations`, { signal });
 }
 
-interface FacilitiesResponse {
+export interface MapFacilitiesResult {
   items: MapFacility[];
+  status?: "ok" | "stale" | "unavailable" | "unsupported" | "unverified";
+  categories_status?: Partial<Record<FacilityCategory, MapFacilitiesResult["status"]>>;
+  error?: { code: string; message: string } | null;
 }
 
 const BUS_STOP_MERGE_DISTANCE_M = 35;
@@ -217,28 +220,30 @@ function mockFacilities(
   }));
 }
 
-export async function listMapFacilities({
-  festivalId,
-  lat,
-  lng,
-  group,
-  signal,
-}: {
+type MapFacilitiesQuery = {
   festivalId: string;
   lat: number;
   lng: number;
   group: FacilityGroup;
   signal?: AbortSignal;
-}): Promise<MapFacility[]> {
+};
+
+export async function getMapFacilities({
+  festivalId,
+  lat,
+  lng,
+  group,
+  signal,
+}: MapFacilitiesQuery): Promise<MapFacilitiesResult> {
   const categories = FACILITY_GROUPS[group];
   if (
     process.env.NODE_ENV === "development" &&
     process.env.NEXT_PUBLIC_USE_MOCK_FESTIVALS === "1"
   ) {
     const mocked = mockFacilities(lat, lng, categories);
-    return group === "food" ? selectFoodFacilitiesByDistance(mocked) : mocked;
+    return { items: group === "food" ? selectFoodFacilitiesByDistance(mocked) : mocked, status: "ok" };
   }
-  const response = await apiGet<FacilitiesResponse>(
+  const response = await apiGet<MapFacilitiesResult>(
     `/festivals/${encodeURIComponent(festivalId)}/facilities`,
     {
       query: {
@@ -252,7 +257,14 @@ export async function listMapFacilities({
     },
   );
   const deduplicated = deduplicateMapFacilities(response.items);
-  return group === "food" ? selectFoodFacilitiesByDistance(deduplicated) : deduplicated;
+  return {
+    ...response,
+    items: group === "food" ? selectFoodFacilitiesByDistance(deduplicated) : deduplicated,
+  };
+}
+
+export async function listMapFacilities(query: MapFacilitiesQuery): Promise<MapFacility[]> {
+  return (await getMapFacilities(query)).items;
 }
 
 export async function getMapCrowd(

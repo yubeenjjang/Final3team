@@ -54,6 +54,27 @@ async def get_facilities(
         response.notices.append("시설 위치 DB 조회가 비활성화되어 있어요.")
         response.status = "unverified"
         return response
+
+    async def lookup_places(category: FacilityCategory):
+        try:
+            return await kakao_places.nearby_places(
+                category, festival.lat, festival.lng, radius_m, limit_per_category, festival_id=festival_id,
+            )
+        except kakao_places.PlaceLookupError as exc:
+            return exc
+
+    async def load_places(place_categories: list[FacilityCategory]) -> None:
+        results = await asyncio.gather(*(lookup_places(category) for category in place_categories))
+        for category, result in zip(place_categories, results, strict=True):
+            if isinstance(result, kakao_places.PlaceLookupError):
+                response.categories_status[category] = "unavailable"
+                if response.error is None or result.error.code == "SOURCE_RETRY_DELAYED":
+                    response.error = result.error
+                response.items.extend(result.items)
+            else:
+                response.categories_status[category] = "ok"
+                response.items.extend(result)
+
     if db_categories:
         try:
             rows = await nearby_facility_items(festival.lat, festival.lng, radius_m, db_categories)
@@ -90,37 +111,25 @@ async def get_facilities(
             response.items.extend(items)
             response.categories_status[category] = "ok" if items else "unverified"
         # 시설 DB(서울 공공데이터)가 비어 있는 지역은 지하철역·주차장·병원만 카카오로 보충한다.
-        # 보충 실패는 DB 조회 결과(미확인)를 그대로 두고 응답 전체를 실패로 만들지 않는다.
-        for category, items in grouped.items():
-            if items or category not in kakao_places.FALLBACK_CODES:
-                continue
-            places = await kakao_places.nearby_places(category, festival.lat, festival.lng, radius_m, limit_per_category)
-            if places:
-                response.items.extend(places)
-                response.categories_status[category] = "ok"
-                kakao_used = True
-    # 숙소·관광지는 축제·분류·범위별 결과를 10분간 재사용해 중복 호출을 줄인다.
+        fallback_categories = [
+            category for category, items in grouped.items()
+            if not items and category in kakao_places.FALLBACK_CODES
+        ]
+        await load_places(fallback_categories)
+    else:
+        fallback_categories = []
     place_categories = [category for category in categories if category in ("accommodation", "attraction")]
-    results = await asyncio.gather(*(
-        kakao_places.nearby_places(
-            category, festival.lat, festival.lng, radius_m, limit_per_category, festival_id=festival_id,
-        )
-        for category in place_categories
-    ))
-    nearby_places = []
-    for category, places in zip(place_categories, results, strict=True):
-        if places is None:
-            response.categories_status[category] = "unavailable"
-        else:
-            nearby_places.extend(places)
-            response.categories_status[category] = "ok" if places else "unverified"
-    response.items.extend(sorted(nearby_places, key=lambda item: (item.distance_m, item.facility_id)))
+    places_start = len(response.items)
+    await load_places(place_categories)
+    response.items[places_start:] = sorted(
+        response.items[places_start:], key=lambda item: (item.distance_m, item.facility_id),
+    )
     if any(status == "unavailable" for status in response.categories_status.values()):
         response.status = "unavailable"
-    elif not response.items:
+    elif all(status == "unsupported" for status in response.categories_status.values()):
+        response.status = "unsupported"
+    elif not response.items and "ok" not in response.categories_status.values():
         response.status = "unverified"
-    if place_categories:
-        response.notices.append("카카오 숙소·관광 결과는 10분간 재사용하며, 이후 조회 결과는 달라질 수 있어요.")
-    elif kakao_used:
-        response.notices.append("카카오 장소 결과는 저장하지 않으며 새로 조회하면 달라질 수 있어요.")
+    if place_categories or fallback_categories or kakao_used:
+        response.notices.append("카카오 장소 결과는 최대 10분간 재사용하며, 이후 조회 결과는 달라질 수 있어요.")
     return response
