@@ -102,6 +102,10 @@ def occurrence_answer(connection, *, question: str, now: datetime,
                       festival_id: str | None, fields: tuple[str, ...], require_edition: bool) -> AgentResult | None:
     chosen = resolve_chat_edition(connection, question=question, as_of=now, festival_id=festival_id)
     if chosen is None:
+        # A schedule-only query without a resolved occurrence can discover
+        # festivals. Do not invent an occurrence or inherit an unrelated one.
+        if fields == ("dates",) and not CURRENT_SUBJECT.search(question) and not EDITION_POLICY.search(question):
+            return None
         if CURRENT_SUBJECT.search(question) or NAMES_WITH_YEAR.search(question) or (
             require_edition and EDITION_SUBJECT.search(question) and not GENERAL_GUIDE.search(question)
         ):

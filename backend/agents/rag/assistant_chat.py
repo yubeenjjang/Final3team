@@ -320,6 +320,8 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
                     connection, question=question, now=datetime.now(ZoneInfo("Asia/Seoul")),
                     festival_id=festival_id, fields=fields_for(question), require_edition=not categories,
                 )
+                if occurrence is None and not categories and fields_for(question) == ("dates",):
+                    return festival.run(job, step)
         except (PostgresError, SQLAlchemyError):
             occurrence = _unavailable("RAG_SEARCH_UNAVAILABLE")
         if occurrence is None and not categories:
