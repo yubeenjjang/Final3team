@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetAuthStateForTest, setAuthSession } from "@/lib/api/auth";
+import { clearAuthSession, resetAuthStateForTest, setAuthSession } from "@/lib/api/auth";
 import { getFestivalDetail } from "@/features/festivals/detail/api";
 import { listFavorites, removeFavorite } from "./api";
+import { FavoriteButton } from "./FavoriteButton";
 import { FavoriteFestivalListView } from "./FavoriteFestivalListView";
 
 vi.mock("./api", () => ({
@@ -63,6 +64,32 @@ describe("FavoriteFestivalListView", () => {
   afterEach(() => {
     cleanup();
     resetAuthStateForTest();
+  });
+
+  it("clears the previous account's heart on logout and ignores a late response", async () => {
+    const buttonName = { name: "찜하기" };
+    const favorites = { items: [saved], total: 1, page: 1, page_size: 100 };
+    const empty = { ...favorites, items: [], total: 0 };
+    const { rerender } = render(<FavoriteButton festivalId={saved.festival_id} />);
+    expect(await screen.findByRole("button", { name: "찜 해제" })).toBeInTheDocument();
+    act(() => clearAuthSession());
+    expect(screen.getByRole("button", buttonName)).toHaveAttribute("aria-pressed", "false");
+
+    let resolveLate!: (value: typeof favorites) => void;
+    const late = new Promise<typeof favorites>((resolve) => { resolveLate = resolve; });
+    vi.mocked(listFavorites).mockReturnValueOnce(late).mockResolvedValueOnce(empty);
+    act(() => setAuthSession({
+      accessToken: "fixture-second", refreshToken: "fixture-refresh",
+      user: { userId: "second", displayName: "두 번째" },
+    }));
+    expect(screen.getByRole("button", buttonName)).toBeInTheDocument();
+    act(() => setAuthSession({
+      accessToken: "fixture-third", refreshToken: "fixture-refresh",
+      user: { userId: "third", displayName: "세 번째" },
+    }));
+    await act(async () => resolveLate(favorites));
+    rerender(<FavoriteButton festivalId={saved.festival_id} />);
+    expect(screen.getByRole("button", buttonName)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("uses the festival card with square image, status, date, location, and a working favorite button", async () => {

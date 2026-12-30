@@ -38,6 +38,26 @@ def assert_error(response, status, code):
     assert response.json()["error"]["code"] == code
 
 
+def test_mock_post_retry_returns_the_existing_post_and_room(client, clock, mock_rooms):
+    owner, _, _ = register_and_login(client, "RetryOwner")
+    other, _, _ = register_and_login(client, "OtherOwner")
+    body = post_body(submission_id="req_" + "A" * 26)
+    first = client.post(POSTS, headers=owner, json=body)
+    assert first.status_code == 201
+    retry = client.post(POSTS, headers=owner, json=body)
+    assert retry.status_code == 201 and retry.json() == first.json()
+    assert set(mock_rooms.rooms) == {first.json()["room_id"]}
+    assert client.get(POSTS).json()["total"] == 1
+
+    independent = client.post(POSTS, headers=other, json=body)
+    assert independent.status_code == 201 and independent.json() != first.json()
+    changed = client.post(POSTS, headers=owner, json={**body, "memo": "다른 문구"})
+    assert changed.status_code == 201 and changed.json() == first.json()
+    assert client.get(f"{POSTS}/{first.json()['post_id']}").json()["memo"] == body["memo"]
+    fresh = client.post(POSTS, headers=owner, json={**body, "submission_id": "req_" + "B" * 26})
+    assert fresh.status_code == 201 and fresh.json() != first.json()
+
+
 def test_mock_post_application_and_place(client, clock):
     owner, _, _ = register_and_login(client, "Owner")
     first, _, _ = register_and_login(client, "First")

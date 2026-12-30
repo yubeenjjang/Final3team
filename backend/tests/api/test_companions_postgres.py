@@ -59,6 +59,34 @@ def companion_sample(client, postgres_account):
                 db.execute(text(f"DELETE FROM public.{table} WHERE room_id = ANY(CAST(:rooms AS text[]))"), params)
 
 
+def test_db_concurrent_post_retry_creates_one_post_and_one_room(client, companion_sample):
+    engine, people, existing = companion_sample
+    headers = people[0][0]
+    detail = client.get(f"{POSTS}/{existing['post_id']}", headers=headers).json()
+    with engine.connect() as db:
+        festival_id = db.scalar(text("SELECT festival_id FROM public.companion_posts WHERE post_id = :post"),
+                                {"post": existing["post_id"]})
+    body = post_body(festival_id=festival_id, meet_at=detail["meet_at"],
+                     submission_id="req_" + "A" * 26)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        first = workers.submit(client.post, POSTS, headers=headers, json=body)
+        retry = workers.submit(client.post, POSTS, headers=headers, json=body)
+        responses = [first.result(timeout=15), retry.result(timeout=15)]
+    assert all(result.status_code == 201 for result in responses)
+    post = responses[0].json()
+    assert post == responses[1].json() and post != existing
+
+    with engine.connect() as db:
+        posts = set(db.execute(text("""
+            SELECT post_id, room_id FROM public.companion_posts WHERE festival_id = :festival
+        """), {"festival": festival_id}).all())
+        assert posts == {(existing["post_id"], existing["room_id"]), (post["post_id"], post["room_id"])}
+        rooms = set(db.scalars(text("""
+            SELECT room_id FROM public.chat_rooms WHERE owner_id = :actor AND room_type = 'companion'
+        """), {"actor": UUID(people[0][1])}))
+        assert rooms == {existing["room_id"], post["room_id"]}
+
+
 @pytest.mark.parametrize(("path", "field"), IMAGE_CREDIT_LISTS)
 def test_db_list_image_credit(client, postgres_account, path, field):
     engine, key, uids = postgres_account
