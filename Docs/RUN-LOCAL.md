@@ -117,7 +117,7 @@ cp .env.example .env
 
 | 들어 있는 것 | 내용 |
 |---|---|
-| 스키마·마이그레이션 | **DB041 완료 스냅샷**(`db-backup-261230-1625-test.sql.gz`, 약 2.8 MB). `./docker/start.sh`가 파일명 시각이 가장 늦은 백업을 자동 선택해 복원함 |
+| 스키마·마이그레이션 | **DB041 완료 스냅샷**(`db-backup-261230-1625-test.sql.gz`, 약 2.8 MB, SHA-256 `5a0becd32283b0068829d44dbca5db98d4920788a19b3a2a592f9adce78bfcfe`). `./docker/start.sh`가 자동 선택해 복원함 (회귀용 DB032 SHA-256 `32d7f8855154f5827725e95a3768e293aa9ac9ba365e7081ff7158f93afd4628`) |
 | 공공 데이터·추천 | 축제 897건, 주변 시설 20,313건, 최신 5유형·추천 태그(`festival_tags`) 4,790건, 축제 원문·출처·변경 기록 |
 | 팀 자체 RAG 데이터 | 팀 자체 작성 승인 RAG 문서 5건·청크 85건(임베딩 85/85 포함, `approved_by=NULL`) |
 | 시험 계정 3개 | `test1@example.com`·`test2@example.com`·`test3@example.com` / 비밀번호 `Noldaga2026!` / 닉네임 시험사용자1~3 |
@@ -265,17 +265,17 @@ docker volume rm nol-db           # DB 데이터 삭제 (되돌릴 수 없음)
 
 ### GitHub Release로 혼잡 원본 데이터 받기 (공개 재배포 허용분)
 
-- **웹 다운로드**: [data-v2026.12.30 릴리스](https://github.com/yubeenjjang/Final3team/releases/tag/data-v2026.12.30)에서 `noldaga-data.tar.gz` 다운로드
+- **웹 다운로드**: [data-v2026.12.30-r2 릴리스](https://github.com/yubeenjjang/Final3team/releases/tag/data-v2026.12.30-r2)에서 `noldaga-data.tar.gz` 다운로드 (공식 URL·이용허락범위 제한 없음 입증 6개 파일: S-DoT 주간 CSV 5개 + 9호선 2026 XLSX 1개)
 - **주의**: 이미 `~/work/noldaga-data` 폴더가 있다면 덮어쓰지 말고 먼저 백업하거나 다른 경로에 풀어 확인하세요.
 
 ```bash
 # 1) 다운로드 (gh CLI 또는 curl 중 하나 선택)
-gh release download data-v2026.12.30 -R yubeenjjang/Final3team -p noldaga-data.tar.gz -D /tmp
+gh release download data-v2026.12.30-r2 -R yubeenjjang/Final3team -p noldaga-data.tar.gz -D /tmp
 # 또는:
-# curl -fSL https://github.com/yubeenjjang/Final3team/releases/download/data-v2026.12.30/noldaga-data.tar.gz -o /tmp/noldaga-data.tar.gz
+# curl -fSL https://github.com/yubeenjjang/Final3team/releases/download/data-v2026.12.30-r2/noldaga-data.tar.gz -o /tmp/noldaga-data.tar.gz
 
 # 2) 아카이브 SHA-256 검증
-echo "285ded38674b170828df552e2fdeab6a6507dec6fb1687cae8eb82abbc448fc9  /tmp/noldaga-data.tar.gz" | sha256sum -c -
+echo "bd55fd25356677894c4d55980af8b6c842dd8eef82296204cf94043baf417998  /tmp/noldaga-data.tar.gz" | sha256sum -c -
 
 # 3) 기존 폴더가 없을 때만 압축 해제 및 내부 체크섬 확인
 test ! -e ~/work/noldaga-data && mkdir -p ~/work && tar -xzf /tmp/noldaga-data.tar.gz -C ~/work
@@ -286,14 +286,12 @@ cd ~/work/noldaga-data && sha256sum -c SHA256SUMS
 
 ```env
 NOL_SDOT_CSV_DIR=/home/<사용자>/work/noldaga-data/open_data/step45
-NOL_SDOT_LOCATION_DIR=/home/<사용자>/work/noldaga-data/sdot_source
-NOL_ROAD_SOURCE_DIR=/home/<사용자>/work/noldaga-data/road_source
-ROUTE_ROAD_SOURCE_DIR=/app/noldaga-data/road_source
-ROUTE_TOPIS_ROAD_DATA_DIR=/app/noldaga-data/road_source
 ```
 
-- **이 패키지만으로 가능한 기능**: S-DoT 과거 유동인구 비교·보행 보조 근거, 9호선 2026 혼잡도 우선 참조, BIS 버스 노선·승하차 시설 검증, TOPIS 도로 링크 참고.
-- **재배포 제한 자료(`250_ORGN_CT_*.zip`, `OA-22850`) 제외로 제한되는 기능**: 행정동·대도시권 거주지 기준 기점 수요(`ORGN_CT`) 보조 참고(기본 귀갓길 혼잡 적음 판정에는 필수가 아니며, 필요 시 팀 비공개 경로로 별도 인수인계).
+- **이 패키지만으로 가능한 기능**: S-DoT 과거 유동인구 비교·보행 보조 근거, 9호선 2026 혼잡도 우선 참조.
+- **제외된 자료 및 제한되는 기능**:
+  - S-DoT 센서 위치 XLSX([OA-22832](https://data.seoul.go.kr/dataList/OA-22832/S/1/datasetView.do)), BIS 4종([서울시 버스운행정보](https://data.seoul.go.kr/dataList/19/literacyView.do)), TOPIS 도로 링크 3종([OA-15060](https://data.seoul.go.kr/dataList/OA-15060/F/1/datasetView.do), [OA-15061](https://data.seoul.go.kr/dataList/OA-15061/S/1/datasetView.do)): 개별 배포본·변환 이력 미입증으로 공개 패키지에서 제외(필요 시 공식 페이지에서 직접 다운로드 후 `NOL_SDOT_LOCATION_DIR`·`NOL_ROAD_SOURCE_DIR`·`ROUTE_ROAD_SOURCE_DIR` 설정).
+  - `250_ORGN_CT_*.zip`(`OA-22850`): 서울특별시·KT 공동 권리·재배포 제한으로 제외(행정동 기점 수요 보조 참고 제한).
 
 ### 컴퓨터 초기화 전 별도 보관 자료
 
