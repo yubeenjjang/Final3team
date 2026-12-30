@@ -33,7 +33,8 @@ import {
   getCrowdMap,
   getMapTrafficIncidents,
   getMapCrowd,
-  getMapFacilities,
+  getFacilityStatus,
+  listMapFacilities,
   type MapFacilitiesResult,
   type FacilityGroup,
   type FacilityCategory,
@@ -145,8 +146,8 @@ export function FestivalMapView({
   const [facilityGroup, setFacilityGroup] = useState<FacilityGroup>(initialGroup);
   const [facilityCategory, setFacilityCategory] = useState<FacilityCategory | "all">(initialCategory);
   const [facilities, setFacilities] = useState<MapFacility[]>([]);
-  const [facilitiesResult, setFacilitiesResult] = useState<MapFacilitiesResult | null>(null);
   const [facilitiesLoading, setFacilitiesLoading] = useState(true);
+  const [facilitiesResult, setFacilitiesResult] = useState<MapFacilitiesResult | null>(null);
   const [crowd, setCrowd] = useState<MapCrowd | null>(null);
   const [crowdLoading, setCrowdLoading] = useState(true);
   const [crowdAttempt, setCrowdAttempt] = useState(0);
@@ -249,7 +250,7 @@ export function FestivalMapView({
   useEffect(() => {
     if (!selected) return;
     const controller = new AbortController();
-    getMapFacilities({
+    listMapFacilities({
       festivalId: selected.festival_id,
       lat: selected.lat,
       lng: selected.lng,
@@ -357,7 +358,6 @@ export function FestivalMapView({
     setPicked(festival);
     setSelectedId(festival.festival_id);
     setFacilities([]);
-    setFacilitiesResult(null);
     setFacilitiesLoading(true);
     setCrowd(null);
     setCrowdLoading(true);
@@ -377,10 +377,10 @@ export function FestivalMapView({
   }
 
   function selectFacilityGroup(group: FacilityGroup) {
-    setFacilityGroup(group);
     setFacilityCategory("all");
+    if (group === facilityGroup) return;
+    setFacilityGroup(group);
     setFacilities([]);
-    setFacilitiesResult(null);
     setFacilitiesLoading(true);
     setSelectedFacilityId(null);
     setSelectedClusterId(null);
@@ -440,26 +440,26 @@ export function FestivalMapView({
         : facilities.filter((facility) => facility.category === facilityCategory),
     [facilities, facilityCategory],
   );
-  const facilityStatus = facilityCategory === "all"
-    ? facilitiesResult?.status
-    : facilitiesResult?.categories_status?.[facilityCategory] ?? facilitiesResult?.status;
-  const failedCategories = Object.values(facilitiesResult?.categories_status ?? {})
-    .filter((status) => status === "unavailable").length;
-  const facilityProblem = facilityStatus === "unavailable"
-    ? (facilityCategory === "all" || failedCategories <= 1 ? facilitiesResult?.error?.message : null)
-      || "지금은 주변 시설을 조회할 수 없어요."
-    : null;
-  const emptyFacilityMessage = facilityProblem
-    ?? (facilityStatus === "unsupported"
-      ? "선택한 종류의 주변 시설은 지원하지 않아요."
-      : facilityStatus === "unverified"
-        ? "선택한 종류의 주변 시설을 확인하지 못했어요."
-        : "선택한 종류의 주변 시설 정보가 없어요.");
   const orderedVisibleFacilities = useMemo(
     () => [...visibleFacilities].sort((left, right) => left.distance_m - right.distance_m),
     [visibleFacilities],
   );
   const listedFacilities = orderedVisibleFacilities.slice(0, visibleFacilityCount);
+  const facilityStatuses = (facilityCategory === "all" ? FACILITY_GROUPS[facilityGroup] : [facilityCategory])
+    .map((category) => getFacilityStatus(facilitiesResult, category));
+  const facilitiesUnavailable = facilityStatuses.includes("unavailable");
+  const facilitiesUnsupported = facilityStatuses.every((status) => status === "unsupported");
+  const facilitiesUnverified = facilityStatuses.some(
+    (status) => status === "unverified" || status === "unsupported",
+  );
+  const failedCategories = Object.values(facilitiesResult?.categories_status ?? {})
+    .filter((status) => status === "unavailable").length;
+  const facilityError = facilityCategory === "all" || failedCategories <= 1
+    ? facilitiesResult?.error?.message
+    : undefined;
+  const facilityNotice = facilitiesUnavailable
+    ? facilityError || "지금은 일부 주변 시설 정보를 불러올 수 없어요."
+    : facilitiesUnverified ? "아직 일부 주변 시설 정보를 확인하지 못했어요." : null;
   const remainingFacilityCount = Math.max(
     0,
     orderedVisibleFacilities.length - visibleFacilityCount,
@@ -1253,7 +1253,7 @@ export function FestivalMapView({
                 <span className="h-6 w-1.5 shrink-0 rounded-chip bg-brand" aria-hidden="true" />
                 <h2 className="truncate text-lg font-black text-ink">{facilitySectionTitle[facilityGroup]}</h2>
                 <span className="shrink-0 text-xs font-semibold text-muted">
-                  ({facilitiesLoading ? "…" : `${visibleFacilities.length}곳`})
+                  ({facilitiesLoading || (visibleFacilities.length === 0 && facilityNotice) ? "…" : `${visibleFacilities.length}곳`})
                 </span>
               </div>
               <span className="shrink-0 rounded-chip border border-line-light px-3 py-1.5 text-[10px] font-bold text-muted">거리순</span>
@@ -1266,10 +1266,15 @@ export function FestivalMapView({
                 ))}
               </div>
             ) : visibleFacilities.length === 0 ? (
-              <p role="status" className="py-10 text-center text-xs font-semibold text-muted">{emptyFacilityMessage}</p>
+              <p role="status" className="py-10 text-center text-xs font-semibold text-muted">
+                {facilitiesUnavailable ? facilityError || "지금은 주변 시설 정보를 불러올 수 없어요."
+                  : facilitiesUnsupported ? "선택한 종류의 주변 시설은 지원하지 않아요."
+                    : facilitiesUnverified ? "아직 주변 시설 정보를 확인하지 못했어요."
+                    : "선택한 종류의 주변 시설 정보가 없어요."}
+              </p>
             ) : (
               <>
-                {facilityProblem ? <p role="status" className="mt-3 text-xs text-muted">{facilityProblem}</p> : null}
+                {facilityNotice ? <p role="status" className="mt-2 text-xs text-muted">{facilityNotice}</p> : null}
                 <ul className="mt-3 space-y-2">
                   {listedFacilities.map((facility) => (
                     <li

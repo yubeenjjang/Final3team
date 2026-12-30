@@ -209,9 +209,25 @@ export function PreferencesSection({
             어떤 <span className="text-brand">축제</span>를 좋아하시나요?
           </h1>
           <p className="mt-4 text-center text-base text-surface/80">마음에 드는 축제 스타일을 선택해 주세요.</p>
-          <p className="mt-5 rounded-chip border-2 border-brand px-5 py-3 text-center text-sm font-semibold text-surface/90">
-            ♡ 하트를 눌러 선택하면, 나만의 축제를 추천해드려요!
-          </p>
+          {signedIn ? (
+            <p className="mt-5 rounded-chip border-2 border-brand px-5 py-3 text-center text-sm font-semibold text-surface/90">
+              ♡ 하트를 눌러 선택하면, 나만의 축제를 추천해드려요!
+            </p>
+          ) : (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-sm text-surface/90">
+              <p>맞춤 추천을 받으려면 로그인이 필요해요.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  storePreferenceDraft(selected);
+                  onSignIn?.();
+                }}
+                className="min-h-11 rounded-chip px-3 font-extrabold text-brand underline"
+              >
+                로그인
+              </button>
+            </div>
+          )}
         </div>
 
         {notice ? <p role="status" className="mx-6 mt-4 rounded-card bg-brand/15 px-4 py-3 text-sm">{notice}</p> : null}
@@ -285,7 +301,7 @@ export function PreferencesSection({
         </div>
         <div className="px-6 pt-5">
           <button type="button" disabled={saving || selected.length === 0} onClick={() => void submitPreferences(false)} className="min-h-14 w-full rounded-card-lg bg-brand text-base font-extrabold disabled:opacity-40">
-            {saving ? "저장 중…" : `${selected.length}개 취향 선택 완료`}
+            {saving ? "저장 중…" : signedIn ? `${selected.length}개 취향 선택 완료` : "로그인하고 선택 저장"}
           </button>
         </div>
       </section>

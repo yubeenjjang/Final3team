@@ -55,6 +55,30 @@ describe("AssistantHub conversation", () => {
     expect(ask.mock.calls[1][3]).toEqual({ id: "cv_test01", accessToken: "token-1" });
   });
 
+  it("restores a home conversation after opening another page and going back", async () => {
+    window.history.replaceState(null, "", "/assistant?from=home");
+    const conversation = { id: "cv_test01", accessToken: "fixture-token" };
+    ask.mockResolvedValueOnce({ text: "청계천의 빛이 진행 중이에요.", conversation });
+    const chat = render(<AssistantHub />);
+    submit("이번 주 서울 축제 알려줘");
+    await screen.findByText("청계천의 빛이 진행 중이에요.");
+    const chatHistory = window.history.state;
+    chat.unmount();
+
+    window.history.pushState(null, "", "/festivals/fst_test01");
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe("/assistant"));
+    expect(window.history.state).toEqual(chatHistory);
+    render(<AssistantHub />);
+    expect(await screen.findByText("청계천의 빛이 진행 중이에요.")).toBeInTheDocument();
+    expect(ask).toHaveBeenCalledOnce();
+
+    ask.mockResolvedValueOnce({ text: "축제 상세에서 시간을 확인할 수 있어요.", conversation });
+    submit("몇 시까지 열려?");
+    await screen.findByText("축제 상세에서 시간을 확인할 수 있어요.");
+    expect(ask.mock.calls[1][3]).toEqual(conversation);
+  });
+
   it("scrolls the pending follow-up reply above the fixed composer", async () => {
     const scroll = vi.fn<(this: HTMLElement, options: ScrollIntoViewOptions) => void>();
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");

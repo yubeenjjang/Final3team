@@ -104,6 +104,43 @@ describe("Chat screens", () => {
     expect(reads).toBe(2);
   });
 
+  it("sends a friend request to a companion chat sender without asking for a nickname search", async () => {
+    setAuthSession({
+      accessToken: "token-owner",
+      refreshToken: "token-refresh",
+      user: { userId: "usr-1", displayName: "모집자" },
+    });
+    const friendRequest = vi.fn();
+    const messages = [
+      { message_id: 1, seq: 1, sender_id: "usr-2", sender_display_name: "동행자", msg_type: "text", body: "안녕하세요", created_at: "2026-12-29T10:00:00Z" },
+      { message_id: 2, seq: 2, sender_id: "usr-1", sender_display_name: "모집자", msg_type: "text", body: "반가워요", created_at: "2026-12-29T10:00:01Z" },
+    ];
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/me/chat-rooms")) {
+        return Response.json({ items: [{
+          room_id: "crm_ROOM0001", room_type: "companion", name: null, status: "active",
+          my_status: "joined", unread_count: 0, last_message_at: null,
+        }] });
+      }
+      if (path.endsWith("/messages")) return Response.json({ items: messages, has_more: false });
+      if (path.endsWith("/friend-requests")) {
+        friendRequest(init?.method, init?.body);
+        return Response.json({ request_id: "frq_1", status: "pending" });
+      }
+      return Response.json({});
+    }) as unknown as typeof fetch;
+
+    render(<ChatRoomView roomId="crm_ROOM0001" />);
+    const button = await screen.findByRole("button", { name: "동행자님에게 친구 신청" });
+    expect(screen.queryByRole("button", { name: "모집자님에게 친구 신청" })).not.toBeInTheDocument();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(await screen.findByText("동행자님에게 친구 신청을 보냈어요.")).toBeInTheDocument();
+    expect(friendRequest).toHaveBeenCalledExactlyOnceWith("POST", JSON.stringify({ to_user_id: "usr-2" }));
+    expect(screen.getByText("동행자 · 신청 보냄")).toBeInTheDocument();
+  });
+
   it.each(["companion", "direct"] as const)("offers message-based place search in a %s room only for a message with candidates", async (roomType) => {
     setAuthSession({
       accessToken: "token-owner",

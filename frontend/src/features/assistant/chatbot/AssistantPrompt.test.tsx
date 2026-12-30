@@ -156,7 +156,7 @@ describe("F9 assistant flow", () => {
   });
 
   it("shows cited guides with their authors and only links to safe HTTPS sources", async () => {
-    render(<AssistantPrompt />);
+    render(<AssistantPrompt festivalId={festival.festival_id} />);
     reply(run, 202);
     reply({
       run_status: "succeeded",
@@ -350,6 +350,33 @@ describe("F9 assistant flow", () => {
     expect(JSON.parse(String(returnRequests()[0][1]?.body)).destination.query).toBe("서울역");
   });
 
+  it("hands off the home example and continues with the chosen departure festival", async () => {
+    const home = render(<AssistantPrompt />);
+    fireEvent.click(screen.getByRole("button", { name: "예시 질문 새로고침" }));
+    fireEvent.click(screen.getByRole("button", { name: "서울역으로 귀가하는 길 알려줘" }));
+    expect(fetchApi).not.toHaveBeenCalled();
+    home.unmount();
+
+    reply({ ...run, inferred_destination: "서울역" }, 202);
+    reply({ run_status: "succeeded", answer: "어느 축제인지 선택해 주세요." });
+    render(<AssistantHub />);
+    await advance(1000);
+    expect(screen.getByText("어느 축제인지 선택해 주세요.")).toBeInTheDocument();
+    expect(screen.getByText("서울역으로 귀가하는 길 알려줘")).toBeInTheDocument();
+
+    reply({ items: [festival] });
+    fireEvent.click(screen.getByRole("button", { name: /축제 검색 및 선택/ }));
+    await advance(0);
+    reply(run, 202);
+    fireEvent.click(screen.getByRole("button", { name: /겨울빛 축제/ }));
+    const submissions = fetchApi.mock.calls.filter(([url]) => String(url).endsWith("/assistant/query"));
+    expect(submissions).toHaveLength(2);
+    expect(JSON.parse(String(submissions[1][1]?.body))).toMatchObject({
+      conversation_id: run.conversation_id,
+      context: { festival_id: festival.festival_id, destination: { type: "place", query: "서울역" } },
+    });
+  });
+
   it("asks for a festival selection when the destination is known but the festival is not", async () => {
     reply({ ...run, inferred_destination: "서울역" }, 202);
     reply({ run_status: "succeeded", answer: "귀가 경로를 찾지 못했어요.", route_festival_id: null });
@@ -465,10 +492,10 @@ describe("F9 assistant flow", () => {
     expect(returnLink()).toHaveAttribute("href", "/routes/return");
   });
 
-  it("opens a route card from the home answer using both access tokens", async () => {
+  it("hands off the home question once in Strict Mode and opens the route with both access tokens", async () => {
     reply({ items: [] });
     reply({ items: [] });
-    render(<HomePage />);
+    const home = render(<HomePage />);
     await advance(0);
     const festivalQueries = fetchApi.mock.calls.slice(0, 2).map(([url]) =>
       new URL(String(url), "http://localhost"),
@@ -483,8 +510,18 @@ describe("F9 assistant flow", () => {
     reply({ run_status: "running" });
     reply({ run_status: "succeeded", answer: "경로를 찾았어요.", ...route });
     submit("서울역으로 귀가하는 길 알려줘");
+    expect(new URLSearchParams(window.location.search).get("from")).toBe("home");
+    expect(window.location.pathname).toBe("/assistant");
+    expect(window.location.href).not.toContain(encodeURIComponent("서울역"));
+    expect(fetchApi.mock.calls.filter(([url]) => String(url).endsWith("/assistant/query"))).toHaveLength(0);
+    expect(screen.queryByText("경로를 찾았어요.")).not.toBeInTheDocument();
+    home.unmount();
+
+    render(<StrictMode><AssistantHub /></StrictMode>);
+    await advance(0);
+    expect(screen.getByRole("status")).toHaveTextContent("답변을 준비하고 있어요");
     await advance(1000);
-    expect(screen.getByRole("status")).toHaveTextContent("생각 중…");
+    expect(fetchApi.mock.calls.filter(([url]) => String(url).endsWith("/assistant/query"))).toHaveLength(1);
     const [submitUrl, request] = fetchApi.mock.calls.find(([url]) => String(url).endsWith("/assistant/query"))!;
     expect(String(submitUrl)).toMatch(/\/assistant\/query$/);
     expect(JSON.parse(String(request?.body))).toMatchObject({ message: "서울역으로 귀가하는 길 알려줘" });
@@ -494,10 +531,7 @@ describe("F9 assistant flow", () => {
     await advance(1000);
     expect(screen.getByText("경로를 찾았어요.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "참고 출처" })).not.toBeInTheDocument();
-    const href = screen
-      .getAllByRole("link", { name: "귀가 경로 보기" })
-      .map((link) => link.getAttribute("href"))
-      .find((value) => value?.includes("?id="))!;
+    const href = returnLink().getAttribute("href")!;
     const url = new URL(href, "http://localhost");
     expect(url.pathname).toBe("/routes/return");
     expect(Object.fromEntries(url.searchParams)).toEqual({ id: route.route_request_id });
@@ -530,7 +564,7 @@ describe("F9 assistant flow", () => {
     const lookup = step === "lookup";
     if (lookup) reply(run, 202);
     fetchApi.mockImplementationOnce(() => new Promise(() => {}));
-    render(<AssistantPrompt />);
+    render(<AssistantPrompt festivalId={festival.festival_id} />);
     submit("축제 찾아줘");
     if (lookup) await advance(1000);
 
@@ -566,7 +600,7 @@ describe("F9 assistant flow", () => {
   it("continues follow-up questions in the same assistant conversation", async () => {
     reply(run, 202);
     reply({ run_status: "succeeded", answer: "첫 답변이에요." });
-    render(<AssistantPrompt />);
+    render(<AssistantPrompt festivalId={festival.festival_id} />);
     submit("이번 주말 축제 추천해줘");
     await advance(1000);
     expect(screen.getByRole("status")).toHaveTextContent("첫 답변이에요.");
@@ -600,7 +634,7 @@ describe("F9 assistant flow", () => {
     for (let i = 0; i < 60; i += 1) {
       reply({ run_status: "running" });
     }
-    render(<AssistantPrompt />);
+    render(<AssistantPrompt festivalId={festival.festival_id} />);
     submit("축제 찾아줘");
     await advance(999);
     expect(fetchApi).toHaveBeenCalledTimes(1);
