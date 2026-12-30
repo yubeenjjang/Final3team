@@ -1,4 +1,5 @@
 import { apiGet, apiPatch, apiPost, apiPut } from "@/lib/api/client";
+import type { FriendshipStatus } from "@/features/community/friends/api";
 import type { MeetingPlaceDetail, MeetingPlaceInput, MeetingPlaceResponse } from "@/features/community/companions/api";
 
 export type RoomType = "companion" | "direct" | "friend_group";
@@ -25,6 +26,13 @@ export interface ChatRoomItem {
 export interface ChatRoomListResponse {
   items: ChatRoomItem[];
   empty_hint?: string;
+}
+
+export interface ChatRoomMember {
+  user_id: string;
+  display_name: string | null;
+  is_owner: boolean;
+  friendship_status: FriendshipStatus | null;
 }
 
 export interface ChatRoomCreated {
@@ -80,6 +88,16 @@ export function listChatRooms(
     query: { filter },
     signal,
   });
+}
+
+export function listRoomMembers(
+  roomId: string,
+  signal?: AbortSignal,
+): Promise<{ items: ChatRoomMember[] }> {
+  return apiGet<{ items: ChatRoomMember[] }>(
+    `/chat-rooms/${encodeURIComponent(roomId)}/members`,
+    { signal },
+  );
 }
 
 export function createDirectRoom(friendId: string): Promise<ChatRoomCreated> {

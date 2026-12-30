@@ -77,6 +77,54 @@ describe("Chat screens", () => {
     vi.useRealTimers();
   });
 
+  it("loads the A113 participants on demand and retries a failed request", async () => {
+    setAuthSession({
+      accessToken: "token-owner",
+      refreshToken: "token-refresh",
+      user: { userId: "usr-1", displayName: "모집자" },
+    });
+    let memberReads = 0;
+    globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/me/chat-rooms")) {
+        return Response.json({ items: [{
+          room_id: "crm_ROOM0001", room_type: "friend_group", name: "단체방", status: "active",
+          my_status: "joined", unread_count: 0, last_message_at: null,
+        }] });
+      }
+      if (path.endsWith("/chat-rooms/crm_ROOM0001/members")) {
+        if (++memberReads === 1) return Response.json({}, { status: 500 });
+        return Response.json({ items: [
+          { user_id: "usr-1", display_name: "모집자", is_owner: true, friendship_status: null },
+          { user_id: "usr-2", display_name: "동행 친구", is_owner: false, friendship_status: "friends" },
+          { user_id: "usr-3", display_name: null, is_owner: false, friendship_status: "pending_received" },
+        ] });
+      }
+      if (path.endsWith("/messages")) return Response.json({ items: [], has_more: false });
+      if (path.endsWith("/ws-tickets")) return Response.json({ ticket: "ticket", expires_in: 30 });
+      return Response.json({});
+    }) as unknown as typeof fetch;
+
+    render(<ChatRoomView roomId="crm_ROOM0001" />);
+    const toggle = await screen.findByRole("button", { name: "채팅방 참여자" });
+    expect(memberReads).toBe(0);
+    fireEvent.click(toggle);
+    const panel = within(screen.getByRole("region", { name: "채팅방 참여자" }));
+    expect(await panel.findByRole("alert")).toHaveTextContent("참여자 목록을 불러오지 못했어요.");
+    fireEvent.click(panel.getByRole("button", { name: "다시 시도" }));
+    expect(await panel.findByText("모집자")).toBeInTheDocument();
+    expect(panel.getByText("나")).toBeInTheDocument();
+    expect(panel.getByText("방장")).toBeInTheDocument();
+    expect(panel.getByText("동행 친구")).toBeInTheDocument();
+    expect(panel.getByText("친구")).toBeInTheDocument();
+    expect(panel.getByText("참여자")).toBeInTheDocument();
+    expect(panel.getByText("받은 신청")).toBeInTheDocument();
+    expect(memberReads).toBe(2);
+
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("region", { name: "채팅방 참여자" })).not.toBeInTheDocument();
+  });
+
   it("retries transient room metadata errors before showing the meeting place", async () => {
     setAuthSession({
       accessToken: "token-owner",

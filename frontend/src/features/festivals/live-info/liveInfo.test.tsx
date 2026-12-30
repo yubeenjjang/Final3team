@@ -218,14 +218,22 @@ describe("F7 live info", () => {
         is_mock: false,
         festival_id: "fst_000001",
         status: "ok",
-        stations: [subwayStation],
+        stations: [{
+          ...subwayStation,
+          arrivals: [
+            { line: "5호선", direction: "상행", heading: "방화행 - 서대문방면", eta_s: 180 },
+            { line: "5호선", direction: "하행", heading: null, eta_s: 240 },
+          ],
+        }],
       });
     });
 
     render(<LiveInfoSection festivalId="fst_000001" />);
 
     const card = within(screen.getByTestId("live-info-transit"));
-    expect(await card.findByText("5호선")).toBeInTheDocument();
+    expect(await card.findByText("5호선 · 상행")).toBeInTheDocument();
+    expect(card.getByText("방화행 - 서대문방면")).toBeInTheDocument();
+    expect(card.getByText("5호선 · 하행")).toBeInTheDocument();
     expect(card.getByText("3분 후")).toBeInTheDocument();
   });
 

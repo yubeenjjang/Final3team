@@ -24,7 +24,8 @@ import {
   REGION_OPTIONS,
   type RegionFilter,
 } from "@/features/festivals/explore/regions";
-import { ApiError } from "@/lib/api/client";
+import { getAuthSessionVersion } from "@/lib/api/auth";
+import { ApiError, createRequestId } from "@/lib/api/client";
 import {
   createCompanionPost,
   decideCompanionApplication,
@@ -96,6 +97,7 @@ async function listLegacyCompanionFeed(
           festival_name: task.festival.name,
           festival_image_url: task.festival.image_url,
           festival_thumbnail_url: task.festival.thumbnail_url,
+          festival_image_credit: task.festival.image_credit,
           festival_venue_name: task.festival.venue_name,
           festival_region_code: task.festival.region_code,
         });
@@ -196,6 +198,8 @@ export function CompanionsView({
   const [genderPref, setGenderPref] = useState<GenderPreference>("any");
   const [memo, setMemo] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const createInFlight = useRef(false);
+  const lastSubmission = useRef<{ body: string; key: string; sessionVersion: number } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const [festivalsTick, setFestivalsTick] = useState(0);
@@ -425,26 +429,38 @@ export function CompanionsView({
 
   async function handleCreatePost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (createInFlight.current) return;
     if (!formFestivalId || !meetAt) {
       setFormError("축제와 만남 일시를 선택해 주세요.");
       return;
     }
+    const body = {
+      festival_id: formFestivalId,
+      meet_at: toKstIsoString(meetAt),
+      capacity,
+      age_pref: agePref,
+      gender_pref: genderPref,
+      memo: memo.trim() || null,
+    };
+    const fingerprint = JSON.stringify(body);
+    const sessionVersion = getAuthSessionVersion();
+    let submission = lastSubmission.current;
+    if (!submission || submission.body !== fingerprint || submission.sessionVersion !== sessionVersion) {
+      submission = { body: fingerprint, key: createRequestId(), sessionVersion };
+      lastSubmission.current = submission;
+    }
+
+    createInFlight.current = true;
     setSubmitting(true);
     setFormError(null);
     try {
-      const created = await createCompanionPost({
-        festival_id: formFestivalId,
-        meet_at: toKstIsoString(meetAt),
-        capacity,
-        age_pref: agePref,
-        gender_pref: genderPref,
-        memo: memo.trim() || null,
-      });
+      const created = await createCompanionPost({ ...body, submission_id: submission.key });
+      lastSubmission.current = null;
       setWriteOpen(false);
       router.push(`/companions/${encodeURIComponent(created.post_id)}`);
     } catch (error) {
       if (handleAuthError(error)) {
+        lastSubmission.current = null;
         router.replace(`/auth/login?next=${encodeURIComponent("/companions")}`);
         return;
       }
@@ -454,6 +470,7 @@ export function CompanionsView({
           : "모집 글을 등록하지 못했어요.",
       );
     } finally {
+      createInFlight.current = false;
       setSubmitting(false);
     }
   }

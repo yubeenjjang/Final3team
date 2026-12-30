@@ -478,12 +478,17 @@ export function LiveInfoSection({ festivalId }: LiveInfoSectionProps) {
                           key={`${arrival.line}-${arrival.direction ?? ""}-${index}`}
                           className="flex items-center justify-between gap-2 text-[11px]"
                         >
-                          <span className="min-w-0 truncate font-semibold text-ink">
-                            {arrival.line}
-                            {arrival.direction ? ` · ${arrival.direction}` : ""}
-                            {arrival.bus_type && " · " + { general: "일반버스", low_floor: "저상버스", articulated: "굴절버스" }[arrival.bus_type]}
-                            {arrival.is_last === true && " · 막차"}
-                          </span>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-ink">
+                              {arrival.line}
+                              {arrival.direction ? ` · ${arrival.direction}` : ""}
+                              {arrival.bus_type && " · " + { general: "일반버스", low_floor: "저상버스", articulated: "굴절버스" }[arrival.bus_type]}
+                              {arrival.is_last === true && " · 막차"}
+                            </p>
+                            {station.type === "subway" && arrival.heading?.trim() ? (
+                              <p className="mt-0.5 break-words text-muted">{arrival.heading.trim()}</p>
+                            ) : null}
+                          </div>
                           <span className="shrink-0 font-extrabold text-brand">
                             {formatArrivalTime(arrival.eta_s, arrival.message)}
                           </span>

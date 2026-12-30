@@ -139,6 +139,46 @@ describe("Companions screens", () => {
     expect(meetAtInput.value).not.toBe("");
   });
 
+  it("reuses the registration key after a lost response and opens the existing post", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-27T01:00:00.000Z"));
+    setAuthSession({
+      accessToken: "token-a",
+      refreshToken: "token-r",
+      user: { userId: "usr_member", displayName: "축제친구" },
+    });
+    const requests: Array<{ submission_id: string }> = [];
+    const created = { post_id: "cpo_retry01", room_id: "crm_retry01" };
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname.endsWith("/festivals")) {
+        return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 });
+      }
+      if (url.pathname.endsWith("/companion-posts") && options?.method === "POST") {
+        requests.push(JSON.parse(String(options.body)));
+        if (requests.length === 1) throw new TypeError("lost response");
+        return Response.json(created, { status: 201 });
+      }
+      return Response.json({ items: [], total: 0, page: 1, page_size: 50 });
+    }) as unknown as typeof fetch;
+
+    render(<CompanionsView />);
+    await screen.findByText("아직 등록된 동행 모집 글이 없어요");
+    fireEvent.click(screen.getByRole("button", { name: "모집 글쓰기" }));
+    const dialog = within(screen.getByRole("dialog", { name: "동행 모집 글 작성" }));
+    await waitFor(() => expect(dialog.getByLabelText(/만남 일시/)).toHaveValue("2026-12-05T18:00"));
+
+    const submit = dialog.getByRole("button", { name: "동행 모집 등록" });
+    fireEvent.click(submit);
+    await dialog.findByText("서버에 연결할 수 없어요");
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/companions/cpo_retry01"));
+    expect(requests).toHaveLength(2);
+    expect(requests[0].submission_id).toMatch(/^req_[0-9A-Za-z]{26}$/);
+    expect(requests[1]).toEqual(requests[0]);
+  });
+
   it("sets tomorrow for an ongoing festival and its start date for an upcoming festival", () => {
     const now = new Date("2026-11-27T01:00:00.000Z");
     expect(getDefaultCompanionMeetAt(ongoingFestival, now)).toBe("2026-11-28T18:00");
@@ -284,7 +324,7 @@ describe("Companions screens", () => {
           );
         }
         return Response.json({
-          items: [{ ...sampleFeedPost, festival_image_url: "/companion-original.jpg", festival_thumbnail_url: "/companion-thumb.jpg" }],
+          items: [{ ...sampleFeedPost, festival_image_url: "/companion-original.jpg", festival_thumbnail_url: "/companion-thumb.jpg", festival_image_credit: " 한국관광공사 " }],
           total: 1, page: 1, page_size: 50,
         });
       }
@@ -302,13 +342,16 @@ describe("Companions screens", () => {
     });
     expect(screen.getByRole("button", { name: "전체" })).toBeInTheDocument();
 
+    expect(screen.getByText("사진 출처: 한국관광공사")).toBeInTheDocument();
     const original = screen.getByAltText(sampleFestival.name);
     expect(new URL(original.getAttribute("src")!, window.location.href).pathname).toBe("/companion-original.jpg");
     fireEvent.error(original);
     const thumbnail = screen.getByAltText(sampleFestival.name);
     expect(new URL(thumbnail.getAttribute("src")!, window.location.href).pathname).toBe("/companion-thumb.jpg");
+    expect(screen.getByText("사진 출처: 한국관광공사")).toBeInTheDocument();
     fireEvent.error(thumbnail);
     expect(screen.getByText("이미지 준비 중")).toBeInTheDocument();
+    expect(screen.queryByText("사진 출처: 한국관광공사")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "정원 마감" }));
     await waitFor(() => {
@@ -371,7 +414,10 @@ describe("Companions screens", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/festivals")) {
-        return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 });
+        return Response.json({
+          items: [{ ...sampleFestival, thumbnail_url: "/legacy-credit.jpg", image_credit: "관리자 등록" }],
+          total: 1, page: 1, page_size: 100,
+        });
       }
       if (url.pathname.endsWith("/api/v1/companion-posts")) {
         return Response.json(
@@ -391,6 +437,8 @@ describe("Companions screens", () => {
     await waitFor(() => {
       expect(screen.getByText("불꽃놀이 같이 보고 사진 찍어요!")).toBeInTheDocument();
     });
+    expect(screen.getByAltText(sampleFestival.name)).toBeInTheDocument();
+    expect(screen.getByText("사진 출처: 관리자 등록")).toBeInTheDocument();
     expect(screen.queryByText("지원하지 않는 요청 방식입니다.")).not.toBeInTheDocument();
     expect(screen.getByLabelText("지역")).toBeInTheDocument();
     expect(screen.getByLabelText("기간")).toBeInTheDocument();

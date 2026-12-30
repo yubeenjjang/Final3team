@@ -48,6 +48,7 @@ export interface CompanionFeedPostList {
 }
 
 export interface CompanionPostCreateInput {
+  submission_id?: string;
   festival_id: string;
   meet_at: string;
   capacity: number;
