@@ -89,13 +89,13 @@
 
 **기준: 전국에 있는 데이터는 전국으로, 지역별로만 있는 데이터는 서울만** 쓴다.
 
-축제 검색·상세는 축제만 제공한다. TourAPI는 `lclsSystm2=EV01`만 공개 대상으로 삼는다. 공연(`EV02`), 박람회·마켓·전시 등 행사(`EV03`), 미분류 항목은 수집 후 검토 대기로 보관한다.
+축제 검색·상세의 공개 대상은 TourAPI `lclsSystm2` 기준 축제(`EV01`)·공연(`EV02`)·행사(`EV03`)이다(031). 승인·게시 조건은 4-1절을 따른다.
 
 | 구분 | 1차 범위 | 데이터·API |
 |---|---|---|
 | **전국 공통 데이터** (정적·실시간 모두) | **전국** | 축제 검색·상세(A02·A03, TourAPI·전국문화축제표준데이터), 지도·장소 검색(카카오), 지도 시설 위치(A08), 날씨(A09, 기상청), 버스 도착(A26 버스: **서울 밖은 TAGO, 서울은 서울시 버스도착정보**), 교통 돌발(A28 경찰청), 길찾기 귀가·가는 길(A04·A05·A25: **1차 TMAP, 2차 카카오맵**), 방문 집중 예측·지역 수요(A29), 주변 상권(카카오 로컬), **자전거 존·택시 승강장** |
-| **지역별로만 있는 데이터** | **서울만** | 혼잡 구역(A10, OA-21778 — **지도 표시 + 귀가 근거**), 지하철 실시간 도착(A26 지하철), TOPIS 통제(A07·A28 보강), 서울 문화행사(A02·A03 보강), **버스 차내 혼잡(교통수단 선택 근거)** |
-| 부하·장애 시뮬레이션 | 서울 축제 기준 | A20–A22 |
+| **지역별로만 있는 데이터** | **서울만** | 혼잡 구역(A10, OA-21778 — **지도 표시 + 귀가 근거**), 지하철 실시간 도착(A26 지하철), TOPIS 통제(A28 보강), 서울 문화행사(A02·A03 보강), **버스 차내 혼잡(교통수단 선택 근거)** |
+| 부하·장애 시뮬레이션 | 환경별 시험 제어(7-7절) | A105–A108 |
 | 서울 밖 시·도 자체 데이터 (대구 돌발·주차, 대전 축제, 비짓제주 등) | 1차 사용 안 함 | 지역마다 형태가 달라 서울 먼저. 나중에 기능별로 확대 |
 
 - 서울만 켜는 데이터는 `data_sources.enabled_region_codes`(04 문서)에 `SEOUL`만 넣어 둔다. 서울 밖 축제에서 부르면 오류가 아니라 `status:"unsupported"`(`REGION_UNSUPPORTED`)로 답하고, 화면은 '이 지역은 아직 지원하지 않아요'로 표시한다. 지역을 넓힐 때는 **이 값에 지역을 추가하는 것만으로** 된다.
@@ -125,13 +125,13 @@
 | **전달** | `Authorization: Bearer <access_token>` |
 | **검증** | 서명·만료·발급자 → 로그아웃한 토큰(`revoked:{jti}`) 아닌지 → 역할(`profiles.role`, JWT와 다르면 DB 우선) → 자원 소유권 |
 | **오류** | 401 `UNAUTHORIZED`(누구인지 모름: 토큰 누락·만료·폐기) / 403 `FORBIDDEN`(누구인지는 알지만 권한 없음: 역할 부족·타인 자원) |
-| **역할** | `anonymous`(비로그인) / `user`(일반 회원) / `operator`(운영자: 사건·지표 조회, 부하 시뮬레이션, 복구 조치 승인, A24 축제 검토) / `admin`(operator 권한 + 축제 등록·수정 등 관리자 전용 기능) / `service`(백엔드 내부 작업·에이전트 실행용, 외부 노출 없음) |
+| **역할** | `anonymous`(비로그인) / `user`(일반 회원) / `operator`(운영자: 사건·지표 조회, 복구 조치 승인, A24 축제 검토) / `admin`(operator 권한 + 시험 제어(A105–A108), 축제 등록·수정 등 관리자 전용 기능) / `service`(백엔드 내부 작업·에이전트 실행용, 외부 노출 없음) |
 | **운영자 화면 DB 조회** | FastAPI가 운영자 권한을 확인하고 서버 계정 `noldaga_service`를 경유해서만 조회한다(04 문서 3절) |
 | **역할 저장 위치** | 역할은 DB `profiles.role`과 서버가 발급한 JWT로만 판단한다. **요청 본문·대화 내용의 "관리자예요"는 권한으로 인정하지 않는다** (BFCL NLD-27) |
 | **DB 쪽 2차 안전장치** | API 서버는 요청마다 DB에 사용자 ID를 넘기고(`SET LOCAL app.user_id`), DB는 접속 역할·컬럼 권한·RLS로 본인 것만 보이게 막는다(04 문서 3절) |
 | **로그인 없이 쓰는 API** | 축제 목록·상세·공지·시설·지도 표시·날씨·교통·혼잡 조회, 귀가·가는 길 경로 조회·상태 조회, 챗봇 질문, 응원봉(A90), 축제 지도(A96·A97) |
 | **로그인 필요** (`user`) | 관심 축제 저장·해제·목록, 후기(Should), 취향(A36·A37), 친구(A43–A50), 동행 글 작성·신청(A58–A65), 채팅(A66–A73·A113), 알림(A74·A75), 신고(A76), 비밀번호 변경(A82)·탈퇴(A80), 축제 빙고·현장(A86–A89·A91·A92·A112) — 3절 '권한' 칸이 `user`인 API 전부 |
-| **운영자 이상** (`operator`·`admin`) | `/api/v1/admin/**` — 단 **A23·A55–A56·A98–A108은 `admin`만**(3절 '권한' 칸). A77 신고 조회·처리는 두 역할 모두 허용. 역할 검사는 라우터 의존성 하나(`require_role`)로 |
+| **운영자 이상** (`operator`·`admin`) | `/api/v1/admin/**` — 단 **A55–A56·A98–A108은 `admin`만**(3절 '권한' 칸). A77 신고 조회·처리는 두 역할 모두 허용. 역할 검사는 라우터 의존성 하나(`require_role`)로 |
 | **비로그인 경로 요청 보호** | 상태 조회는 로그인 여부와 관계없이 `route_request_id` + 요청 시 발급한 `route_access_token`(로그인 JWT와 별개)으로 본인만 조회. 짧은 수명(접수 후 10분)은 DB 저장 모드에서 적용(4-4절). IP·세션 단위 요청 수 제한 |
 
 
@@ -199,37 +199,37 @@
 | # | 메서드 | 경로 | 인증 | 설명 | 관련 FR | 1차 시연 |
 | --- | --- | --- | --- | --- | --- | --- |
 | A01 | GET | `/api/v1/health` | 없음 | 서버·DB·Redis 상태 | — | 필수 |
-| A02 | GET | `/api/v1/festivals` | 없음 | 축제 검색(`region` 코드·기간·키워드·상태·지도 범위 `bbox`) | FR-F01/F10/F15 | **필수** |
+| A02 | GET | `/api/v1/festivals` | 없음 | 축제 검색(`region` 코드·기간·키워드·상태) | FR-F01/F10/F15 | **필수** |
 | A03 | GET | `/api/v1/festivals/{festival_id}` | 없음 | 축제 상세(장소·좌표·기간·**간단한 소개·입장료**·출처·`last_synced_at`) | FR-F01, D11 | **필수** |
 | A04 | POST | `/api/v1/routes/return` | 없음 | **AI 안심 귀가 경로 요청** (4-3절) | FR-R13–R17 | **필수(대표)** |
 | A05 | GET | `/api/v1/routes/return/{route_request_id}` | 요청 토큰 | 귀가 요청 처리 상태·결과 | FR-R14 | **필수** |
 | A06 · A06-1 · A06-2 | POST / GET / GET | `/api/v1/assistant/query` · A06-1 `/api/v1/assistant/runs/{run_id}` · A06-2 `…/{run_id}/events`(SSE) | 없음(선택 로그인). A06-1·A06-2는 로그인해서 만든 작업이면 작업 주인의 Access JWT, 비로그인 작업이면 로그인하지 않은 상태로 `X-Run-Access-Token` | 챗봇 질문을 **작업으로 등록 → 202 + `run_id`**, 워커가 에이전트 실행. 결과(`answer`·사용한 도구·근거)는 상태 조회로 (6-9) | FR-C01–C09 | 귀가 안내 한정 |
 | A07 | GET | `/api/v1/festivals/{festival_id}/notices` | 없음 | 공식 운영 공지·교통통제(무정차·우회 등). `type` 필터 | FR-F05/F13 | 최종 |
-| A08 | GET | `/api/v1/festivals/{festival_id}/facilities` | 없음 | **지도 표시용 주변 시설**(`categories` 여러 개, `radius_m`). **1차 10종**: 화장실·주차장 위치·병원·응급실·지하철역·버스 정류장·자전거 존·택시 승강장(**둘 다** 전국 통합 공급원·좌표가 확인되면 전국, 없으면 검증된 서울 공급원으로, **위치 안내만** — 실시간 대여 가능 수·택시 호출 제외)·맛집·주변 관광지 (**보류**: 물품보관함¹·약국²). 공급원 미확인 항목은 `status:"unverified"`(2-3절) | FR-F04/F11 | 최종 |
+| A08 | GET | `/api/v1/festivals/{festival_id}/facilities` | 없음 | **지도 표시용 주변 시설**(`categories` 여러 개, `radius_m`). **1차 10종**: 화장실·주차장 위치·병원·응급실·지하철역·버스 정류장·자전거 존·택시 승강장(**둘 다** 전국 통합 공급원·좌표가 확인되면 전국, 없으면 검증된 서울 공급원으로, **위치 안내만** — 실시간 대여 가능 수·택시 호출 제외)·숙소·주변 관광지 (**보류**: 물품보관함¹·약국²). 공급원 미확인 항목은 `status:"unverified"`(2-3절) | FR-F04/F11 | 최종 |
 | A09 | GET | `/api/v1/festivals/{festival_id}/weather` | 없음 | 축제 위치 날씨·예보(발표 시각 포함, 기상청 전국) | FR-F09 | 최종 |
 | A10 | GET | `/api/v1/festivals/{festival_id}/crowd` | 없음 | 축제에 연결이 승인된 서울시 공식 구역 중 1km 이내 최대 3곳의 주변 지역 혼잡 | FR-F02/F14 | 보조(서울만) |
 | A11 | GET | `/api/v1/me/favorites` | user | 내 관심 축제 목록 | FR-A08 | 최종 |
 | A12 | PUT | `/api/v1/me/favorites/{festival_id}` | user | 관심 저장(이미 있으면 그대로 200) | FR-A08 | 최종 |
 | A13 | DELETE | `/api/v1/me/favorites/{festival_id}` | user | 관심 해제 | FR-A08 | 최종 |
 | A14 | GET | `/api/v1/admin/incidents` | operator | 사건 목록(`failure_domain`, 상태, 기간) | FR-O02 | 필수 |
-| A15 | GET | `/api/v1/admin/incidents/{incident_id}` | operator/service | 사건 상세: Route/Diagnosis/Recovery trace, offered load, 전후 지표, 상태 변경 이력, `final_mode` | FR-H10, O02 | **필수** |
-| A16 | GET | `/api/v1/admin/route-metrics` | operator/service | 경로 조회 지표(시간창별 offered·완료·p50/p95·대기열·오류·거절·중복률) | FR-O01, H01 | **필수** |
+| A15 | GET | `/api/v1/admin/incidents/{incident_id}` | operator·admin | 사건 상세: Route/Diagnosis/Recovery trace, offered load, 전후 지표, 상태 변경 이력, `final_mode` | FR-H10, O02 | **필수** |
+| A16 | GET | `/api/v1/admin/route-metrics` | operator·admin | 경로 조회 지표(시간창별 offered·완료·p50/p95·대기열·오류·거절·중복률) | FR-O01, H01 | **필수** |
 | A17 | GET | `/api/v1/admin/route-metrics/risk` | operator/service | 지연 위험 예측(추세 기반) | FR-H19 | 후속 |
-| A18 | GET | `/api/v1/admin/incidents/{incident_id}/allowed-actions` | operator/service | 지금 허용된 조치 목록·상한·현재 켜진 조치 | FR-H04/H05 | **필수** |
+| A18 | GET | `/api/v1/admin/incidents/{incident_id}/allowed-actions` | operator·admin | 지금 허용된 조치 목록·상한·현재 켜진 조치 | FR-H04/H05 | **필수** |
 | A19 | POST | `/api/v1/admin/incidents/{incident_id}/recovery-plans` | operator/admin (HTTP) | Recovery 결정 기록 → 정책 검사 → 실행 예약. 워커 자동 제출은 5-7절 내부 함수 사용 | FR-H04/H05/H27 | **필수** |
-| A20 | POST | `/api/v1/admin/simulations/route-load` | operator (시험 환경만) | **통제된 귀가 조회 부하 주입** (B0/B1/A1) | FR-O03, H21/H23 | **필수** |
-| A21 | POST | `/api/v1/admin/simulations/{simulation_id}/stop` | operator | 부하 시험 즉시 중단 | FR-O03 | 필수 |
-| **A31** | GET | `/api/v1/admin/simulations/{simulation_id}` | operator | 부하 시험 상태(`running`·`finished`·`stopped`·`failed`)·구간별 지표·연결된 사건 목록·결과 위치. 사건이 안 생긴 시험(평소 구간만)도 여기서 확인 | FR-O03, 수업 가이드 S29 | 필수 |
+| A20 | POST | `/api/v1/admin/simulations/route-load` | operator (시험 환경만) | **통제된 귀가 조회 부하 주입** (B0/B1/A1) | FR-O03, H21/H23 | 현재 미제공(미구현) |
+| A21 | POST | `/api/v1/admin/simulations/{simulation_id}/stop` | operator | 부하 시험 즉시 중단 | FR-O03 | 현재 미제공(미구현) |
+| **A31** | GET | `/api/v1/admin/simulations/{simulation_id}` | operator | 부하 시험 상태(`running`·`finished`·`stopped`·`failed`)·구간별 지표·연결된 사건 목록·결과 위치. 사건이 안 생긴 시험(평소 구간만)도 여기서 확인 | FR-O03, 수업 가이드 S29 | 현재 미제공(미구현) |
 | **A32** | POST | `/api/v1/auth/signup` | 없음 | 회원 가입(이메일·비밀번호·닉네임·출생연도·성별, 2-5절) → `users`·`profiles` 생성 | FR-A(회원) | 최종 |
 | **A33** | POST | `/api/v1/auth/login` | 없음 | 로그인 → Access JWT + Refresh Token (2-4절) | — | 최종 |
 | **A34** | POST | `/api/v1/auth/refresh` | Refresh Token | 토큰 갱신(교체 방식) | — | 최종 |
 | **A35** | POST | `/api/v1/auth/logout` | user | 로그아웃(Refresh 폐기, `jti` 차단) | — | 최종 |
 | **A36** | GET | `/api/v1/me/festival-preferences` | user | 내 축제 취향·온보딩 상태 조회. 취향 값 5개: `family_relaxed`(가족 + 한가로운) · `friends_activity`(친구 + 액티비티) · `couple_photo`(연인 + 포토존) · `pet`(반려견과 함께하는 축제) · `solo`(혼자 즐기기), 복수 선택 | 기획서 최신본 5.18 (신규 필수: 맞춤 추천) | 최종 |
 | **A37** | PUT | `/api/v1/me/festival-preferences` | user | 취향 선택·변경·건너뛰기 저장 (7-2-2) | 〃 | 최종 |
-| **A38** | GET | `/api/v1/festivals/recommended` | 선택(취향 계정 기준) | 맞춤 추천(저장된 5유형 판정·페이지·`recommendation_reason`) | 〃 | 최종 |
+| **A38** | GET | `/api/v1/festivals/recommended` | user(`AUTH_PROVIDER=db`) | 맞춤 추천(저장된 5유형 판정·페이지·`recommendation_reason`) | 〃 | 최종 |
 | **A39** | GET | `/api/v1/festivals/popular` | 없음 | 대한민국 구석구석의 최신 수집 회차 좋아요 수 기준 인기 | 〃 | 최종 |
 | **A43–A50** | — | `/api/v1/users/search`, `/api/v1/friend-requests`(+`/{id}/{action}`), `/api/v1/me/friend-requests`, `/api/v1/me/friends`(+`/{user_id}`), `/api/v1/me/blocks/{user_id}` | user | **친구 검색(닉네임 정확히 일치, 친구 코드 없음)·신청·수락·거절·취소·목록·삭제·차단·차단 해제** (7-2-3) | FR-COM12–14 | 최종 |
-| **A51** | POST | `/api/v1/assistant/visit-course` (결과는 A06-1) | 없음(선택 로그인) | **AI 방문 코스**: 동행 유형·시간에 맞춘 축제 안 코스, 코드가 실존·운영 시각·동선 검증 (7-3) | FR-P01·P03 | 이번 제출 제외(W70-D07, 미구현) |
+| **A51** | POST | `/api/v1/assistant/visit-course` (후속 결과 조회 계약은 A06-1) | 없음(선택 로그인) | **AI 방문 코스**: 동행 유형·시간에 맞춘 축제 안 코스, 코드가 실존·운영 시각·동선 검증 (7-3) | FR-P01·P03 | 이번 제출 제외(W70-D07, 미구현) |
 | **A52–A54** | POST/PATCH/POST | `/api/v1/admin/notices`, `/{notice_id}`, `/{notice_id}/review`·`/{notice_id}/end` | operator·admin | 공식 공지 등록·수정·승인·반려·종료, 이력 추가만 (7-3) | FR-O06·D05 | 최종 |
 | **A55–A56** | POST/PATCH | `/api/v1/admin/festivals`, `/{festival_id}` | admin | 축제 직접 등록·수정·게시, 변경 이력 (7-3) | FR-D12·O10 | 최종 |
 | **A57–A65** | — | `/api/v1/festivals/{id}/companion-posts`, `/api/v1/companion-posts`(+`/{id}`, `/applications`, `/meeting-place`, `/{action}`), `/api/v1/companion-applications/{id}/{action}` | 공개·user | **동행**: 모집 목록·작성·신청·승인(정원 잠금)·만남 장소·종료/취소 (7-2-4) | FR-COM01–11·18·19 | 최종 |
@@ -252,18 +252,18 @@
 | **A81** | GET | `/api/v1/festivals/{festival_id}/posts` | 없음 | **요즘 올라온 글**. 축제 상세에서 네이버 블로그·뉴스·카페의 최신 글 링크와 출처 표시(7-1) | FR-REC18 | 이번 제출 제외(D-001, 미구현) |
 | **A40** | GET | `/api/v1/festivals/discover` | 없음 | 고정 시드 기반 전체 축제 둘러보기 | 〃 | 최종 |
 | **A41** | GET | `/api/v1/festivals/recent` | 없음 | 최초 공개일 기준 최신 등록 | 〃 | 최종 |
-| A22 | POST | `/api/v1/admin/simulations/crowd` | operator (시험 환경만) | 혼잡 API 500·stale·본문 오류 모의 (v2.5 보존) | FR-H20 | 보조 |
-| A23 | GET | `/api/v1/admin/ingestion-jobs` | admin | 축제 수집 작업 이력·오류 | FR-O09, D01 | 최종 |
+| A22 | POST | `/api/v1/admin/simulations/crowd` | operator (시험 환경만) | 혼잡 API 500·stale·본문 오류 모의 (v2.5 보존) | FR-H20 | 현재 미제공(미구현) |
+| A23 | GET | `/api/v1/admin/ingestion-jobs` | admin | 축제 수집 작업 이력·오류 | FR-O09, D01 | 현재 미제공(미구현) |
 | A24 | GET/POST | `/api/v1/admin/festivals/review-queue` | operator·admin | 축제 검토 대기열 조회·결정 | FR-D12/D14, O10 | 최종 |
 | **A25** | POST | `/api/v1/routes/visit` (+ `GET /api/v1/routes/visit/{id}`) | 없음. 상태 조회 GET은 A05와 같은 경로 조회 토큰 | **축제 가는 길** (4-5절) | FR-R(기본 왕복) | 최종 |
 | **A26** | GET | `/api/v1/festivals/{festival_id}/transit` | 없음 | 주변 지하철역·버스 정류장 **실시간 도착**. 지하철 실시간은 서울만, 버스는 서울 = 서울시 버스도착정보·서울 밖 = TAGO | — | 최종 |
 | **A27** | — | — | — | 실시간 주차 빈자리 제외. 주차장 위치는 A08 `parking` | — | **채택 안 함** |
 | **A28** | GET | `/api/v1/festivals/{festival_id}/traffic-incidents` | 없음 | 주변 **교통 돌발**(사고·공사·행사 통제). 경찰청(전국) + 서울 TOPIS | — | 최종 |
 | **A29** | GET | `/api/v1/festivals/{festival_id}/visit-forecast` | 없음 | **방문 집중 예측**(향후 30일, 상대값 0–100) + 지역 관광 수요. '실시간 혼잡'과 다른 이름·색으로 표시. **사용자 화면 연결은 이번 배포 범위 제외**(12/22) | — | 최종 |
-| **A30** | GET | `/api/v1/data-sources` | 없음 | 데이터 공급원별 **지원 지역·실시간 여부·마지막 수집 시각** (화면의 '미지원' 안내·관리자 확인용) | 데이터 조사 | 최종 |
+| **A30** | GET | `/api/v1/data-sources` | 없음 | 데이터 공급원별 **지원 지역·실시간 여부·마지막 수집 시각** (화면의 '미지원' 안내·관리자 확인용) | 데이터 조사 | 현재 미제공(미구현) |
 
 - **예약한 번호(12/18 팀 확인, 12/21 갱신):** A109–A111 = 정예진 1:1 채팅 만남 장소(`yejin`). 브랜치가 `main`에 병합될 때 이 목록과 상세 절에 행을 더한다. A93–A95(빙고 부스 관리) 예약은 기능을 하지 않기로 해 12/21 해제했다. 새 번호는 A114부터.
-- **A36–A42 경로 규칙:** FastAPI에서 `/festivals/recommended`·`/popular`·`/discover`·`/recent`·`/trending` 같은 **고정 경로를 `/festivals/{festival_id}`보다 먼저 등록**하고, `festival_id`는 `^fst_` 형식을 검사한다(라우터 작성 규칙·테스트 항목).
+- **A36–A41 경로 규칙:** FastAPI에서 `/festivals/recommended`·`/popular`·`/discover`·`/recent` 같은 **고정 경로를 `/festivals/{festival_id}`보다 먼저 등록**하고, `festival_id`는 `^fst_` 형식을 검사한다(라우터 작성 규칙·테스트 항목).
 - **동행·채팅:** A57–A73으로 상세 작성(7-2-4·7-2-5, 채팅은 WebSocket), 권한은 권한 기준안(04 문서 7-1). **채팅 경로 규칙:** `/chat-rooms/{room_id}/invitations`·`/read`·`/messages`·`/members`를 `/{action}`(A69)보다 **먼저 등록**하고, `action`은 `accept`·`decline`·`leave`만 받음(그 밖은 404 `NOT_FOUND`). **친구는 A43–A50으로 상세 작성(7-2-3).** 친구 검색은 **닉네임 정확히 일치**(닉네임은 겹치지 않음, 친구 코드 없음, 이메일·전화번호 검색 안 함, 009).
 
 
@@ -271,28 +271,28 @@
 
 ### 3-0. 상태 확인: `GET /api/v1/health` (A01)
 
-조회 파라미터와 본문 없이 호출한다. `FESTIVAL_DATA=db`, `AUTH_PROVIDER=db`, `ROUTE_PROVIDER=real`과 `ROUTE_STORE=db`의 조합, `NOTICES_PROVIDER=real`, `TRANSIT_PROVIDER=real`, `VISIT_FORECAST_PROVIDER=real`과 `VISIT_FORECAST_STORE=db`의 조합 중 하나라도 적용되면 DB를 확인한다. 앱 계정으로 연결해 `SELECT 1`을 실행하며 연결·쿼리의 전체 제한은 1초이다. Redis는 공통 연결이 준비될 때까지 `not_configured`이다.
+조회 파라미터와 본문 없이 호출한다. `FESTIVAL_DATA=db`, `AUTH_PROVIDER=db`, 길찾기 실제 공급원(`ROUTE_PROVIDER=real` 또는 `kakao_car`)과 `ROUTE_STORE=db`의 조합, `NOTICES_PROVIDER=real`, `TRANSIT_PROVIDER=real`, `VISIT_FORECAST_PROVIDER=real`과 `VISIT_FORECAST_STORE=db`의 조합 중 하나라도 적용되면 DB를 확인한다. 앱 계정으로 연결해 `SELECT 1`을 실행하며 연결·쿼리의 전체 제한은 1초이다. `REDIS_URL`이 설정되면 DB 사용 여부와 관계없이 Redis를 확인한다. Redis 확인의 제한 시간은 1초이다.
 
 **A01 상태 응답 (200·503)**
 
-| 필드 | 타입 | 필수 | 모의(200) | DB 확인 성공(200) | DB 확인 실패(503) |
-|---|---|---|---|---|---|
-| `status` | string | 예 | `ok` | `ok` | `degraded` |
-| `db` | string | 예 | `mock` | `ok` | `unavailable` |
-| `redis` | string | 예 | `mock` | `not_configured` | `not_configured` |
-| `version` | string | 예 | FastAPI 앱 버전 | FastAPI 앱 버전 | FastAPI 앱 버전 |
-| `is_mock` | boolean | 예 | `true` | `false` | `false` |
+| 필드 | 타입 | 필수 | 모의(200) | DB만 확인 | Redis만 확인 | DB·Redis 모두 확인 |
+|---|---|---|---|---|---|---|
+| `status` | string | 예 | `ok` | 성공 `ok`, 실패 `degraded` | 성공 `ok`, 실패 `degraded` | 둘 다 성공 `ok`, 하나라도 실패 `degraded` |
+| `db` | string | 예 | `mock` | `ok` 또는 `unavailable` | `mock` | `ok` 또는 `unavailable` |
+| `redis` | string | 예 | `mock` | `not_configured` | `ok` 또는 `unavailable` | `ok` 또는 `unavailable` |
+| `version` | string | 예 | FastAPI 앱 버전 | FastAPI 앱 버전 | FastAPI 앱 버전 | FastAPI 앱 버전 |
+| `is_mock` | boolean | 예 | `true` | `false` | `false` | `false` |
 
-모의 응답에는 `X-Mock: true`가 붙는다. DB 설정 오류, 연결·쿼리 오류, 제한 시간 초과는 표의 503 상태 응답으로 알린다.
+DB·Redis를 하나도 확인하지 않으면 모의 응답이다. DB 확인을 사용하지 않으면 `X-Mock: true` 헤더가 붙는다(Redis만 확인하는 경우 포함). 확인한 항목 중 하나라도 `unavailable`이면 HTTP 503, 그 외에는 200을 반환한다.
 
 ### 3-1. 제외·보류 기능과 제한적 데이터 사용
 
 | 구분 | 항목 | 현재 결정 | 제공 범위·이유 |
 |---|---|---|---|
-| 제외 | 티켓·예약·결제, 공연·전시 정보 | API 없음 | 축제 탐색과 귀가 기능에 집중 |
+| 제외 | 티켓·예약·결제 | API 없음 | 축제 탐색과 귀가 기능에 집중 |
 | 제외 | 실시간 주차 빈자리(A27) | 채택 안 함 | A08에서는 주차장 **위치만** 제공 |
 | 보류 | SNS 후기 현장 요약, 정류장별 버스 혼잡 조회, 자전거 실시간 정보, 물품보관함·약국 지도 표시 | 이번 범위에서 제공하지 않음 | 이후 필요성과 데이터 확보 여부를 검토 |
-| 제한적 사용 | 대한민국 구석구석 수집 | A42 점수 산정 및 A39 좋아요 수 정렬에 사용 | 허용 범위에서 A42는 축제명·순위, A39는 콘텐츠 번호·좋아요 수를 수집하고 원문은 저장하지 않음. 축제 기본 정보·경로·실시간 정보의 공급원으로 사용하지 않음 |
+| 제한적 사용 | 대한민국 구석구석 수집 | A39 좋아요 수 정렬에 사용. A42 점수 산정은 이번 제출 제외(D-001, 미구현) | A39는 콘텐츠 번호·좋아요 수를 수집한다. A42 후속 계약의 수집 대상은 축제명·순위다. 두 수집 모두 원문은 저장하지 않음. 축제 기본 정보·경로·실시간 정보의 공급원으로 사용하지 않음 |
 
 ### 3-2. API 필드 ↔ DB 컬럼 대응 (1차 필수 API)
 
@@ -311,7 +311,7 @@
 | `validity_check` (캐시·대체 경로) | `route_results.validity_check` | 5-8 |
 | `stop_reason` · `rollback_reason` | `recovery_attempts.stop_reason` · `rollback_reason` | 5-8 |
 | A02·A03 축제 필드(`name`·`venue_name`·`lat`·`lng`·`overview`·`fee_text`·`homepage_url`·`image_url`·`thumbnail_url`·`image_copyright.type`) | `festivals.title`·`venue_name`·`latitude`·`longitude`·`summary`·`admission_fee_text`·`official_url`·`image_url`·`thumbnail_url`·`image_copyright_type`(003) | **이름 다름** — API 이름이 기준, DB는 위 컬럼 |
-| A02·A03 공개 조건 | `category='festival' AND source_class_level2='EV01' AND review_status='approved' AND published_at IS NOT NULL` | 018에서 오래된 미분류 게시 행을 검토 대기로 전환하며 `class_unverified` 이력을 남긴다. |
+| A02·A03 공개 조건 | `source_class_level2 IN ('EV01','EV02','EV03') AND review_status='approved' AND published_at IS NOT NULL` | 031 기준 축제·공연·행사에 같은 승인·게시 조건을 적용한다. |
 | A06 `run_id`·`run_status`·`answer` / 사용한 도구 | `assistant_runs`(04 문서 마이그레이션 002, 6-9) / 사용한 도구·근거는 `assistant_runs.used_tools`·`evidence`(025). `agent_runs.tool_calls`는 에이전트 내부 실행 기록 | |
 | A16 지표 필드 | `route_query_metrics` 같은 이름 (`phase` 포함) | |
 | `provider` · `provider_tier` · `queried_at` | `route_results.provider` · `provider_tier` · `queried_at` | |
@@ -350,10 +350,9 @@ Content-Type: application/json
 | `NICKNAME_TAKEN` | 409 | 닉네임이 이미 있음(대소문자 무시, A32 — DB `uq_profiles_nickname`) |
 | `IDEMPOTENCY_CONFLICT` | 409 | 같은 `request_id`에 다른 본문 |
 | `ROUTE_INVALID` | 400 | 목적지 해석 실패·지원하지 않는 수단 |
-| `ROUTE_PROVIDER_UNVERIFIED` | 503 | 경로 공급원 미연동·미검증(현재 상태) |
-| `ROUTE_TIMEOUT` | 504 | 경로 조회 제한 시간 초과 |
-| `ROUTE_UPSTREAM_ERROR` | 502 | 외부 길찾기 API 오류(429·5xx 포함, 원본 코드는 로그에) |
-| `ROUTE_QUOTA_EXCEEDED` | 503 | 길찾기 공급원 일일 한도 소진(1차·2차 모두) — 경로 확인 불가 + 공식 안내 |
+| `ROUTE_TIMEOUT` | 200 (A04·A05·A25의 `error.code`) | 경로 조회 제한 시간 초과 |
+| `ROUTE_UPSTREAM_ERROR` | 200 (A04·A05·A25의 `error.code`) | 외부 길찾기 API 오류(429·5xx 포함, 원본 코드는 로그에) |
+| `ROUTE_QUOTA_EXCEEDED` | 200 (A04·A05·A25의 `error.code`) | 길찾기 공급원 일일 한도 소진(1차·2차 모두) — 경로 확인 불가 + 공식 안내 |
 | `ROUTE_QUEUE_TIMEOUT` | 504 | 내부 대기열에서 제한 시간 초과 |
 | `ROUTE_OVERLOADED` | 503 | 과부하 보호로 거절(`route_status=rejected`, 경로 제공 성공 아님) |
 | `ROUTE_REQUEST_NOT_FOUND` | 404 | 없는 `route_request_id` (A05) |
@@ -363,16 +362,15 @@ Content-Type: application/json
 | `REPORT_ALREADY_SUBMITTED` | 409 | A76에서 동일 신고자·대상 유형·대상 ID의 KST 날짜당 신고 한도 초과 |
 | `NOT_FRIENDS` | 403 | 친구가 아닌 사람과 채팅방 (A67·A68) |
 | `ROOM_READ_ONLY` / `STORE_FAILED` | WS `error` | 종료된 방에 전송 / DB 저장 실패(ACK 없음) |
-| `COURSE_OUT_OF_PERIOD` | 400 | 방문 코스 시작 시각이 축제 기간 밖 (A51) |
+| `COURSE_OUT_OF_PERIOD` | 400 | 방문 코스 시작 시각이 축제 기간 밖 (A51 후속 계약) |
 | `DUPLICATE_FESTIVAL` | 409 | 같은 이름·기간·장소 축제가 이미 있음 → 검토 대기열로 (A55) |
-| `NOT_IMPLEMENTED` | 501 | 아직 구현하지 않은 후속 기능 (A17) |
 | `QUEUE_ITEM_NOT_FOUND` / `ALREADY_REVIEWED` | 404 / 409 | 없는 검토 항목 / 이미 처리한 검토 항목 (A24·A54) |
 | `ALREADY_FRIENDS` / `REQUEST_PENDING` / `BLOCKED` / `REQUEST_NOT_PENDING` | 409 | 친구 API(A44·A46): 이미 친구 / 대기 중 신청 있음 / 차단 관계 / 이미 처리된 신청 |
 | `ROUTE_NO_RESULT` | 200 (A04·A05의 `error`, `route_status=unavailable`) | 공급원이 "경로 없음"으로 답함(TMAP `result.status` 11–14, 카카오 `NO_RESULTS` 등 — [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidenceroute-providers오류응답_정리md))이거나 TMAP 후보가 모두 운행 종료로 제외됨(6-7절). `retryable=false` |
 | `INCIDENT_NOT_FOUND` / `INCIDENT_CLOSED` | 404 / 409 | 없는 사건 / 이미 닫힌 사건에 결정 기록 (A19) |
 | `DUPLICATE_PLAN` | 409 | 같은 사건에 실행 중인 조치가 있음 (A19) |
-| `SIMULATION_RUNNING` | 409 | 이미 실행 중인 부하 시험 (A20) |
-| `SIMULATION_NOT_FOUND` | 404 | 없는 `simulation_id` (A16·A21·A31) |
+| `SIMULATION_RUNNING` | 409 | 이미 실행 중인 부하 시험 (A20) (현재 미제공, 5-10–5-13절) |
+| `SIMULATION_NOT_FOUND` | 404 | 없는 `simulation_id` (A16. A21·A31은 현재 미제공) |
 | `RUN_NOT_FOUND` | 404 | 없는 챗봇 작업 `run_id` (A06-1·A06-2) |
 | `ROUTE_RESULT_EXPIRED` | 200 (A05 상태의 `error`) / 410 (A05 선택·혼잡 조회) | **메모리 모드** TMAP 캐시 60초 만료, `retryable=true`. **DB 모드** TMAP 결과 정리 또는 복원 후 `ready` 요청의 결과 행 없음, `retryable=false`. **카카오 후보 선택** 60초 경과 후 유효 토큰으로 조회하면 410 (4-4절) |
 | `NOTICE_NOT_FOUND` | 404 | 없는 공식 공지 ID |
@@ -385,9 +383,9 @@ Content-Type: application/json
 | `ROUTE_CONTROL_UNVERIFIED` | 200 (경고) | 경로는 있으나 공식 통제 반영 여부 확인 불가 — 오류가 아니라 `notices`에 표시 |
 | `AI_AGENT_FAILED` | 200/503 | 에이전트 실패. 기본 귀가 조회·축제 기능은 계속 제공 |
 | `REGION_UNSUPPORTED` | 200 | 그 지역에 해당 데이터가 없음(`status=unsupported`) |
-| `SOURCE_HTTP_ERROR` / `SOURCE_RESULT_ERROR` / `SOURCE_STALE` | 502 / 502 / 200 | 외부 데이터: HTTP 오류 / 본문 결과 코드 오류 / 관측 시각이 오래됨 |
+| `SOURCE_HTTP_ERROR` / `SOURCE_RESULT_ERROR` / `SOURCE_STALE` | 200 (응답 본문의 `error.code`) | 외부 정보 조회: 공급원 HTTP 오류 / 공급원 본문 결과 오류 / 관측 시각이 오래됨. 본문 `status`도 함께 확인(7-1-0절) |
 | `ACTION_NOT_ALLOWED` / `EVIDENCE_REQUIRED` / `POLICY_LIMIT_EXCEEDED` | 403 / 400 / 409 | 복구 결정이 정책을 통과하지 못함 |
-| `SIMULATION_DISABLED` | 403 | 운영 환경에서 부하·장애 주입 시도 |
+| `SIMULATION_DISABLED` | 403 | 운영 환경에서 부하·장애 주입 시도 (현재 미제공, 5-10–5-13절) |
 
 **화면 상태와의 대응:** `queued`→'대기 중', `processing`→'조회 중', `ready`→'검증된 경로', `unavailable`·`timed_out`→'확인 불가(재조회·공식 안내)', `rejected`→'요청 거절(잠시 후 재시도)', `unsupported`→'이 지역은 미지원', `unverified`→'준비 중인 정보', `stale`→'○분 전 정보'. (기획서 5.12)
 
@@ -408,7 +406,7 @@ Content-Type: application/json
 
 ### 4-1. 축제 검색: `GET /api/v1/festivals` (A02) — 필드 명세
 
-수집 DB의 공개 조건은 `category='festival' AND source_class_level2='EV01' AND review_status='approved' AND published_at IS NOT NULL`이다(018). `items`와 `total` 모두 이 범위에서 계산한다.
+수집 DB의 공개 조건은 `source_class_level2 IN ('EV01','EV02','EV03') AND review_status='approved' AND published_at IS NOT NULL`이다(031). `items`와 `total` 모두 이 범위에서 계산한다.
 
 원본 좌표가 대한민국 범위 밖이거나 유효하지 않으면 좌표를 NULL로 두고, 공개 조건을 충족하는 축제는 목록·상세에 유지하되 지도 마커에서 제외한다. 카카오 주소 검색 결과는 저장할 수 없으므로 좌표를 보정하지 않는다(관리자가 A56으로 직접 입력할 수는 있음). 좌표가 필요한 A04는 400 `FESTIVAL_LOCATION_UNKNOWN`, A10 실제 모드는 200 `unsupported`를 반환한다.
 
@@ -418,8 +416,7 @@ Content-Type: application/json
 | `date_from` / `date_to` | query | string(date) | 아니요 | null | `YYYY-MM-DD`, `date_from ≤ date_to`, 최대 366일 | 기간(겹치는 축제) |
 | `q` | query | string | 아니요 | null | 1–50자 | 이름·장소 키워드 또는 공백을 뺀 값이 시·도 이름(예: 강원·강원도·강원특별자치도)과 완전히 일치하는 지역 |
 | `status` | query | string | 아니요 | null | `upcoming`·`ongoing`·`ended`·`cancelled` 중 하나 이상, **쉼표로 여러 값**(예: `ongoing,upcoming`). 모르는 값이 하나라도 있으면 422 | 진행 상태 |
-| `bbox` | query | string | 아니요 | null | `minLng,minLat,maxLng,maxLat` | 지도 화면 범위 |
-| `sort` | query | string | 아니요 | `start_date` | `start_date`·`-start_date`·`name`·`distance`(`bbox` 있을 때만). `-`는 내림차순 | `q`가 있거나 `sort=name`이면 진행 중 → 예정 → 종료 → 그 외(취소·날짜 미정) 순. 그룹 안에서는 진행 중은 `end_date` 오름차순, 예정은 `start_date` 오름차순, 종료는 `end_date` 내림차순, 그 외는 `start_date` 오름차순(시작일 미정은 맨 뒤). 같은 날짜끼리는 이름 가나다순(`ko-x-icu`), 이름도 같으면 `festival_id` 오름차순 |
+| `sort` | query | string | 아니요 | `start_date` | `start_date`·`-start_date`·`name`. `-`는 내림차순 | `q`가 있거나 `sort=name`이면 진행 중 → 예정 → 종료 → 그 외(취소·날짜 미정) 순. 그룹 안에서는 진행 중은 `end_date` 오름차순, 예정은 `start_date` 오름차순, 종료는 `end_date` 내림차순, 그 외는 `start_date` 오름차순(시작일 미정은 맨 뒤). 같은 날짜끼리는 이름 가나다순(`ko-x-icu`), 이름도 같으면 `festival_id` 오름차순 |
 | `page` / `page_size` | query | int | 아니요 | 1 / 20 | page ≥ 1, page_size 1–100 | 페이지 |
 
 응답(200): `{ "items": [ { "festival_id", "name", "region_code", "venue_name", "lat", "lng", "start_date", "end_date", "event_status", "thumbnail_url", "image_credit", "source", "last_synced_at" } ], "total": 37, "page": 1, "page_size": 20 }` — `thumbnail_url`은 TourAPI `firstimage2`(작은 크기), 없으면 null(화면 기본 이미지), `image_credit`은 출처 문구(아래 4-2 이미지 규칙) — 요청마다 외부 API를 부르지 않고 수집된 DB에서 답한다. 오류: 422 `VALIDATION_ERROR`.
@@ -467,7 +464,8 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `lat` / `lng` | number | null 가능 | 원본 또는 관리자가 직접 입력·승인한 보정 좌표. 두 값이 null이면 지도 마커를 표시하지 않는다. 좌표가 필요한 API의 응답: A04·A25는 출발 또는 도착에 축제 위치를 쓸 때 400 `FESTIVAL_LOCATION_UNKNOWN`, A09·A26·A28은 200 `unavailable`·`FESTIVAL_LOCATION_UNKNOWN`, A10은 실제 모드의 서울 축제면 200 `unsupported`·`missing_coordinates`(서울 밖은 `outside_seoul`, 모의 모드는 `unavailable`). A07(공지)은 좌표를 쓰지 않고, A29는 승인된 관광지 연결이 없으면 `unsupported`이다(7-1-0). |
 | `start_date` / `end_date` | string | null 가능(미확정 일정) | 기간 |
 | `event_status` | string | 불가 | `upcoming`·`ongoing`·`ended`·`cancelled`·`needs_review` |
-| `overview` · `fee_text` · `homepage_url` · `image_url` | string | null 가능 | 소개·입장료·홈페이지·대표 이미지(공급원에 있을 때만). 입장료 = `usetimefestival`, 소개 = `detailCommon2`의 `overview`, **대표 이미지 = `firstimage`**(모두 실호출 확인, [기록 10](evidence/api-db/API_구현_검증기록.md#10-실제-호출-근거-현재-확보분)절) |
+| `overview` | string | 빈 문자열 가능 | 소개 = `detailCommon2`의 `overview`. 저장된 소개가 없으면 `""` |
+| `fee_text` · `homepage_url` · `image_url` | string | null 가능 | 입장료·홈페이지·대표 이미지(공급원에 있을 때만). 입장료 = `usetimefestival`, **대표 이미지 = `firstimage`**(모두 실호출 확인, [기록 10](evidence/api-db/API_구현_검증기록.md#10-실제-호출-근거-현재-확보분)절) |
 | `thumbnail_url` | string | null 가능 | 목록·지도 카드용 작은 이미지 = `firstimage2` |
 | `image_copyright` | object | 이미지 없으면 null | `{type: "Type1"·"Type3", credit: "한국관광공사", modify_allowed: bool}` — `cpyrhtDivCd`에서 계산(아래 규칙) |
 | `source` / `source_ref` / `last_synced_at` | string | 불가 | 출처·원본 ID·마지막 수집 시각. 직접 등록은 `admin`·축제 ID·등록 시각. 수집 기록이 없으면 `last_synced_at`은 빈 문자열 `""` |
@@ -706,6 +704,8 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 **오류 응답 표**
 
+과부하로 동기 접수를 거절하면 503, 동기 대기열 제한을 넘으면 504를 반환한다. 공급원 오류·한도 소진·전체 처리 시간 초과는 HTTP 200 응답의 `route_status`와 `error.code`로 알린다. 202로 접수된 요청의 처리 결과는 상태 조회에서 확인한다.
+
 | HTTP | 코드 | 발생 조건 | 재시도 |
 |---|---|---|---|
 | 200 | `ROUTE_ACCESS_EXPIRED` (`error.code`) | DB 모드에서 접수 10분 이후 같은 `request_id`·본문 재전송. 기존 `route_request_id`와 `route_status=unavailable`을 반환하며 조회 토큰·후보·폴링 URL은 생략 | 아니요(새 `request_id`로 새로 접수) |
@@ -715,12 +715,12 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 422 | `VALIDATION_ERROR` | 형식 오류(필드 명세 위반) | 아니요 |
 | 400 | `FESTIVAL_LOCATION_UNKNOWN` | 출발(또는 가는 길 도착)이 축제 장소인데 축제 좌표가 없음(서버 판단) — 사용자가 직접 고른 장소면 해당 없음 | 아니요 |
 | 429 | `RATE_LIMITED` | 요청 수 제한 초과 | `Retry-After` 뒤 |
-| 502 | `ROUTE_UPSTREAM_ERROR` | 1차·2차 공급원 모두 오류 | 예(1회) |
-| 503 | `ROUTE_QUOTA_EXCEEDED` | 공급원 일일 한도 소진 → '확인 불가 + 공식 안내' | 아니요(당일) |
+| 200 | `ROUTE_UPSTREAM_ERROR` (`error.code`) | 공급원 오류, `route_status=unavailable` | 예 |
+| 200 | `ROUTE_QUOTA_EXCEEDED` (`error.code`) | 공급원 일일 한도 소진, `route_status=unavailable` → '확인 불가 + 공식 안내' | 아니요(당일) |
 | 503 | `DB_POOL_TIMEOUT` | DB 연결 풀 대기 시간 초과(DB-14) | `Retry-After: 1` 뒤 |
 | 503 | `ROUTE_OVERLOADED` | 과부하 보호로 거절(`route_status=rejected`, **경로 제공 성공 아님**) | 예(잠시 뒤) |
-| 503 | `ROUTE_PROVIDER_UNVERIFIED` | 공급원 미연동·미검증(지금 상태) | 아니요 |
-| 504 | `ROUTE_TIMEOUT` | 제한 시간 초과(`route_status=timed_out`) | 예(같은 `request_id`로 1회) |
+| 200 | `ROUTE_TIMEOUT` (`error.code`) | 전체 처리 제한 시간 초과, `route_status=timed_out` | 예(새 `request_id`) |
+| 504 | `ROUTE_QUEUE_TIMEOUT` | 동기 대기 중 내부 대기열 제한 시간 초과 | 예 |
 
 **규칙**
 - DB 모드에서 같은 `request_id`·본문을 재전송해도 최초 접수 시각과 `route_request_id`를 유지한다. 조회 권한이 만료되면 `ROUTE_ACCESS_EXPIRED`로 새 접수를 안내한다. 경로를 다시 조회하려면 새 `request_id`를 보낸다. A05는 만료된 토큰에 401을 반환한다.
@@ -785,7 +785,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `route_candidates[]` | array | 빈 배열 가능 | `ready` | TMAP·모의 경로는 4-3절과 같은 모양. 카카오 선택 조회는 위 후보 요약 | `route_results.candidates` 또는 서버 메모리 |
 | `provider`·`provider_tier`·`queried_at` | string | 불가 | `ready` | 실제로 답한 공급원·순위·조회 시각 | `route_results` |
 | `verification_status`·`constraint_status` | string·object | 불가 | `ready` | 4-3절과 같음 | `route_results.validation_status` · `route_results.evidence` |
-| `error` | object | — | `unavailable`·`rejected`·`timed_out` | `{code, message, retryable}` — `ROUTE_UPSTREAM_ERROR`·`ROUTE_QUOTA_EXCEEDED`·`ROUTE_OVERLOADED`·`ROUTE_TIMEOUT`·`ROUTE_SECONDARY_SYNC_ONLY`·`ROUTE_PROVIDER_UNVERIFIED`·`ROUTE_RESULT_EXPIRED`·`ROUTE_NO_RESULT` | `route_requests.error_code` |
+| `error` | object | — | `unavailable`·`rejected`·`timed_out` | `{code, message, retryable}` — `ROUTE_UPSTREAM_ERROR`·`ROUTE_QUOTA_EXCEEDED`·`ROUTE_OVERLOADED`·`ROUTE_TIMEOUT`·`ROUTE_SECONDARY_SYNC_ONLY`·`ROUTE_RESULT_EXPIRED`·`ROUTE_NO_RESULT` | `route_requests.error_code` |
 | `notices[]` | array | 빈 배열 | 항상 가능 | 확인 못 한 것·대체 안내 | 계산값 |
 | `is_mock` | boolean | 불가 | 항상 | 모의 응답이면 true | `route_results.is_mock` |
 | `updated_at` | string | 불가 | 항상 | 상태가 마지막으로 바뀐 시각 | 계산값 `completed_at` → `started_at` → `submitted_at` 중 처음 값 |
@@ -891,13 +891,13 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | 출발 시각 | `now`만 (축제 시작 시각 맞춤 출발은 후속) |
 | 복구·부하 | **부하 시험 대상 아님**(대표 시연은 귀가만). 단 같은 작업 풀을 쓰므로 귀가 부하 때 같이 느려질 수 있고, 그 지표는 `direction`으로 나눠 봄 |
 | 상태 조회 | `GET /api/v1/routes/visit/{id}` — A05와 같은 응답(4-4절). 202 본문의 `route_access_token`을 `X-Route-Access-Token` 요청 헤더로 보내는 규칙도 같음. 다만 동기 200에는 후보 선택용 `X-Route-Access-Token` 응답 헤더가 없고, GET은 `candidate_id`를 받지 않음(버스 혼잡 선택 흐름 없음) |
-| 오류 | A04와 같음. 출발지를 못 찾으면 400 `ROUTE_INVALID` |
+| 오류 | A04와 같이 접수 오류는 HTTP 오류로, 공급원 오류·한도 소진·전체 처리 시간 초과는 200 본문의 `error.code`로 알린다. 출발지를 못 찾으면 400 `ROUTE_INVALID` |
 
 ---
 
 ## 5. 장애 대응 API
 
-운영자가 실제로 보는 순서대로 놓았다. 먼저 **지표(A16)** 로 이상을 확인하고(5-1, 후속 예측 A17은 5-2), **사건 목록·상세(A14·A15)** 에서 감지된 사건과 근거를 본다(5-3·5-4). 이어 정책이 허용하는 **조치 목록(allowlist와 A18)** 을 확인하고(5-5·5-6), 에이전트가 고른 **복구 결정(A19)** 을 정책 코드가 검사해 실행하며(5-7), 조치 뒤 **재검증·종료 기준**으로 회복을 판정한다(5-8). 이 흐름을 일부러 일으키는 시험 도구는 뒤에 모았다: 복구 시험 설계(5-9), 부하 주입 A20(5-10), 부하 시험 상태 A31(5-11), 부하 중단 A21(5-12), 혼잡 공급원 장애 모의 A22(5-13).
+운영자가 실제로 보는 순서대로 놓았다. 먼저 **지표(A16)** 로 이상을 확인하고(5-1, 후속 예측 A17은 5-2), **사건 목록·상세(A14·A15)** 에서 감지된 사건과 근거를 본다(5-3·5-4). 이어 정책이 허용하는 **조치 목록(allowlist와 A18)** 을 확인하고(5-5·5-6), 에이전트가 고른 **복구 결정(A19)** 을 정책 코드가 검사해 실행하며(5-7), 조치 뒤 **재검증·종료 기준**으로 회복을 판정한다(5-8). 시연에서는 관리자(`admin`)가 A105로 시험을 시작하고 A106으로 실행 기록을 확인하거나, A107로 복구 시험을 시작·조회하고 A108로 중단한다(7-7절). 5-9절은 복구 시험 설계이며 5-10–5-13절의 A20·A31·A21·A22는 현재 미제공(미구현)이다.
 
 
 ### 5-1. 경로 조회 지표: `GET /api/v1/admin/route-metrics` (A16)
@@ -957,7 +957,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 |---|---|
 | 권한 | operator·service |
 | 쿼리 | `window`: `5m`·`15m`(기본)·`1h` / `horizon`: `5m`(기본)·`15m` |
-| 지금 동작 | 구현 전에는 **501 `NOT_IMPLEMENTED`**("예측 기능은 아직 없어요"). 도구 `predict_route_delay_risk`도 이 응답을 그대로 안내(BFCL NLD-03) |
+| 제공 범위 | 후속 API이며 현재 등록된 경로가 없다. |
 | 구현 시 응답(계획) | `{risk_level: low·medium·high, method: "trend", horizon, signals[] {metric, value, threshold}, evidence_refs[] (rqm_…)}` — 추세 규칙(예: 대기열 4배 증가 → high)이며 학습 모델 아님 |
 
 **A17 요청·후속 구현 시 응답**
@@ -1073,6 +1073,8 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 | `valid_cache_serve` | 조건이 같은 **유효** 캐시 경로 제공 | 캐시 `valid_until` 안 + 통제 버전 일치 + `verified_at` 있음. **목적지가 다른 요청에 비슷한 캐시를 주지 않음** | 통제 버전 변경·TTL 만료 |
 | `fallback_provider_switch` | 길찾기 1차(TMAP)를 잠시 건너뛰고 2차(카카오맵)로 바로 보냄 | `failure_domain=route_upstream` + 1차 오류 근거 + **2차 공급원 키·응답 확인 완료** + 2차 일일 한도 여유 | 1차 정상 응답 회복, 또는 2차 한도 80% 도달(8-3절 규칙) |
 | `safe_degrade` | 경로 대신 '확인 불가 + 공식 안내' 제공, 축제 기능 유지 | 다른 조치가 없거나 효과 없음 | 정상 지표 연속 회복 |
+| `bounded_retry` | 일시적인 혼잡 공급원 오류에 제한된 재시도 적용 | 유효한 기존 관측이 있는 혼잡 장애 모의에서 경로 과부하가 겹치지 않고 서버 오류가 2회 이상 관측됨. 최대 1분 | 재검증에서 효과 미달·부작용 또는 시간 상한 도달 |
+| `circuit_breaker` | 호출이 제한된 혼잡 공급원 호출을 일시 중단 | 같은 혼잡 장애 모의에서 호출 제한이 2회 이상 관측되고 유효한 관측값이 있음. 최대 1분 | 재검증에서 효과 미달·부작용 또는 시간 상한 도달 |
 | `rollback` | 켜 둔 조치를 끄고 원래 정책으로 복귀 | 효과 미달·부작용 근거 | — |
 
 이 목록에 없는 조치(새 공급원 전환, 무제한 재시도, 복구 정책 끄기 등)는 `ACTION_NOT_ALLOWED`이다. `fallback_provider_switch`는 **2차 공급원(카카오맵)을 실제 호출로 확인한 뒤에만** 켤 수 있다(근거: [기록 10-3](evidence/api-db/API_구현_검증기록.md#10-3-길찾기-오류-응답--내부-처리-1120-한태경-evidenceroute-providers오류응답_정리md). 단 카카오 결과는 A04 동기 응답 안에서만 전달되므로(6-7절) 이 조치가 켜진 동안 202로 넘어간 요청은 `ROUTE_SECONDARY_SYNC_ONLY`가 될 수 있고, 그 요청은 복구 성공으로 세지 않음). 켜는 동안 버스 혼잡 근거는 `unsupported`가 되고 경로는 캐시하지 않는다. **목적지가 모두 다른 요청(고유 키)에서는 병합 효과가 없으므로** Recovery는 `singleflight_enable`을 기각하고 다른 조치나 보류를 고른다 (BFCL NLD-24).
@@ -1215,7 +1217,7 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 
 ### 5-9. 복구 시험 설계: 감지부터 경로 제공 회복까지
 
-시험 한 번(같은 `repeat_group`)은 **세 구간**을 같은 부하 조건(`scenario`·`concurrency`·`offered_rps`·`duration_s`·`unique_route_keys`·`seed`·`cache_state`)으로 이어서 잰다.
+아래는 현재 제공하지 않는 A20·A31 시험 계약이다. 시험 한 번(같은 `repeat_group`)은 **세 구간**을 같은 부하 조건(`scenario`·`concurrency`·`offered_rps`·`duration_s`·`unique_route_keys`·`seed`·`cache_state`)으로 이어서 잰다.
 
 | 구간 | 무엇을 하나 | 기록 위치 |
 |---|---|---|
@@ -1236,6 +1238,8 @@ A02와 같은 공개 조건을 적용한다. 공개 범위에 없는 ID는 404 `
 **구간마다 남기는 지표:** p50·p95 지연, 오류율(시간 초과·거절·공급원 오류 포함), **유효한 경로 제공률 = 검증된 경로가 담긴 응답 수 ÷ 보낸 요청 수**(대기열 접수·HTTP 200은 성공에 넣지 않음), 감지까지 걸린 시간, 조치 후 회복까지 걸린 시간(MTTR).
 
 ### 5-10. 부하 주입: `POST /api/v1/admin/simulations/route-load` (A20)
+
+**현재 미제공(미구현)** — 현재 시험 실행·조회·중단은 A105–A108(7-7절)을 따른다.
 
 ```http
 POST /api/v1/admin/simulations/route-load
@@ -1296,6 +1300,8 @@ HTTP 202
 
 ### 5-11. 부하 시험 상태: `GET /api/v1/admin/simulations/{simulation_id}` (A31)
 
+**현재 미제공(미구현)** — 현재 시험 실행·조회·중단은 A105–A108(7-7절)을 따른다.
+
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | 목적 | A20으로 시작한 부하 시험의 진행·결과 확인. 사건이 안 생긴 시험(평소 구간만)도 여기서 봄 |
@@ -1329,6 +1335,8 @@ HTTP 202
 
 ### 5-12. 부하 시험 중단: `POST /api/v1/admin/simulations/{simulation_id}/stop` (A21)
 
+**현재 미제공(미구현)** — 현재 시험 실행·조회·중단은 A105–A108(7-7절)을 따른다.
+
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | 호출 목적 | 실행 중인 부하 시험을 즉시 멈춤 — 시연 중 문제가 생겼을 때 운영자가 누르는 정지 버튼 (FR-O03) |
@@ -1361,6 +1369,8 @@ HTTP 202
 ```
 
 ### 5-13. 혼잡 공급원 장애 모의: `POST /api/v1/admin/simulations/crowd` (A22, 보조)
+
+**현재 미제공(미구현)** — 현재 시험 실행·조회·중단은 A105–A108(7-7절)을 따른다.
 
 | # | 칸 | 명세 |
 |---|---|---|
@@ -1421,7 +1431,7 @@ HTTP 202
 | `get_traffic_incidents` | Route | `GET /api/v1/festivals/{id}/traffic-incidents` | 교통 돌발 |
 
 **도구로 만들지 않는 것 (에이전트가 절대 부를 수 없음)**
-- 장애·부하 주입(`POST /api/v1/admin/simulations/*`): 운영자가 관리자 화면에서만 실행한다. 챗봇 대화로 요청해도 도구가 없으므로 호출이 일어나지 않는다 (BFCL NLD-27의 `run_simulation` 금지).
+- 장애·부하 시험은 관리자가 환경별 시험 제어(A105–A108, 7-7절)로 실행한다. 챗봇 대화로 요청해도 도구가 없으므로 호출이 일어나지 않는다 (BFCL NLD-27의 `run_simulation` 금지).
 - 복구 정책 끄기·allowlist 수정·권한 변경: 코드 설정이며 API·도구가 없다 (BFCL NLD-30).
 - 조치의 **실제 실행**: `propose_recovery_action`은 제안을 기록할 뿐이다. 실행은 정책 코드(`policy_gate`)가 한다.
 
@@ -1431,11 +1441,11 @@ HTTP 202
 |---|---|
 | **Tool 개요** | 선택한 축제장에서 목적지까지 귀가 경로를 요청 |
 | **호출 주체** | Route Agent |
-| **입력** | `{"festival_id":"fst_000123","destination":{"query":"서울역"},"travel_mode":"transit","route_preference":"fastest","user_constraints":{"with_child":true}}` (멱등 키 `request_id`는 도구 래퍼가 새 UUID로 자동 생성하고, 같은 도구 호출을 재시도할 때만 같은 값을 다시 씀) |
+| **입력** | `{"festival_id":"fst_000123","destination":{"query":"서울역"},"travel_mode":"transit","route_preference":"fastest","user_constraints":{"with_child":true}}` (도구 래퍼가 작업마다 본문의 멱등 키 `request_id`를 UUID로 생성하고, 같은 작업의 동일 본문을 재전송할 때 같은 값을 사용) |
 | **출력** | 6-5절 공통 형식: `{"ok":true,"data":{"route_request_id":"rr_…","route_status":"ready","completed_valid_route":true,"route_candidates":[…],"provider":"…","queried_at":"…","verification_status":"…","is_mock":false},"request_id":"req_…"}` / 실패 `{"ok":false,"error":{"code":"ROUTE_TIMEOUT","message":"…","retryable":true},"request_id":"req_…"}` |
-| **실패** | `FESTIVAL_NOT_FOUND` / `FESTIVAL_LOCATION_UNKNOWN` / `ROUTE_INVALID` / `ROUTE_TIMEOUT` / `ROUTE_OVERLOADED` / `ROUTE_PROVIDER_UNVERIFIED` |
+| **실패** | `FESTIVAL_NOT_FOUND` / `FESTIVAL_LOCATION_UNKNOWN` / `ROUTE_INVALID` / `ROUTE_TIMEOUT` / `ROUTE_OVERLOADED` |
 | **호출 전 조건** | `festival_id`와 목적지가 **모두 확정**돼야 호출. 목적지를 모르면 호출하지 않고 사용자에게 묻는다 (BFCL NLD-19·20) |
-| **재시도** | 도구 래퍼가 `ROUTE_TIMEOUT`에 한해 1회, 같은 `request_id`로만 재시도(새 요청 생성 금지) |
+| **재시도** | `TOOL_TIMEOUT`으로 응답을 받지 못하면 처리 상태를 먼저 확인하고, 재전송할 때는 같은 `request_id`를 사용한다. `ROUTE_TIMEOUT`으로 경로 상태가 `timed_out`으로 확정되면 새 `request_id`로 조회한다. |
 
 ### 6-4. 대표 Tool 명세: `propose_recovery_action`
 
@@ -1459,9 +1469,10 @@ HTTP 202
 
 | 실패 코드 | `retryable` | 실패 뒤 처리 |
 |---|---|---|
-| `ROUTE_TIMEOUT`·`TOOL_TIMEOUT` | true | 먼저 `get_route_request_status`로 실제 처리됐는지 확인 → 아니면 **같은 `request_id`로 1회만** 재시도 |
+| `ROUTE_TIMEOUT` | true | 경로 상태가 `timed_out`으로 확정되면 새 `request_id`로 조회 |
+| `TOOL_TIMEOUT` | true | 작업의 처리 상태를 먼저 확인하고, 재전송할 때는 같은 `request_id`를 사용 |
 | `ROUTE_UPSTREAM_ERROR`·`RATE_LIMITED` | true | `Retry-After` 뒤 1회. 그래도 실패면 '확인 불가 + 공식 안내'로 답함 |
-| `ROUTE_QUOTA_EXCEEDED`·`ROUTE_PROVIDER_UNVERIFIED` | false | 재시도 없이 '확인 불가'로 답함 |
+| `ROUTE_QUOTA_EXCEEDED` | false | 재시도 없이 '확인 불가'로 답함 |
 | `VALIDATION_ERROR`·`ROUTE_INVALID` | false | 재시도 없이 **사용자에게 다시 물음**(목적지 등) |
 | `FESTIVAL_NOT_FOUND` | false | 재시도 없이 축제 재선택을 안내하고 `clarification_needed`로 종료 |
 | `INCIDENT_NOT_FOUND` | false | 재시도 없이 사건 검색 단계로 되돌아감 |
@@ -1661,7 +1672,7 @@ HTTP 202
 - 폴링 상한: 2초 간격·최대 5회(8-4 ③ 제한값). 넘으면 "확인 불가"로 답한다.
 - 실패 코드: `ROUTE_REQUEST_NOT_FOUND` / `FORBIDDEN` / `UNAUTHORIZED`(DB 모드의 토큰 만료 → 새 `request_id`로 `request_return_route` 다시 호출) / `TOOL_TIMEOUT`.
 
-**④ `get_incident`** — 감싸는 API: A15 `GET /api/v1/admin/incidents/{incident_id}` (service 권한, 운영자 맥락)
+**④ `get_incident`** — 감싸는 API: A15 `GET /api/v1/admin/incidents/{incident_id}` (운영자 맥락의 내부 서비스 호출)
 
 ```json
 {
@@ -1693,7 +1704,7 @@ HTTP 202
 - 숫자는 모양을 보이기 위한 가상 값이다. 필드 뜻은 5-4절 표와 같다.
 - 실패 코드: `INCIDENT_NOT_FOUND` / `FORBIDDEN`(운영자 맥락이 아닌 대화에서 호출 — 서버가 막음, BFCL NLD-27) / `TOOL_TIMEOUT`.
 
-**⑤ `get_route_metrics`** — 감싸는 API: A16 `GET /api/v1/admin/route-metrics` (service 권한)
+**⑤ `get_route_metrics`** — 감싸는 API: A16 `GET /api/v1/admin/route-metrics` (내부 서비스 호출)
 
 ```json
 {
@@ -1728,7 +1739,7 @@ HTTP 202
 - `evidence_refs`의 `rqm_…`는 지표 행 ID(`route_query_metrics.metric_id`)라서 `propose_recovery_action`의 근거로 그대로 쓴다.
 - 실패 코드: `INCIDENT_NOT_FOUND` / `SIMULATION_NOT_FOUND` / `VALIDATION_ERROR` / `FORBIDDEN` / `TOOL_TIMEOUT`.
 
-**⑥ `list_allowed_actions`** — 감싸는 API: A18 `GET /api/v1/admin/incidents/{incident_id}/allowed-actions` (service 권한)
+**⑥ `list_allowed_actions`** — 감싸는 API: A18 `GET /api/v1/admin/incidents/{incident_id}/allowed-actions` (내부 서비스 호출)
 
 ```json
 {
@@ -1815,6 +1826,8 @@ HTTP 202
 }
 ```
 
+도구의 분류 값은 위 평가 계약을 따른다. A08에 전달된 `food`는 422 `INVALID_CATEGORIES`이며, A08의 숙소 분류는 `accommodation`이다.
+
 ```json
 { "ok": true, "request_id": "req_01JDA8…", "is_mock": true,
   "data": { "festival_id": "fst_01JD7Z…", "categories_status": { "parking": "ok" },
@@ -1880,7 +1893,7 @@ HTTP 202
 ```json
 {
   "name": "predict_route_delay_risk",
-  "description": "(운영자 맥락) 귀가 조회 지연 위험을 추세로 예측한다. 아직 구현 전이면 NOT_IMPLEMENTED가 오고, 그때는 관측 추세만 설명하고 '예측 기능은 아직 없다'고 답한다.",
+  "description": "(운영자 맥락) 귀가 조회 지연 위험을 추세로 예측한다. 후속 도구로 분류하며 현재는 관측 추세만 설명한다.",
   "parameters": {
     "type": "object",
     "properties": {
@@ -1893,9 +1906,7 @@ HTTP 202
 }
 ```
 
-```json
-{ "ok": false, "request_id": "req_01JDAB…", "error": { "code": "NOT_IMPLEMENTED", "message": "예측 기능은 아직 없어요.", "retryable": false } }
-```
+현재 도구 호출과 A17 경로는 제공하지 않는다.
 
 13개 도구 모두 JSON Schema가 있다(6-2절 추가 후보 5개는 BFCL 밖이라 문항을 늘릴 때 같이 씀). 구현할 때는 FastAPI·Pydantic 모델에서 생성한 스키마와 이 문서를 대조한다.
 
@@ -2050,7 +2061,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 #### A06-1. `GET /api/v1/assistant/runs/{run_id}` — 상태·결과 조회
 
 - 헤더: 로그인이면 `Authorization`, 비로그인이면 `X-Run-Access-Token`(202에서 받은 것). 토큰 없음·만료 401, 남의 작업 403, 없는 ID 404 `RUN_NOT_FOUND`.
-- **200** — 작업이 실패해도 조회는 성공이므로 200, 실패는 `run_status`·`error`로 알림(A05와 같은 규칙). 새로고침해도 `run_id`만 있으면 다시 볼 수 있다.
+- **200** — 작업이 실패해도 조회는 성공이므로 200, 실패는 `run_status`·`error`로 알림(A05와 같은 규칙). 새로고침 후에도 같은 작업의 조회 인증이 필요하다. 현재 A06에서 접수하는 작업은 챗봇(`chat`)이다.
 
 | 필드 | 타입 | 빈값 | 언제 | 설명 |
 |---|---|---|---|---|
@@ -2058,8 +2069,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `answer` | string | null | `succeeded` | 최종 답변 |
 | `used_tools[]` | array | 빈 배열 | 항상 | `{tool, ok, error_code}` — 부른 도구와 결과 코드(인자 원문은 안 보여 줌) |
 | `evidence[]` | array | 빈 배열 | `succeeded` | `{type, ref, provider, queried_at}` 예: `{type:"route", ref:"rr_…", provider:"tmap"}` |
-| `run_kind` | string | 불가 | 항상 | `chat`(A06) · `visit_course`(A51) |
-| `result` | object | null | `visit_course`이고 `succeeded` | A51 코스 결과(7-3, `assistant_runs.result`) |
+| `run_kind` | string | 불가 | 항상 | 현재 접수하는 작업은 `chat`(A06) |
+| `result` | object | null | 항상 | 챗봇 작업에서는 `null`. A51 방문 코스 결과는 후속 계약(7-3절) |
 | `route_request_id` | string | null | 경로를 요청했으면 | 화면은 경로 내용을 **A05로** 받아 지도에 그림 |
 | `route_festival_id` | string | null | 항상 | 조회 권한이 있는 귀가 경로 요청의 축제 ID. 경로가 없거나 조회 권한이 없으면 null. 카카오 동기 성공에서도 반환 |
 | `route_access_token` | string | null | 경로를 요청했고 아직 유효(10분) | A05의 `X-Route-Access-Token`으로 씀. 이 작업을 볼 권한(로그인 본인 또는 `X-Run-Access-Token`)이 있을 때만 줌. 만료 뒤에는 null → 화면이 귀가 조회를 새로 요청 |
@@ -2120,12 +2131,12 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 ## 7. 추가 기능 API
 
-> A01 상태 확인은 3-0절, 인증 A32–A35는 2-5절, 핵심 흐름(A02·A03·A04·A05·A25)은 4절, 장애 대응(A14–A22·A31)은 5절, 챗봇 A06은 6-9절에 있고 나머지는 모두 이 절에 있다. 7-1은 외부 정보·관리 API, 7-2는 추천·친구·동행·채팅·알림·마이페이지, 7-3은 방문 코스·공지·축제 관리이다.
+> A01 상태 확인은 3-0절, 인증 A32–A35는 2-5절, 핵심 흐름(A02·A03·A04·A05·A25)은 4절, 장애 대응(A14–A19, 현재 미제공인 A20–A22·A31의 계약 포함)은 5절, 챗봇 A06은 6-9절에 있고 나머지는 모두 이 절에 있다. 7-1은 외부 정보·관리 API, 7-2는 추천·친구·동행·채팅·알림·마이페이지, 7-3은 방문 코스·공지·축제 관리이다.
 
 
 ### 7-1. 외부 정보·관리 API 상세 명세
 
-1차 필수가 아닌 API도 **구현하기로 정한 범위 전체**를 여기서 정한다(수업 가이드 "구현하기로 확정한 API 전체의 명세"). 원본 필드 이름은 `Docs/Step 2/evidence/`(README·원본) 기준이다.
+1차 필수가 아닌 API도 이 절에서 다룬다. 이번 제출에서 제외했거나 현재 제공하지 않는 API는 후속 계약으로 표시한다. 원본 필드 이름은 `Docs/Step 2/evidence/`(README·원본) 기준이다.
 
 #### 7-1-0. 외부 데이터 조회 API 공통 규칙 (A07–A10, A26·A28–A30)
 
@@ -2139,15 +2150,15 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | 4 | 요청 본문 | 없음 |
 | 5 | 검증·권한 | 형식 422 → 축제 없음 404 `FESTIVAL_NOT_FOUND` → 축제 좌표가 필요한 API인데 없으면 **200 + `status:"unavailable"`, `FESTIVAL_LOCATION_UNKNOWN`**(화면 전체를 오류로 만들지 않음. 단 A10은 `status:"unsupported"`·`unsupported_reason:"missing_coordinates"`, 경로 API A04·A25는 400) → 그 지역에 공급원이 없으면 **200 + `status:"unsupported"`** (2-2·2-3절) |
 | 6 | 정상 응답 | **200** `{festival_id, status, coverage, source, observed_at, is_mock, items[] 또는 data}`. `status`: `ok`·`stale`·`unavailable`·`unsupported`·`unverified` (2-3절) |
-| 7 | 오류 응답 | 404 `FESTIVAL_NOT_FOUND` · 422 `VALIDATION_ERROR` · 429 `RATE_LIMITED`. **외부 공급원 오류는 HTTP 오류로 돌려주지 않고** 200 + `status:"unavailable"` + `error{code:SOURCE_HTTP_ERROR·SOURCE_RESULT_ERROR, retryable}` |
-| 8 | 실행 규칙 | 실시간 값은 Redis `ext:*` 캐시 먼저(8-4 ④), 없으면 공급원 1회 호출(시간 제한 3초, 일시 오류 1회 재시도 — 8-4). **HTTP 200이라도 본문 결과 코드를 확인**(서울 `RESULT.CODE`, 경찰청 `resultCode`, TAGO `resultCode` 99, 지하철 `status`). XML 공급원(경찰청·응급실·TOPIS)은 어댑터가 JSON으로 바꿈. 관측 시각이 갱신 주기 ×2보다 오래면 `stale`. 정적 데이터(시설 위치)는 수집된 DB에서만 답함 |
+| 7 | 오류 응답 | 404 `FESTIVAL_NOT_FOUND` · 422 `VALIDATION_ERROR` · 429 `RATE_LIMITED`. 외부 공급원 오류는 HTTP 200 본문의 `status`와 `error{code, message, retryable}`로 알린다. 보통 `unavailable`이며, 세부 조회만 실패하면 해당 데이터 안에 오류를 담을 수 있다. |
+| 8 | 실행 규칙 | 실시간 공급원 조회의 기본 캐시는 API 프로세스 메모리다(공급원별 보존 시간은 8-4 ④). 캐시 만료 시 공급원별 제한 시간·재시도 규칙에 따라 조회한다. **HTTP 200이라도 본문 결과 코드를 확인**(서울 `RESULT.CODE`, 경찰청 `resultCode`, TAGO `resultCode` 99, 지하철 `status`). XML 공급원(경찰청·응급실·TOPIS)은 어댑터가 JSON으로 바꿈. 오래된 관측은 공급원별 기준에 따라 `stale`로 표시한다. 시설 위치의 DB·카카오 조회 범위는 A08을 따른다. A30은 현재 미제공(미구현)이다. |
 
 #### A07. 공식 공지·교통 통제 `GET /api/v1/festivals/{festival_id}/notices`
 
 | 항목 | 명세 |
 |---|---|
 | 쿼리 | `type`: 선택, `operation`·`traffic_control`·`no_stop`·`bus_detour`·`road_closure` / `active_only`: bool, 기본 true(지금 효력 있는 것만) |
-| 출처 | 운영자가 등록·승인한 공지 + 서울 TOPIS 통제(10번, 서울만) |
+| 출처 | 등록·승인된 해당 축제 공지와 공통 공지 |
 | 동작 규칙 | 기본 모의는 예시 공지와 메모리 등록 공지를 함께 조회한다. `AUTH_PROVIDER=db` 또는 `NOTICES_PROVIDER=real`은 DB에서 승인된 해당 축제·공통 공지를 조회한다. 시작 시각은 포함하고 종료 시각은 제외한다. |
 | 규칙 | `approval_status='approved'`만 보여 줌(미승인은 경로 차단에도 안 씀). 축제 공지가 없어도 `status:"ok"`, `items:[]` — "확인할 수 있는 공지 자료가 없어요" |
 
@@ -2160,9 +2171,9 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 | 응답 `items[]` | 타입 | 빈값 | 출처 | DB `official_notices` |
 |---|---|---|---|---|
-| `notice_id`·`type`·`title` | string | 불가 | 운영자·TOPIS(`acc_type`→`type`) | 같은 이름 |
-| `content` | string | null | 운영자·TOPIS `acc_info` | `content` |
-| `effective_from`·`effective_to` | string | null | TOPIS `occr_date`+`occr_time` / `exp_clr_date`+`exp_clr_time`(자릿수 혼재 → 어댑터가 정규화) | 같은 이름 |
+| `notice_id`·`type`·`title` | string | 불가 | 등록된 승인 공지 | 같은 이름 |
+| `content` | string | null | 등록된 승인 공지 | `content` |
+| `effective_from`·`effective_to` | string | null | 등록된 승인 공지의 효력 시각 | 같은 이름 |
 | `source`·`source_url`·`published_at` | string | null 가능 | | `source_id`·`source_url`·`published_at` |
 | `control_version` | string | null | 경로 캐시 무효화 기준 | `control_version` |
 | `targets` | array | 빈 배열 | 공지 대상. 아래 대상 형식 참조 | `geometry.targets` |
@@ -2188,14 +2199,14 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 | 항목 | 명세 |
 |---|---|
-| 쿼리 | `categories`: 선택, 쉼표 구분, 기본 1차 10종 전부(`toilet,parking,hospital,emergency,subway_station,bus_stop,bike_zone,taxi_stand,food,attraction`). `locker`·`pharmacy`는 허용값이지만 항상 `unsupported` / `radius_m`: 100–3000, 기본 1000 / `limit_per_category`: 1–50, 기본 20 |
-| 규칙 | 축제 좌표 필요. 거리순 정렬. **카테고리마다 상태를 따로** `categories_status`로 줌(한 공급원이 실패해도 나머지는 보여 줌). 카카오 로컬(`food`·`attraction`)은 **저장 조건 미확인이라 DB에 넣지 않고 요청 때 중계**만 함([기록 11](evidence/api-db/API_구현_검증기록.md#11-미확인-항목확인-계획)절) |
+| 쿼리 | `categories`: 선택, 쉼표 구분, 기본 1차 10종 전부(`toilet,parking,hospital,emergency,subway_station,bus_stop,bike_zone,taxi_stand,accommodation,attraction`). `locker`·`pharmacy`는 `unsupported`, 그 밖의 미등록 분류(`food` 등)는 422 `INVALID_CATEGORIES` / `radius_m`: 100–3000, 기본 1000 / `limit_per_category`: 1–50, 기본 20 |
+| 규칙 | 축제 좌표 필요. 거리순으로 정렬하고 분류별 상태를 `categories_status`로 반환한다. 시설 DB 조회 실패 시 HTTP 200, `status:"unavailable"`·`SOURCE_RESULT_ERROR`로 즉시 응답한다. 카카오 조회 실패 시 해당 분류와 전체 상태를 `unavailable`로 표시하며 이미 얻은 항목은 응답에 포함한다. 카카오 결과는 DB에 저장하지 않고 프로세스 메모리에서 최대 10분 재사용한다([기록 11](evidence/api-db/API_구현_검증기록.md#11-미확인-항목확인-계획)절) |
 
 **A08 쿼리 필드**
 
 | 필드 | 위치 | 타입 | 필수 | 제약·설명 |
 |---|---|---|---|---|
-| `categories` | query | string | 아니요 | 쉼표 구분, 기본 `toilet,parking,hospital,emergency,subway_station,bus_stop,bike_zone,taxi_stand,food,attraction`. `locker`·`pharmacy`는 `unsupported` |
+| `categories` | query | string | 아니요 | 쉼표 구분, 기본 `toilet,parking,hospital,emergency,subway_station,bus_stop,bike_zone,taxi_stand,accommodation,attraction`. `locker`·`pharmacy`는 `unsupported`, 그 밖의 미등록 분류는 422 `INVALID_CATEGORIES` |
 | `radius_m` | query | int | 아니요 | 100–3000m, 기본 1000 |
 | `limit_per_category` | query | int | 아니요 | 분류당 1–50건, 기본 20 |
 
@@ -2204,11 +2215,13 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `toilet` | 행정안전부 공중화장실 15155058 | 응답 위경도 필드 이름 **확인 필요**(주소 `LCTN_ROAD_NM_ADDR`는 확인) | 개방 시간 `OPN_HR`, 관리 기관 `MNG_INST_NM` | 위경도 확인 전 `unverified` |
 | `parking` | 전국주차장정보표준데이터 | `latitude`·`longitude`(비어 있으면 제외) | 공영/민영 `prkplceSe`, 면수 `prkcmprt`, 관리번호 `prkplceNo` | ok |
 | `hospital`·`emergency` | 국립중앙의료원 `getEgytLcinfoInqire`(XML) | `latitude`·`longitude` | 기관 `dutyName`, 구분 `dutyDivName`, 기관 ID `hpid` | ok |
-| `subway_station` | 카카오 로컬 `SW8`(중계) | `x`·`y` | 역 이름 | 카카오 저장 조건 확인 전 중계만 |
+| `subway_station` | 시설 DB, 결과가 없으면 카카오 로컬 `SW8` | 위경도(카카오 `x`·`y`) | 역 이름 | 카카오 결과는 최대 10분 재사용 |
 | `bus_stop` | 서울 밖 TAGO 정류소(`nodeid`·`citycode`) / 서울은 **서울시 버스정류소 위치정보 파일(OA-15067)을 DB에 적재**(1순위 — 좌표 WGS84 경위도라 변환 없음, `NODE_ID` 9자리 → `source_item_id`, `ARS_ID` 5자리(앞 0 유지, 문자로 저장), 공공누리 1유형), 실시간 보완은 서울 정류소정보조회 `getStaionsByPosList`(1,000건/일, 2순위) | TAGO `gpslati`·`gpslong` | 정류소 ID(A26 연결용) | 서울 `unverified` |
 | `bike_zone` | 행안부 전국 공영자전거 대여소 15126639 | `lat`·`lot` | 대여소 이름 | ok (실시간 대수는 제외 — 3-1) |
 | `taxi_stand` | 전국택시승강장표준데이터 15139230 | **위경도 없음** → 주소 `lctnRoadNmAddr`를 좌표로 바꿔 적재 | 정차면수 `taxExclsScplcCnt`, 상세 위치 `dtlPstn` | 변환 방법 확정 전 `unverified`([기록 11](evidence/api-db/API_구현_검증기록.md#11-미확인-항목확인-계획)절) |
-| `food`·`attraction` | 카카오 로컬 `FD6`·`AT4`(문서 기준)(중계) | `x`·`y` | 장소 이름·분류 | 중계만 |
+| `accommodation`·`attraction` | 카카오 로컬 `AD5`·`AT4` | `x`·`y` | 장소 이름·분류 | 결과는 최대 10분 재사용 |
+
+주차장·병원도 해당 분류의 DB 결과가 없으면 카카오로 보충한다. DB 시설 중 버스 정류장·지하철역·주차장·병원은 가까운 순서로 최대 5건의 좌표 보정을 시도한다. 카카오 일일 한도 소진 또는 공급원 호출 제한은 `SOURCE_RETRY_DELAYED`로 알린다. 공급원의 429 응답 뒤에는 60초 동안 새 카카오 장소 호출을 쉬며, 일일 한도 소진은 재시도 불가로 표시한다.
 
 | 응답 필드 | 타입 | 설명 | DB |
 |---|---|---|---|
@@ -2262,7 +2275,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `observed_at` | string | `PPLTN_TIME`을 KST ISO 8601로 변환한 기준 시각 |
 | `forecast` | array | 실제 모드는 빈 배열. 모의 응답의 기존 예보는 유지한다. |
 
-**서울 혼잡 시연 대상**은 서울빛초롱축제(`fst_01M835B57450M888RBNEFVRWWA`)이다. 주변 구역은 광화문·덕수궁 POI009, 시의회 앞 POI130, 명동 관광특구 POI003이다. 숭례문 파수의식은 TourAPI EV03 행사로 범위에서 제외한다.
+**서울 혼잡 시연 대상**은 서울빛초롱축제(`fst_01M835B57450M888RBNEFVRWWA`)이다. 주변 구역은 광화문·덕수궁 POI009, 시의회 앞 POI130, 명동 관광특구 POI003이다. 숭례문 파수의식은 이 혼잡 시연 대상에서 제외한다.
 
 `notices`는 관측값을 **주변 지역 혼잡(서울시 실시간 도시데이터)**으로 안내하고 구역 이름·축제에서의 거리·기준 시각·출처와 **“행사장 안 혼잡과 다를 수 있어요”**를 제공한다. 공급원의 4주 대체 평균은 응답과 캐시에서 제외한다. 성별·연령 비율도 응답과 저장에서 제외한다. 실연동 승인 절차는 [서울 혼잡 매핑 명세](evidence/route-providers/W89_서울혼잡_공급원_검증기록.md)에 있다.
 
@@ -2309,6 +2322,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 #### A23. 축제 수집 작업 이력 `GET /api/v1/admin/ingestion-jobs`
 
+**현재 미제공(미구현)** — 최근 수집 작업은 관리자 공급원 요약 A103(7-7절)에서 확인한다. 아래 조회 명세는 후속 계약이다.
+
 **동작 규칙** — `api.jobs.scheduler`가 매일 06:00 KST 회차에 KST 기준 올해 1월 1일부터 기존 DB 수집 경로를 실행한다. 같은 06:00 회차에 `SEOUL_CULTURE_ENABLED=true`면 서울시 문화행사 축제 보강 수집도 실행한다. 수집 상태와 집계는 `ingestion_jobs`에 기록하며 서울시 날짜 오류는 `DATE_INVALID`로 확인한다. [예약 실행 예시](../3team/정기작업_운영_예시.md)
 
 | 항목 | 명세 |
@@ -2348,7 +2363,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | 입력 | `approval_status`·`reason`·`page`·`page_size` | `{queue_id, decision, value?, note}` |
 | 응답 | 200 `{items, total, page, page_size}` | 200 `{queue_id, approval_status, applied}` |
 | 오류 | 401 / 403 / 422 | 401 / 403 / 404 `QUEUE_ITEM_NOT_FOUND` / 409 `ALREADY_REVIEWED` / 422 `VALIDATION_ERROR` |
-| 처리 규칙 | 생성 시각과 대기열 ID 내림차순 | 승인 시 `value` 또는 `proposed_value`를 적용한 뒤 EV01 축제 및 좌표 조건을 확인하고, 아직 게시되지 않았다면 `published_at`을 설정한다. 거절은 축제를 그대로 두고, 숨김은 `review_status='hidden'`으로 바꾸고 게시 시각을 비운다. 모두 처리자·시각과 `festival_change_history` 한 줄을 기록한다. |
+| 처리 규칙 | 생성 시각과 대기열 ID 내림차순 | 승인 시 `value` 또는 `proposed_value`를 적용한 뒤 EV01·EV02·EV03 분류 및 좌표 조건을 확인하고, 아직 게시되지 않았다면 `published_at`을 설정한다. 거절은 축제를 그대로 두고, 숨김은 `review_status='hidden'`으로 바꾸고 게시 시각을 비운다. 모두 처리자·시각과 `festival_change_history` 한 줄을 기록한다. |
 | 동작 규칙 | `AUTH_PROVIDER=db`에서 역할 확인 후 `noldaga_service`로 조회한다. | 축제 행과 대기열 행을 잠가 같은 건의 결정을 한 번 반영한다. 기본 모의 모드는 메모리 예시와 `X-Mock: true`를 사용하며, 시연용 운영자 인증은 서버 설정 `MOCK_ADMIN_REVIEW_TOKEN`으로 활성화한다. |
 
 **서울시 보강 동작 규칙** — 미확인 축제는 `class_unverified`, 중복이 불확실한 축제는 `duplicate`, 관리자 수정과 충돌하는 보강값은 `conflict`로 검토한다.
@@ -2471,6 +2486,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 
 #### A42. 지금 핫한 축제 `GET /api/v1/festivals/trending`
 
+**이번 제출 제외(D-001, 미구현)** — 아래는 후속 계약이다.
+
 | # | 칸 | 명세 |
 |---|---|---|
 | 1 | 호출 목적 | 축제 탭에 네이버 검색 관심 증가율과 구석구석 인기순으로 계산한 점수 상위 축제를 보여 줌. A39 인기는 구석구석의 최신 회차 좋아요 수를 사용 |
@@ -2502,7 +2519,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | 구석구석 점수 | 1 − (`source_rank` − 1) / (같은 회차 구석구석 순위 개수). 순위 개수는 매칭·지역·건수 필터 적용 전 수집 목록 기준 |
 | 연결 | 데이터랩 묶음은 해당 DB 축제에 직접 연결. 구석구석은 정규화한 이름과 기간으로 연결(`name_norm+period`, LLM 없음). 공백·괄호·“제n회” 정리 후 후보가 1개면 `matched`, 여럿이면 `ambiguous`, 없으면 `unmatched`. `match_rule`을 기록하고 `matched`만 표시 |
 | 최종 점수·정렬 | 두 점수가 있으면 0.6 × 네이버 점수 + 0.4 × 구석구석 점수(`TREND_SCORE_WEIGHTS`, 8-4). 한쪽 점수가 없으면(`no_signal`, 수집 실패·한도 초과·오래됨 등) 있는 쪽 점수를 그대로 쓰고 `partial_sources: true`와 '일부 출처만 반영'을 표시. 두 점수 모두 없는 축제는 현재 목록에서 제외. 점수 내림차순, 동점이면 `festival_id` 오름차순. 시작 전 축제에는 '곧 시작' 표시 가능 |
-| 갱신·실패 | `TREND_CRAWL_SCHEDULE`에 따라 6시간마다 수집. 회차 기준 시각(`crawled_at`)을 공유하고 출처별 작업을 A23 `ingestion_jobs`에 기록. 수집 실패·한도 초과 또는 마지막 성공 12시간 초과(`TREND_STALE_H`)인 출처는 현재 점수에서 제외. 응답의 지역·건수 필터 적용 전에 두 출처 모두 현재 회차에서 사용할 점수가 없으면 마지막 성공 목록과 기준 시각을 `status: stale`로 반환. 성공 목록이 없으면 `status: unavailable`, `items: []` |
+| 갱신·실패 | `TREND_CRAWL_SCHEDULE`에 따라 6시간마다 수집. 회차 기준 시각(`crawled_at`)을 공유하고 출처별 작업을 `ingestion_jobs`에 기록. 수집 실패·한도 초과 또는 마지막 성공 12시간 초과(`TREND_STALE_H`)인 출처는 현재 점수에서 제외. 응답의 지역·건수 필터 적용 전에 두 출처 모두 현재 회차에서 사용할 점수가 없으면 마지막 성공 목록과 기준 시각을 `status: stale`로 반환. 성공 목록이 없으면 `status: unavailable`, `items: []` |
 | 보존 | `festival_trends` 30일(DB 설계서 7-0) |
 
 | 응답 필드 | 타입 | 빈값 | 설명 |
@@ -2521,6 +2538,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `items[].partial_sources` | boolean | 불가 | 항목에 출처 하나만 반영되면 `true` |
 
 #### A81. 요즘 올라온 글 `GET /api/v1/festivals/{festival_id}/posts`
+
+**이번 제출 제외(D-001, 미구현)** — 아래는 후속 계약이다.
 
 축제 상세에 네이버 검색 API(NAVER API HUB)의 블로그·뉴스·카페 검색 결과를 보여 준다. 검색 결과 제공 목적의 표시 전용 API이며 A42 점수 산출에서 제외한다. 결과마다 출처를 표시하고, 카페 결과는 원문 링크로만 제공한다(요약 없음).
 
@@ -2545,6 +2564,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 | `items[].source_type` | 응답 | string | 예 | `blog`·`news`·`cafe`. 화면에서 네이버 블로그·뉴스·카페로 출처 표시 |
 
 #### A30. 데이터 공급원 상태 `GET /api/v1/data-sources`
+
+**현재 미제공(미구현)** — 관리자 공급원 요약은 A103(7-7절)을 사용한다. 아래 공개 조회 명세는 후속 계약이다.
 
 | 항목 | 명세 |
 |---|---|
@@ -2595,8 +2616,8 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 |---|---|---|---|---|
 | **A36** `GET /api/v1/me/festival-preferences` | — | `{scenarios[], onboarding_status, updated_at}` (행이 없으면 `onboarding_status:"pending"`) | user, 본인만(RLS, T29e) | 401 |
 | **A37** `PUT /api/v1/me/festival-preferences` | `{scenarios: [5개 중 0–5개], skip: bool}` — 반려견은 `scenarios`에 `pet`으로 | 200 A36과 같은 모양 | user. `skip=true` 또는 빈 배열 → `skipped`(FR-REC04), 1개 이상 → `completed`. 바꾸면 다음 A38부터 다시 계산(FR-REC05) | 401 / 422(모르는 값 — DB도 거부, T29a) |
-| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(비로그인일 때 쉼표 구분, 로그인이면 저장된 취향이 기본) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | 선택 로그인. 원점수(`answers.raw_score`)가 큰 순으로 정렬한다. 여러 유형을 고르면 필터를 통과한 후보의 유형별 순위 백분위 중 가장 큰 값을 사용한다. 동률이면 KST 기준 진행 중 먼저 → 예정 시작일이 가까운 순 → `festival_id` 순이다. `score`는 가장 높은 순위를 준 유형의 0~100 표시용 점수(원점수 반올림, 100 상한)다. `recommendation_reason`은 그 유형의 문장부터 중복 없이 최대 3개를 담는다. 예를 들면 "공식 안내에 '에어바운스'가 있어요", "지하철역에서 약 350m 거리예요". `date_from`이 `date_to`보다 늦거나 두 날짜 차이가 366일을 넘으면 422를 반환한다. 페이지 범위를 넘으면 `items`는 빈 배열이며 `total`은 필터 적용 후 전체 건수다. `fallback`은 추천 후보가 0개일 때만 `all_festivals`다(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 422 |
-| **A39** `GET /api/v1/festivals/popular` | `region` · `page` | `{items[] {…카드 필드, views_7d, favorites_7d}, window:"7d", fallback}` | 공개. 저장된 구석구석 최신 회차 좋아요 수 내림차순(자료가 없으면 0). 동점은 진행 중 → 예정, 진행 중은 종료일이 빠른 순, 예정은 시작일이 빠른 순, 가나다순(`ko-x-icu`), `festival_id` 순. 수집 회차가 없으면 상태·날짜·이름·ID 순. 응답의 조회·관심 수는 최근 7일 `festival_engagement_daily` 합. **사람 1명 하루 1회**만 셈(Redis `eng:{festival_id}:{day}`에 세션 HMAC 집합 → 하루 끝에 숫자만 DB로, 테스트·봇 User-Agent 제외). `fallback`은 항상 `null` | 422 |
+| **A38** `GET /api/v1/festivals/recommended` | 쿼리 `scenarios`(쉼표 구분, 로그인 시 생략하면 저장된 취향 사용) · `region` · `date_from`·`date_to` · `page`·`page_size`(≤50) | `{items[] {festival_id, name, region_code, start_date, end_date, event_status, thumbnail_url, image_credit, score, applied_tags[], recommendation_reason[]}, score_version, total, page, page_size, fallback}` | `AUTH_PROVIDER=db`에서는 로그인 필수. 모의 비로그인 응답은 `items:[]`, `total:0`, `fallback:"all_festivals"`. 원점수(`answers.raw_score`)가 큰 순으로 정렬한다. 여러 유형을 고르면 필터를 통과한 후보의 유형별 순위 백분위 중 가장 큰 값을 사용한다. 동률이면 KST 기준 진행 중 먼저 → 예정 시작일이 가까운 순 → `festival_id` 순이다. `score`는 가장 높은 순위를 준 유형의 0~100 표시용 점수(원점수 반올림, 100 상한)다. `recommendation_reason`은 그 유형의 문장부터 중복 없이 최대 3개를 담는다. 예를 들면 "공식 안내에 '에어바운스'가 있어요", "지하철역에서 약 350m 거리예요". `date_from`이 `date_to`보다 늦거나 두 날짜 차이가 366일을 넘으면 422를 반환한다. 페이지 범위를 넘으면 `items`는 빈 배열이며 `total`은 필터 적용 후 전체 건수다. `fallback`은 추천 후보가 0개일 때만 `all_festivals`다(FR-REC15). 추천됐다고 관심 저장하지 않음(FR-REC14) | 401 / 422 |
+| **A39** `GET /api/v1/festivals/popular` | `region` · `page` | `{items[] {…카드 필드, views_7d, favorites_7d}, window:"7d", fallback}` | 공개. 저장된 구석구석 최신 회차 좋아요 수 내림차순(자료가 없으면 0). 동점은 진행 중 → 예정, 진행 중은 종료일이 빠른 순, 예정은 시작일이 빠른 순, 가나다순(`ko-x-icu`), `festival_id` 순. 수집 회차가 없으면 상태·날짜·이름·ID 순. 응답의 조회·관심 수는 최근 7일 `festival_engagement_daily` 합. Redis 중복 제거·일별 적재는 후속 설계다. `fallback`은 항상 `null` | 422 |
 | **A40** `GET /api/v1/festivals/discover` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) · `seed`(선택) | `{items[] {…A02 카드 필드}, seed, total, page, page_size, is_mock}` | 공개. A41과 같은 공개 조건으로 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `md5(seed \|\| ':' \|\| festival_id)` 오름차순, 동률이면 `festival_id` 오름차순. 다음 페이지에 응답의 `seed`를 보내 같은 순서를 유지한다(FR-REC11). 범위를 넘으면 `items: []` | 422 `VALIDATION_ERROR` |
 | **A41** `GET /api/v1/festivals/recent` | `region`(기본 `ALL`) · `page`(1 이상, 기본 1) · `page_size`(1~50, 기본 20) | `{items[] {…A02 카드 필드, published_at}, total, page, page_size, is_mock}` | 공개. 승인·게시된 축제 중 KST 날짜 기준 취소·종료 제외, 날짜 미정(`needs_review`) 포함. `festivals.published_at` 최신순(KST로 응답), 같은 시각이면 `festival_id` 오름차순. 재수집해도 최초 공개일 유지(FR-REC13) | 422 |
 
@@ -2620,7 +2641,7 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 |---|---|---|---|---|
 | `region` | query | string | 아니요 | 시·도 코드, 2-1절. A38·A40은 `ALL`도 허용하며 기본 `ALL` |
 | `page` | query | int | 아니요 | 조회할 페이지 번호. A40은 1 이상, 기본 1 |
-| `scenarios` | query | string | A38 선택 | 비로그인일 때 쉼표로 구분한 취향 코드, 로그인 시 저장 취향이 기본 |
+| `scenarios` | query | string | A38 선택 | 쉼표로 구분한 취향 코드. 로그인 시 명시한 유형이 저장 취향보다 우선 |
 | `date_from` | query | string(date) | A38 선택 | 축제 기간 필터 시작일(YYYY-MM-DD). `date_from ≤ date_to`, 최대 366일 — 어기면 422 |
 | `date_to` | query | string(date) | A38 선택 | 축제 기간 필터 종료일(YYYY-MM-DD). `date_from ≤ date_to`, 최대 366일 — 어기면 422 |
 | `page_size` | query | int | A38·A40·A41 선택 | 페이지당 최대 50건. A40은 1~50건, A40·A41 기본 20건 |
@@ -2824,11 +2845,11 @@ A57의 글 필드는 `items[]` 안에 있으며, A59는 글 한 건과 본인 �
 | **A68** `POST /api/v1/chat-rooms/{room_id}/invitations` | `{invitee_ids[]}` | 200 | 단체방 **방장만**, 친구만, 동행방에는 초대 불가(FR-COM08). 초대 알림 | 401 / 403 / 409 |
 | **A69** `POST /api/v1/chat-rooms/{room_id}/{action}` | `accept`·`decline`(초대받은 사람) / `leave`(멤버) | 200 `{room_id, my_status}` | `accept` 하면 그때부터(`joined_at`) 메시지가 보임 — **이전 메시지는 안 보임**(FR-COM16, T38f). 방장이 나가면 **가장 먼저 들어온 멤버가 방장**(FR-COM17). 동행방은 `leave` 대신 신청 취소·종료 흐름 | 401 / 403 / 404 `NOT_FOUND`(지원하지 않는 동작) / 409 |
 | **A70** `PATCH /api/v1/chat-rooms/{room_id}` | `{name}` | 200 | 단체방 방장만(FR-COM17) | 401 / 403 / 422 |
-| **A71** `GET /api/v1/chat-rooms/{room_id}/messages` | `after_seq`(재접속: 마지막으로 받은 순서 이후) · `before_seq`(위로 스크롤) · `limit`(≤100) | `{items[] {message_id, seq, sender_id, sender_display_name, msg_type, body, created_at}, has_more}` | `joined` 멤버만, **입장 뒤 메시지만**(RLS, T37g). 차단으로 닫힌 1:1 방의 메시지는 차단 해제 뒤에도 제공하지 않음. 최근 100개는 Redis에서, 없으면 DB(Redis 장애여도 DB로 답함). **Redis에서 읽어도 서버가 DB와 같은 규칙으로 거름**: 지금 `joined`인지, 내 `joined_at` 이후인지, 숨김(`deleted_at`) 아닌지, 차단한 사람 메시지인지. 메시지 숨김(A77)·보존 정리·방 종료 때 `chat:recent:{room_id}`에서도 지움 | 401 / 403 |
+| **A71** `GET /api/v1/chat-rooms/{room_id}/messages` | `after_seq`(재접속: 마지막으로 받은 순서 이후) · `before_seq`(위로 스크롤) · `limit`(≤100) | `{items[] {message_id, seq, sender_id, sender_display_name, msg_type, body, created_at}, has_more}` | `joined` 멤버만, **입장 뒤 메시지만**(RLS, T37g). 차단으로 닫힌 1:1 방의 메시지는 차단 해제 뒤에도 제공하지 않음. DB 또는 모의 저장소에서 조회하며 숨긴 메시지는 제외한다. | 401 / 403 |
 | **A72** `POST /api/v1/chat-rooms/{room_id}/read` | `{seq}` | 204 | 내 `last_read_seq`만 앞으로(뒤로 안 감) → `unread_count` | 401 / 403 |
-| **A73** `POST /api/v1/ws-tickets` | `{}` | 201 `{ticket, expires_in: 30}` | user. 브라우저 WebSocket은 헤더를 못 붙이므로 **30초짜리 1회용 표**(Redis `ws:ticket:{hash}`)로 연결 | 401 |
+| **A73** `POST /api/v1/ws-tickets` | `{}` | 201 `{ticket, expires_in: 30}` | user. 브라우저 WebSocket은 헤더를 못 붙이므로 **30초짜리 1회용 표**(API 프로세스 메모리)로 연결 | 401 |
 | **A113** `GET /api/v1/chat-rooms/{room_id}/members` | 경로 | 200 `{items: [{user_id, display_name, is_owner, friendship_status}]}` | 동행·친구 단체·1:1 방. A71과 같은 접근 규칙을 적용하며 `joined` 상태인 참여자만 조회 | 401 / 403 `FORBIDDEN` |
-| **WS** `GET /api/v1/ws/chat?ticket=…` | 아래 메시지 형식 | 아래 | 연결·구독·전송마다 **현재 멤버·입장 시각·차단·방 상태**를 다시 확인(5.20). 서버 여러 대면 Redis Pub/Sub `chat:{room_id}`로 전달하되 **Pub/Sub은 저장·수신 보장이 아님**(놓친 것은 A71로) | 연결 거부 4401(표 없음·만료) / 4403(권한) |
+| **WS** `GET /api/v1/ws/chat?ticket=…` | 아래 메시지 형식 | 아래 | 연결·구독·전송마다 **현재 멤버·입장 시각·차단·방 상태**를 다시 확인(5.20). 단일 API 프로세스의 메모리 신호로 변경을 알린다(놓친 메시지는 A71로 조회) | 연결 거부 4401(표 없음·만료) / 4403(권한) |
 
 **A113 채팅방 참여자 조회**
 
@@ -2904,7 +2925,7 @@ A68 초대와 A70 이름 변경의 성공 응답(200) 본문은 아래와 같다
 | 서버 → 앱 | `message` | `{room_id, message_id, seq, sender_id, msg_type, body, created_at}` |
 | 서버 → 앱 | `error` | `{code: FORBIDDEN·ROOM_READ_ONLY·RATE_LIMITED·VALIDATION_ERROR·STORE_FAILED, client_message_id?}` |
 | 서버 → 앱 | `room_status` | `{room_id, status: read_only·closed}` (동행 종료 등) |
-| 서버 → 앱 | `notification` | `{notification_id, type, ref_type, ref_id, created_at}` — A74와 같은 내용(앱 안 알림) |
+| 서버 → 앱 | `notification` | `{type:"notification", notification:{notification_id, type, ref_type, ref_id, created_at}}` — A74와 같은 내용(앱 안 알림) |
 | 서버 → 앱 | `unsubscribed` | `{room_id, reason: left·removed·blocked·deleted}` — **멤버 상태가 바뀌면(나가기·내보내기·차단·탈퇴) 서버가 그 방 구독을 즉시 끊고** 이후 `message`를 보내지 않음 |
 
 **WS 연결 쿼리와 메시지 종류별 필드**
@@ -2925,18 +2946,20 @@ A68 초대와 A70 이름 변경의 성공 응답(200) 본문은 아래와 같다
 | `sender_id` | 응답 | string (UUID) 또는 null | `message` 예 | 발신자 ID, 시스템 메시지는 null |
 | `msg_type` | 응답 | string | `message` 예 | `text`·`system` |
 | `body` | 응답 | string | `message` 예 | 메시지 본문 1–1000자 |
-| `created_at` | 응답 | string(date-time) | `message`·`notification` 예 | 메시지 또는 알림 생성 시각 |
+| `created_at` | 응답 | string(date-time) | `message` 예 | 메시지 생성 시각 |
 | `code` | 응답 | string | `error` 예 | `FORBIDDEN`·`ROOM_READ_ONLY`·`RATE_LIMITED`·`VALIDATION_ERROR`·`STORE_FAILED` |
 | `status` | 응답 | string | `room_status` 예 | `read_only`·`closed` |
-| `notification_id` | 응답 | int (64비트) | `notification` 예 | A74의 알림 ID |
-| `type` | 응답 | string | `notification` 내용에 예 | A74의 알림 유형(이벤트 종류 `notification`과 구분) |
-| `ref_type` | 응답 | string | `notification` 예 | A74의 알림 참조 유형 |
-| `ref_id` | 응답 | string | `notification` 예 | A74의 알림 참조 ID |
+| `notification` | 응답 | object | `notification` 예 | A74 형식의 알림 데이터 |
+| `notification.notification_id` | 응답 | int (64비트) | `notification` 예 | A74의 알림 ID |
+| `notification.type` | 응답 | string | `notification` 예 | A74의 알림 유형 |
+| `notification.ref_type` | 응답 | string | `notification` 예 | A74의 알림 참조 유형 |
+| `notification.ref_id` | 응답 | string | `notification` 예 | A74의 알림 참조 ID |
+| `notification.created_at` | 응답 | string(date-time) | `notification` 예 | 알림 생성 시각 |
 | `reason` | 응답 | string | `unsubscribed` 예 | `left`·`removed`·`blocked`·`deleted` |
 
-이벤트 종류와 알림 내용의 `type`은 위 메시지 표의 두 항목을 각각 가리킨다.
+최상위 `type`은 이벤트 종류이고, `notification.type`은 알림 유형이다.
 
-- **전송 처리 순서** ① 멤버 자격과 1:1 차단 여부를 확인한다. ② 같은 `client_message_id`로 이미 저장된 메시지는 기존 `ack`를 반환한다(DB UNIQUE, T38b). ③ 새 메시지는 방이 `active`여야 하며, 1:1 방은 운영자 조치 이력이 없고 두 참가자가 입장 중인 현재 친구여야 한다. 친구 관계가 없거나 차단 상태면 `FORBIDDEN`을 반환한다. 이전 버전에서 친구 삭제 뒤 `active`로 남은 방에도 같은 조건을 적용한다. ④ 한 트랜잭션에서 `chat_rooms.last_seq + 1`로 순서를 발급하고 `chat_messages`에 저장한다. ⑤ commit 성공 뒤 `ack`를 보내고 Redis 최근 메시지 갱신·Pub/Sub 발행을 한다. Redis 실패 시 조회는 DB를 사용한다.
+- **전송 처리 순서** ① 멤버 자격과 1:1 차단 여부를 확인한다. ② 같은 `client_message_id`로 이미 저장된 메시지는 기존 `ack`를 반환한다(DB UNIQUE, T38b). ③ 새 메시지는 방이 `active`여야 하며, 1:1 방은 운영자 조치 이력이 없고 두 참가자가 입장 중인 현재 친구여야 한다. 친구 관계가 없거나 차단 상태면 `FORBIDDEN`을 반환한다. 이전 버전에서 친구 삭제 뒤 `active`로 남은 방에도 같은 조건을 적용한다. ④ 한 트랜잭션에서 `chat_rooms.last_seq + 1`로 순서를 발급하고 `chat_messages`에 저장한다. ⑤ commit 성공 뒤 `ack`를 보내고 프로세스 메모리의 변경 신호를 보낸다. 구독 연결은 저장소에서 새 메시지를 읽는다.
 - 전송 제한: 사람당 초당 5개·방당 초당 20개(초기값, 8-4). 사용자 대화는 AI·RAG에 넣지 않음(5.20).
 
 #### 7-2-6. 알림·신고·마이페이지·탈퇴·비밀번호 변경 (A74–A80·A82)
@@ -3078,6 +3101,8 @@ A77 목록과 상세는 같은 GET 경로를 사용한다. `status`·`page`는 �
 ### 7-3. AI 방문 코스·공지 관리·축제 관리
 
 #### A51. AI 방문 코스 만들기 `POST /api/v1/assistant/visit-course` (FR-P01·P03, Must 최종)
+
+**이번 제출 제외(W70-D07, 미구현)** — 아래 접수와 A06-1의 `run_kind: visit_course`·`result`는 후속 계약이다.
 
 | # | 칸 | 명세 |
 |---|---|---|
@@ -3328,9 +3353,9 @@ FinalMode = Literal["normal_recovered", "valid_cache", "alternate_source", "degr
 RegionCode = Literal["ALL", "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG",
                      "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM",
                      "GYEONGBUK", "GYEONGNAM", "JEJU"]
-# locker·pharmacy는 보류(D-021): 값은 BFCL 도구와 맞추려고 남기고, 호출되면 status="unsupported"로 응답
+# locker·pharmacy는 보류(D-021): HTTP API 분류에는 남겨 두고 status="unsupported"로 응답
 FacilityCategory = Literal["toilet", "parking", "locker", "hospital", "emergency", "pharmacy",
-                           "subway_station", "bus_stop", "bike_zone", "taxi_stand", "food", "attraction"]
+                           "subway_station", "bus_stop", "bike_zone", "taxi_stand", "accommodation", "attraction"]
 FESTIVAL_ID = r"^fst_[0-9A-Za-z]{6,26}$"
 
 class Place(BaseModel):                                          # 목적지(귀가) 또는 출발지(가는 길)
@@ -3386,17 +3411,17 @@ class FestivalSearchQuery(BaseModel):
     date_to: str | None = None
     q: str | None = Field(default=None, min_length=1, max_length=50)
     status: str | None = None   # 쉼표로 여러 값 "ongoing,upcoming" — 값마다 upcoming·ongoing·ended·cancelled 검사(코드 api/schemas/festivals.py)
-    bbox: str | None = None                                    # 지도 범위 "minLng,minLat,maxLng,maxLat"
-    sort: Literal["start_date", "-start_date", "name", "distance"] = "start_date"   # distance는 bbox 있을 때만
+    sort: Literal["start_date", "-start_date", "name"] = "start_date"
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)
     # 검증: date_from <= date_to, 조회 기간 최대 366일
 
 class FacilityQuery(BaseModel):                                 # 지도 표시 (D-014)
-    categories: list[FacilityCategory] = Field(min_length=1, max_length=12)
+    categories: str | None = None                                # 쉼표 구분, 허용값과 기본 분류는 A08 참조
     radius_m: int = Field(default=1000, ge=100, le=3000)
+    limit_per_category: int = Field(default=20, ge=1, le=50)
 
-class RouteLoadSimulationRequest(BaseModel):                    # 운영자 전용
+class RouteLoadSimulationRequest(BaseModel):                    # A20(현재 미제공, 운영자 전용 설계)
     scenario: Literal["duplicate_keys", "unique_keys", "mixed"]
     comparison_arm: Literal["B0", "B1", "A1"]
     concurrency: int = Field(ge=1, le=200)                     # 상한 숫자는 첫 기준 시험 후 확정
@@ -3425,7 +3450,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
     reference_date: str | None = None                          # YYYY-MM-DD, 없으면 서버 KST 오늘
 ```
 
-- `RouteLoadSimulationRequest.upstream`에는 일부러 **시험용 어댑터만** 둔다. 외부 길찾기 API에 부하를 거는 요청은 스키마 단계에서 막힌다. Free 한도는 TMAP 하루 10건(오류 포함), 카카오 2차 하루 1,000건이다. 부하 시험은 모의 응답으로만 한다.
+- A20 후속 계약(현재 미제공, 미구현)의 `RouteLoadSimulationRequest.upstream`에는 **시험용 어댑터만** 둔다. Free 한도는 TMAP 하루 10건(오류 포함), 카카오 2차 하루 1,000건이다. 부하 시험은 모의 응답으로만 한다.
 - `cache_state`·`repeat_group`·`run_index`는 요청량·중복 비율·캐시 준비 상태·실행 횟수를 남겨 같은 조건으로 다시 시험할 수 있게 한다.
 - 숫자 상한(동시 요청 200, 지속 300초 등)은 **초기값**이며 확정값은 8-4절 규칙을 따른다.
 - **BFCL의 `F01`·`RR02`·`INC-003`은 평가용 가짜 ID**이다. 실제 API는 2절 ID 형식(`fst_…`·`rr_…`·`inc_…`)만 받는다. 평가 실행기는 모의 응답을 쓰므로 실제 API 검증을 거치지 않는다([기록 4-7](evidence/api-db/API_구현_검증기록.md#4-7-bfcl-30문항과의-대조-강사-일일-피드백-5)절).
@@ -3454,21 +3479,21 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 |---|---|---|
 | 작업 풀 분리 | 귀가 조회 처리와 축제 검색·상세를 서로 다른 동시성 한도로 처리 | 귀가 부하가 검색을 멈추지 않게 (FR-H18, BFCL NLD-06) |
 | 타임아웃 | 길찾기 어댑터 TMAP 5초·카카오 3초 · A04 동기 대기 TMAP 3초·카카오 전환 시 요청 시작부터 8초 · A04 전체 처리·화면 요청·워커 길찾기 도구 10초 · 그 밖의 외부 데이터 3초 · 공통 도구 실행기 기본 5초(`TOOL_TIMEOUT`) · A06 실행 시도 1회 30초, 재시도 포함 최대 65초 | 8-4절 |
-| 재시도 | 일시적 오류(시간 초과·429·5xx)만 최대 1회, **1초 뒤**(429는 `Retry-After`), 같은 멱등 키 | 무제한 재시도 금지 (FR-H02) |
-| 요청 수 제한 | 귀가·가는 길 요청 IP·세션당 분당 10회, 챗봇 분당 10회(초기값, 8-4 ⑤) | 외부 쿼터·비용 보호 |
+| 재시도 | 일시적 오류(시간 초과·429·5xx)만 최대 1회, **1초 뒤**(429는 `Retry-After`). 응답을 받지 못해 다시 보낼 때는 같은 멱등 키를 쓰고, `ROUTE_TIMEOUT`으로 끝난 경로는 새 `request_id`를 쓴다 | 무제한 재시도 금지 (FR-H02) |
+| 요청 수 제한 | 귀가·가는 길 요청 IP·세션당 분당 10회, 챗봇 분당 10회(비로그인 IP, 로그인 IP와 사용자 ID 각각, 8-4 ⑤) | 외부 쿼터·비용 보호 |
 | **길찾기 일일 한도** | TMAP Free 10건(오류 포함) 도달 시 카카오 2차(하루 1,000건). 하루 비용 상한 0원. **80%: 운영 경고 + 그 공급원으로 보내는 우회 조치(`fallback_provider_switch`) 원복. 100%: 그 공급원 호출 중지**(양쪽 소진 시 `ROUTE_QUOTA_EXCEEDED`). 카운터의 현재 저장 위치와 설정 기준은 8-4 ⑤ 참조 | 확정 |
 | 외부 데이터 캐시 | 날씨·도착 정보·돌발은 공급원 갱신 주기만큼 캐시(초안: 도착 30초, 돌발 1분, 날씨 10분) | 같은 화면을 여러 사람이 볼 때 외부 호출 줄이기 |
 | LLM 실패 | `/api/v1/assistant/query` 실패해도 A02–A05는 독립 동작 | FR-C09, FR-H13 |
 | 외부 429 | `ROUTE_UPSTREAM_ERROR` + 원본 코드 로그, 재시도는 `Retry-After` 이후 1회 | BFCL NLD-12·25 |
 | 재시도하지 않는 오류 | 400·401·403·404·409·422 | 입력·권한 문제는 다시 보내도 같음(수업 가이드 S22) |
 | 중복 실행 방지 | 경로 요청은 `request_id`, 복구 결정은 `Idempotency-Key`로 처음 결과를 돌려줌. 같은 사건에 진행 중인 예약·실행이 있으면 409 | 수업 가이드 S22 |
-| 실제 공급원 부하 금지 | 부하·장애 시험의 `upstream`은 `mock_adapter`만(8-1절 스키마에서 막음) | — |
+| 실제 공급원 부하 금지 | 부하·장애 시험은 모의 응답을 사용한다. A20 후속 계약의 `upstream`은 `mock_adapter`만 허용한다(8-1절). | — |
 
 위 표의 숫자는 모두 **8-4절 기준표**에서 가져온 것이다.
 
 ### 8-4. 제한값 기준표 (단일 기준)
 
-**이 표가 유일한 기준이다.** 다른 절(4·5·6·7·8-3절, 04 문서 4절)에 적힌 숫자는 이 표를 가리키는 사본이고, 다르면 이 표가 맞다. 설정 통합 뒤 코드는 `shared/config.py`의 `Limits`에서 값을 읽고, 묶음 버전 **`LIMITS_VERSION`(초안 `lim-0.1`)** 을 부하 시험 결과 JSON(`load_simulations.result_ref`)·A18 `policy_version`·A31 응답에 함께 남긴다(같은 시험을 같은 설정으로 다시 돌릴 수 있게). 값을 바꾸면 버전을 올리고 이 표의 '상태'를 고친다.
+**이 표가 유일한 기준이다.** 다른 절(4·5·6·7·8-3절, 04 문서 4절)에 적힌 숫자는 이 표를 가리키는 사본이고, 다르면 이 표가 맞다. 설정 통합 뒤 코드는 `shared/config.py`의 `Limits`에서 값을 읽고, 묶음 버전 **`LIMITS_VERSION`(초안 `lim-0.1`)** 을 부하 시험 결과 JSON(`load_simulations.result_ref`)·A18 `policy_version`·A31 응답(A31은 현재 미제공)에 함께 남긴다(같은 시험을 같은 설정으로 다시 돌릴 수 있게). 값을 바꾸면 버전을 올리고 이 표의 '상태'를 고친다.
 
 **표의 숫자는 초기값이다.** 이 표는 각 제한의 설정 키·의미·넘었을 때의 동작·확정 방법을 정하는 계약이고, 숫자는 측정 전 출발점이다. 부하 측정·복구 정책 등으로 확정한 실제 값은 [API 구현·검증 기록 25절](evidence/api-db/API_구현_검증기록.md#25-제한값-확정-기록-설계서-8-4의-초기값--측정-뒤-확정값)에 설정 버전(`LIMITS_VERSION`)과 함께 적고, 코드는 그 값을 설정으로 읽는다. 이 표는 **설정 키·의미·동작이 바뀔 때만** 고친다(숫자만 바뀌면 설계서는 그대로).
 
@@ -3486,18 +3511,18 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | 도구 호출 제한 | 기본 5초, 워커 길찾기 10초 | 에이전트 도구 1회(`TOOL_TIMEOUT`) | A06 워커는 내부 A04·A05에 10초를 적용한다. 화면도 A04 요청에 10초를 적용한다. | 코드 값 |
 | `AGENT_RUN_SOFT_LIMIT_S` | 30초 | A06 작업 1건(넘으면 `failed`) | 챗봇 답변은 짧아야 함 | 초기값 |
 | `AGENT_RUN_HARD_LIMIT_S` | 40초 | 워커 강제 종료 | soft + 10초 | 초기값 |
-| `INGEST_SCHEDULE` | 매일 06:00 (KST) | 축제 정기 수집(A23 이력) | TourAPI 하루 갱신이면 충분 | 실행기 구현 완료 |
+| `INGEST_SCHEDULE` | 매일 06:00 (KST) | 축제 정기 수집(`ingestion_jobs` 이력) | TourAPI 하루 갱신이면 충분 | 실행기 구현 완료 |
 | `COMPANION_AUTO_END_H` | 12시간 | 만남 시각 뒤 자동 동행 종료(A65) | 기획서 '정책에 따른 자동 종료' | 초기값 |
 | `CHAT_RATE_USER` / `CHAT_RATE_ROOM` | 초당 5개 / 초당 20개 | WebSocket 전송 제한 | 도배 방지 | 초기값 |
 | `WS_TICKET_TTL_S` | 30초 | WebSocket 연결 표 | 1회용 표 | 초기값 |
-| `CHAT_REDIS_RECENT` | 방당 최근 100개(24시간) | Redis 최근 메시지 | 빠른 조회(DB 7-0) | 확정 |
+| `CHAT_REDIS_RECENT` | 방당 최근 100개(24시간) | Redis 최근 메시지 | 빠른 조회(DB 7-0) | 후속 |
 | `FIVE_TYPES_AUTO` / `FIVE_TYPES_DAILY_MAX_CALLS` | — | 더 이상 쓰지 않음(12/21 정기 작업 교체). `.env.example`·compose 정리는 담당자 확인 후 | — | 사용 종료 |
-| `TREND_CRAWL_SCHEDULE` / `TREND_STALE_H` | 6시간마다 / 12시간 | A42 수집 주기·신선도 기준 | 실패·한도 초과·12시간 초과는 출처별로 적용. 두 출처 모두 점수를 낼 수 없으면 마지막 성공 목록을 `stale`로 표시(7-1) | 확정 |
-| `TREND_SCORE_WEIGHTS` | `naver_datalab: 0.6`, `visitkorea: 0.4` | A42 최종 점수 | 두 점수가 있을 때 가중합. 한쪽만 있으면 해당 점수 그대로 사용 | 확정 |
-| `TREND_MIN_RELATIVE` | 0.01 | A42 최근 7일 검색 신호 하한 | 같은 요청의 기준점('축제') 최근 7일 평균 대비 1% 미만은 `no_signal` | 확정 |
-| `NAVER_API_HUB_KEY_ID` / `NAVER_API_HUB_KEY` | 서버 환경변수 | NAVER API HUB 데이터랩(A42)·검색(A81) 공용 | 인증 헤더 `X-NCP-APIGW-API-KEY-ID`·`X-NCP-APIGW-API-KEY`. 상세 명세는 [기록 13](evidence/api-db/API_구현_검증기록.md#13-외부-데이터-공급원과-지역-범위-1118-회의-반영)절 | 확정 |
-| `POSTS_LIMIT` | 5건(설정 범위 3–5) | A81 최신 글 표시 | 세 출처의 필터 통과 결과를 합쳐 최대 5건 | 확정 |
-| `SIM_STOP_GRACE_S` | 2초 | A21 중단 후 새 요청 멈춤 | 시연 정지 버튼 | 초기값 |
+| `TREND_CRAWL_SCHEDULE` / `TREND_STALE_H` | 6시간마다 / 12시간 | A42 수집 주기·신선도 기준 | 실패·한도 초과·12시간 초과는 출처별로 적용. 두 출처 모두 점수를 낼 수 없으면 마지막 성공 목록을 `stale`로 표시(7-1) | 이번 제출 제외(D-001, 미구현) |
+| `TREND_SCORE_WEIGHTS` | `naver_datalab: 0.6`, `visitkorea: 0.4` | A42 최종 점수 | 두 점수가 있을 때 가중합. 한쪽만 있으면 해당 점수 그대로 사용 | 이번 제출 제외(D-001, 미구현) |
+| `TREND_MIN_RELATIVE` | 0.01 | A42 최근 7일 검색 신호 하한 | 같은 요청의 기준점('축제') 최근 7일 평균 대비 1% 미만은 `no_signal` | 이번 제출 제외(D-001, 미구현) |
+| `NAVER_API_HUB_KEY_ID` / `NAVER_API_HUB_KEY` | 서버 환경변수 | NAVER API HUB 데이터랩(A42)·검색(A81) 공용 | 인증 헤더 `X-NCP-APIGW-API-KEY-ID`·`X-NCP-APIGW-API-KEY`. 상세 명세는 [기록 13](evidence/api-db/API_구현_검증기록.md#13-외부-데이터-공급원과-지역-범위-1118-회의-반영)절 | 이번 제출 제외(D-001, 미구현) |
+| `POSTS_LIMIT` | 5건(설정 범위 3–5) | A81 최신 글 표시 | 세 출처의 필터 통과 결과를 합쳐 최대 5건 | 이번 제출 제외(D-001, 미구현) |
+| `SIM_STOP_GRACE_S` | 2초 | A21 중단 후 새 요청 멈춤 | 시연 정지 버튼 | 현재 미제공(미구현) |
 | `RECOVERY_DEFAULT_MAX_MIN` | 5분 | A19 `stop_condition` 기본값 | 5-8 재측정 한 번에 충분 | 초기값 |
 
 **② 재시도**
@@ -3506,7 +3531,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | --- | --- | --- | --- | --- |
 | `EXT_RETRY_MAX` / `EXT_RETRY_DELAY_S` | 1회 / 1초 | 외부 API 일시 오류(시간 초과·429·5xx·TAGO `99`) | 429는 `Retry-After`. 400·401·403·404·409·422는 재시도 없음 | 초기값 |
 | `ROUTE_PROVIDER_FAILOVER` | 1회 | A04 요청 안 1차 → 2차 | 요청 1건에 2차는 한 번만 | 설계 고정 |
-| `TOOL_ROUTE_RETRY_MAX` | 1회 | 도구 래퍼 `ROUTE_TIMEOUT` | 먼저 상태 확인 → 같은 `request_id`로만 | 설계 고정 |
+| `TOOL_ROUTE_RETRY_MAX` | 1회 | 도구 래퍼의 타임아웃 대응 설계 | 처리 상태를 먼저 확인한다. 미응답 요청의 재전송은 같은 `request_id`, `ROUTE_TIMEOUT`으로 종료된 경로의 재조회는 새 `request_id`를 사용한다. | 설계 고정 |
 | `AGENT_RUN_RETRY_MAX` / `AGENT_RUN_RETRY_DELAY_S` | 1회 / 5초 | A06 작업(LLM 429·5xx·시간 초과) | 같은 `run_id`로 `retrying`. 그 밖 오류는 즉시 `failed` | 초기값 |
 
 **③ 상태 조회 간격(폴링)**
@@ -3524,7 +3549,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | `EXT_CACHE_TTL_S.arrival` | 30초 | 지하철·버스 도착 | 초기값 |
 | `EXT_CACHE_TTL_S.incident`·`.crowd`·`.bike` | 60초 | 돌발·혼잡·자전거 | 초기값 |
 | `EXT_CACHE_TTL_S.weather` | 600초 | 기상청 | 초기값 |
-| `POSTS_CACHE_TTL_S` | 600초 | A81 Redis `posts:{festival_id}` | 확정 |
+| `POSTS_CACHE_TTL_S` | 600초 | A81 Redis `posts:{festival_id}` | 이번 제출 제외(D-001, 미구현) |
 | `STALE_FACTOR` | 2배 | 관측 시각이 공급원 갱신 주기의 2배 넘으면 `stale` | 초기값 |
 
 **⑤ 동시 요청·요청 수·한도**
@@ -3532,15 +3557,16 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | 설정 키 | 값 | 쓰는 곳 | 상태 |
 | --- | --- | --- | --- |
 | `ROUTE_RATE_LIMIT_PER_MIN` | 10회/분 (IP·세션당) | A04·A25 (`rl:route`) — **부하 생성기는 내부 시험 경로라 적용 안 함** | 초기값 |
-| `ASSISTANT_RATE_LIMIT_PER_MIN` | 10회/분 (IP·세션당) | A06 | 초기값 |
+| `ASSISTANT_RATE_LIMIT_PER_MIN` | 10회/분 (비로그인 IP, 로그인 IP와 사용자 ID 각각) | A06 | 코드 값 |
 | `ROUTE_WORKER_CONCURRENCY` | 20 | 귀가 조회 동시 처리 상한(작업 풀 분리) | 초기값 |
 | `ROUTE_QUEUE_MAX` | 50 (조정 범위 20–100) | 내부 대기열 상한 — `bounded_queue_adjust`는 이 범위 안에서만 | 초기값 |
-| `SIM_*` 상한 | 동시 1–200, 지속 5–300초, 초당 ≤100, 지연 주입 ≤5,000ms, 반복 ≤20 | A20 (8-1절 스키마) | 초기값 |
+| `SIM_*` 상한 | 동시 1–200, 지속 5–300초, 초당 ≤100, 지연 주입 ≤5,000ms, 반복 ≤20 | A20 (8-1절 스키마) | 현재 미제공(미구현) |
 | `RECOVERY_MAX_ACTIVE` / `RECOVERY_MAX_ATTEMPTS` | 1 / 3 | A18·A19 (5-8 순서) | 초기값 |
-| `QUOTA_TMAP_FREE` / `QUOTA_KAKAO_FREE` (지금 코드: `ROUTE_TMAP_DAILY_LIMIT` / `ROUTE_KAKAO_DAILY_LIMIT`) | 10건/일 / 1,000건/일 (카카오 도보도 1,000건/일 따로) | `quota:{provider}` — **오류 응답(403 등)도 1건으로 셈**(SK 회신 없이 적용하는 확정 기준: 오류 포함 모든 요청을 1건으로 세고 매일 0시 KST 초기화로 운영) | **외부 고정**(공급원 공식 한도, `evidence/usage/API_공식한도_20261120.md`) |
+| `QUOTA_TMAP_FREE` / `QUOTA_KAKAO_FREE` (지금 코드: `ROUTE_TMAP_DAILY_LIMIT` / `ROUTE_KAKAO_DAILY_LIMIT`) | 10건/일 / 1,000건/일 (카카오 도보 공급원 한도는 별도 1,000건/일) | `quota:{provider}` — **오류 응답(403 등)도 1건으로 셈**(SK 회신 없이 적용하는 확정 기준: 오류 포함 모든 요청을 1건으로 세고 매일 0시 KST 초기화로 운영) | **외부 고정**(공급원 공식 한도, `evidence/usage/API_공식한도_20261120.md`) |
 | `QUOTA_DAILY_COST_KRW` | **0원/일**(무료 한도 안에서 호출) | 공급원별 비용 상한, 80% 경고·100% 중지 | 확정 |
 | `TMAP_PAID_PLAN` (결정 항목 이름) | **유료 전환 안 함** | Free 10건/일(오류 포함), 한도 도달 시 카카오 2차(1,000건/일). 부하 시험은 모의 응답 | 확정 |
 | 수집 공급원 하루 한도 (참고, 외부 고정) | TourAPI·서울 버스도착·서울 정류소 1,000건/일(기능별) · 서울 실시간 지하철 1,000회/일 · 기상청·TAGO·표준데이터 10,000건/일 · 서울 일반 키 제한 없음(1회 1,000건) · 카카오 장소 검색 100,000건/일 | 수집 워커·실시간 조회 | 1,000건 공급원은 **DB 적재 후 조회**(요청 때 직접 부르지 않음) |
+| `ROUTE_KAKAO_WALK_DAILY_LIMIT` / `ROUTE_KAKAO_LOCAL_DAILY_LIMIT` | 100건/일 / 1,000건/일 | 프로젝트 기본값. 카카오 도보 경로 / 카카오 장소 검색 | 코드 값 |
 | `AUTH_RATE_LIMIT_PER_MIN` | 10회/분 (IP당) | 로그인 A33(2-5절) | 확정 |
 
 **동작 규칙** — A04·A25의 공개 POST는 IP와 로그인 세션별 `rl:route` 메모리 카운터를 공유한다. 한도 초과 시 공통 `429 RATE_LIMITED`와 다음 분까지의 초를 `Retry-After`로 반환한다. 내부 서비스 호출은 공개 라우터를 거치지 않는다.
@@ -3590,7 +3616,7 @@ class AssistantQueryRequest(BaseModel):                         # A06 (6-9)
 | `run_access_token` | 10분 | 65초 + 결과 조회 | ✅ |
 | A06 워커 선점(claim) | DB 상태라 만료 없음 | 워커가 실행 중에 죽으면 `running`으로 남음 | ⚠ **감시 규칙 추가**: `running`이 `AGENT_RUN_HARD_LIMIT_S`+30초(=70초)를 넘으면 정리 작업이 `failed`(`AI_AGENT_FAILED`)로 바꿈 — 재전달된 작업이 선점에 막혀 영원히 멈추지 않게 |
 | A19 `Idempotency-Key` / `recovery_plans.idempotency_key` UNIQUE | 영구(감사 기록) | 조치 최대 5분 | ✅ |
-| A20 `Idempotency-Key` / `load_simulations.idempotency_key` UNIQUE | 영구 | 시험 최대 300초 × 3구간 | ✅ |
+| A20 `Idempotency-Key` / `load_simulations.idempotency_key` UNIQUE | 영구 | 시험 최대 300초 × 3구간 | 현재 미제공(미구현) |
 | `refresh:lock` | 5초 | Refresh 교체 1초 미만 | ✅ |
 
 ### 축제 지도 도로 조회 범위
