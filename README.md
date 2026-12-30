@@ -1,6 +1,8 @@
 # 오늘, 여기서 놀다가!
 **축제도, 즐길 거리도, 안전한 귀가까지 한 번에!**
 
+![놀다가 축제 배너](Docs/assets/noldaga-banner.gif)
+
 [놀다가 서비스 바로가기](https://noldaga.43-203-242-210.sslip.io/)
 
 **수다수다 3팀** · 개발 계획 기간 2026.11.10 ~ 2027.01.06
@@ -44,13 +46,13 @@
 | :---: | :---: |
 | <img src="Docs/assets/main-page.webp" alt="놀다가 홈과 인기 축제 목록" width="300"> | <img src="Docs/assets/ai-recommendation.webp" alt="취향에 맞는 축제 추천 화면" width="300"> |
 
-#### 3. 동행 모집과 채팅
+### 3. 동행 모집과 채팅
 
 함께 갈 사람을 모집하고, 친구와 실시간 채팅으로 방문을 계획합니다.
 
 <img src="Docs/assets/companion.webp" alt="동행 모집 목록과 참여 신청 화면" width="300">
 
-#### 4. AI 챗봇
+### 4. AI 챗봇
 
 축제 정보와 현장 안내를 대화로 확인하고, 귀가 요청에 필요한 정보를 챗봇과 함께 확인합니다.
 
