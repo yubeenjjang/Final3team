@@ -98,15 +98,16 @@ cp .env.example .env
 
 | 기능 | `.env` 이름 | 키 없이 |
 |---|---|---|
-| 축제 검색·상세, 회원가입·로그인, 추천(5유형), 동행·친구·채팅 | (키 불필요, DB 사용) | ✅ 실제 동작 |
+| 축제 검색·상세, 회원가입·로그인, 기본 추천, 동행·친구·채팅 | (키 불필요, DB 사용) | ✅ 실제 동작 |
 | 날씨·방문 예측·버스 혼잡 | `DATA_GO_KR_SERVICE_KEY` + 각 `*_PROVIDER=real` | 모의 |
-| 서울 인파·도로·교통 돌발 | `SEOUL_OPEN_API_KEY` + `CROWD_PROVIDER=real` 등 | 모의 |
+| 서울 인파·도로·교통 돌발(TOPIS) | `SEOUL_OPEN_API_KEY` + `CROWD_PROVIDER=real` 등 | 모의 (UTIC는 허용 IP 제약으로 `UTIC_ENABLED=false` 기본) |
 | 지하철 도착 | `SEOUL_SUBWAY_API_KEY` | 모의 |
-| 주변 시설·귀가 2차 | `KAKAO_REST_API_KEY` | 모의 |
+| 주변 시설·귀가 2차 | `KAKAO_REST_API_KEY` (`ROUTE_KAKAO_LOCAL_DAILY_LIMIT` 로컬 1,000 / 운영 10,000) | 모의 |
 | 지도 표시 | `NEXT_PUBLIC_KAKAO_JS_KEY` | 카카오 지도 대신 OpenStreetMap 지도 |
-| 귀가 경로(TMAP) | `TMAP_APP_KEY` + `ROUTE_PROVIDER=real` | 모의 (**팀 전체 하루 10회** — 로컬은 `mock` 유지) |
-| AI 챗봇 | `OPENAI_API_KEY` + `ASSISTANT_PROVIDER=openai` | 모의 답변 (비용 발생 — 필요할 때만) |
+| 귀가 경로(TMAP) | `TMAP_APP_KEY` + `ROUTE_PROVIDER=real` | 모의 (**팀 전체 하루 10회**, 운영 1회 제한 — 로컬은 `mock` 유지) |
+| AI 챗봇 (기본 / Supervisor / RAG) | `OPENAI_API_KEY` + `ASSISTANT_PROVIDER=db`(워커 큐) 또는 `openai` | 모의 답변 (비용 발생 — 필요할 때만) |
 
+- **Supervisor·RAG·MCP 활성화 조건**: `ASSISTANT_PROVIDER=db`와 `OPENAI_API_KEY`가 필요하며, Supervisor는 `ASSISTANT_SUPERVISOR_ENABLED=true`, RAG는 `ASSISTANT_RAG_ENABLED=true`·`ASSISTANT_RAG_EMBEDDING_VERSION`·`ASSISTANT_RAG_MAX_DISTANCE=0.35`와 함께 DB에 승인된 RAG 문서·임베딩(`rag_documents`·`rag_chunks`)이 적재되어 있어야 동작합니다. MCP는 현재 운영·로컬 모두 비활성화 상태입니다.
 - `NEXT_PUBLIC_*`(지도 키 등)를 바꾸면 화면을 다시 빌드해야 합니다: `./docker/build.sh frontend && ./docker/restart.sh`
 - 카카오 지도 키는 **카카오 콘솔에 등록된 주소**에서만 동작합니다. 로컬은 `http://localhost:3000` 으로 접속하세요.
 
@@ -116,10 +117,11 @@ cp .env.example .env
 
 | 들어 있는 것 | 내용 |
 |---|---|
-| 공공 데이터 | 축제 879건(화면 878건), 주변 시설 20,313건, 5유형 판정 305건, 축제 원문·출처·변경 기록 |
+| 스키마·마이그레이션 | DB032 시점 스냅샷(`db-backup-261203-1004-test.sql`). `./docker/start.sh` 실행 시 `nol-migrate`가 **`033`~`041` 마이그레이션을 자동 적용**함(격리 환경 검증 완료) |
+| 공공 데이터 | 축제 879건(화면 878건), 주변 시설 20,313건, 기존 `festival_tags` 305건, 축제 원문·출처·변경 기록 |
 | 시험 계정 3개 | `test1@example.com`·`test2@example.com`·`test3@example.com` / 비밀번호 `Noldaga2026!` / 닉네임 시험사용자1~3 |
 | 시험 활동 | 친구(1↔2, 1↔3), 1:1 채팅(1↔2), 서울빛초롱축제 동행 글(1이 작성, 3이 참여)과 단체 채팅, 찜 2개 |
-| 빠진 것 | 실제 회원·프로필·채팅·동행·친구·알림·신고·귀가 요청과 TMAP 경로 응답 |
+| 빠진 것 | 실제 회원·프로필·채팅·동행·친구·알림·신고·귀가 요청·TMAP 응답, **RAG 문서·임베딩(`rag_documents`·`rag_chunks` 0건), 트렌드(`festival_trends` 0건), DB037/041 이후 신규 5유형 분류 데이터** |
 
 - 실제 회원 데이터가 든 백업(`db-backup-YYMMDD-hhmm.sql`, `-test` 없음)은 **Git에 올리지 않습니다**. 꼭 필요하면 오현에게 비공개로 받아 `docker/backup/`에 넣고 `RESTORE_FILE=docker/backup/<파일> ./docker/start.sh`로 지정합니다. 이 파일은 다른 곳에 올리거나 공유하지 마세요.
 - 자동 복원은 파일 이름의 시각이 가장 늦은 백업을 고릅니다. 시험용 백업이 더 새것이면 시험용으로 복원됩니다.
@@ -145,6 +147,26 @@ nol-db             Up (healthy)    127.0.0.1:5432->5432/tcp
 nol-redis          Up (healthy)
 nol-scheduler      Up
 nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
+```
+
+### 선택 구성 별도 실행 (Auto-Healing · F-1 격리 시험 · 호스트 리소스 모니터링)
+
+기본 `./docker/start.sh`에는 아래 선택 구성이 포함되지 않으므로 필요할 때 별도로 기동합니다.
+
+```bash
+# 1) Auto-Healing 워커 (healing 프로필)
+docker compose -p nol --env-file .env -f docker/compose/compose.yaml \
+  --profile healing up -d healing-worker
+
+# 2) F-1 격리 시험 환경 (.env에 HEALING_WORKER_TRIAL_TOKEN, HEALING_TRIAL_DB_* 설정 필요)
+docker compose -p nol --env-file .env \
+  -f docker/compose/compose.yaml -f docker/compose/compose.worker-trial.yaml \
+  up -d
+
+# 3) 호스트 리소스 모니터링 (Prometheus + Node Exporter, 자세한 내용은 docker/README.md)
+HOST_METRICS_SOURCE=wsl docker compose -p nol --env-file .env \
+  -f docker/compose/compose.yaml -f docker/compose/compose.host-metrics.yaml \
+  up -d --no-deps node-exporter prometheus api web
 ```
 
 ### Docker 없이 모의 데이터로 잠깐 켜 보기
