@@ -17,6 +17,25 @@ from api.services import api_integration_status as status
 PATH = "/api/v1/admin/operations/api-status"
 
 
+def test_kakao_places_reports_daily_quota_without_spending_it(monkeypatch, tmp_path):
+    monkeypatch.setenv("FACILITIES_PROVIDER", "real")
+    monkeypatch.setenv("KAKAO_REST_API_KEY", "test-key")
+    monkeypatch.setenv("ROUTE_QUOTA_FILE", str(tmp_path / "quota.json"))
+    monkeypatch.setenv("ROUTE_KAKAO_LOCAL_DAILY_LIMIT", "1")
+    quota = status.QuotaGuard()
+
+    def integration():
+        configured = next(item for item in status._configured_integrations() if item.id == "kakao_places")
+        return status._apply_config_metadata(configured)
+
+    assert integration().call_availability == "callable"
+    assert quota.try_acquire("kakao_local")
+    item = integration()
+    assert item.call_availability == "quota_exhausted"
+    assert item.error_code == "QUOTA_EXHAUSTED"
+    assert quota.status()["kakao_local"]["used"] == 1
+
+
 @pytest.fixture
 def actor():
     def override(role):

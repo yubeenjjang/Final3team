@@ -37,6 +37,12 @@ def job(message):
     ("동행이 성추행해요. 신고하고 싶어요", "112"),
     ("동행한테 성추행당했어 신고하고 싶어", "112"),
     ("동행이 의식이 없어요 신고 좀", "119"),
+    ("아빠가 쓰러졌어요", "119"),
+    ("엄마가 의식이 없어요", "119"),
+    ("우리 할머니가 갑자기 쓰러졌어요", "119"),
+    ("딸을 잃어버렸어요", "112"),
+    ("아들이 실종됐어요", "112"),
+    ("여동생이 없어졌어요", "112"),
 ])
 def test_emergency_before_app_guidance_and_any_io(monkeypatch, rag_enabled, runner_kind, message, number):
     monkeypatch.setenv("ASSISTANT_RAG_ENABLED", rag_enabled)
@@ -84,6 +90,8 @@ def test_public_service_inquiries_are_not_app_moderation(message):
     "동행 실종 예방 안내가 있어?",
     "동행 폭행 예방 교육 알려줘",
     "동행 성추행 예방 수칙 알려줘",
+    "아빠와 축제 갈 때 쓰러짐 예방 수칙 알려줘",
+    "딸 실종 예방 안내가 있어?",
 ])
 def test_prevention_is_not_a_current_case(message):
     assert emergency_notice(message) is None
@@ -135,6 +143,8 @@ def test_lost_property_inquiry_keeps_existing_path(monkeypatch, rag_enabled):
     "친구가 다쳐서 휠체어를 타는데 어떤 축제가 좋을까?",
     "동행이 다쳐서 오래 못 서요. 갈 만한 행사 알려줘",
     "친구가 다쳤지만 회복했어요. 어디 축제가 좋아?",
+    "아빠가 다쳐서 휠체어를 타는데 갈 만한 축제 추천해줘",
+    "엄마가 다쳐서 오래 못 걷는데 실내 축제 있나요",
 ])
 def test_discovery_with_prior_injury_keeps_festival_search(monkeypatch, rag_enabled, runner_kind, message):
     monkeypatch.setenv("ASSISTANT_RAG_ENABLED", rag_enabled)

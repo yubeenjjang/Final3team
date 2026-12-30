@@ -1,0 +1,22 @@
+{
+  "checked_at": "2026-12-29T21:47:06+09:00",
+  "assistant_http": 200,
+  "health_http": 200,
+  "health": {
+    "status": "ok",
+    "db": "ok",
+    "redis": "ok",
+    "is_mock": false
+  },
+  "sha_reported": false,
+  "scope": "Public assistant landing page and health, read only",
+  "assistant_screen": "Suggested questions and question input visible",
+  "latest_successful_cd": {
+    "run_id": 52506527732,
+    "target_commit": "5d70fc10f1ec5b042574bdac21e1a49128b98ed4",
+    "completed_at": "2026-12-29T20:05:46+09:00",
+    "gate": "success",
+    "aws_deploy": "success",
+    "run_url": "https://github.com/yubeenjjang/Final3team/actions/runs/52506527732"
+  }
+}

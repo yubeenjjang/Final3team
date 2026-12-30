@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { PAPER_COLORS } from "../frame/frameColors";
+import { FRAME_THEMES } from "../frame/frameThemes";
 import { LOGO_ON_DARK, LOGO_ON_LIGHT, brandLogoSrc, drawBrandLogo } from "./brandLogo";
 
 const place = { right: 900, centerY: 100, height: 60, color: "#FFFFFF", fontFamily: "sans-serif" };
@@ -9,9 +9,9 @@ const context = () => ({
 }) as unknown as CanvasRenderingContext2D;
 
 describe("카드·네컷 로고", () => {
-  it("검정 종이에는 흰 글자 로고, 분홍·흰 종이에는 검은 글자 로고를 쓴다", () => {
-    const byName = Object.fromEntries(PAPER_COLORS.map((c) => [c.name, brandLogoSrc(c.hex)]));
-    expect(byName).toEqual({ "분홍 종이": LOGO_ON_LIGHT, "검정 종이": LOGO_ON_DARK, "흰 종이": LOGO_ON_LIGHT });
+  it("어두운 프레임에는 흰 글자 로고, 밝은 프레임에는 검은 글자 로고를 쓴다", () => {
+    const byName = Object.fromEntries(FRAME_THEMES.map((t) => [t.id, brandLogoSrc(t.footer)]));
+    expect(byName).toEqual({ winter: LOGO_ON_LIGHT, lantern: LOGO_ON_DARK, food: LOGO_ON_LIGHT, firework: LOGO_ON_DARK });
   });
 
   it("비율을 지켜 오른쪽 끝에 맞춘다", () => {

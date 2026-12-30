@@ -274,7 +274,8 @@ describe("F6 festival explore", () => {
     const image = screen.getAllByAltText("첫 번째 축제")[0];
     expect(image).toHaveClass("festival-card-image");
     expect(image.parentElement).toHaveClass("aspect-square");
-    expect(screen.getAllByText(/사진 출처:.*한국관광공사/).length).toBeGreaterThan(0);
+    expect(screen.getByText("사진 출처: 한국관광공사")).toBeInTheDocument();
+    expect(image.parentElement).not.toHaveTextContent("사진 출처");
     const favoriteButton = screen.getAllByRole("button", { name: "찜하기" })[0];
     expect(favoriteButton.className).toContain("bg-transparent");
     expect(favoriteButton.className).not.toContain("rounded-chip");
@@ -369,7 +370,6 @@ describe("F6 festival explore", () => {
 
     const img = screen.getByAltText("이미지 실패 테스트 축제");
     expect(img).toHaveAttribute("src", "https://example.com/original.jpg");
-    expect(screen.getAllByText(/사진 출처:.*한국관광공사/).length).toBeGreaterThan(0);
 
     fireEvent.error(img);
     const thumbnail = screen.getByAltText("이미지 실패 테스트 축제");

@@ -544,6 +544,8 @@ export function CompanionsView({
       return true;
     })
     .sort((a, b) => {
+      const openFirst = Number(b.status === "open") - Number(a.status === "open");
+      if (openFirst !== 0) return openFirst;
       if (sortFilter === "meet_soon") {
         return new Date(a.meet_at).getTime() - new Date(b.meet_at).getTime();
       }
@@ -922,6 +924,11 @@ export function CompanionsView({
                                 </span>
                               </span>
                             </div>
+                            {imageUrl && post.festival_image_credit?.trim() ? (
+                              <p className="mt-1 text-[10px] leading-snug text-muted">
+                                사진 출처: {post.festival_image_credit.trim()}
+                              </p>
+                            ) : null}
 
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                               <span
@@ -930,7 +937,7 @@ export function CompanionsView({
                                 }`}
                               >
                                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>{post.approved_count} / {post.capacity}명</span>
+                                <span>동행 {post.approved_count}/{post.capacity}명 · 작성자 제외</span>
                               </span>
                               <span className="rounded-chip bg-surface-soft px-2 py-0.5 text-[10px] font-semibold text-ink">
                                 {getAgePrefLabel(post.age_pref)} · {getGenderPrefLabel(post.gender_pref)}
@@ -1042,7 +1049,7 @@ export function CompanionsView({
                           {statusMeta.label}
                         </span>
                         <span className="text-xs font-extrabold text-brand">
-                          {post.approved_count} / {post.capacity}명
+                          동행 {post.approved_count}/{post.capacity}명 · 작성자 제외
                         </span>
                       </div>
                       <Link

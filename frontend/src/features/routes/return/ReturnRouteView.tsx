@@ -13,10 +13,11 @@ import { MOCK_SCENARIOS, readRouteAccess, storeRouteAccess, submitRoute, type Fa
 import type { SelectedFestival } from "./FestivalPicker";
 import { pollRoute } from "./pollRoute";
 import { RETURN_FORM_ID, ReturnRouteForm, type RouteInputs } from "./ReturnRouteForm";
+import { OfficialRouteGuidance } from "./OfficialRouteGuidance";
+import { rememberAssistantRouteLabels } from "./assistantRouteLabels";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
 import { clearAssistantReturn, createRouteRequestId, readAssistantReturn, RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
-const DEFAULT_RETURN_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
 
 type ViewState =
   | { kind: "input" }
@@ -165,9 +166,8 @@ export function ReturnRouteView({
   initialDirection?: RouteDirection;
   assistantRequestId?: string;
 }) {
-  const initialFestivalId = festivalId ?? (routeId ? undefined : DEFAULT_RETURN_FESTIVAL_ID);
   const [festival, setFestival] = useState<SelectedFestival | null>(null);
-  const [festivalLoading, setFestivalLoading] = useState(Boolean(initialFestivalId));
+  const [festivalLoading, setFestivalLoading] = useState(Boolean(festivalId));
   const [festivalError, setFestivalError] = useState<string | null>(null);
   const [inputs, setInputs] = useState<RouteInputs>({ originType: "festival", customOriginText: "", originText: "", destination: "" });
   const [direction, setDirection] = useState<RouteDirection>(initialDirection ?? (routeId ? "return" : "visit"));
@@ -183,7 +183,7 @@ export function ReturnRouteView({
   const canPrefillFromChat = !routeId && !assistantRequestId && initialDirection === "return";
 
   useEffect(() => {
-    if (!initialFestivalId) return;
+    if (!festivalId && !canPrefillFromChat) return;
 
     const controller = new AbortController();
     festivalRequest.current = controller;
@@ -208,16 +208,14 @@ export function ReturnRouteView({
         if (destination) {
           setInputs((previous) => ({ ...previous, destination, originText: destination }));
         }
-        const id = destination ? festivalId : initialFestivalId;
-        if (id) loadFestival(id);
-        else setFestivalLoading(false);
+        if (festivalId) loadFestival(festivalId);
       });
-    } else {
-      loadFestival(initialFestivalId);
+    } else if (festivalId) {
+      loadFestival(festivalId);
     }
 
     return () => controller.abort();
-  }, [canPrefillFromChat, festivalId, initialFestivalId]);
+  }, [canPrefillFromChat, festivalId]);
 
   const routeAccess = useRef<RouteAccess | undefined>(undefined);
 
@@ -266,6 +264,9 @@ export function ReturnRouteView({
             departure: "now",
           }, "", signal).then((next) => {
             if (!signal.aborted) {
+              if (next.kind === "ready") rememberAssistantRouteLabels({
+                routeId: next.route.route_request_id, originName: request.originName, destinationName: request.destination,
+              });
               clearAssistantReturn(request.id);
               setLookingUp(false);
               setState(next);
@@ -391,7 +392,9 @@ export function ReturnRouteView({
           ) : null}
           {state.kind === "failed" ? (
             <div className="space-y-2 rounded-card border border-brand/35 bg-surface-soft px-4 py-3.5 shadow-sm">
-              <p role="alert" className="text-sm font-bold text-ink">{state.message}</p>
+              <h2 className="text-sm font-bold text-ink">{direction === "return" ? "귀가 경로 확인 불가" : "방문 경로 확인 불가"}</h2>
+              <p role="alert" className="text-sm text-ink">{state.message}</p>
+              <OfficialRouteGuidance />
               <RouteNotices notices={state.notices?.filter((notice) => notice.trim() !== state.message.trim())} />
               {state.retry ? (
                 <button
@@ -407,6 +410,10 @@ export function ReturnRouteView({
                   {state.retry === "input" ? "새 경로 찾기" : "다시 시도"}
                 </button>
               ) : null}
+              <button type="button" onClick={showInput}
+                className="ml-2 rounded-chip border border-brand/30 bg-surface px-3.5 py-1.5 text-xs font-bold text-brand">
+                입력 수정
+              </button>
             </div>
           ) : null}
           {!lookingUp ? <FestivalMapPreview festival={festival} /> : null}

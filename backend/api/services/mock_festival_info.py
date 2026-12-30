@@ -266,10 +266,10 @@ async def get_crowd(festival_id: str, scenario: str | None) -> CrowdResponse:
 
 _MOCK_STATIONS = {
     "fst_000001": [
-        ("subway", "sta_000001", "광화문", 37.5716, 126.9763, "1005"),
-        ("bus", "sta_000002", "광화문광장", 37.5746, 126.9768, "703"),
+        ("subway", "sta_000001", "광화문", 37.5716, 126.9763, "5호선", "방화행 - 서대문방면"),
+        ("bus", "sta_000002", "광화문광장", 37.5746, 126.9768, "703", None),
     ],
-    "fst_000003": [("bus", "sta_000003", "광복로", 35.1008, 129.0328, "41")],
+    "fst_000003": [("bus", "sta_000003", "광복로", 35.1008, 129.0328, "41", None)],
 }
 
 
@@ -294,13 +294,14 @@ async def get_transit(
     ) or lat is None or lng is None:
         return response
     stations = []
-    for station_type, station_id, name, station_lat, station_lng, line in _MOCK_STATIONS.get(festival_id, []):
+    for station_type, station_id, name, station_lat, station_lng, line, heading in _MOCK_STATIONS.get(festival_id, []):
         distance = distance_m(lat, lng, station_lat, station_lng)
         if distance <= radius_m and mode in ("all", station_type):
             stations.append(TransitStation(
                 type=station_type, station_id=station_id, name=name,
                 lat=station_lat, lng=station_lng, distance_m=round(distance, 1),
-                arrivals=[TransitArrival(line=line, eta_s=120, message="2분 후 도착")], observed_at=MOCK_NOW,
+                arrivals=[TransitArrival(line=line, heading=heading, eta_s=120, message="2분 후 도착")],
+                observed_at=MOCK_NOW,
             ))
     response.stations = sorted(stations, key=lambda station: station.distance_m)[:limit]
     if response.stations:

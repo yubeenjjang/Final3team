@@ -1,3 +1,5 @@
+import { readAssistantRouteLabels, withAssistantRouteLabels } from "./assistantRouteLabels";
+import { RouteQueryTime } from "./RouteQueryTime";
 import { SubwayProfile } from "./SubwayProfile";
 import { useEffect, useState } from "react";
 import { Accessibility, ArrowLeftRight, BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, MapPinned, Route, Sparkles, TrainFront, UsersRound, Zap } from "lucide-react";
@@ -541,7 +543,8 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
   fromLink: boolean;
 }) {
   const [crowdFollowup, setCrowdFollowup] = useState<Partial<ReadyRoute>>({});
-  const route = { ...initialRoute, ...crowdFollowup };
+  const [assistantLabels] = useState(() => readAssistantRouteLabels(initialRoute.route_request_id));
+  const route = withAssistantRouteLabels({ ...initialRoute, ...crowdFollowup }, assistantLabels);
   useEffect(() => {
     setCrowdFollowup({});
     if (initialRoute.crowd_status !== "pending" || initialRoute.is_mock) return;
@@ -673,6 +676,7 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
 
   return (
     <>
+      <RouteQueryTime queriedAt={initialRoute.queried_at} />
       {!crowdDecision && route.crowd_status === "pending" && (
         <section className="rounded-card border border-line-light bg-surface p-3 text-sm" aria-label="혼잡 비교 확인 중">
           <strong>혼잡 비교를 확인하고 있어요</strong>
@@ -1112,24 +1116,26 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
         ) : null}
 
         <RouteNotices notices={route.notices} />
-        <details className="rounded-xl border border-brand/20 bg-surface-soft/40 px-3 py-2.5 text-xs text-muted">
-          <summary className="cursor-pointer font-bold text-ink">혼잡도는 어떻게 판단하나요?</summary>
-          <div className="mt-3 space-y-2">
-            <div className="flex items-start gap-3 rounded-xl bg-surface px-3 py-3">
-              <MapPinned size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-              <div className="min-w-0"><h3 className="text-sm font-bold text-ink">주변 혼잡도 확인</h3><p className="mt-1 leading-5">축제 주변 1km 이내의 지하철역과 버스 정류장을 서울시 실시간 인파 정보와 비교해요.</p></div>
+        {route.travel_mode !== "car" ? (
+          <details className="rounded-xl border border-brand/20 bg-surface-soft/40 px-3 py-2.5 text-xs text-muted">
+            <summary className="cursor-pointer font-bold text-ink">혼잡도는 어떻게 판단하나요?</summary>
+            <div className="mt-3 space-y-2">
+              <div className="flex items-start gap-3 rounded-xl bg-surface px-3 py-3">
+                <MapPinned size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+                <div className="min-w-0"><h3 className="text-sm font-bold text-ink">주변 혼잡도 확인</h3><p className="mt-1 leading-5">축제 주변 1km 이내의 지하철역과 버스 정류장을 서울시 실시간 인파 정보와 비교해요.</p></div>
+              </div>
+              <div className="flex items-start gap-3 rounded-xl bg-surface px-3 py-3">
+                <Route size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+                <div className="min-w-0"><h3 className="text-sm font-bold text-ink">이동 가능한 경로 확인</h3><p className="mt-1 leading-5">실제로 이용할 수 있는 경로인지, 지나치게 돌아가는 길은 아닌지 확인해요.</p></div>
+              </div>
+              <div className="flex items-start gap-3 rounded-xl bg-surface px-3 py-3">
+                <UsersRound size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+                <div className="min-w-0"><h3 className="text-sm font-bold text-ink">추가 혼잡 정보 확인</h3><p className="mt-1 leading-5">필요한 경우 과거 보행 인파와 지하철 1~8호선 차내 혼잡도도 참고해요.</p></div>
+              </div>
+              <p className="px-1 pt-1 leading-5">충분한 혼잡도 차이와 이동 근거가 확인된 경우에만 추천해요. 정보가 부족하면 추천하지 않을 수 있어요.</p>
             </div>
-            <div className="flex items-start gap-3 rounded-xl bg-surface px-3 py-3">
-              <Route size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-              <div className="min-w-0"><h3 className="text-sm font-bold text-ink">이동 가능한 경로 확인</h3><p className="mt-1 leading-5">실제로 이용할 수 있는 경로인지, 지나치게 돌아가는 길은 아닌지 확인해요.</p></div>
-            </div>
-            <div className="flex items-start gap-3 rounded-xl bg-surface px-3 py-3">
-              <UsersRound size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-              <div className="min-w-0"><h3 className="text-sm font-bold text-ink">추가 혼잡 정보 확인</h3><p className="mt-1 leading-5">필요한 경우 과거 보행 인파와 지하철 1~9호선 차내 혼잡도도 참고해요.</p></div>
-            </div>
-            <p className="px-1 pt-1 leading-5">충분한 혼잡도 차이와 이동 근거가 확인된 경우에만 추천해요. 정보가 부족하면 추천하지 않을 수 있어요.</p>
-          </div>
-        </details>
+          </details>
+        ) : null}
 
         <button
           type="button"

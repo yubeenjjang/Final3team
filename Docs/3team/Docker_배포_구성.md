@@ -113,3 +113,9 @@ curl -fsS http://127.0.0.1:8000/api/v1/health # 확인: status ok, db ok, redis 
 - 오래된 이미지는 `docker image prune`로 정리하되, 되돌릴 이전 버전 몇 개는 남김
 - DB는 배포를 되돌려도 롤백되지 않음 → 구조 변경은 "추가 먼저, 삭제는 나중에"
 - 12/31 산출물 「배포 아키텍처 설계도」에는 「CI/CD 따라가기」 17장의 표(워크플로우·방식·Secrets·서버 경로·성공 기준·롤백 명령·열린 포트)를 채워 넣음
+
+## 8. PR #96 운영 반영 및 외부 API 한계 (2026-12-29)
+
+- **PR #96 (`ec14a149`) 배포 결과**: UTIC 비재시도 오류(`resultCode=03` 허용 IP 미등록, `02` 인증키 오류)에 600초 쿨다운(`UTIC_NON_RETRYABLE_COOLDOWN_S=600`)과 `asyncio.Lock` 동시성 제어를 적용하고, 관리자 API 연동 상태(`/admin/operations/api-status`)에 `config_state`·`call_availability`·`error_summary`·`cooldown_until` 구분을 반영했다.
+- **UTIC AWS 운영 상태·한계**: AWS 환경은 UTIC 허용 IP 미등록(`03`)으로 인해 `UTIC_ENABLED=false` 비활성화 상태를 유지한다. 쿨다운 상태와 스냅샷은 API 프로세스 메모리에 보관되므로 컨테이너 재시작 시 초기화되며, 다중 워커 구성 시 워커별 독립 보관·호출 배수 한계가 있다.
+- **별도 개선 과제 (서울시 버스 fan-out)**: `real_festival_info.py`의 `_seoul_bus()`는 정류장당 `getStationByUid` 1회 후 매칭된 모든 노선($N$개)에 `getArrInfoByRouteAll`을 병렬 호출한다(화면 기본 `limit=3` 기준 최대 `3×(1+N)`회, API 기본 `limit=10` 기준 최대 `10×(1+N)`회, 일일 한도 각 1,000회). 추후 노선 수 상한 또는 지연 조회로 별도 개선한다.

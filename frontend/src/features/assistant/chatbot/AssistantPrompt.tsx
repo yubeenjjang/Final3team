@@ -1,10 +1,14 @@
 "use client";
 
+import { AssistantAnswerContent } from "./AssistantAnswerContent";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUp, RotateCw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { storeRouteAccess } from "@/features/routes/return/api";
 import { AssistantSources } from "./AssistantSources";
+import { HOME_ASSISTANT_HREF, rememberHomeAssistantQuestion } from "./assistantQuestionHandoff";
 import {
   askAssistant,
   type AssistantAnswer,
@@ -23,6 +27,7 @@ const HOME_EXAMPLE_SETS = [
 const FESTIVAL_EXAMPLES = ["이 축제 혼잡도 알려줘", "귀가하기 편한 길 알려줘"] as const;
 
 export function AssistantPrompt({ festivalId }: { festivalId?: string }) {
+  const router = useRouter();
   const isHome = festivalId === undefined;
   const defaultQuestion = isHome
     ? "밤에 교통이 편한 축제를 추천해줘!"
@@ -70,17 +75,20 @@ export function AssistantPrompt({ festivalId }: { festivalId?: string }) {
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const message = question.trim() || defaultQuestion;
+  function startQuestion(message: string) {
+    if (running) return;
+    if (isHome) {
+      rememberHomeAssistantQuestion(message);
+      router.push(HOME_ASSISTANT_HREF);
+      return;
+    }
     setQuestion(message);
     void runQuery(message);
   }
 
-  function selectExample(example: string) {
-    if (running) return;
-    setQuestion(example);
-    void runQuery(example);
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    startQuestion(question.trim() || defaultQuestion);
   }
 
   const examples = isHome
@@ -130,7 +138,7 @@ export function AssistantPrompt({ festivalId }: { festivalId?: string }) {
             key={example}
             type="button"
             disabled={running}
-            onClick={() => selectExample(example)}
+            onClick={() => startQuestion(example)}
             className="shrink-0 rounded-chip bg-surface-muted px-4 py-2 text-xs font-semibold text-ink/85 transition-colors hover:bg-surface-soft hover:text-brand disabled:opacity-50"
           >
             {example}
@@ -144,7 +152,7 @@ export function AssistantPrompt({ festivalId }: { festivalId?: string }) {
       )}
       {state.status === "succeeded" && (
         <div className="space-y-2 rounded-card border border-brand/20 bg-surface-soft/50 px-3.5 py-3 text-sm text-ink shadow-sm">
-          <p role="status" className="whitespace-pre-wrap leading-relaxed">{state.answer.text}</p>
+          <div role="status"><AssistantAnswerContent text={state.answer.text} /></div>
           <AssistantSources sources={state.answer.sources} />
           {state.answer.route && (
             <Link

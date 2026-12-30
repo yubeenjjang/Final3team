@@ -18,7 +18,8 @@ pytestmark = pytest.mark.db
 def test_unknown_event_does_not_inherit_catalogue_selection(app_guide_db):
     engine, _ = app_guide_db
     selected, named = ("fst_" + uuid4().hex[:20] for _ in range(2))
-    named_title = f"검증{uuid4().hex[:8]}눈꽃축제"
+    suffix = "".join(chr(97 + int(c, 16)) for c in uuid4().hex[:8])
+    named_title = f"검증{suffix}눈꽃축제"
     with engine.begin() as db:
         for ident, title in ((selected, "검증여의도축제"), (named, named_title)):
             db.execute(text("""

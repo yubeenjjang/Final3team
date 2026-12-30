@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from api.schemas.companions import MeetingPlace
+from api.schemas.friends import FriendshipStatus
 
 ROOM_ID_PATTERN = r"^crm_[0-9A-Za-z]{6,26}$"
 MAX_BIGINT = 2**63 - 1
@@ -76,6 +77,17 @@ class RenameRoom(ChatInput):
 
 class ReadRoom(ChatInput):
     seq: Seq
+
+
+class RoomMember(BaseModel):
+    user_id: UUID
+    display_name: str | None
+    is_owner: bool
+    friendship_status: FriendshipStatus | None
+
+
+class RoomMembers(BaseModel):
+    items: list[RoomMember]
 
 
 class EmptyBody(ChatInput):

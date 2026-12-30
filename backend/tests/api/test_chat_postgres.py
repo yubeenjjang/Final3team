@@ -19,8 +19,9 @@ from api.services.chat import ChatRooms
 from shared.db import session as sessions
 
 from .test_chat import (
-    INBOX, ROOMS, befriend, connect_url, create_direct, exercise_direct_room_after_friend_delete,
-    exercise_direct_send_without_friendship, send, subscribe,
+    INBOX, ROOMS, assert_members_forbidden, befriend, connect_url, create_direct,
+    exercise_companion_member_statuses, exercise_direct_room_after_friend_delete,
+    exercise_direct_send_without_friendship, exercise_group_members, member_items, send, subscribe,
 )
 from .test_friends import BLOCKS, FRIENDS, act, send as send_friend_request
 
@@ -28,7 +29,7 @@ pytestmark = pytest.mark.db
 
 
 @pytest.fixture
-def database(client, monkeypatch):
+def database(client, monkeypatch, request):
     url = make_url(os.environ["TEST_DB_URL"]).set(drivername="postgresql+psycopg")
     app_url = make_url(os.environ.get("TEST_DB_APP_URL") or os.environ["TEST_DB_URL"])
     service = create_engine(url, hide_parameters=True)
@@ -51,7 +52,7 @@ def database(client, monkeypatch):
     monkeypatch.setattr(chat_socket, "limits", chat_socket.MessageLimits())
     monkeypatch.setenv("AUTH_PROVIDER", "db")
     monkeypatch.setenv("JWT_SECRET", "fixture-postgresql-chat-signing-value-for-tests")
-    ids = [uuid4() for _ in range(4)]
+    ids = [uuid4() for _ in range(getattr(request, "param", 4))]
     try:
         with service.begin() as db:
             for uid in ids:
@@ -96,6 +97,51 @@ def database(client, monkeypatch):
                     db.execute(text(f"DELETE FROM public.{table} WHERE {column} = ANY(CAST(:uids AS uuid[]))"), params)
         finally:
             service.dispose()
+
+
+def test_postgres_group_members_permissions_and_owner_transfer(client, database):
+    _, ids, auth = database
+    exercise_group_members(client, list(zip(ids, auth, strict=True)))
+
+
+@pytest.mark.parametrize(("requester", "status"), [(0, 200), (3, 403)], ids=["member", "outsider"])
+def test_postgres_room_members_omit_mock_header(client, database, requester, status):
+    _, ids, auth = database
+    room = create_direct(client, auth[0], ids[1])
+    assert room.status_code == 201
+    response = client.get(f"{ROOMS}/{room.json()['room_id']}/members", headers=auth[requester])
+    assert response.status_code == status
+    assert "X-Mock" not in response.headers
+
+
+@pytest.mark.parametrize("database", [6], indirect=True)
+def test_postgres_companion_members_friendship_block_and_withdrawal(client, database):
+    service, ids, auth = database
+    owner, _, outgoing, _, _, withdrawn = ids
+    a = auth[0]
+    tied_ids = sorted(ids[4:])
+    assert client.delete(f"{FRIENDS}/{outgoing}", headers=a).status_code == 204
+    with sessions.service_db_session() as db:
+        room = ChatRooms.create_companion_room(f"cpo_{uuid4().hex[:20]}", owner, db=db)
+        for uid in [*ids[1:4], *reversed(tied_ids)]:
+            ChatRooms.add_member(room, uid, db=db)
+        db.execute(text("""
+            UPDATE public.chat_members SET joined_at = statement_timestamp()
+                + CASE WHEN user_id = :owner THEN interval '1 second' ELSE interval '0' END
+            WHERE room_id = :room AND user_id IN (:owner, :first_tied, :second_tied)
+        """), {"room": room, "owner": owner, "first_tied": tied_ids[0], "second_tied": tied_ids[1]})
+        # A previously withdrawn account may still have a joined row in older data.
+        db.execute(text("UPDATE public.users SET status = 'deleted' WHERE user_id = :uid"), {"uid": withdrawn})
+    path = f"{ROOMS}/{room}"
+    users = [(uid, headers, uid.hex[:12]) for uid, headers in zip(ids, auth, strict=True)]
+    expected = exercise_companion_member_statuses(client, path, users, tied_ids)
+    with service.begin() as db:
+        db.execute(text("""
+            UPDATE public.chat_rooms SET status = 'read_only', read_only_at = statement_timestamp()
+            WHERE room_id = :room
+        """), {"room": room})
+    assert client.get(f"{path}/messages", headers=a).status_code == 200
+    assert member_items(client, path, a) == expected
 
 
 def test_postgres_group_invites_rls_and_ack(client, database):
@@ -178,7 +224,7 @@ def test_postgres_concurrent_direct_create_send_and_block(client, database):
     with service.begin() as db:
         db.execute(text("DELETE FROM public.user_blocks WHERE blocker = :b AND blocked = :a"), {"a": alice, "b": bob})
     ChatRooms.close_direct_room_on_unblock(alice, bob)
-    assert client.get(f"{ROOMS}/{room}/messages", headers=a).status_code == 403
+    assert_members_forbidden(client, f"{ROOMS}/{room}", a)
     new_room = create((a, bob))
     assert new_room.status_code == 201 and new_room.json()["room_id"] != room
     ChatRooms.close_direct_room_on_unblock(alice, bob)
@@ -282,6 +328,10 @@ def test_postgres_direct_room_list_shows_peer_only_to_members(client, database):
     response = client.post(ROOMS, headers=a, json={"type": "direct", "friend_id": str(bob)})
     assert response.status_code == 201
     room = response.json()["room_id"]
+    assert member_items(client, f"{ROOMS}/{room}", a) == [
+        {"user_id": str(alice), "display_name": alice.hex[:12], "is_owner": False, "friendship_status": None},
+        {"user_id": str(bob), "display_name": bob.hex[:12], "is_owner": False, "friendship_status": "friends"},
+    ]
     for headers, peer in ((a, bob), (b, alice)):
         response = client.get("/api/v1/me/chat-rooms", headers=headers)
         assert response.status_code == 200

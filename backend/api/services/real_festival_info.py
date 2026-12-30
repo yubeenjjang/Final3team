@@ -22,6 +22,7 @@ from api.schemas.festival_info import (
 from api.schemas.festivals import FestivalDetail
 from api.services.festival_lookup import find_festival
 from api.services.notice_lookup import uses_notice_db
+from api.services.subway_lines import SUBWAY_LINE_NAMES
 from .api_call_status import record_result
 
 ModeName = Literal["notices", "weather", "transit", "traffic-incidents", "visit-forecast"]
@@ -212,7 +213,14 @@ class FestivalInfoService:
         if reading is None:
             station.status = "unverified"
         else:
-            station.arrivals = reading.arrivals
+            arrivals = reading.arrivals
+            if facility.type == "subway":
+                # 귀가 승차 조회도 같은 캐시에서 원래 노선 코드를 읽는다.
+                arrivals = [
+                    arrival.model_copy(update={"line": SUBWAY_LINE_NAMES.get(arrival.line, "지하철")})
+                    for arrival in arrivals
+                ]
+            station.arrivals = arrivals
             station.observed_at = reading.observed_at
         return station, None
 

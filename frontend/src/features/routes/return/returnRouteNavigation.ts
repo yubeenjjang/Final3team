@@ -4,6 +4,7 @@ interface AssistantReturnRequest {
   id: string;
   festivalId: string;
   destination: string;
+  originName?: string;
 }
 
 let pending: (AssistantReturnRequest & { expiresAt: number }) | undefined;
@@ -29,7 +30,7 @@ export function rememberAssistantReturn(request: AssistantReturnRequest): void {
 
 export function readAssistantReturn(id: string, festivalId?: string): AssistantReturnRequest | undefined {
   if (pending?.id === id && pending.festivalId === festivalId && pending.expiresAt > Date.now()) {
-    return { id: pending.id, festivalId: pending.festivalId, destination: pending.destination };
+    return { id: pending.id, festivalId: pending.festivalId, destination: pending.destination, ...(pending.originName ? { originName: pending.originName } : {}) };
   }
 }
 

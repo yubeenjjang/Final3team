@@ -1,5 +1,6 @@
 "use client";
 
+import { Lock } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -13,8 +14,9 @@ import {
 } from "./api";
 import { BestCellPicker } from "./BestCellPicker";
 import { clearBestCell, loadBestCell, saveBestCell } from "./bestCell";
-import { CENTER_CELL, cellsInCompletedLines } from "./bingoLines";
+import { CENTER_CELL, cellsInCompletedLines, fourCutHref } from "./bingoLines";
 import { FestivalDayCard } from "./FestivalDayCard";
+import { UncheckSheet } from "./UncheckSheet";
 
 const ROOM_POLL_MS = 4000;
 /** 마감된 동행 판: 만든 사람이 다시 열었는지만 가끔 확인한다. */
@@ -38,6 +40,8 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
   const [firstLine, setFirstLine] = useState(false);
   const [reopened, setReopened] = useState(false);
   const [picking, setPicking] = useState(false);
+  /** 체크를 풀지 묻는 중인 칸 번호 */
+  const [unchecking, setUnchecking] = useState<number | null>(null);
   /** 최고의 한 칸. undefined는 아직 안 고름, null은 고르지 않기로 함 */
   const [best, setBest] = useState<number | null | undefined>(undefined);
   const [rooms, setRooms] = useState<ChatRoomItem[]>([]);
@@ -198,6 +202,8 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
   const showPicker = complete && picking;
   const bestCell = board?.cells.find((cell) => cell.no === best) ?? null;
 
+  const uncheckCell = board?.cells.find((cell) => cell.no === unchecking && cell.marked) ?? null;
+
   const closes = Boolean(board?.is_owner && board.status === "active");
   const closeNote = !closes ? undefined
     : board?.can_reopen ? "카드를 받은 뒤에도 오늘 안에는 고칠 수 있어요."
@@ -315,7 +321,7 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
                   aria-pressed={cell.marked}
                   aria-label={`${cell.label}${cell.marked ? " 완료" : ""}`}
                   disabled={center || busy || board.status !== "active"}
-                  onClick={() => void toggle(cell.no, cell.marked)}
+                  onClick={() => (cell.marked ? setUnchecking(cell.no) : void toggle(cell.no, false))}
                   className={`flex min-h-[104px] flex-col justify-between rounded-card p-3 text-left transition ${
                     cell.marked
                       ? `${inLine ? "bg-brand" : "bg-ink"} text-surface`
@@ -331,24 +337,53 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
               );
             })}
           </div>
+          {uncheckCell ? (
+            <UncheckSheet
+              label={uncheckCell.label}
+              onKeep={() => setUnchecking(null)}
+              onUncheck={() => {
+                setUnchecking(null);
+                void toggle(uncheckCell.no, true);
+              }}
+            />
+          ) : null}
           {board.room_id ? (
             <p className="text-xs text-muted">칸을 채우면 동행 채팅방에 알림이 올라가요.</p>
           ) : null}
           {complete ? (
-            <section aria-label="빙고 완주" ref={revealPanel} className="space-y-4 rounded-card-lg bg-ink p-5 text-surface">
-              <div role="status">
-                <h2 className="text-2xl font-black">9칸 모두 채웠어요</h2>
-                <p className="mt-1 break-keep text-sm">
-                  {reopened ? "판을 다시 열었어요. 잘못 채운 칸은 눌러서 풀 수 있어요." : "가장 좋았던 한 칸을 골라 카드로 남겨요."}
-                </p>
+            <section aria-label="빙고 완주" ref={revealPanel} className="scroll-mb-28 space-y-4 rounded-card-lg bg-ink p-5 text-surface">
+              <div className="flex items-center gap-4">
+                {/* 포스터는 변경 금지 이미지라 자르거나 꾸미지 않고 출처와 함께 보여 주기만 한다. */}
+                {festival.image_url ? (
+                  <figure className="w-28 shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- 관광공사 서버의 원본 주소 */}
+                    <img
+                      src={festival.image_url}
+                      alt={`${festival.name} 대표 이미지`}
+                      className="h-auto w-full"
+                      onLoad={(event) => revealPanel(event.currentTarget.closest("section"))}
+                    />
+                    {festival.image_credit ? <figcaption className="mt-1 text-[11px]">출처: {festival.image_credit}</figcaption> : null}
+                  </figure>
+                ) : null}
+                <div role="status">
+                  <h2 className="break-keep text-2xl font-black">숨은 네컷이 열렸어요</h2>
+                  <p className="mt-1.5 break-keep text-sm leading-6">
+                    {reopened ? "판을 다시 열었어요. 잘못 채운 칸은 눌러서 풀 수 있어요." : `${festival.name} 이름을 새긴 프레임에 오늘을 담아요.`}
+                  </p>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setPicking(true)}
-                className="w-full rounded-chip bg-brand px-4 py-4 text-base font-extrabold text-surface"
-              >
-                최고의 한 칸 뽑기
-              </button>
+              <div className="space-y-1">
+                <Link
+                  href={fourCutHref(festivalId, board.board_id)}
+                  className="flex min-h-14 w-full items-center justify-center rounded-chip bg-brand px-4 text-base font-extrabold text-surface"
+                >
+                  네컷 찍으러 가기
+                </Link>
+                <button type="button" onClick={() => setPicking(true)} className="min-h-11 w-full text-sm font-bold underline">
+                  최고의 한 칸 뽑기
+                </button>
+              </div>
             </section>
           ) : firstLine ? (
             <section aria-label="첫 줄 완성" ref={revealPanel} className="space-y-4 rounded-card-lg border border-line-light bg-surface p-5 shadow-card">
@@ -368,6 +403,12 @@ export function BingoView({ festivalId, boardId }: { festivalId: string; boardId
             </section>
           ) : (
             <div className="space-y-2">
+              {board.done === 8 ? (
+                <p className="flex items-center gap-3 break-keep rounded-card bg-brand-soft p-4 text-sm leading-6">
+                  <Lock className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+                  <span><b className="block font-extrabold">1칸만 더 채우면 열려요</b>9칸을 완성한 사람만 보는 선물이 있어요.</span>
+                </p>
+              ) : null}
               <button
                 type="button"
                 disabled={busy}

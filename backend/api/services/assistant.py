@@ -35,14 +35,38 @@ _RRN = re.compile(
     r"[- ]?[1-8][0-9*]{6}(?!\d)"
 )
 _CONTACT = re.compile(
-    r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}"
+    r"(?<![\w.+-])[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}"
     r"|(?<!\d)(?:\+82[ .-]?)?(?:0?1[016789]|0[2-6]\d?|070|050\d?)[ .-]?\d{3,4}[ .-]?\d{4}(?!\d)"
 )
 _ADDRESS = re.compile(
-    r"(?:[가-힣]+(?:특별시|광역시|자치시|자치도|도|시|군|구|읍|면)\s+)*"
-    r"[가-힣0-9·]+(?:대로|로|길|동|리)\s*\d+(?:-\d+)?"
-    r"(?:\s*(?:번지|[0-9-]+(?:동|층|호)))*"
+    r"(?<![가-힣0-9·])"
+    # Keep ordinary phrases such as "도착하면 이동 10분" out of the district match.
+    r"(?P<district>(?:(?!(?:혹시|다시|즉시|반드시|그래도)\s|[가-힣]*(?:려면|하면|우면|으면|다면)\s)"
+    r"[가-힣]+(?:도|시|군|구|읍|면)\s+){0,5})"
+    r"(?P<name>[가-힣0-9·]+(?:로|길|동|리|(?<=[0-9])가))\s*"
+    r"(?P<subdivision>(?:[0-9]+(?:번)?길|[0-9]+가)\s*)?"
+    r"(?P<number>\d+(?:-\d+)?)"
+    r"(?:\s*(?:번지|[0-9-]+(?:동|층|호(?!선))))*"
 )
+_NUMBERED_STATION = re.compile(r"가[ \t]*역")
+_NON_ADDRESS_UNIT = re.compile(
+    r"(?:분|시간?|초|일|박|월|년|주(?:년)?|명|인|회|등|위|개|가지|곳|(?:만|천)?원|k?m|미터|%|코스|번[ \t]*출구|번째|정거장|종|석|팀)"
+    r"(?:간|쯤|씩|부터|까지|에(?:서|는)?|으로|로|보다|은|는|이|가|을|를|도|만|입니다|이에요|이면)?"
+    r"(?![가-힣A-Za-z0-9])"
+)
+_ORDINARY_RO_WORDS = {
+    "바로", "곧바로", "새로", "서로", "따로", "별도로", "그대로", "이대로", "차례로", "차례대로", "순서대로",
+    "최대로", "추가로", "무료로", "유료로", "위로", "아래로", "뒤로", "가로", "세로", "실제로", "스스로",
+    "주로", "대체로", "단체로", "코스로", "실내로", "야외로", "무대로", "즉시로", "경로",
+}
+_ORDINARY_RO_ENDINGS = (
+    "으로", "버스로", "지하철로", "전철로", "기차로", "열차로", "택시로", "자동차로", "자전거로",
+    "도보로", "전화로", "문자로", "번호로", "통화로", "신문고로", "안내로", "데스크로", "소방서로", "경찰서로",
+)
+_ORDINARY_PLACE_WORDS = {
+    "활동", "운동", "행동", "공동", "자동", "자리", "우리", "마리", "요리", "정리", "관리",
+    "처리", "소리", "빨리", "미리", "멀리", "공공누리",
+}
 
 
 def uses_assistant_db() -> bool:
@@ -62,9 +86,29 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _mask_address(match: re.Match[str]) -> str:
+    name, number = match.group("name", "number")
+    if match["subdivision"]:
+        return "[주소]"
+    plain_number = number.isdecimal() and match.end("number") == match.end()
+    if plain_number and name.endswith("로") and _NUMBERED_STATION.match(match.string, match.end()):
+        return match[0]
+    if plain_number and number == "119" and match.string.startswith("안전센터", match.end()):
+        return match[0]
+    if name in _ORDINARY_RO_WORDS or name.endswith(_ORDINARY_RO_ENDINGS):
+        return match[0]
+    if match["district"] or name == "젊음의거리":
+        return "[주소]"
+    if name in _ORDINARY_PLACE_WORDS or name.endswith("거리"):
+        return match[0]
+    if plain_number and _NON_ADDRESS_UNIT.match(match.string, match.end()):
+        return match[0]
+    return "[주소]"
+
+
 def mask_private_text(value: str) -> str:
     value = _RRN.sub("[주민번호]", value)
-    return _ADDRESS.sub("[주소]", _CONTACT.sub("[연락처]", value))
+    return _ADDRESS.sub(_mask_address, _CONTACT.sub("[연락처]", value))
 
 
 def digest(value: str) -> str:

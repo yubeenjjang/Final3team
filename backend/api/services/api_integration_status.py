@@ -1,7 +1,9 @@
 """Read configured integration modes and existing collection records."""
 
+import json
 import os
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
@@ -9,6 +11,7 @@ from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from api.providers.quota import QuotaGuard
 from api.providers.traffic_incidents import utic_enabled
 from shared.db.session import service_db_session
 
@@ -16,6 +19,9 @@ from . import api_call_status
 
 Mode = Literal["live", "mock", "not_configured", "worker", "unused"]
 Observation = Literal["unknown", "running", "success", "partial", "failed", "unavailable"]
+ConfigState = Literal["enabled", "disabled_by_config", "missing_config", "excluded_from_scope"]
+CallAvailability = Literal["callable", "quota_exhausted", "cooldown", "disabled"]
+_KST = timezone(timedelta(hours=9))
 
 
 class IntegrationStatus(BaseModel):
@@ -26,6 +32,12 @@ class IntegrationStatus(BaseModel):
     observation: Observation = "unknown"
     last_checked_at: datetime | None = None
     last_collection_success_at: datetime | None = None
+    config_state: ConfigState = "enabled"
+    call_availability: CallAvailability = "callable"
+    last_success_at: datetime | None = None
+    error_code: str | None = None
+    error_summary: str | None = None
+    cooldown_until: datetime | None = None
 
 
 _COLLECTION_STATUS = text("""
@@ -110,8 +122,83 @@ def _configured_integrations() -> list[IntegrationStatus]:
     ]
 
 
+def _tmap_quota_exhausted() -> bool:
+    try:
+        limit = int(os.environ.get("ROUTE_TMAP_DAILY_LIMIT", "10"))
+    except ValueError:
+        return False
+    if limit <= 0:
+        return True
+    quota_path = os.environ.get("ROUTE_QUOTA_FILE", "").strip()
+    if not quota_path:
+        return False
+    try:
+        data = json.loads(Path(quota_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    today = datetime.now(_KST).date().isoformat()
+    if data.get("date") != today:
+        return False
+    used = data.get("counts", {}).get("tmap", 0)
+    return isinstance(used, int) and used >= limit
+
+
+def _flag_enabled(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _apply_config_metadata(item: IntegrationStatus) -> IntegrationStatus:
+    if item.id == "seoul_culture":
+        if not _flag_enabled("SEOUL_CULTURE_ENABLED"):
+            item.config_state = "excluded_from_scope"
+            item.call_availability = "disabled"
+        return item
+    if item.id == "visit_forecast":
+        item.config_state = "excluded_from_scope"
+        if item.mode not in ("live", "worker"):
+            item.call_availability = "disabled"
+        return item
+    if item.id == "utic":
+        if not utic_enabled():
+            item.config_state = "disabled_by_config"
+            item.call_availability = "disabled"
+        elif not _has_key("UTIC_API_KEY"):
+            item.config_state = "missing_config"
+            item.call_availability = "disabled"
+        return item
+    if item.id == "seoul_elevator":
+        if not _flag_enabled("METRO_ELEVATOR_LIVE"):
+            item.config_state = "disabled_by_config"
+            item.call_availability = "disabled"
+        elif not _has_key("SEOUL_OPEN_API_KEY"):
+            item.config_state = "missing_config"
+            item.call_availability = "disabled"
+        return item
+    if item.mode == "not_configured":
+        item.config_state = "missing_config"
+        item.call_availability = "disabled"
+    elif item.mode in ("mock", "unused"):
+        item.config_state = "disabled_by_config"
+        item.call_availability = "disabled"
+    elif item.id == "tmap" and item.mode == "live" and _tmap_quota_exhausted():
+        item.call_availability = "quota_exhausted"
+    elif item.id == "kakao_places" and item.mode == "live":
+        try:
+            quota = QuotaGuard().status()["kakao_local"]
+        except (OSError, ValueError, KeyError, TypeError):
+            item.call_availability = "disabled"
+            item.error_code = "QUOTA_UNAVAILABLE"
+            item.error_summary = "카카오 장소 조회 한도를 확인할 수 없어요."
+        else:
+            if quota["used"] >= quota["limit"]:
+                item.call_availability = "quota_exhausted"
+                item.error_code = "QUOTA_EXHAUSTED"
+                item.error_summary = "카카오 장소 일일 조회 한도를 다 썼어요."
+    return item
+
+
 def list_integrations() -> list[IntegrationStatus]:
-    integrations = _configured_integrations()
+    integrations = [_apply_config_metadata(item) for item in _configured_integrations()]
     collections = {item.id: item for item in integrations if item.id in {"tourapi", "seoul_culture"}}
     try:
         with service_db_session() as db:
@@ -125,6 +212,7 @@ def list_integrations() -> list[IntegrationStatus]:
             item = collections[source_id]
             item.observation = status or "unknown"
             item.last_collection_success_at = last_success_at
+            item.last_success_at = last_success_at
             item.last_checked_at = checked_at
     tracked = {
         item.id: item for item in integrations
@@ -132,13 +220,34 @@ def list_integrations() -> list[IntegrationStatus]:
     }
     if tracked:
         try:
-            recent = api_call_status.read_results()
+            if api_call_status.read_results is api_call_status._DEFAULT_READ_RESULTS:
+                recent = api_call_status.read_detailed_results()
+            else:
+                recent = {
+                    provider: {
+                        "status": status,
+                        "checked_at": checked_at,
+                        "last_success_at": checked_at if status == "success" else None,
+                    }
+                    for provider, (status, checked_at) in api_call_status.read_results().items()
+                }
         except (RedisError, OSError, ValueError):
             for item in tracked.values():
                 item.observation = "unavailable"
         else:
-            for provider, (status, checked_at) in recent.items():
+            now_utc = datetime.now(timezone.utc)
+            for provider, entry in recent.items():
                 if provider in tracked:
-                    tracked[provider].observation = status
-                    tracked[provider].last_checked_at = checked_at
+                    target = tracked[provider]
+                    target.observation = entry["status"]
+                    target.last_checked_at = entry["checked_at"]
+                    target.last_success_at = entry.get("last_success_at")
+                    if target.error_code is None:
+                        target.error_code = entry.get("error_code")
+                        target.error_summary = entry.get("error_summary")
+                    cooldown_until = entry.get("cooldown_until")
+                    if cooldown_until is not None and cooldown_until > now_utc:
+                        target.cooldown_until = cooldown_until
+                        if target.call_availability == "callable":
+                            target.call_availability = "cooldown"
     return integrations

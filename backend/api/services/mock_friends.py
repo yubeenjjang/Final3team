@@ -78,6 +78,15 @@ class MockFriends:
             if row.status in ("rejected", "cancelled") and row.responded_at is not None and row.responded_at <= cutoff:
                 del self.requests[key]
 
+    def friendship_status(self, actor: UUID, other: UUID) -> FriendshipStatus:
+        pair = frozenset((actor, other))
+        if pair in self.friendships:
+            return "friends"
+        pending = self._pending(pair)
+        if pending:
+            return "pending_sent" if pending.sender == actor else "pending_received"
+        return "none"
+
     def search(self, actor: UUID, nickname: str) -> FriendSearchResult:
         rules.enforce_search_limit(actor)
         for user in users_by_email.values():
@@ -86,15 +95,9 @@ class MockFriends:
             other = UUID(user.user_id)
             if actor == other or self.is_blocked(actor, other):
                 break
-            pair = frozenset((actor, other))
-            pending = self._pending(pair)
-            status: FriendshipStatus = "none"
-            if pair in self.friendships:
-                status = "friends"
-            elif pending:
-                status = "pending_sent" if pending.sender == actor else "pending_received"
             return FriendSearchResult(items=[FriendSearchItem(
-                user_id=other, display_name=user.display_name, friendship_status=status,
+                user_id=other, display_name=user.display_name,
+                friendship_status=self.friendship_status(actor, other),
             )])
         return FriendSearchResult(items=[])
 

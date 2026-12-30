@@ -140,6 +140,18 @@ select {
   }
 }
 
+@media (max-width: 767px) {
+  .assistant-launcher-in-flow {
+    position: static;
+    align-self: flex-end;
+    margin: 0 max(var(--space-4), var(--safe-area-right)) calc(var(--space-4) + var(--safe-area-bottom)) 0;
+  }
+
+  .assistant-launcher-above-nav {
+    margin-bottom: calc(var(--app-bottom-nav-height) + var(--space-4) + var(--safe-area-bottom));
+  }
+}
+
 @media (max-width: 390px) {
   .app-shell-frame {
     box-shadow: none;
@@ -207,8 +219,9 @@ select {
   transition: filter 150ms ease, transform 150ms ease;
 }
 
-/* 축제 포스터·사진은 출처가 포함된 원본 전체를 잘리지 않게 표시합니다. */
-.festival-card-image {
+/* 축제 포스터는 잘라내지 않고 전체를 표시합니다. */
+.festival-card-image,
+.recommendation-poster img {
   width: 100% !important;
   height: 100% !important;
   object-fit: contain !important;

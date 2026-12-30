@@ -60,6 +60,7 @@ describe("FavoriteListSection", () => {
     render(<FavoriteListSection />);
     const card = await screen.findByRole("link", { name: "찜한 등불축제" });
     const original = card.querySelector("img")!;
+    expect(original).toHaveClass("festival-card-image");
     expect(new URL(original.getAttribute("src")!, window.location.href).pathname).toBe("/favorite-original.jpg");
     fireEvent.error(original);
     const thumbnail = card.querySelector("img")!;

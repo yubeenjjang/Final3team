@@ -1,0 +1,10 @@
+# 공개 서버(AWS) 컨테이너 설정값, 2026-12-29 밤, 배포본 ec14a149(22:24:49 KST CD 배포)
+# R06이 운영 서버에서 확인해 알려 준 값을 옮겨 적음. R04가 직접 출력한 원본이 아님.
+api APP_ENV=prod
+web APP_ENV=prod
+api AUTH_PROVIDER=db
+ROUTE_DEMO_SCENARIOS=false
+ONSITE_DEMO_FESTIVAL_IDS=(빈 값, 미설정)
+F-1 별도 시험 환경: PR #93 이후 CD 배포에서도 수동 재연결 없이 연결 유지
+# 71067913 때 받은 값 중 이번에 받지 않은 값: HEALING_LAB_ENABLED, HEALING_TRIAL_F1_ENABLED, agent-worker·healing-worker 설정
+# HEALING_LAB_ENABLED가 꺼진 것은 R04의 HTTP 점검(관리자 403 HEALING_LAB_DISABLED)으로 확인함

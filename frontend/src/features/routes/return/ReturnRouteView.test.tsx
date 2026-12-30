@@ -1,3 +1,4 @@
+import { clearAssistantRouteLabels, rememberAssistantRouteLabels } from "./assistantRouteLabels";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetMockDataDetected } from "@/lib/api/client";
@@ -14,9 +15,6 @@ vi.mock("@/components/KakaoMap", () => ({ KakaoMap: vi.fn(() => null) }));
 const FESTIVAL = {
   festival_id: "fst_000001", name: "광화문 겨울빛 축제", venue_name: "광화문광장", lat: 37.5759, lng: 126.9768, is_mock: true,
 };
-const DEFAULT_FESTIVAL = {
-  festival_id: "fst_01M835BMB1QD1DFYQEN3GR8FVK", name: "청계천의 빛", venue_name: "청계천 청계광장 일대", lat: 37.569, lng: 126.9783,
-};
 const ACCESS = { id: "rr_route01", token: "rrt_test" };
 const QUEUED = {
   route_request_id: ACCESS.id, route_status: "queued", route_access_token: ACCESS.token, retry_after_s: 2, is_mock: true,
@@ -25,6 +23,7 @@ const NOTICE = "공식 교통통제 반영 여부를 확인하지 못했어요."
 const ROUTE = {
   route_request_id: ACCESS.id,
   route_status: "ready",
+  queried_at: "2026-12-29T01:20:00.000Z",
   completed_valid_route: true,
   route_preference: "fastest",
   travel_mode: "transit",
@@ -63,6 +62,7 @@ describe("crowd followup polling", () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", fetchApi);
     vi.stubEnv("NEXT_PUBLIC_API_BASE", "http://localhost:8000/api/v1");
+    clearAssistantRouteLabels();
     window.sessionStorage.clear();
     fetchApi.mockReset();
     storeRouteAccess(ACCESS);
@@ -131,6 +131,7 @@ async function openAccessibleRecommendation(candidate: RouteCandidate) {
 describe("F8 return route flow", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/");
+    clearAssistantRouteLabels();
     window.sessionStorage.clear();
     vi.useFakeTimers();
     vi.stubGlobal("fetch", fetchApi);
@@ -146,6 +147,48 @@ describe("F8 return route flow", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+
+  it("uses the API query time after polling and reopening on another browser", async () => {
+    vi.setSystemTime(new Date("2026-12-29T02:30:00.000Z"));
+    const view = await openWithFestival();
+    reply(QUEUED, 202);
+    reply(ROUTE);
+    findRoute();
+    await flush(4000);
+    const time = within(screen.getByRole("region", { name: "경로 조회 시각" })).getByText(/10:20:00/);
+    expect(time).toHaveAttribute("datetime", "2026-12-29T01:20:00.000Z");
+    expect(time).toHaveTextContent("한국 시간");
+    view.unmount();
+    clearAssistantRouteLabels();
+    window.sessionStorage.clear();
+    storeRouteAccess(ACCESS);
+    vi.advanceTimersByTime(300_000);
+    reply(ROUTE);
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+    expect(within(screen.getByRole("region", { name: "경로 조회 시각" })).getByText(/10:20:00/))
+      .toHaveAttribute("datetime", "2026-12-29T01:20:00.000Z");
+  });
+
+  it("shows API query time for a chatbot-created result without local query history", async () => {
+    storeRouteAccess(ACCESS);
+    reply(ROUTE);
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+    expect(within(screen.getByRole("region", { name: "경로 조회 시각" })).getByText(/10:20:00/))
+      .toHaveAttribute("datetime", ROUTE.queried_at);
+  });
+
+  it.each([false, true])("displays assistant labels only for missing server names (server names=%s)", async (serverNames) => {
+    rememberAssistantRouteLabels({ routeId: ACCESS.id, originName: "선택 축제명", destinationName: "입력 목적지" });
+    storeRouteAccess(ACCESS);
+    reply({ ...ROUTE, origin: serverNames ? { name: "서버 출발명" } : {}, destination: serverNames ? { label: "서버 도착명" } : {} });
+    render(<ReturnRouteView routeId={ACCESS.id} />);
+    await flush();
+    expect(screen.getAllByText(serverNames ? "서버 출발명" : "선택 축제명").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(serverNames ? "서버 도착명" : "입력 목적지").length).toBeGreaterThan(0);
+    if (serverNames) { expect(screen.queryByText("선택 축제명")).toBeNull(); expect(screen.queryByText("입력 목적지")).toBeNull(); }
   });
 
   it("prefills the festival and renders the 38-minute result after polling", async () => {
@@ -228,19 +271,12 @@ describe("F8 return route flow", () => {
     expect(fetchApi.mock.calls[2][1]?.method ?? "GET").toBe("GET");
   });
 
-  it("selects 청계천의 빛 by default and omits the heart from the heading", async () => {
-    reply(DEFAULT_FESTIVAL);
-    const { container } = render(<ReturnRouteView />);
+  it("waits for a festival selection before making any API request", async () => {
+    render(<ReturnRouteView />);
     await flush();
 
-    expect(screen.getAllByText(DEFAULT_FESTIVAL.name).length).toBeGreaterThan(0);
-    expect(fetchApi.mock.calls[0][0]).toBe(
-      `http://localhost:8000/api/v1/festivals/${DEFAULT_FESTIVAL.festival_id}`,
-    );
-    expect(container.querySelector(".lucide-heart")).not.toBeInTheDocument();
-    expect(map.mock.lastCall?.[0]).toMatchObject({
-      center: { lat: DEFAULT_FESTIVAL.lat, lng: DEFAULT_FESTIVAL.lng },
-    });
+    expect(screen.getByRole("button", { name: /축제 검색 및 선택/ })).toBeInTheDocument();
+    expect(fetchApi).not.toHaveBeenCalled();
   });
 
   it("starts with a visit and preserves the address and custom return origin when swapping", async () => {
@@ -283,14 +319,13 @@ describe("F8 return route flow", () => {
 
   it("searches and selects a festival, submits a custom origin and opens the sync result", async () => {
     vi.stubEnv("NEXT_PUBLIC_SHOW_MOCK_TOOLS", "1");
-    reply(DEFAULT_FESTIVAL);
     render(<ReturnRouteView initialDirection="visit" />);
     await flush();
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(DEFAULT_FESTIVAL.name) }));
+    fireEvent.click(screen.getByRole("button", { name: /축제 검색 및 선택/ }));
     fireEvent.change(screen.getByRole("searchbox", { name: "축제 검색" }), { target: { value: "겨울빛" } });
     reply({ items: [FESTIVAL], total: 1, is_mock: true });
     await flush(250);
-    expect(new URL(String(fetchApi.mock.calls[1][0])).searchParams.get("q")).toBe("겨울빛");
+    expect(new URL(String(fetchApi.mock.calls[0][0])).searchParams.get("q")).toBe("겨울빛");
     fireEvent.click(screen.getByRole("button", { name: new RegExp(FESTIVAL.name) }));
     fireEvent.change(screen.getByLabelText("출발 장소"), { target: { value: "시청역" } });
     fireEvent.change(screen.getByLabelText("시나리오"), { target: { value: "sync_ready" } });
@@ -299,13 +334,13 @@ describe("F8 return route flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "축제 가는 길 찾기" }));
     await flush(5000);
 
-    expect(fetchApi).toHaveBeenCalledTimes(3);
-    expect(submittedRequest(2)).toMatchObject({
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+    expect(submittedRequest(1)).toMatchObject({
       festival_id: FESTIVAL.festival_id, origin: { type: "place", query: "시청역" },
       destination: { type: "festival" }, route_preference: "fastest",
     });
-    expect(fetchApi.mock.calls[2][0]).toBe("http://localhost:8000/api/v1/routes/visit");
-    expect(new Headers(fetchApi.mock.calls[2][1]?.headers).get("X-Mock-Scenario")).toBe("sync_ready");
+    expect(fetchApi.mock.calls[1][0]).toBe("http://localhost:8000/api/v1/routes/visit");
+    expect(new Headers(fetchApi.mock.calls[1][1]?.headers).get("X-Mock-Scenario")).toBe("sync_ready");
     expect(screen.getByRole("button", { name: /38분/ })).toBeInTheDocument();
   });
 
@@ -324,6 +359,11 @@ describe("F8 return route flow", () => {
     await flush(4000);
 
     expect(new Headers(fetchApi.mock.calls[1][1]?.headers).get("X-Mock-Scenario")).toBe(scenario);
+    expect(screen.getByRole("heading", { name: "귀가 경로 확인 불가" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "공식 교통 안내" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /전국 대중교통 안내/ })).toHaveAttribute("href", "https://tago.go.kr/");
+    expect(screen.getByRole("link", { name: /전국 도로 교통정보/ })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("button", { name: "입력 수정" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(message);
     expect(screen.getByRole("list", { name: "경로 안내" })).toHaveTextContent(NOTICE);
     expect(screen.getByLabelText("도착지")).toHaveValue("서울역");
@@ -351,7 +391,12 @@ describe("F8 return route flow", () => {
 
       expect(fetchApi).toHaveBeenCalledTimes(2);
       expect(fetchApi.mock.calls[1][1]?.method).toBe("POST");
-      expect(screen.getByRole("alert")).toHaveTextContent(message);
+      expect(screen.getByRole("heading", { name: "귀가 경로 확인 불가" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "공식 교통 안내" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /전국 대중교통 안내/ })).toHaveAttribute("href", "https://tago.go.kr/");
+    expect(screen.getByRole("link", { name: /전국 도로 교통정보/ })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("button", { name: "입력 수정" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
       expect(screen.getByRole("list", { name: "경로 안내" })).toHaveTextContent(NOTICE);
     },
   );
@@ -961,6 +1006,7 @@ describe("F8 return route flow", () => {
 describe("Kakao selected bus reference", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/");
+    clearAssistantRouteLabels();
     window.sessionStorage.clear();
     vi.useFakeTimers();
     vi.stubGlobal("fetch", fetchApi);
@@ -1220,5 +1266,14 @@ describe("STEP 57 crowd-d-v1 crowd_decision integration", () => {
     rerender(<ReturnRouteResults route={{...route, is_mock: false}} onEdit={() => {}} fromLink={false} />);
     expect(screen.queryByText("구형 추천")).toBeNull();
     expect(screen.queryByText(/2번 경로는 과거/)).toBeNull();
+  });
+
+  it("shows the crowd criteria toggle with 1~8호선 notice for transit and hides it for car", () => {
+    const { rerender } = render(<ReturnRouteResults route={{ ...ROUTE, travel_mode: "transit" }} onEdit={() => {}} fromLink={false} />);
+    expect(screen.getByText("혼잡도는 어떻게 판단하나요?")).toBeInTheDocument();
+    expect(screen.getByText(/지하철 1~8호선 차내 혼잡도/)).toBeInTheDocument();
+
+    rerender(<ReturnRouteResults route={{ ...ROUTE, travel_mode: "car" }} onEdit={() => {}} fromLink={false} />);
+    expect(screen.queryByText("혼잡도는 어떻게 판단하나요?")).toBeNull();
   });
 });

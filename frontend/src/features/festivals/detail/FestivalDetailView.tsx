@@ -31,13 +31,16 @@ import { ApiError } from "@/lib/api/client";
 import {
   FACILITY_LABELS,
   FACILITY_SYMBOLS,
+  getFacilityStatus,
   listMapFacilities,
+  type MapFacilitiesResult,
   type FacilityGroup,
   type MapFacility,
 } from "../map/api";
 import { dday, formatFestivalPeriod } from "../explore/dday";
 import { getRegionLabel } from "../explore/regions";
 import { LiveInfoSection } from "../live-info/LiveInfoSection";
+import { scrollToHash } from "../onsite/shared/hashScroll";
 import { getFestivalDetail, type FestivalDetail } from "./api";
 import { FestivalFreshness } from "./FestivalFreshness";
 
@@ -78,6 +81,7 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
   const [nearbyFacilities, setNearbyFacilities] = useState<MapFacility[]>([]);
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState(false);
+  const [nearbyResult, setNearbyResult] = useState<MapFacilitiesResult | null>(null);
   const [nearbyReloadTick, setNearbyReloadTick] = useState(0);
   const [nearbyExpanded, setNearbyExpanded] = useState(false);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
@@ -101,6 +105,8 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
           return;
         }
         setFestival(detail);
+        // 현장 모드의 "화장실 찾기"로 왔으면 화장실을 바로 보여 준다.
+        if (window.location.hash === "#nearby") setNearbyItemId("restroom");
       } catch (error) {
         if (!active || (error instanceof Error && error.name === "AbortError")) {
           return;
@@ -128,6 +134,12 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
       controller.abort();
     };
   }, [festivalId, reloadTick]);
+
+  // 현장 모드에서 #live-info·#live-weather·#nearby로 오면 그 칸까지 내려간다.
+  useEffect(() => {
+    if (loading || !festival) return;
+    return scrollToHash(window.location.hash);
+  }, [loading, festival]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -179,9 +191,10 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
       group: activeNearbyItem.group as FacilityGroup,
       signal: controller.signal,
     })
-      .then((items) => {
+      .then((result) => {
         if (!controller.signal.aborted) {
-          setNearbyFacilities(items);
+          setNearbyFacilities(result.items);
+          setNearbyResult(result);
         }
       })
       .catch(() => {
@@ -208,6 +221,11 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
         : [],
     [activeNearbyItem, nearbyFacilities],
   );
+  const nearbyStatus = activeNearbyItem
+    ? getFacilityStatus(nearbyResult, activeNearbyItem.category)
+    : undefined;
+  const nearbyUnavailable = nearbyError || nearbyStatus === "unavailable";
+  const nearbyUnverified = nearbyStatus === "unverified" || nearbyStatus === "unsupported";
   const selectedFacility = visibleNearbyFacilities.find(
     (facility) => facility.facility_id === selectedFacilityId,
   );
@@ -307,25 +325,31 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
             <FestivalImagePlaceholder />
           )}
 
-          {badge ? (
-            <span className="absolute left-3 top-3 rounded-chip bg-brand px-2.5 py-1 text-xs font-extrabold text-surface shadow-sm">
-              {badge}
-            </span>
-          ) : null}
-          <FavoriteButton
-            festivalId={festival.festival_id}
-            appearance="icon"
-            className="absolute right-2 top-0.5 z-10"
-          />
           </div>
 
-          <div aria-label="기본 정보" className="grid min-w-0 grid-rows-3 gap-2">
+          <div aria-label="기본 정보" className="grid min-w-0 gap-2">
             <div className="flex min-h-0 items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><CalendarDays className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="font-semibold">{periodText}</span></div>
             <div className="flex min-h-0 items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><MapPin className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{festival.venue_name ?? festival.address ?? "장소 미정"}</span></div>
             <div className="flex min-h-0 items-center gap-2 rounded-chip bg-surface-muted px-3 py-2.5 text-[11px]"><Compass className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" /><span className="truncate font-semibold">{regionLabel}</span></div>
+            <div className="flex items-center justify-between gap-2">
+              {badge ? <span className="rounded-chip bg-brand-soft px-2.5 py-1 text-xs font-extrabold text-ink">{badge}</span> : null}
+              <FavoriteButton festivalId={festival.festival_id} appearance="icon" className="ml-auto [&_svg]:stroke-ink" />
+            </div>
           </div>
         </div>
         {showHeroImage && <FestivalImageCredit credit={festival.image_copyright?.credit ?? festival.image_credit} />}
+        {festival.event_status === "ongoing" ? (
+          <Link
+            href={`/festivals/${encodeURIComponent(festival.festival_id)}/live`}
+            className="flex min-h-14 items-center justify-between gap-3 rounded-card-lg border border-brand/40 bg-brand-soft px-4 py-3 text-ink"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-black">현장 모드 열기</span>
+              <span className="mt-0.5 block text-[11px] font-medium text-muted">빙고, 전광판, 화장실, 귀가 경로를 한곳에서</span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+          </Link>
+        ) : null}
         {festival.overview ? <p className="text-sm leading-relaxed text-muted">{festival.overview}</p> : null}
         <FestivalFreshness lastSyncedAt={festival.last_synced_at} />
       </section>
@@ -483,7 +507,8 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
                     <p className="text-sm font-extrabold text-ink">
                       주변 {activeNearbyItem.label}
                       <span className="ml-1.5 text-xs font-semibold text-muted">
-                        ({nearbyLoading ? "…" : `${visibleNearbyFacilities.length}곳`})
+                        ({nearbyLoading || (visibleNearbyFacilities.length === 0 && (nearbyUnavailable || nearbyUnverified))
+                          ? "…" : `${visibleNearbyFacilities.length}곳`})
                       </span>
                     </p>
                     <span className="rounded-chip border border-line-light bg-surface px-2.5 py-1 text-[10px] font-bold text-muted">
@@ -524,9 +549,9 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
                         <div key={item} className="h-14 animate-pulse rounded-card bg-surface-muted" />
                       ))}
                     </div>
-                  ) : nearbyError ? (
+                  ) : nearbyUnavailable && visibleNearbyFacilities.length === 0 ? (
                     <div className="flex items-center justify-between gap-3 rounded-card bg-surface px-3 py-3 text-xs text-muted">
-                      <span>주변 정보를 불러오지 못했어요.</span>
+                      <span>지금은 주변 시설 정보를 불러올 수 없어요.</span>
                       <button
                         type="button"
                         onClick={() => setNearbyReloadTick((value) => value + 1)}
@@ -538,7 +563,8 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
                     </div>
                   ) : visibleNearbyFacilities.length === 0 ? (
                     <p className="rounded-card bg-surface px-3 py-5 text-center text-xs font-semibold text-muted">
-                      주변 {activeNearbyItem.label} 정보가 없어요.
+                      {nearbyUnverified ? `아직 주변 ${activeNearbyItem.label} 정보를 확인하지 못했어요.`
+                        : `주변 ${activeNearbyItem.label} 정보가 없어요.`}
                     </p>
                   ) : (
                     <ul id="festival-nearby-list" className="grid gap-2 sm:grid-cols-2">

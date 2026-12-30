@@ -2,7 +2,10 @@ from datetime import date, datetime, timedelta
 import re
 from typing import Literal
 
-from sqlalchemy import Column, Date, Integer, MetaData, RowMapping, Table, Text, case, func, literal, or_, select
+from sqlalchemy import (
+    Column, Date, Integer, MetaData, RowMapping, Table, Text, case, func, literal,
+    literal_column, or_, select,
+)
 from sqlalchemy.sql.elements import ColumnElement
 
 from api.ingestion.festivals.normalize import KST, TOURAPI_CATEGORIES
@@ -66,12 +69,21 @@ _SOURCE_REF = (
     .scalar_subquery()
     .label("source_ref")
 )
-_IS_ADMIN_SOURCE = (
-    select(_SOURCE.festival_id)
-    .where(_SOURCE.festival_id == _F.festival_id, _SOURCE.source_id == ADMIN_SOURCE_ID,
-           _SOURCE.source_item_id == _F.festival_id)
-    .exists()
-    .label("is_admin_source")
+
+
+def _admin_source_exists(festival_id: ColumnElement[str]) -> ColumnElement[bool]:
+    return (
+        select(_SOURCE.festival_id)
+        .where(_SOURCE.festival_id == festival_id, _SOURCE.source_id == ADMIN_SOURCE_ID,
+               _SOURCE.source_item_id == festival_id)
+        .exists()
+    )
+
+
+_IS_ADMIN_SOURCE = _admin_source_exists(_F.festival_id).label("is_admin_source")
+# 찜·동행 조회의 텍스트 SQL에서도 같은 EXISTS 식을 사용한다.
+IS_ADMIN_FESTIVAL_SOURCE_SQL = str(
+    _admin_source_exists(literal_column("f.festival_id")).compile(compile_kwargs={"literal_binds": True})
 )
 
 
@@ -126,11 +138,18 @@ def _filters(query: FestivalQuery, status: ColumnElement[str]) -> list[ColumnEle
     return filters
 
 
+def festival_image_credit(
+    image_url: str | None, thumbnail_url: str | None, is_admin_source: bool,
+) -> str | None:
+    if not (image_url or thumbnail_url):
+        return None
+    return ADMIN_IMAGE_CREDIT if is_admin_source else _IMAGE_CREDIT
+
+
 def _response_values(row: RowMapping) -> dict[str, object]:
     values = dict(row)
-    credit = ADMIN_IMAGE_CREDIT if row.is_admin_source else _IMAGE_CREDIT
     values["source"] = "admin" if row.is_admin_source else "tourapi"
-    values["image_credit"] = credit if row.image_url or row.thumbnail_url else None
+    values["image_credit"] = festival_image_credit(row.image_url, row.thumbnail_url, row.is_admin_source)
     synced_at = row.last_synced_at
     values["last_synced_at"] = synced_at.astimezone(KST).isoformat() if synced_at else ""
     return values
