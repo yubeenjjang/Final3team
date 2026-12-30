@@ -1,11 +1,16 @@
 import { apiDelete, apiGet, apiPut } from "@/lib/api/client";
 import { MOCK_FESTIVALS } from "@/features/festivals/explore/mockFestivals";
+import type { RegionCode } from "@/features/festivals/explore/regions";
 
 export interface FavoriteItem {
   festival_id: string;
   name: string;
+  region_code?: RegionCode | null;
+  start_date?: string | null;
+  end_date?: string | null;
   image_url?: string | null;
   thumbnail_url?: string | null;
+  image_credit?: string | null;
   saved_at: string;
 }
 

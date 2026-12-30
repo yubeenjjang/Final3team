@@ -19,13 +19,14 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { createRouteRequestId, rememberAssistantReturn } from "@/features/routes/return/returnRouteNavigation";
 import { storeRouteAccess } from "@/features/routes/return/api";
 import { rememberChatReturnDestination } from "@/features/routes/return/chatReturnDestination";
 import { FestivalPicker, type SelectedFestival } from "@/features/routes/return/FestivalPicker";
 import { AssistantSources } from "./AssistantSources";
+import { takeHomeAssistantQuestion } from "./assistantQuestionHandoff";
 import {
   askAssistant,
   type AssistantAnswer,
@@ -37,6 +38,23 @@ type ConversationTurn =
   | { id: number; status: "running"; question: string }
   | { id: number; status: "succeeded"; question: string; answer: Pick<AssistantAnswer, "text" | "sources"> }
   | { id: number; status: "failed"; question: string; message: string; routeContext: AssistantRouteContext | null };
+
+type ReturnAction = {
+  href: string;
+  destination?: string;
+  needsFestival?: boolean;
+  routeLabels?: AssistantRouteLabels;
+  autoRequest?: { id: string; festivalId: string; destination: string; originName?: string };
+};
+
+const homeConversations = new Map<string, {
+  turns: ConversationTurn[];
+  conversation?: AssistantConversation;
+  routeId?: string;
+  returnAction?: ReturnAction;
+  selectedFestival: SelectedFestival | null;
+}>();
+let homeConversationSequence = 0;
 
 const QUICK_QUESTIONS = [
   { kind: "recommend", label: "이번 주말 서울 축제 추천해줘", icon: CalendarDays },
@@ -79,17 +97,54 @@ export function AssistantHub() {
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
   const routeRequestId = useRef<string | undefined>(undefined);
-  const [returnAction, setReturnAction] = useState<{ href: string; destination?: string; routeLabels?: AssistantRouteLabels; autoRequest?: { id: string; festivalId: string; destination: string; originName?: string } }>();
+  const [returnAction, setReturnAction] = useState<ReturnAction>();
+  const homeConversationKey = useRef<string | undefined>(undefined);
   const nextTurnId = useRef(0);
   const composer = useRef<HTMLFormElement | null>(null);
   const pendingReply = useRef<HTMLDivElement | null>(null);
   const conversationEnd = useRef<HTMLDivElement | null>(null);
   const running = turns.some((turn) => turn.status === "running");
   const latestTurn = turns[turns.length - 1];
+  const departureDestination = returnAction?.needsFestival ? returnAction.destination : undefined;
   const needsFestival = quickKind !== null && !selectedFestival && !entryFestivalId;
   const needsDestination = quickKind === "route" && !destination.trim();
 
   useEffect(() => () => activeRequest.current?.abort(), []);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("from") !== "home") return;
+    const previousKey = window.history.state?.noldagaHomeAssistant as string | undefined;
+    const key = previousKey ?? `${Date.now()}-${++homeConversationSequence}`;
+    if (!previousKey) {
+      window.history.replaceState({ ...window.history.state, noldagaHomeAssistant: key }, "");
+    }
+    homeConversationKey.current = key;
+
+    const saved = homeConversations.get(key);
+    if (!saved) return;
+    conversationAccess.current = saved.conversation;
+    routeRequestId.current = saved.routeId;
+    nextTurnId.current = saved.turns.at(-1)?.id ?? 0;
+    setTurns(saved.turns);
+    setReturnAction(saved.returnAction);
+    setSelectedFestival(saved.selectedFestival);
+  }, []);
+
+  useEffect(() => {
+    const key = homeConversationKey.current;
+    if (!key || running || turns.length === 0) return;
+    // Keep the conversation in memory. Browser history stores only a reference to it.
+    homeConversations.set(key, {
+      turns,
+      conversation: conversationAccess.current,
+      routeId: routeRequestId.current,
+      returnAction,
+      selectedFestival,
+    });
+    if (homeConversations.size > 8) {
+      const oldestKey = homeConversations.keys().next().value;
+      if (oldestKey !== undefined) homeConversations.delete(oldestKey);
+    }
+  }, [returnAction, running, selectedFestival, turns]);
   useEffect(() => {
     if (quickKind === "route" && (selectedFestival || entryFestivalId)) {
       destinationInput.current?.focus();
@@ -109,6 +164,7 @@ export function AssistantHub() {
       ? { route_request_id: routeRequestId.current }
       : null,
     retryTurnId?: number,
+    festivalOverride?: SelectedFestival,
   ) {
     const message = rawQuestion.trim();
     if (!message || activeRequest.current) return;
@@ -129,7 +185,8 @@ export function AssistantHub() {
         : turn));
 
     try {
-      const festivalId = selectedFestival?.festival_id ?? festivalIdFromPage();
+      const festival = festivalOverride ?? selectedFestival;
+      const festivalId = festival?.festival_id ?? festivalIdFromPage();
       const answer = await askAssistant(
         message,
         festivalId,
@@ -141,7 +198,7 @@ export function AssistantHub() {
       conversationAccess.current = answer.conversation;
       const nextRouteId = answer.routeRequestId ?? answer.route?.id;
       const returnDestination = routeContext?.destination?.query ?? answer.inferredDestination;
-      const originName = selectedFestival?.festival_id === (answer.routeFestivalId ?? festivalId) ? selectedFestival?.name : undefined;
+      const originName = festival?.festival_id === (answer.routeFestivalId ?? festivalId) ? festival?.name : undefined;
       const changedRoute = nextRouteId && nextRouteId !== routeRequestId.current;
       if (returnDestination || nextRouteId) {
         routeRequestId.current = nextRouteId;
@@ -167,7 +224,7 @@ export function AssistantHub() {
         const autoRequest = returnFestival
           ? { id: createRouteRequestId(), festivalId: returnFestival, destination: returnDestination, originName }
           : undefined;
-        setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination, autoRequest });
+        setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination, needsFestival: !returnFestival, autoRequest });
       } else if (changedRoute) {
         setReturnAction(undefined);
       }
@@ -189,6 +246,28 @@ export function AssistantHub() {
     } finally {
       if (activeRequest.current === controller) activeRequest.current = null;
     }
+  }
+
+  const sendHomeQuestion = useEffectEvent(() => {
+    if (new URLSearchParams(window.location.search).get("from") !== "home") return;
+    const message = takeHomeAssistantQuestion();
+    if (message) void runQuery(message);
+  });
+
+  useEffect(() => {
+    // Let the initial effect cleanup run before consuming the one-time question in Strict Mode.
+    const timer = window.setTimeout(() => sendHomeQuestion(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  function chooseDepartureFestival(festival: SelectedFestival, returnDestination: string) {
+    setSelectedFestival(festival);
+    void runQuery(
+      `${festival.name}에서 ${returnDestination}까지 귀가하는 경로를 알려줘.`,
+      { destination: { type: "place", query: returnDestination } },
+      undefined,
+      festival,
+    );
   }
 
   function chooseExample({ kind, label }: QuickQuestion) {
@@ -311,6 +390,13 @@ export function AssistantHub() {
               </div>
             ))}
 
+            {latestTurn?.status === "succeeded" && departureDestination && (
+              <div className="rounded-card border border-line-light px-3 py-2">
+                <p className="text-sm font-semibold">출발할 축제를 선택해 주세요.</p>
+                <FestivalPicker festival={null} loading={false} error={null}
+                  onChange={(festival) => chooseDepartureFestival(festival, departureDestination)} />
+              </div>
+            )}
             {latestTurn?.status === "succeeded" ? (
               <div className="grid grid-cols-3 gap-2 pt-3">
                 <Link href="/festivals" className="assistant-action-link">

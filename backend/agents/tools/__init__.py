@@ -105,7 +105,8 @@ class ToolExecutor:
         method, path, payload = "GET", "", None
 
         if name == "search_festivals":
-            if set(args) - {"region", "date_from", "date_to", "q", "status", "page_size"}:
+            if (set(args) - {"region", "date_from", "date_to", "q", "status", "page_size", "sort"}
+                    or ("sort" in args and args["sort"] != "name")):
                 return self._failure("VALIDATION_ERROR", "축제 검색 인자가 올바르지 않습니다")
             status = args.get("status")
             if status is not None and (

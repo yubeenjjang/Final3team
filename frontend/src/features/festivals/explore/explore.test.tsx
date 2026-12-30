@@ -274,7 +274,8 @@ describe("F6 festival explore", () => {
     const image = screen.getAllByAltText("첫 번째 축제")[0];
     expect(image).toHaveClass("festival-card-image");
     expect(image.parentElement).toHaveClass("aspect-square");
-    expect(screen.queryByText(/사진 출처:/)).not.toBeInTheDocument();
+    expect(screen.getByText("사진 출처: 한국관광공사")).toBeInTheDocument();
+    expect(image.parentElement).not.toHaveTextContent("사진 출처");
     const favoriteButton = screen.getAllByRole("button", { name: "찜하기" })[0];
     expect(favoriteButton.className).toContain("bg-transparent");
     expect(favoriteButton.className).not.toContain("rounded-chip");

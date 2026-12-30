@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { handleAuthError, RequireAuth } from "@/components/RequireAuth";
-import { listFriends, type FriendItem } from "@/features/community/friends/api";
+import { createFriendRequest, listFriends, type FriendItem } from "@/features/community/friends/api";
 import {
   getAuthUser,
   getAuthUserServerSnapshot,
@@ -160,6 +160,10 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
   const [wsError, setWsError] = useState<string | null>(null);
   const [inputBody, setInputBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [friendRequestBusy, setFriendRequestBusy] = useState(false);
+  const [friendRequestLabels, setFriendRequestLabels] = useState<Record<string, string>>({});
+  const [friendRequestNotice, setFriendRequestNotice] = useState("");
+  const friendRequestInFlight = useRef(false);
 
   // Group management states
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -577,6 +581,37 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
     setInputBody("");
   }
 
+  async function handleFriendRequest(userId: string, nickname: string) {
+    if (friendRequestInFlight.current || friendRequestLabels[userId]) return;
+    friendRequestInFlight.current = true;
+    setFriendRequestBusy(true);
+    setFriendRequestNotice("");
+
+    try {
+      const result = await createFriendRequest(userId);
+      const accepted = result.status === "accepted";
+      setFriendRequestLabels((labels) => ({
+        ...labels,
+        [userId]: accepted ? "친구" : "신청 보냄",
+      }));
+      setFriendRequestNotice(
+        accepted ? `${nickname}님과 친구가 되었어요.` : `${nickname}님에게 친구 신청을 보냈어요.`,
+      );
+    } catch (cause) {
+      if (handleAuthError(cause)) return;
+      if (cause instanceof ApiError && ["ALREADY_FRIENDS", "REQUEST_PENDING"].includes(cause.code)) {
+        setFriendRequestLabels((labels) => ({
+          ...labels,
+          [userId]: cause.code === "ALREADY_FRIENDS" ? "친구" : "신청 대기 중",
+        }));
+      }
+      setFriendRequestNotice(cause instanceof ApiError ? cause.message : "친구 신청에 실패했어요.");
+    } finally {
+      friendRequestInFlight.current = false;
+      setFriendRequestBusy(false);
+    }
+  }
+
   async function openInviteModal() {
     setInviteOpen(true);
     setSelectedInvitees([]);
@@ -838,6 +873,14 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
         </p>
       ) : null}
 
+      <div role="status">
+        {friendRequestNotice && (
+          <p className="mt-2 rounded-card bg-surface-soft px-3 py-2 text-xs font-semibold text-ink">
+            {friendRequestNotice}
+          </p>
+        )}
+      </div>
+
       {/* 메시지 영역 */}
       {hasMeetingPlace ? (
         <MeetingPlacePanel
@@ -889,16 +932,36 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
                 );
               }
 
-              const isMine = Boolean(me?.userId && msg.sender_id === me.userId);
+              const senderId = msg.sender_id;
+              const nickname = msg.sender_display_name ?? "참여자";
+              const isMine = Boolean(me?.userId && senderId === me.userId);
+              const canRequestFriend = room?.room_type === "companion"
+                && room.my_status === "joined" && roomStatus === "active"
+                && !unsubscribedReason && Boolean(me?.userId) && !isMine;
+              const requestLabel = senderId ? friendRequestLabels[senderId] : undefined;
               return (
                 <li
                   key={`${msg.message_id}-${msg.seq}`}
                   className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
                 >
                   {!isMine ? (
-                    <span className="mb-0.5 px-1 text-[11px] font-bold text-muted">
-                      {msg.sender_display_name ?? "참여자"}
-                    </span>
+                    canRequestFriend && senderId && msg.sender_display_name && !requestLabel ? (
+                      <button
+                        type="button"
+                        aria-label={`${nickname}님에게 친구 신청`}
+                        title="친구 신청"
+                        disabled={friendRequestBusy}
+                        onClick={() => void handleFriendRequest(senderId, nickname)}
+                        className="mb-0.5 inline-flex min-h-6 items-center gap-1 px-1 text-[11px] font-bold text-brand underline underline-offset-2 disabled:opacity-60"
+                      >
+                        {nickname}
+                        <UserPlus className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <span className="mb-0.5 px-1 text-[11px] font-bold text-muted">
+                        {nickname}{requestLabel && ` · ${requestLabel}`}
+                      </span>
+                    )
                   ) : null}
                   <div className="flex max-w-[82%] items-end gap-1.5">
                     {isMine ? (
