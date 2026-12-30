@@ -140,7 +140,7 @@ export function LiveModeView({ festivalId }: { festivalId: string }) {
               </>
             ) : "확인하기"}
           </InfoChip>
-          <InfoChip href={`${base}#live-info`} label="날씨">{summary.weather ?? "확인하기"}</InfoChip>
+          <InfoChip href={`${base}#live-weather`} label="날씨">{summary.weather ?? "확인하기"}</InfoChip>
           <InfoChip href={`${base}#nearby`} label="화장실·편의">화장실 찾기</InfoChip>
         </div>
       </section>

@@ -132,7 +132,7 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
     };
   }, [festivalId, reloadTick]);
 
-  // 현장 모드에서 #live-info·#nearby로 오면 그 칸까지 내려간다.
+  // 현장 모드에서 #live-info·#live-weather·#nearby로 오면 그 칸까지 내려간다.
   useEffect(() => {
     if (loading || !festival) return;
     return scrollToHash(window.location.hash);
@@ -341,7 +341,7 @@ export function FestivalDetailView({ festivalId }: FestivalDetailViewProps) {
             className="flex min-h-14 items-center justify-between gap-3 rounded-card-lg border border-brand/40 bg-brand-soft px-4 py-3 text-ink"
           >
             <span className="min-w-0">
-              <span className="block text-sm font-black">축제장에 오셨나요? 현장 모드</span>
+              <span className="block text-sm font-black">현장 모드 열기</span>
               <span className="mt-0.5 block text-[11px] font-medium text-muted">빙고, 전광판, 화장실, 귀가 경로를 한곳에서</span>
             </span>
             <ArrowRight className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />

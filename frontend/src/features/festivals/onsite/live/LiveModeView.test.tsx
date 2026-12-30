@@ -56,6 +56,8 @@ describe("현장 모드", () => {
     expect(screen.getByRole("link", { name: /동행 채팅방/ })).toHaveTextContent("새 메시지 3");
     await waitFor(() => expect(screen.getByRole("link", { name: /주변 혼잡/ })).toHaveTextContent("보통"));
     expect(screen.getByRole("link", { name: /날씨/ })).toHaveTextContent("3°");
+    expect(screen.getByRole("link", { name: /주변 혼잡/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}#live-info`);
+    expect(screen.getByRole("link", { name: /날씨/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}#live-weather`);
     expect(screen.getByRole("link", { name: /화장실/ })).toHaveAttribute("href", `/festivals/${FESTIVAL}#nearby`);
     expect(screen.getByRole("link", { name: /귀가 경로 보기/ }))
       .toHaveAttribute("href", `/routes/return?direction=return&festivalId=${FESTIVAL}`);
