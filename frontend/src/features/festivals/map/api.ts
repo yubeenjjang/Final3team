@@ -103,12 +103,13 @@ export function getMetroStations(festivalId: string, signal?: AbortSignal): Prom
   return apiGet<MetroStationsResponse>(`/festivals/${encodeURIComponent(festivalId)}/metro-stations`, { signal });
 }
 
-type FacilityStatus = "ok" | "unavailable" | "unverified" | "unsupported";
+type FacilityStatus = "ok" | "stale" | "unavailable" | "unverified" | "unsupported";
 
 export interface MapFacilitiesResult {
   items: MapFacility[];
   status?: FacilityStatus;
   categories_status?: Partial<Record<FacilityCategory, FacilityStatus>>;
+  error?: { code: string; message: string } | null;
 }
 
 export function getFacilityStatus(

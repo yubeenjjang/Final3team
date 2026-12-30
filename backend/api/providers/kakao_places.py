@@ -2,6 +2,7 @@ import asyncio
 import os
 import re
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from time import monotonic
 from typing import Any
 from unicodedata import normalize
@@ -15,7 +16,7 @@ from api.providers.quota import QuotaGuard
 from api.providers.route_base import private_transport_logs
 from api.providers.transit_arrivals import distance_m
 from api.schemas.companions import MeetingPlace
-from api.schemas.festival_info import FacilityCategory, FacilityItem
+from api.schemas.festival_info import FacilityCategory, FacilityItem, SourceError
 from api.services.api_call_status import record_result
 
 _URL = "https://dapi.kakao.com/v2/local/search/category.json"
@@ -24,13 +25,12 @@ _CODES = {"accommodation": "AD5", "attraction": "AT4"}
 # 공공데이터(DB)에 없는 지역에서만 쓰는 보충 분류. 버스정류장·화장실·응급실·택시는 카카오 분류가 없다.
 FALLBACK_CODES = {"subway_station": "SW8", "parking": "PK6", "hospital": "HP8"}
 MATCH_RADII_M = {"bus_stop": 60, "subway_station": 150, "parking": 60, "hospital": 60}
-# 지도에서 "전체"를 선택하면 분류별 시설이 한 번에 들어온다. 동시 요청 수가
-# 너무 작으면 앞쪽 시설만 보정되고 뒤쪽 정류장·주차장은 전체 제한 시간에 걸려
-# 공공데이터 좌표로 남는다. 카카오 Local API의 짧은 조회를 적당히 병렬화한다.
-_ALIGNMENT_CONCURRENCY = 12
+_ALIGNMENT_LIMIT = 5
 _ALIGNMENT_TIMEOUT_S = 5.5
 _PLACE_CACHE = MemorySourceCache(monotonic)
 _PLACE_TTL_S = 600
+_RATE_LIMIT_COOLDOWN_S = 60
+_rate_limited_until = 0.0
 _SEARCH_PAGE_SIZE = 15
 _SEARCH_TIMEOUT_S = 3.0
 _NEAR_M, _MIDDLE_M = 300, 700
@@ -39,6 +39,27 @@ _BAND_SLOTS = (0, 1, 2, 0, 1, 2, 0, 1, 2, 0)
 _BUILDING_ADDRESS = re.compile(
     r"^(.+?(?:대로|로|길))\s+((?:지하\s+)?[0-9]+(?:\s*-\s*[0-9]+)?)(?=$|[\s,(])"
 )
+
+
+class PlaceLookupError(ValueError):
+    def __init__(self, error: SourceError, items: list[FacilityItem] | None = None) -> None:
+        super().__init__(error.message)
+        self.error = error
+        self.items = items or []
+
+
+def _quota_error(*, upstream: bool = False) -> PlaceLookupError:
+    message = "카카오 장소 요청이 일시적으로 제한됐어요." if upstream else "카카오 장소 조회 한도를 다 썼어요."
+    return PlaceLookupError(SourceError(
+        code="SOURCE_RETRY_DELAYED", message=message, retryable=upstream,
+    ))
+
+
+def _source_error(*, http: bool = False) -> PlaceLookupError:
+    return PlaceLookupError(SourceError(
+        code="SOURCE_HTTP_ERROR" if http else "SOURCE_RESULT_ERROR",
+        message="카카오 장소를 조회할 수 없어요.", retryable=True,
+    ))
 
 
 def _name_key(category: FacilityCategory, value: str) -> str:
@@ -56,8 +77,11 @@ def _name_key(category: FacilityCategory, value: str) -> str:
 async def _search(
     client: httpx2.AsyncClient, url: str, key: str, quota: QuotaGuard, params: dict[str, str | int | float],
 ) -> tuple[list[Any], dict[str, Any]]:
+    global _rate_limited_until
+    if monotonic() < _rate_limited_until:
+        raise _quota_error(upstream=True)
     if not await asyncio.to_thread(quota.try_acquire, "kakao_local"):
-        raise ValueError("카카오 장소 일일 조회 한도를 사용했어요.")
+        raise _quota_error()
     try:
         with private_transport_logs():
             with measure_provider("kakao_places"):
@@ -66,9 +90,17 @@ async def _search(
         body = response.json()
         if not isinstance(body, dict) or not isinstance(body.get("documents"), list):
             raise ValueError("카카오 장소 결과 형식이 올바르지 않아요.")
-    except Exception:
-        await record_result("kakao_places", "failed")
-        raise
+    except (httpx2.HTTPError, OSError, ValueError) as exc:
+        rate_limited = isinstance(exc, httpx2.HTTPStatusError) and exc.response.status_code == 429
+        error = _quota_error(upstream=True) if rate_limited else _source_error(http=isinstance(exc, httpx2.HTTPError))
+        if rate_limited:
+            _rate_limited_until = monotonic() + _RATE_LIMIT_COOLDOWN_S
+        await record_result(
+            "kakao_places", "failed",
+            error_code=error.error.code, error_summary=error.error.message,
+            cooldown_until=datetime.now(timezone.utc) + timedelta(seconds=_RATE_LIMIT_COOLDOWN_S) if rate_limited else None,
+        )
+        raise error from None
     await record_result("kakao_places", "success")
     return body["documents"], body
 
@@ -111,7 +143,10 @@ def _nearest_match(item: FacilityItem, documents: list[Any], radius_m: int) -> F
 async def align_facilities(items: list[FacilityItem]) -> list[FacilityItem]:
     """가까운 동일 장소의 카카오 좌표만 응답에 사용한다."""
     key = os.environ.get("KAKAO_REST_API_KEY", "").strip()
-    candidates = [item for item in items if item.category in MATCH_RADII_M]
+    candidates = sorted(
+        (item for item in items if item.category in MATCH_RADII_M),
+        key=lambda item: (item.distance_m, item.facility_id),
+    )[:_ALIGNMENT_LIMIT]
     if not key or not candidates:
         return items
     try:
@@ -119,31 +154,44 @@ async def align_facilities(items: list[FacilityItem]) -> list[FacilityItem]:
     except ValueError:
         return items
 
-    semaphore = asyncio.Semaphore(_ALIGNMENT_CONCURRENCY)
-    async with httpx2.AsyncClient(timeout=2.5, trust_env=False) as client:
-        async def align(item: FacilityItem) -> FacilityItem:
-            radius_m = MATCH_RADII_M[item.category]
-            params: dict[str, str | int | float] = {
-                "query": item.name, "x": item.lng, "y": item.lat,
-                "radius": radius_m, "sort": "distance", "size": 5,
-            }
-            if item.category == "bus_stop":
-                params["query"] = f"{item.name} 버스정류장"
-            else:
-                params["category_group_code"] = FALLBACK_CODES[item.category]
-            try:
-                async with semaphore:
-                    documents, _ = await _search(client, _KEYWORD_URL, key, quota, params)
-                return _nearest_match(item, documents, radius_m)
-            except (httpx2.HTTPError, OSError, ValueError, TypeError, KeyError):
-                return item
+    async def align(item: FacilityItem) -> FacilityItem:
+        radius_m = MATCH_RADII_M[item.category]
+        params: dict[str, str | int | float] = {
+            "query": item.name, "x": item.lng, "y": item.lat,
+            "radius": radius_m, "sort": "distance", "size": 5,
+        }
+        if item.category == "bus_stop":
+            params["query"] = f"{item.name} 버스정류장"
+        else:
+            params["category_group_code"] = FALLBACK_CODES[item.category]
+        async def load_match() -> tuple[float, float, str] | None:
+            async with httpx2.AsyncClient(timeout=2.5, trust_env=False) as client:
+                documents, _ = await _search(client, _KEYWORD_URL, key, quota, params)
+            match = _nearest_match(item, documents, radius_m)
+            if match is item:
+                return None
+            return match.lat, match.lng, match.extra["kakao_place_id"]
 
-        tasks = [asyncio.create_task(align(item)) for item in candidates]
         try:
-            async with asyncio.timeout(_ALIGNMENT_TIMEOUT_S):
-                await asyncio.gather(*tasks)
-        except TimeoutError:
-            pass  # 제한 시간 안에 끝난 보정 좌표는 응답에 사용한다.
+            match = await _PLACE_CACHE.cached(
+                "kakao_alignment", repr((item.category, params)), _PLACE_TTL_S, load_match,
+            )
+        except (httpx2.HTTPError, OSError, ValueError, TypeError, KeyError):
+            return item
+        if match is None:
+            return item
+        lat, lng, place_id = match
+        return item.model_copy(update={
+            "lat": lat, "lng": lng,
+            "extra": {**item.extra, "coordinate_source": "kakao_local", "kakao_place_id": place_id},
+        })
+
+    tasks = [asyncio.create_task(align(item)) for item in candidates]
+    try:
+        async with asyncio.timeout(_ALIGNMENT_TIMEOUT_S):
+            await asyncio.gather(*tasks)
+    except TimeoutError:
+        pass  # 제한 시간 안에 끝난 보정 좌표는 응답에 사용한다.
 
     matches = {}
     for original, task in zip(candidates, tasks, strict=True):
@@ -243,6 +291,8 @@ async def _search_diverse_places(
             queries.append((lat + offset, (upper - lower + 1) // 2))
 
     async with httpx2.AsyncClient(timeout=_SEARCH_TIMEOUT_S, trust_env=False) as client:
+        errors: list[PlaceLookupError] = []
+
         async def fetch(center: float, radius: int, page: int = 1) -> tuple[list[Any], bool] | None:
             try:
                 async with asyncio.timeout_at(deadline):
@@ -252,7 +302,11 @@ async def _search_diverse_places(
                     })
                 meta = body.get("meta")
                 return documents, isinstance(meta, dict) and meta.get("is_end") is False
+            except PlaceLookupError as exc:
+                errors.append(exc)
+                return None
             except (TimeoutError, httpx2.HTTPError, OSError, ValueError, TypeError, KeyError):
+                errors.append(_source_error())
                 return None
 
         pages = await asyncio.gather(*(fetch(center, radius) for center, radius in queries))
@@ -272,8 +326,9 @@ async def _search_diverse_places(
                 candidates.extend(_place_candidates(extra[0], category, lat, lng, radius_m))
                 selected, _ = _distribute_places(candidates, limit)
 
-    if not selected and any(result is None for result in pages):
-        raise ValueError("카카오 장소를 조회할 수 없어요.")
+    if errors:
+        error = next((error for error in errors if error.error.code == "SOURCE_RETRY_DELAYED"), errors[0])
+        raise PlaceLookupError(error.error, selected)
     return selected
 
 
@@ -298,21 +353,26 @@ async def _search_fallback_places(
 async def nearby_places(
     category: FacilityCategory, lat: float, lng: float, radius_m: int, limit: int,
     *, festival_id: str | None = None,
-) -> list[FacilityItem] | None:
+) -> list[FacilityItem]:
     key = os.environ.get("KAKAO_REST_API_KEY", "").strip()
     if not key:
-        return None
+        raise PlaceLookupError(SourceError(
+            code="SOURCE_NOT_CONFIGURED", message="카카오 장소 검색을 사용할 수 없어요.", retryable=False,
+        ))
     try:
-        if category in _CODES:
-            target = repr((festival_id, category, lat, lng, radius_m, limit))
-            items = await _PLACE_CACHE.cached(
-                "kakao_local", target, _PLACE_TTL_S,
-                lambda: _search_diverse_places(category, lat, lng, radius_m, limit, key),
-            )
-        else:
-            items = await _search_fallback_places(category, lat, lng, radius_m, limit, key)
+        search = _search_diverse_places if category in _CODES else _search_fallback_places
+        target = repr((festival_id, category, lat, lng, radius_m, limit))
+        items = await _PLACE_CACHE.cached(
+            "kakao_local", target, _PLACE_TTL_S, lambda: search(category, lat, lng, radius_m, limit, key),
+        )
+    except PlaceLookupError as exc:
+        if not exc.items:
+            raise
+        raise PlaceLookupError(exc.error, [
+            item.model_copy(update={"distance_m": round(item.distance_m, 1)}) for item in exc.items
+        ]) from None
     except (TimeoutError, httpx2.HTTPError, OSError, ValueError, TypeError, KeyError):
-        return None
+        raise _source_error() from None
     return [item.model_copy(deep=True, update={"distance_m": round(item.distance_m, 1)}) for item in items]
 
 async def search_meeting_places(query: str) -> list[MeetingPlace]:

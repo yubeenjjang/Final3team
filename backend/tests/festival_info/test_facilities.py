@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.schemas.festival_info import FacilityItem
+from api.schemas.festival_info import FacilityItem, SourceError
 from api.services import facilities
 
 URL = "/api/v1/festivals/fst_000001/facilities"
@@ -38,9 +38,10 @@ def test_facility_validation_and_unverified(monkeypatch):
         assert client.get(URL, params={"radius_m": 99}).status_code == 422
         assert client.get(URL, params={"limit_per_category": 51}).status_code == 422
         body = client.get(URL, params={"categories": "parking,accommodation"}).json()
-    assert body["categories_status"] == {"parking": "unverified", "accommodation": "unverified"}
+    assert body["categories_status"] == {"parking": "ok", "accommodation": "ok"}
     assert body["items"] == []
-    assert body["status"] == "unverified"
+    assert body["status"] == "ok"
+    assert body["error"] is None
 
 
 def _kakao_item(category, facility_id):
@@ -59,7 +60,7 @@ def test_kakao_fallback_only_for_empty_subway_parking_hospital(monkeypatch):
     ]))
     calls = []
 
-    async def fake_places(category, lat, lng, radius_m, limit):
+    async def fake_places(category, lat, lng, radius_m, limit, *, festival_id):
         calls.append(category)
         return [_kakao_item(category, f"{category}_1")]
 
@@ -75,18 +76,25 @@ def test_kakao_fallback_only_for_empty_subway_parking_hospital(monkeypatch):
     assert any("카카오" in notice for notice in body["notices"])
 
 
-def test_kakao_fallback_failure_keeps_unverified(monkeypatch):
+@pytest.mark.parametrize("code", ["SOURCE_RETRY_DELAYED", "SOURCE_HTTP_ERROR"])
+def test_kakao_fallback_failure_preserves_other_categories(monkeypatch, code):
     monkeypatch.setenv("FACILITIES_PROVIDER", "real")
     monkeypatch.delenv("FESTIVAL_DATA", raising=False)
-    monkeypatch.setattr(facilities, "nearby_facility_items", AsyncMock(return_value=[]))
-    monkeypatch.setattr(facilities.kakao_places, "nearby_places", AsyncMock(return_value=None))
+    parking = _kakao_item("parking", "parking")
+    monkeypatch.setattr(facilities, "nearby_facility_items", AsyncMock(return_value=[parking]))
+    monkeypatch.setattr(facilities.kakao_places, "align_facilities", AsyncMock(return_value=[parking]))
+    error = SourceError(code=code, message="공급원 조회 실패", retryable=False)
+    monkeypatch.setattr(facilities.kakao_places, "nearby_places", AsyncMock(
+        side_effect=facilities.kakao_places.PlaceLookupError(error),
+    ))
     with TestClient(app) as client:
-        response = client.get(URL, params={"categories": "subway_station,parking,hospital"})
+        response = client.get(URL, params={"categories": "subway_station,parking,locker"})
     assert response.status_code == 200
     body = response.json()
-    assert body["categories_status"] == {"subway_station": "unverified", "parking": "unverified", "hospital": "unverified"}
-    assert body["status"] == "unverified"
-    assert body["items"] == []
+    assert body["categories_status"] == {"subway_station": "unavailable", "parking": "ok", "locker": "unsupported"}
+    assert body["status"] == "unavailable"
+    assert body["error"]["code"] == code
+    assert [item["facility_id"] for item in body["items"]] == ["kakao:parking"]
 
 
 def test_kakao_fallback_not_called_in_mock_mode(monkeypatch):
