@@ -2405,8 +2405,9 @@ BFCL 30문항의 채점에는 API 설계서 최신판을 적용한다([기록 4-
 |---|---|---|---|
 | `type`·`station_id`·`name`·`lat`·`lng`·`distance_m` | — | A08 위치 | 역·정류장 |
 | `status` | string | — | 역·정류장마다 `ok`·`unsupported`(서울 밖 지하철)·`unavailable` |
-| `arrivals[].line` | string | 지하철 `subwayId`·`trainLineNm` / 서울 버스 `rtNm` / TAGO `routeno` | 노선 |
+| `arrivals[].line` | string | 지하철 `subwayId` / 서울 버스 `rtNm` / TAGO `routeno` | 지하철은 노선 이름(예를 들어 `5호선`, `GTX-A`), 등록되지 않은 코드는 `지하철`. 버스는 공급원의 노선 번호 그대로. |
 | `arrivals[].direction` | string | 지하철 `updnLine` | 상·하행 |
+| `arrivals[].heading` | string 또는 null | 지하철 `trainLineNm` | 앞뒤 공백만 제거한 방면 문구(예를 들어 `방화행 - 서대문방면`). 버스는 null이며 지하철도 값이 없거나 공백뿐이면 null |
 | `arrivals[].eta_s` | int | 지하철 `barvlDt` / TAGO `arrtime` / 서울 버스는 `arrmsg1` 문구에서 계산(못 하면 null) | 도착까지 초 |
 | `arrivals[].message` | string | 지하철 `arvlMsg2` / 서울 버스 `arrmsg1` | 공급원 문구 그대로 |
 | `arrivals[].remaining_stops` | int | TAGO `arrprevstationcnt` | 남은 정류장 |
