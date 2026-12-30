@@ -63,6 +63,25 @@ describe("F7 festival detail", () => {
     globalThis.fetch = originalFetch;
   });
 
+  it.each([
+    ["unavailable", "지금은 주변 시설 정보를 불러올 수 없어요."],
+    ["unverified", "아직 주변 화장실 정보를 확인하지 못했어요."],
+    ["ok", "주변 화장실 정보가 없어요."],
+  ])("shows the correct empty facility message for %s", async (status, message) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/festivals/fst_000001")) return Response.json(buildDetailResponse());
+      if (url.includes("/facilities")) {
+        return Response.json({ items: [], status: "ok", categories_status: { toilet: status } });
+      }
+      return Response.json({ items: [], areas: [] });
+    }) as typeof fetch;
+
+    render(<FestivalDetailView festivalId="fst_000001" />);
+    fireEvent.click(await screen.findByRole("button", { name: "주변 화장실 정보 보기" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
   it("F7 renders a landscape detail image, chips, nearby icons, map fallback, and return route banner", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

@@ -139,14 +139,13 @@ export function RecommendationsView() {
           }}
         >
           {items.map((item) => (
-            <article key={item.festival_id} className="relative h-[500px] w-[310px] shrink-0 snap-center overflow-hidden rounded-[28px] border-[3px] border-surface bg-screen-dark shadow-xl">
-              <div className="absolute inset-0">
+            <article key={item.festival_id} className="flex w-[min(310px,calc(100vw-72px))] shrink-0 snap-center flex-col overflow-hidden rounded-[28px] border-[3px] border-surface bg-screen-dark shadow-xl">
+              <div className="recommendation-poster relative aspect-square w-full">
                 {item.image_url || item.thumbnail_url ? <RecommendationImage key={item.image_url || item.thumbnail_url} src={(item.image_url || item.thumbnail_url)!} /> : <FestivalImagePlaceholder />}
               </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-screen-dark via-transparent to-transparent" />
-              <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-chip bg-brand px-4 py-2 text-sm font-extrabold"><UsersRound className="h-5 w-5" aria-hidden="true" /> 취향 맞춤 추천</span>
-              <div className="absolute inset-x-0 bottom-0 p-5">
-                <h2 className="text-[28px] font-black leading-tight">{item.name}</h2>
+              <div className="flex flex-1 flex-col p-5">
+                <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-chip bg-brand px-3 py-1.5 text-xs font-extrabold"><UsersRound className="h-4 w-4" aria-hidden="true" /> 취향 맞춤 추천</span>
+                <h2 className="text-2xl font-black leading-tight">{item.name}</h2>
                 {(item.image_url || item.thumbnail_url) && item.image_credit?.trim() && <p className="mt-2 text-xs text-surface/80">사진 출처: {item.image_credit}</p>}
                 <p className="mt-3 flex items-center gap-2 text-sm"><CalendarDays className="h-5 w-5" aria-hidden="true" /> {formatFestivalPeriod(item.start_date, item.end_date)}</p>
                 <p className="mt-1 flex items-center gap-2 text-sm"><MapPin className="h-5 w-5" aria-hidden="true" /> {getRegionLabel(item.region_code)}</p>

@@ -140,6 +140,18 @@ select {
   }
 }
 
+@media (max-width: 767px) {
+  .assistant-launcher-in-flow {
+    position: static;
+    align-self: flex-end;
+    margin: 0 max(var(--space-4), var(--safe-area-right)) calc(var(--space-4) + var(--safe-area-bottom)) 0;
+  }
+
+  .assistant-launcher-above-nav {
+    margin-bottom: calc(var(--app-bottom-nav-height) + var(--space-4) + var(--safe-area-bottom));
+  }
+}
+
 @media (max-width: 390px) {
   .app-shell-frame {
     box-shadow: none;
@@ -207,12 +219,13 @@ select {
   transition: filter 150ms ease, transform 150ms ease;
 }
 
-/* 축제 이미지는 원본 비율을 유지하면서 영역을 채웁니다. */
-.festival-card-image {
+/* 축제 포스터는 잘라내지 않고 전체를 표시합니다. */
+.festival-card-image,
+.recommendation-poster img {
   width: 100% !important;
   height: 100% !important;
-  object-fit: cover !important;
-  object-position: 50% 8% !important;
+  object-fit: contain !important;
+  object-position: center !important;
 }
 
 .leaflet-container .festival-map-area:focus {

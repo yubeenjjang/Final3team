@@ -18,7 +18,6 @@ import { rememberAssistantRouteLabels } from "./assistantRouteLabels";
 import { ReturnRouteResults, RouteNotices } from "./ReturnRouteResults";
 import { clearAssistantReturn, createRouteRequestId, readAssistantReturn, RETURN_ROUTE_RESET_EVENT } from "./returnRouteNavigation";
 
-const DEFAULT_RETURN_FESTIVAL_ID = "fst_01M835BMB1QD1DFYQEN3GR8FVK";
 
 type ViewState =
   | { kind: "input" }
@@ -167,9 +166,8 @@ export function ReturnRouteView({
   initialDirection?: RouteDirection;
   assistantRequestId?: string;
 }) {
-  const initialFestivalId = festivalId ?? (routeId ? undefined : DEFAULT_RETURN_FESTIVAL_ID);
   const [festival, setFestival] = useState<SelectedFestival | null>(null);
-  const [festivalLoading, setFestivalLoading] = useState(Boolean(initialFestivalId));
+  const [festivalLoading, setFestivalLoading] = useState(Boolean(festivalId));
   const [festivalError, setFestivalError] = useState<string | null>(null);
   const [inputs, setInputs] = useState<RouteInputs>({ originType: "festival", customOriginText: "", originText: "", destination: "" });
   const [direction, setDirection] = useState<RouteDirection>(initialDirection ?? (routeId ? "return" : "visit"));
@@ -185,7 +183,7 @@ export function ReturnRouteView({
   const canPrefillFromChat = !routeId && !assistantRequestId && initialDirection === "return";
 
   useEffect(() => {
-    if (!initialFestivalId) return;
+    if (!festivalId && !canPrefillFromChat) return;
 
     const controller = new AbortController();
     festivalRequest.current = controller;
@@ -210,16 +208,14 @@ export function ReturnRouteView({
         if (destination) {
           setInputs((previous) => ({ ...previous, destination, originText: destination }));
         }
-        const id = destination ? festivalId : initialFestivalId;
-        if (id) loadFestival(id);
-        else setFestivalLoading(false);
+        if (festivalId) loadFestival(festivalId);
       });
-    } else {
-      loadFestival(initialFestivalId);
+    } else if (festivalId) {
+      loadFestival(festivalId);
     }
 
     return () => controller.abort();
-  }, [canPrefillFromChat, festivalId, initialFestivalId]);
+  }, [canPrefillFromChat, festivalId]);
 
   const routeAccess = useRef<RouteAccess | undefined>(undefined);
 

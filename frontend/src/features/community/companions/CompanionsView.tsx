@@ -544,6 +544,8 @@ export function CompanionsView({
       return true;
     })
     .sort((a, b) => {
+      const openFirst = Number(b.status === "open") - Number(a.status === "open");
+      if (openFirst !== 0) return openFirst;
       if (sortFilter === "meet_soon") {
         return new Date(a.meet_at).getTime() - new Date(b.meet_at).getTime();
       }

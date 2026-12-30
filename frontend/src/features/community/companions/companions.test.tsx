@@ -340,7 +340,7 @@ describe("Companions screens", () => {
         }
         if (status === null) {
           return Response.json({
-            items: [sampleFeedPost, fullPost],
+            items: [fullPost, sampleFeedPost],
             total: 2,
             page: 1,
             page_size: 50,
@@ -362,7 +362,9 @@ describe("Companions screens", () => {
     await waitFor(() => {
       expect(screen.getByText("정원이 마감된 동행 글")).toBeInTheDocument();
     });
-    expect(screen.getByText("불꽃놀이 같이 보고 사진 찍어요!")).toBeInTheDocument();
+    const recruiting = screen.getByText("불꽃놀이 같이 보고 사진 찍어요!");
+    const closed = screen.getByText("정원이 마감된 동행 글");
+    expect(recruiting.compareDocumentPosition(closed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("falls back to festival post lists when the global feed endpoint is unavailable", async () => {

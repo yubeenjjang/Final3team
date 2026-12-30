@@ -58,16 +58,14 @@ export function FestivalCard({
             <FestivalImagePlaceholder />
           )}
 
+        </div>
+        <div className="space-y-1 py-2 pl-2.5 pr-12 text-ink">
+          <h2 className="truncate text-xs font-black leading-tight">{item.name}</h2>
           {badge ? (
-            <span className="absolute left-2 top-2 rounded-chip bg-brand px-2.5 py-1 text-[11px] font-extrabold text-surface shadow-sm">
+            <span className="inline-flex rounded-chip bg-brand-soft px-2 py-0.5 text-[10px] font-extrabold text-ink">
               {badge}
             </span>
           ) : null}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/70 via-ink/25 to-transparent px-2.5 pb-2 pt-5 text-surface">
-            <h2 className="truncate text-[12px] font-black leading-tight">{item.name}</h2>
-          </div>
-        </div>
-        <div className="space-y-1 px-2.5 py-2 text-ink">
           <div className="flex items-center gap-1 text-[9px] font-semibold">
             <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="truncate">{period}</span>
@@ -76,12 +74,15 @@ export function FestivalCard({
             <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="truncate">{locationText}</span>
           </div>
+          {imageSrc && item.image_credit?.trim() ? (
+            <p className="break-words text-[10px] text-muted">사진 출처: {item.image_credit.trim()}</p>
+          ) : null}
         </div>
       </Link>
       <FavoriteButton
         festivalId={item.festival_id}
         appearance="icon"
-        className="absolute right-0 top-0 z-10"
+        className="absolute bottom-0 right-0 z-10 [&_svg]:stroke-ink"
       />
     </div>
   );

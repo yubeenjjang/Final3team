@@ -11,6 +11,10 @@ export function AssistantLauncher() {
     return null;
   }
 
+  const isCompanions = /^\/companions(\/|$)/.test(pathname);
+  const hasCompetingActions =
+    pathname === "/recommendations" || /^\/onboarding(\/|$)/.test(pathname) || isCompanions;
+
   const festivalId = pathname.match(
     /^\/festivals\/(fst_[A-Za-z0-9]+)\/?$/
   )?.[1];
@@ -23,7 +27,7 @@ export function AssistantLauncher() {
     <Link
       href={assistantHref}
       aria-label="AI 챗봇 열기"
-      className="assistant-launcher group fixed z-40 grid h-14 w-14 place-items-center rounded-full border-2 border-surface bg-ink text-surface shadow-[0_10px_28px_rgba(52,53,54,0.32)] transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/35"
+      className={`assistant-launcher ${hasCompetingActions ? "assistant-launcher-in-flow" : ""} ${isCompanions ? "assistant-launcher-above-nav" : ""} group fixed z-40 grid h-14 w-14 place-items-center rounded-full border-2 border-surface bg-ink text-surface shadow-[0_10px_28px_rgba(52,53,54,0.32)] transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/35`}
     >
       <Bot className="h-7 w-7" strokeWidth={2.2} aria-hidden="true" />
       <Sparkles
