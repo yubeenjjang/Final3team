@@ -87,6 +87,12 @@ IS_ADMIN_FESTIVAL_SOURCE_SQL = str(
 )
 
 
+async def public_festival_names() -> list[tuple[str, str]]:
+    async with user_db_session(user_id=None) as db:
+        result = await db.execute(select(_F.festival_id, _F.title).where(*_PUBLIC))
+        return [(festival_id, title) for festival_id, title in result]
+
+
 def _event_status(today: date) -> ColumnElement[str]:
     return case(
         (_F.event_status == "cancelled", "cancelled"),

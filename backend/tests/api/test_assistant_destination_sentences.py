@@ -14,7 +14,7 @@ from redis import Redis
 
 from agents.conversation_memory import ConversationMemory
 from agents.roles.supervisor import SupervisorAgent
-from agents.user_handoff import classify_a06_message, prepare_user_handoff
+from agents.user_handoff import classify_a06_message, departure_festival_name, prepare_user_handoff
 from api.mocks.store import assistant_runs
 from api.schemas.assistant import AssistantRequest
 from api.services import mock_assistant
@@ -592,6 +592,71 @@ UNREAD_SENTENCES = {
 MEMORY = ConversationMemory(festival_id="fst_000001")
 
 
+@pytest.mark.parametrize(("prefix", "departure"), [
+    ("거기서", None), ("거기에서", None), ("여기에서", None),
+    ("그곳에서", None), ("이곳에서", None), ("거기 끝나고", None),
+    ("그럼", None), ("그럼 거기서", None), ("근데", None),
+    ("근데 거기서", None), ("아 그리고", None),
+    ("그 축제에서", None), ("이 축제에서", None), ("저 축제에서", None),
+    ("아까 그 축제에서", None), ("그 축제 끝나고", None), ("이 축제 끝나고", None),
+    ("저 축제 끝나고", None), ("아까 그 축제 끝나고", None),
+    ("축제장에서", None),
+    ("해운대 빛축제에서", "해운대 빛"), ("서울빛초롱축제에서", "서울빛초롱"),
+    ("그럼 해운대 빛축제에서", "해운대 빛"),
+    ("페스티벌에서", None), ("부산 재즈 페스티벌에서", "부산 재즈"),
+])
+def test_followup_departure_and_destination(prefix, departure):
+    assert_followup_route(f"{prefix} 서울역까지 어떻게 가?", departure)
+
+
+@pytest.mark.parametrize("message", [
+    "거기서 서울역까지는 어떻게 가?",
+    "그곳에서 서울역으로 가는 길 알려줘",
+    "거기서 서울역 가는 막차 언제야?",
+])
+def test_followup_preserves_travel_endings(message):
+    assert_followup_route(message, None)
+
+
+def assert_followup_route(message, departure):
+    original = AssistantRequest(request_id="followup-destination", message=message)
+    result = with_inferred_destination(original)
+
+    assert result.context.destination is not None
+    assert result.context.destination.query == "서울역"
+    assert "서울역" not in result.message and "목적지" in result.message
+    assert classify_a06_message(result.message) == "supervisor"
+    assert prepare_user_handoff(result.message, MEMORY).intent == "route"
+    assert departure_festival_name(result.message) == departure
+    return result
+
+
+@pytest.mark.parametrize(("message", "lane", "intent"), [
+    ("거기서 뭐 먹어?", "festival", None),
+    ("거기서 사진 찍기 좋은 곳은?", "festival", None),
+    ("거기 날씨 어때?", "festival", None),
+    ("그럼 입장료는?", "festival", None),
+    ("거기서 화장실 어디야?", "festival", None),
+    ("거기에서 언제까지 해?", "festival", None),
+    ("해운대 빛축제에서 뭐 먹어?", "supervisor", "search"),
+    ("해운대 빛축제에서 사람 많아?", "supervisor", "crowd"),
+    ("서울역에서 축제장까지 어떻게 가?", "supervisor", "search"),
+    ("강남역에서 서울역까지 어떻게 가?", "festival", None),
+    ("거기서 강남역 들렀다가 서울역까지 어떻게 가?", "festival", None),
+    ("거기서 서울역까지 얼마나 걸려?", "festival", None),
+    ("거기서 서울역까지 택시비 얼마야?", "festival", None),
+    ("거기서 서울역까지 버스 있어?", "festival", None),
+])
+def test_followup_preserves_other_questions(message, lane, intent):
+    original = AssistantRequest(request_id="followup-unchanged", message=message)
+    result = with_inferred_destination(original)
+
+    assert result is original
+    assert classify_a06_message(result.message) == lane
+    handoff = prepare_user_handoff(result.message, MEMORY) if lane == "supervisor" else None
+    assert (handoff.intent if handoff else None) == intent
+
+
 def observe(message):
     original = AssistantRequest(request_id="sentence-corpus", message=message)
     result = with_inferred_destination(original)
@@ -608,6 +673,108 @@ def observe(message):
         assert guidance.answer == "돌아갈 목적지를 알려주세요. '서울역까지'처럼 적어 주세요."
         return "안내", None
     return "그대로", None
+
+
+@pytest.mark.parametrize("message", [
+    "거기 언제까지?",
+    "거기서 언제까지?",
+    "그럼 언제까지?",
+    "거기 몇시까지?",
+    "거기 일요일까지?",
+    "그럼 내일까지?",
+    "그럼 이번 주말까지?",
+    "그럼 12월 31일까지?",
+    *(f"그럼 {hour}시까지?" for hour in (
+        "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열", "열한", "열두",
+    )),
+    "그럼 열두 시까지?",
+    "언제까지?",
+    "내일까지?",
+    "그럼 종로는?",
+    "그럼 이번주까지?",
+    "그럼 다음주까지?",
+    "거기서 저녁까지?",
+    "거기에서 강남까지?",
+    "여기에서 강남까지?",
+    "그곳에서 강남까지?",
+    "이곳에서 강남까지?",
+    "거기 끝나고 강남까지?",
+    "근데 강남까지?",
+    "아 그리고 강남까지?",
+    "해운대 빛축제에서 저녁까지?",
+    "그럼 거기는 어떻게 가?",
+    "근데 여기는 어떻게 가?",
+    "그럼 거긴 어떻게 가?",
+    "거기 포토존 어떻게 가?",
+    "여기 포토존 어떻게 가?",
+    "축제장 포토존 어떻게 가?",
+    "거기 서울역까지 어떻게 가?",
+    "여기 서울역까지 어떻게 가?",
+    "축제장 서울역까지 어떻게 가?",
+])
+def test_followup_without_destination_stays_unchanged(message):
+    assert observe(message) == ("그대로", None)
+
+
+@pytest.mark.parametrize(("message", "outcome"), [
+    ("그럼 쉽게 가는 길 알려줘", "안내"),
+    ("거기서 편하게 가는 방법 알려줘", "그대로"),
+    ("근데 늦으면 어떻게 가?", "그대로"),
+    ("그럼 다시 길 알려줘", "그대로"),
+    ("그럼 새벽에 어떻게 가?", "그대로"),
+    ("근데 평일에는 어떻게 가?", "그대로"),
+    ("그럼 자가용으로 어떻게 가?", "그대로"),
+    ("거기서 셔틀로 어떻게 가?", "그대로"),
+    ("거기서 비행기로 어떻게 가?", "그대로"),
+    ("거기서 강남으로 가는 길 알려줘", "안내"),
+    ("거기서 지하철역까지 어떻게 가?", "그대로"),
+    ("거기서 전철역까지 어떻게 가?", "그대로"),
+    ("거기서 기차역까지 어떻게 가?", "그대로"),
+    ("거기서 버스정류장까지 어떻게 가?", "그대로"),
+    ("거기서 정류장까지 어떻게 가?", "그대로"),
+    ("거기서 포토존 어떻게 가?", "그대로"),
+    ("그럼 종로 가는 길 알려줘", "안내"),
+])
+def test_followup_without_specific_destination_preserves_main_behavior(message, outcome):
+    assert observe(message) == (outcome, None)
+
+
+@pytest.mark.parametrize(("message", "place"), [
+    ("거기서 서울역까지는?", "서울역"),
+    ("서울역으로는?", "서울역"),
+    ("강남으로는?", "강남"),
+    ("그럼 서울역으로는?", "서울역"),
+    ("거기서 강남까지 어떻게 가?", "강남"),
+    ("거기서 서울역으로 가는 길 알려줘", "서울역"),
+    ("그럼 판교역 가는 길 알려줘", "판교역"),
+    ("거기서 대구역까지 어떻게 가?", "대구역"),
+    ("그럼 울산공항까지?", "울산공항"),
+    ("근데 문정동까지?", "문정동"),
+    ("해운대 빛축제에서 서울역까지?", "서울역"),
+    ("종로까지 어떻게 가?", "종로"),
+    ("강남으로 가는 길", "강남"),
+    ("강남역은 어떻게 가?", "강남역"),
+    ("거기서 강남역은 어떻게 가?", "강남역"),
+    ("그럼 강남역은 어떻게 가?", "강남역"),
+    ("그 축제 끝났는데 서울역으로 가는 길", "서울역"),
+])
+def test_destination_followup_with_route_context(message, place):
+    assert observe(message) == ("읽음", place)
+
+
+def test_followup_with_named_festival_and_station_without_particle():
+    assert_followup_route("해운대 빛축제에서 서울역 가는 길 알려줘", "해운대 빛")
+
+
+@pytest.mark.parametrize(("message", "departure", "redacted_prefix"), [
+    ("방금 축제 끝났는데 서울역으로 가는 길 알려줘", None, "방금 축제 끝났는데 "),
+    ("이번 축제 다 봤는데 서울역까지 어떻게 가?", None, "이번 축제 다 봤는데 "),
+    ("아까 축제 끝났는데 서울역으로 가는 길 알려줘", None, "아까 축제 끝났는데 "),
+    ("방금 그 축제 끝나고 서울역까지 어떻게 가?", None, "축제 끝나고 "),
+])
+def test_referenced_departure_uses_remembered_festival(message, departure, redacted_prefix):
+    result = assert_followup_route(message, departure)
+    assert result.message.startswith(redacted_prefix)
 
 
 @pytest.mark.parametrize(("message", "station"), [
@@ -830,12 +997,16 @@ def test_destination_expanded_route_forms(message, place):
 
 
 def test_long_input_matching_stays_fast():
+    station_clause = " 서울역으로 가는 길 알려줘"
     samples = [
         ("이제 슬슬 " * 100)[:500],
         ("서울역 가는 길에 " * 60)[:500],
         ("곧장 이제 빨리 " * 60)[:500],
         "사당역으로 " + "제일 빨리 " * 80 + "안 갈래",
         ("을지로3가역까지 " * 60)[:500],
+        ("그럼 " * 167)[:500],
+        ("거기서 " * 125)[:500],
+        "가" * (500 - len(station_clause)) + station_clause,
     ]
     requests = [AssistantRequest(request_id="long-check", message=text[:500]) for text in samples]
     max_ms = 0.0

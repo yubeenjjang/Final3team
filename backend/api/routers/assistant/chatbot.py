@@ -57,12 +57,13 @@ async def submit_run(
     body = await request.json()
     submit = queue.enqueue if assistant.uses_assistant_db() else mock_assistant.create_run
     command = assistant_destination.with_inferred_destination(run)
+    command = await assistant_destination.with_catalog_departure(run, command)
     result = await run_in_threadpool(submit, command, body, access)
     if session_created:
         response.set_cookie(
             assistant.ANONYMOUS_COOKIE, access.session, httponly=True, secure=request.url.scheme == "https",
             samesite="lax", max_age=int(assistant.TOKEN_TTL.total_seconds()), path="/api/v1/assistant",
         )
-    # Same authorized body on replay yields the same inference without storing it.
+    # Replay recomputes inference using the current catalog.
     inferred = command.context.destination if run.context.destination is None else None
     return {**result, "inferred_destination": inferred.query if inferred else None}

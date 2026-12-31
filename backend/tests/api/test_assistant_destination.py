@@ -6,7 +6,7 @@ import pytest
 from redis import Redis
 
 from agents.conversation_memory import ConversationMemory
-from agents.user_handoff import classify_a06_message, prepare_user_handoff
+from agents.user_handoff import classify_a06_message, departure_festival_name, prepare_user_handoff
 from api.schemas.assistant import AssistantRequest
 from api.mocks.store import assistant_runs
 from api.services.assistant_destination import destination_key, with_inferred_destination
@@ -145,6 +145,27 @@ def test_route_preference_survives_destination_redaction():
     result = with_inferred_destination(original)
     assert result.context.destination.query == '서울역'
     assert prepare_user_handoff(result.message, ConversationMemory()).route_preference == 'less_crowded'
+
+
+@pytest.mark.parametrize(('message', 'departure'), [
+    ('그럼 해운대 빛축제 끝나고 서울역으로 덜 붐비는 길로 가는 길 알려줘', '그럼 해운대 빛'),
+    ('근데 해운대 빛축제 끝나고 서울역으로 덜 붐비는 길로 가는 길 알려줘', '근데 해운대 빛'),
+    ('그럼, 해운대 빛축제 끝나고 서울역으로 덜 붐비는 길로 가는 길 알려줘', '해운대 빛'),
+    ('근데, 해운대 빛축제 끝나고 서울역으로 덜 붐비는 길로 가는 길 알려줘', '해운대 빛'),
+    ('근데 해운대 빛축제에서 덜 붐비는 길로 서울역까지 어떻게 가?', '해운대 빛'),
+    ('덜 붐비는 길로 해운대 빛축제에서 서울역까지 어떻게 가?', '해운대 빛'),
+])
+def test_named_departure_keeps_route_preference(message, departure):
+    result = with_inferred_destination(AssistantRequest(request_id='named-departure', message=message))
+
+    assert result.context.destination is not None
+    assert result.context.destination.query == '서울역'
+    assert '서울역' not in result.message
+    assert departure_festival_name(result.message) == departure
+    assert classify_a06_message(result.message) == 'supervisor'
+    intent = prepare_user_handoff(result.message, ConversationMemory(festival_id='fst_000001'))
+    assert intent.intent == 'route'
+    assert intent.route_preference == 'less_crowded'
 
 
 # The station matcher on main searched inside questions already classified as return routes.

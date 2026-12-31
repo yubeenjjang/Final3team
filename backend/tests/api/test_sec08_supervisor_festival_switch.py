@@ -13,13 +13,15 @@ from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from redis import Redis
 
 from api.jobs import assistant_runner
 from api.jobs.assistant_runner import RunInput
-from api.mocks.store import route_requests
+from api.mocks.store import assistant_runs, route_requests
 from api.schemas.assistant import AssistantRequest
+from api.services.assistant_destination import load_destination
 
-from .test_assistant_internal_route import _start_memory_run
+from .test_assistant_internal_route import FakeRedis, QUERY, _start_memory_run
 
 TOKEN = "test-sec08-internal-credential"
 DESTINATION = {"query": "시험용 목적지"}
@@ -108,3 +110,76 @@ def test_sec08_switch_festival_rejects_unverified_and_allows_verified(client, mo
         assert r["selected"] == "current", (name, r)
     ok = results["2_verified_switch"]
     assert ok["a04_posts"] == [other["festival_id"]] and ok["a04_created"] == 1 and ok["selected"] == "other", ok
+
+
+@pytest.mark.parametrize(("case", "question"), [
+    ("named", "{festival}에서 강남역으로 가는 길 알려줘"),
+    ("unverified", "{festival}에서 강남역으로 가는 길 알려줘"),
+    ("remembered", "거기서 강남역까지는 어떻게 가?"),
+    ("remembered", "방금 축제 끝났는데 강남역으로 가는 길 알려줘"),
+])
+def test_sec08_followup_departure_routes_only_from_verified_or_remembered_festival(
+    client, monkeypatch, case, question,
+):
+    monkeypatch.setenv("REDIS_URL", "redis://localhost:56396/0")
+    redis = FakeRedis()
+    monkeypatch.setattr(Redis, "from_url", lambda *_args, **_kwargs: redis)
+    items = client.get("/api/v1/festivals", params={"page_size": 50}).json()["items"]
+    by_id = {item["festival_id"]: item for item in items}
+    current_id, other_id = "fst_000001", "fst_000003"
+    other = by_id[other_id]
+    expected_name = other["name"].removesuffix("축제").removesuffix("페스티벌").strip()
+    message = question.format(festival=other["name"])
+    previous, access = _start_memory_run(client, "sec08-previous", context={"festival_id": current_id})
+    response = client.post(QUERY, headers=access, json={
+        "request_id": "sec08-followup", "conversation_id": previous["conversation_id"],
+        "message": message, "context": {"festival_id": current_id},
+    })
+    assert response.status_code == 202
+    accepted = response.json()
+    run_id = accepted["run_id"]
+    status_access = {"X-Run-Access-Token": accepted["run_access_token"]}
+    assert client.get(accepted["status_url"], headers=status_access).json()["run_status"] == "running"
+    record = assistant_runs[run_id]
+    query = record.request.model_copy(update={
+        "context": record.request.context.model_copy(update={"destination": load_destination(run_id)}),
+    })
+    posts = []
+    searches = []
+
+    def as_db(item):
+        return {**{key: value for key, value in item.items() if key != "is_mock"}, "source": "tourapi"}
+
+    def transport(request, _timeout):
+        url = urlsplit(request.full_url)
+        method = request.get_method()
+        if method == "GET" and url.path == "/api/v1/festivals":
+            name = parse_qs(url.query)["q"][0]
+            searches.append(name)
+            found = [as_db(other)] if case == "named" and name == expected_name else []
+            return 200, {}, {"items": found, "total": len(found)}
+        if method == "GET" and url.path.startswith("/api/v1/festivals/"):
+            return 200, {}, as_db(by_id[url.path.rsplit("/", 1)[1]])
+        if method == "POST" and url.path == "/api/v1/routes/return":
+            body = json.loads(request.data)
+            assert body["destination"]["query"] == "강남역"
+            posts.append(body["festival_id"])
+        response = client.request(method, url.path, headers=dict(request.header_items()), content=request.data)
+        if method == "POST" and url.path == "/api/v1/routes/return":
+            assert response.status_code == 202, response.json()
+        return response.status_code, response.headers, response.json()
+
+    before = set(route_requests)
+    runner = assistant_runner.get_supervisor_runner()
+    runner._transport = transport
+    result = runner.run(RunInput(run_id, query), Mock())
+
+    expected_posts = {"named": [other_id], "unverified": [], "remembered": [current_id]}[case]
+    assert posts == expected_posts
+    assert len(set(route_requests) - before) == len(expected_posts)
+    assert searches == ([] if case == "remembered" else [expected_name])
+    if case == "unverified":
+        assert "출발할 축제를 하나로 확인하지 못했어요" in result.answer
+        assert result.route_request_id is None
+    assert accepted["inferred_destination"] == "강남역"
+    assert "강남역" not in record.request.message
