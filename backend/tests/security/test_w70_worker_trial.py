@@ -183,7 +183,6 @@ def test_trial_history_records_all_scenarios_and_keeps_legacy_f1_key():
     from uuid import uuid4
 
     from api import worker_trial_control as control
-    from api.services.worker_recovery_trial import WorkerScenario
 
     trial_id = uuid4()
     record = control.TrialRecord(
@@ -193,8 +192,8 @@ def test_trial_history_records_all_scenarios_and_keeps_legacy_f1_key():
         ),
         expires_at=control.now() + timedelta(seconds=30),
         result={
-            "status": "completed", "released_at": control.now(), "latency_verified": True,
-            "incident_id": "inc-a21", "incident_detail": {"status_history": []},
+            "status": "completed", "released_at": control.now(), "latency_verified": False,
+            "incident_id": "inc-a21", "incident_detail": {"status_history": [], "final_mode": "normal_recovered"},
         },
     )
 
@@ -203,8 +202,22 @@ def test_trial_history_records_all_scenarios_and_keeps_legacy_f1_key():
     assert item is not None
     assert item.scenario == "DEMO_A1"
     assert item.incident_id == "inc-a21"
-    assert item.incident_detail == {"status_history": []}
+    assert item.incident_detail == {"status_history": [], "final_mode": "normal_recovered"}
     assert item.verified is True
+
+    for final_mode in ("normal_recovered", "degraded", "alternate_source", "valid_cache"):
+        record.result["incident_detail"]["final_mode"] = final_mode
+        assert control.trial_history_item(record).verified is True
+
+    record.result["status"] = "stopped"
+    assert control.trial_history_item(record).verified is False
+    record.result["status"] = "completed"
+    record.result["incident_detail"]["final_mode"] = "unresolved"
+    assert control.trial_history_item(record).verified is False
+
+    record.request.scenario = "DEMO_F1"
+    record.result["latency_verified"] = True
+    assert control.trial_history_item(record).verified is True
 
     old_item = control.WorkerTrialHistoryItem(
         trial_id=uuid4(), status="completed", flow="full", started_at=control.now(), verified=True,

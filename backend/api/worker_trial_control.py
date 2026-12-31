@@ -92,6 +92,12 @@ def trial_history_item(record: TrialRecord) -> WorkerTrialHistoryItem | None:
     if status not in {"completed", "stopped", "expired", "failed"}:
         return None
     flow = "warning" if record.request.warning_only else "sudden" if record.request.skip_warning else "full"
+    incident_detail = record.result.get("incident_detail")
+    final_mode = incident_detail.get("final_mode") if isinstance(incident_detail, dict) else None
+    verified = status == "completed" and (
+        record.result.get("latency_verified") is True
+        or final_mode in {"normal_recovered", "degraded", "alternate_source", "valid_cache"}
+    )
     return WorkerTrialHistoryItem(
         trial_id=record.trial_id,
         scenario=record.request.scenario,
@@ -100,8 +106,8 @@ def trial_history_item(record: TrialRecord) -> WorkerTrialHistoryItem | None:
         flow=flow,
         started_at=record.expires_at - timedelta(seconds=record.request.duration_s),
         released_at=record.result.get("released_at"),
-        verified=record.result.get("latency_verified") is True,
-        incident_detail=record.result.get("incident_detail"),
+        verified=verified,
+        incident_detail=incident_detail,
     )
 
 
