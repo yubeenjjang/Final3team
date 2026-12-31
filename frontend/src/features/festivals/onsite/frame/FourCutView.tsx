@@ -16,7 +16,8 @@ import { clearCuts, loadCuts, saveCut } from "./cutStore";
 import { FRAME, FRAME_THEMES, themeForFestival, type FrameTheme, type FrameThemeId } from "./frameThemes";
 import { WebcamCapture, detectCaptureMode } from "./WebcamCapture";
 
-const SLOTS = ["도착", "먹거리", "공연", "마무리"] as const;
+/** 화면에는 보이지 않고, 화면 낭독기가 칸을 구분할 때만 쓴다. */
+const SLOTS = ["첫 번째 칸", "두 번째 칸", "세 번째 칸", "네 번째 칸"] as const;
 interface Cut {
   blob: Blob;
   url: string;
@@ -212,19 +213,16 @@ function FourCut({ festivalId, festival, serverNow }: OnsiteContext & { festival
               key={name}
               type="button"
               aria-pressed={slot === target}
-              aria-label={cut ? `${name} 바꾸기` : `${name} 칸 고르기`}
+              aria-label={cut ? `${name} 바꾸기` : `${name} 고르기`}
               onClick={() => setPicked(picked === slot ? null : slot)}
               style={cellStyle(slot)}
-              className={`absolute flex flex-col items-center justify-center gap-1.5 overflow-hidden bg-surface pb-[8%] text-sm font-extrabold text-ink ${cut ? "!pb-0" : ""}`}
+              className={`absolute flex items-center justify-center overflow-hidden bg-surface pb-[8%] ${cut ? "!pb-0" : ""}`}
             >
               {cut ? (
                 // eslint-disable-next-line @next/next/no-img-element -- 기기 안에서 만든 blob URL
                 <img src={cut.url} alt={`${name} 사진`} className="h-full w-full object-cover" />
               ) : (
-                <>
-                  <Camera className="h-7 w-7 text-brand" aria-hidden="true" />
-                  {name}
-                </>
+                <Camera className="h-7 w-7 text-brand" aria-hidden="true" />
               )}
               {slot === target ? <span aria-hidden="true" className="absolute inset-0 border-4 border-brand" /> : null}
             </button>
@@ -258,7 +256,7 @@ function FourCut({ festivalId, festival, serverNow }: OnsiteContext & { festival
             className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-chip bg-ink px-4 text-lg font-extrabold text-surface"
           >
             <Camera className="h-5 w-5" aria-hidden="true" />
-            {SLOTS[target]} {cuts[target] ? "다시 찍기" : "찍기"}
+            {cuts[target] ? "다시 찍기" : "사진 찍기"}
           </button>
           <button
             type="button"
