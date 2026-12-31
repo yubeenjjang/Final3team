@@ -150,7 +150,7 @@ Ubuntu 또는 WSL2 Ubuntu에서 Docker Compose를 준비하고 저장소를 홈 
    cp .env.example .env
    ```
 
-3. 저장소 루트의 `.env`에 개발용 값을 설정합니다. 공급원·필수 변수는 [로컬 실행 가이드](Docs/RUN-LOCAL.md)에서 확인할 수 있습니다.
+3. 저장소 루트의 `.env`에 개발용 값을 설정합니다. 공급원·필수 변수는 [로컬 실행 가이드](Docs/RUN-LOCAL.md)에서 확인할 수 있습니다. (혼잡 기능용 공개 원본 데이터 25개는 [data-v2026.12.30-r4 릴리스](https://github.com/yubeenjjang/Final3team/releases/tag/data-v2026.12.30-r4)에서 받아 배치하며, 실시간 관측·경로에는 별도 외부 API 키가 필요합니다.)
 4. Docker 서비스를 실행하고 브라우저에서 `http://localhost:3000`을 엽니다.
 
    ```bash
