@@ -118,7 +118,7 @@ cp .env.example .env
 | 들어 있는 것 | 내용 |
 |---|---|
 | 스키마·마이그레이션 | **DB041 완료 스냅샷**(`db-backup-261230-1625-test.sql.gz`, 약 2.8 MB, SHA-256 `5a0becd32283b0068829d44dbca5db98d4920788a19b3a2a592f9adce78bfcfe`). `./docker/start.sh`가 자동 선택해 복원함 (회귀용 DB032 SHA-256 `32d7f8855154f5827725e95a3768e293aa9ac9ba365e7081ff7158f93afd4628`) |
-| 공공 데이터·추천 | 축제 897건, 주변 시설 20,313건, 최신 5유형·추천 태그(`festival_tags`) 4,790건, 축제 원문·출처·변경 기록 |
+| 공공 데이터·추천 | 축제 897건(DB 전체; 공개 API 조회 기준 884건 — `review_status='approved'` 및 `published_at IS NOT NULL` 조건에 해당하지 않는 미승인·비공개 13건 제외), 주변 시설 20,313건, 최신 5유형·추천 태그(`festival_tags`) 4,790건, 축제 원문·출처·변경 기록 |
 | 팀 자체 RAG 데이터 | 팀 자체 작성 승인 RAG 문서 5건·청크 85건(임베딩 85/85 포함, `approved_by=NULL`) |
 | 시험 계정 3개 | `test1@example.com`·`test2@example.com`·`test3@example.com` / 비밀번호 `Noldaga2026!` / 닉네임 시험사용자1~3 |
 | 시험 활동 | 친구(1↔2, 1↔3), 1:1 채팅(1↔2), 시험용 동행 모집글(1 작성·3 참여)과 단체 채팅, 찜 2개 |
@@ -163,6 +163,9 @@ docker compose -p nol --env-file .env -f docker/compose/compose.yaml \
 
 # 2) 로컬 모의 복구 시험 조건:
 #    - DB041 시험 계정은 모두 일반 사용자(user)이므로 별도 관리자(admin) 계정이 필요합니다.
+#      아래 명령으로 시험 계정을 admin으로 승격한 뒤 다시 로그인해 토큰을 재발급받으세요.
+docker exec -it nol-db psql -U postgres -d noldaga \
+  -c "UPDATE profiles SET role = 'admin' WHERE user_id = (SELECT user_id FROM users WHERE email = 'test1@example.com');"
 #    - .env에 APP_ENV=local, HEALING_LAB_ENABLED=true, ROUTE_PROVIDER=mock (Compose 내부 DB_HOST=db) 설정 필요.
 
 # 3) 운영 격리 F-1 제어 스택 (APP_ENV=prod + HEALING_WORKER_TRIAL_TOKEN, HEALING_TRIAL_DB_* 설정 시 활성화)
@@ -200,7 +203,7 @@ npm run dev
 | 화면 | 브라우저 http://localhost:3000 | 홈·축제 목록이 보임 |
 | API 상태 | `curl -s http://127.0.0.1:8000/api/v1/health` | `"status":"ok","db":"ok","redis":"ok"` |
 | API 문서 | http://localhost:8000/docs | Swagger 화면 |
-| 축제 데이터 | `curl -s "http://127.0.0.1:8000/api/v1/festivals?page_size=1"` | `"total": 884` (DB041 시험용 백업 기준), `"is_mock": false` |
+| 축제 데이터 | `curl -s "http://127.0.0.1:8000/api/v1/festivals?page_size=1"` | `"total": 884` (DB 전체 897건 중 미승인·비공개 13건 제외), `"is_mock": false` |
 
 ## 6. 평소 사용
 
