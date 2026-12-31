@@ -113,7 +113,7 @@ cp .env.example .env
 
 ## 3. 팀 데이터 (시험용 백업 — 따로 할 일 없음)
 
-저장소에 **개인정보를 지운 시험용 백업** `docker/backup/db-backup-YYMMDD-hhmm-test.sql`이 들어 있습니다. 처음 실행할 때 DB가 비어 있으면 이 파일로 **자동 복원**합니다.
+저장소에 **개인정보를 지운 시험용 백업** `docker/backup/db-backup-YYMMDD-hhmm-test.sql(.gz)`이 들어 있습니다. 처음 실행할 때 DB가 비어 있으면 이 파일로 **자동 복원**합니다.
 
 | 들어 있는 것 | 내용 |
 |---|---|
@@ -126,6 +126,7 @@ cp .env.example .env
 
 - 실제 회원 데이터가 든 백업(`db-backup-YYMMDD-hhmm.sql`, `-test` 없음)은 **Git에 올리지 않습니다**. 꼭 필요하면 오현에게 비공개로 받아 `docker/backup/`에 넣고 `RESTORE_FILE=docker/backup/<파일> ./docker/start.sh`로 지정합니다. 이 파일은 다른 곳에 올리거나 공유하지 마세요.
 - 자동 복원은 파일 이름의 시각이 가장 늦은 백업을 고릅니다. 시험용 백업이 더 새것이면 시험용으로 복원됩니다.
+- 시험 계정으로 로그인한 직후에는 유형 선호가 아직 저장돼 있지 않아 맞춤 추천(`/api/v1/festivals/recommended`)이 기본 fallback(`all_festivals`)으로 동작합니다. 화면에서 유형을 선택하면 맞춤 추천이 반영됩니다.
 
 ## 4. 실행
 
