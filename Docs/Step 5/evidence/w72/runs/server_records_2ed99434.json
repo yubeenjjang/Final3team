@@ -1,0 +1,44 @@
+{
+ "배포본": "2ed99434",
+ "조회": "2026-12-31 12:56쯤, R04가 관리자 계정으로 읽기만 함. DB를 직접 본 것은 아님",
+ "최근 수집 작업": [
+  {
+   "source_id": "tourapi",
+   "status": "success",
+   "started_at": "2026-12-30T21:28:11.744453Z",
+   "ended_at": "2026-12-30T21:28:16.945050Z",
+   "scanned": 889,
+   "inserted": 1,
+   "updated": 3,
+   "rejected": 0
+  },
+  {
+   "source_id": "trend_visitkorea",
+   "status": "success",
+   "started_at": "2026-12-30T21:28:11.542389Z",
+   "ended_at": "2026-12-30T21:29:04.367995Z",
+   "scanned": 534,
+   "inserted": 533,
+   "updated": 0,
+   "rejected": 1
+  },
+  {
+   "source_id": "seoul_public_toilet",
+   "status": "success",
+   "started_at": "2026-12-30T01:55:35.454384Z",
+   "ended_at": "2026-12-30T01:55:35.454384Z",
+   "scanned": 4547,
+   "inserted": 4547,
+   "updated": 0,
+   "rejected": 0
+  }
+ ],
+ "화면과 API": "최근 작업 20줄이 모두 같음",
+ "RAG": {
+  "문서": 25,
+  "문단": 114,
+  "상태": "모두 approved",
+  "6fddfb9d 때와 checksum": "25개 모두 같음",
+  "작성일(published_at) 빈 문서": 25
+ }
+}
