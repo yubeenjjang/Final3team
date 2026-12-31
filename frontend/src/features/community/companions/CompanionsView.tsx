@@ -24,7 +24,7 @@ import {
   REGION_OPTIONS,
   type RegionFilter,
 } from "@/features/festivals/explore/regions";
-import { getAuthSessionVersion } from "@/lib/api/auth";
+import { getAuthSessionVersion, getAuthUser } from "@/lib/api/auth";
 import { ApiError, createRequestId } from "@/lib/api/client";
 import {
   createCompanionPost,
@@ -65,6 +65,33 @@ const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: "ended", label: "종료" },
   { value: "cancelled", label: "취소" },
 ];
+
+const DRAFT_STORAGE_KEY = "noldaga.companion.relogin-draft";
+const DRAFT_MAX_AGE_MS = 30 * 60_000;
+
+type ReloginDraft = {
+  userId: string;
+  savedAt: number;
+  festivalId: string;
+  festivalName: string;
+  meetAt: string;
+  capacity: number;
+  agePref: AgePreference;
+  genderPref: GenderPreference;
+  memo: string;
+};
+
+function takeReloginDraft(userId: string | undefined): ReloginDraft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    if (!raw || !userId) return null;
+    const draft = JSON.parse(raw) as ReloginDraft;
+    return draft.userId === userId && Date.now() - draft.savedAt < DRAFT_MAX_AGE_MS ? draft : null;
+  } catch {
+    return null;
+  }
+}
 
 const DEFAULT_MEETING_TIME = "18:00";
 const LEGACY_POST_STATUSES: PostStatus[] = ["open", "full", "ended", "cancelled"];
@@ -249,14 +276,28 @@ export function CompanionsView({
     if (!initialWriteOpen || initialWriteHandledRef.current || festivalsLoading) {
       return;
     }
-    initialWriteHandledRef.current = true;
     let cancelled = false;
 
     queueMicrotask(() => {
-      if (cancelled) return;
+      if (cancelled || initialWriteHandledRef.current) return;
+      initialWriteHandledRef.current = true;
       if (!signedIn) {
         setLoginPromptDesc("동행 모집 글을 작성하려면 로그인해 주세요.");
         setLoginPromptOpen(true);
+        return;
+      }
+
+      const draft = takeReloginDraft(getAuthUser()?.userId);
+      if (draft) {
+        setSelectedFestivalId(draft.festivalId);
+        setFormFestivalId(draft.festivalId);
+        setFestivalSearch(draft.festivalName);
+        setMeetAt(draft.meetAt);
+        setCapacity(draft.capacity);
+        setAgePref(draft.agePref);
+        setGenderPref(draft.genderPref);
+        setMemo(draft.memo);
+        setWriteOpen(true);
         return;
       }
 
@@ -414,6 +455,7 @@ export function CompanionsView({
       setFormError("축제와 만남 일시를 선택해 주세요.");
       return;
     }
+    const userId = getAuthUser()?.userId;
     const body = {
       festival_id: formFestivalId,
       meet_at: toKstIsoString(meetAt),
@@ -441,7 +483,21 @@ export function CompanionsView({
     } catch (error) {
       if (handleAuthError(error)) {
         lastSubmission.current = null;
-        router.replace(`/auth/login?next=${encodeURIComponent("/companions")}`);
+        let saved = false;
+        if (userId) {
+          try {
+            const draft: ReloginDraft = {
+              userId, savedAt: Date.now(), festivalId: formFestivalId,
+              festivalName: selectedFormFestival?.name ?? festivalSearch,
+              meetAt, capacity, agePref, genderPref, memo,
+            };
+            sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+            saved = true;
+          } catch {
+            // Keep authentication available when browser storage is unavailable.
+          }
+        }
+        router.replace(`/auth/login?next=${encodeURIComponent(saved ? "/companions?write=1" : "/companions")}`);
         return;
       }
       setFormError(

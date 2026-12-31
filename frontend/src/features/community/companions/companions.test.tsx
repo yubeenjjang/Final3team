@@ -76,6 +76,38 @@ describe("Companions screens", () => {
     vi.restoreAllMocks();
   });
 
+  it("restores the write form after an expired session and same-account login", async () => {
+    const session = {
+      accessToken: "token-a", refreshToken: "token-r",
+      user: { userId: "usr_draft", displayName: "축제친구" },
+    };
+    setAuthSession(session);
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const pathname = new URL(String(input), "http://localhost").pathname;
+      if (pathname.endsWith("/festivals")) {
+        return Response.json({ items: [sampleFestival], total: 1, page: 1, page_size: 100 });
+      }
+      if (pathname.endsWith("/auth/refresh") || (pathname.endsWith("/companion-posts") && init?.method === "POST")) {
+        return Response.json({ error: { code: "UNAUTHORIZED", message: "세션 만료" } }, { status: 401 });
+      }
+      return Response.json({ items: [], total: 0 });
+    });
+
+    const { unmount } = render(<CompanionsView initialFestivalId={sampleFestival.festival_id} initialWriteOpen />);
+    const write = await screen.findByRole("dialog", { name: "동행 모집 글 작성" });
+    fireEvent.change(within(write).getByLabelText(/모집 안내/), { target: { value: "재로그인 후에도 남길 안내" } });
+    fireEvent.change(within(write).getByLabelText(/정원/), { target: { value: "5" } });
+    fireEvent.submit(within(write).getByLabelText(/모집 안내/).closest("form")!);
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/auth/login?next=%2Fcompanions%3Fwrite%3D1"));
+
+    unmount();
+    setAuthSession(session);
+    render(<CompanionsView initialWriteOpen />);
+    const restored = await screen.findByRole("dialog", { name: "동행 모집 글 작성" });
+    expect(within(restored).getByLabelText(/모집 안내/)).toHaveValue("재로그인 후에도 남길 안내");
+    expect(within(restored).getByLabelText(/정원/)).toHaveValue(5);
+  });
+
   it("searches festivals in the write form and presets the festival meeting date", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-27T01:00:00.000Z"));

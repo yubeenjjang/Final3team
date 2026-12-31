@@ -25,6 +25,7 @@ import { createRouteRequestId, rememberAssistantReturn } from "@/features/routes
 import { storeRouteAccess } from "@/features/routes/return/api";
 import { rememberChatReturnDestination } from "@/features/routes/return/chatReturnDestination";
 import { FestivalPicker, type SelectedFestival } from "@/features/routes/return/FestivalPicker";
+import { listFestivals } from "@/features/festivals/explore/api";
 import { AssistantSources } from "./AssistantSources";
 import { takeHomeAssistantQuestion } from "./assistantQuestionHandoff";
 import {
@@ -75,6 +76,19 @@ function festivalQuestion(kind: FestivalQuestion, name = "선택한 축제"): st
 
 function festivalIdFromPage() {
   return new URLSearchParams(window.location.search).get("festival_id") || undefined;
+}
+
+async function findNamedFestival(question: string, signal: AbortSignal): Promise<string | undefined> {
+  const name = question.match(/^([\p{L}\p{N} ()·-]{2,40}?(?:축제|페스티벌|마켓))(?=$|\s|에서|로|에|은|는|을|를|[?.!])/u)?.[1];
+  if (!name) return;
+  const compare = (value: string) => value.normalize("NFC").replace(/\s+/g, "").toLowerCase();
+  try {
+    const result = await listFestivals({ q: name, page_size: 20 }, signal);
+    const matches = result.items.filter((festival) => compare(festival.name) === compare(name));
+    if (result.total <= result.items.length && matches.length === 1) return matches[0].festival_id;
+  } catch {
+    // If the festival cannot be verified, let the user select it in the return form.
+  }
 }
 
 const CAPABILITIES = [
@@ -215,18 +229,24 @@ export function AssistantHub() {
             } };
           });
         } catch {
-          setReturnAction(undefined);
+          setReturnAction({ href: "/routes/return?direction=return" });
         }
-      } else if (returnDestination) {
+      } else {
         const params = new URLSearchParams({ direction: "return" });
-        const returnFestival = answer.routeFestivalId ?? festivalId;
+        const knownFestival = answer.routeFestivalId ?? festivalId;
+        const namedFestival = !knownFestival && !nextRouteId
+          ? await findNamedFestival(message, controller.signal)
+          : undefined;
+        const returnFestival = knownFestival ?? namedFestival;
+        if (controller.signal.aborted) return;
         if (returnFestival) params.set("festivalId", returnFestival);
-        const autoRequest = returnFestival
+        const autoRequest = returnFestival && returnDestination
           ? { id: createRouteRequestId(), festivalId: returnFestival, destination: returnDestination, originName }
           : undefined;
-        setReturnAction({ href: `/routes/return?${params}`, destination: returnDestination, needsFestival: !returnFestival, autoRequest });
-      } else if (changedRoute) {
-        setReturnAction(undefined);
+        const action = { href: `/routes/return?${params}`, destination: returnDestination, needsFestival: !returnFestival, autoRequest };
+        setReturnAction((previous) =>
+          returnDestination || changedRoute || namedFestival ? action : previous ?? action,
+        );
       }
       const { text, sources } = answer;
       setTurns((current) => current.map((turn) => turn.id === turnId
@@ -408,7 +428,7 @@ export function AssistantHub() {
                   동행 찾기
                 </Link>
                 <Link
-                  href={returnAction?.href ?? "/routes/return"}
+                  href={returnAction?.href ?? "/routes/return?direction=return"}
                   onClick={(event) => {
                     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                     if (returnAction?.routeLabels) rememberAssistantRouteLabels(returnAction.routeLabels);

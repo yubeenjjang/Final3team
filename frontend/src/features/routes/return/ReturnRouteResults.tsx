@@ -1,7 +1,7 @@
 import { readAssistantRouteLabels, withAssistantRouteLabels } from "./assistantRouteLabels";
 import { RouteQueryTime } from "./RouteQueryTime";
 import { SubwayProfile } from "./SubwayProfile";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Accessibility, ArrowLeftRight, BusFront, CarFront, ChevronDown, Clock, Crown, Footprints, MapPinOff, MapPinned, Route, Sparkles, TrainFront, UsersRound, Zap } from "lucide-react";
 import {
   KakaoMap,
@@ -164,11 +164,19 @@ function RouteMap({ route, candidate }: { route: ReadyRoute; candidate?: RouteCa
   );
 }
 
-export function RouteNotices({ notices }: { notices?: string[] }) {
-  if (!notices?.length) return null;
-
-  const important = notices.filter((notice) => /교통통제|막차|운행이 끝|운행하지 않/.test(notice) && !/경로 \d+개는 뺐/.test(notice));
-  const details = notices.filter((notice) => !important.includes(notice) && !/경로 \d+개는 뺐|혼잡 비교 근거|확인된 구간의 혼잡 정보를 비교|첫·끝 도보 정보가 없/.test(notice));
+export function RouteNotices({ notices, placement, lastServiceUnknown = false }: {
+  notices?: string[];
+  placement?: "summary" | "details";
+  lastServiceUnknown?: boolean;
+}) {
+  const priority = (notices ?? []).filter((notice) => /교통통제|막차|운행이 끝|운행하지 않/.test(notice) && !/경로 \d+개는 뺐/.test(notice));
+  const important = placement === "details" ? [] : [...priority];
+  if (lastServiceUnknown && !important.some((notice) => /막차/.test(notice))) {
+    important.push("막차 시각 확인 불가");
+  }
+  const details = placement === "summary" ? [] : (notices ?? []).filter((notice) =>
+    !priority.includes(notice) && !/경로 \d+개는 뺐|혼잡 비교 근거|확인된 구간의 혼잡 정보를 비교|첫·끝 도보 정보가 없/.test(notice));
+  if (!important.length && !details.length) return null;
 
   return (
     <div className="space-y-2 text-xs leading-relaxed text-muted">
@@ -381,11 +389,12 @@ function walkLabel(walkM: number, route: ReadyRoute, scope?: RouteCandidate["wal
   return `도보 ${estimated ? "약 " : ""}${walkM.toLocaleString("ko-KR")}m`;
 }
 
-function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: {
+function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails, onLastServiceUnknown }: {
   candidate: RouteCandidate;
   route: ReadyRoute;
   showCrowd: boolean;
   showAccessibilityDetails: boolean;
+  onLastServiceUnknown: () => void;
 }) {
   const [boardingCandidate, setBoardingCandidate] = useState<RouteCandidate>();
   const hasBoardingLeg = candidate.legs.some(leg => leg.mode === "bus" || leg.mode === "subway");
@@ -399,13 +408,17 @@ function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: 
     const controller = new AbortController();
     void getReturnRoute(access, controller.signal, candidate.candidate_id).then(result => {
       if (!controller.signal.aborted && result.route_status === "ready") {
-        setBoardingCandidate(result.route_candidates.find(item => item.candidate_id === candidate.candidate_id));
+        const details = result.route_candidates.find(item => item.candidate_id === candidate.candidate_id);
+        setBoardingCandidate(details);
+        if (details?.mode_evidence?.boarding_info?.legs.some((leg) => leg.last_service?.status === "unknown")) {
+          onLastServiceUnknown();
+        }
       }
     }).catch(() => {
       // The base itinerary remains available when boarding data cannot be fetched.
     });
     return () => controller.abort();
-  }, [candidate.candidate_id, candidate.mode_evidence?.boarding_info, route.direction, route.route_request_id, route.route_access_token, hasBoardingLeg]);
+  }, [candidate.candidate_id, candidate.mode_evidence?.boarding_info, route.direction, route.route_request_id, route.route_access_token, hasBoardingLeg, onLastServiceUnknown]);
   const boarding = candidate.mode_evidence?.boarding_info ??
     (boardingCandidate?.candidate_id === candidate.candidate_id ? boardingCandidate.mode_evidence?.boarding_info : undefined);
   return (
@@ -490,8 +503,6 @@ function RouteDetail({ candidate, route, showCrowd, showAccessibilityDetails }: 
                           </li>
                         ))}
                       </ul>
-                    ) : transit && lastService?.status === "unknown" ? (
-                      <p className="text-muted">막차 시각 확인 불가</p>
                     ) : null}
                     {stops.length > 2 ? (
                       <details className="ml-1 rounded-lg border border-line-light bg-surface px-2.5 py-2 text-muted">
@@ -542,6 +553,11 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
   onEdit: () => void;
   fromLink: boolean;
 }) {
+  const [lastServiceUnknownRouteId, setLastServiceUnknownRouteId] = useState<string>();
+  const noteLastServiceUnknown = useCallback(
+    () => setLastServiceUnknownRouteId(initialRoute.route_request_id),
+    [initialRoute.route_request_id],
+  );
   const [crowdFollowup, setCrowdFollowup] = useState<Partial<ReadyRoute>>({});
   const [assistantLabels] = useState(() => readAssistantRouteLabels(initialRoute.route_request_id));
   const route = withAssistantRouteLabels({ ...initialRoute, ...crowdFollowup }, assistantLabels);
@@ -800,6 +816,13 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
         </div>
         <p className="text-xs text-muted">{route.travel_mode === "car" ? "카카오가 제공한 실제 도로 경로입니다. 도보·환승 기준은 적용되지 않습니다." : "5가지 기준으로 나에게 맞는 경로를 비교해 보세요."}</p>
 
+        <RouteNotices
+          notices={route.notices}
+          placement="summary"
+          lastServiceUnknown={lastServiceUnknownRouteId === route.route_request_id || candidates.some((candidate) =>
+            candidate.mode_evidence?.boarding_info?.legs.some((leg) => leg.last_service?.status === "unknown"))}
+        />
+
         {!crowdDecision && !route.is_mock && decision && <section aria-label="관측 구간 혼잡 비교" className="space-y-3 rounded-card border border-line-light bg-surface p-4 text-sm text-ink">
           <h3 className="font-bold">{decision.scope === "observed_segments" ? "관측 구간 기준 경로 제안" : guide?.title ?? "일반 경로 안내"}</h3>
           {guide?.summary && <p className="break-keep rounded-xl bg-surface-muted p-3 font-semibold leading-relaxed">{guide.summary}</p>}
@@ -946,7 +969,7 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
                       })}
                     </span>
                   </button>
-                  {expanded ? <RouteDetail candidate={candidate} route={route} showCrowd={route.score_version === "crowd-v2" && route.crowd_evidence_kind === "observed" && !route.is_mock} showAccessibilityDetails={key === "accessible"} /> : null}
+                  {expanded ? <RouteDetail candidate={candidate} route={route} onLastServiceUnknown={noteLastServiceUnknown} showCrowd={route.score_version === "crowd-v2" && route.crowd_evidence_kind === "observed" && !route.is_mock} showAccessibilityDetails={key === "accessible"} /> : null}
                 </li>
               );
             })}
@@ -1115,7 +1138,7 @@ export function ReturnRouteResults({ route: initialRoute, onEdit, fromLink, rest
           </section>
         ) : null}
 
-        <RouteNotices notices={route.notices} />
+        <RouteNotices notices={route.notices} placement="details" />
         {route.travel_mode !== "car" ? (
           <details className="rounded-xl border border-brand/20 bg-surface-soft/40 px-3 py-2.5 text-xs text-muted">
             <summary className="cursor-pointer font-bold text-ink">혼잡도는 어떻게 판단하나요?</summary>

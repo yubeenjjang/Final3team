@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import { ChevronRight, RotateCcw, Search, X } from "lucide-react";
 import Image from "next/image";
 import { TabPageHero } from "@/components/TabPageHero";
+import { getAuthUser } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { listFestivals, listPopularFestivals, listRecentFestivals, listRecommendedFestivals, type FestivalListItem, type ListFestivalsQuery } from "./api";
 import { FestivalCarousel } from "./FestivalCarousel";
@@ -36,6 +37,25 @@ function saveExploreFilters(filters: ExploreFilters, searchInput = filters.searc
   window.history.replaceState({ ...window.history.state, noldagaFestivalExplore: { ...filters, searchInput } }, "");
 }
 
+type FestivalListSnapshot = {
+  key: string;
+  path: string;
+  userId?: string;
+  region: RegionFilter;
+  status: StatusFilter;
+  dateRange: DateRange;
+  searchInput: string;
+  searchQuery: string;
+  items: FestivalListItem[];
+  page: number;
+  total: number;
+  popularFallback: "recent" | null;
+  scrollY: number;
+};
+
+// Keep the last list in memory and associate it with its own browser history entry.
+let lastList: FestivalListSnapshot | undefined;
+
 export function FestivalExploreView({
   mode = "sections",
   listTitle = "전체 축제·행사",
@@ -54,13 +74,6 @@ export function FestivalExploreView({
   const [dateRange, setDateRange] = useState<DateRange>({});
   const [dateError, setDateError] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");
-  useEffect(() => {
-    const saved = window.history.state?.noldagaFestivalExplore as (ExploreFilters & { searchInput?: string }) | undefined;
-    const restored = saved ?? DEFAULT_FILTERS;
-    setFilters(restored);
-    setSearchInput(saved?.searchInput ?? restored.searchQuery);
-  }, []);
-
   const updateFilters = useCallback((next: ExploreFilters) => {
     saveExploreFilters(next);
     setFilters(next);
@@ -117,6 +130,61 @@ export function FestivalExploreView({
   const hasPersonalRecommendations = preferenceStatus === "completed";
 
   const moreRequest = useRef<AbortController | null>(null);
+  const restoredList = useRef<FestivalListSnapshot | null>(null);
+  const restoreScroll = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const state = window.history.state;
+    const saved = lastList;
+    if (saved && saved.key === state?.festivalListKey
+      && saved.path === window.location.pathname && saved.userId === getAuthUser()?.userId) {
+      restoredList.current = saved;
+      restoreScroll.current = saved.scrollY;
+      setFilters({ region: saved.region, status: saved.status, searchQuery: saved.searchQuery });
+      setDateRange(saved.dateRange);
+      setSearchInput(saved.searchInput);
+      setItems(saved.items);
+      setPage(saved.page);
+      setTotal(saved.total);
+      setPopularFallback(saved.popularFallback);
+      setLoading(false);
+      return;
+    }
+    const savedFilters = state?.noldagaFestivalExplore as (ExploreFilters & { searchInput?: string }) | undefined;
+    const initialFilters = savedFilters ?? DEFAULT_FILTERS;
+    setFilters(initialFilters);
+    setSearchInput(savedFilters?.searchInput ?? initialFilters.searchQuery);
+  }, []);
+
+  const filtersReady = filters !== null;
+  useLayoutEffect(() => {
+    if (!filtersReady || restoreScroll.current === null) return;
+    const top = restoreScroll.current;
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top, behavior: "instant" });
+      restoreScroll.current = null;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [filtersReady]);
+
+  function rememberListForDetail(event: MouseEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey
+      || event.shiftKey || event.altKey || loading || !items.length) return;
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link || link.target === "_blank" || link.origin !== window.location.origin
+      || !/^\/festivals\/fst_[^/]+$/.test(link.pathname)) return;
+    const key = window.crypto.randomUUID();
+    try {
+      window.history.replaceState({ ...window.history.state, festivalListKey: key }, "");
+    } catch {
+      return;
+    }
+    lastList = {
+      key, path: window.location.pathname, userId: getAuthUser()?.userId,
+      region, status, dateRange, searchInput, searchQuery, items, page, total,
+      popularFallback, scrollY: window.scrollY,
+    };
+  }
 
   const fetchPage = useCallback((requestedPage: number, signal: AbortSignal) => {
     const query = { region, page: requestedPage, page_size: PAGE_SIZE };
@@ -126,9 +194,13 @@ export function FestivalExploreView({
     return listFestivals({ ...query, q: searchQuery || undefined, status: status || undefined }, signal);
   }, [dateRange, personalized, popular, recent, region, searchQuery, status]);
 
-  const filtersReady = filters !== null;
   useEffect(() => {
     if (!filtersReady) return;
+    const restored = restoredList.current;
+    if (restored && reloadTick === 0 && restored.region === region && restored.status === status
+      && restored.dateRange === dateRange && restored.searchQuery === searchQuery) return;
+    if (restored && lastList === restored) lastList = undefined;
+    restoredList.current = null;
     const controller = new AbortController();
     let active = true;
 
@@ -172,7 +244,7 @@ export function FestivalExploreView({
       moreRequest.current?.abort();
       moreRequest.current = null;
     };
-  }, [fetchPage, filtersReady, popular, reloadTick]);
+  }, [dateRange, fetchPage, popular, region, reloadTick, filtersReady, searchQuery, status]);
 
   useEffect(() => {
     if (!filtersReady || mode !== "sections") {
@@ -318,7 +390,7 @@ export function FestivalExploreView({
     .filter((section) => hasPersonalRecommendations || section.key !== "personal");
 
   return (
-    <div className="space-y-4 px-4 py-4 md:space-y-7 md:px-8 md:py-8">
+    <div className="space-y-4 px-4 py-4 md:space-y-7 md:px-8 md:py-8" onClickCapture={rememberListForDetail}>
       <TabPageHero
         title={
           mode === "list" ? (
