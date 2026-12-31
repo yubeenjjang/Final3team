@@ -8,10 +8,12 @@ Raw destination values must never be persisted to PostgreSQL or logged.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from functools import lru_cache
 from typing import Protocol
+from unicodedata import normalize
 
 from redis import Redis
 from redis.exceptions import RedisError
@@ -24,6 +26,7 @@ DESTINATION_KEY_PREFIX = "assistant:destination:"
 DESTINATION_TTL_SECONDS = int(assistant.TOKEN_TTL.total_seconds())
 _RUN_ID = re.compile(RUN_ID_PATTERN)
 _ALLOWED_KEYS = frozenset({"type", "query", "lat", "lng"})
+_logger = logging.getLogger(__name__)
 
 
 class DestinationRedis(Protocol):
@@ -72,6 +75,8 @@ _LEADING_MODIFIER = re.compile(
 _FOLLOWUP_MODIFIER = re.compile(
     _LEADING_MODIFIER.pattern + r"|(?P<followup>(?P<named>그럼|근데)|아[ \t]+그리고)[, \t]+"
 )
+_CATALOG_ORIGIN = re.compile(rf"(?=(?P<origin>(?:(?P<end>(?:에서)?{_EVENT_END})|에서)[, \t]+))")
+_CATALOG_KIND = re.compile(r"(?:축제|페스티벌)\Z")
 _PARTICLE = r"(?:까지|으로|으루|로|에)(?:는|만)?"
 _PLACE_PARTICLE = re.compile(rf"(?:\((?P<marked>{_PARTICLE})\)|(?P<plain>{_PARTICLE}))\Z")
 _PLACE_WORDS = re.compile(r"[가-힣0-9]+(?:[ \t]+[가-힣0-9]+){0,2}")
@@ -362,6 +367,77 @@ def with_inferred_destination(request: AssistantRequest) -> AssistantRequest:
     if result is not request:
         return result
     return _infer_destination(request, lane, extended=True)
+
+
+async def with_catalog_departure(
+    original: AssistantRequest, inferred: AssistantRequest,
+) -> AssistantRequest:
+    from agents.user_handoff import classify_a06_message, departure_festival_name, has_other_intent
+    from api.services.festival_lookup import public_festival_names
+
+    if original.context.destination is not None or (
+        inferred.context.destination is not None and departure_festival_name(inferred.message)
+    ):
+        return inferred
+    message = original.message
+    if (_EMERGENCY.search(message) or has_other_intent(message)
+            or classify_a06_message(message) in {"emergency", "clarify"}):
+        return inferred
+    origins = list(_CATALOG_ORIGIN.finditer(message))
+    if not origins or not _TRAVEL_END.search(message.rstrip(" \t.?!…"), origins[0].end("origin")):
+        return inferred
+    try:
+        rows = await public_festival_names()
+    except Exception as error:
+        _logger.warning("Public festival name lookup failed (%s)", type(error).__name__)
+        return inferred
+    catalog: dict[str, set[str]] = {}
+    for festival_id, name in rows:
+        catalog.setdefault(_catalog_name(name), set()).add(festival_id)
+
+    starts = [len(message) - len(message.lstrip())]
+    while modifier := _FOLLOWUP_MODIFIER.match(message, starts[-1]):
+        starts.append(modifier.end())
+
+    best_length = 0
+    matches: dict[str, tuple[int, int, bool]] = {}
+    # Overlapping endings let an exact title consume text such as "에서" or "다".
+    for origin in origins:
+        ended = origin["end"] is not None
+        for start in starts:
+            name = _catalog_name(message[start:origin.start()])
+            names = [name]
+            if ended and name.endswith(("이", "가", "도")):
+                names.append(name[:-1])
+            for candidate in names:
+                if not candidate or len(candidate) < best_length:
+                    continue
+                ids = catalog.get(candidate, set()) | catalog.get(_CATALOG_KIND.sub("", candidate), set())
+                if not ids:
+                    continue
+                if len(candidate) > best_length:
+                    best_length = len(candidate)
+                    matches.clear()
+                for festival_id in ids:
+                    matches[festival_id] = (start, origin.end("origin"), ended)
+
+    if len(matches) != 1:
+        return inferred
+    festival_id, (start, end, ended) = next(iter(matches.items()))
+    remainder = message[end:]
+    if _CATALOG_ORIGIN.search(remainder) or _FOLLOWUP_ORIGIN.search(remainder):
+        return inferred
+    replacement = "축제 끝나고 " if ended else "축제에서 "
+    # Put the generic origin first so the worker uses the matched festival ID.
+    rewritten = replacement + message[:start].lstrip() + remainder
+    command = with_inferred_destination(original.model_copy(update={"message": rewritten}))
+    if command.context.destination is None:
+        return inferred
+    return command.model_copy(update={"context": command.context.model_copy(update={"festival_id": festival_id})})
+
+
+def _catalog_name(name: str) -> str:
+    return "".join(char for char in normalize("NFC", name).casefold() if char.isalnum())
 
 
 def _infer_destination(request: AssistantRequest, lane: str, *, extended: bool) -> AssistantRequest:
