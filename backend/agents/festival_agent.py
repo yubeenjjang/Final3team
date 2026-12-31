@@ -27,6 +27,76 @@ DEFAULT_MODEL = "gpt-4o-mini"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 MAX_TOOL_CALLS = 4
 _CROWD_UNAVAILABLE = "현재 축제 주변 혼잡은 확인할 수 없습니다."
+_UNVERIFIED_ROUTE_ANSWER = (
+    "확인된 경로가 없어 이동 방법은 안내하지 못했어요. "
+    "'서울역까지 가는 길 알려줘'처럼 목적지를 알려 주시면 길을 조회해 드릴게요."
+)
+_ROUTE_SENTENCE_BREAK = re.compile(r"[.!?。！？…;]+|\n(?=[ \t]*(?:\n|[-*•]|[0-9]{1,3}[.)]))")
+_ROUTE_PARTICLE = r"(?:(?:에서|까지|에|으?로)(?:는|부터)?|[을를은는이가])?"
+_ROUTE_STOP = (
+    r"(?<!\w)(?!(?:(?:지하철|전철|기차|철도)역|(?:시내|시외|마을|셔틀)?버스정류장|"
+    r"[가-힣A-Za-z0-9-]{0,24}(?:지역|구역|권역|영역|전역|방역|번역))"
+    rf"{_ROUTE_PARTICLE}\b)"
+    r"[가-힣a-zA-Z0-9-]{1,24}(?:역|정류장|터미널|공항)"
+)
+_ROUTE_LINE = (
+    r"(?:[0-9]{1,4}[ \t]{0,3}호선|"
+    r"[A-Za-z]{0,2}[0-9]{1,4}(?:-[0-9]{1,3})?[ \t]{0,3}번"
+    r"(?:[ \t]{0,3}버스|(?=[을를]|[ \t]{1,3}(?:타|탑승|이용)))|"
+    r"(?:경의중앙|수인분당|신분당|경강|경춘|동해|서해|신림|우이신설)선|"
+    r"공항철도|김포골드라인|KTX|SRT|ITX|GTX)"
+)
+_ROUTE_VEHICLE = r"(?:[가-힣]{0,12}버스|지하철|전철|열차|기차|택시|대중교통)"
+_ROUTE_SPECIFIC_CONTEXT = re.compile(
+    rf"(?:(?P<stop>{_ROUTE_STOP})|(?<!\w){_ROUTE_LINE})(?P<particle>{_ROUTE_PARTICLE})\b",
+    re.IGNORECASE,
+)
+_ROUTE_AFTER = r"\s{0,3}(?:뒤|후|다음)"
+_ROUTE_CAN = r"\s{1,3}수\s{1,3}있(?:어요|습니다|어|다)"
+_ROUTE_IF = r"(?:시)?면\s{1,3}(?:돼(?:요)?|됩니다)"
+_ROUTE_ALIGHT_AT = rf"(?<!\w)(?:{_ROUTE_STOP}|{_ROUTE_LINE}|{_ROUTE_VEHICLE})에서(?:는)?\s{{1,3}}"
+_ROUTE_CONNECTION = re.compile(
+    r"(?<!\w)(?:타(?:고|서|(?:시)?면)|갈아\s{0,3}타(?:고|서|(?:시)?면)?|"
+    rf"(?:탄|타신){_ROUTE_AFTER}|"
+    rf"(?:이용|환승|탑승|하차|출발)(?:해(?:서)?|하여|하고|하면|(?:한|하신)?{_ROUTE_AFTER})|"
+    rf"(?:{_ROUTE_LINE}|{_ROUTE_VEHICLE})으?로(?:는)?)\b"
+    rf"|{_ROUTE_ALIGHT_AT}(?:내려(?:서)?|(?:내린|내리신){_ROUTE_AFTER})\b",
+    re.IGNORECASE,
+)
+_ROUTE_DESTINATION_AFTER = re.compile(r"(?<!\w)[\w-]{1,24}(?:에|까지|으?로)(?:는)?\b")
+_ROUTE_CLOCK = (
+    r"(?:[0-9]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열(?:[ \t]*(?:한|두))?)[ \t]*시"
+    r"(?:[ \t]*[0-9]{1,2}[ \t]*분)?|[0-9]{1,2}:[0-9]{2}"
+)
+_ROUTE_DESTINATION_BEFORE = re.compile(
+    rf"(?<!\w)(?:(?P<clock>{_ROUTE_CLOCK})|[\w-]{{1,24}})까지(?:는)?\b|{_ROUTE_STOP}으?로(?:는)?\b"
+)
+_ROUTE_MOVEMENT = re.compile(
+    r"(?<!\w)(?:갑니다|간다|가(?:요|세요|라|시면|십시오)|"
+    r"(?:간|가신)\s{0,3}(?:뒤|후)|"
+    rf"(?:갈|가실|(?:이동|도착)(?:할|하실)){_ROUTE_CAN}|"
+    r"(?:이동|도착)(?:합니다|한다|해(?:요|라)?|하세요|하시면)|"
+    rf"이동(?:한|하신){_ROUTE_AFTER}|"
+    rf"(?:가|이동하|도착하){_ROUTE_IF})\b"
+    r"|(?<!\w)(?:가|이동|도착)(?=[ \t]{0,4}$)",
+    re.MULTILINE,
+)
+_ROUTE_STEP = re.compile(
+    # Keep pickup-only instructions by looking for a line next to the boarding verb.
+    rf"(?<!\w)(?:{_ROUTE_LINE}{_ROUTE_PARTICLE}\b[ \t:]{{1,4}}(?:(?:먼저|바로)[ \t]{{1,3}})?"
+    r"(?:(?:갈아\s{0,3})?타(?:세요|요|라|고)?|탑승(?:합니다|한다|해(?:요|라)?|하세요)?|"
+    rf"(?:(?:갈아\s{{0,3}})?타|탑승하){_ROUTE_IF})|"
+    rf"(?:환승|하차)(?:합니다|한다|해(?:요|라)?|하세요|(?:할|하실){_ROUTE_CAN})?|"
+    rf"(?:환승하|하차하){_ROUTE_IF}|"
+    rf"{_ROUTE_ALIGHT_AT}(?:내리세요|내려(?:요|라)?|내리{_ROUTE_IF}))"
+    r"(?=[ \t]{0,4}$)",
+    re.IGNORECASE | re.MULTILINE,
+)
+_ROUTE_USE = re.compile(rf"(?<!\w)이용(?:할|하실){_ROUTE_CAN}\b")
+_ROUTE_ARROW = re.compile(
+    rf"{_ROUTE_STOP}\b\s{{0,8}}(?:\([^()]{{1,32}}\)\s{{0,8}})?"
+    rf"(?:→|➜|⇒|➡️?|->)\s{{0,8}}{_ROUTE_STOP}\b"
+)
 _REAL_FESTIVAL_DATA_UNAVAILABLE = (
     "현재 실제 축제 데이터가 연결되지 않아 정확한 정보를 안내할 수 없어요. "
     "모의 정보는 답변에 사용하지 않았습니다. 실제 축제 DB와 외부 정보 API 연결을 확인해 주세요."
@@ -422,6 +492,38 @@ def _answer(message: dict[str, Any]) -> str:
     return plain.replace("**", "").replace("__", "").replace("`", "").strip()
 
 
+def _checked_model_answer(message: dict[str, Any]) -> str:
+    answer = _answer(message)
+    for sentence in _ROUTE_SENTENCE_BREAK.split(answer):
+        sentence = sentence.strip()
+        places = list(_ROUTE_SPECIFIC_CONTEXT.finditer(sentence))
+        if not places:
+            continue
+        if _ROUTE_ARROW.search(sentence) or _ROUTE_STEP.search(sentence):
+            return _UNVERIFIED_ROUTE_ANSWER
+        use = _ROUTE_USE.search(sentence)
+        if use:
+            particles = {
+                place["particle"].removesuffix("는").removesuffix("부터")
+                for place in places
+                if place["stop"] and place.end() <= use.start()
+            }
+            if "에서" in particles and particles & {"까지", "으로", "로", "에"}:
+                return _UNVERIFIED_ROUTE_ANSWER
+        connection = _ROUTE_CONNECTION.search(sentence)
+        if not connection:
+            continue
+        movement = _ROUTE_MOVEMENT.search(sentence, connection.end())
+        # A mode such as "지하철로" is not itself a destination.
+        if movement:
+            if _ROUTE_DESTINATION_AFTER.search(sentence, connection.end(), movement.start()):
+                return _UNVERIFIED_ROUTE_ANSWER
+            before = _ROUTE_DESTINATION_BEFORE.finditer(sentence, 0, connection.start())
+            if any(match["clock"] is None for match in before):
+                return _UNVERIFIED_ROUTE_ANSWER
+    return answer
+
+
 def _completion(client: httpx2.Client, url: str, headers: dict[str, str], model: str,
                 messages: list[dict[str, Any]], *, tools: bool = True) -> dict[str, Any]:
     payload: dict[str, Any] = {
@@ -613,7 +715,7 @@ def run(job, step, *, tool_executor_factory=None):
             tool_calls = message.get("tool_calls")
             if not isinstance(tool_calls, list) or not tool_calls:
                 answer = {
-                    "answer": _answer(message), "used_tools": used_tools,
+                    "answer": _checked_model_answer(message), "used_tools": used_tools,
                     "is_mock": contains_mock_data,
                 }
                 if verified_search_id and not contains_mock_data:
@@ -730,7 +832,7 @@ def run(job, step, *, tool_executor_factory=None):
         message = _completion(
             client, f"{base_url}/chat/completions", headers, model, messages, tools=False,
         )
-    answer = {"answer": _answer(message), "used_tools": used_tools, "is_mock": contains_mock_data}
+    answer = {"answer": _checked_model_answer(message), "used_tools": used_tools, "is_mock": contains_mock_data}
     if verified_search_id and not contains_mock_data:
         answer["selected_festival_id"] = verified_search_id
     return answer
