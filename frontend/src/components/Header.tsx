@@ -11,13 +11,14 @@ import {
   subscribeAuth,
 } from "@/lib/api/auth";
 import { BrandLogo } from "./BrandLogo";
+import { AssistantLauncher } from "./AssistantLauncher";
 import { OnsitePill } from "@/features/festivals/onsite/OnsitePill";
 import { requestReturnRouteReset } from "@/features/routes/return/returnRouteNavigation";
 
 const nicknameSegmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
 const UNREAD_REFRESH_INTERVAL_MS = 15_000;
 
-export function Header() {
+export function Header({ showMobileAssistant = false }: { showMobileAssistant?: boolean }) {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const user = useSyncExternalStore(
@@ -142,6 +143,7 @@ export function Header() {
       </nav>
 
       <div className="flex items-center gap-1.5">
+        {showMobileAssistant && <AssistantLauncher placement="header" />}
         {initial ? (
           <>
             {user ? <OnsitePill userId={user.userId} /> : null}

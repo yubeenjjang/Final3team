@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAuthStateForTest, setAuthSession } from "@/lib/api/auth";
 import {
@@ -89,6 +89,25 @@ describe("F3 AppShell", () => {
       "page",
     );
     expect(screen.getByText("준비 중이에요")).toBeInTheDocument();
+  });
+
+  it.each(["/companions/cpo_123", "/routes/return"])(
+    "places the mobile assistant in the header on %s",
+    (pathname) => {
+      mockPathname = pathname;
+      const { container } = render(<AppShell><div>상세 본문</div></AppShell>);
+      const mobile = within(screen.getByRole("banner")).getByRole("link", { name: "AI 챗봇 열기" });
+      expect(mobile).toHaveAttribute("href", "/assistant");
+      expect(mobile).toHaveClass("md:hidden");
+      expect(container.querySelector(".assistant-launcher")).toHaveClass("hidden", "md:grid");
+    },
+  );
+
+  it("keeps the home assistant floating", () => {
+    const { container } = render(<AppShell><div>홈 본문</div></AppShell>);
+    expect(within(screen.getByRole("banner")).queryByRole("link", { name: "AI 챗봇 열기" }))
+      .not.toBeInTheDocument();
+    expect(container.querySelector(".assistant-launcher")).not.toHaveClass("hidden");
   });
 
   it.each(["놀", "👩🏽‍💻", "𠮷"])("F3 shows login when logged out and preserves %s as the nickname initial", (initial) => {

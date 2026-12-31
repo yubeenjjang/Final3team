@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bot, Sparkles } from "lucide-react";
 
-export function AssistantLauncher() {
+type AssistantPlacement = "floating" | "desktop" | "header";
+
+export function AssistantLauncher({ placement = "floating" }: { placement?: AssistantPlacement }) {
   const pathname = usePathname() ?? "/";
 
   if (pathname === "/assistant" || pathname === "/auth/login" || pathname === "/auth/signup") {
@@ -23,11 +25,15 @@ export function AssistantLauncher() {
     ? `/assistant?festival_id=${encodeURIComponent(festivalId)}`
     : "/assistant";
 
+  const positionClass = placement === "header"
+    ? "relative grid h-11 w-11 shrink-0 md:hidden"
+    : `assistant-launcher ${hasCompetingActions ? "assistant-launcher-in-flow" : ""} ${isCompanions ? "assistant-launcher-above-nav" : ""} fixed z-40 h-14 w-14 ${placement === "desktop" ? "hidden md:grid" : "grid"}`;
+
   return (
     <Link
       href={assistantHref}
       aria-label="AI 챗봇 열기"
-      className={`assistant-launcher ${hasCompetingActions ? "assistant-launcher-in-flow" : ""} ${isCompanions ? "assistant-launcher-above-nav" : ""} group fixed z-40 grid h-14 w-14 place-items-center rounded-full border-2 border-surface bg-ink text-surface shadow-[0_10px_28px_rgba(52,53,54,0.32)] transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/35`}
+      className={`${positionClass} group place-items-center rounded-full border-2 border-surface bg-ink text-surface shadow-[0_10px_28px_rgba(52,53,54,0.32)] transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/35`}
     >
       <Bot className="h-7 w-7" strokeWidth={2.2} aria-hidden="true" />
       <Sparkles
