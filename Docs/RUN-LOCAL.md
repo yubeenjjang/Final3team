@@ -267,29 +267,29 @@ docker volume rm nol-db           # DB 데이터 삭제 (되돌릴 수 없음)
 
 시연 프로필은 `ROUTE_PROVIDER=real`, `CROWD_PROVIDER=real`, `KAKAO_ACCESS_WALK_ENABLED=true`와 팀에서 발급한 카카오·서울시 키가 필요합니다. TMAP 없이 검증하려면 `ROUTE_TMAP_DAILY_LIMIT=0`으로 설정하세요. `ROUTE_KAKAO_DAILY_LIMIT`, `ROUTE_KAKAO_LOCAL_DAILY_LIMIT`, `ROUTE_KAKAO_WALK_DAILY_LIMIT`, `CROWD_SEOUL_DAILY_LIMIT`은 로컬 상한이며 공급사 계정 잔여량은 별도로 확인합니다. `NOL_STATE_VOLUME`을 유지하면 로컬 사용 기록을 이어 쓸 수 있습니다.
 
-### 기본 로컬 실행 vs 전체 혼잡 기능 재현 조건
+### 기본 로컬 실행 vs 혼잡 기능 재현 조건
 
 | 구분 | 필요한 준비 | 동작 범위 |
 |---|---|---|
 | **기본 로컬 실행** | `.env` 생성(`cp .env.example .env`) + `./docker/start.sh` | 축제 검색·상세, 회원/로그인, 추천(5유형), 동행·채팅, 기본 지하철 통계(이미지 내장), 모의 혼잡/경로 |
-| **공개 데이터(`r3`) 추가** | 아래 `data-v2026.12.30-r3` 배치 + `NOL_SDOT_CSV_DIR` 설정 | 9호선 2020~2026 혼잡도 우선 참조, S-DoT 주간 유동인구 원본 적재, 버스 승하차(`OA-12913`) 참고 |
-| **전체 혼잡 기능 재현** | 위 `r3` + 아래 **제외 자료(필수 항목)** 수동 배치 + 외부 API 키(`SEOUL_OPEN_API_KEY`, `KAKAO_REST_API_KEY` 등) 및 `ROUTE_PROVIDER=real`·`CROWD_PROVIDER=real` | 실시간 서울 인파·도로 소통, S-DoT 센서 위치 기반 보행 보조, BIS 버스 노선/승하차 시설 검증 |
+| **공개 데이터(`r4`) 배치** | 아래 `data-v2026.12.30-r4` 배치 + `NOL_SDOT_CSV_DIR`·`NOL_SDOT_LOCATION_DIR`·`NOL_ROAD_SOURCE_DIR` 설정 | S-DoT 유동인구·센서 위치 매핑, 9호선 2020~2026 혼잡도, BIS 버스 6종(노선·정류장·링크·노드), TOPIS 도로 링크 3종, 버스·지하철 승하차(`OA-12913`·`OA-12914`)·열차시각표(`OA-22522`) 등 **정적·과거 공공데이터 기반 근거** |
+| **실시간 혼잡·실제 경로 검증** | 위 `r4` + 외부 API 키(`SEOUL_OPEN_API_KEY`, `KAKAO_REST_API_KEY`, `SEOUL_SUBWAY_API_KEY` 등) + `ROUTE_PROVIDER=real`·`CROWD_PROVIDER=real` | 실시간 서울 인파(CityData)·도로 소통 및 실제 경로 탐색. **정적 데이터(`r4`) 배치만으로는 실시간 관측과 외부 API 응답을 대체할 수 없습니다.** |
 
 ### GitHub Release로 혼잡 원본 데이터 받기 (공개 재배포 허용분)
 
-- **웹 다운로드**: [data-v2026.12.30-r3 릴리스](https://github.com/yubeenjjang/Final3team/releases/tag/data-v2026.12.30-r3)에서 `noldaga-data.tar.gz` (35 MB) 다운로드 (공식 URL·이용허락범위 제한 없음 입증 11개 원본 + 매니페스트 2개, 총 13개 파일: S-DoT 주간 CSV 5개 + 9호선 2020~2026 자료 5개 + 버스 승하차 `OA-12913` 1개 + 매니페스트 2개)
+- **웹 다운로드**: [data-v2026.12.30-r4 릴리스](https://github.com/yubeenjjang/Final3team/releases/tag/data-v2026.12.30-r4)에서 `noldaga-data.tar.gz` (62 MB) 다운로드 (공식 출처 URL·이용허락범위 제한 없음 확인 23개 원본 + 매니페스트 2개, 총 25개 파일)
 - **주의**: 이미 `~/work/noldaga-data` 폴더가 있다면 덮어쓰지 말고 먼저 백업하거나 다른 경로에 풀어 확인하세요.
 
 ```bash
 # 1) 다운로드 (gh CLI 또는 curl 중 하나 선택)
-gh release download data-v2026.12.30-r3 -R yubeenjjang/Final3team -p noldaga-data.tar.gz -D /tmp
+gh release download data-v2026.12.30-r4 -R yubeenjjang/Final3team -p noldaga-data.tar.gz -D /tmp
 # 또는:
-# curl -fSL https://github.com/yubeenjjang/Final3team/releases/download/data-v2026.12.30-r3/noldaga-data.tar.gz -o /tmp/noldaga-data.tar.gz
+# curl -fSL https://github.com/yubeenjjang/Final3team/releases/download/data-v2026.12.30-r4/noldaga-data.tar.gz -o /tmp/noldaga-data.tar.gz
 
 # 2) 아카이브 SHA-256 검증
-echo "2058838347cb1d585e07a2b6b263b899b38fd125746fde8ede11af17be50316f  /tmp/noldaga-data.tar.gz" | sha256sum -c -
+echo "56ba041cbe3151525525628076bf7d2fcd5f2cf2ee2f5367a825e130d6b54d83  /tmp/noldaga-data.tar.gz" | sha256sum -c -
 
-# 3) 기존 폴더가 없을 때만 압축 해제 및 내부 체크섬(13개 + README/SOURCES) 확인
+# 3) 기존 폴더가 없을 때만 압축 해제 및 내부 체크섬(25개 + README/SOURCES) 확인
 test ! -e ~/work/noldaga-data && mkdir -p ~/work && tar -xzf /tmp/noldaga-data.tar.gz -C ~/work
 cd ~/work/noldaga-data && sha256sum -c SHA256SUMS
 ```
@@ -298,17 +298,18 @@ cd ~/work/noldaga-data && sha256sum -c SHA256SUMS
 
 ```env
 NOL_SDOT_CSV_DIR=/home/<사용자>/work/noldaga-data/open_data/step45
+NOL_SDOT_LOCATION_DIR=/home/<사용자>/work/noldaga-data/sdot_source
+NOL_ROAD_SOURCE_DIR=/home/<사용자>/work/noldaga-data/road_source
+ROUTE_ROAD_SOURCE_DIR=/app/noldaga-data/road_source
+ROUTE_TOPIS_ROAD_DATA_DIR=/app/noldaga-data/road_source
 ```
 
-- **제외 자료별 수동 확보·배치 안내** (권리 제한 또는 개별 변환 이력 미입증으로 공개 릴리스에서 제외):
+- **제외 자료별 수동 확보·배치 안내** (권리 제한·ODbL·미입증 파생본으로 공개 릴리스에서 제외):
 
-| 제외 자료 | 필수/선택 (전체 혼잡 재현 기준) | 공식 다운로드 URL | 호스트 배치 경로 / `.env` 변수 | 수동 인계 방법 |
+| 제외 자료 | 필수/선택 | 공식 다운로드 URL | 호스트 배치 경로 / `.env` 변수 | 수동 인계 방법 |
 |---|---|---|---|---|
-| S-DoT 센서 위치 XLSX (`seoul_sdot_sensor_locations_2025-11-13.xlsx`) | **필수** (S-DoT 보행 보조 매핑) | [서울 열린데이터광장 OA-22832](https://data.seoul.go.kr/dataList/OA-22832/S/1/datasetView.do) | `~/work/noldaga-data/sdot_source/` (`NOL_SDOT_LOCATION_DIR`) | 공식 페이지 직접 확보 또는 팀 비공개 인계 |
-| 서울 BIS 6종 (`bus_routes`, `bus_stops`, `bus_route_links`, `bus_route_nodes`, `bus_route_stops`, `bus_route_coordinates`) | **필수** (버스 노선·승하차 시설 검증) | [서울시 버스운행정보](https://data.seoul.go.kr/dataList/19/literacyView.do) | `~/work/noldaga-data/road_source/` (`NOL_ROAD_SOURCE_DIR` + `ROUTE_ROAD_SOURCE_DIR=/app/noldaga-data/road_source`) | 공식 페이지 직접 확보 또는 팀 비공개 인계 |
-| TOPIS 도로 링크 3종 (`service_links`, `service_link_vertices`, `standard_links`) | 선택 (도로 링크 참고) | [OA-15060](https://data.seoul.go.kr/dataList/OA-15060/F/1/datasetView.do), [OA-15061](https://data.seoul.go.kr/dataList/OA-15061/S/1/datasetView.do) | `~/work/noldaga-data/road_source/` (`ROUTE_TOPIS_ROAD_DATA_DIR`) | 공식 페이지 직접 확보 또는 팀 비공개 인계 |
 | 서울 생활인구 `250_ORGN_CT_20261205~09.zip` (5개) | 선택 (행정동 기점 수요 참고) | [서울 열린데이터광장 OA-22850](https://data.seoul.go.kr/dataList/OA-22850/A/1/datasetView.do) | `~/work/noldaga-data/open_data/step45/` (`NOL_SDOT_CSV_DIR`) | 서울·KT 공동 권리·재배포 제한 — 공식 페이지에서 개별 직접 다운로드만 허용 |
-| `OA22522_250930.csv`, `metro_passengers_20251231.csv`, `metro_*.csv` 3종 | 선택 (분석·교차검증용) | [OA-22522](https://data.seoul.go.kr/dataList/OA-22522/F/1/datasetView.do), [OA-12914](https://data.seoul.go.kr/dataList/OA-12914/S/1/datasetView.do) | `~/work/noldaga-data/open_data/` (및 `step42/`) | 공식 페이지 직접 확보 또는 팀 비공개 인계 |
+| 지하철 출구·매핑 3종 (`metro_entrances_and_stops.csv`, `metro_nearby_stop_exits.csv`, `metro_official_id_crosswalk.csv`) | 선택 (분석·교차검증용) | 내부 가공 파생본 (원본 출처 미입증) | `~/work/noldaga-data/open_data/` | 필요 시 팀 비공개 인계 |
 | OSM 보행망 (`seoul-non-military.osm.pbf`, `osm_walk_seoul_v1.sqlite`) | 선택 (오프라인 보행망 분석) | [Geofabrik South Korea](https://download.geofabrik.de/asia/south-korea.html) ([ODbL 1.0](https://www.openstreetmap.org/copyright)) | `~/work/noldaga-data/open_data/` | 공식 미러에서 직접 다운로드 후 로컬 생성 |
 
 ### 컴퓨터 초기화 전 별도 보관 자료
