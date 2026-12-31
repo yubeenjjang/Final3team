@@ -176,3 +176,37 @@ def test_deployment_keeps_trial_services_isolated():
         assert not [key for key in service.get("environment", {}) if key.endswith(("_API_KEY", "_APP_KEY"))], name
     # API는 시험 DB 네트워크에 들어가지 않는다
     assert "worker-trial-data" not in config["services"]["api"]["networks"]
+
+
+def test_trial_history_records_all_scenarios_and_keeps_legacy_f1_key():
+    from datetime import timedelta
+    from uuid import uuid4
+
+    from api import worker_trial_control as control
+    from api.services.worker_recovery_trial import WorkerScenario
+
+    trial_id = uuid4()
+    record = control.TrialRecord(
+        trial_id=trial_id,
+        request=control.StartTrial(
+            scenario="DEMO_A1", duration_s=30, judge_mode="rules", actor_user_id=uuid4(),
+        ),
+        expires_at=control.now() + timedelta(seconds=30),
+        result={
+            "status": "completed", "released_at": control.now(), "latency_verified": True,
+            "incident_id": "inc-a21", "incident_detail": {"status_history": []},
+        },
+    )
+
+    item = control.trial_history_item(record)
+
+    assert item is not None
+    assert item.scenario == "DEMO_A1"
+    assert item.incident_id == "inc-a21"
+    assert item.incident_detail == {"status_history": []}
+    assert item.verified is True
+
+    old_item = control.WorkerTrialHistoryItem(
+        trial_id=uuid4(), status="completed", flow="full", started_at=control.now(), verified=True,
+    )
+    assert old_item.scenario == "DEMO_F1"

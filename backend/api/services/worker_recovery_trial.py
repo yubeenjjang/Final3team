@@ -28,11 +28,14 @@ class WorkerTrialStatus(BaseModel):
 
 class WorkerTrialHistoryItem(BaseModel):
     trial_id: UUID
+    scenario: WorkerScenario = "DEMO_F1"
+    incident_id: str | None = None
     status: Literal["completed", "stopped", "expired", "failed"]
     flow: Literal["warning", "full", "sudden"]
     started_at: datetime
     released_at: datetime | None = None
     verified: bool = False
+    incident_detail: dict | None = None
 
 
 class WorkerTrialHistory(BaseModel):
