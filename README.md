@@ -135,16 +135,23 @@ AWS에서 Caddy가 HTTPS 요청을 받아 Next.js와 FastAPI에 전달합니다.
 
 ## 로컬 실행
 
-Ubuntu 또는 WSL2 Ubuntu에서 Docker Compose를 준비하고 저장소 루트에서 실행합니다.
+Ubuntu 또는 WSL2 Ubuntu에서 Docker Compose를 준비하고 저장소를 홈 디렉터리 아래에 받아 실행합니다.
 
-1. 루트 환경설정 파일을 복사합니다.
+1. 저장소를 클론하고 이동합니다.
+
+   ```bash
+   git clone https://github.com/yubeenjjang/Final3team.git ~/Final3team
+   cd ~/Final3team
+   ```
+
+2. 루트 환경설정 파일을 복사합니다.
 
    ```bash
    cp .env.example .env
    ```
 
-2. 저장소 루트의 `.env`에 개발용 값을 설정합니다. 공급원·필수 변수는 [로컬 실행 가이드](Docs/RUN-LOCAL.md)에서 확인할 수 있습니다.
-3. Docker 서비스를 실행하고 브라우저에서 `http://localhost:3000`을 엽니다.
+3. 저장소 루트의 `.env`에 개발용 값을 설정합니다. 공급원·필수 변수는 [로컬 실행 가이드](Docs/RUN-LOCAL.md)에서 확인할 수 있습니다.
+4. Docker 서비스를 실행하고 브라우저에서 `http://localhost:3000`을 엽니다.
 
    ```bash
    ./docker/start.sh
