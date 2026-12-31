@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import { ChevronRight, RotateCcw, Search, X } from "lucide-react";
 import Image from "next/image";
 import { TabPageHero } from "@/components/TabPageHero";
+import { getAuthUser } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { listFestivals, listPopularFestivals, listRecentFestivals, listRecommendedFestivals, type FestivalListItem, type ListFestivalsQuery } from "./api";
 import { FestivalCarousel } from "./FestivalCarousel";
@@ -27,6 +28,25 @@ const PAGE_SIZE = 20;
 const DATE_FIELD_CLASS = "h-9 min-w-0 rounded-chip border border-line-light bg-surface px-2 text-xs font-semibold text-ink";
 
 type DateRange = { date_from?: string; date_to?: string };
+
+type FestivalListSnapshot = {
+  key: string;
+  path: string;
+  userId?: string;
+  region: RegionFilter;
+  status: StatusFilter;
+  dateRange: DateRange;
+  searchInput: string;
+  searchQuery: string;
+  items: FestivalListItem[];
+  page: number;
+  total: number;
+  popularFallback: "recent" | null;
+  scrollY: number;
+};
+
+// Keep the last list in memory and associate it with its own browser history entry.
+let lastList: FestivalListSnapshot | undefined;
 
 export function FestivalExploreView({
   mode = "sections",
@@ -99,6 +119,59 @@ export function FestivalExploreView({
   const hasPersonalRecommendations = preferenceStatus === "completed";
 
   const moreRequest = useRef<AbortController | null>(null);
+  const [restoreChecked, setRestoreChecked] = useState(false);
+  const restoredList = useRef<FestivalListSnapshot | null>(null);
+  const restoreScroll = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const saved = lastList;
+    if (saved?.key === window.history.state?.festivalListKey
+      && saved && saved.path === window.location.pathname
+      && saved.userId === getAuthUser()?.userId) {
+      restoredList.current = saved;
+      restoreScroll.current = saved.scrollY;
+      setRegion(saved.region);
+      setStatus(saved.status);
+      setDateRange(saved.dateRange);
+      setSearchInput(saved.searchInput);
+      setSearchQuery(saved.searchQuery);
+      setItems(saved.items);
+      setPage(saved.page);
+      setTotal(saved.total);
+      setPopularFallback(saved.popularFallback);
+      setLoading(false);
+    }
+    setRestoreChecked(true);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!restoreChecked || restoreScroll.current === null) return;
+    const top = restoreScroll.current;
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top, behavior: "instant" });
+      restoreScroll.current = null;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [restoreChecked]);
+
+  function rememberListForDetail(event: MouseEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey
+      || event.shiftKey || event.altKey || loading || !items.length) return;
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link || link.target === "_blank" || link.origin !== window.location.origin
+      || !/^\/festivals\/fst_[^/]+$/.test(link.pathname)) return;
+    const key = window.crypto.randomUUID();
+    try {
+      window.history.replaceState({ ...window.history.state, festivalListKey: key }, "");
+    } catch {
+      return;
+    }
+    lastList = {
+      key, path: window.location.pathname, userId: getAuthUser()?.userId,
+      region, status, dateRange, searchInput, searchQuery, items, page, total,
+      popularFallback, scrollY: window.scrollY,
+    };
+  }
 
   const fetchPage = useCallback((requestedPage: number, signal: AbortSignal) => {
     const query = { region, page: requestedPage, page_size: PAGE_SIZE };
@@ -109,6 +182,11 @@ export function FestivalExploreView({
   }, [dateRange, personalized, popular, recent, region, searchQuery, status]);
 
   useEffect(() => {
+    if (!restoreChecked) return;
+    const restored = restoredList.current;
+    if (restored && reloadTick === 0 && restored.region === region && restored.status === status
+      && restored.dateRange === dateRange && restored.searchQuery === searchQuery) return;
+    restoredList.current = null;
     const controller = new AbortController();
     let active = true;
 
@@ -152,7 +230,7 @@ export function FestivalExploreView({
       moreRequest.current?.abort();
       moreRequest.current = null;
     };
-  }, [fetchPage, popular, reloadTick]);
+  }, [dateRange, fetchPage, popular, region, reloadTick, restoreChecked, searchQuery, status]);
 
   useEffect(() => {
     if (mode !== "sections") {
@@ -298,7 +376,7 @@ export function FestivalExploreView({
     .filter((section) => hasPersonalRecommendations || section.key !== "personal");
 
   return (
-    <div className="space-y-4 px-4 py-4 md:space-y-7 md:px-8 md:py-8">
+    <div className="space-y-4 px-4 py-4 md:space-y-7 md:px-8 md:py-8" onClickCapture={rememberListForDetail}>
       <TabPageHero
         title={
           mode === "list" ? (

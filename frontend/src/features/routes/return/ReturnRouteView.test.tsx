@@ -943,6 +943,10 @@ describe("F8 return route flow", () => {
     expect(times).toHaveTextContent("막차 23:56 · 종착역 성수");
     expect(times).toHaveTextContent("막차 다음 날 00:12 · 종착역 신도림");
     expect(screen.getAllByText("막차 시각 확인 불가")).toHaveLength(1);
+    const warning = screen.getByRole("list", { name: "경로 안내" });
+    expect(warning).toHaveTextContent("막차 시각 확인 불가");
+    expect(warning.compareDocumentPosition(screen.getByRole("button", { name: /가장 빠른 ·/ })))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("uses the same v2 recommendation after A04 acceptance and A05 completion", async () => {

@@ -124,6 +124,27 @@ describe("Friends screen", () => {
     });
   });
 
+  it("refreshes a pending search result when the user returns to the tab", async () => {
+    setAuthSession({ accessToken: "token-a", refreshToken: "token-r",
+      user: { userId: "usr_self", displayName: "테스터" } });
+    let matched = false;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      return Response.json({ items: url.pathname.endsWith("/users/search") ? [{
+        user_id: "usr_other", display_name: "테스트친구",
+        friendship_status: matched ? "friends" : "pending_sent",
+      }] : [] });
+    });
+    render(<FriendsView />);
+    fireEvent.change(screen.getByLabelText("닉네임 검색"), { target: { value: "테스트친구" } });
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    await screen.findByText("신청 보냄");
+    matched = true;
+    fireEvent.focus(window);
+    await waitFor(() => expect(screen.queryByText("신청 보냄")).not.toBeInTheDocument());
+    expect(screen.getByText("테스트친구")).toBeInTheDocument();
+  });
+
   it("shows error state with retry when friend list fails", async () => {
     setAuthSession({
       accessToken: "token-a",

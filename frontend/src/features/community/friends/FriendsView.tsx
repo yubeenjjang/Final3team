@@ -50,6 +50,7 @@ function FriendsContent() {
   // Search state
   const [nickname, setNickname] = useState("");
   const [searchResults, setSearchResults] = useState<FriendSearchItem[] | null>(null);
+  const [submittedNickname, setSubmittedNickname] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
 
@@ -127,6 +128,35 @@ function FriendsContent() {
     return () => controller.abort();
   }, [reloadTick]);
 
+  const pendingNickname = searchResults?.some((item) =>
+    item.friendship_status === "pending_sent" || item.friendship_status === "pending_received")
+    ? submittedNickname : "";
+
+  useEffect(() => {
+    if (!pendingNickname || searching || busyKey) return;
+    const controller = new AbortController();
+    let nextRefreshAt = 0;
+    async function refreshPendingSearch() {
+      if (document.visibilityState === "hidden" || Date.now() < nextRefreshAt) return;
+      nextRefreshAt = Date.now() + 10_000;
+      try {
+        const response = await searchUsersByNickname(pendingNickname, controller.signal);
+        if (!controller.signal.aborted) setSearchResults(response.items);
+      } catch {
+        // Keep the last result when a background refresh fails.
+      }
+    }
+    const timer = window.setInterval(refreshPendingSearch, 10_000);
+    window.addEventListener("focus", refreshPendingSearch);
+    document.addEventListener("visibilitychange", refreshPendingSearch);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshPendingSearch);
+      document.removeEventListener("visibilitychange", refreshPendingSearch);
+    };
+  }, [busyKey, pendingNickname, searching]);
+
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = nickname.trim();
@@ -139,6 +169,7 @@ function FriendsContent() {
     setNotice(null);
     try {
       const res = await searchUsersByNickname(query);
+      setSubmittedNickname(query);
       setSearchResults(res.items);
     } catch (error) {
       if (handleAuthError(error)) return;

@@ -483,13 +483,13 @@ describe("F9 assistant flow", () => {
     expect(screen.getByLabelText("도착지")).toHaveValue("수원역");
   });
 
-  it.each([undefined, null, 42, "  ", "가".repeat(101)])("keeps the plain link for an absent or invalid destination (%s)", async (inferred_destination) => {
+  it.each([undefined, null, 42, "  ", "가".repeat(101)])("opens the return form with the festival for an absent or invalid destination (%s)", async (inferred_destination) => {
     reply({ ...run, inferred_destination }, 202);
     reply({ run_status: "succeeded", answer: "귀가 목적지를 알려주세요.", route_festival_id: festival.festival_id });
     render(<AssistantHub />);
     submit("귀가 경로를 알려줘");
     await advance(1000);
-    expect(returnLink()).toHaveAttribute("href", "/routes/return");
+    expect(returnLink()).toHaveAttribute("href", `/routes/return?direction=return&festivalId=${festival.festival_id}`);
   });
 
   it("hands off the home question once in Strict Mode and opens the route with both access tokens", async () => {

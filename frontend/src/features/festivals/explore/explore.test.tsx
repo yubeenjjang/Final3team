@@ -142,6 +142,39 @@ describe("F6 festival explore", () => {
     expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
   });
 
+  it("restores loaded pages and scroll position when the list history entry is reopened", async () => {
+    window.history.replaceState(null, "", "/festivals/all");
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const y = vi.spyOn(window, "scrollY", "get").mockReturnValue(640);
+    try {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const page = Number(new URL(String(input), "http://localhost").searchParams.get("page"));
+        return Response.json({ items: [{
+          festival_id: `fst_page${page}`, name: `${page}페이지 축제`, event_status: "ongoing",
+        }], total: 2, page });
+      });
+      globalThis.fetch = fetchMock;
+      const { unmount } = render(<FestivalExploreView mode="list" />);
+      await screen.findByText("1페이지 축제");
+      fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+      const link = await screen.findByRole("link", { name: /2페이지 축제/ });
+      document.addEventListener("click", (event) => event.preventDefault(), { once: true });
+      fireEvent.click(link);
+      const saved = window.history.state;
+      expect(saved.festivalListKey).toBeTruthy();
+      unmount();
+      window.history.replaceState(saved, "", "/festivals/all");
+      render(<FestivalExploreView mode="list" />);
+      expect(await screen.findByText("2페이지 축제")).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(scroll).toHaveBeenCalledWith({ top: 640, behavior: "instant" }));
+    } finally {
+      y.mockRestore();
+      scroll.mockRestore();
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("F6 maps region codes to Korean labels", () => {
     expect(REGION_OPTIONS).toHaveLength(18);
     expect(getRegionLabel("ALL")).toBe("전체");

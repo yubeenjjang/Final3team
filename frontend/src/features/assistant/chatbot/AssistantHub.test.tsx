@@ -2,11 +2,13 @@ import { clearAssistantRouteLabels, readAssistantRouteLabels } from "@/features/
 import { readAssistantReturn } from "@/features/routes/return/returnRouteNavigation";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { listFestivals } from "@/features/festivals/explore/api";
 import { AssistantHub } from "./AssistantHub";
 import { askAssistant } from "./api";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push }) }));
+vi.mock("@/features/festivals/explore/api", () => ({ listFestivals: vi.fn() }));
 vi.mock("./api", () => ({ askAssistant: vi.fn() }));
 vi.mock("@/features/routes/return/api", () => ({ storeRouteAccess: vi.fn() }));
 
@@ -24,6 +26,7 @@ describe("AssistantHub conversation", () => {
     cleanup();
     clearAssistantRouteLabels();
     ask.mockReset();
+    vi.mocked(listFestivals).mockReset();
     push.mockReset();
     window.sessionStorage.clear();
     window.history.replaceState(null, "", "/");
@@ -81,6 +84,19 @@ describe("AssistantHub conversation", () => {
       else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
     }
   });
+  it("opens the return form with a uniquely verified festival and no invented destination", async () => {
+    vi.mocked(listFestivals).mockResolvedValue({
+      items: [{ festival_id: "fst_haeundae", name: "해운대빛축제" }],
+      total: 1, page: 1, page_size: 20,
+    } as Awaited<ReturnType<typeof listFestivals>>);
+    ask.mockResolvedValueOnce({ text: "축제 안내입니다.", conversation: { id: "cv_test01", accessToken: "fixture" } });
+    render(<AssistantHub />);
+    submit("해운대 빛축제 알려줘");
+    const link = await screen.findByRole("link", { name: "귀가 보기" });
+    expect(link).toHaveAttribute("href", "/routes/return?direction=return&festivalId=fst_haeundae");
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("opens a route lookup directly with the festival and destination inferred in chat", async () => {
     ask.mockResolvedValueOnce({
       text: "경로를 확인해 주세요.",
