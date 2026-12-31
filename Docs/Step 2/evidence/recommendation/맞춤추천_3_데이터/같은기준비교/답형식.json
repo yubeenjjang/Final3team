@@ -1,0 +1,1 @@
+{"type": "object", "required": ["results"], "properties": {"results": {"type": "array", "items": {"type": "object", "required": ["축제", "제외", "점수", "이유"], "properties": {"축제": {"type": "string"}, "제외": {"type": "boolean"}, "점수": {"type": "number"}, "이유": {"type": "string"}}}}}}
