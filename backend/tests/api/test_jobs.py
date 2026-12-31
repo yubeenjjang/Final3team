@@ -21,6 +21,7 @@ from api.recommend.nol_types import cli as nol_types
     ("2026-12-31T21:17:00+00:00", ["purge_route_results", "maintain_companions", "retention", "prune_withdrawal_log", "collect_festivals", "collect_festival_likes", "classify_nol_types"]),
 ])
 def test_due_slots_in_korea(monkeypatch, capsys, utc, jobs):
+    monkeypatch.setenv("SCHEDULER_EXTERNAL_JOBS_ENABLED", "true")
     run = Mock(return_value={"processed": 0})
     monkeypatch.setattr(scheduler, "_run_once", run)
     assert scheduler.run_due(datetime.fromisoformat(utc)) == 0
@@ -41,6 +42,7 @@ def test_due_slots_in_korea(monkeypatch, capsys, utc, jobs):
     (scheduler.JobLocked(), 3, "locked"),
 ])
 def test_failure_is_summarized_and_other_jobs_continue(monkeypatch, capsys, exception, code, status):
+    monkeypatch.setenv("SCHEDULER_EXTERNAL_JOBS_ENABLED", "true")
     run = Mock(side_effect=[exception, {}, None, {"deleted": 0}, {"scanned": 5}, {"received": 4}, {"processed": 5}])
     monkeypatch.setattr(scheduler, "_run_once", run)
     assert scheduler.run_due(datetime(2027, 1, 1, 0, tzinfo=timezone.utc)) == code

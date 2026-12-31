@@ -113,18 +113,20 @@ cp .env.example .env
 
 ## 3. 팀 데이터 (시험용 백업 — 따로 할 일 없음)
 
-저장소에 **개인정보를 지운 시험용 백업** `docker/backup/db-backup-YYMMDD-hhmm-test.sql`이 들어 있습니다. 처음 실행할 때 DB가 비어 있으면 이 파일로 **자동 복원**합니다.
+저장소에 **개인정보를 지운 시험용 백업** `docker/backup/db-backup-YYMMDD-hhmm-test.sql(.gz)`이 들어 있습니다. 처음 실행할 때 DB가 비어 있으면 이 파일로 **자동 복원**합니다.
 
 | 들어 있는 것 | 내용 |
 |---|---|
-| 스키마·마이그레이션 | DB032 시점 스냅샷(`db-backup-261203-1004-test.sql`). `./docker/start.sh` 실행 시 `nol-migrate`가 **`033`~`041` 마이그레이션을 자동 적용**함(격리 환경 검증 완료) |
-| 공공 데이터 | 축제 879건(화면 878건), 주변 시설 20,313건, 기존 `festival_tags` 305건, 축제 원문·출처·변경 기록 |
+| 스키마·마이그레이션 | **DB041 완료 스냅샷**(`db-backup-261230-1625-test.sql.gz`, 약 2.8 MB, SHA-256 `5a0becd32283b0068829d44dbca5db98d4920788a19b3a2a592f9adce78bfcfe`). `./docker/start.sh`가 자동 선택해 복원함 (회귀용 DB032 SHA-256 `32d7f8855154f5827725e95a3768e293aa9ac9ba365e7081ff7158f93afd4628`) |
+| 공공 데이터·추천 | 축제 897건(DB 전체; 공개 API 조회 기준 884건 — `review_status='approved'` 및 `published_at IS NOT NULL` 조건에 해당하지 않는 미승인·비공개 13건 제외), 주변 시설 20,313건, 최신 5유형·추천 태그(`festival_tags`) 4,790건, 축제 원문·출처·변경 기록 |
+| 팀 자체 RAG 데이터 | 팀 자체 작성 승인 RAG 문서 5건·청크 85건(임베딩 85/85 포함, `approved_by=NULL`) |
 | 시험 계정 3개 | `test1@example.com`·`test2@example.com`·`test3@example.com` / 비밀번호 `Noldaga2026!` / 닉네임 시험사용자1~3 |
-| 시험 활동 | 친구(1↔2, 1↔3), 1:1 채팅(1↔2), 서울빛초롱축제 동행 글(1이 작성, 3이 참여)과 단체 채팅, 찜 2개 |
-| 빠진 것 | 실제 회원·프로필·채팅·동행·친구·알림·신고·귀가 요청·TMAP 응답, **RAG 문서·임베딩(`rag_documents`·`rag_chunks` 0건), 트렌드(`festival_trends` 0건), DB037/041 이후 신규 5유형 분류 데이터** |
+| 시험 활동 | 친구(1↔2, 1↔3), 1:1 채팅(1↔2), 시험용 동행 모집글(1 작성·3 참여)과 단체 채팅, 찜 2개 |
+| 빠진 것 | 실제 회원·관리자·프로필·채팅·동행·친구·알림·신고·귀가 요청·TMAP 응답·운영 로그, `festival_trends`(0건), 재배포 제한 외부 RAG 문서 |
 
 - 실제 회원 데이터가 든 백업(`db-backup-YYMMDD-hhmm.sql`, `-test` 없음)은 **Git에 올리지 않습니다**. 꼭 필요하면 오현에게 비공개로 받아 `docker/backup/`에 넣고 `RESTORE_FILE=docker/backup/<파일> ./docker/start.sh`로 지정합니다. 이 파일은 다른 곳에 올리거나 공유하지 마세요.
 - 자동 복원은 파일 이름의 시각이 가장 늦은 백업을 고릅니다. 시험용 백업이 더 새것이면 시험용으로 복원됩니다.
+- 시험 계정으로 로그인한 직후에는 유형 선호가 아직 저장돼 있지 않아 맞춤 추천(`/api/v1/festivals/recommended`)이 기본 fallback(`all_festivals`)으로 동작합니다. 화면에서 유형을 선택하면 맞춤 추천이 반영됩니다.
 
 ## 4. 실행
 
@@ -152,18 +154,26 @@ nol-web            Up (healthy)    127.0.0.1:3000->3000/tcp
 ### 선택 구성 별도 실행 (Auto-Healing · F-1 격리 시험 · 호스트 리소스 모니터링)
 
 기본 `./docker/start.sh`에는 아래 선택 구성이 포함되지 않으므로 필요할 때 별도로 기동합니다.
+(로컬 기본 실행에서는 `APP_ENV=local`이므로 `nol-scheduler`의 외부 수집 작업 3종이 자동 비활성화됩니다. `SCHEDULER_EXTERNAL_JOBS_ENABLED=true`로 명시한 경우에만 외부 수집이 실행됩니다.)
 
 ```bash
 # 1) Auto-Healing 워커 (healing 프로필)
 docker compose -p nol --env-file .env -f docker/compose/compose.yaml \
   --profile healing up -d healing-worker
 
-# 2) F-1 격리 시험 환경 (.env에 HEALING_WORKER_TRIAL_TOKEN, HEALING_TRIAL_DB_* 설정 필요)
+# 2) 로컬 모의 복구 시험 조건:
+#    - DB041 시험 계정은 모두 일반 사용자(user)이므로 별도 관리자(admin) 계정이 필요합니다.
+#      아래 명령으로 시험 계정을 admin으로 승격한 뒤 다시 로그인해 토큰을 재발급받으세요.
+docker exec -it nol-db psql -U postgres -d noldaga \
+  -c "UPDATE profiles SET role = 'admin' WHERE user_id = (SELECT user_id FROM users WHERE email = 'test1@example.com');"
+#    - .env에 APP_ENV=local, HEALING_LAB_ENABLED=true, ROUTE_PROVIDER=mock (Compose 내부 DB_HOST=db) 설정 필요.
+
+# 3) 운영 격리 F-1 제어 스택 (APP_ENV=prod + HEALING_WORKER_TRIAL_TOKEN, HEALING_TRIAL_DB_* 설정 시 활성화)
 docker compose -p nol --env-file .env \
   -f docker/compose/compose.yaml -f docker/compose/compose.worker-trial.yaml \
   up -d
 
-# 3) 호스트 리소스 모니터링 (Prometheus + Node Exporter, 자세한 내용은 docker/README.md)
+# 4) 호스트 리소스 모니터링 (Prometheus + Node Exporter, 자세한 내용은 docker/README.md)
 HOST_METRICS_SOURCE=wsl docker compose -p nol --env-file .env \
   -f docker/compose/compose.yaml -f docker/compose/compose.host-metrics.yaml \
   up -d --no-deps node-exporter prometheus api web
@@ -193,7 +203,7 @@ npm run dev
 | 화면 | 브라우저 http://localhost:3000 | 홈·축제 목록이 보임 |
 | API 상태 | `curl -s http://127.0.0.1:8000/api/v1/health` | `"status":"ok","db":"ok","redis":"ok"` |
 | API 문서 | http://localhost:8000/docs | Swagger 화면 |
-| 축제 데이터 | `curl -s "http://127.0.0.1:8000/api/v1/festivals?page_size=1"` | `"total": 878` 근처, `"is_mock": false` (백업을 넣은 경우) |
+| 축제 데이터 | `curl -s "http://127.0.0.1:8000/api/v1/festivals?page_size=1"` | `"total": 884` (DB 전체 897건 중 미승인·비공개 13건 제외), `"is_mock": false` |
 
 ## 6. 평소 사용
 
@@ -256,6 +266,56 @@ docker volume rm nol-db           # DB 데이터 삭제 (되돌릴 수 없음)
 실시간 지역 혼잡 모드에는 CityData 공급원 설정과 `SEOUL_OPEN_API_KEY`가 필요합니다. CityData가 지연되면 API 쪽 3초 제한으로 관측을 얻지 못할 수 있습니다. `nol-api` 로그의 `nearby_diag`에서 `nearby_reason`을 확인하세요. 유효 관측 부족, 동일 관측 구역, 연결 검증 실패 등은 추천 보류 사유입니다. 위 과거 자료를 배치해도 실시간 관측을 대체하지 않습니다.
 
 시연 프로필은 `ROUTE_PROVIDER=real`, `CROWD_PROVIDER=real`, `KAKAO_ACCESS_WALK_ENABLED=true`와 팀에서 발급한 카카오·서울시 키가 필요합니다. TMAP 없이 검증하려면 `ROUTE_TMAP_DAILY_LIMIT=0`으로 설정하세요. `ROUTE_KAKAO_DAILY_LIMIT`, `ROUTE_KAKAO_LOCAL_DAILY_LIMIT`, `ROUTE_KAKAO_WALK_DAILY_LIMIT`, `CROWD_SEOUL_DAILY_LIMIT`은 로컬 상한이며 공급사 계정 잔여량은 별도로 확인합니다. `NOL_STATE_VOLUME`을 유지하면 로컬 사용 기록을 이어 쓸 수 있습니다.
+
+### 기본 로컬 실행 vs 혼잡 기능 재현 조건
+
+| 구분 | 필요한 준비 | 동작 범위 |
+|---|---|---|
+| **기본 로컬 실행** | `.env` 생성(`cp .env.example .env`) + `./docker/start.sh` | 축제 검색·상세, 회원/로그인, 추천(5유형), 동행·채팅, 기본 지하철 통계(이미지 내장), 모의 혼잡/경로 |
+| **공개 데이터(`r4`) 배치** | 아래 `data-v2026.12.30-r4` 배치 + `NOL_SDOT_CSV_DIR`·`NOL_SDOT_LOCATION_DIR`·`NOL_ROAD_SOURCE_DIR` 설정 | S-DoT 유동인구·센서 위치 매핑, 9호선 2020~2026 혼잡도, BIS 버스 6종(노선·정류장·링크·노드), TOPIS 도로 링크 3종, 버스·지하철 승하차(`OA-12913`·`OA-12914`)·열차시각표(`OA-22522`) 등 **정적·과거 공공데이터 기반 근거** |
+| **실시간 혼잡·실제 경로 검증** | 위 `r4` + 외부 API 키(`SEOUL_OPEN_API_KEY`, `KAKAO_REST_API_KEY`, `SEOUL_SUBWAY_API_KEY` 등) + `ROUTE_PROVIDER=real`·`CROWD_PROVIDER=real` | 실시간 서울 인파(CityData)·도로 소통 및 실제 경로 탐색. **정적 데이터(`r4`) 배치만으로는 실시간 관측과 외부 API 응답을 대체할 수 없습니다.** |
+
+### GitHub Release로 혼잡 원본 데이터 받기 (공개 재배포 허용분)
+
+- **웹 다운로드**: [data-v2026.12.30-r4 릴리스](https://github.com/yubeenjjang/Final3team/releases/tag/data-v2026.12.30-r4)에서 `noldaga-data.tar.gz` (62 MB) 다운로드 (공식 출처 URL·이용허락범위 제한 없음 확인 23개 원본 + 매니페스트 2개, 총 25개 파일)
+- **주의**: 이미 `~/work/noldaga-data` 폴더가 있다면 덮어쓰지 말고 먼저 백업하거나 다른 경로에 풀어 확인하세요.
+
+```bash
+# 1) 다운로드 (gh CLI 또는 curl 중 하나 선택)
+gh release download data-v2026.12.30-r4 -R yubeenjjang/Final3team -p noldaga-data.tar.gz -D /tmp
+# 또는:
+# curl -fSL https://github.com/yubeenjjang/Final3team/releases/download/data-v2026.12.30-r4/noldaga-data.tar.gz -o /tmp/noldaga-data.tar.gz
+
+# 2) 아카이브 SHA-256 검증
+echo "56ba041cbe3151525525628076bf7d2fcd5f2cf2ee2f5367a825e130d6b54d83  /tmp/noldaga-data.tar.gz" | sha256sum -c -
+
+# 3) 기존 폴더가 없을 때만 압축 해제 및 내부 체크섬(25개 + README/SOURCES) 확인
+test ! -e ~/work/noldaga-data && mkdir -p ~/work && tar -xzf /tmp/noldaga-data.tar.gz -C ~/work
+cd ~/work/noldaga-data && sha256sum -c SHA256SUMS
+```
+
+저장소 루트 `.env`에 아래 경로를 추가합니다(`<사용자>`를 본인 WSL 계정명으로 변경):
+
+```env
+NOL_SDOT_CSV_DIR=/home/<사용자>/work/noldaga-data/open_data/step45
+NOL_SDOT_LOCATION_DIR=/home/<사용자>/work/noldaga-data/sdot_source
+NOL_ROAD_SOURCE_DIR=/home/<사용자>/work/noldaga-data/road_source
+ROUTE_ROAD_SOURCE_DIR=/app/noldaga-data/road_source
+ROUTE_TOPIS_ROAD_DATA_DIR=/app/noldaga-data/road_source
+```
+
+- **제외 자료별 수동 확보·배치 안내** (권리 제한·ODbL·미입증 파생본으로 공개 릴리스에서 제외):
+
+| 제외 자료 | 필수/선택 | 공식 다운로드 URL | 호스트 배치 경로 / `.env` 변수 | 수동 인계 방법 |
+|---|---|---|---|---|
+| 서울 생활인구 `250_ORGN_CT_20261205~09.zip` (5개) | 선택 (행정동 기점 수요 참고) | [서울 열린데이터광장 OA-22850](https://data.seoul.go.kr/dataList/OA-22850/A/1/datasetView.do) | `~/work/noldaga-data/open_data/step45/` (`NOL_SDOT_CSV_DIR`) | 서울·KT 공동 권리·재배포 제한 — 공식 페이지에서 개별 직접 다운로드만 허용 |
+| 지하철 출구·매핑 3종 (`metro_entrances_and_stops.csv`, `metro_nearby_stop_exits.csv`, `metro_official_id_crosswalk.csv`) | 선택 (분석·교차검증용) | 내부 가공 파생본 (원본 출처 미입증) | `~/work/noldaga-data/open_data/` | 필요 시 팀 비공개 인계 |
+| OSM 보행망 (`seoul-non-military.osm.pbf`, `osm_walk_seoul_v1.sqlite`) | 선택 (오프라인 보행망 분석) | [Geofabrik South Korea](https://download.geofabrik.de/asia/south-korea.html) ([ODbL 1.0](https://www.openstreetmap.org/copyright)) | `~/work/noldaga-data/open_data/` | 공식 미러에서 직접 다운로드 후 로컬 생성 |
+
+### 컴퓨터 초기화 전 별도 보관 자료
+
+- 개인/팀 외부 API 키 7종(`OPENAI_API_KEY`, `TMAP_APP_KEY`, `KAKAO_REST_API_KEY`, `NEXT_PUBLIC_KAKAO_JS_KEY`, `SEOUL_OPEN_API_KEY`, `SEOUL_SUBWAY_API_KEY`, `DATA_GO_KR_SERVICE_KEY`) 및 실제 운영 `.env`
+- 공개 재배포 제한 자료: `250_ORGN_CT_20261205~09.zip` (`OA-22850`), 외부 저작권 제한 RAG 원본 문서
 
 ### 기존 DB041에서 귀갓길 혼잡 기능 실행
 

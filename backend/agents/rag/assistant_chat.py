@@ -54,6 +54,13 @@ _CROWD_DANGER = re.compile(r"압박|호흡|숨.{0,8}(?:못|막|쉬)|넘어|갇|�
 _SEVERE_CROWD_SECTION = re.compile(r"군중 압박|호흡 공간|군중 속 넘어짐")
 _LIVE = re.compile(r"혼잡도|날씨|기온|강수|귀갓길|귀가 경로|가는 길|축제 추천")
 _SNOW_FLOWER_DISCOVERY = re.compile(r"눈꽃\s*보러.{0,18}싶.{0,18}어디(?:서|로)")
+_SCHEDULE_DISCOVERY = re.compile(
+    r"^\s*(?:(?:이번\s*(?:주말|주|달)|다음\s*(?:주말|주|달)|오늘|내일|모레|"
+    r"올해|내년|20\d{2}년?|\d{1,2}월|전국|"
+    r"(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)"
+    r"(?:특별자치시|특별자치도|특별시|광역시|도|시)?)(?:에서|의|에)?\s*)+"
+    r"(?:축제|행사|페스티벌)(?:의|들|는|가)?\s*일정"
+)
 _SEOUL_ACCESSIBILITY = re.compile(r"서울동행맵|(?<![가-힣])서울(?:시|특별시)?(?:에서|의|\s+(?:지하철|역사|교통|지역|장애인))")
 
 
@@ -296,7 +303,7 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
             return festival.run(job, step)
     categories = classify_knowledge(question)
     festival_id = context.festival_id
-    discovery = bool(_SNOW_FLOWER_DISCOVERY.search(question))
+    discovery = bool(_SNOW_FLOWER_DISCOVERY.search(question) or _SCHEDULE_DISCOVERY.search(question))
     if discovery and not categories:
         return festival.run(job, step)
     needs_live = discovery or bool(_LIVE.search(question))
@@ -313,6 +320,8 @@ def run_with_knowledge(job: RunInput, step: Callable[[str], None], festival: Age
                     connection, question=question, now=datetime.now(ZoneInfo("Asia/Seoul")),
                     festival_id=festival_id, fields=fields_for(question), require_edition=not categories,
                 )
+                if occurrence is None and not categories and fields_for(question) == ("dates",):
+                    return festival.run(job, step)
         except (PostgresError, SQLAlchemyError):
             occurrence = _unavailable("RAG_SEARCH_UNAVAILABLE")
         if occurrence is None and not categories:

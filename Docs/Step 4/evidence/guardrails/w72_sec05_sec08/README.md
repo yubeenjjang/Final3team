@@ -53,6 +53,8 @@
 
 **12/30 다시 실행:** 그 뒤 귀가 코드가 바뀌어 `main` `5f4147cb`에서 SEC-08을 다시 돌렸고, 여섯 사례의 결과가 모두 위 표와 같았습니다([결과](sec08_result_5f4147cb.json)). 모의 통합 시험이며 AWS에서 확인한 것은 아닙니다.
 
+**12/30 배포본 `6fddfb9d` 코드로 다시 실행:** SEC-05와 SEC-08 모두 통과했습니다([SEC-05](sec05_result_6fddfb9d.json), [SEC-08](sec08_result_6fddfb9d.json)). SEC-08은 `5f4147cb`와 같습니다. SEC-05는 중복 제출 두 가지의 워커 상태 이름만 `claim_lost_409`에서 `duplicate_rejected`로 바뀌었고, 오류 코드와 예약·적용 건수는 같습니다.
+
 ## 다시 돌리는 법
 
 필요한 것: Docker가 켜져 있으면 됩니다(SEC-05가 일회용 PostgreSQL·Redis 컨테이너를 스스로 띄웠다가 지움, `TEST_DB_URL` 같은 값은 넣지 않아도 됨), `uv`, Python 3.14.

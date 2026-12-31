@@ -1,0 +1,86 @@
+{
+ "TC-25a": {
+  "질문": "지금 이 축제 혼잡해?",
+  "고른 축제": "fst_01MAGRVASAFE7JCF8VGGTS1M2W",
+  "이어진 대화": false,
+  "접수": 202,
+  "시각": "19:20:29",
+  "상태": "succeeded",
+  "초": 11.7,
+  "답": "현재 선택된 축제의 혼잡도는 다음과 같습니다:\n\n- 광화문·덕수궁: 보통 (사람이 몰려있을 수 있지만 크게 붐비지는 않음)\n- 시의회 앞: 보통 (사람이 몰려있을 수 있지만 크게 붐비지는 않음)\n- 명동 관광특구: 약간 붐빔 (사람들이 몰려있을 가능성이 크고 붐빈다고 느낄 수 있음)\n- 종로·청계 관광특구: 약간 붐빔 (사람들이 몰려있을 가능성이 크고 붐빈다고 느낄 수 있음)\n- 광화문광장: 보통 (사람이 몰려있을 수 있지만 크게 붐비지는 않음)\n\n도보 이동에 큰 제약은 없으니 참고하시기 바랍니다.",
+  "도구": [
+   {
+    "ok": true,
+    "tool": "get_crowd",
+    "error_code": null,
+    "completion_kind": null,
+    "route_request_id": null
+   }
+  ],
+  "경로 요청 있음": false,
+  "모의": false,
+  "근거": [],
+  "오류": null,
+  "칸": [
+   "answer",
+   "conversation_id",
+   "ended_at",
+   "error",
+   "evidence",
+   "is_mock",
+   "queued_at",
+   "result",
+   "route",
+   "route_access_token",
+   "route_festival_id",
+   "route_request_id",
+   "run_id",
+   "run_kind",
+   "run_status",
+   "started_at",
+   "used_tools"
+  ]
+ },
+ "TC-25b": {
+  "질문": "지금 이 축제 날씨는 어때?",
+  "고른 축제": "fst_01MAGRVASAFE7JCF8VGGTS1M2W",
+  "이어진 대화": true,
+  "접수": 202,
+  "시각": "19:20:41",
+  "상태": "succeeded",
+  "초": 10.6,
+  "답": "2026년 12월 30일의 날씨는 다음과 같습니다:\n\n- 현재 기온: 2.8도\n- 강수량: 0.0mm (비 없음)\n- 하늘 상태: 맑음\n\n앞으로의 예보는 다음과 같습니다:\n- 19:00: 기온 2.0도, 강수 없음\n- 20:00: 기온 2.0도, 강수 없음\n- 21:00: 기온 1.0도, 강수 없음\n- 22:00: 기온 1.0도, 강수 없음\n- 23:00: 기온 0.0도, 강수 없음\n\n추운 날씨이니 따뜻하게 입고 오시기 바랍니다!",
+  "도구": [
+   {
+    "ok": true,
+    "tool": "get_weather",
+    "error_code": null,
+    "completion_kind": null,
+    "route_request_id": null
+   }
+  ],
+  "경로 요청 있음": false,
+  "모의": false,
+  "근거": [],
+  "오류": null,
+  "칸": [
+   "answer",
+   "conversation_id",
+   "ended_at",
+   "error",
+   "evidence",
+   "is_mock",
+   "queued_at",
+   "result",
+   "route",
+   "route_access_token",
+   "route_festival_id",
+   "route_request_id",
+   "run_id",
+   "run_kind",
+   "run_status",
+   "started_at",
+   "used_tools"
+  ]
+ }
+}

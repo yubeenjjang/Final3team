@@ -1,6 +1,8 @@
 # 오늘, 여기서 놀다가!
 **축제도, 즐길 거리도, 안전한 귀가까지 한 번에!**
 
+![놀다가 축제 배너](Docs/assets/noldaga-banner.gif)
+
 [놀다가 서비스 바로가기](https://noldaga.43-203-242-210.sslip.io/)
 
 **수다수다 3팀** · 개발 계획 기간 2026.11.10 ~ 2027.01.06
@@ -44,13 +46,13 @@
 | :---: | :---: |
 | <img src="Docs/assets/main-page.webp" alt="놀다가 홈과 인기 축제 목록" width="300"> | <img src="Docs/assets/ai-recommendation.webp" alt="취향에 맞는 축제 추천 화면" width="300"> |
 
-#### 3. 동행 모집과 채팅
+### 3. 동행 모집과 채팅
 
 함께 갈 사람을 모집하고, 친구와 실시간 채팅으로 방문을 계획합니다.
 
 <img src="Docs/assets/companion.webp" alt="동행 모집 목록과 참여 신청 화면" width="300">
 
-#### 4. AI 챗봇
+### 4. AI 챗봇
 
 축제 정보와 현장 안내를 대화로 확인하고, 귀가 요청에 필요한 정보를 챗봇과 함께 확인합니다.
 
@@ -133,16 +135,23 @@ AWS에서 Caddy가 HTTPS 요청을 받아 Next.js와 FastAPI에 전달합니다.
 
 ## 로컬 실행
 
-Ubuntu 또는 WSL2 Ubuntu에서 Docker Compose를 준비하고 저장소 루트에서 실행합니다.
+Ubuntu 또는 WSL2 Ubuntu에서 Docker Compose를 준비하고 저장소를 홈 디렉터리 아래에 받아 실행합니다.
 
-1. 루트 환경설정 파일을 복사합니다.
+1. 저장소를 클론하고 이동합니다.
+
+   ```bash
+   git clone https://github.com/yubeenjjang/Final3team.git ~/Final3team
+   cd ~/Final3team
+   ```
+
+2. 루트 환경설정 파일을 복사합니다.
 
    ```bash
    cp .env.example .env
    ```
 
-2. 저장소 루트의 `.env`에 개발용 값을 설정합니다. 공급원·필수 변수는 [로컬 실행 가이드](Docs/RUN-LOCAL.md)에서 확인할 수 있습니다.
-3. Docker 서비스를 실행하고 브라우저에서 `http://localhost:3000`을 엽니다.
+3. 저장소 루트의 `.env`에 개발용 값을 설정합니다. 공급원·필수 변수는 [로컬 실행 가이드](Docs/RUN-LOCAL.md)에서 확인할 수 있습니다. (혼잡 기능용 공개 원본 데이터 25개는 [data-v2026.12.30-r4 릴리스](https://github.com/yubeenjjang/Final3team/releases/tag/data-v2026.12.30-r4)에서 받아 배치하며, 실시간 관측·경로에는 별도 외부 API 키가 필요합니다.)
+4. Docker 서비스를 실행하고 브라우저에서 `http://localhost:3000`을 엽니다.
 
    ```bash
    ./docker/start.sh

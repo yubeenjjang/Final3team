@@ -28,6 +28,8 @@ services:
 
   scheduler:
     logging: *aws-logging
+    environment:
+      APP_ENV: prod
 
   assistant-worker:
     logging: *aws-logging

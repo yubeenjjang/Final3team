@@ -1,0 +1,62 @@
+[
+ {
+  "회차": 1,
+  "요청": [
+   "/companion-posts?page=1&page_size=50"
+  ],
+  "글수변화": [
+   0,
+   50
+  ]
+ },
+ {
+  "회차": 2,
+  "요청": [
+   "/companion-posts?page=1&page_size=50"
+  ],
+  "글수변화": [
+   0,
+   50
+  ]
+ },
+ {
+  "회차": 3,
+  "요청": [
+   "/companion-posts?page=1&page_size=50"
+  ],
+  "글수변화": [
+   0,
+   50
+  ]
+ },
+ {
+  "회차": 4,
+  "요청": [
+   "/companion-posts?page=1&page_size=50"
+  ],
+  "글수변화": [
+   0,
+   50
+  ]
+ },
+ {
+  "회차": 5,
+  "요청": [
+   "/companion-posts?page=1&page_size=50"
+  ],
+  "글수변화": [
+   0,
+   50
+  ]
+ },
+ {
+  "회차": 6,
+  "요청": [
+   "/companion-posts?page=1&page_size=50"
+  ],
+  "글수변화": [
+   0,
+   50
+  ]
+ }
+]

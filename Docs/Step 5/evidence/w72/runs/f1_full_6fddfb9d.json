@@ -1,0 +1,207 @@
+{
+ "시험": "F-1 완주 1회(별도 시험 환경, 30초, 조짐 없이)",
+ "배포본": "6fddfb9d",
+ "기록": {
+  "전": {
+   "사건": 0,
+   "기록": 4
+  },
+  "시작": 202,
+  "trial_id": "6372128b-392e-4708-b89a-bd3064339bc1",
+  "목록응답": [
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200,
+   200
+  ],
+  "시험": {
+   "status": "completed",
+   "injected_at": "2026-12-30T09:05:12.807895+00:00",
+   "incident_id": null,
+   "observed_windows": 2,
+   "required_windows": 2,
+   "validation_windows": 2,
+   "series": [
+    {
+     "at": "2026-12-30T09:05:08.807664+00:00",
+     "phase": "baseline",
+     "p95_ms": 69.2834600340575,
+     "db_p95_ms": 12.446492910385132,
+     "mean_ms": 69.16850723791867,
+     "offered_requests": 4,
+     "window_seconds": 4,
+     "valid_rate": 1,
+     "error_rate": 0,
+     "provider_calls": 1,
+     "peak": 4,
+     "providers": [
+      {
+       "name": "격리 기준 API",
+       "latency_ms": 82.1,
+       "valid": true,
+       "signal": null
+      }
+     ]
+    },
+    {
+     "at": "2026-12-30T09:05:12.807924+00:00",
+     "phase": "fault",
+     "p95_ms": 629.5492600183934,
+     "db_p95_ms": 573.1502131093293,
+     "mean_ms": 617.5841067451984,
+     "offered_requests": 4,
+     "window_seconds": 4,
+     "valid_rate": 1,
+     "error_rate": 0,
+     "provider_calls": 1,
+     "peak": 4,
+     "providers": [
+      {
+       "name": "격리 기준 API",
+       "latency_ms": 99.4,
+       "valid": true,
+       "signal": null
+      }
+     ]
+    },
+    {
+     "at": "2026-12-30T09:05:16.808174+00:00",
+     "phase": "fault",
+     "p95_ms": 623.9285089541227,
+     "db_p95_ms": 531.0097490437329,
+     "mean_ms": 612.9278369480744,
+     "offered_requests": 4,
+     "window_seconds": 4,
+     "valid_rate": 1,
+     "error_rate": 0,
+     "provider_calls": 1,
+     "peak": 4,
+     "providers": [
+      {
+       "name": "격리 기준 API",
+       "latency_ms": 91.4,
+       "valid": true,
+       "signal": null
+      }
+     ]
+    },
+    {
+     "at": "2026-12-30T09:05:20.808438+00:00",
+     "phase": "after_action",
+     "p95_ms": 55.37967605050653,
+     "db_p95_ms": 529.1275980416685,
+     "mean_ms": 55.37839129101485,
+     "offered_requests": 4,
+     "window_seconds": 4,
+     "valid_rate": 1,
+     "error_rate": 0,
+     "provider_calls": 1,
+     "peak": 4,
+     "providers": [
+      {
+       "name": "격리 기준 API",
+       "latency_ms": 81.7,
+       "valid": true,
+       "signal": null
+      }
+     ]
+    },
+    {
+     "at": "2026-12-30T09:05:24.808650+00:00",
+     "phase": "after_action",
+     "p95_ms": 64.99233702197671,
+     "db_p95_ms": 8.616065955720842,
+     "mean_ms": 64.94907700107433,
+     "offered_requests": 4,
+     "window_seconds": 4,
+     "valid_rate": 1,
+     "error_rate": 0,
+     "provider_calls": 1,
+     "peak": 4,
+     "providers": [
+      {
+       "name": "격리 기준 API",
+       "latency_ms": 81.1,
+       "valid": true,
+       "signal": null
+      }
+     ]
+    }
+   ],
+   "release_reason": "completed",
+   "trial_id": "6372128b-392e-4708-b89a-bd3064339bc1",
+   "early_warning": null,
+   "warning_only": false,
+   "skip_warning": true,
+   "warning_cleared": false,
+   "recovery_hold": null,
+   "scenario": "DEMO_F1",
+   "judge_mode": "rules",
+   "expires_at": "2026-12-30T09:05:38.273507+00:00",
+   "released_at": "2026-12-30T09:05:28.808890+00:00",
+   "threshold_ms": 350,
+   "db_threshold_ms": 250,
+   "latency_events": [
+    {
+     "at": "2026-12-30T09:05:20.808420+00:00",
+     "note": "detected"
+    },
+    {
+     "at": "2026-12-30T09:05:20.808423+00:00",
+     "note": "diagnosis_recorded"
+    },
+    {
+     "at": "2026-12-30T09:05:20.808429+00:00",
+     "note": "reserved"
+    },
+    {
+     "at": "2026-12-30T09:05:20.808430+00:00",
+     "note": "applied"
+    },
+    {
+     "at": "2026-12-30T09:05:28.808855+00:00",
+     "note": "validated"
+    }
+   ],
+   "latency_diagnosis": "사용자 응답과 DB 조회 시간이 두 관측 구간에서 함께 늘었어요.",
+   "latency_strategy": "검증된 최근 취향 캐시 적용",
+   "latency_verified": true
+  },
+  "뒤": {
+   "사건": 0,
+   "기록": [
+    {
+     "trial_id": "6372128b-392e-4708-b89a-bd3064339bc1",
+     "status": "completed",
+     "flow": "sudden",
+     "started_at": "2026-12-30T09:05:08.273507Z",
+     "released_at": "2026-12-30T09:05:28.808890Z",
+     "verified": true
+    },
+    {
+     "trial_id": "912d369c-5b76-4c76-a283-5b3b1ec004c8",
+     "status": "completed",
+     "flow": "full",
+     "started_at": "2026-12-30T09:03:38.655124Z",
+     "released_at": "2026-12-30T09:04:07.647060Z",
+     "verified": true
+    }
+   ]
+  },
+  "화면(/admin/operations)": "실시간 Agent 협업 흐름 / 6 / 6 단계 완료 / – / 장애 조짐 / Monitor / 별도 조짐 기록 없음 / 장애 감지 / Backend / 원인 진단 / Diagnosis / 전략 선택 / Recovery / 복구 실행 / Executor / 복구 결과 검증 / Backend / 정상 운영 / 재검증 결과를 저장하고 장애 주입을 해제했어요. / 마지막 완료 단계는 복구 결과 검증입니다. / 원인 진단 및 복구 전략 / 진단 결과 / 사용자 응답과 DB 조회 시간이 두 관측 구간에서 함께 늘었어요. / 복구 전략 / 검증된 최근 취향 캐시 적용 / 조치 적용 기록 / 실시간 이벤트 타임라인 / 18:05:08 / 시험 관측 시작 / 18:05:12 / 장애 주입 / 18:05:20 / 장애 감지 / 18:05:20 / 진단 저장 / 18:05:20 / 복구 전략 선택 · 검증된 최근 취향 캐시 적용 / 18:05:20 / 복구 적용 / 18:05:28 / 재검증 완료 / 18:05:28 / 정상 운영 / 복구 결과 / 정상 운영 / p95 응답 시간 / 623.9 ms → 65 ms / −89.6% / 유효 응답률 / 100% → 100% / DB 응답 시간 P95 / 531 ms → 8.6 ms / 감지부터 검증 종료까지 / 8초 / 진행 중인 운영 사건 / 최근 7일 동안 발생한 진행 중인 운영 사건이 없습니다."
+ }
+}

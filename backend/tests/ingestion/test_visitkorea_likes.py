@@ -177,6 +177,7 @@ def test_cli_status_codes_and_shared_lock(liked_festivals, capsys):
 
 @pytest.mark.db
 def test_scheduler_retries_likes_without_blocking_other_jobs(liked_festivals, monkeypatch):
+    monkeypatch.setenv("SCHEDULER_EXTERNAL_JOBS_ENABLED", "true")
     jobs = {job.name: job for job in scheduler.JOBS}
     calls = []
     http, _ = synthetic_http(503, 503, page(1, [row(1, 12)]))

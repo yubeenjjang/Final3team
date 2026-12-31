@@ -1,0 +1,281 @@
+{
+ "notice_events_n1": [
+  "create|c68fe2f8-8b5b-483b-8b2e-771ef88ae87c|false|true|07:10:24",
+  "update|c68fe2f8-8b5b-483b-8b2e-771ef88ae87c|true|true|07:10:24",
+  "approve|8e91acdb-e412-44ad-9ae4-5f77a5510611|true|true|07:10:24",
+  "update|c68fe2f8-8b5b-483b-8b2e-771ef88ae87c|true|true|07:10:24",
+  "approve|8e91acdb-e412-44ad-9ae4-5f77a5510611|true|true|07:10:24"
+ ],
+ "public_F1": {
+  "is_mock": false,
+  "festival_id": "fst_01M835B57450M888RBNEFVRWWA",
+  "status": "ok",
+  "coverage": {
+   "scope": "national",
+   "region_code": "SEOUL",
+   "supported": true
+  },
+  "source": "operator",
+  "observed_at": "2026-12-30T16:10:24.805281+09:00",
+  "notices": [],
+  "error": null,
+  "items": [
+   {
+    "notice_id": "ntc_01MB2WJACZ524MV6Z3Q45PC2E1",
+    "type": "operation",
+    "title": "W69-AT01 161024 운영 공지(재수정)",
+    "content": "W69-AT01 161024 수정한 본문",
+    "effective_from": "2026-12-30T15:10:24+09:00",
+    "effective_to": "2027-01-01T16:10:24+09:00",
+    "source": "admin_manual",
+    "source_url": "https://example.org/w69-at01",
+    "published_at": "2026-12-30T16:10:24.728730+09:00",
+    "control_version": "cv63",
+    "targets": [],
+    "source_published_at": "2026-12-30T14:10:24+09:00",
+    "verification": {
+     "status": "verified",
+     "missing": []
+    }
+   },
+   {
+    "notice_id": "ntc_01MB2WJAGTX4FCS9D1VKWTJY62",
+    "type": "traffic_control",
+    "title": "W69-AT01 161024 교통 통제",
+    "content": "W69-AT01 161024 시험 공지 본문",
+    "effective_from": "2026-12-30T15:10:24+09:00",
+    "effective_to": "2027-01-01T16:10:24+09:00",
+    "source": "admin_manual",
+    "source_url": "https://example.org/w69-at01",
+    "published_at": "2026-12-30T16:10:24.799302+09:00",
+    "control_version": "cv65",
+    "targets": [
+     {
+      "kind": "road_segment",
+      "name": "W69 시험 도로 구간",
+      "id": null,
+      "id_system": null,
+      "line": null,
+      "lat": 37.5692,
+      "lng": 126.9776
+     }
+    ],
+    "source_published_at": "2026-12-30T14:10:24+09:00",
+    "verification": {
+     "status": "unverified",
+     "missing": [
+      "target_ids"
+     ]
+    }
+   },
+   {
+    "notice_id": "ntc_01MB2R3EYRVQ1VNPC960NDYEHR",
+    "type": "operation",
+    "title": "W69-AT01 145223 운영 공지(재수정)",
+    "content": "W69-AT01 145223 수정한 본문",
+    "effective_from": "2026-12-30T13:52:23+09:00",
+    "effective_to": "2027-01-01T14:52:23+09:00",
+    "source": "admin_manual",
+    "source_url": "https://example.org/w69-at01",
+    "published_at": "2026-12-30T14:52:23.607982+09:00",
+    "control_version": "cv57",
+    "targets": [],
+    "source_published_at": "2026-12-30T12:52:23+09:00",
+    "verification": {
+     "status": "verified",
+     "missing": []
+    }
+   },
+   {
+    "notice_id": "ntc_01MB2R3F5QGSQR68PKNSGY0P5C",
+    "type": "traffic_control",
+    "title": "W69-AT01 145223 교통 통제",
+    "content": "W69-AT01 145223 시험 공지 본문",
+    "effective_from": "2026-12-30T13:52:23+09:00",
+    "effective_to": "2027-01-01T14:52:23+09:00",
+    "source": "admin_manual",
+    "source_url": "https://example.org/w69-at01",
+    "published_at": "2026-12-30T14:52:23.750196+09:00",
+    "control_version": "cv59",
+    "targets": [
+     {
+      "kind": "road_segment",
+      "name": "W69 시험 도로 구간",
+      "id": null,
+      "id_system": null,
+      "line": null,
+      "lat": 37.5692,
+      "lng": 126.9776
+     }
+    ],
+    "source_published_at": "2026-12-30T12:52:23+09:00",
+    "verification": {
+     "status": "unverified",
+     "missing": [
+      "target_ids"
+     ]
+    }
+   },
+   {
+    "notice_id": "ntc_01MB2R3FAKRY7RCSFTB3BWKQMZ",
+    "type": "road_closure",
+    "title": "W69-AT01 145223 통제 승인",
+    "content": "W69-AT01 145223 시험 공지 본문",
+    "effective_from": "2026-12-30T13:52:23+09:00",
+    "effective_to": "2027-01-01T14:52:23+09:00",
+    "source": "admin_manual",
+    "source_url": "https://example.org/w69-at01",
+    "published_at": "2026-12-30T14:52:23.934468+09:00",
+    "control_version": "cv60",
+    "targets": [
+     {
+      "kind": "road_segment",
+      "name": "W69 시험 도로 구간",
+      "id": null,
+      "id_system": null,
+      "line": null,
+      "lat": 37.5692,
+      "lng": 126.9776
+     }
+    ],
+    "source_published_at": "2026-12-30T12:52:23+09:00",
+    "verification": {
+     "status": "unverified",
+     "missing": [
+      "target_ids"
+     ]
+    }
+   }
+  ]
+ },
+ "checks": [
+  {
+   "check": "운영자 등록 → 201 pending",
+   "ok": true,
+   "detail": "201 pending"
+  },
+  {
+   "check": "승인 전 공개 목록에 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "일반 회원 등록 → 403",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "check": "운영자 수정 → 200",
+   "ok": true,
+   "detail": "200 pending"
+  },
+  {
+   "check": "일반 회원 수정 → 403",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "check": "일반 회원 승인 → 403",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "check": "관리자 승인 → approved",
+   "ok": true,
+   "detail": "200 {'notice_id': 'ntc_01MB2WJACZ524MV6Z3Q45PC2E1', 'approval_status': 'approved', 'control_version': 'cv61'}"
+  },
+  {
+   "check": "승인 뒤 공개 목록에 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "원문·출처·게시/효력 시각이 응답에 있음",
+   "ok": true,
+   "detail": "{\"content\": \"W69-AT01 161024 수정한 본문\", \"source_url\": \"https://example.org/w69-at01\", \"source_published_at\": \"2026-12-30T14:10:24+09:00\", \"effective_from\": \"2026-12-30T15:10:24+09:00\", \"effective_to\": \"2027-01-01T16:10:24+09:00\"}"
+  },
+  {
+   "check": "승인된 공지 재수정 → pending",
+   "ok": true,
+   "detail": "200 pending"
+  },
+  {
+   "check": "재수정 뒤 공개 목록에서 빠짐",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "notice_events에 등록·수정·승인·재수정 이력(변경 전후 값·시각)",
+   "ok": true,
+   "detail": "create / update(전후값) / approve(전후값) / update(전후값) / approve(전후값)"
+  },
+  {
+   "check": "효력 종료 공지는 현재 목록에 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "다른 축제 공지가 섞이지 않음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "다른 축제 공지는 그 축제에만 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "운영 공지와 교통 통제가 type으로 구분",
+   "ok": true,
+   "detail": "{\"ntc_01MB2WJACZ524MV6Z3Q45PC2E1\": \"operation\", \"ntc_01MB2WJAGTX4FCS9D1VKWTJY62\": \"traffic_control\"}"
+  },
+  {
+   "check": "active_only=false에서도 종료 공지는 효력 종료 시각이 과거로 나옴",
+   "ok": true,
+   "detail": "{\"effective_to\": \"2026-12-29T16:10:24+09:00\", \"status\": null}"
+  },
+  {
+   "check": "통제 공지 승인 대기 중엔 같은 경로 요청 그대로(통제 변경 없음)",
+   "ok": true,
+   "detail": "null"
+  },
+  {
+   "check": "반려 → rejected, 공개 목록 없음",
+   "ok": true,
+   "detail": "{'notice_id': 'ntc_01MB2WJAHR0WQY31G6FAAWM8CA', 'approval_status': 'rejected', 'control_version': None}"
+  },
+  {
+   "check": "반려 뒤에도 경로 통제 변경 없음",
+   "ok": true,
+   "detail": "null"
+  },
+  {
+   "check": "승인 → 통제 버전 반환",
+   "ok": true,
+   "detail": "{'notice_id': 'ntc_01MB2WJAJGBJ07SQMTXR5F0508', 'approval_status': 'approved', 'control_version': 'cv66'}"
+  },
+  {
+   "check": "승인 뒤 같은 경로 재요청 → ROUTE_CONTROL_CHANGED",
+   "ok": true,
+   "detail": "200 {\"code\": \"ROUTE_CONTROL_CHANGED\", \"message\": \"공식 교통통제가 바뀌었어요. 경로를 다시 조회해 주세요.\", \"retryable\": true}"
+  },
+  {
+   "check": "새 경로 요청에 승인된 통제 공지 안내 포함",
+   "ok": true,
+   "detail": "{\"status\": \"ready\", \"verification\": \"control_unverified\", \"notices\": [\"공식 교통통제 공지 (/api/v1/festivals/fst_01M835B57450M888RBNEFVRWWA/notices) W69-AT01 161024 교통 통제, W69-AT01 161024 통제 승인, W69-AT01 145223 교통 통제\", \"공식 교통통제 반영 여부를 확인하지 못했어요.\"]}"
+  },
+  {
+   "check": "승인·반려 이력(반려 사유 포함)",
+   "ok": true,
+   "detail": "create| / reject|W69 반려 시험 / create| / approve|"
+  }
+ ],
+ "created": [
+  "ntc_01MB2WJACZ524MV6Z3Q45PC2E1",
+  "ntc_01MB2WJAG24D4PNCBZNQGHV4H6",
+  "ntc_01MB2WJAGFPDBZJTMZKGWX95MH",
+  "ntc_01MB2WJAGTX4FCS9D1VKWTJY62",
+  "ntc_01MB2WJAHR0WQY31G6FAAWM8CA",
+  "ntc_01MB2WJAJGBJ07SQMTXR5F0508"
+ ]
+}
