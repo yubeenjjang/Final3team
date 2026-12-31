@@ -1,0 +1,11 @@
+# 공개 서버(AWS) 컨테이너 설정값, 2026-12-31, 최종 배포본 2ed99434(12:18 배포)
+# R06이 운영 서버에서 확인해 알려 준 값을 옮겨 적음. R04가 직접 출력한 원본이 아님.
+api APP_ENV=prod
+web APP_ENV=prod
+scheduler APP_ENV=prod
+AUTH_PROVIDER=db
+ROUTE_DEMO_SCENARIOS=false
+ONSITE_DEMO_FESTIVAL_IDS=(빈 값)
+ROUTE_TMAP_DAILY_LIMIT=5
+agent-worker ASSISTANT_RAG_ENABLED=true
+agent-worker ASSISTANT_SUPERVISOR_ENABLED=true
