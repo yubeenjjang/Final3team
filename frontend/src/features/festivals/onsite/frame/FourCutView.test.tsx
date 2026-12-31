@@ -56,10 +56,11 @@ describe("축제 네컷", () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     const { container } = render(<FourCutView festivalId={FESTIVAL} />);
-    fireEvent.click(await screen.findByRole("button", { name: "공연 칸 고르기" }));
-    fireEvent.click(screen.getByRole("button", { name: "공연 찍기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "세 번째 칸 고르기" }));
+    expect(screen.queryByText(/^(도착|공연|마무리)( 찍기)?$/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "사진 찍기" }));
     choosePhoto(container);
-    expect(await screen.findByRole("img", { name: "공연 사진" })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "세 번째 칸 사진" })).toBeInTheDocument();
     expect(screen.getByText("3컷만 더 찍으면 완성돼요")).toBeInTheDocument();
     expect(vi.mocked(saveCut).mock.calls[0]).toEqual([FESTIVAL, expect.objectContaining({ slot: 2 })]);
     expect(screen.queryByRole("button", { name: "네컷 완성하기" })).toBeNull();
@@ -81,8 +82,8 @@ describe("축제 네컷", () => {
   it("앨범에서 고른 사진을 넣고, 채운 칸도 바꿀 수 있다", async () => {
     vi.mocked(loadCuts).mockResolvedValue([0, 1, 2, 3].map(stored));
     const { container } = render(<FourCutView festivalId={FESTIVAL} />);
-    fireEvent.click(await screen.findByRole("button", { name: "먹거리 바꾸기" }));
-    fireEvent.click(screen.getByRole("button", { name: "먹거리 앨범에서 고르기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "두 번째 칸 바꾸기" }));
+    fireEvent.click(screen.getByRole("button", { name: "두 번째 칸 앨범에서 고르기" }));
     choosePhoto(container, '[data-testid="album-input"]');
     await waitFor(() => expect(saveCut).toHaveBeenCalledWith(FESTIVAL, expect.objectContaining({ slot: 1 })));
     expect(container.querySelector('[data-testid="album-input"]')).not.toHaveAttribute("capture");
@@ -112,7 +113,7 @@ describe("축제 네컷", () => {
     fireEvent.click(await screen.findByRole("button", { name: "모두 지우기" }));
     expect(clearCuts).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "지우기" }));
-    expect(await screen.findByRole("button", { name: "도착 찍기" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "사진 찍기" })).toBeInTheDocument();
     expect(clearCuts).toHaveBeenCalledWith(FESTIVAL);
   });
 
@@ -120,9 +121,9 @@ describe("축제 네컷", () => {
     vi.mocked(loadCuts).mockRejectedValue(new Error("no idb"));
     vi.mocked(saveCut).mockRejectedValue(new Error("no idb"));
     const { container } = render(<FourCutView festivalId={FESTIVAL} />);
-    fireEvent.click(await screen.findByRole("button", { name: "도착 찍기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "사진 찍기" }));
     choosePhoto(container);
     expect(await screen.findByText(/화면을 닫기 전에 네컷을 완성해 주세요/)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "도착 사진" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "첫 번째 칸 사진" })).toBeInTheDocument();
   });
 });
