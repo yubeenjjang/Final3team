@@ -143,3 +143,13 @@ GitHub는 PR 작성자의 자기 승인을 금지한다. 클래식 Branch Protec
       up -d --no-deps --force-recreate api
     sudo docker exec nol-api printenv ROUTE_TMAP_DAILY_LIMIT   # 기대값: 0
     ```
+
+### 5.5 PR #96 배포 결과 및 UTIC·외부 API 운영 한계 (2026-12-29)
+- **PR #96 (`ec14a149`) AWS 배포 반영**:
+  - UTIC 비재시도 오류(`resultCode=03` 허용 IP 미등록, `02` 인증키 오류) 발생 시 **600초 쿨다운**(`UTIC_NON_RETRYABLE_COOLDOWN_S=600`) 및 `asyncio.Lock` 동시성 제어 적용.
+  - 관리자 API 연동 상태(`/admin/operations/api-status`)에 `config_state`·`call_availability`·`error_summary`·`cooldown_until` 구분을 추가해 쿼터 소진·쿨다운·의도적 비활성화·배포 범위 제외(`visit_forecast`, `seoul_culture`)를 명확히 구분.
+- **UTIC AWS 운영 상태 및 한계**:
+  - AWS 환경은 허용 IP 미등록(`resultCode=03`) 제약으로 **`UTIC_ENABLED=false` 비활성화 상태를 유지**한다.
+  - 쿨다운 및 스냅샷은 프로세스 메모리에 보관되므로 컨테이너 재시작 시 초기화되며, 다중 워커 구성 시 워커별 독립 보관·호출 배수 증가 한계가 있다.
+- **별도 개선 과제 (서울시 버스 fan-out)**:
+  - `real_festival_info.py`의 `_seoul_bus()`는 정류장당 `getStationByUid` 1회 후 매칭된 모든 노선($N$개)에 `getArrInfoByRouteAll`을 병렬 fan-out 호출한다(화면 기본 `limit=3` 기준 최대 `3×(1+N)`회, API 기본 `limit=10` 기준 최대 `10×(1+N)`회, 일일 한도 각 1,000회). 추후 별도 개선 과제로 처리한다.

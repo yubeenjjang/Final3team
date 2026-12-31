@@ -1,6 +1,9 @@
 from datetime import date, datetime, timedelta, timezone
 from os import environ
+from uuid import NAMESPACE_URL, UUID, uuid5
 from zoneinfo import ZoneInfo
+
+from ulid import ULID
 
 from api.errors import ApiError
 from api.schemas.companions import PostAction, PostStatus
@@ -8,6 +11,13 @@ from api.schemas.companions import PostAction, PostStatus
 KST = ZoneInfo("Asia/Seoul")
 PAGE_SIZE = 20
 RETENTION = timedelta(hours=72)
+
+
+def companion_post_id(actor_id: UUID | str, submission_id: str | None) -> str:
+    if submission_id is None:
+        return "cpo_" + str(ULID())
+    scoped_id = uuid5(NAMESPACE_URL, f"noldaga:companion-post:{actor_id}:{submission_id}")
+    return "cpo_" + str(ULID.from_uuid(scoped_id))
 
 
 def now_utc() -> datetime:

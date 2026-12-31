@@ -8,6 +8,11 @@ export function canvasToBlob(canvas: HTMLCanvasElement, type = "image/jpeg", qua
   });
 }
 
+/** 글꼴을 기다리되, 축제장처럼 통신이 느려 끝나지 않으면 있는 글꼴로 그린다. */
+export async function fontsReady(limitMs = 1500): Promise<void> {
+  await Promise.race([document.fonts?.ready, new Promise((resolve) => setTimeout(resolve, limitMs))]);
+}
+
 /** 항상 기기에 파일로 내려받는다(공유 창을 띄우지 않는다). */
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);

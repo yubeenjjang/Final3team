@@ -60,6 +60,21 @@ API 키(TMAP·카카오·서울시·공공데이터·OpenAI 등)가 비어 있�
 | 상태 보기 | `docker ps --filter name=nol-` |
 | 다른 설정 파일 쓰기 | `ENV_FILE=/경로/.env ./docker/start.sh` |
 
+## 선택 구성 · Auto-Healing 및 F-1 격리 시험
+
+기본 `./docker/start.sh`에는 Auto-Healing 워커(`healing` 프로필)와 F-1 격리 환경이 포함되지 않습니다.
+
+```bash
+# Auto-Healing 워커 기동
+docker compose -p nol --env-file .env -f docker/compose/compose.yaml \
+  --profile healing up -d healing-worker
+
+# F-1 격리 시험 환경 기동 (.env에 HEALING_WORKER_TRIAL_TOKEN, HEALING_TRIAL_DB_* 필요)
+docker compose -p nol --env-file .env \
+  -f docker/compose/compose.yaml -f docker/compose/compose.worker-trial.yaml \
+  up -d
+```
+
 ## 선택 구성 · 서버 리소스 모니터링
 
 기본 구성에 `compose.host-metrics.yaml`을 겹쳐 사용한다. Docker가 실행되는 Linux 호스트의 CPU와 메모리만 조회하며, Windows 전체나 개별 컨테이너의 사용량은 포함하지 않는다. Node Exporter의 CPU·meminfo 수집기만 활성화하고, Prometheus에는 CPU 시간과 전체·가용 메모리만 저장한다.
@@ -94,7 +109,7 @@ NOL_RESTORE=0 ./docker/start.sh                                         # 비어
 - 복원할 때 백업 안의 관리자 계정(`postgres`) 줄은 뺍니다 → 관리자 비밀번호는 `.env`의 `POSTGRES_PASSWORD` 그대로. 앱·서비스 계정 비밀번호는 이어서 `nol-role-passwords`가 `.env` 값으로 맞춥니다.
 - 백업 안의 DB 이름이 `.env`의 `DB_NAME`(기본 `noldaga`)과 같아야 합니다.
 - 실제 데이터 백업에는 회원·채팅과 계정 비밀번호 해시가 들어 있습니다. **Git에 올리지 않고**(`docker/.gitignore`), 팀원에게는 비공개 경로로만 전달합니다.
-- Git에 올리는 것은 **시험용 백업 `db-backup-YYMMDD-hhmm-test.sql`**(이름 끝 `-test`)뿐입니다. 만드는 법: 실제 백업을 따로 띄운 DB에 복원 → 회원 관련 표(users·profiles·chat_*·companion_*·friend*·favorites·notifications·reports·route_requests·route_results 등)를 비움 → API로 시험 계정(`test1~3@example.com`)과 친구·채팅·동행을 만듦 → `refresh_tokens` 삭제 → `pg_dumpall`에서 `ALTER ROLE ... PASSWORD` 값 제거 → 원래 이메일·닉네임·채팅 문장이 남지 않았는지 검사 → 새 DB에 복원해 로그인 확인.
+- Git에 올리는 것은 **시험용 백업 `db-backup-YYMMDD-hhmm-test.sql`**(이름 끝 `-test`)뿐입니다. 현재 포함된 `db-backup-261203-1004-test.sql`은 DB032 시점이며 `./docker/start.sh` 시 `033`~`041` 마이그레이션이 자동 적용됩니다(RAG 문서·임베딩, 트렌드, DB037/041 신규 5유형 데이터는 미포함). 만드는 법: 실제 백업을 따로 띄운 DB에 복원 → 회원 관련 표(users·profiles·chat_*·companion_*·friend*·favorites·notifications·reports·route_requests·route_results 등)를 비움 → API로 시험 계정(`test1~3@example.com`)과 친구·채팅·동행을 만듦 → `refresh_tokens` 삭제 → `pg_dumpall`에서 `ALTER ROLE ... PASSWORD` 값 제거 → 원래 이메일·닉네임·채팅 문장이 남지 않았는지 검사 → 새 DB에 복원해 로그인 확인.
 - 이미 데이터가 있는 DB를 백업으로 되돌리려면 자동 복원이 아니라 직접 해야 합니다(되돌릴 수 없는 작업이라 스크립트가 하지 않음).
 
 ## 컨테이너

@@ -158,6 +158,7 @@ class MockCompanions:
                 festival_name=festival.name,
                 festival_image_url=festival.image_url,
                 festival_thumbnail_url=festival.thumbnail_url,
+                festival_image_credit=festival.image_credit,
                 festival_venue_name=festival.venue_name,
                 festival_region_code=festival.region_code,
             )
@@ -187,11 +188,16 @@ class MockCompanions:
 
     def create_post(self, request: schema.PostCreate) -> schema.PostCreated:
         assert self.actor_id is not None
+        post_id = rules.companion_post_id(self.actor_id, request.submission_id)
+        previous = self.memory.posts.get(post_id)
+        if previous is not None and previous.author_id == self.actor_id:
+            return schema.PostCreated(post_id=post_id, room_id=previous.room_id)
+
         self.memory.validate_meeting(request.festival_id, request.meet_at, rules.now_utc())
-        post_id = "cpo_" + str(ULID())
         room_id = mock_chat.mock_rooms.create_companion_room(post_id, UUID(self.actor_id))
         self.memory.posts[post_id] = Post(
-            **request.model_dump(), post_id=post_id, room_id=room_id, author_id=self.actor_id,
+            **request.model_dump(exclude={"submission_id"}), post_id=post_id,
+            room_id=room_id, author_id=self.actor_id,
             members={self.actor_id},
         )
         return schema.PostCreated(post_id=post_id, room_id=room_id)

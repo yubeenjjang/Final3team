@@ -19,16 +19,11 @@ from api.providers.festival_source import FestivalSource, FestivalSourceError
 from api.services import metro_station_access, real_festival_info
 from api.services.metro_accessibility import normalize_station_name
 from api.services.mock_routes import mock_boarding_arrivals, mock_last_service
+from api.services.subway_lines import SUBWAY_LINE_IDS
 
 _BUS_SOURCE = "seoul_bus_15000314"
 _SUBWAY_SOURCE = "seoul_subway_realtime"
 _SUBWAY_TIMEOUT_S = 3
-_SUBWAY_LINE_IDS = {
-    **{f"{n}호선": str(1000 + n) for n in range(1, 10)},
-    "중앙선": "1061", "경의중앙선": "1063", "공항철도": "1065", "경춘선": "1067",
-    "수인분당선": "1075", "신분당선": "1077", "경강선": "1081", "우이신설선": "1092",
-    "서해선": "1093", "gtx-a": "1032",
-}
 
 
 def get_client() -> FestivalSource:
@@ -190,7 +185,7 @@ def _subway_direction(leg: dict[str, Any]) -> tuple[str, str, str] | None:
     stops = leg.get("stops")
     if not isinstance(raw_line, str) or not isinstance(stops, list) or len(stops) < 2:
         return None
-    line_id = _SUBWAY_LINE_IDS.get(_subway_line_name(raw_line))
+    line_id = SUBWAY_LINE_IDS.get(_subway_line_name(raw_line))
     board, following = stops[:2]
     if not line_id or not isinstance(board, dict) or not isinstance(following, dict):
         return None

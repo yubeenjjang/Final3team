@@ -392,7 +392,10 @@ def _transit_source(monkeypatch, tmp_path, respond):
     monkeypatch.setattr(subway_last_train, "get_client", lambda: last_train_client)
 
 
-def test_selected_subway_uses_direction_and_line_and_shares_a26_cache(routes, monkeypatch, tmp_path, source):
+@pytest.mark.parametrize("festival_first", [False, True], ids=["route-first", "festival-first"])
+def test_selected_subway_uses_direction_and_line_and_shares_a26_cache(
+    routes, monkeypatch, tmp_path, source, festival_first,
+):
     bus_calls, _ = source("success")
     subway_calls = []
     rows = [
@@ -435,12 +438,22 @@ def test_selected_subway_uses_direction_and_line_and_shares_a26_cache(routes, mo
     headers = {TOKEN: ready.headers[TOKEN]}
     assert routes.client.get(url, headers=headers).status_code == 200
     assert subway_calls == bus_calls == []
+
+    a26_url = "/api/v1/festivals/fst_000001/transit"
+    a26_params = {"mode": "subway", "radius_m": 1000}
+    if festival_first:
+        a26 = routes.client.get(a26_url, params=a26_params)
+        assert a26.status_code == 200
+        assert a26.json()["stations"][0]["arrivals"][0]["line"] == "1호선"
+        assert subway_calls == ["서울"] and bus_calls == []
+
     selected = routes.client.get(url, headers=headers, params={"candidate_id": "c1"})
     assert selected.status_code == 200
     body = selected.json()
     assert "boarding_info" not in body["route_candidates"][1]["mode_evidence"]
     result = boarding(body)
     assert result["status"] == "available" and result["is_mock"] is False
+    assert all("heading" not in arrival for leg in result["legs"] for arrival in leg["arrivals"])
     assert [leg["leg_index"] for leg in result["legs"]] == [1, 2, 3, 4, 5]
     assert [leg["status"] for leg in result["legs"]] == ["available", "available", "available", "unknown", "unknown"]
     assert result["legs"][1] == {
@@ -452,8 +465,9 @@ def test_selected_subway_uses_direction_and_line_and_shares_a26_cache(routes, mo
     assert sorted(subway_calls) == ["서울", "시청"]
     assert bus_calls == ["getStationByPos", "getStationByUid", "getArrInfoByRouteAll"]
 
-    a26 = routes.client.get("/api/v1/festivals/fst_000001/transit", params={"mode": "subway", "radius_m": 1000})
+    a26 = routes.client.get(a26_url, params=a26_params)
     assert a26.status_code == 200 and a26.json()["stations"][0]["arrivals"][0]["is_last"] is False
+    assert a26.json()["stations"][0]["arrivals"][0]["heading"] == "동묘앞행 - 시청방면"
     assert boarding(routes.client.get(url, headers=headers, params={"candidate_id": "c1"}).json()) == result
     assert sorted(subway_calls) == ["서울", "시청"] and len(bus_calls) == 3
 

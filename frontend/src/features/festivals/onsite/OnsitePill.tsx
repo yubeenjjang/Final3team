@@ -6,6 +6,7 @@ import { ChevronRight, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { getFestivalDetail } from "../detail/api";
 import { getMyOnsiteFestivals, type OnsiteFestival } from "./api";
 
 const KST_TIME = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -23,16 +24,26 @@ export function onsiteReasonText(item: OnsiteFestival): string {
 
 const liveHref = (festivalId: string) => `/festivals/${encodeURIComponent(festivalId)}/live`;
 
+/** 보고 있는 축제 화면의 축제 ID와, 그 화면이 이미 현장 모드인지 */
+function viewedFestival(pathname: string): { id: string | null; live: boolean } {
+  const match = pathname.match(/^\/festivals\/(fst_[A-Za-z0-9]+)(\/live)?(?:\/|$)/);
+  return { id: match?.[1] ?? null, live: Boolean(match?.[2]) };
+}
+
 const pillClass =
   "flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-chip bg-brand-soft px-3 text-xs font-black text-ink transition-colors hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 /**
- * 앱 머리(채팅 아이콘 옆)의 "● 현장" 알약. 로그인했고 진행 중인 내 축제가 있을 때만 보인다(A92).
- * 하나면 바로 현장 모드로, 둘 이상이면 아래에서 고르기 창이 올라온다. 위치(GPS)는 쓰지 않는다.
+ * 앱 머리(채팅 아이콘 옆)의 "● 현장" 알약. 로그인한 사람에게만 보인다. 위치(GPS)는 쓰지 않는다.
+ * - 진행 중인 축제의 화면을 보고 있으면 그 축제의 현장 모드로 간다.
+ * - 그 밖의 화면에서는 진행 중인 내 축제(A92)로 간다. 하나면 바로, 둘 이상이면 고르기 창이 올라온다.
+ * - 이미 현장 모드이면 다른 내 축제로 옮길 수 있게 고르기 창을 연다.
  */
 export function OnsitePill({ userId }: { userId: string }) {
   const pathname = usePathname() ?? "/";
   const [state, setState] = useState<{ userId: string; items: OnsiteFestival[] }>({ userId: "", items: [] });
+  const { id: viewedId, live } = viewedFestival(pathname);
+  const [viewed, setViewed] = useState<{ id: string; ongoingName: string | null } | null>(null);
   const [open, setOpen] = useState(false);
   const firstItemRef = useRef<HTMLAnchorElement>(null);
 
@@ -46,17 +57,33 @@ export function OnsitePill({ userId }: { userId: string }) {
   }, [pathname, userId]);
 
   useEffect(() => {
+    if (!viewedId) return;
+    const controller = new AbortController();
+    getFestivalDetail(viewedId, controller.signal)
+      .then((detail) => setViewed({ id: viewedId, ongoingName: detail.event_status === "ongoing" ? detail.name : null }))
+      .catch(() => {
+        if (!controller.signal.aborted) setViewed({ id: viewedId, ongoingName: null });
+      });
+    return () => controller.abort();
+  }, [viewedId]);
+
+  useEffect(() => {
     if (open) firstItemRef.current?.focus();
   }, [open]);
 
   const items = state.userId === userId ? state.items : [];
-  if (items.length === 0) return null;
+  // 보고 있는 축제가 진행 중인지 알기 전에는 엉뚱한 축제로 보내지 않게 숨겨 둔다.
+  if (viewedId && viewed?.id !== viewedId) return null;
+  const here = viewedId && viewed?.ongoingName ? { festival_id: viewedId, name: viewed.ongoingName } : null;
+  const canSwitch = live && items.some((item) => item.festival_id !== viewedId);
+  const target = here && !canSwitch ? here : !here && items.length === 1 ? items[0] : null;
+  if (!target && items.length === 0) return null;
 
   const dot = <span className="h-[7px] w-[7px] rounded-full bg-brand ring-[3px] ring-brand/25" aria-hidden="true" />;
 
-  if (items.length === 1) {
+  if (target) {
     return (
-      <Link href={liveHref(items[0].festival_id)} aria-label={`현장 모드: ${items[0].name}`} className={pillClass}>
+      <Link href={liveHref(target.festival_id)} aria-label={`현장 모드: ${target.name}`} className={pillClass}>
         {dot}
         현장
       </Link>
@@ -74,7 +101,7 @@ export function OnsitePill({ userId }: { userId: string }) {
         className={pillClass}
       >
         {dot}
-        현장 {items.length}
+        현장{items.length > 1 ? ` ${items.length}` : ""}
       </button>
       {open ? createPortal(
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40" onClick={() => setOpen(false)}>

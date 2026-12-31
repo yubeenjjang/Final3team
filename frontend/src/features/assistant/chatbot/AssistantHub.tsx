@@ -40,6 +40,23 @@ type ConversationTurn =
   | { id: number; status: "succeeded"; question: string; answer: Pick<AssistantAnswer, "text" | "sources"> }
   | { id: number; status: "failed"; question: string; message: string; routeContext: AssistantRouteContext | null };
 
+type ReturnAction = {
+  href: string;
+  destination?: string;
+  needsFestival?: boolean;
+  routeLabels?: AssistantRouteLabels;
+  autoRequest?: { id: string; festivalId: string; destination: string; originName?: string };
+};
+
+const homeConversations = new Map<string, {
+  turns: ConversationTurn[];
+  conversation?: AssistantConversation;
+  routeId?: string;
+  returnAction?: ReturnAction;
+  selectedFestival: SelectedFestival | null;
+}>();
+let homeConversationSequence = 0;
+
 const QUICK_QUESTIONS = [
   { kind: "recommend", label: "이번 주말 서울 축제 추천해줘", icon: CalendarDays },
   { kind: "companion", label: "놀다가에서 동행 모집에 어떻게 신청해?", icon: Users },
@@ -94,7 +111,8 @@ export function AssistantHub() {
   const activeRequest = useRef<AbortController | null>(null);
   const conversationAccess = useRef<AssistantConversation | undefined>(undefined);
   const routeRequestId = useRef<string | undefined>(undefined);
-  const [returnAction, setReturnAction] = useState<{ href: string; destination?: string; needsFestival?: boolean; routeLabels?: AssistantRouteLabels; autoRequest?: { id: string; festivalId: string; destination: string; originName?: string } }>();
+  const [returnAction, setReturnAction] = useState<ReturnAction>();
+  const homeConversationKey = useRef<string | undefined>(undefined);
   const nextTurnId = useRef(0);
   const composer = useRef<HTMLFormElement | null>(null);
   const pendingReply = useRef<HTMLDivElement | null>(null);
@@ -106,6 +124,41 @@ export function AssistantHub() {
   const needsDestination = quickKind === "route" && !destination.trim();
 
   useEffect(() => () => activeRequest.current?.abort(), []);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("from") !== "home") return;
+    const previousKey = window.history.state?.noldagaHomeAssistant as string | undefined;
+    const key = previousKey ?? `${Date.now()}-${++homeConversationSequence}`;
+    if (!previousKey) {
+      window.history.replaceState({ ...window.history.state, noldagaHomeAssistant: key }, "");
+    }
+    homeConversationKey.current = key;
+
+    const saved = homeConversations.get(key);
+    if (!saved) return;
+    conversationAccess.current = saved.conversation;
+    routeRequestId.current = saved.routeId;
+    nextTurnId.current = saved.turns.at(-1)?.id ?? 0;
+    setTurns(saved.turns);
+    setReturnAction(saved.returnAction);
+    setSelectedFestival(saved.selectedFestival);
+  }, []);
+
+  useEffect(() => {
+    const key = homeConversationKey.current;
+    if (!key || running || turns.length === 0) return;
+    // Keep the conversation in memory. Browser history stores only a reference to it.
+    homeConversations.set(key, {
+      turns,
+      conversation: conversationAccess.current,
+      routeId: routeRequestId.current,
+      returnAction,
+      selectedFestival,
+    });
+    if (homeConversations.size > 8) {
+      const oldestKey = homeConversations.keys().next().value;
+      if (oldestKey !== undefined) homeConversations.delete(oldestKey);
+    }
+  }, [returnAction, running, selectedFestival, turns]);
   useEffect(() => {
     if (quickKind === "route" && (selectedFestival || entryFestivalId)) {
       destinationInput.current?.focus();

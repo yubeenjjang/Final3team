@@ -29,6 +29,7 @@ class CompanionInput(BaseModel):
 
 
 class PostCreate(CompanionInput):
+    submission_id: Annotated[str, Field(pattern=r"^req_[0-9A-Za-z]{26}$")] | None = None
     festival_id: Annotated[str, Field(pattern=FESTIVAL_ID_PATTERN)]
     meet_at: AwareDatetime
     capacity: Capacity
@@ -85,6 +86,7 @@ class FeedPostItem(PostItem):
     festival_name: str
     festival_image_url: str | None = None
     festival_thumbnail_url: str | None
+    festival_image_credit: str | None
     festival_venue_name: str | None
     festival_region_code: str
 

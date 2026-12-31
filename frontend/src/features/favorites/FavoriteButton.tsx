@@ -2,7 +2,7 @@
 
 import { Heart } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { getAuthUser, getAuthUserServerSnapshot, subscribeAuth } from "@/lib/api/auth";
+import { getAuthSessionVersion, getAuthUser, getAuthUserServerSnapshot, subscribeAuth } from "@/lib/api/auth";
 import {
   ensureFavoritesLoaded,
   getFavoritesVersion,
@@ -22,12 +22,14 @@ export function FavoriteButton({
 }) {
   const user = useSyncExternalStore(subscribeAuth, getAuthUser, getAuthUserServerSnapshot);
   useSyncExternalStore(subscribeFavorites, getFavoritesVersion, () => 0);
-  const favorite = isFestivalFavorite(festivalId);
+  const sessionVersion = useSyncExternalStore(subscribeAuth, getAuthSessionVersion, () => 0);
+  const userId = user?.userId;
+  const favorite = userId ? isFestivalFavorite(userId, festivalId) : false;
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (user) ensureFavoritesLoaded(user.userId);
-  }, [user]);
+    if (userId) void ensureFavoritesLoaded(userId);
+  }, [sessionVersion, userId]);
 
   async function toggle() {
     if (!user) {
@@ -37,7 +39,7 @@ export function FavoriteButton({
     if (busy) return;
     setBusy(true);
     try {
-      await setFestivalFavorite(festivalId, !favorite);
+      await setFestivalFavorite(user.userId, festivalId, !favorite);
     } catch {
       // The shared store restores the previous value on request failure.
     } finally {

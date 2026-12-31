@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Heart, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FestivalImagePlaceholder } from "@/components/FestivalImagePlaceholder";
+import { formatFestivalPeriod } from "@/features/festivals/explore/dday";
+import { getRegionLabel } from "@/features/festivals/explore/regions";
 import { listFavorites, type FavoriteItem } from "./api";
 
 export function FavoriteListSection() {
@@ -52,6 +54,17 @@ export function FavoriteListSection() {
                   ) : <FestivalImagePlaceholder compact />}
                 </div>
                 <p className="mt-1.5 line-clamp-2 text-xs font-extrabold">{item.name}</p>
+                {item.start_date || item.end_date ? (
+                  <p className="mt-1 text-[10px] leading-snug text-muted">
+                    {formatFestivalPeriod(item.start_date ?? null, item.end_date ?? null)}
+                  </p>
+                ) : null}
+                {item.region_code ? (
+                  <p className="mt-0.5 text-[10px] leading-snug text-muted">{getRegionLabel(item.region_code)}</p>
+                ) : null}
+                {imageUrl && item.image_credit?.trim() ? (
+                  <p className="mt-1 text-[10px] leading-snug text-muted">사진 출처: {item.image_credit.trim()}</p>
+                ) : null}
               </Link>
             );
           })}

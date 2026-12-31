@@ -24,6 +24,33 @@ describe("F6 festival explore", () => {
   afterEach(() => {
     cleanup();
     globalThis.fetch = originalFetch;
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("restores the submitted query and region when returning from detail", async () => {
+    window.history.replaceState({ routerState: "kept" }, "", "/festivals/all");
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
+      Response.json({ items: [], total: 0, page: 1 }));
+    globalThis.fetch = fetchMock;
+
+    const list = render(<FestivalExploreView mode="list" />);
+    fireEvent.change(screen.getByLabelText("지역 선택"), { target: { value: "SEOUL" } });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "빛축제" } });
+    fireEvent.submit(screen.getByRole("search", { name: "축제 검색" }));
+    expect(window.history.state.routerState).toBe("kept");
+    list.unmount();
+
+    window.history.pushState(null, "", "/festivals/fst_test001");
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe("/festivals/all"));
+    fetchMock.mockClear();
+    render(<FestivalExploreView mode="list" />);
+    expect(screen.getByRole("searchbox")).toHaveValue("빛축제");
+    expect(screen.getByLabelText("지역 선택")).toHaveValue("SEOUL");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const query = new URL(String(fetchMock.mock.calls[0][0]), window.location.href).searchParams;
+    expect(query.get("q")).toBe("빛축제");
+    expect(query.get("region")).toBe("SEOUL");
   });
 
   it("shows festival suggestions while typing and keeps only the custom clear control", async () => {
@@ -57,6 +84,11 @@ describe("F6 festival explore", () => {
     expect(input.className).toContain("[&::-webkit-search-cancel-button]:appearance-none");
     expect(screen.getAllByRole("button", { name: "검색어 지우기" })).toHaveLength(1);
 
+    fireEvent.click(result);
+    expect(window.history.state.noldagaFestivalExplore).toMatchObject({
+      searchInput: "서울", searchQuery: "",
+    });
+    fireEvent.focus(input);
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByRole("region", { name: "축제 검색 추천 목록" })).not.toBeInTheDocument();
     fireEvent.focus(input);
@@ -142,8 +174,10 @@ describe("F6 festival explore", () => {
     expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
   });
 
-  it("restores loaded pages and scroll position when the list history entry is reopened", async () => {
-    window.history.replaceState(null, "", "/festivals/all");
+  it("restores filters, loaded pages and scroll position when the list history entry is reopened", async () => {
+    window.history.replaceState({
+      noldagaFestivalExplore: { region: "SEOUL", status: "", searchQuery: "빛축제" },
+    }, "", "/festivals/all");
     const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const y = vi.spyOn(window, "scrollY", "get").mockReturnValue(640);
     try {
@@ -167,6 +201,8 @@ describe("F6 festival explore", () => {
       render(<FestivalExploreView mode="list" />);
       expect(await screen.findByText("2페이지 축제")).toBeInTheDocument();
       expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(screen.getByLabelText("지역 선택")).toHaveValue("SEOUL");
+      expect(screen.getByRole("searchbox")).toHaveValue("빛축제");
       await waitFor(() => expect(scroll).toHaveBeenCalledWith({ top: 640, behavior: "instant" }));
     } finally {
       y.mockRestore();
@@ -307,7 +343,8 @@ describe("F6 festival explore", () => {
     const image = screen.getAllByAltText("첫 번째 축제")[0];
     expect(image).toHaveClass("festival-card-image");
     expect(image.parentElement).toHaveClass("aspect-square");
-    expect(screen.queryByText(/사진 출처:/)).not.toBeInTheDocument();
+    expect(screen.getByText("사진 출처: 한국관광공사")).toBeInTheDocument();
+    expect(image.parentElement).not.toHaveTextContent("사진 출처");
     const favoriteButton = screen.getAllByRole("button", { name: "찜하기" })[0];
     expect(favoriteButton.className).toContain("bg-transparent");
     expect(favoriteButton.className).not.toContain("rounded-chip");

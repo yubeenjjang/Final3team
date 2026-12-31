@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { readableTextColor } from "../shared/canvasExport";
-import { coverRect, cutsLayout, formatStamp } from "./composeCuts";
+import { composeCuts, coverRect, formatStamp } from "./composeCuts";
+import { FRAME_THEMES, themeForFestival } from "./frameThemes";
 
 describe("축제 네컷 합성", () => {
   it("사진을 비율 유지하며 꽉 채운다", () => {
@@ -20,19 +21,32 @@ describe("축제 네컷 합성", () => {
     expect(readableTextColor("#7B2CBF")).toBe("#FFFFFF");
   });
 
-  it("세로 띠는 4줄, 네모는 2×2이고 사진끼리 겹치거나 종이 밖으로 나가지 않는다", () => {
-    const strip = cutsLayout("strip");
-    expect(new Set(strip.cells.map((c) => c.x)).size).toBe(1);
-    expect(new Set(strip.cells.map((c) => c.y)).size).toBe(4);
-    const square = cutsLayout("square");
-    expect(new Set(square.cells.map((c) => c.x)).size).toBe(2);
-    expect(new Set(square.cells.map((c) => c.y)).size).toBe(2);
-    for (const { width, height, cells } of [strip, square]) {
-      cells.forEach((a, i) => {
-        expect(a.x + a.w).toBeLessThan(width);
-        expect(a.y + a.h).toBeLessThan(height);
-        cells.slice(i + 1).forEach((b) => expect(a.x + a.w <= b.x || a.y + a.h <= b.y || b.x + b.w <= a.x).toBe(true));
-      });
-    }
+  it("뒤 그림, 사진 네 장, 앞 그림 순서로 겹치고 축제 이름과 날짜를 넣는다", () => {
+    const ctx = { scale: vi.fn(), drawImage: vi.fn(), fillText: vi.fn(), measureText: () => ({ width: 10 }), save: vi.fn(), restore: vi.fn() };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
+    const photo = (id: string) => ({ id, width: 100, height: 100 }) as unknown as HTMLCanvasElement;
+    const [back, front] = [photo("back"), photo("front")];
+    const photos = ["a", "b", "c", "d"].map(photo);
+    const canvas = composeCuts(photos, { theme: FRAME_THEMES[0], title: "광화문 마켓", date: "2026.12.29" }, "sans", { back, front, logo: null });
+    expect(ctx.drawImage.mock.calls.map(([image]) => image)).toEqual([back, ...photos, front]);
+    expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["광화문 마켓", "2026.12.29", "놀다가"]);
+    expect([canvas.width, canvas.height]).toEqual([1320, 1980]);
+    vi.restoreAllMocks();
+  });
+});
+
+describe("축제 이름으로 첫 프레임 고르기", () => {
+  const winter = Date.UTC(2026, 11, 29);
+  const summer = Date.UTC(2026, 6, 1);
+  it.each([
+    ["서울빛초롱축제", "lantern"], ["해운대 빛축제", "lantern"], ["제천빨간오뎅축제", "food"],
+    ["운정호수공원 불꽃축제", "firework"], ["광안리 M(Marvelous) 드론 × 레이저쇼", "firework"],
+    ["럭키칠곡 크리스마스 마켓", "winter"], ["양평빙송어축제", "winter"],
+  ])("%s → %s", (name, id) => expect(themeForFestival(name, summer)).toBe(id));
+
+  it("맞는 말이 없으면 겨울에는 겨울, 다른 계절에는 공연·불꽃", () => {
+    expect(themeForFestival("광화문 마켓", winter)).toBe("winter");
+    expect(themeForFestival("광화문 마켓", summer)).toBe("firework");
+    expect(themeForFestival("빛고을 책잔치", summer)).toBe("firework");
   });
 });

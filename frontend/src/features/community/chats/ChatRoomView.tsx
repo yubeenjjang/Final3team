@@ -20,6 +20,7 @@ import {
   RotateCcw,
   Send,
   UserPlus,
+  UsersRound,
   X,
 } from "lucide-react";
 import { handleAuthError, RequireAuth } from "@/components/RequireAuth";
@@ -35,11 +36,13 @@ import {
   inviteToRoom,
   issueWsTicket,
   listChatRooms,
+  listRoomMembers,
   listRoomMessages,
   markRoomRead,
   renameRoom,
   type ChatMessageItem,
   type ChatRoomItem,
+  type ChatRoomMember,
   type RoomStatus,
 } from "./api";
 import { getChatRoomTitle } from "./roomDisplay";
@@ -130,6 +133,70 @@ function formatMsgTime(iso: string): string {
   }).format(d);
 }
 
+const MEMBER_FRIENDSHIP_LABELS = {
+  friends: "친구",
+  pending_sent: "신청 보냄",
+  pending_received: "받은 신청",
+  none: "",
+};
+
+function RoomMembersPanel({ roomId, userId }: { roomId: string; userId: string }) {
+  const [request, setRequest] = useState(0);
+  const [result, setResult] = useState<ChatRoomMember[] | "error" | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    listRoomMembers(roomId, controller.signal)
+      .then(({ items }) => {
+        if (!controller.signal.aborted) setResult(items);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted && !handleAuthError(error)) {
+          setResult("error");
+        }
+      });
+
+    return () => controller.abort();
+  }, [request, roomId]);
+
+  return (
+    <section id="chat-room-members" aria-labelledby="chat-room-members-title" className="mt-2 max-h-44 shrink-0 overflow-y-auto rounded-card border border-line-light bg-surface-soft/45 px-3 py-2">
+      <h2 id="chat-room-members-title" className="text-sm font-extrabold text-ink">채팅방 참여자</h2>
+      {result === null ? (
+        <p role="status" className="py-2 text-xs text-muted">참여자를 불러오는 중…</p>
+      ) : result === "error" ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 py-1">
+          <p role="alert" className="text-xs text-muted">참여자 목록을 불러오지 못했어요.</p>
+          <button type="button" className="min-h-9 rounded-chip px-2 text-xs font-bold text-ink" onClick={() => {
+            setResult(null);
+            setRequest((value) => value + 1);
+          }}>
+            다시 시도
+          </button>
+        </div>
+      ) : result.length === 0 ? (
+        <p className="py-2 text-xs text-muted">표시할 참여자가 없어요.</p>
+      ) : (
+        <ul className="mt-1 divide-y divide-line-light">
+          {result.map((member) => {
+            const isMe = member.user_id === userId;
+            const friendship = member.friendship_status ? MEMBER_FRIENDSHIP_LABELS[member.friendship_status] : "";
+            return (
+              <li key={member.user_id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-xs">
+                <span className="min-w-0 break-words font-bold text-ink">{member.display_name?.trim() || "참여자"}</span>
+                {isMe ? <span className="text-muted">나</span> : null}
+                {member.is_owner ? <span className="text-muted">방장</span> : null}
+                {friendship ? <span className="text-muted">{friendship}</span> : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export interface ChatRoomViewProps {
   roomId: string;
 }
@@ -166,6 +233,7 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
   const friendRequestInFlight = useRef(false);
 
   // Group management states
+  const [membersRoomId, setMembersRoomId] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [selectedInvitees, setSelectedInvitees] = useState<string[]>([]);
@@ -710,6 +778,11 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
 
   const isClosedDirect =
     isClosedDirectRoom || (room?.room_type === "direct" && unsubscribedReason === "blocked");
+  const canViewMembers = Boolean(
+    me && room?.room_id === roomId && room.my_status === "joined" &&
+    !unsubscribedReason && !isClosedDirect,
+  );
+  const membersOpen = canViewMembers && membersRoomId === roomId;
   const isInputDisabled =
     roomStatus !== "active" ||
     Boolean(unsubscribedReason) ||
@@ -783,6 +856,18 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {canViewMembers ? (
+            <button
+              type="button"
+              aria-label="채팅방 참여자"
+              aria-expanded={membersOpen}
+              aria-controls={membersOpen ? "chat-room-members" : undefined}
+              onClick={() => setMembersRoomId(membersOpen ? null : roomId)}
+              className="flex h-8 w-8 items-center justify-center rounded-chip border border-line-light text-ink hover:border-brand/40 hover:text-brand"
+            >
+              <UsersRound className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : null}
           {room?.room_type === "friend_group" && roomStatus === "active" ? (
             <>
               <button
@@ -816,6 +901,10 @@ function ChatRoomContent({ roomId }: ChatRoomViewProps) {
           ) : null}
         </div>
       </div>
+
+      {membersOpen && me ? (
+        <RoomMembersPanel key={`${roomId}:${me.userId}`} roomId={roomId} userId={me.userId} />
+      ) : null}
 
       {/* 단체방 이름 변경 인라인 폼 */}
       {renameOpen ? (

@@ -11,6 +11,7 @@ from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from api.providers.quota import QuotaGuard
 from api.providers.traffic_incidents import utic_enabled
 from shared.db.session import service_db_session
 
@@ -181,6 +182,18 @@ def _apply_config_metadata(item: IntegrationStatus) -> IntegrationStatus:
         item.call_availability = "disabled"
     elif item.id == "tmap" and item.mode == "live" and _tmap_quota_exhausted():
         item.call_availability = "quota_exhausted"
+    elif item.id == "kakao_places" and item.mode == "live":
+        try:
+            quota = QuotaGuard().status()["kakao_local"]
+        except (OSError, ValueError, KeyError, TypeError):
+            item.call_availability = "disabled"
+            item.error_code = "QUOTA_UNAVAILABLE"
+            item.error_summary = "카카오 장소 조회 한도를 확인할 수 없어요."
+        else:
+            if quota["used"] >= quota["limit"]:
+                item.call_availability = "quota_exhausted"
+                item.error_code = "QUOTA_EXHAUSTED"
+                item.error_summary = "카카오 장소 일일 조회 한도를 다 썼어요."
     return item
 
 
@@ -229,8 +242,9 @@ def list_integrations() -> list[IntegrationStatus]:
                     target.observation = entry["status"]
                     target.last_checked_at = entry["checked_at"]
                     target.last_success_at = entry.get("last_success_at")
-                    target.error_code = entry.get("error_code")
-                    target.error_summary = entry.get("error_summary")
+                    if target.error_code is None:
+                        target.error_code = entry.get("error_code")
+                        target.error_summary = entry.get("error_summary")
                     cooldown_until = entry.get("cooldown_until")
                     if cooldown_until is not None and cooldown_until > now_utc:
                         target.cooldown_until = cooldown_until

@@ -68,6 +68,7 @@ async def list_favorites(authorization: str | None, query: FavoritesQuery) -> Fa
             event_status=festival.event_status,
             image_url=festival.image_url,
             thumbnail_url=festival.thumbnail_url,
+            image_credit=festival.image_credit,
             saved_at=record.saved_at,
         )
         for festival, record in entries[offset : offset + query.page_size]

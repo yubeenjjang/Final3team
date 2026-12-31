@@ -282,6 +282,32 @@ def test_a3_unexpected_error_keeps_envelope_without_raw_traceback(
     assert "request_id='a3-error' http_status=500 error=INTERNAL_SERVER_ERROR" in capture.text
 
 
+@pytest.mark.parametrize("status", [401, 500])
+def test_chat_members_access_log_hides_room_id(
+    monkeypatch: pytest.MonkeyPatch, capture: pytest.LogCaptureFixture, server_config: Config, status: int,
+) -> None:
+    from api.deps import get_current_user
+
+    room_id = "crm_FIXTUREMEMBERS"
+    raw_error = "fixture chat members error"
+    monkeypatch.setenv("AUTH_PROVIDER", "db")
+    if status == 500:
+        def fail_auth():
+            raise RuntimeError(raw_error)
+
+        monkeypatch.setitem(app.dependency_overrides, get_current_user, fail_auth)
+
+    response = asyncio.run(_send(server_config, httpx2.Request(
+        "GET", f"http://testserver/api/v1/chat-rooms/{room_id}/members",
+    )))
+
+    assert response.status_code == status
+    _assert_no_raw_logs(capture.text, {"room ID": room_id, "exception body": raw_error})
+    assert [record.args[2] for record in capture.records if record.name == "uvicorn.access"] == [
+        "/api/v1/chat-rooms/{room_id}/members",
+    ]
+
+
 @pytest.mark.parametrize(("label", "raw"), [
     ("coordinate", "37.512347"),
     ("search term", _SEARCH),

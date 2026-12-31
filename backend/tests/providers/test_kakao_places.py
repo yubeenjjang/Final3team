@@ -18,6 +18,7 @@ def mock_kakao(monkeypatch, tmp_path):
     monkeypatch.setenv("ROUTE_QUOTA_FILE", str(tmp_path / "route_quota.json"))
     monkeypatch.setenv("ROUTE_KAKAO_LOCAL_DAILY_LIMIT", "1000")
     monkeypatch.setattr(kakao_places, "_PLACE_CACHE", kakao_places.MemorySourceCache(kakao_places.monotonic))
+    monkeypatch.setattr(kakao_places, "_rate_limited_until", 0.0)
     client_type = httpx2.AsyncClient
 
     def configure(handler):
@@ -34,6 +35,78 @@ def _stop() -> FacilityItem:
         facility_id="bus1", category="bus_stop", name="청계광장 정류소",
         lat=37.5690, lng=126.9770, distance_m=100, source="seoul_bus_stop", ref_code="01123",
     )
+
+
+def test_transport_alignment_caps_cold_calls_and_reuses_cache(mock_kakao):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx2.Response(200, json={"documents": []})
+
+    mock_kakao(handler)
+    items = [
+        _stop().model_copy(update={"facility_id": str(index), "name": f"정류장 {index}", "distance_m": index})
+        for index in range(20)
+    ]
+
+    async def run():
+        assert await kakao_places.align_facilities(items) == items
+        assert len(calls) == 5
+        assert await kakao_places.align_facilities(items) == items
+        assert len(calls) == 5
+        assert QuotaGuard().status()["kakao_local"]["used"] == 5
+
+    asyncio.run(run())
+
+
+def test_fallback_empty_cache_and_quota_failure_are_distinct(mock_kakao, monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx2.Response(200, json={"documents": []})
+
+    mock_kakao(handler)
+    monkeypatch.setenv("ROUTE_KAKAO_LOCAL_DAILY_LIMIT", "1")
+
+    async def run():
+        args = ("subway_station", 37.569, 126.977, 500, 10)
+        assert await kakao_places.nearby_places(*args) == []
+        assert await kakao_places.nearby_places(*args) == []
+        with pytest.raises(kakao_places.PlaceLookupError) as exc:
+            await kakao_places.nearby_places("parking", *args[1:])
+        assert exc.value.error.code == "SOURCE_RETRY_DELAYED"
+        assert len(calls) == 1
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(("status", "code", "calls"), [
+    (429, "SOURCE_RETRY_DELAYED", 1),
+    (503, "SOURCE_HTTP_ERROR", 2),
+])
+def test_fallback_supplier_errors_are_not_cached_as_empty(mock_kakao, monkeypatch, status, code, calls):
+    handler = AsyncMock()
+    monkeypatch.setattr(kakao_places, "record_result", handler)
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx2.Response(status, json={})
+
+    mock_kakao(respond)
+
+    async def run():
+        for _ in range(2):
+            with pytest.raises(kakao_places.PlaceLookupError) as exc:
+                await kakao_places.nearby_places("subway_station", 37.569, 126.977, 500, 10)
+            assert exc.value.error.code == code
+        assert len(requests) == calls
+        assert handler.await_args.kwargs["error_code"] == code
+        assert (handler.await_args.kwargs["cooldown_until"] is not None) == (status == 429)
+
+    asyncio.run(run())
 
 
 def _document(name, *, place_id="matched", lat="37.5692", lng="126.9773", code=""):

@@ -206,6 +206,7 @@ class WeatherResponse(InfoResponse):
 class TransitArrival(BaseModel):
     line: str
     direction: str | None = None
+    heading: str | None = None
     eta_s: int | None = None
     message: str | None = None
     remaining_stops: int | None = None

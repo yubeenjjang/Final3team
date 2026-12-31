@@ -178,6 +178,7 @@ def test_subway_preserves_zero_eta_message_and_unsupported(setup, monkeypatch):
         # 공급원에 ETA 0초가 있어도 서울역에서 출발 중이라는 문구를 유지한다.
         assert (arrival["eta_s"], arrival["message"], arrival["direction"]) == (0, "서울 출발", "상행")
         assert arrival["is_last"] is False and arrival["bus_type"] is None
+        assert arrival["heading"] == "검암행 - 공덕방면"
         now[0] += timedelta(minutes=2)
         assert client.get(_url("transit"), params={"mode": "subway"}).json()["status"] == "stale"
         unsupported = client.get(_url("transit", "fst_000003"), params={"mode": "subway"}).json()
@@ -185,6 +186,54 @@ def test_subway_preserves_zero_eta_message_and_unsupported(setup, monkeypatch):
         assert unsupported["coverage"] == {"scope": "seoul_only", "region_code": "BUSAN", "supported": False}
         assert client.get(_url("transit"), params={"limit": 11}).status_code == 422
     assert [call[0] for call in calls] == ["subway"]
+
+
+@pytest.mark.parametrize("source_fields, expected", [
+    ({}, None),
+    ({"trainLineNm": None}, None),
+    ({"trainLineNm": ""}, None),
+    ({"trainLineNm": " \t "}, None),
+    ({"trainLineNm": " \t동묘앞행  - 시청방면 "}, "동묘앞행  - 시청방면"),
+], ids=["missing", "null", "empty", "blank", "trim-edges"])
+def test_subway_heading_uses_only_supplier_text(setup, monkeypatch, source_fields, expected):
+    monkeypatch.setenv("TRANSIT_PROVIDER", "real")
+    station = _station("subway", "서울역", 37.5758, 126.9768, "SEOUL", "subway", None, "1")
+    monkeypatch.setattr(repository, "nearby_facilities", AsyncMock(return_value=[station]))
+
+    def subway(request):
+        body = _load("subway")
+        row = body["realtimeArrivalList"][0]
+        row.pop("trainLineNm")
+        row.update(source_fields)
+        return httpx2.Response(200, json=body)
+
+    setup({"subway": subway})
+    with TestClient(app) as client:
+        response = client.get(_url("transit"), params={"mode": "subway"})
+    assert response.status_code == 200
+    assert response.json()["stations"][0]["arrivals"][0]["heading"] == expected
+
+
+def test_subway_arrivals_use_display_line_names(setup, monkeypatch):
+    monkeypatch.setenv("TRANSIT_PROVIDER", "real")
+    station = _station("subway", "광화문", 37.5716, 126.9763, "SEOUL", "subway", None, "1")
+    monkeypatch.setattr(repository, "nearby_facilities", AsyncMock(return_value=[station]))
+
+    def subway(request):
+        body = _load("subway")
+        row = body["realtimeArrivalList"][0]
+        body["realtimeArrivalList"] = [
+            {**row, "statnNm": station.name, "subwayId": line_id}
+            for line_id in ("1005", "1032", "9999")
+        ]
+        return httpx2.Response(200, json=body)
+
+    setup({"subway": subway})
+    with TestClient(app) as client:
+        response = client.get(_url("transit"), params={"mode": "subway"})
+    assert response.status_code == 200
+    (result,) = response.json()["stations"]
+    assert [arrival["line"] for arrival in result["arrivals"]] == ["5호선", "GTX-A", "지하철"]
 
 
 def test_subway_path_key_is_hidden_on_body_error(setup, monkeypatch, caplog):
@@ -232,7 +281,7 @@ def test_tago_retries_matches_city_and_uses_radius_and_limit(setup, monkeypatch)
         assert item["station_id"] == station.station_id
         assert item["arrivals"][0] == {
             "line": "부산진구12", "remaining_stops": 0, "eta_s": 8, "direction": None,
-            "message": None, "crowding": None, "is_last": None, "bus_type": None,
+            "message": None, "crowding": None, "is_last": None, "bus_type": None, "heading": None,
         }
     assert len(calls) == 3
 
@@ -274,6 +323,8 @@ def test_seoul_bus_crowding_requires_match_and_ignores_item_count(setup, monkeyp
         body = client.get(_url("transit"), params={"mode": "bus"}).json()
         assert body["status"] == "ok"
         (arrival,) = body["stations"][0]["arrivals"]
+        assert arrival["line"] == "753"
+        assert arrival["heading"] is None
         assert arrival["eta_s"] == 162
         assert arrival["crowding"] == ("여유" if matched else "unverified")
         assert arrival["bus_type"] == ("low_floor" if matched else "articulated")
@@ -461,3 +512,8 @@ def test_new_endpoints_default_to_mock(setup, monkeypatch):
             assert response.headers["X-Mock"] == "true"
             assert response.json()["is_mock"] is True
             assert response.json()["status"] == "ok"
+        (station,) = client.get(_url("transit"), params={"mode": "subway"}).json()["stations"]
+        assert station["arrivals"][0]["line"] == "5호선"
+        assert station["arrivals"][0]["heading"] == "방화행 - 서대문방면"
+        (bus,) = client.get(_url("transit"), params={"mode": "bus", "radius_m": 1000}).json()["stations"]
+        assert bus["arrivals"][0]["heading"] is None

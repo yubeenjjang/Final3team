@@ -35,6 +35,7 @@ export interface CompanionFeedPostItem extends CompanionPostItem {
   festival_name: string;
   festival_image_url?: string | null;
   festival_thumbnail_url: string | null;
+  festival_image_credit?: string | null;
   festival_venue_name: string | null;
   festival_region_code: string;
 }
@@ -47,6 +48,7 @@ export interface CompanionFeedPostList {
 }
 
 export interface CompanionPostCreateInput {
+  submission_id?: string;
   festival_id: string;
   meet_at: string;
   capacity: number;

@@ -12,6 +12,7 @@ from api.repositories.friends import is_blocked, lock_users
 from api.repositories.notifications import add as add_notifications
 from api.schemas import companions as schema
 from api.services import companion_rules as rules
+from api.services.festival_store import IS_ADMIN_FESTIVAL_SOURCE_SQL, festival_image_credit
 from api.services.friends import blocked
 from api.services.companion_chat import ChatRooms, append_system_message
 
@@ -80,6 +81,7 @@ class CompanionReads:
                    f.image_url AS festival_image_url, f.thumbnail_url AS festival_thumbnail_url,
                    f.venue_name AS festival_venue_name,
                    f.region_code AS festival_region_code,
+                   {IS_ADMIN_FESTIVAL_SOURCE_SQL} AS is_admin_source,
                    p.created_at
             FROM public.companion_posts p
             JOIN public.festivals f ON f.festival_id = p.festival_id
@@ -107,7 +109,15 @@ class CompanionReads:
             "offset": min((page - 1) * page_size, 2**63 - 1),
         })).mappings()
         return schema.FeedPostList(
-            items=[schema.FeedPostItem.model_validate(row) for row in rows],
+            items=[
+                schema.FeedPostItem.model_validate({
+                    **row,
+                    "festival_image_credit": festival_image_credit(
+                        row.festival_image_url, row.festival_thumbnail_url, row.is_admin_source,
+                    ),
+                })
+                for row in rows
+            ],
             total=total or 0,
             page=page,
             page_size=page_size,
@@ -213,15 +223,28 @@ class CompanionWrites:
 
     def create_post(self, request: schema.PostCreate) -> schema.PostCreated:
         self._lock_actor()
+        post_id = rules.companion_post_id(self.actor_id, request.submission_id)
+        if request.submission_id is not None:
+            # Serialize this submission across workers before creating its chat room.
+            params = {"post_id": post_id, "author": self.actor_id}
+            self.db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:post_id, 0))"),
+                            {"post_id": post_id})
+            room = self.db.scalar(text("""
+                SELECT room_id FROM public.companion_posts
+                WHERE post_id = :post_id AND author_id = :author
+            """), params)
+            if room is not None:
+                return schema.PostCreated(post_id=post_id, room_id=room)
+
         self.validate_meeting(request.festival_id, request.meet_at, rules.now_utc())
-        post_id = "cpo_" + str(ULID())
         room_id = ChatRooms.create_companion_room(self.db, self.actor_id)
         ChatRooms.add_member(self.db, room_id, self.actor_id, role="owner")
         self.db.execute(text("""
             INSERT INTO public.companion_posts
               (post_id, festival_id, author_id, room_id, meet_at, capacity, age_pref, gender_pref, memo)
             VALUES (:post_id, :festival_id, :author, :room_id, :meet_at, :capacity, :age_pref, :gender_pref, :memo)
-        """), {**request.model_dump(), "post_id": post_id, "author": self.actor_id, "room_id": room_id})
+        """), {**request.model_dump(exclude={"submission_id"}), "post_id": post_id,
+               "author": self.actor_id, "room_id": room_id})
         return schema.PostCreated(post_id=post_id, room_id=room_id)
 
     def update_post(self, post_id: str, request: schema.PostUpdate) -> schema.PostChanged:

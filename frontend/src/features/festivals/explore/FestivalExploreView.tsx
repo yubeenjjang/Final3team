@@ -28,6 +28,14 @@ const PAGE_SIZE = 20;
 const DATE_FIELD_CLASS = "h-9 min-w-0 rounded-chip border border-line-light bg-surface px-2 text-xs font-semibold text-ink";
 
 type DateRange = { date_from?: string; date_to?: string };
+type ExploreFilters = { region: RegionFilter; status: StatusFilter; searchQuery: string };
+
+const DEFAULT_FILTERS: ExploreFilters = { region: "ALL", status: "", searchQuery: "" };
+
+function saveExploreFilters(filters: ExploreFilters, searchInput = filters.searchQuery) {
+  // Keep the filters on this history entry so a fresh visit gets defaults.
+  window.history.replaceState({ ...window.history.state, noldagaFestivalExplore: { ...filters, searchInput } }, "");
+}
 
 type FestivalListSnapshot = {
   key: string;
@@ -61,12 +69,15 @@ export function FestivalExploreView({
   popular?: boolean;
   recent?: boolean;
 } = {}) {
-  const [region, setRegion] = useState<RegionFilter>("ALL");
-  const [status, setStatus] = useState<StatusFilter>("");
+  const [filters, setFilters] = useState<ExploreFilters | null>(null);
+  const { region, status, searchQuery } = filters ?? DEFAULT_FILTERS;
   const [dateRange, setDateRange] = useState<DateRange>({});
   const [dateError, setDateError] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
+  const updateFilters = useCallback((next: ExploreFilters) => {
+    saveExploreFilters(next);
+    setFilters(next);
+  }, []);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<{
     query: string;
@@ -119,40 +130,42 @@ export function FestivalExploreView({
   const hasPersonalRecommendations = preferenceStatus === "completed";
 
   const moreRequest = useRef<AbortController | null>(null);
-  const [restoreChecked, setRestoreChecked] = useState(false);
   const restoredList = useRef<FestivalListSnapshot | null>(null);
   const restoreScroll = useRef<number | null>(null);
 
   useLayoutEffect(() => {
+    const state = window.history.state;
     const saved = lastList;
-    if (saved?.key === window.history.state?.festivalListKey
-      && saved && saved.path === window.location.pathname
-      && saved.userId === getAuthUser()?.userId) {
+    if (saved && saved.key === state?.festivalListKey
+      && saved.path === window.location.pathname && saved.userId === getAuthUser()?.userId) {
       restoredList.current = saved;
       restoreScroll.current = saved.scrollY;
-      setRegion(saved.region);
-      setStatus(saved.status);
+      setFilters({ region: saved.region, status: saved.status, searchQuery: saved.searchQuery });
       setDateRange(saved.dateRange);
       setSearchInput(saved.searchInput);
-      setSearchQuery(saved.searchQuery);
       setItems(saved.items);
       setPage(saved.page);
       setTotal(saved.total);
       setPopularFallback(saved.popularFallback);
       setLoading(false);
+      return;
     }
-    setRestoreChecked(true);
+    const savedFilters = state?.noldagaFestivalExplore as (ExploreFilters & { searchInput?: string }) | undefined;
+    const initialFilters = savedFilters ?? DEFAULT_FILTERS;
+    setFilters(initialFilters);
+    setSearchInput(savedFilters?.searchInput ?? initialFilters.searchQuery);
   }, []);
 
+  const filtersReady = filters !== null;
   useLayoutEffect(() => {
-    if (!restoreChecked || restoreScroll.current === null) return;
+    if (!filtersReady || restoreScroll.current === null) return;
     const top = restoreScroll.current;
     const frame = window.requestAnimationFrame(() => {
       window.scrollTo({ top, behavior: "instant" });
       restoreScroll.current = null;
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [restoreChecked]);
+  }, [filtersReady]);
 
   function rememberListForDetail(event: MouseEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey
@@ -182,10 +195,11 @@ export function FestivalExploreView({
   }, [dateRange, personalized, popular, recent, region, searchQuery, status]);
 
   useEffect(() => {
-    if (!restoreChecked) return;
+    if (!filtersReady) return;
     const restored = restoredList.current;
     if (restored && reloadTick === 0 && restored.region === region && restored.status === status
       && restored.dateRange === dateRange && restored.searchQuery === searchQuery) return;
+    if (restored && lastList === restored) lastList = undefined;
     restoredList.current = null;
     const controller = new AbortController();
     let active = true;
@@ -230,10 +244,10 @@ export function FestivalExploreView({
       moreRequest.current?.abort();
       moreRequest.current = null;
     };
-  }, [dateRange, fetchPage, popular, region, reloadTick, restoreChecked, searchQuery, status]);
+  }, [dateRange, fetchPage, popular, region, reloadTick, filtersReady, searchQuery, status]);
 
   useEffect(() => {
-    if (mode !== "sections") {
+    if (!filtersReady || mode !== "sections") {
       return;
     }
     const controller = new AbortController();
@@ -249,10 +263,10 @@ export function FestivalExploreView({
         }
       });
     return () => controller.abort();
-  }, [mode, region, reloadTick]);
+  }, [filtersReady, mode, region, reloadTick]);
 
   useEffect(() => {
-    if (mode !== "sections") return;
+    if (!filtersReady || mode !== "sections") return;
     const controller = new AbortController();
     listRecentFestivals({ region, page: 1, page_size: 4 }, controller.signal)
       .then((result) => {
@@ -262,7 +276,7 @@ export function FestivalExploreView({
         if (!controller.signal.aborted) setRecentItems([]);
       });
     return () => controller.abort();
-  }, [mode, region, reloadTick]);
+  }, [filtersReady, mode, region, reloadTick]);
 
   useEffect(() => {
     if (mode !== "sections" || !hasPersonalRecommendations) {
@@ -327,16 +341,16 @@ export function FestivalExploreView({
     const nextQuery = searchInput.trim();
     setSuggestionsOpen(false);
     cancelLoadMore();
-    setSearchQuery(nextQuery);
-  }, [cancelLoadMore, searchInput]);
+    updateFilters({ region, status, searchQuery: nextQuery });
+  }, [cancelLoadMore, region, searchInput, status, updateFilters]);
 
   const clearSearch = useCallback(() => {
     cancelLoadMore();
     setSearchInput("");
-    setSearchQuery("");
+    updateFilters({ region, status, searchQuery: "" });
     setSuggestionsOpen(false);
     setSuggestions(null);
-  }, [cancelLoadMore]);
+  }, [cancelLoadMore, region, status, updateFilters]);
 
   function applyDateRange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -475,7 +489,10 @@ export function FestivalExploreView({
                 <Link
                   key={festival.festival_id}
                   href={`/festivals/${festival.festival_id}`}
-                  onClick={() => setSuggestionsOpen(false)}
+                  onClick={() => {
+                    saveExploreFilters({ region, status, searchQuery }, searchInput);
+                    setSuggestionsOpen(false);
+                  }}
                   className="flex w-full items-center justify-between gap-3 rounded-card px-3 py-2.5 text-left hover:bg-surface-muted focus-visible:bg-surface-muted"
                 >
                   <span className="min-w-0">
@@ -507,7 +524,7 @@ export function FestivalExploreView({
               const nextRegion = event.target.value as RegionFilter;
               if (nextRegion !== region) {
                 cancelLoadMore();
-                setRegion(nextRegion);
+                updateFilters({ region: nextRegion, status, searchQuery });
               }
             }}
             className="h-9 shrink-0 rounded-chip border border-line-light bg-surface px-3 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
@@ -534,7 +551,7 @@ export function FestivalExploreView({
                   onClick={() => {
                     if (option.value !== status) {
                       cancelLoadMore();
-                      setStatus(option.value);
+                      updateFilters({ region, status: option.value, searchQuery });
                     }
                   }}
                   className={
