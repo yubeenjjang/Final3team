@@ -3,14 +3,12 @@ import { readAssistantReturn } from "@/features/routes/return/returnRouteNavigat
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { listFestivals } from "@/features/festivals/explore/api";
-import { getFestivalDetail } from "@/features/festivals/detail/api";
 import { AssistantHub } from "./AssistantHub";
 import { askAssistant } from "./api";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push }) }));
 vi.mock("@/features/festivals/explore/api", () => ({ listFestivals: vi.fn() }));
-vi.mock("@/features/festivals/detail/api", () => ({ getFestivalDetail: vi.fn() }));
 vi.mock("./api", () => ({ askAssistant: vi.fn() }));
 vi.mock("@/features/routes/return/api", () => ({ storeRouteAccess: vi.fn() }));
 
@@ -29,7 +27,6 @@ describe("AssistantHub conversation", () => {
     clearAssistantRouteLabels();
     ask.mockReset();
     vi.mocked(listFestivals).mockReset();
-    vi.mocked(getFestivalDetail).mockReset();
     push.mockReset();
     window.sessionStorage.clear();
     window.history.replaceState(null, "", "/");
@@ -122,27 +119,6 @@ describe("AssistantHub conversation", () => {
     const link = await screen.findByRole("link", { name: "귀가 보기" });
     expect(link).toHaveAttribute("href", "/routes/return?direction=return&festivalId=fst_haeundae");
     expect(push).not.toHaveBeenCalled();
-  });
-
-  it("fills the verified festival name for a text-only route answer", async () => {
-    vi.mocked(getFestivalDetail).mockResolvedValueOnce({
-      festival_id: "fst_test01", name: "청계천의 빛 축제",
-    } as Awaited<ReturnType<typeof getFestivalDetail>>);
-    ask.mockResolvedValueOnce({
-      text: "경로를 찾았어요.",
-      conversation: { id: "cv_test01", accessToken: "fixture" },
-      route: { id: "rr_text01", token: "fixture" },
-      routeFestivalId: "fst_test01",
-      inferredDestination: "강남역",
-    });
-    render(<AssistantHub />);
-    submit("청계천의 빛 축제에서 강남역까지 가는 경로 알려줘");
-    await screen.findByText("경로를 찾았어요.");
-    expect(getFestivalDetail).toHaveBeenCalledWith("fst_test01", expect.any(AbortSignal));
-    fireEvent.click(screen.getByRole("link", { name: "귀가 보기" }));
-    expect(readAssistantRouteLabels("rr_text01")).toEqual({
-      routeId: "rr_text01", originName: "청계천의 빛 축제", destinationName: "강남역",
-    });
   });
 
   it("opens a route lookup directly with the festival and destination inferred in chat", async () => {

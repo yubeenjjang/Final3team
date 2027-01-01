@@ -26,7 +26,6 @@ import { storeRouteAccess } from "@/features/routes/return/api";
 import { rememberChatReturnDestination } from "@/features/routes/return/chatReturnDestination";
 import { FestivalPicker, type SelectedFestival } from "@/features/routes/return/FestivalPicker";
 import { listFestivals } from "@/features/festivals/explore/api";
-import { getFestivalDetail } from "@/features/festivals/detail/api";
 import { AssistantSources } from "./AssistantSources";
 import { takeHomeAssistantQuestion } from "./assistantQuestionHandoff";
 import {
@@ -213,17 +212,7 @@ export function AssistantHub() {
       conversationAccess.current = answer.conversation;
       const nextRouteId = answer.routeRequestId ?? answer.route?.id;
       const returnDestination = routeContext?.destination?.query ?? answer.inferredDestination;
-      let originName = festival?.festival_id === (answer.routeFestivalId ?? festivalId) ? festival?.name : undefined;
-      if (!originName && answer.routeFestivalId) {
-        try {
-          const detail = await getFestivalDetail(answer.routeFestivalId, controller.signal);
-          if (controller.signal.aborted) return;
-          originName = detail.name?.trim() || undefined;
-        } catch {
-          if (controller.signal.aborted) return;
-          // Keep the route available when its optional display name cannot be loaded.
-        }
-      }
+      const originName = festival?.festival_id === (answer.routeFestivalId ?? festivalId) ? festival?.name : undefined;
       const changedRoute = nextRouteId && nextRouteId !== routeRequestId.current;
       if (returnDestination || nextRouteId) {
         routeRequestId.current = nextRouteId;

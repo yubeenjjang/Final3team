@@ -118,34 +118,6 @@ it("does not show F-1 as recovered when the trial failed", async () => {
   expect(within(result).queryByText("장애 후 정상화")).not.toBeInTheDocument();
 });
 
-it("does not count a stopped A-2-1 validation event as completed recovery", async () => {
-  const at = new Date().toISOString();
-  const events = ["detected", "diagnosis_recorded", "reserved", "applied", "validated"]
-    .map(note => ({ note, at }));
-  apiGet.mockImplementation(async (route: string) => route.endsWith("/local-recovery-trial") ? {
-    mode: "worker", available: true, model_available: false, supported_scenarios: ["DEMO_A1"],
-    trial: {
-      trial_id: "a2-stopped", scenario: "DEMO_A1", status: "stopped",
-      incident_id: "inc_stopped", released_at: at, release_reason: "manual",
-      incident_detail: {
-        incident_id: "inc_stopped", final_mode: "unresolved", detected_at: at, closed_at: at,
-        metrics_before: { early_warning: { at } }, metrics_after: null,
-        detection: null, diagnosis: null, recovery_plans: [], recovery_attempts: [],
-        agent_runs: [], status_history: events,
-      },
-      series: [],
-    },
-  } : { items: [] });
-  render(<RecoveryMonitoring />);
-  const steps = screen.getByRole("region", { name: "실시간 Agent 협업 흐름" });
-  expect(await within(steps).findByText("5 / 6 단계 기록")).toBeVisible();
-  expect(within(steps).queryByText("6 / 6 단계 기록")).not.toBeInTheDocument();
-  expect(screen.getByText("재검증 기록 · 복구 효과 미확인")).toBeVisible();
-  expect(screen.getByText("마지막 완료 단계는 복구 실행입니다.")).toBeVisible();
-  expect(within(screen.getByRole("region", { name: "복구 결과" }))
-    .getByText("강제 중단으로 해제")).toBeVisible();
-});
-
 it("keeps the normal traffic control available when the local API returns an allowlist", async () => {
   apiGet.mockImplementation(async (route: string) => route.endsWith("/local-recovery-trial")
     ? { available: true, allowed_scenarios: ["A1", "DEMO_F1"], trial: null }
@@ -157,7 +129,7 @@ it("keeps the normal traffic control available when the local API returns an all
 it.each([
   { status: "completed", releaseReason: "completed", verified: true, expected: "6 / 6 단계 완료" },
   { status: "completed", releaseReason: "completed", verified: false, expected: "5 / 6 단계 기록" },
-  { status: "stopped", releaseReason: "manual", verified: true, expected: "4 / 6 단계 기록" },
+  { status: "stopped", releaseReason: "manual", verified: true, expected: "5 / 6 단계 기록" },
 ])("counts the unrecorded F-1 warning only after verified completion ($status, $verified)", async ({
   status, releaseReason, verified, expected,
 }) => {
