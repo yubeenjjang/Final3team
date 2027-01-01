@@ -1,0 +1,27 @@
+{
+ "checked_at": "2027-01-01T08:28:36+00:00",
+ "member": "기존 회원",
+ "b2_2_admin_login": {
+  "status": 200,
+  "demo_markers_found": [],
+  "prefilled_fields": []
+ },
+ "b2_5_admin_api": {
+  "route_source": "file",
+  "method_path_checks": 34,
+  "not_checked": 0,
+  "requests": 68,
+  "unexpected": []
+ },
+ "b2_4_healing_lab": {
+  "anonymous": [
+   401,
+   "UNAUTHORIZED"
+  ],
+  "admin": [
+   403,
+   "HEALING_LAB_DISABLED"
+  ]
+ },
+ "result": "PASS"
+}
