@@ -462,7 +462,7 @@ flowchart LR
 | 배포 절차 | 팀장이 수동 CD를 실행합니다. GitHub Actions에서 배포 대상 검사를 수행한 뒤 OIDC·AWS SSM 경로로 배포하고 health를 확인합니다. |
 | 이전 성공 CD | `16e439e7` · 2026-12-31 16:40:19 KST 완료. 대상 SHA와 CI를 확인한 뒤 전체 서비스 배포 작업 성공. [GitHub Actions](https://github.com/yubeenjjang/Final3team/actions/runs/52924983574) |
 
-아래 이미지 태그는 이전 배포본의 배포 직후 기록입니다. 제출용 최종본 `dd8aa6642fb358eabafd430b0424ca7dbae96b70`은 2027-01-01 13:12 KST [CD 실행](https://github.com/yubeenjjang/Final3team/actions/runs/53086432506)에 성공했습니다. CD 로그에서 웹·API·에이전트 워커의 빌드 태그와 이미지 구성 SHA를 확인했습니다. 격리 시험 제어 API와 워커는 팀장 공유에 따라 새 백엔드 태그로 교체됐고 격리 Redis는 재시작하지 않았습니다. 서버에서 현재 실행 컨테이너의 이미지 ID를 직접 조회한 자료는 없습니다.
+아래 이미지 태그는 이전 배포본의 배포 직후 기록입니다. 제출용 최종본 `dd8aa6642fb358eabafd430b0424ca7dbae96b70`은 2027-01-01 13:12 KST [CD 실행](https://github.com/yubeenjjang/Final3team/actions/runs/53086432506)에 성공했습니다. CD 로그에서 웹·API·에이전트 워커의 빌드 태그와 이미지 구성 SHA를 확인했습니다. 격리 시험 제어 API와 워커는 팀장 공유에 따라 새 백엔드 태그로 교체됐고 격리 Redis는 재시작하지 않았습니다. 팀장이 2027-01-01 19:28 KST에 최종 배포본에서 실제 실행 중인 웹·API·일반 워커의 이미지 ID 접두어를 공유했습니다. 아래 값은 팀장 확인값이며, 이 문서 작성자가 서버에서 직접 조회한 원시 출력은 아닙니다.
 
 | 서비스 | 12/30 W72 `6fddfb9d` | 12/31 배포 `16e439e7` | 최종 CD `dd8aa664` |
 | --- | --- | --- | --- |
@@ -477,7 +477,15 @@ flowchart LR
 | API | `sha256:48cf63388e34f1a4d0bbd0404ef91e54325db2d7ae166205eb278e71375119e4` |
 | 에이전트 워커 | `sha256:4ea4a4d5683b5f1c415ae90ccc0074584e2f13d6f88a6ee969ce89331c85250d` |
 
-이미지 구성 SHA는 CD 로그의 빌드 산출물 식별값입니다. 현재 서버의 실행 이미지 ID를 직접 확인한 값으로 해석하지 않습니다.
+이미지 구성 SHA는 CD 로그의 빌드 산출물 식별값이며, 아래 실행 이미지 ID 접두어와 다른 종류의 값입니다.
+
+| 최종 `dd8aa664` 실행 컨테이너 | 실행 이미지 태그 | 이미지 ID 접두어 | 확인 근거 |
+| --- | --- | --- | --- |
+| 웹 `nol-web` | `nol-frontend:270101-1309` | `7e6b7f59888b` | 팀장 서버 확인 공유 |
+| API `nol-api` | `nol-backend:270101-1309` | `4dce95816061` | 팀장 서버 확인 공유 |
+| 에이전트·힐링 워커 `nol-agent-worker` / `nol-healing-worker` | `nol-agents:270101-1309` | `f592f87387fc` | 팀장 서버 확인 공유 |
+
+이 표는 공유된 12자리 이미지 ID 접두어이며 전체 64자리 ID나 별도 서버 로그를 뜻하지 않습니다. [공유 기록](evidence/conversational-ai-result/20270101-dd8aa664-runtime-image-report.md).
 
 [CD 로그 근거](evidence/conversational-ai-result/20261231-deployment-and-w72.md#배포-기록), [배포 아키텍처 설계서](배포%20아키텍처%20설계서.md), [AWS 배포 구성](../../infra/deployment/README.md), [CI/CD 운영 가이드](../3team/CI_CD_운영_및_수동설정_가이드.md).
 
