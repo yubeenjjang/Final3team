@@ -537,7 +537,8 @@ function LocalRecoveryTrialCard() {
       description: warningNotRecordedOnCompletion ? "별도 조짐 기록 없음"
         : recordedWarning?.lead_seconds != null ? `감지 ${recordedWarning.lead_seconds}초 전` : "지표 이상 관측" },
     ...trialSteps.map(step => ({
-      title: step.title, owner: step.owner, done: recordedSteps.includes(step),
+      title: step.title, owner: step.owner,
+      done: recordedSteps.includes(step) && !(unsuccessfulTrial && step.event === "validated"),
       active: !warningActive && (step === activeStep || (detectingFault && step.event === "detected")),
       description: step.event === "reserved" && trial?.recovery_hold ? "선택 보류" : undefined,
     })),
@@ -552,6 +553,7 @@ function LocalRecoveryTrialCard() {
       at: event.at,
       text: event.note === "closed" ? resultLabel
         : event.note === "reserved" && order && event === latestReservation ? "복구 전략 선택 · " + order
+        : unsuccessfulTrial && event.note === "validated" ? "재검증 기록 · 복구 효과 미확인"
         : label(event.note, trialEventLabels),
       tone: event.note === "detected" ? "bg-rose-600" : event.note === "diagnosis_recorded" ? "bg-violet-600"
         : event.note === "closed" && restored ? "bg-emerald-600" : "bg-blue-600",
@@ -769,7 +771,7 @@ function LocalRecoveryTrialCard() {
           </p>}
           {(activeStep?.event === "applied" || activeStep?.event === "validated") && order && <p className="mt-1">선택한 복구 방법은 {order}입니다.</p>}
           {!activeStep && trial.release_reason && <>
-            <p className="mt-1">마지막 완료 단계는 {recordedSteps.at(-1)?.title ?? "감지 전"}입니다.</p>
+            <p className="mt-1">마지막 완료 단계는 {flowSteps.filter(step => step.done).at(-1)?.title ?? "감지 전"}입니다.</p>
             {incident?.final_mode && <p className="mt-1 font-medium">{cacheRecovery
               ? "저장된 혼잡 정보로 응답을 유지했어요. 장애 주입 중 원래 API의 연결 실패는 이력에 남아 있어요."
               : "최종 결과는 " + label(incident.final_mode, outcomes) + "입니다."}</p>}
