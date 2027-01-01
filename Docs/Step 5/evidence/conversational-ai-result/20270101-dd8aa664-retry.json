@@ -1,0 +1,28 @@
+{
+  "viewport": "390x844",
+  "question": "놀다가에서 동행 모집에 어떻게 신청해?",
+  "sent": [
+    {
+      "at": "2027-01-01T10:12:06.648Z"
+    },
+    {
+      "at": "2027-01-01T10:12:08.125Z"
+    }
+  ],
+  "accepted": [
+    {
+      "at": "2027-01-01T10:12:06.681Z",
+      "status": 202
+    },
+    {
+      "at": "2027-01-01T10:12:08.144Z",
+      "status": 202
+    }
+  ],
+  "pollBlockedAt": "2027-01-01T10:12:07.684Z",
+  "errorVisibleAt": "2027-01-01T10:12:08.005Z",
+  "errorText": "서버에 연결할 수 없어요",
+  "retryClickedAt": "2027-01-01T10:12:08.080Z",
+  "answerVisibleAt": "2027-01-01T10:12:23.859Z",
+  "differentRequestId": true
+}
