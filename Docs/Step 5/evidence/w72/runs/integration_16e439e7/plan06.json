@@ -1,0 +1,60 @@
+{
+ "PLAN-TC-06_0": {
+  "신청": [
+   "201",
+   "201"
+  ],
+  "동시": [
+   "200",
+   "409:CAPACITY_FULL",
+   "200",
+   "200",
+   "200"
+  ],
+  "글": "ended",
+  "승인수": 1,
+  "미승인멤버": 0,
+  "종료뒤전송오류": [
+   "ROOM_READ_ONLY",
+   "FORBIDDEN,FORBIDDEN"
+  ],
+  "저장": 0
+ },
+ "PLAN-TC-06_1": {
+  "신청": [
+   "201",
+   "201"
+  ],
+  "동시": [
+   "409:BLOCKED",
+   "409:APPLICATION_NOT_PENDING",
+   "200",
+   "200",
+   "200"
+  ],
+  "글": "cancelled",
+  "승인수": 0,
+  "미승인멤버": 0,
+  "종료뒤전송오류": [
+   "FORBIDDEN,FORBIDDEN",
+   "FORBIDDEN,FORBIDDEN"
+  ],
+  "저장": 0
+ },
+ "PLAN-TC-06": {
+  "회차": 20,
+  "어긋남": [],
+  "응답모음": {
+   "200 / 409:CAPACITY_FULL / 200 / 200 / 200 → ended": 2,
+   "409:BLOCKED / 409:APPLICATION_NOT_PENDING / 200 / 200 / 200 → cancelled": 1,
+   "409:POST_CLOSED / 409:APPLICATION_NOT_PENDING / 200 / 200 / 200 → ended": 4,
+   "409:POST_CLOSED / 409:APPLICATION_NOT_PENDING / 200 / 200 / 200 → cancelled": 5,
+   "409:CAPACITY_FULL / 200 / 409:APPLICATION_NOT_PENDING / 200 / 200 → ended": 2,
+   "409:POST_CLOSED / 409:POST_CLOSED / 200 / 200 / 200 → cancelled": 2,
+   "409:BLOCKED / 409:POST_CLOSED / 200 / 200 / 200 → ended": 1,
+   "200 / 409:APPLICATION_NOT_PENDING / 200 / 200 / 200 → cancelled": 1,
+   "200 / 409:APPLICATION_NOT_PENDING / 200 / 200 / 200 → ended": 1,
+   "409:POST_CLOSED / 200 / 409:APPLICATION_NOT_PENDING / 200 / 200 → cancelled": 1
+  }
+ }
+}
