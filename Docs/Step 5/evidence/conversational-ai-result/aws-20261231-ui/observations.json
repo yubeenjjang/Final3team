@@ -1,0 +1,100 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "captured_at": "2026-12-31T08:32:50.115Z",
+  "assistant": [
+    {
+      "kind": "festival",
+      "sent_at": "2026-12-31T08:32:57.789Z",
+      "request_id": "req_YpKmUO6wD22xciYFcgLLMOJugT",
+      "submit_status": 202,
+      "accepted_at": "2026-12-31T08:32:57.825Z",
+      "run_id": "run_01MB5KP770PNVDTS23NGRCE6KY",
+      "result_response_at": "2026-12-31T08:33:01.976Z",
+      "api_status": "succeeded",
+      "sources_count": 1,
+      "route_request_created": false,
+      "answer_ui_detected_at": "2026-12-31T08:33:02.396Z",
+      "render_sample": "2026-12-31T08:33:02.377Z",
+      "citations_visible": true
+    },
+    {
+      "kind": "companion_with_aborted_poll",
+      "sent_at": "2026-12-31T08:33:03.534Z",
+      "request_id": "req_W4o4kW98U0BkRnXulXsA1u4Bsh",
+      "submit_status": 202,
+      "accepted_at": "2026-12-31T08:33:03.562Z",
+      "run_id": "run_01MB5KPCTF3FKY9XGKSM2GBAMW",
+      "interrupted_at": "2026-12-31T08:33:04.565Z",
+      "error_visible_at": "2026-12-31T08:33:04.872Z",
+      "error_text": "",
+      "error_message_from_screenshot": "서버에 연결할 수 없어요"
+    },
+    {
+      "kind": "companion_retry",
+      "sent_at": "2026-12-31T08:33:05.006Z",
+      "request_id": "req_3S4OKMoHGX6Mja3RpbaU6EI6Pq",
+      "submit_status": 202,
+      "accepted_at": "2026-12-31T08:33:05.033Z",
+      "run_id": "run_01MB5KPE8EFQJ2J76TMZBWFMG1",
+      "result_response_at": "2026-12-31T08:33:19.578Z",
+      "api_status": "succeeded",
+      "sources_count": 1,
+      "route_request_created": false,
+      "answer_ui_detected_at": "2026-12-31T08:33:19.995Z",
+      "render_sample": "2026-12-31T08:33:19.575Z",
+      "citations_visible": true
+    }
+  ],
+  "mobile": {
+    "launcher_covers_route_tab": false,
+    "route_tab_tap": true,
+    "assistant_launcher_tap": true,
+    "route_result_card_overlap_visual_check": true,
+    "route_result_card_detail_tap": "not tested"
+  },
+  "companion": {
+    "new_request": true,
+    "landed": true,
+    "list_followup": {
+      "captured_at": "2026-12-31T08:34:43.883Z",
+      "write_requests_sent": 0,
+      "assistant_http": 200,
+      "companions_page_http": 200,
+      "companion_feed_http": 200,
+      "companion_feed_count": 20,
+      "list_heading_visible": true
+    }
+  },
+  "car": {
+    "sent_at": "2026-12-31T08:33:21.622Z",
+    "travel_mode": "car",
+    "http": 200,
+    "provider": "kakao",
+    "status": "ready",
+    "received_at": "2026-12-31T08:33:23.739Z",
+    "source_name": true,
+    "destination_name": true,
+    "result_ui_at": "2026-12-31T08:33:23.768Z",
+    "origin_on_screen": false,
+    "destination_on_screen": true,
+    "origin_visual_check": "페인터즈 광화문 전용관",
+    "destination_visual_check": "중곡역",
+    "origin_on_screen_exact_matching_query": "페인터즈"
+  },
+  "errors": [],
+  "limits": {
+    "questions": 3,
+    "kakao_car": 1
+  },
+  "assistant_first_http": 200,
+  "assistant_input_visible": true,
+  "submissions": 3,
+  "kakao_car_submissions": 1,
+  "deployment": {
+    "commit": "16e439e7",
+    "verification": "Latest successful CD record 52924983574"
+  }
+}

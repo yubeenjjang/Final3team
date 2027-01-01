@@ -1,0 +1,15 @@
+{
+  "captured_at": "2026-12-31T09:06:02.305Z",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "deploy": "16e439e7",
+  "car_requests": 1,
+  "initial_detail_label_center": {
+    "x": 334,
+    "y": 743,
+    "hit": "assistant_launcher"
+  },
+  "initial_tap_opened_assistant": true
+}

@@ -1,0 +1,41 @@
+{
+  "deployment": "16e439e7",
+  "cd_run": 52924983574,
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "question": "수성빛예술제에서 동대구역까지 가는 법 알려줘",
+  "assistant_submissions": 1,
+  "route_new_submissions_blocked": 0,
+  "route_read_responses": [
+    {
+      "received_at": "2026-12-31T09:24:10.937Z",
+      "http": 200,
+      "same_requested_route": true,
+      "provider": "tmap",
+      "route_status": "ready",
+      "same_returned_route": true,
+      "candidate_count": 10,
+      "source_name_in_response": false,
+      "destination_name_in_response": false
+    }
+  ],
+  "assistant_page_http": 200,
+  "request_sent_at": "2026-12-31T09:24:05.306Z",
+  "a06_http": 202,
+  "accepted_at": "2026-12-31T09:24:05.346Z",
+  "a06_status": "succeeded",
+  "a06_completed_received_at": "2026-12-31T09:24:10.597Z",
+  "a06_route_id_present": true,
+  "sent_click_at": "2026-12-31T09:24:05.263Z",
+  "answer_first_at": "2026-12-31T09:24:10.595Z",
+  "answer_complete_at": "2026-12-31T09:24:10.595Z",
+  "browser_error": null,
+  "return_link_visible": true,
+  "link_existing_route_id": true,
+  "route_result_ui_at": "2026-12-31T09:24:11.397Z",
+  "route_result_heading_visible": true,
+  "destination_name_visible": true,
+  "source_festival_name_visible": false
+}

@@ -19,7 +19,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 CAPABILITIES_KEY = "healing:worker-trial:v1:capabilities"
 TRIAL_KEY = "healing:worker-trial:v1:current"
 CURRENT_TRIAL_TTL_SECONDS = 3600
-TRIAL_HISTORY_KEY = "healing:worker-trial:v1:f1-history"
+TRIAL_HISTORY_KEY = "healing:worker-trial:v1:history"
 TRIAL_HISTORY_LIMIT = 50
 
 
@@ -86,19 +86,28 @@ class TrialRecord(BaseModel):
 
 
 def trial_history_item(record: TrialRecord) -> WorkerTrialHistoryItem | None:
-    if record.request.scenario != "DEMO_F1" or record.result is None:
+    if record.result is None:
         return None
     status = record.result.get("status")
     if status not in {"completed", "stopped", "expired", "failed"}:
         return None
     flow = "warning" if record.request.warning_only else "sudden" if record.request.skip_warning else "full"
+    incident_detail = record.result.get("incident_detail")
+    final_mode = incident_detail.get("final_mode") if isinstance(incident_detail, dict) else None
+    verified = status == "completed" and (
+        record.result.get("latency_verified") is True
+        or final_mode in {"normal_recovered", "degraded", "alternate_source", "valid_cache"}
+    )
     return WorkerTrialHistoryItem(
         trial_id=record.trial_id,
+        scenario=record.request.scenario,
+        incident_id=record.result.get("incident_id"),
         status=status,
         flow=flow,
         started_at=record.expires_at - timedelta(seconds=record.request.duration_s),
         released_at=record.result.get("released_at"),
-        verified=record.result.get("latency_verified") is True,
+        verified=verified,
+        incident_detail=incident_detail,
     )
 
 
@@ -163,15 +172,18 @@ async def history() -> WorkerTrialHistory:
     try:
         async with store.pipeline() as transaction:
             transaction.lrange(TRIAL_HISTORY_KEY, 0, TRIAL_HISTORY_LIMIT - 1)
+            transaction.lrange("healing:worker-trial:v1:f1-history", 0, TRIAL_HISTORY_LIMIT - 1)
             transaction.get(TRIAL_KEY)
-            rows, current = await transaction.execute()
-        items = [WorkerTrialHistoryItem.model_validate_json(row) for row in rows]
+            rows, legacy_rows, current = await transaction.execute()
+        items = [WorkerTrialHistoryItem.model_validate_json(row) for row in [*rows, *legacy_rows]]
         if current:
             # The last result from before the history rollout can still be shown.
             previous = trial_history_item(TrialRecord.model_validate_json(current))
             if previous and all(item.trial_id != previous.trial_id for item in items):
                 items.insert(0, previous)
-        return WorkerTrialHistory(available=True, items=items[:TRIAL_HISTORY_LIMIT])
+        unique_items = list({item.trial_id: item for item in items}.values())
+        unique_items.sort(key=lambda item: item.started_at, reverse=True)
+        return WorkerTrialHistory(available=True, items=unique_items[:TRIAL_HISTORY_LIMIT])
     except (RedisError, ValueError) as error:
         raise HTTPException(503, "Trial history unavailable") from error
 
