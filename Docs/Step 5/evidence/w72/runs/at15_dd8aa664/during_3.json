@@ -1,0 +1,115 @@
+{
+ "label": "dd8aa664-during-3",
+ "festivals_total": 878,
+ "rps_each": 5.0,
+ "window_s": 30,
+ "seed": 7,
+ "started_at": "2027-01-01T19:18:58+0900",
+ "results": {
+  "map": {
+   "n": 450,
+   "errors": 0,
+   "error_rate": 0.0,
+   "p95_ms": 15.7,
+   "windows": [
+    {
+     "window": 0,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 10.1,
+     "p95_ms": 17.2
+    },
+    {
+     "window": 1,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 8.0,
+     "p95_ms": 13.4
+    },
+    {
+     "window": 2,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 6.9,
+     "p95_ms": 13.7
+    }
+   ]
+  },
+  "search": {
+   "n": 450,
+   "errors": 0,
+   "error_rate": 0.0,
+   "p95_ms": 12.1,
+   "windows": [
+    {
+     "window": 0,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 7.8,
+     "p95_ms": 13.2
+    },
+    {
+     "window": 1,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 6.3,
+     "p95_ms": 11.0
+    },
+    {
+     "window": 2,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 5.5,
+     "p95_ms": 8.3
+    }
+   ]
+  },
+  "detail": {
+   "n": 450,
+   "errors": 0,
+   "error_rate": 0.0,
+   "p95_ms": 9.0,
+   "windows": [
+    {
+     "window": 0,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 5.3,
+     "p95_ms": 9.5
+    },
+    {
+     "window": 1,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 4.7,
+     "p95_ms": 9.0
+    },
+    {
+     "window": 2,
+     "n": 150,
+     "errors": 0,
+     "p50_ms": 3.9,
+     "p95_ms": 6.6
+    }
+   ]
+  }
+ },
+ "baseline_label": "dd8aa664-before-3",
+ "judgement": {
+  "map": {
+   "verdict": "통과",
+   "p95_limit_ms": 219.9,
+   "reasons": []
+  },
+  "search": {
+   "verdict": "통과",
+   "p95_limit_ms": 216.1,
+   "reasons": []
+  },
+  "detail": {
+   "verdict": "통과",
+   "p95_limit_ms": 211.5,
+   "reasons": []
+  }
+ }
+}
